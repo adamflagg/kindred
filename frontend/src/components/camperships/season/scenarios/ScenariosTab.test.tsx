@@ -200,10 +200,10 @@ describe('the control line (§S5 A)', () => {
 
   it('says the held pile, or that nothing is held yet, and updates it only on the button', async () => {
     renderAt()
-    // The lead is "420 held · Jan 12, 10:00 am"; the full sentence is its title (scenarios-2).
+    // The lead is "420 held · Jan 12, 10:00 AM"; the full sentence is its title (scenarios-2).
     expect(screen.getByText('420 held').closest('[title]')).toHaveAttribute(
       'title',
-      '420 applications · as of Jan 12, 10:00 am'
+      '420 applications · as of Jan 12, 10:00 AM'
     )
     await userEvent.click(screen.getByRole('button', { name: 'Update Applications' }))
     expect(work.update).toHaveBeenCalledOnce()
@@ -236,7 +236,7 @@ describe('the control line (§S5 A)', () => {
     renderAt()
     // the status stays in the toolbar's status slot, with the change count's other words (toolbar fit E)
     expect(
-      within(screen.getByTestId('aid-toolbar')).getByText('Nothing new since Jan 12, 10:00 am')
+      within(screen.getByTestId('aid-toolbar')).getByText('Nothing new since Jan 12, 10:00 AM')
     ).toBeInTheDocument()
   })
 

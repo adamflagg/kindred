@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from api.routers.validation import calculate_age
-from bunking.camp_time import CAMP_TZ, pacific_day, pacific_today
+from bunking.camp_time import CAMP_TZ, pacific_clock, pacific_day, pacific_today
 from bunking.models_v2 import DirectPerson
 from bunking.sync.bunk_request_processor.services.context_builder import ContextBuilder
 from bunking.sync.bunk_request_processor.utils.campminder_age import CampMinderAge
@@ -15,6 +15,22 @@ from bunking.sync.bunk_request_processor.utils.campminder_age import CampMinderA
 # 6pm on May 2 in Los Angeles; already May 3 in UTC.
 EVENING = datetime(2026, 5, 3, 1, 0, tzinfo=UTC)
 BORN = "2014-05-03"
+
+
+class TestPacificClock:
+    """5:00 PM, never 17:00 (owner, 2026-12-26): the server's twin of kit/dates.ts formatCampTime."""
+
+    @pytest.mark.parametrize(
+        ("moment", "clock"),
+        [
+            (datetime(2027, 4, 9, 23, 5, tzinfo=UTC), "4:05 PM"),
+            (datetime(2027, 1, 21, 3, 30, tzinfo=UTC), "7:30 PM"),  # standard time
+            (datetime(2027, 4, 10, 7, 0, tzinfo=UTC), "12:00 AM"),
+            (datetime(2027, 4, 9, 19, 0, tzinfo=UTC), "12:00 PM"),
+        ],
+    )
+    def test_a_moment_reads_as_its_west_coast_12_hour_clock(self, moment, clock):
+        assert pacific_clock(moment) == clock
 
 
 class TestPacificDay:

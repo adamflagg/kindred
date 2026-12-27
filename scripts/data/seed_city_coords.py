@@ -28,6 +28,9 @@ JSON_OUTPUT_PATH = REPO_ROOT / "bunking" / "geo_normalizer" / "data" / "us_citie
 # (the spot is californiaGeo.ts's own); the file has the one in Riverside County.
 CORRECTED_COORDS = {"El Sobrante, CA": (37.9724, -122.2952)}
 
+# Cities the source file has under an official name nobody uses: ours, by theirs. The list answers to both.
+EVERYDAY_NAMES = {"San Buenaventura, CA": "Ventura, CA"}
+
 # The end of cityGeo.ts: the lookups the app imports.
 MAP_HELPERS = """\
 /** Lazy-initialized lowercase lookup Maps for O(1) case-insensitive access. */
@@ -89,7 +92,7 @@ def generate(csv_path: Path) -> None:
         except ValueError, KeyError:
             continue
 
-        canonical = f"{name}, {state}"
+        canonical = EVERYDAY_NAMES.get(f"{name}, {state}", f"{name}, {state}")
         population = int(float(row["population"] or 0))
         if population >= populations.get(canonical, 0):
             populations[canonical] = population
@@ -97,11 +100,10 @@ def generate(csv_path: Path) -> None:
         states_map[canonical] = state
         location[canonical] = {"state": state}
 
-        name_lower = name.lower()
-        if name_lower not in lookup_multi:
-            lookup_multi[name_lower] = []
-        if canonical not in lookup_multi[name_lower]:
-            lookup_multi[name_lower].append(canonical)
+        for spelling in {name.lower(), canonical.removesuffix(f", {state}").lower()}:
+            variants = lookup_multi.setdefault(spelling, [])
+            if canonical not in variants:
+                variants.append(canonical)
 
     coords.update({name: spot for name, spot in CORRECTED_COORDS.items() if name in coords})
 

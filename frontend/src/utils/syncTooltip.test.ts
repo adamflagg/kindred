@@ -11,7 +11,7 @@ describe('buildSyncTooltip', () => {
         summary: { created: 1, updated: 2, skipped: 3, errors: 0 },
       })
     ).toBe(
-      'Last aid ledger sync • Oct 1 07:00 • status: success • created 1, updated 2, skipped 3, errors 0'
+      'Last aid ledger sync • Oct 1, 7:00 AM • status: success • created 1, updated 2, skipped 3, errors 0'
     )
   })
 

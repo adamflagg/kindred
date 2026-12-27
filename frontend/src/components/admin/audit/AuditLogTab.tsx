@@ -374,7 +374,7 @@ export function AuditLogTab() {
                   <table className={LOOK.table}>
                     <thead className={LOOK.thead}>
                       <tr>
-                        <th className={`${LOOK.th} w-[130px]`}>When</th>
+                        <th className={`${LOOK.th} w-[166px]`}>When</th>
                         <th className={`${LOOK.th} w-[140px]`}>Who</th>
                         <th className={`${LOOK.th} w-[100px]`}>Type</th>
                         <th className={LOOK.th}>What happened</th>

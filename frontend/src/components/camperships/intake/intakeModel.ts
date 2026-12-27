@@ -4,7 +4,7 @@
  */
 import type { PillTone } from '../../../kit/kitStyles'
 import { aidHref, type AidView } from '../view/asOf'
-import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { aidCellShortNamer, aidSessionNamer, aidTinyNamer } from '../sessions/sessionShort'
 import type { TypedSessionName } from '../../../utils/sessionName'
@@ -436,9 +436,7 @@ const PLAIN_WORDS: OriginWords = { who: (actor) => actor, day: formatShortDate }
 
 /** "Mar 3": a stored time's day at camp (a UTC stamp read at camp); a bare day (YYYY-MM-DD) as it is written. */
 export function campDayOf(iso: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso.trim())
-    ? formatShortDate(iso)
-    : formatCampDateTime(iso).split(' ').slice(0, 2).join(' ')
+  return formatShortDate(campDay(iso.trim()))
 }
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -26,19 +27,25 @@ type geoSeason struct {
 	saves   int // overrides saved so far; each is a minute newer than the last
 	apiURL  string
 	joins   map[string]string      // what /school-levels answers: "typed|town" -> listed school
-	asked   []schoolAnswer         // what /school-levels was asked
+	asked   []townAnswer           // what /school-levels was asked
+	near    map[string]string      // what /congregations-near answers: "typed|town" -> name
+	askedOf []townAnswer           // what /congregations-near was asked
 	known   map[string][]knownName // the names the matcher was last sent, by category
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
 // typed value -> group name. A value not in it comes back as typed, and a US
-// city always gets its state, as the real matcher does.
+// city gets its state, as the real matcher does, unless its group name has one.
 func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	t.Helper()
 	s := &geoSeason{t: t, known: map[string][]knownName{}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == schoolLevelsPath {
-			s.answerSchoolLevels(w, r)
+			s.asked = s.answerByTown(w, r, s.joins)
+			return
+		}
+		if r.URL.Path == congregationsNearPath {
+			s.askedOf = s.answerByTown(w, r, s.near)
 			return
 		}
 		var fields map[string]json.RawMessage
@@ -59,7 +66,7 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 			if group, ok := groups[v.Value]; ok {
 				name = group
 			}
-			if req.Category == categoryCity {
+			if req.Category == categoryCity && !strings.Contains(name, ", ") {
 				name += ", " + v.State
 			}
 			resp[v.Value] = pythonNormalizedResult{Canonical: name, Confidence: 0.9}

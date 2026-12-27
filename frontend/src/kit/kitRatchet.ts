@@ -79,7 +79,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   globalButtonClass: 'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)',
   rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
   rawDateFormat:
-    'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
+    'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, formatCampTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
   handStyledButton:
     'a kit button, link or tab look (KIT_BTN, KIT_BTN2, KIT_ROW_BTN, KIT_LINK, PageTab, Segmented) with placement classes only',
   handStyledBox:
