@@ -73,8 +73,10 @@ export function GeoManagementPage() {
   }, [])
 
   const handleBatchResolve = useCallback(() => {
-    batchResolve.mutate()
-  }, [batchResolve])
+    batchResolve.mutate(
+      activeOnly ? gaps?.canonical_no_coords.map((known) => known.name) : undefined
+    )
+  }, [batchResolve, activeOnly, gaps])
 
   function handleMerge(entry: CanonicalEntry) {
     setMergeDialog({ open: true, sourceCanonical: entry.canonical_name })

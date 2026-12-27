@@ -80,6 +80,8 @@ export interface BatchResolveResponse {
   resolved: number
   skipped: number
   skipped_names: string[]
+  /** Every known name still without a spot, the ones an earlier run could not place too. */
+  not_placed: string[]
   paused: boolean
 }
 

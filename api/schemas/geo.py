@@ -223,4 +223,7 @@ class BatchResolveResponse(BaseModel):
     resolved: int
     skipped: int
     skipped_names: list[str]
+    not_placed: list[str] = Field(
+        description="Every known name still without a spot: the skipped ones, and those an earlier run could not place"
+    )
     paused: bool = False

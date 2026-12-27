@@ -138,3 +138,56 @@ describe('when Analytics follows', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 })
+
+describe('what "Fill them all in" says when it is done', () => {
+  const useFill = () => useBatchResolveCoords('city', 2026)
+  const [bramblewick, thistlecombe, violet] = ['Bramblewick', 'Thistlecombe', 'Violet Springs']
+
+  async function fill(resolved: number, not_placed: string[], listed?: string[]) {
+    fetchWithAuth.mockResolvedValue(Response.json({ resolved, not_placed }))
+    await setUp(saving(useFill, listed)).save()
+    return {
+      good: vi.mocked(toast.success).mock.calls.map(([words]) => words),
+      bad: vi.mocked(toast.error).mock.calls.map(([words]) => words),
+    }
+  }
+
+  it.each([
+    ['all of several', 3, [], 'All 3 are on the map now.'],
+    ['the only one', 1, [], 'It is on the map now.'],
+    [
+      'some',
+      3,
+      [bramblewick, violet],
+      '3 are on the map now. 2 could not be placed. Add them by hand.',
+    ],
+    ['all but one', 1, [violet], '1 is on the map now. 1 could not be placed. Add it by hand.'],
+    ['nothing, with nothing left', 0, [], 'They are all on the map already.'],
+  ])('placed %s', async (_case, resolved, left, words) => {
+    expect(await fill(resolved, left)).toEqual({ good: [words], bad: [] })
+  })
+
+  it.each([
+    ['several', [bramblewick, violet], 'None of the 2 could be placed. Add them by hand.'],
+    ['one', [violet], 'It could not be placed. Add it by hand.'],
+  ])('placed none of %s', async (_case, left, words) => {
+    expect(await fill(0, left)).toEqual({ good: [], bad: [words] })
+  })
+
+  it('says where the ones are that the list leaves out', async () => {
+    expect(await fill(1, [bramblewick, thistlecombe, violet], [bramblewick])).toEqual({
+      good: [
+        '1 is on the map now. 3 could not be placed. Add them by hand. ' +
+          'Untick "Active enrollees only" to see them all.',
+      ],
+      bad: [],
+    })
+  })
+
+  it('leaves that out when the list has them all', async () => {
+    expect(await fill(0, [violet], [bramblewick, violet])).toEqual({
+      good: [],
+      bad: ['It could not be placed. Add it by hand.'],
+    })
+  })
+})

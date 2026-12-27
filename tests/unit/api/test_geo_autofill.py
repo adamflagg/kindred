@@ -146,6 +146,28 @@ class TestAutofillFindsAnApprovedPlaceThatIsNotListed:
 
         assert pb.overrides.create.call_args.args[0]["nominatim_status"] == "no_result"
 
+    async def test_it_names_every_place_still_without_a_spot(self, geocoder: AsyncMock) -> None:
+        """Also one it looked up before and never asks for again: staff read this to know what is left by hand."""
+        rows = [
+            override("canonical", "Oakdale Springs, CA", category="city", nominatim_status="no_result"),
+            override("canonical", "Riverton, MA", category="city"),
+        ]
+        in_use = [city_in_use("Oakdale Springs, CA"), city_in_use("Riverton, MA")]
+        answers(geocoder, IN_MASSACHUSETTS)
+
+        result = await service(FakePB(rows, in_use)).batch_resolve_coords("city", 2026)
+
+        assert (result["resolved"], result["not_placed"]) == (1, ["Oakdale Springs, CA"])
+
+    async def test_a_place_it_just_failed_to_find_is_still_without_a_spot(self, geocoder: AsyncMock) -> None:
+        pb = FakePB(
+            [override("canonical", "Oakdale Springs, CA", category="city")], [city_in_use("Oakdale Springs, CA")]
+        )
+
+        result = await service(pb).batch_resolve_coords("city", 2026)
+
+        assert (result["resolved"], result["not_placed"]) == (0, ["Oakdale Springs, CA"])
+
     @pytest.mark.parametrize("decision", ["merge", "rejected"])
     async def test_a_name_staff_gave_up_since_is_not_looked_up(self, geocoder: AsyncMock, decision: str) -> None:
         rows = [

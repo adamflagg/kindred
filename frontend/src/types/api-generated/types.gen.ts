@@ -1778,6 +1778,12 @@ export type BatchResolveResponse = {
    */
   skipped_names: Array<string>
   /**
+   * Not Placed
+   *
+   * Every known name still without a spot: the skipped ones, and those an earlier run could not place
+   */
+  not_placed: Array<string>
+  /**
    * Paused
    */
   paused?: boolean

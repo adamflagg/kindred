@@ -9,6 +9,7 @@ import { useGeoGaps, useGeoPagePrefetch } from '../../../../hooks/useGeoData'
 // Mock hooks
 const mockApproveMutate = vi.fn()
 const mockRejectMutate = vi.fn()
+const mockFillMutate = vi.fn()
 const gapsRead = vi.hoisted(() => ({
   data: {
     matched: 7,
@@ -55,7 +56,7 @@ vi.mock('../../../../hooks/useGeoData', () => ({
   useCreateOverride: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCanonicalSearch: vi.fn(() => ({ data: null, isLoading: false })),
   useCanonicalSources: vi.fn(() => ({ data: null, isLoading: false })),
-  useBatchResolveCoords: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useBatchResolveCoords: vi.fn(() => ({ mutate: mockFillMutate, isPending: false })),
   useMergeCanonical: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useApproveSuggested: vi.fn(() => ({ mutate: mockApproveMutate, isPending: false })),
   useRejectSuggested: vi.fn(() => ({ mutate: mockRejectMutate, isPending: false })),
@@ -99,8 +100,8 @@ describe('GeoManagementPage', () => {
     renderPage()
     expect(screen.getAllByTestId('count-bar-key').map((key) => key.textContent)).toEqual([
       '7 matched',
-      '1 has a suggestion to confirm',
-      '1 has no suggestion',
+      '1 spelled several ways',
+      '1 spelled one way',
     ])
     expect(screen.getByRole('button', { name: '1 not on the map yet' })).toBeInTheDocument()
     expect(screen.queryByText(/remaining/)).not.toBeInTheDocument()
@@ -121,6 +122,16 @@ describe('GeoManagementPage', () => {
     renderPage()
     await userEvent.setup().click(screen.getByRole('button', { name: '1 not on the map yet' }))
     expect(into.mock.contexts).toEqual([screen.getByTestId('not-on-the-map')])
+  })
+
+  it('fills in every known name, and passes on which ones the list shows while it leaves some out', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Fill them all in' }))
+    expect(mockFillMutate).toHaveBeenLastCalledWith(['Nowhere City'])
+    await user.click(screen.getByLabelText(/active enrollees/i))
+    await user.click(screen.getByRole('button', { name: 'Fill them all in' }))
+    expect(mockFillMutate).toHaveBeenLastCalledWith(undefined)
   })
 
   it('keeps the bar and the lists when a later refresh fails, and says so', () => {

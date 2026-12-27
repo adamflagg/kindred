@@ -7,10 +7,11 @@
 import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from '../kit/toast'
+import { formatCount } from '../utils/numberFormat'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import * as geoService from '../services/geoService'
-import type { OverrideCreateData } from '../services/geoService'
+import type { BatchResolveResponse, OverrideCreateData } from '../services/geoService'
 import { mergeCanonical, approveSuggested, rejectSuggested } from '../services/geoService'
 import { GEO_CATEGORIES, type GeoCategory } from '../components/admin/geoConstants'
 
@@ -120,6 +121,8 @@ interface GeoSave<TData, TInput> {
   failed?: string | ((error: unknown) => string)
   /** Said once it is saved, when staff would otherwise look for it too early. Null says nothing. */
   saved?: (input: TInput) => string | null
+  /** Said instead of `saved` by a save whose answer decides the words. */
+  done?: (data: TData, input: TInput) => void
 }
 
 /** A save that gave campers another name: the page shows that at once, Analytics only after a sync. */
@@ -137,12 +140,14 @@ export function useGeoSave<TData, TInput>({
   save,
   failed = "That wasn't saved. Try again in a minute.",
   saved = () => null,
+  done,
 }: GeoSave<TData, TInput>) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   return useMutation({
     mutationFn: (input: TInput) => save(input, fetchWithAuth),
-    onSuccess: (_data, input) => {
+    onSuccess: (data, input) => {
+      done?.(data, input)
       const words = saved(input)
       if (words) toast.success(words)
     },
@@ -172,10 +177,40 @@ export function useUpdateOverride() {
   })
 }
 
+/**
+ * What came of filling in the known names. It works through the whole season, so with "Active enrollees only" ticked
+ * some of what is left may not be in the list: `listed` is what the list shows then.
+ */
+function sayWhatWasPlaced({ resolved, not_placed }: BatchResolveResponse, listed?: string[]) {
+  const left = not_placed.length
+  const placed = formatCount(resolved)
+  if (left === 0) {
+    if (resolved === 0) toast.success('They are all on the map already.')
+    else
+      toast.success(resolved === 1 ? 'It is on the map now.' : `All ${placed} are on the map now.`)
+    return
+  }
+  const one = left === 1
+  const hidden = listed && not_placed.some((name) => !listed.includes(name))
+  const next =
+    `Add ${one ? 'it' : 'them'} by hand.` +
+    (hidden ? ` Untick "Active enrollees only" to see ${one ? 'it' : 'them all'}.` : '')
+  if (resolved === 0) {
+    toast.error(
+      `${one ? 'It could not' : `None of the ${formatCount(left)} could`} be placed. ${next}`
+    )
+    return
+  }
+  toast.success(
+    `${placed} ${resolved === 1 ? 'is' : 'are'} on the map now. ${formatCount(left)} could not be placed. ${next}`
+  )
+}
+
 export function useBatchResolveCoords(category: string, year: number) {
   return useGeoSave({
-    save: (_nothing: undefined, fetchWithAuth) =>
+    save: (_listed: string[] | undefined, fetchWithAuth) =>
       geoService.batchResolveCoords(category, year, fetchWithAuth),
+    done: sayWhatWasPlaced,
     failed: "They aren't all filled in yet. Try again in a minute.",
   })
 }

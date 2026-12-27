@@ -1086,8 +1086,8 @@ export const entries: KitEntry[] = [
       <CountBar
         parts={[
           { key: 'done', count: 116, label: 'matched', tone: 'done' },
-          { key: 'ask', count: 9, label: 'have a suggestion to confirm', tone: 'ask' },
-          { key: 'open', count: 2, label: 'have no suggestion', tone: 'open' },
+          { key: 'ask', count: 9, label: 'spelled several ways', tone: 'ask' },
+          { key: 'open', count: 2, label: 'spelled one way', tone: 'open' },
         ]}
         aside={<span>3 not on the map yet</span>}
       />

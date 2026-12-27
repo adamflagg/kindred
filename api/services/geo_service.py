@@ -1127,7 +1127,8 @@ class GeoService:
 
         checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
         coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
-        candidates = [name for name in missing_coords if name not in checked_names and name not in coord_override_names]
+        not_placed = {name for name in missing_coords if name not in coord_override_names}
+        candidates = [name for name in missing_coords if name in not_placed - checked_names]
 
         resolved = 0
         skipped = 0
@@ -1187,6 +1188,7 @@ class GeoService:
                     },
                 )
                 resolved += 1
+                not_placed.discard(name)
             else:
                 skipped += 1
                 skipped_names.append(name)
@@ -1209,5 +1211,6 @@ class GeoService:
             "resolved": resolved,
             "skipped": skipped,
             "skipped_names": skipped_names,
+            "not_placed": sorted(not_placed),
             "paused": False,
         }

@@ -47,10 +47,10 @@ describe('GeoGapLists', () => {
     ])
   })
 
-  it('says which names have a suggestion', () => {
+  it('says which names are spelled several ways', () => {
     draw(GAPS)
-    expect(rowOf('Oak Valley Middle')).toHaveTextContent('has a suggestion')
-    expect(rowOf('Hillcrest High')).not.toHaveTextContent('suggestion')
+    expect(rowOf('Oak Valley Middle')).toHaveTextContent('several spellings')
+    expect(rowOf('Hillcrest High')).not.toHaveTextContent('spelling')
   })
 
   it('counts campers, one of them too, and the states they live in, the largest first', () => {

@@ -49,7 +49,7 @@ function GapRows({
               {item.name}
             </span>
             {item.type === 'non_canonical_grouped' && (
-              <span className="text-muted-foreground text-xs">has a suggestion</span>
+              <span className="text-muted-foreground text-xs">several spellings</span>
             )}
           </span>
           <span className="text-muted-foreground max-w-[40%] text-right text-xs tabular-nums">

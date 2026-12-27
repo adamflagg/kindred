@@ -27,13 +27,9 @@ const read = (
 const keys = () => screen.getAllByTestId('count-bar-key').map((key) => key.textContent)
 
 describe('GeoProgress', () => {
-  it('counts the matched names, the ones with a suggestion and the ones with none', () => {
+  it('counts the matched names, the ones spelled several ways and the ones spelled one way', () => {
     render(<GeoProgress gaps={read(16, 4, 18, 3)} category="city" onShowUnmapped={vi.fn()} />)
-    expect(keys()).toEqual([
-      '16 matched',
-      '4 have a suggestion to confirm',
-      '18 have no suggestion',
-    ])
+    expect(keys()).toEqual(['16 matched', '4 spelled several ways', '18 spelled one way'])
     expect(screen.getAllByTestId('count-bar-part').map((p) => p.style.flexGrow)).toEqual([
       '16',
       '4',
@@ -41,9 +37,9 @@ describe('GeoProgress', () => {
     ])
   })
 
-  it('speaks of one name in the singular', () => {
+  it('says the same of a single name', () => {
     render(<GeoProgress gaps={read(1, 1, 1, 1)} category="city" onShowUnmapped={vi.fn()} />)
-    expect(keys()).toEqual(['1 matched', '1 has a suggestion to confirm', '1 has no suggestion'])
+    expect(keys()).toEqual(['1 matched', '1 spelled several ways', '1 spelled one way'])
   })
 
   it('goes to the names that are not on the map when their count is pressed', async () => {
