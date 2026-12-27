@@ -56,16 +56,11 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   })),
 }))
 
-const comparisonListProps = vi.hoisted(() => [] as Array<{ category: string; pending?: boolean }>)
-
 vi.mock('../../../components/metrics/geo', () => ({
   GeoMap: () => null,
   GeoRanking: () => null,
   GeoLayerToggles: () => null,
-  GeoComparisonDetailList: (props: { category: string; pending?: boolean }) => {
-    comparisonListProps.push(props)
-    return null
-  },
+  GeoChanges: () => null,
 }))
 
 describe('GeoAnalysis — busy cue (D-UNCOVERED)', () => {
@@ -218,8 +213,6 @@ describe('GeoAnalysis — no comparison when the season dates cannot be used (MG
     ).toBeInTheDocument()
     expect(screen.queryByText('vs final')).toBeNull()
     expect(screen.queryByText('vs same point')).toBeNull()
-    // With no comparison tables to show, the map stays: no "showing comparison tables below"
-    expect(screen.queryByText(/Map view is available in single-year mode/)).toBeNull()
   })
 })
 

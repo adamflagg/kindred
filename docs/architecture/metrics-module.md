@@ -178,7 +178,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
   places, as on Today: a camper in Session 2 and in 2a is two on the row, and one when Session 2 is picked.
   With a length picked nothing is linked or added in (the added session can be another length), so the rows add up to the card.
 - **Geo** reads the same `/registration?same_point_of=` compare as Overview, and says which basis in
-  Overview's grammar (`describeGeoCompareBasis`).
+  Overview's grammar (`describeGeoCompareBasis`). A place's list of the compare year is asked for on that same day
+  (`/drilldown?as_of=<as_of_date>`), with `picked_in` when a session is picked, so it is as long as the number it opened from.
 - **A picked session on Overview, Geo, Cancellations and Today's cards** (owner, 2026-12-22): the compare year is asked with
   the pick's own id and its season (`picked_in`), and the server reads the sessions it compares with (`pick_in_season` in
   `season_pairing.py`: the lineage match, every part, plus the embedded sessions added to it), each camper once and on one

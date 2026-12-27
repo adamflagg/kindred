@@ -126,6 +126,55 @@ describe("returned_only (Retention's Returning Campers by Gender)", () => {
   })
 })
 
+describe('the other season of a comparison (Geographic)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMetricsSession.includeTeenPipeline = false
+    mockFetchWithAuth.mockResolvedValue({ ok: true, json: async () => [] })
+  })
+  const filter = { type: 'city' as const, value: 'Riverside, CA', label: 'Riverside, CA' }
+
+  it('asks for the day that season is counted at and the season the session was picked in', async () => {
+    const { useDrilldownAttendees } = await import('./useDrilldownAttendees')
+    renderHook(
+      () =>
+        useDrilldownAttendees({
+          year: 2026,
+          filter,
+          sessionCmId: 1000301,
+          otherSeason: { pickedIn: 2027, asOf: '2025-12-27' },
+        }),
+      { wrapper: createWrapper() }
+    )
+    await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledOnce())
+    const asked = new URL(String(mockFetchWithAuth.mock.calls[0]?.[0]), 'http://kindred.test')
+    expect(Object.fromEntries(asked.searchParams)).toMatchObject({
+      year: '2026',
+      session_cm_id: '1000301',
+      picked_in: '2027',
+      as_of: '2025-12-27',
+    })
+  })
+
+  it('has no day at the final, and never shares one list for two days', async () => {
+    const { useDrilldownAttendees } = await import('./useDrilldownAttendees')
+    renderHook(
+      () => {
+        const list = { year: 2026, filter }
+        useDrilldownAttendees({ ...list, otherSeason: { pickedIn: 2027, asOf: null } })
+        useDrilldownAttendees({ ...list, otherSeason: { pickedIn: 2027, asOf: '2025-12-27' } })
+        useDrilldownAttendees({ ...list, otherSeason: { pickedIn: 2027, asOf: '2025-12-28' } })
+      },
+      { wrapper: createWrapper() }
+    )
+    await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledTimes(3))
+    const asked = mockFetchWithAuth.mock.calls.map(([url]) =>
+      new URL(String(url), 'http://kindred.test').searchParams.get('as_of')
+    )
+    expect(asked).toEqual([null, '2025-12-27', '2025-12-28'])
+  })
+})
+
 describe('useDrilldownAttendees auth', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -68,6 +68,19 @@ describe('DrillDownModal', () => {
     mockAttendees = []
   })
 
+  it('says the day another season is listed at, as the page over it does', () => {
+    const { unmount } = renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: '2024-12-27' }} />
+    )
+    expect(screen.getByText('2025 as it stood on Dec 27, 2024')).toBeInTheDocument()
+    expect(screen.queryByText(/enrollment data/)).toBeNull()
+    unmount()
+    renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: null }} />
+    )
+    expect(screen.getByText('2025 enrollment data')).toBeInTheDocument()
+  })
+
   it('keeps the list under one line when a later refresh fails', () => {
     mockRefresh.error = new Error('offline')
     try {

@@ -24,7 +24,7 @@ import {
   SortableColumnHeader,
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
-import { useDrilldownAttendees } from '../../hooks/useDrilldownAttendees'
+import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
@@ -189,6 +189,7 @@ interface DrillDownModalProps {
   duration?: string | undefined
   allParts?: boolean | undefined
   countedTogether?: string | undefined
+  otherSeason?: OtherSeason | undefined
   onClose: () => void
 }
 
@@ -216,6 +217,7 @@ export function DrillDownModal({
   duration,
   allParts,
   countedTogether,
+  otherSeason,
   onClose,
 }: DrillDownModalProps) {
   const { search } = useLocation()
@@ -295,6 +297,7 @@ export function DrillDownModal({
     statusFilter,
     duration,
     allParts,
+    otherSeason,
   })
 
   // Handle escape key to close modal.
@@ -699,7 +702,9 @@ export function DrillDownModal({
           <p className="text-muted-foreground text-sm">
             {isRetentionDrilldown
               ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
-              : `${year} enrollment data`}
+              : otherSeason?.asOf
+                ? `${year} as it stood on ${formatDay(otherSeason.asOf)}`
+                : `${year} enrollment data`}
             {countedTogether && ` · ${countedTogether}`}
             {mode === 'enrollments' &&
               ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}

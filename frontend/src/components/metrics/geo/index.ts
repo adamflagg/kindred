@@ -13,6 +13,7 @@ export type { GeoRankingProps } from './GeoRanking'
 export { GeoLayerToggles } from './GeoLayerToggles'
 export type { GeoLayerTogglesProps } from './GeoLayerToggles'
 
-export { GeoComparisonDetailList } from './GeoComparisonDetailList'
+export { GeoChanges } from './GeoChanges'
+export type { GeoChangesProps } from './GeoChanges'
 
 export { RegionOverlays } from './RegionOverlays'

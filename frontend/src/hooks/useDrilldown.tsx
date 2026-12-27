@@ -23,6 +23,7 @@ import type { ReactElement } from 'react'
 import { useState, useCallback } from 'react'
 import { DrillDownModal } from '../components/metrics/DrillDownModal'
 import type { DrilldownFilter } from '../types/metrics'
+import type { OtherSeason } from './useDrilldownAttendees'
 
 interface UseDrilldownOptions {
   /** The year for drilldown data */
@@ -39,6 +40,8 @@ interface UseDrilldownOptions {
   allParts?: boolean | undefined
   /** Those parts' names, said under the list's title; absent for any other scope */
   countedTogether?: string | undefined
+  /** This year is listed as another season's comparison (Geographic) */
+  otherSeason?: OtherSeason | undefined
 }
 
 interface UseDrilldownReturn {
@@ -61,6 +64,7 @@ export function useDrilldown({
   duration,
   allParts,
   countedTogether,
+  otherSeason,
 }: UseDrilldownOptions): UseDrilldownReturn {
   const [filter, setFilterState] = useState<DrilldownFilter | null>(null)
 
@@ -86,6 +90,7 @@ export function useDrilldown({
         duration={duration}
         allParts={allParts}
         countedTogether={countedTogether}
+        otherSeason={otherSeason}
         onClose={clearFilter}
       />
     ),

@@ -5,7 +5,7 @@ import { describe, it, vi } from 'vitest'
 
 import { VelocityControls } from '../../components/velocity/VelocityControls'
 import { GeoLayerToggles } from '../../components/metrics/geo/GeoLayerToggles'
-import type { GeoCategoryExtended } from '../../components/metrics/geo/geoCategory'
+import type { GeoCategory } from '../../components/metrics/geo/geoCategory'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
 
@@ -39,9 +39,8 @@ describe('plan 06 capture: analytics toolbars', () => {
   it('geo-layer-toggles', () => {
     const view = render(
       <GeoLayerToggles
-        activeLayers={new Set<GeoCategoryExtended>(['city', 'school', 'synagogue', 'region'])}
+        activeLayers={new Set<GeoCategory>(['city', 'school', 'synagogue'])}
         onToggleLayer={vi.fn()}
-        counts={{ city: 42, school: 38, synagogue: 15, region: 9 }}
         showRegions
         onToggleRegions={vi.fn()}
       />

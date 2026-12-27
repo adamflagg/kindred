@@ -5,11 +5,11 @@
  * synagogues or regions and carries their counts, so no box repeats them (owner, 2026-12-26, look
  * review 4: "The list says it"). The tick boxes on the title's line choose what the map draws.
  *
- * A comparison has no map: its tick boxes choose which GeoComparisonDetailList tables show.
+ * Two seasons have no map: GeoChanges draws what changed, losses to the left and gains to the right (question 5a-2).
  */
 
 import { CompareBasisLine } from './CompareBasisLine'
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import { Globe } from 'lucide-react'
 import { PageTitle } from '../../../kit/PageTitle'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -22,7 +22,8 @@ import {
   GeoMap,
   GeoRanking,
   GeoLayerToggles,
-  GeoComparisonDetailList,
+  GeoChanges,
+  type GeoCategory,
   type GeoCategoryExtended,
   type GeoDataItem,
   type GeoMapLayer,
@@ -46,14 +47,13 @@ const MAP_HEIGHT = 600
 export default function GeoAnalysis() {
   const { currentYear } = useCurrentYear()
   const { data: overrideCoords } = useGeoOverrideCoords(currentYear)
-  const [activeLayers, setActiveLayers] = useState<Set<GeoCategoryExtended>>(
-    new Set(['city', 'school', 'synagogue', 'region'])
+  const [activeLayers, setActiveLayers] = useState<Set<GeoCategory>>(
+    new Set(['city', 'school', 'synagogue'])
   )
   const [showRegions, setShowRegions] = useState(true)
   const [selectedItem, setSelectedItem] = useState<string | null>(null)
   // What the ranking lists; until staff pick, the first category with any place
   const [pickedCategory, setPickedCategory] = useState<GeoCategoryExtended | null>(null)
-  const [expandedCategories, setExpandedCategories] = useState<Set<GeoCategoryExtended>>(new Set())
 
   // Get session filter from context (unified selector is in MetricsTypeTabs)
   const { selectedSessionCmId, activeSessionTypes, compareYear, durationParam, filterOptions } =
@@ -62,17 +62,6 @@ export default function GeoAnalysis() {
   // A picked session that runs in parts (a split) counts every part, as on Overview and Today
   const allParts = selectedSessionCmId === null ? {} : { allParts: true }
   const pickedParts = usePickedParts()
-
-  // Drilldown hook for modal functionality
-  const { setFilter, drilldownModal } = useDrilldown({
-    year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
-    sessionTypes: [...activeSessionTypes],
-    statusFilter: DEFAULT_STATUS_FILTER,
-    duration: durationParam,
-    ...allParts,
-    countedTogether: pickedParts ?? undefined,
-  })
 
   // Fetch registration data with geographic breakdowns + optional comparison
   // PM-8 A: the compare year is read at the same registration day while this season is live, at its
@@ -91,6 +80,28 @@ export default function GeoAnalysis() {
     comparison?.data,
     { duration: durationParam, primary: data, compareYear }
   )
+  // The compare year's own lists: who had a spot on the day its numbers are counted at, in the sessions the pick
+  // compares with, so a number and its list hold the same campers
+  const otherSeason = useDrilldown({
+    year: compareYear ?? currentYear,
+    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionTypes: [...activeSessionTypes],
+    statusFilter: DEFAULT_STATUS_FILTER,
+    duration: durationParam,
+    otherSeason: { pickedIn: currentYear, asOf: compData?.as_of_date ?? null },
+  })
+
+  // Drilldown hook for modal functionality
+  const { setFilter, drilldownModal } = useDrilldown({
+    year: currentYear,
+    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionTypes: [...activeSessionTypes],
+    statusFilter: DEFAULT_STATUS_FILTER,
+    duration: durationParam,
+    ...allParts,
+    countedTogether: pickedParts ?? undefined,
+  })
+
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
   const addedIn = useAddedIn(compData)
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
@@ -170,48 +181,14 @@ export default function GeoAnalysis() {
 
   // With no comparison to show (MG-8, or a compare year never read) the page reads as one year: the map stays
   const comparing = compareYear !== null && compGeoData !== null
-  const anyData =
-    geoData.city.length > 0 || geoData.school.length > 0 || geoData.synagogue.length > 0
-  const category = pickedCategory ?? GEO_CATEGORIES.find((c) => geoData[c].length > 0) ?? 'city'
-
-  // Compute visible categories for row-pair expand sync
-  const visibleCategories = useMemo(
-    () => GEO_CATEGORIES.filter((cat) => activeLayers.has(cat) && geoData[cat].length > 0),
-    [activeLayers, geoData]
-  )
-
-  // Find row partner (items at index 0,1 share row 1; items at 2,3 share row 2)
-  const getRowPartner = useCallback(
-    (cat: GeoCategoryExtended): GeoCategoryExtended | undefined => {
-      const idx = visibleCategories.indexOf(cat)
-      if (idx === -1) return undefined
-      const partnerIdx = idx % 2 === 0 ? idx + 1 : idx - 1
-      return visibleCategories[partnerIdx]
-    },
-    [visibleCategories]
-  )
-
-  const handleDetailToggle = useCallback(
-    (category: GeoCategoryExtended) => {
-      setExpandedCategories((prev) => {
-        const next = new Set(prev)
-        const partner = getRowPartner(category)
-        const isOpening = !prev.has(category)
-        if (isOpening) {
-          next.add(category)
-          if (partner) next.add(partner)
-        } else {
-          next.delete(category)
-          if (partner) next.delete(partner)
-        }
-        return next
-      })
-    },
-    [getRowPartner]
-  )
+  // Beside another season, a place only that one has is on the page too
+  const hasPlaces = (c: GeoCategoryExtended) =>
+    geoData[c].length > 0 || (comparing && compGeoData[c].length > 0)
+  const anyData = GEO_CATEGORIES.some(hasPlaces)
+  const category = pickedCategory ?? GEO_CATEGORIES.find(hasPlaces) ?? 'city'
 
   // Toggle a data layer on/off
-  const handleToggleLayer = useCallback((category: GeoCategoryExtended) => {
+  const handleToggleLayer = (category: GeoCategory) => {
     setActiveLayers((prev) => {
       const next = new Set(prev)
       if (next.has(category)) {
@@ -221,11 +198,20 @@ export default function GeoAnalysis() {
       }
       return next
     })
-  }, [])
+  }
 
   // Handle marker/row click
   const handleItemClick = (name: string) => {
     setSelectedItem((prev) => (prev === name ? null : name))
+  }
+
+  // A place this season has nobody from opens the other season's campers
+  const openPlace = ({ name, now }: { name: string; now: number }) => {
+    if (category === 'region') return
+    handleItemClick(name)
+    const filter = { type: category, value: name, label: name }
+    if (now > 0) setFilter(filter)
+    else otherSeason.setFilter(filter)
   }
 
   const layerToggles = (
@@ -233,14 +219,6 @@ export default function GeoAnalysis() {
       <GeoLayerToggles
         activeLayers={activeLayers}
         onToggleLayer={handleToggleLayer}
-        {...(comparing && {
-          counts: {
-            city: geoData.city.length,
-            school: geoData.school.length,
-            synagogue: geoData.synagogue.length,
-            region: geoData.region.length,
-          },
-        })}
         showRegions={showRegions}
         onToggleRegions={() => setShowRegions((v) => !v)}
       />
@@ -331,36 +309,18 @@ export default function GeoAnalysis() {
           }
 
           return (
-            <div className="space-y-6">
+            <div className="space-y-3">
               {compareBasisLine}
-
-              {layerToggles}
-
-              <div data-tour="reg-geo-map" className="card-lodge p-6 text-center">
-                <p className="text-muted-foreground text-sm">
-                  Map view is available in single-year mode. Showing comparison tables below.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-tour="reg-geo-details">
-                {GEO_CATEGORIES.filter(
-                  (cat) =>
-                    activeLayers.has(cat) &&
-                    (geoData[cat].length > 0 || compGeoData[cat].length > 0)
-                ).map((cat) => (
-                  <GeoComparisonDetailList
-                    key={cat}
-                    category={cat}
-                    primaryData={geoData[cat]}
-                    compareData={compGeoData[cat]}
-                    primaryYear={currentYear}
-                    compareYear={compareYear}
-                    isOpen={expandedCategories.has(cat)}
-                    onToggle={() => handleDetailToggle(cat)}
-                  />
-                ))}
-              </div>
-
+              <GeoChanges
+                now={geoData}
+                before={compGeoData}
+                year={currentYear}
+                compareYear={compareYear}
+                category={category}
+                onCategory={setPickedCategory}
+                selectedItem={selectedItem}
+                onPick={openPlace}
+              />
               {compareBasis && compareBasis.notes.length > 0 && (
                 <DefinitionNotes notes={compareBasis.notes} />
               )}
@@ -371,6 +331,7 @@ export default function GeoAnalysis() {
 
       {/* Drilldown Modal */}
       {drilldownModal}
+      {otherSeason.drilldownModal}
     </div>
   )
 }

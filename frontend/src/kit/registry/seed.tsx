@@ -29,6 +29,7 @@ import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
 import { RankList } from '../RankList'
+import { ChangeBars } from '../ChangeBars'
 import { RegStatusMark } from '../RegStatusMark'
 import { RetiredMark } from '../RetiredMark'
 import { RowAction } from '../RowAction'
@@ -329,6 +330,28 @@ export const entries: KitEntry[] = [
           { name: 'Springfield, IL', count: 8, percentage: 13.3 },
         ]}
         empty="No cities on file for 2026."
+        onPick={noop}
+        selected="Hillcrest, OR"
+      />
+    )
+  ),
+  make(
+    'chart.change-bars',
+    'chart',
+    'ChangeBars',
+    'what changed between two counts: losses left of a middle line, gains right, one New and one Gone; one picked',
+    ['chart.rank-list'],
+    () => (
+      <ChangeBars
+        rows={[
+          { name: 'Riverside, CA', then: 32, now: 25 },
+          { name: 'Hillcrest, OR', then: 4, now: 0 },
+          { name: 'Springfield, IL', then: 9, now: 15 },
+          { name: 'Oak Valley, WA', then: 0, now: 2 },
+          { name: 'Boston, MA', then: 3, now: 3 },
+        ]}
+        noun={{ one: 'city', many: 'cities' }}
+        empty="No cities on file for 2027 or 2026."
         onPick={noop}
         selected="Hillcrest, OR"
       />

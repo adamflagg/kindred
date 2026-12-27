@@ -1,7 +1,7 @@
 /**
  * Utility functions for year-over-year comparison mode.
  *
- * Used by ComparisonSummaryTable, GeoComparisonDetailList, and page-level
+ * Used by ComparisonSummaryTable, GeoChanges, and page-level
  * comparison logic to merge two years' datasets and calculate deltas.
  */
 

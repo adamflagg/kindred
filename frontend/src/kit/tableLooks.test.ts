@@ -24,8 +24,8 @@ const GRID_LOOKS = ['requestGrid', 'permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 34 looks', () => {
-    expect(looks).toHaveLength(34)
+  it('has the 33 looks', () => {
+    expect(looks).toHaveLength(33)
   })
 
   it('every table look has table, th and td; every grid look has head and row', () => {
@@ -149,12 +149,6 @@ const PINNED: Array<[string, string, string, string]> = [
     'w-full text-sm',
     'text-muted-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
     'px-1 py-3 first:pl-4 last:pr-4',
-  ],
-  [
-    'reportSticky',
-    'w-full text-sm',
-    'text-muted-foreground px-4 py-2 font-medium',
-    'text-foreground px-4 py-2',
   ],
   [
     'drillDown',

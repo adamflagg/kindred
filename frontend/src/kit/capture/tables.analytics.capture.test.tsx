@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { ChartSideTable } from '../../components/metrics/ChartSideTable'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
 import { SessionBunkHeatmap } from '../../components/metrics/SessionBunkHeatmap'
 import { SessionDetailsTable } from '../../components/metrics/SessionDetailsTable'
@@ -245,28 +244,6 @@ describe('Analytics components', () => {
       />
     )
     expectFixture('table', 'year-by-year-table', tablesOf(container, 'table', 2))
-  })
-
-  it('geo-comparison-detail-list', () => {
-    const { container } = render(
-      <GeoComparisonDetailList
-        category="city"
-        primaryData={[
-          { name: 'Oakland', count: 30, percentage: 25.0 },
-          { name: 'San Francisco', count: 20, percentage: 16.7 },
-          { name: 'Berkeley', count: 10, percentage: 8.3 },
-        ]}
-        compareData={[
-          { name: 'Oakland', count: 25, percentage: 22.7 },
-          { name: 'San Francisco', count: 22, percentage: 20.0 },
-          { name: 'Los Angeles', count: 5, percentage: 4.5 },
-        ]}
-        primaryYear={2025}
-        compareYear={2024}
-        isOpen
-      />
-    )
-    expectFixture('table', 'geo-comparison-detail-list', tablesOf(container))
   })
 
   it('retention-gender-table', () => {

@@ -1,6 +1,7 @@
 /**
  * Registration › Geographic, "The list says it" (owner, 2026-12-26, look review 4 question 5a): the ranking stands
- * beside the map with the counts on the switch over it, and no boxes on top. A comparison keeps its tables.
+ * beside the map with the counts on the switch over it, and no boxes on top. Two seasons are drawn from the middle
+ * instead: losses to the left, gains to the right (question 5a-2).
  */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,8 +13,11 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import registrationGeoTour from '../../../tours/definitions/registrationGeoTour'
 import GeoAnalysis from './GeoAnalysis'
 
-const { setFilter, maps } = vi.hoisted(() => ({
+const { setFilter, openOther, drilldowns, maps } = vi.hoisted(() => ({
   setFilter: vi.fn(),
+  /** Opens the other season's list. */
+  openOther: vi.fn(),
+  drilldowns: vi.fn(),
   maps: [] as GeoMapProps[],
 }))
 
@@ -27,7 +31,10 @@ vi.mock('../../../hooks/useGeoOverrideCoords', () => ({
 vi.mock('../../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
 vi.mock('../../../hooks/useAddedIn', () => ({ useAddedIn: () => [] }))
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter, drilldownModal: null }),
+  useDrilldown: (options: { otherSeason?: unknown }) => {
+    drilldowns(options)
+    return { setFilter: options.otherSeason ? openOther : setFilter, drilldownModal: null }
+  },
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 vi.mock('../../../components/metrics/geo/GeoMap', () => ({
@@ -77,7 +84,15 @@ function show(
   return render(<GeoAnalysis />)
 }
 
-const COMPARED: Geo = { ...DATA, year: 2025, prior_basis: 'final' }
+const COMPARED: Geo = {
+  ...DATA,
+  year: 2025,
+  by_city: [
+    { city: 'Riverside, CA', count: 32, percentage: 86.5 },
+    { city: 'Springfield, IL', count: 5, percentage: 13.5 },
+  ],
+  prior_basis: 'final',
+}
 const ranking = () => screen.getByRole('group', { name: 'Ranking' })
 const rows = () => screen.getAllByRole('listitem').map((li) => li.textContent)
 
@@ -163,21 +178,66 @@ describe('GeoAnalysis, one season', () => {
 })
 
 describe('GeoAnalysis, two seasons', () => {
-  it('shows the comparison tables under tick boxes that count, and no boxes or ranking', () => {
+  it('draws the change in place of the map, with no tick boxes and nothing to unfold', () => {
     show(query(DATA), query(COMPARED))
     expect(screen.getByRole('heading', { name: 'Where campers come from' })).toBeInTheDocument()
     expect(screen.queryByTestId('geo-map')).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Ranking' })).toBeNull()
-    expect(screen.queryByText(/of campers$/)).toBeNull()
-    expect(screen.getAllByRole('checkbox')[0]?.closest('label')).toHaveTextContent('Cities(2)')
-    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/single-year mode|comparison tables/)).toBeNull()
+    expect(screen.getByText('Fewer from 2 cities').parentElement).toHaveTextContent('−12')
+    expect(screen.getByText('More from 1 city').parentElement).toHaveTextContent('+15')
+    expect(rows()).toEqual([
+      'Riverside, CA32 to 25−7',
+      'Springfield, ILGone5 to 0−5',
+      '+150 to 15NewHillcrest, OR',
+    ])
+    expect(
+      within(ranking())
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['Cities 3', 'Schools 1', 'Synagogues 0', expect.stringMatching(/^Regions \d$/)])
   })
 
-  it('dims the season on screen while the other year is first read, and never says tables that are not there', () => {
+  it("opens this season's campers, and last season's for a place this one has none from", async () => {
+    show(query(DATA), query(COMPARED))
+    await userEvent.click(screen.getByRole('button', { name: /Riverside, CA/ }))
+    const filter = (city: string) => ({ type: 'city', value: city, label: city })
+    expect(setFilter).toHaveBeenCalledExactlyOnceWith(filter('Riverside, CA'))
+    expect(openOther).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /Springfield, IL/ }))
+    expect(openOther).toHaveBeenCalledExactlyOnceWith(filter('Springfield, IL'))
+    expect(setFilter).toHaveBeenCalledOnce()
+  })
+
+  it("reads last season's list on the day its numbers are counted at, and at the final with none", () => {
+    show(
+      query(DATA),
+      query({ ...COMPARED, prior_basis: 'same_point', as_of_date: '2024-12-27', day_offset: 45 })
+    )
+    const other = () =>
+      drilldowns.mock.calls
+        .map(([o]) => o as Record<string, unknown>)
+        .findLast((o) => o['otherSeason'])
+    expect(other()).toMatchObject({
+      year: 2025,
+      otherSeason: { pickedIn: 2026, asOf: '2024-12-27' },
+    })
+    show(query(DATA), query(COMPARED))
+    expect(other()).toMatchObject({ year: 2025, otherSeason: { pickedIn: 2026, asOf: null } })
+  })
+
+  it('draws a season nobody is enrolled for yet against the one before', () => {
+    show(query({ ...DATA, by_city: [], by_school: [] }), query(COMPARED))
+    expect(screen.queryByText('No Geographic Data')).toBeNull()
+    expect(screen.getByText('Fewer from 2 cities').parentElement).toHaveTextContent('−37')
+    expect(screen.getByText('No city has more')).toBeInTheDocument()
+  })
+
+  it('dims the season on screen while the other year is first read, and draws no change yet', () => {
     show(query(DATA), query(undefined, { isLoading: true }))
     expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
     expect(ranking().closest('[inert]')).not.toBeNull()
-    expect(screen.queryByText(/Showing comparison tables below/)).toBeNull()
+    expect(screen.queryByText(/^(Fewer|More) from/)).toBeNull()
   })
 
   it('keeps this season as one season when the other year was never read, and Try again asks for that year alone', async () => {
@@ -208,7 +268,7 @@ describe('GeoAnalysis, two seasons', () => {
   it('keeps both years on screen when only a later refresh of the other year fails', () => {
     show(query(DATA), query(COMPARED, { error: new Error('down') }))
     expect(screen.queryByText(/Failed to load/)).toBeNull()
-    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+    expect(screen.getByText('Fewer from 2 cities')).toBeInTheDocument()
   })
 })
 
@@ -232,7 +292,7 @@ describe('GeoAnalysis, a later refresh that fails', () => {
     const comparison = query(COMPARED, down)
     show(primary, comparison)
     expect(screen.getAllByText(LINE)).toHaveLength(1)
-    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+    expect(screen.getByText('Fewer from 2 cities')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(comparison.refetch).toHaveBeenCalledOnce()
     expect(primary.refetch).not.toHaveBeenCalled()
@@ -258,12 +318,14 @@ describe('the Geographic tour', () => {
   })
 
   it('carries a new version, because its stops changed', () => {
-    expect(registrationGeoTour.version).toBeGreaterThanOrEqual(2)
+    expect(registrationGeoTour.version).toBeGreaterThanOrEqual(3)
   })
 
   it('says what is on the page: a ranking beside the map, not lists to unfold', () => {
     const words = registrationGeoTour.steps.map((s) => String(s.popover?.description)).join(' ')
     expect(words).not.toMatch(/collapse|expand/i)
     expect(words).toMatch(/click a place/i)
+    expect(words).not.toMatch(/table/i)
+    expect(words).toMatch(/losses to the left and gains to the right/)
   })
 })

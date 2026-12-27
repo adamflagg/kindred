@@ -146,7 +146,9 @@ Update this table in the PR that changes a page. Three tests hold it:
 
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 
-**A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
+**A figure staff can click opens a list as long as the figure**, by the figure's own rule. A list of last year is read on the day last year was
+counted at: Geographic's sends that day (`as_of`) and the season a session was picked in (`picked_in`), and
+`fetch_enrolled_on` (`api/services/day_enrolled.py`) answers who had a spot then; `tests/unit/api/test_place_list_as_of_day.py` holds it. `tests/unit/api/test_card_equals_list.py`
 replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick, and the teen waitlist numbers on
 Availability. One figure is longer than its list on purpose (owner, 2026-12-23), and the test names it: Overview's "Enrollment by
 Session Length" bar counts a camper once per session, as the length table on that page does, so a camper in two sessions of one

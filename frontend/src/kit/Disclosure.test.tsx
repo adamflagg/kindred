@@ -70,28 +70,6 @@ describe('Disclosure', () => {
 
   const base = { onToggle: () => {}, title: 'Cedar', icon: Globe, note: '3 jobs' }
 
-  it('band: caret first, muted band, prints (note)', () => {
-    const { container, rerender } = render(
-      <DisclosureButton variant="band" open={false} {...base} />
-    )
-    const button = container.querySelector('button')!
-    expectClasses(
-      button,
-      'bg-muted/40 hover:bg-muted/60 flex w-full items-center justify-between px-4 py-3 transition-colors'
-    )
-    expect(container.querySelector('.lucide-chevron-right')).not.toBeNull()
-    expectClasses(
-      container.querySelector('svg')!,
-      'lucide lucide-chevron-right text-muted-foreground h-4 w-4'
-    )
-    const spans = container.querySelectorAll('span')
-    expectClasses(spans[0]!, 'text-foreground font-semibold')
-    expectClasses(spans[1]!, 'text-muted-foreground text-sm')
-    expect(spans[1]!.textContent).toBe('(3 jobs)')
-    rerender(<DisclosureButton variant="band" open {...base} />)
-    expect(container.querySelector('.lucide-chevron-down')).not.toBeNull()
-  })
-
   it('phase: caret first, -rotate-90 when closed', () => {
     const { container, rerender } = render(
       <DisclosureButton variant="phase" open={false} {...base} />
@@ -151,7 +129,7 @@ describe('Disclosure', () => {
   })
 
   it('other variants carry no type attribute', () => {
-    for (const variant of ['accent', 'band', 'phase', 'rowEnd'] as const) {
+    for (const variant of ['accent', 'phase', 'rowEnd'] as const) {
       const { container, unmount } = render(
         <DisclosureButton variant={variant} open={false} {...base} />
       )

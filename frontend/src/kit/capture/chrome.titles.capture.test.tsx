@@ -68,7 +68,7 @@ vi.mock('../../components/metrics/geo', () => ({
   GeoMap: () => null,
   GeoRanking: () => null,
   GeoLayerToggles: () => null,
-  GeoComparisonDetailList: () => null,
+  GeoChanges: () => null,
 }))
 
 vi.mock('../../components/PreValidateRequestsButton', () => ({

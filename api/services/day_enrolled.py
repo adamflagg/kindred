@@ -49,6 +49,23 @@ class _DayEnrolled:
         return getattr(self._record, name)
 
 
+class _HadASpot:
+    """A record as a list of a past day shows it: enrolled, whatever became of it since, with the day the camper got the
+    spot as its status moment (midday UTC, so a browser reads that same day in California). ``effective_date`` is again
+    the day the family applied."""
+
+    __slots__ = ("_record", "enrollment_date")
+    status = "enrolled"
+    status_id = 2
+
+    def __init__(self, dated: _DayEnrolled) -> None:
+        self._record = dated._record
+        self.enrollment_date = f"{dated.effective_date} 12:00:00.000Z"
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._record, name)
+
+
 def by_day_enrolled(records: Iterable[Any], first_charges: Mapping[tuple[int, int], str]) -> list[Any]:
     """``records`` dated by the day each was enrolled. ``first_charges``: (person, session) CampMinder ids → the first
     charge's time.
@@ -115,3 +132,10 @@ def enrolled_on(records: Iterable[Any], cutoff: date, since: date | None = None)
         elif came is not None and came <= cutoff and (since is None or since <= came):
             enrolled.append(record)
     return enrolled, left
+
+
+async def fetch_enrolled_on(repo: MetricsRepository, year: int, cutoff: date) -> list[Any]:
+    """``year``'s campers with a spot at the end of ``cutoff``, as a list shows them: the records behind a same-point
+    count, so a number and its list hold the same campers."""
+    enrolled, _ = enrolled_on(await fetch_by_day_enrolled(repo, year), cutoff)
+    return [_HadASpot(record) for record in enrolled]

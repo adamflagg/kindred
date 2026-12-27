@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.metrics import DrilldownAttendee, DrilldownSession
 from api.services.cancellation_service import CANCELLED_STATUSES, PriorStatus, classify_prior_status
+from api.services.day_enrolled import fetch_enrolled_on
 from api.services.extractors import (
     counted_by_binary_field,
     extract_age_band,
@@ -25,6 +27,7 @@ from api.services.extractors import (
     is_new_camper,
     is_returning_camper,
 )
+from api.services.season_pairing import picked_sessions_in
 from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
@@ -133,6 +136,9 @@ _PLACE_EXTRACTORS: dict[str, Callable[[Any], str]] = {
     "synagogue": extract_synagogue,
 }
 
+# The lists that can show a season as another one's comparison (``as_of``, ``picked_in``)
+PLACE_BREAKDOWNS = frozenset(_PLACE_EXTRACTORS)
+
 # Where "Enrolled In" / "Has Other Sessions" look for a camper's other enrollments: every summer
 # type plus the teen programs, whatever scope is picked. WaitlistService and CancellationService
 # count their Has/No Other Sessions cards this way, so the lists and Enrolled In cells match them.
@@ -233,6 +239,8 @@ class DrilldownService:
         include_teen_pipeline: bool = False,
         all_parts: bool = False,
         returned_only: bool = False,
+        as_of: date | None = None,
+        picked_in: int | None = None,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria (see ``_list_attendees``).
 
@@ -251,6 +259,8 @@ class DrilldownService:
             include_teen_pipeline=include_teen_pipeline,
             all_parts=all_parts,
             returned_only=returned_only,
+            as_of=as_of,
+            picked_in=picked_in,
         )
         return await self._with_person_fields(year, rows)
 
@@ -303,6 +313,17 @@ class DrilldownService:
             sessions, row_cm_id
         )
 
+    async def _compared_session_ids(
+        self, year: int, session_cm_id: int | None, picked_in: int | None
+    ) -> set[int] | None:
+        """The sessions of ``year`` a session picked in another season compares with; None with no such pick."""
+        if session_cm_id is None or picked_in is None or picked_in == year:
+            return None
+        pick = SessionPick(year=picked_in, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+        return picked_sessions_in(
+            pick, await self.repo.fetch_sessions(picked_in, None), await self.repo.fetch_sessions(year, None), year
+        )
+
     async def _cohort_session_ids(self, year: int, session_types: list[str] | None) -> set[int] | None:
         """The session cm_ids the cards count for ``session_types``: teen sessions gated to the summer window.
 
@@ -327,6 +348,8 @@ class DrilldownService:
         include_teen_pipeline: bool = False,
         all_parts: bool = False,
         returned_only: bool = False,
+        as_of: date | None = None,
+        picked_in: int | None = None,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria.
 
@@ -346,6 +369,10 @@ class DrilldownService:
                 them (RegistrationService.calculate_registration).
             returned_only: Retention's "Returning Campers by Gender", whose slices count the campers who returned: the
                 list holds only them. Needs compare_year.
+            as_of: Geographic's other season (``PLACE_BREAKDOWNS`` only): list who had a spot on this day, as that season's
+                number counts them (RegistrationService's same-point read), not who has one now.
+            picked_in: Geographic's other season: the season session_cm_id was picked in. The list then reads the sessions
+                the pick compares with (``pick_in_season``), as that season's number does.
 
         Returns:
             List of DrilldownAttendee records matching the criteria.
@@ -360,6 +387,9 @@ class DrilldownService:
 
         # Fetch sessions first to find AG sessions with matching parent
         sessions = await self.repo.fetch_sessions(year, session_types)
+        compared_ids = await self._compared_session_ids(year, session_cm_id, picked_in)
+        if compared_ids is not None:
+            session_cm_id = None  # the pick's id means nothing in this season
         ag_session_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
         if all_parts and session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
@@ -376,6 +406,8 @@ class DrilldownService:
             scope_session_ids = cohort_session_ids
         else:
             scope_session_ids = cohort_session_ids & duration_ids
+        if compared_ids is not None:
+            scope_session_ids = compared_ids if scope_session_ids is None else scope_session_ids & compared_ids
 
         # On every Retention list a picked session chooses last year's group as the page does: the pick is this
         # year's, found in the base year by its session lineage with its all-gender cabins (match_with_cabins, the
@@ -490,7 +522,9 @@ class DrilldownService:
 
         # Fetch data in parallel
         attendees, persons = await asyncio.gather(
-            self.repo.fetch_attendees(year, status_filter),
+            self.repo.fetch_attendees(year, status_filter)
+            if as_of is None
+            else fetch_enrolled_on(self.repo, year, as_of),
             self.repo.fetch_persons(year),
         )
 
