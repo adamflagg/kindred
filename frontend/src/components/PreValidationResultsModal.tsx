@@ -26,7 +26,7 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../kit/States'
 
 interface CapacityBreakdownItem {
@@ -469,7 +469,9 @@ export default function PreValidationResultsModal({
           onSelectCamper={setSelectedCamperId}
         />
         {impossibility_report.total_impossible === 0 ? (
-          <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">
+          <div
+            className={`rounded-lg border border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] p-4 ${KIT_OK_BG} ${KIT_OK_INK}`}
+          >
             <CheckCircle2 className="mr-2 inline-block h-5 w-5" />
             No impossible requests found for this scenario.
           </div>

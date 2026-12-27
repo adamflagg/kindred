@@ -33,13 +33,12 @@ This field commonly contains:
    target_name = person's name
 
 3. "age_preference" - Preference for older/younger cabinmates (no specific person named)
-   Leave target_name null.
-   Set age_direction to "older" or "younger" for a clear direction.
-   Leave age_direction null if the preference is undirected (e.g. "age-appropriate cabin").
-   Use when text says "prefers older kids" without naming anyone specific
+   Use when text says "prefers older kids" without naming anyone specific.
+   See AGE PREFERENCE RULES: the camper's own age or grade is NOT a request.
 
 IMPORTANT: Parents often embed negative requests in this field. Extract BOTH positive and negative.
 
+{age_preference_rules}
 === SIBLING NAMING GUARDRAILS ===
 
 The requester's last name is included in the requester info above.
@@ -117,9 +116,13 @@ Example 6 - Directional age preference:
 Input: "Better with younger kids who are a little gentler. Ethan is citizenship oriented"
 Output: 1 age_preference request with age_direction="younger" (target_name null; no person named, just preference)
 
-Example 7 - Undirected age preference:
-Input: "Age-wise, prefers an age-appropriate cabin — no strong preference"
-Output: 1 age_preference request with age_direction=null (target_name null) — undirected; staff will review.
+Example 7 - Own grade beside a name (own grade is not a request):
+Input: "Emma Wilson, and other girls in her own grade"
+Output: 1 bunk_with request for "Emma Wilson", nothing for the grade
+
+Example 8 - Only own age or grade:
+Input: "Kids around her own age would be great"
+Output: 0 requests (empty requests array)
 
 === TEMPORAL CONFLICTS (CRITICAL!) ===
 
@@ -155,7 +158,7 @@ IGNORE Family Camp content entirely:
 For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
-- age_direction: age_preference requests only — "older", "younger", or null (undirected).
+- age_direction: age_preference requests only — "older" or "younger" (see AGE PREFERENCE RULES).
 - keywords_found: Priority words like "must", "important", "critical", "first choice"
 
 CRITICAL — target_name MUST be ONLY the person's name. Strip leading enumeration

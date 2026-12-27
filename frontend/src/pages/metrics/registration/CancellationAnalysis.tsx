@@ -54,7 +54,7 @@ import {
 } from '../../../utils/sessionUtils'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
-import { failedRefresh } from '../../../utils/failedRefresh'
+import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -175,7 +175,7 @@ export default function CancellationAnalysis() {
     compareYear,
     filterOptions
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, error, isPlaceholderData } = primary
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
@@ -190,8 +190,6 @@ export default function CancellationAnalysis() {
     comparison?.isPlaceholderData === true ||
     (compData !== undefined && sessionsRunLoading)
   const addedIn = useAddedIn(compData)
-  // With no comparison to show (MG-8) the charts read as one year, full width
-  const comparing = isComparing && unavailableLine === null
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -243,11 +241,21 @@ export default function CancellationAnalysis() {
   // The session lineage map pairs this season's sessions with the compare year's, never by name;
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
-  const lineagesNeeded = compareYear !== null
+  const failed = failedReads({
+    main: primary,
+    compare: comparison,
+    compareName: compareYear,
+    pairing:
+      compareYear !== null
+        ? [lineages, { data: sessionsRun, error: sessionsRunError, refetch: retrySessionsRun }]
+        : [],
+  })
+  // With no comparison to show (MG-8, or a compare year never read) the charts read as one year, full width
+  const comparing = isComparing && unavailableLine === null && !failed.compareUnread
+  const lineagesNeeded = compareYear !== null && !failed.compareUnread
   const pairingError = lineagesNeeded
     ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
     : null
-  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -294,14 +302,12 @@ export default function CancellationAnalysis() {
 
   return (
     <QueryGuard
-      onRetry={() => {
-        if (error) void refetch()
-        beside.retry()
-      }}
-      isPlaceholderData={busy}
+      onRetry={failed.retry}
+      isPlaceholderData={busy || failed.askingAgain}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
-      error={error ?? beside.error}
+      error={failed.error}
+      failedWords={failed.words}
       data={data}
       label="cancellations"
     >
