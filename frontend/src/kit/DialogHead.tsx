@@ -102,7 +102,7 @@ function FadeHead({ titleId, title, icon: Icon, tone = 'note', action, children 
       <div className="min-w-0">
         <h2
           id={titleId}
-          className="font-display text-foreground text-lg leading-tight font-bold [overflow-wrap:anywhere]"
+          className="font-display text-foreground text-lg leading-[22px] font-bold [overflow-wrap:anywhere]"
         >
           {title}
         </h2>
