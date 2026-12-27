@@ -229,13 +229,13 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/metrics/registration/GeoAnalysis.tsx'],
     nearest: ['page-head.title-metrics', 'page-head.title-account'],
-    note: 'inline primary icon, text-2xl sans, no font-display',
+    note: 'inline primary icon, text-2xl; the page’s controls end the line (look review 4, 2026-12-26)',
     specimen: () => (
       <PageTitle
         variant="geo"
         icon={Globe}
-        title="Geographic Analysis"
-        subtitle="Explore where your campers come from"
+        title="Where campers come from"
+        action={<span>Cities · Schools</span>}
       />
     ),
   },

@@ -60,8 +60,7 @@ const comparisonListProps = vi.hoisted(() => [] as Array<{ category: string; pen
 
 vi.mock('../../../components/metrics/geo', () => ({
   GeoMap: () => null,
-  GeoSummaryCards: () => null,
-  GeoDetailList: () => null,
+  GeoRanking: () => null,
   GeoLayerToggles: () => null,
   GeoComparisonDetailList: (props: { category: string; pending?: boolean }) => {
     comparisonListProps.push(props)

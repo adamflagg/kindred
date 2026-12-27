@@ -601,10 +601,7 @@ export const entries: KitEntry[] = [
     export: 'DisclosureButton',
     variant: 'band',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/metrics/geo/GeoDetailList.tsx',
-      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
-    ],
+    origin: ['frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx'],
     nearest: ['card.fold-card', 'disclosure.section'],
     note: 'muted band, caret first',
     specimen: () => (

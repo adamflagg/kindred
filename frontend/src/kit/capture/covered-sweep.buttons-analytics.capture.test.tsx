@@ -6,7 +6,6 @@ import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
 import { DrillDownModal } from '../../components/metrics/DrillDownModal'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RecentSignupsCard } from '../../pages/metrics/today/RecentSignupsCard'
 import type { ApiRecentSignups } from '../../types/api-types'
 import type { DrilldownAttendee } from '../../types/metrics'
@@ -67,24 +66,6 @@ describe('button faces, analytics (12d1, unmigrated)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Household' }))
     const fold = document.querySelector('[data-group-heading] button') as HTMLElement
     expectFixture('button', 'drill-down-modal-934', normalisedOuterHtml(fold))
-  })
-
-  it('geo-detail-list:168 renders as captured', () => {
-    render(
-      <GeoDetailList
-        data={[
-          { name: 'Riverside, CA', count: 25, percentage: 30 },
-          { name: 'Hillcrest, OR', count: 10, percentage: 12 },
-        ]}
-        category="city"
-      />
-    )
-    fireEvent.click(screen.getByText('Cities'))
-    expectFixture(
-      'button',
-      'geo-detail-list-168',
-      normalisedOuterHtml(screen.getByText('Riverside, CA').closest('button') as HTMLElement)
-    )
   })
 
   describe('recent-signups-card', () => {

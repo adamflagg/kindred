@@ -112,10 +112,7 @@ export const entries: KitEntry[] = [
     'reportSticky',
     ['table.drill-down', 'table.retention-gender'],
     'Geo detail: solid sticky head, shorter rows, top-ruled rows',
-    [
-      'frontend/src/components/metrics/geo/GeoDetailList.tsx',
-      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
-    ]
+    ['frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx']
   ),
   look(
     'drillDown',

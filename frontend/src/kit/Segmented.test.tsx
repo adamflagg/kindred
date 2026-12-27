@@ -26,6 +26,18 @@ describe('Segmented', () => {
     expect(screen.getByRole('button', { name: 'No funder yet' })).toBeInTheDocument()
   })
 
+  it('writes a count over a thousand with its comma, as every count in the app', () => {
+    render(
+      <Segmented
+        label="Show"
+        value="all"
+        options={[{ value: 'all', label: 'All', count: 1293 }]}
+        onChange={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'All 1,293' })).toBeInTheDocument()
+  })
+
   // The button is a flex box, so the space between the label and its count is dropped: the mock's
   // `.ct { margin-left: 3px }` is what keeps "All 16" from reading "All16".
   it('sets each count 3px off its label, since a flex button drops the space', () => {

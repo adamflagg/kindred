@@ -55,7 +55,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'font-bold font-sans text-[13.5px] leading-normal tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
   ],
   ['labelLink', 'text-left hover:underline'],
-  ['pointerBlock', 'block cursor-pointer text-left'],
   ['inkLinkSm', 'text-foreground text-left text-sm leading-tight font-semibold hover:underline'],
   ['primaryLinkXsCancellationVelocity', 'text-primary hover:text-primary/80 text-xs underline'],
   ['graphZoom', 'bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm'],

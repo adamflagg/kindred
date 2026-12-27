@@ -53,38 +53,15 @@ export type StatTileProps =
       readonly summary?: ReactNode
     }
 
-export type IconTint = 'blue' | 'emerald' | 'amber' | 'primary'
-export type IconTileProps =
-  | {
-      readonly variant: 'side'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly value: ReactNode
-      readonly label: ReactNode
-    }
-  | {
-      readonly variant: 'side-name'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly name: string
-      readonly label: ReactNode
-    }
-  | {
-      readonly variant: 'toggle'
-      readonly icon: TileIcon
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly alert: 'red' | 'amber' | null
-      readonly onClick: () => void
-      readonly testId?: string
-    }
-
-const ICON_TINT = {
-  blue: { chip: 'rounded-lg bg-blue-500/10 p-2', icon: 'h-5 w-5 text-blue-500' },
-  emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
-  amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
-  primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
-} as const
+export interface IconTileProps {
+  readonly variant: 'toggle'
+  readonly icon: TileIcon
+  readonly label: ReactNode
+  readonly value: ReactNode
+  readonly alert: 'red' | 'amber' | null
+  readonly onClick: () => void
+  readonly testId?: string
+}
 
 const TOGGLE_ALERT = {
   red: {
@@ -226,70 +203,27 @@ export function StatTile(props: StatTileProps) {
   }
 }
 
-export function IconTile(props: IconTileProps) {
-  switch (props.variant) {
-    case 'side': {
-      const { icon: Icon, tint, value, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div>
-              <div className="text-foreground text-2xl font-bold">{value}</div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
-        </div>
-      )
-    }
-    case 'side-name': {
-      const { icon: Icon, tint, name, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-foreground truncate text-lg font-bold" title={name}>
-                {name}
-              </div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
-        </div>
-      )
-    }
-    case 'toggle': {
-      const { icon: Icon, label, value, alert, onClick, testId } = props
-      const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
-      return (
-        <button
-          data-testid={testId}
-          onClick={onClick}
-          className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${tone.box}`}
-        >
-          <div
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${tone.chip}`}
-          >
-            <Icon className={`h-5 w-5 ${tone.icon}`} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
-            <p
-              className={
-                tone.value ? `text-lg font-semibold ${tone.value}` : 'text-lg font-semibold'
-              }
-            >
-              {value}
-            </p>
-          </div>
-        </button>
-      )
-    }
-  }
+export function IconTile({ icon: Icon, label, value, alert, onClick, testId }: IconTileProps) {
+  const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
+  return (
+    <button
+      data-testid={testId}
+      onClick={onClick}
+      className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${tone.box}`}
+    >
+      <div
+        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${tone.chip}`}
+      >
+        <Icon className={`h-5 w-5 ${tone.icon}`} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
+        <p className={tone.value ? `text-lg font-semibold ${tone.value}` : 'text-lg font-semibold'}>
+          {value}
+        </p>
+      </div>
+    </button>
+  )
 }
 
 const SCORE_PANEL_TONE = {
