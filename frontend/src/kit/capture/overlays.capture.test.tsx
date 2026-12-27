@@ -498,8 +498,6 @@ describe('plan 08 capture: popovers', () => {
   it('popover/graph-export-menu', async () => {
     render(
       <GraphControls
-        showLabels
-        onToggleLabels={vi.fn()}
         showHelp={false}
         onToggleHelp={vi.fn()}
         isExpanded={false}

@@ -10,7 +10,7 @@
  * member_units is multi-valued: one member is an atomic room, two or more
  * denote a merge.
  */
-import { KIT_BTN, KIT_LINK_SM } from '../../../kit/tokens'
+import { KIT_BTN, KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -251,7 +251,7 @@ export function LodgingAliasesPanel() {
                             type="button"
                             onClick={() => void handleDelete(alias)}
                             aria-label={`Delete ${alias.alias_string}`}
-                            className={KIT_LINK_SM}
+                            className={KIT_LINK_SM_DANGER}
                           >
                             Delete
                           </button>

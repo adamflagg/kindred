@@ -94,6 +94,7 @@ vi.mock('./LodgingAreasDrawer', () => ({ LodgingAreasDrawer: () => <div>AREAS DR
 // assertion on what it does.
 Element.prototype.scrollIntoView = vi.fn()
 
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
 
 // One client per TEST, built outside the render path. Constructing it inside
@@ -309,6 +310,17 @@ describe('LodgingUnitsPanel', () => {
     await waitFor(() => {
       expect(deactivateLodgingUnit).toHaveBeenCalledWith('u1')
     })
+  })
+
+  it('draws Deactivate as a red link beside a green Edit', async () => {
+    await renderPanel()
+
+    expect(screen.getByRole('button', { name: 'Deactivate Cabin A' }).className).toBe(
+      KIT_LINK_SM_DANGER
+    )
+    expect(screen.getByRole('button', { name: 'Edit Cabin A' })).toHaveClass(
+      ...KIT_LINK_SM.split(' ')
+    )
   })
 
   it('collapses an area group', async () => {

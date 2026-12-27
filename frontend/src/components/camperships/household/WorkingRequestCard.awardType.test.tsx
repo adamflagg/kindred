@@ -88,6 +88,17 @@ describe('Award Type… on a request card', () => {
     expect(screen.getByRole('button', { name: 'Save the Award Type' })).toBeInTheDocument()
   })
 
+  it('is the same button, so the same height, as Set Cost… and Set Match… beside it', () => {
+    renderCard(
+      gridRow(),
+      householdPage({ award_types: TYPES, match_funds: [{ key: 'm', name: 'M' }] })
+    )
+    const look = (name: string) => screen.getByRole('button', { name }).className.split(' ')
+    expect(look('Award Type…')).toEqual(expect.arrayContaining(look('Set Match…')))
+    expect(look('Award Type…')).toEqual(expect.arrayContaining(look('Set Cost…')))
+    expect(look('Award Type…')).not.toContain('h-5')
+  })
+
   it('is not offered on a request that is not a summer one', () => {
     renderCard(gridRow({ program_family: 'family_camp' }))
     expect(screen.queryByRole('button', { name: 'Award Type…' })).toBeNull()
@@ -113,6 +124,7 @@ describe('Award Type… on a request card', () => {
     expect(button).toBeDisabled()
     expect(button.className).toContain('disabled:opacity-45')
     expect(button.className).toContain('disabled:cursor-not-allowed')
+    expect(button.className).toContain('disabled:hover:bg-card')
     expect(button).toHaveAttribute(
       'title',
       'Round 1 is posted: undo its Posted to change the award type'

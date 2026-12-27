@@ -125,7 +125,7 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
-/** KIT_LINK_SM in red: Weekend status's Cancel, beside a green Reinstate, and a role's Delete. */
+/** KIT_LINK_SM in red, for words that delete or stop something: Weekend Setup's Delete and Deactivate, a role's Delete. */
 export const KIT_LINK_SM_DANGER =
   'text-red-700 dark:text-red-300 font-medium hover:underline text-xs'
 /** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
@@ -250,7 +250,7 @@ const GLYPH_SHAPE =
   'box-border inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-4 [&_svg]:flex-none'
 /** A close, an edit, a row's approve (`KIT_BTN_ICON` is the boxed one, for a season's chevrons). */
 export const KIT_GLYPH_BTN = `${GLYPH_SHAPE} text-muted-foreground hover:bg-muted hover:text-foreground`
-/** The same while what it turns on is on (the graph's labels, a pinned run). */
+/** The same while what it turns on is on (the graph's help, a pinned run). */
 export const KIT_GLYPH_BTN_ON = `${GLYPH_SHAPE} bg-primary text-primary-foreground`
 /** The same when it deletes, clears or turns down. */
 export const KIT_GLYPH_BTN_DANGER = `${GLYPH_SHAPE} text-red-600 hover:bg-[color-mix(in_oklab,var(--color-red-500)_12%,transparent)] dark:text-red-400`

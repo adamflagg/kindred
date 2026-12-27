@@ -18,8 +18,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 function controls(on: boolean) {
   return render(
     <GraphControls
-      showLabels={on}
-      onToggleLabels={vi.fn()}
       showHelp={on}
       onToggleHelp={vi.fn()}
       isExpanded={on}
@@ -32,27 +30,19 @@ function controls(on: boolean) {
 }
 
 describe('button capture 12b: graph toggles and PDF export', () => {
-  it('GraphControls.tsx:62,:78,:121 label, help and expand toggles, off then on', () => {
+  it('GraphControls.tsx help and expand toggles, off then on', () => {
     const off = controls(false)
     expectFixture(
       'button',
       'graph-controls-off',
-      snip([
-        screen.getByTitle('Show labels'),
-        screen.getByTitle('Toggle help information'),
-        screen.getByTitle('Expand graph'),
-      ])
+      snip([screen.getByTitle('Toggle help information'), screen.getByTitle('Expand graph')])
     )
     off.unmount()
     controls(true)
     expectFixture(
       'button',
       'graph-controls-on',
-      snip([
-        screen.getByTitle('Hide labels'),
-        screen.getByTitle('Toggle help information'),
-        screen.getByTitle('Exit expanded view'),
-      ])
+      snip([screen.getByTitle('Toggle help information'), screen.getByTitle('Exit expanded view')])
     )
   })
 

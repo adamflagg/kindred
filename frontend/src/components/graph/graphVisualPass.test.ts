@@ -94,14 +94,14 @@ describe('#32 unit bubble feather + whitespace gap', () => {
 
 describe('#34 node label wrap', () => {
   it('uses text-wrap: wrap (not ellipsis) on childless nodes', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const style = styleOf(styles, 'node:childless')
     expect(style).toBeDefined()
     expect(style?.['text-wrap']).toBe('wrap')
   })
 
   it('sets text-max-width to allow wrapping on childless nodes', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const style = styleOf(styles, 'node:childless')
     // text-max-width must exist and be a reasonable pixel value (e.g. '80px' or '100px')
     const maxWidth = style?.['text-max-width']
@@ -115,7 +115,7 @@ describe('#34 node label wrap', () => {
 
 describe('#37 highlighted label readability', () => {
   it('highlighted style has a dark text-outline-color (not white) for readability on light bg', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const style = styleOf(styles, '.highlighted')
     expect(style).toBeDefined()
 
@@ -128,7 +128,7 @@ describe('#37 highlighted label readability', () => {
   })
 
   it('highlighted node label color is not white (readable on light bg)', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const style = styleOf(styles, '.highlighted')
     // If color is explicitly set in highlighted style, it must not be white
     const color = style?.['color']
