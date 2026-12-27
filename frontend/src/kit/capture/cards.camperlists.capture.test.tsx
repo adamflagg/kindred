@@ -17,10 +17,8 @@ import { CAPTURE_WAIT } from './wait'
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: () => ({
-      getList: () =>
-        Promise.resolve({
-          items: [{ cm_id: 1000002, first_name: 'Olivia', last_name: 'Chen', year: 2026 }],
-        }),
+      // No such person: the page's bare number, which the fixture holds
+      getList: () => Promise.resolve({ items: [] }),
       getFullList: () => Promise.resolve([]),
     }),
     authStore: { isValid: true, model: { id: 'u1' }, onChange: vi.fn() },

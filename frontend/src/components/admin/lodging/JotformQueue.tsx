@@ -597,9 +597,10 @@ export function JotformQueue({
   return (
     <QueryGuard
       isLoading={queue.isLoading || year <= 0}
-      error={queue.error}
+      error={queue.data ? null : queue.error}
       data={queue.data}
       label="Jotform queue"
+      onRetry={() => void queue.refetch()}
     >
       {(data) => {
         const mine = <T extends { session_cm_id: number }>(rows: readonly T[] | undefined) =>

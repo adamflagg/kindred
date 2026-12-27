@@ -14,13 +14,15 @@ import { formatGradeName } from '../../utils/gradeUtils'
 import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
-import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
+import { LoadError } from '../../kit/QueryGuard'
+import { EmptyPanel, LoadingBlock } from '../../kit/States'
 import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface SiblingsPanelProps {
   siblings: SiblingWithEnrollment[]
   isLoading: boolean
   error: Error | null
+  onRetry?: () => void
   title?: 'Siblings' | 'Household'
   /**
    * The year the record is showing — can be a journey link's `?year=`, not
@@ -33,6 +35,7 @@ export function SiblingsPanel({
   siblings,
   isLoading,
   error,
+  onRetry,
   title = 'Siblings',
   viewingYear: viewingYearProp,
 }: SiblingsPanelProps) {
@@ -47,7 +50,7 @@ export function SiblingsPanel({
         {isLoading ? (
           <LoadingBlock>Loading...</LoadingBlock>
         ) : error ? (
-          <ErrorPanel frame={false} title="Error loading siblings" />
+          <LoadError frame={false} label={title.toLowerCase()} error={error} onRetry={onRetry} />
         ) : siblings.length > 0 ? (
           <div className="space-y-3">
             {siblings.map((sibling) => (

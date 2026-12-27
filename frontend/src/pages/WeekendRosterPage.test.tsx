@@ -16,7 +16,13 @@ import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
-const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const rosterQuery = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
+let friendGroups: { data: unknown; error: Error | null }
 
 let openedCmId: number | null = null
 
@@ -54,7 +60,7 @@ vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
 }))
 
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
-  useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
+  useWeekendFriendGroups: () => ({ isLoading: false, ...friendGroups }),
   useFriendGroupMutations: () => ({
     createGroup: vi.fn(),
     updateGroup: vi.fn(),
@@ -382,6 +388,8 @@ beforeEach(() => {
   rosterQuery.data = { year: 2026, session_cm_id: 1000001, parties: [], units: [], counts: {} }
   rosterQuery.isLoading = false
   rosterQuery.error = null
+  rosterQuery.refetch.mockReset()
+  friendGroups = { data: { groups: [] }, error: null }
   jotformWeekendQueue.mockReset().mockReturnValue({
     data: {
       year: 2026,
@@ -924,6 +932,37 @@ describe('tabs', () => {
       'Groups (0)',
       'Map (0)',
     ])
+  })
+
+  it('shows no number on a tab whose count could not be read, never 0', () => {
+    const failed = { data: undefined, isLoading: false, error: new Error('read timed out') }
+    friendGroups = failed
+    jotformWeekendQueue.mockReturnValue(failed)
+    renderPage('1000002')
+
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toContain('Groups')
+    expect(tabs).toContain('Requests')
+  })
+
+  it('says the roster could not be loaded, and offers Try again', async () => {
+    rosterQuery.data = undefined
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(
+      screen.getByText('Failed to load weekend roster data: read timed out')
+    ).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(rosterQuery.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the weekend on screen when only a later refresh fails', () => {
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(screen.getByRole('tab', { name: /Housing/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load weekend roster/)).not.toBeInTheDocument()
   })
 
   it('offers Housing, Roster, Groups and Map, and no Inventory tab', () => {

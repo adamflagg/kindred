@@ -319,6 +319,39 @@ describe('CamperDetailsPanel', () => {
       })
     })
 
+    it('says a failed read failed, not "Camper not found", and shows the camper once Try again works', async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(
+        await screen.findByText('Failed to load camper data: read timed out')
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Camper not found')).not.toBeInTheDocument()
+
+      mockGetFullListAttendees.mockResolvedValue([EMMA_ATTENDEE])
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText('Bunking Preferences')).toBeInTheDocument()
+    })
+
+    it("says the camper's bunk requests could not be read, instead of leaving the section out", async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListBunkRequests.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(
+        await screen.findByText("Couldn't load bunk requests. Try refreshing.")
+      ).toBeInTheDocument()
+    })
+
+    it("says the camper's siblings could not be read, instead of leaving the section out", async () => {
+      setupDeclinedRequestMocks()
+      mockGetListPersons.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(await screen.findByText("Couldn't load siblings. Try refreshing.")).toBeInTheDocument()
+    })
+
     it('surfaces loading state for the parent-input fetch (#1558)', async () => {
       // Camper data resolves so the panel renders past its top-level spinner,
       // but the original_bunk_requests fetch is left pending so the inline

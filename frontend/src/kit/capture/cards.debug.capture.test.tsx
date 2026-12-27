@@ -26,7 +26,7 @@ vi.mock('../../hooks/useParseAnalysis', () => ({
   usePromptsList: () => ({
     data: { prompts: [{ name: 'bunk_parse', filename: 'bunk_parse.txt', updated_at: null }] },
     isLoading: false,
-    error: new Error('Prompt list unavailable'),
+    error: null,
   }),
   usePrompt: () => ({ data: undefined, isLoading: false, error: null }),
   useUpdatePrompt: () => ({
@@ -256,11 +256,9 @@ describe('card surfaces: summer debug tools', () => {
     const { container } = render(<PromptEditorTab />)
     const cards = Array.from(container.querySelectorAll('div.card-lodge'))
     const editor = cards.find((c) => c.classList.contains('overflow-hidden'))
-    const loadError = cards.find((c) => c.textContent.includes('Failed to Load Prompts'))
     const saveError = cards.find((c) => c.textContent.includes('Save Failed'))
-    if (!editor || !loadError || !saveError) throw new Error('prompt editor cards not found')
+    if (!editor || !saveError) throw new Error('prompt editor cards not found')
     expectFixture('card', 'prompt-editor-tab-338', normalisedOuterHtml(editor))
-    expectFixture('card', 'prompt-editor-tab-377', normalisedOuterHtml(loadError))
     expectFixture('card', 'prompt-editor-tab-394', normalisedOuterHtml(saveError))
   })
 })
