@@ -296,10 +296,10 @@ export function AllCamperRequestsModal({
 
   const header = (
     <div
-      className="border-border/60 border-b pt-[22px] pr-16 pb-[18px] pl-7"
+      className="border-border/60 border-b pt-[22px] pr-16 pb-[18px] pl-7 [--header-wash:var(--color-forest-50)] dark:[--header-wash:var(--color-forest-900)]"
       style={{
         backgroundImage:
-          'radial-gradient(120% 160% at 0% 0%, color-mix(in oklch, var(--color-forest-50, oklch(97% 0.01 145)) 85%, transparent) 0%, transparent 60%)',
+          'radial-gradient(120% 160% at 0% 0%, color-mix(in oklch, var(--header-wash) 85%, transparent) 0%, transparent 60%)',
       }}
     >
       <div className="text-forest-700 dark:text-forest-300 flex items-center gap-3 font-mono text-[10.5px] font-medium tracking-[0.16em] uppercase">
