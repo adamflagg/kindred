@@ -164,7 +164,6 @@ export function GeoManagementPage() {
                 <GeoGapLists
                   gaps={gaps}
                   category={category}
-                  activeOnly={activeOnly}
                   filling={batchResolve.isPending}
                   onResolve={handleOpenResolve}
                   onFillAll={handleBatchResolve}
