@@ -77,4 +77,26 @@ describe('GeoLayerToggles', () => {
     const boxes = getCheckboxes()
     expect(boxes[4]?.checked).toBe(false) // region zones
   })
+
+  it('without counts is the map’s own row: its three layers and the zones, no Regions list', () => {
+    render(
+      <GeoLayerToggles
+        activeLayers={defaultProps.activeLayers}
+        onToggleLayer={vi.fn()}
+        showRegions
+        onToggleRegions={vi.fn()}
+      />
+    )
+    expect(screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)).toEqual([
+      'Cities',
+      'Schools',
+      'Synagogues',
+      'Region zones',
+    ])
+  })
+
+  it('writes a count over a thousand with its comma', () => {
+    render(<GeoLayerToggles {...defaultProps} counts={{ ...defaultProps.counts, city: 1293 }} />)
+    expect(screen.getByText('(1,293)')).toBeInTheDocument()
+  })
 })

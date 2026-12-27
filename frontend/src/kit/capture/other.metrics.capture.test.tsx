@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, beforeAll, describe, it, vi } from 'vitest'
 
 import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 
@@ -15,21 +14,6 @@ afterAll(() => {
 })
 
 describe('plan 13 capture: metrics', () => {
-  it('disclosure: geo detail list closed and open', () => {
-    const view = render(
-      <GeoDetailList
-        category="city"
-        data={[
-          { name: 'San Francisco, CA', count: 25, percentage: 30 },
-          { name: 'Portland, OR', count: 10, percentage: 12 },
-        ]}
-      />
-    )
-    const closed = normalisedHtml(view.container)
-    fireEvent.click(screen.getByText('Cities'))
-    expectFixture('disclosure', 'geo-detail-list', `${closed}\n${normalisedHtml(view.container)}`)
-  })
-
   it('disclosure: geo comparison list closed and open', () => {
     const view = render(
       <GeoComparisonDetailList

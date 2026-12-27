@@ -24,7 +24,6 @@ const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
-const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
 const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
@@ -407,36 +406,10 @@ export const entries: KitEntry[] = [
     () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
   ),
   make(
-    'tile.icon-side',
-    'side',
-    [GEO_CARDS],
-    ['tile.metric'],
-    'owner: the coloured icon chip is its unique value',
-    () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
-    'IconTile'
-  ),
-  make(
-    'tile.icon-name',
-    'side-name',
-    [GEO_CARDS],
-    ['tile.icon-side'],
-    '18px truncating name instead of a count',
-    () => (
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
-    ),
-    'IconTile'
-  ),
-  make(
     'tile.icon-toggle',
     'toggle',
     [GEO_ADMIN],
-    ['tile.icon-side'],
+    ['tile.metric'],
     'button; red/amber when non-zero, no card-lodge',
     () => (
       <IconTile

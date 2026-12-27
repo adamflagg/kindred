@@ -393,19 +393,9 @@ const DIVIDER_ENTRIES: KitEntry[] = [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
     ],
-    ['toolbar.divider-geo'],
+    [],
     'a 24px rule between bulk-bar groups',
     () => <ToolbarDivider variant="bar" />
-  ),
-  make(
-    'toolbar.divider-geo',
-    'ToolbarDivider',
-    'geo',
-    'provisional',
-    ['frontend/src/components/metrics/geo/GeoLayerToggles.tsx'],
-    ['toolbar.divider-bar'],
-    'a 20px rule, hidden below sm',
-    () => <ToolbarDivider variant="geo" />
   ),
 ]
 

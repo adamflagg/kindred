@@ -54,7 +54,6 @@
     "components/metrics/ComparisonSummaryTable.tsx": 1,
     "components/metrics/DrillDownModal.tsx": 1,
     "components/metrics/geo/GeoComparisonDetailList.tsx": 1,
-    "components/metrics/geo/GeoDetailList.tsx": 1,
     "components/metrics/RetentionGenderTable.tsx": 1,
     "components/metrics/SessionBunkHeatmap.tsx": 1,
     "components/metrics/SessionDetailsTable.tsx": 1,
@@ -163,7 +162,7 @@
     "kit/SlideInPanel.tsx": 2,
     "kit/tableLooks.ts": 5,
     "kit/Tick.tsx": 2,
-    "kit/Tiles.tsx": 16,
+    "kit/Tiles.tsx": 10,
     "kit/Toggle.tsx": 1,
     "kit/ToolbarSearch.tsx": 3,
     "layouts/AppLayout.tsx": 1,
@@ -361,7 +360,7 @@
     "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 46,
+    "kit/registry/covered-sweep.tsx#button": 45,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 12,
     "kit/registry/covered-sweep.tsx#note": 3,
@@ -387,8 +386,8 @@
     "kit/registry/tabs.tsx#switch": 6,
     "kit/registry/tiles.tsx#card": 22,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 10,
-    "kit/registry/toolbars.tsx#toolbar": 63
+    "kit/registry/tiles.tsx#tile": 8,
+    "kit/registry/toolbars.tsx#toolbar": 62
   },
   "capturedFamilies": [
     "avatar",

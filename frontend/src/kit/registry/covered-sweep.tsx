@@ -330,7 +330,6 @@ const NEAREST_KIND: ReadonlyArray<
       'amberGlyph',
       'reportTitleFold',
       'labelLink',
-      'pointerBlock',
       'inkLinkSm',
       'primaryLinkXsCancellationVelocity',
       'plainTextXs',
@@ -472,10 +471,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   labelLink: {
     origin: [c('metrics/ChartSideTable.tsx')],
     note: 'left-aligned label that underlines on hover',
-  },
-  pointerBlock: {
-    origin: [c('metrics/geo/GeoDetailList.tsx')],
-    note: 'block left-aligned pointer button',
   },
   inkLinkSm: {
     origin: [c('weekend/WriteInCard.tsx')],
