@@ -551,9 +551,25 @@ class TestSessionMax:
         assert (total.max, total.max_enrolled) == (None, None)
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("gone", [(), (9100022,), (9100002, 9100021, 9100022)], ids=["all", "a cabin's", "none"])
-    async def test_every_page_reads_one_max(self, gone: tuple[int, ...]) -> None:
-        world = whole_summer(maxes={2027: {k: v for k, v in ALL_MAXES.items() if k not in gone}})
+    async def test_a_cabins_typed_0_counts_as_no_places(self) -> None:
+        """This season's cabin and last year's alike (owner, 2026-12-26)."""
+        result = await whole_summer(maxes={2027: {**ALL_MAXES, 9100022: 0}, 2026: {9100004: 16, 9100041: 0}}).forecast()
+        two, cabin = row(result, "Session 2"), row(result, "AG 2 (5-6)")
+        assert (two.max, two.max_missing, cabin.max) == (16, None, 0)
+        assert result.grand_total.max == sum(ALL_MAXES.values()) - 4
+        assert result.lengths is not None
+        half = next(r for r in result.lengths.rows if r.length == "2.5-week")
+        assert [own.prior_max for own in half.by_session or []] == [16]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "changed",
+        [{}, {9100022: None}, {9100022: 0}, {9100002: None, 9100021: None, 9100022: None}],
+        ids=["all", "a cabin's", "a cabin's 0", "none"],
+    )
+    async def test_every_page_reads_one_max(self, changed: dict[int | str, int | None]) -> None:
+        typed: dict[int | str, int | None] = {**ALL_MAXES, **changed}
+        world = whole_summer(maxes={2027: {k: v for k, v in typed.items() if v is not None}})
         today = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in (await world.today()).rows}
         forecast = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in top_rows(await world.forecast())}
         availability = {

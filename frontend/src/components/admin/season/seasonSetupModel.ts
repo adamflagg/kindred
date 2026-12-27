@@ -414,6 +414,20 @@ export function buildRows(
 // Edits
 // ---------------------------------------------------------------------------
 
+/** An all-gender cabin's session: its fee is its parent's, and its Max and goal are added to its parent's. */
+export const isCabin = (row: Pick<SetupRow, 'feeFrom'>) => row.feeFrom !== null
+
+/**
+ * A read-only row takes nothing, except that a not-running cabin takes its Max and goal: with no Max it keeps its whole
+ * session's "not set", and a 0 says it has no places (owner, 2026-12-26). The goal comes with it, because a Max can't be
+ * below one typed before the cabin stopped running.
+ */
+export const takesField = (row: Pick<SetupRow, 'readOnly' | 'feeFrom'>, field: RowField): boolean =>
+  row.readOnly === null ||
+  (row.readOnly === 'notRunning' &&
+    isCabin(row) &&
+    (field === 'capacity_override' || field === 'participant_goal'))
+
 const takesAFee = (row: SetupRow) =>
   row.readOnly === null && !row.feesLocked && row.feeFrom === null
 
@@ -537,12 +551,14 @@ function feeProblem(row: Pick<ShownRow, 'values' | 'stored'>): string | null {
 
 /**
  * A Max below the goal (owner, 2026-12-23): refused when either was just typed. A pair already wrong stops no other
- * save, and a blank Max is always fine (0 reads as blank). `session_max_guard.go` refuses the same writes.
+ * save, and a blank Max is always fine. A 0 reads as blank, except a cabin's, which is no places.
+ * `session_max_guard.go` refuses the same writes.
  */
-function maxProblem({ values, stored }: Pick<ShownRow, 'values' | 'stored'>): string | null {
-  const { capacity_override: max, participant_goal: goal } = values
-  const typed = max !== stored.capacity_override || goal !== stored.participant_goal
-  return typed && max && goal !== null && max < goal ? "Max can't be below the goal" : null
+function maxProblem(row: Pick<ShownRow, 'values' | 'stored' | 'feeFrom'>): string | null {
+  const { capacity_override: max, participant_goal: goal } = row.values
+  const typed = max !== row.stored.capacity_override || goal !== row.stored.participant_goal
+  if (!typed || max === null || goal === null || (max === 0 && !isCabin(row))) return null
+  return max < goal ? "Max can't be below the goal" : null
 }
 
 /** The rows with the edits laid over them. An edit on a row since cancelled, or a fee since locked, is ignored. */
@@ -553,7 +569,7 @@ export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownR
     const filledFrom: Partial<Record<FeeField, string>> = {}
     for (const field of ROW_FIELDS) {
       const cell = edits[cellKey(row.key, field)]
-      if (cell === undefined || row.readOnly !== null) continue
+      if (cell === undefined || !takesField(row, field)) continue
       if (isFeeField(field)) {
         if (!takesAFee(row)) continue
         // A stored fee that arrived under a filled or kept-blank box (a Copy, another person) wins.
@@ -666,7 +682,7 @@ export function buildWrites({
 }): SetupWrites {
   const subcategory = String(year)
   const shown = shownRows(rows, edits)
-  // A read-only row shows its stored values, so it never changes.
+  // A box that takes nothing shows its stored value, so it never changes.
   const gradeRows = shown.filter((r) => hasGrades(r.section))
   const goalRows = shown.filter((r) => r.takesGoal)
   const changed = (field: SeasonField) => seasonChanged(field, edits, stored)

@@ -28,6 +28,8 @@ func TestSessionMaxNeverBelowGoal(t *testing.T) {
 	type row struct{ id, category, season, key, value string }
 	goal := func(value string) row { return row{goalID, "budget", "2027", "session_1001", value} }
 	limit := func(value string) row { return row{maxID, "session_availability", "2027", "1001", value} }
+	cabinGoal := func(value string) row { return row{goalID, "budget", "2027", "session_2001", value} }
+	cabinMax := func(value string) row { return row{maxID, "session_availability", "2027", "2001", value} }
 	goalBody := func(season, key, value string) string {
 		return `{"category":"budget","subcategory":"` + season + `","config_key":"` + key + `","value":` + value + `}`
 	}
@@ -86,6 +88,27 @@ func TestSessionMaxNeverBelowGoal(t *testing.T) {
 		{"a Max lowered in a pair that was already wrong",
 			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":50}`)}, maxID,
 			`{"value":{"capacity_override":40}}`, true},
+		// An all-gender cabin's typed 0 is no places (owner, 2026-12-26), so it is a Max like any other
+		{"a cabin's Max of 0 below its goal", []row{cabinGoal(`{"participant_goal":8}`)}, "",
+			maxBody("2027", "2001", `{"capacity_override":0}`), true},
+		{"a cabin's Max of 0 with a goal of 0", []row{cabinGoal(`{"participant_goal":0}`)}, "",
+			maxBody("2027", "2001", `{"capacity_override":0}`), false},
+		{"a cabin's Max of 0 with no goal", nil, "",
+			maxBody("2027", "2001", `{"capacity_override":0}`), false},
+		{"a goal over a cabin's Max of 0", []row{cabinMax(`{"capacity_override":0}`)}, "",
+			goalBody("2027", "session_2001", `{"participant_goal":8}`), true},
+		{"a cabin's Max raised from 0 in a pair that was already wrong",
+			[]row{cabinGoal(`{"participant_goal":8}`), cabinMax(`{"capacity_override":0}`)}, maxID,
+			`{"value":{"capacity_override":5}}`, false},
+		{"grades saved beside a cabin's 0 in a pair that was already wrong",
+			[]row{cabinGoal(`{"participant_goal":8}`), cabinMax(`{"capacity_override":0}`)}, maxID,
+			`{"value":{"min_grade":3,"capacity_override":0}}`, false},
+		{"a goal over a 0 in a season that lists no such cabin",
+			[]row{{maxID, "session_availability", "2026", "2001", `{"capacity_override":0}`}}, "",
+			goalBody("2026", "session_2001", `{"participant_goal":8}`), false},
+		{"a session's first Max below the goal, over a 0",
+			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":0}`)}, maxID,
+			`{"value":{"capacity_override":50}}`, true},
 	} {
 		s := tests.ApiScenario{
 			Name: tc.name, Method: http.MethodPost, URL: url, Body: strings.NewReader(tc.body),
@@ -103,6 +126,17 @@ func TestSessionMaxNeverBelowGoal(t *testing.T) {
 					rec.Set("subcategory", r.season)
 					rec.Set("config_key", r.key)
 					rec.Set("value", r.value)
+					mustSave(t, app, rec)
+				}
+				sessions := core.NewBaseCollection("camp_sessions")
+				sessions.Fields.Add(&core.NumberField{Name: "cm_id"}, &core.NumberField{Name: "year"},
+					&core.TextField{Name: "session_type"})
+				mustSave(t, app, sessions)
+				for cmID, kind := range map[int]string{1001: "main", 2001: "ag"} {
+					rec := core.NewRecord(sessions)
+					rec.Set("cm_id", cmID)
+					rec.Set("year", 2027)
+					rec.Set("session_type", kind)
 					mustSave(t, app, rec)
 				}
 			},
