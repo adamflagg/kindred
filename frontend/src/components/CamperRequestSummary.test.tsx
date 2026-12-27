@@ -248,6 +248,27 @@ describe('CamperRequestSummary', () => {
     expect(screen.getAllByText('Current request')).toHaveLength(1)
   })
 
+  it('keeps an age preference with no direction, even as the only request', async () => {
+    mockFetch([
+      {
+        id: 'reqBlank',
+        requester_id: 100,
+        requestee_id: 0,
+        request_type: 'age_preference',
+        age_preference_target: '',
+        status: 'pending',
+        disposition_reason: 'undirected_preference',
+        requested_person_name: '',
+        year: 2025,
+        session_id: 1001,
+      } as unknown as BunkRequestsResponse,
+    ])
+    render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="reqBlank" />)
+    const row = await screen.findByTestId('request-row-reqBlank')
+    expect(row).toHaveTextContent('older or younger not chosen')
+    expect(row).toHaveTextContent('Current request')
+  })
+
   it('shows an error state when request fetch fails', async () => {
     mockGetFullList.mockRejectedValue(new Error('Network error'))
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)

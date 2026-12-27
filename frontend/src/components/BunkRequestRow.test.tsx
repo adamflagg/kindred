@@ -504,6 +504,94 @@ describe('BunkRequestRow', () => {
   })
 })
 
+describe('BunkRequestRow — what became of the request', () => {
+  const agePreference = (overrides: Partial<BunkRequestsResponse> = {}) =>
+    makeRequest({
+      request_type: 'age_preference',
+      age_preference_target: 'older',
+      ...overrides,
+    })
+
+  it('says older or younger is not chosen, and never guesses "younger"', () => {
+    const { container } = render(
+      <BunkRequestRow request={agePreference({ age_preference_target: '' })} />
+    )
+    expect(container).toHaveTextContent('Age preference, older or younger not chosen')
+    expect(container).not.toHaveTextContent('Prefers bunking with')
+  })
+
+  it('says a declined age preference is declined', () => {
+    const { container } = render(
+      <BunkRequestRow
+        request={agePreference({ status: 'declined', disposition_reason: 'stale_dated_note' })}
+      />
+    )
+    expect(container).toHaveTextContent(
+      'Prefers bunking with older campers· Declined · Stale note (3+ yrs old)'
+    )
+  })
+
+  it('says a waiting age preference is pending, with the reason', () => {
+    const { container } = render(
+      <BunkRequestRow
+        request={agePreference({
+          age_preference_target: '',
+          status: 'pending',
+          disposition_reason: 'undirected_preference',
+        })}
+      />
+    )
+    expect(container).toHaveTextContent('· Pending · Unclear age preference')
+  })
+
+  it.each(['bunk_with', 'not_bunk_with'] as const)(
+    'gives a %s row its status before the reason too',
+    (request_type) => {
+      const { container } = render(
+        <BunkRequestRow
+          request={makeRequest({
+            request_type,
+            requestee_id: 200,
+            status: 'declined',
+            disposition_reason: 'session_mismatch',
+          })}
+          targetPerson={makePerson()}
+        />
+      )
+      expect(container).toHaveTextContent('· Declined · Different sessions')
+    }
+  )
+
+  it.each([
+    ['an age preference', agePreference(), 'directional_preference', 'Age preference'],
+    ['a friend', makeRequest({ requestee_id: 200 }), 'exact_match', 'Matched'],
+  ])(
+    'leaves out the reason it was once approved after staff decline %s',
+    (_, request, reason, words) => {
+      const { container } = render(
+        <BunkRequestRow
+          request={{ ...request, status: 'declined', disposition_reason: reason }}
+          targetPerson={makePerson()}
+        />
+      )
+      expect(container).toHaveTextContent('· Declined')
+      expect(container).not.toHaveTextContent(words)
+    }
+  )
+
+  it('adds nothing to an approved row', () => {
+    const { container } = render(
+      <BunkRequestRow
+        request={agePreference({
+          status: 'resolved',
+          disposition_reason: 'directional_preference',
+        })}
+      />
+    )
+    expect(container).toHaveTextContent(/^Prefers bunking with older campers$/)
+  })
+})
+
 describe('BunkRequestRow — material age preference marker', () => {
   function ageReq(overrides: Partial<BunkRequestsResponse> = {}): BunkRequestsResponse {
     return makeRequest({
