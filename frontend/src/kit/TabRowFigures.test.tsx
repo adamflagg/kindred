@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { FloatingQueueBadge } from './FloatingQueueBadge'
+import { PAGE_TAB_BAR } from './PageTab'
 import { TabRowFigure, TabRowFigures, TabRowTodo } from './TabRowFigures'
 
 describe('TabRowFigures', () => {
@@ -12,6 +13,17 @@ describe('TabRowFigures', () => {
     // 14px words on 20px lines: two of them are the 40px of a tab.
     expect(container.firstElementChild).toHaveClass('text-sm', 'leading-5')
     expect(container.firstElementChild?.className).not.toMatch(/gap-y|(^| )gap-\d/)
+  })
+
+  it('stands in line with the tabs when there is one line, and centres a second line with it', () => {
+    // Owner, 2026-12-26: with no note under them the figures are level with the tab names, not up where a pair starts.
+    const { container } = render(<TabRowFigures>x</TabRowFigures>)
+    expect(PAGE_TAB_BAR['row-figures'].split(' ')).toContain('items-center')
+    expect(container.firstElementChild).toHaveClass('items-center')
+    // Nothing of its own that would lift or stretch it off the row's centre.
+    expect(container.firstElementChild?.className).not.toMatch(
+      /(^| )(self-|h-|min-h-|content-|m[tby]-|p[tby]-)/
+    )
   })
 
   it('keeps one figure and its words together', () => {
