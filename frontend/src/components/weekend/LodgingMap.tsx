@@ -711,7 +711,7 @@ export function LodgingMap({
             ref={canvasRef}
             data-testid="map-canvas"
             style={{ aspectRatio: `${String(MAP_ASPECT)}` }}
-            className="bg-muted/40 relative w-full touch-none overflow-hidden rounded-xl select-none"
+            className="bg-muted/40 relative isolate w-full touch-none overflow-hidden rounded-xl select-none"
             onClick={(event) => {
               // FIRST, before any early return: consume the pan flag. Every
               // canvas click clears it, which is the whole reason it cannot go

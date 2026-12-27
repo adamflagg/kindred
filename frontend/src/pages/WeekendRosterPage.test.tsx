@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { standInAppHeader } from '../test/appHeader'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
@@ -1688,6 +1689,21 @@ describe('the figures beside the tabs (owner, 2026-12-26)', () => {
       amber().compareDocumentPosition(screen.getByTestId('weekend-print-board')) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+
+  it('stick right under the app header as the page scrolls, on every tab', () => {
+    // A viewer, as below: the roster's export button reads a query this file does not provide.
+    isAdmin = false
+    const removeHeader = standInAppHeader(65)
+    try {
+      for (const view of ['housing', 'roster', 'groups', 'map']) {
+        const { unmount } = renderPage('1000001', view)
+        expect(amber().closest('.sticky'), view).toHaveStyle({ top: '65px' })
+        unmount()
+      }
+    } finally {
+      removeHeader()
+    }
   })
 
   it('open the list of families to place, and close it again', async () => {

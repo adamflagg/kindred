@@ -1,7 +1,15 @@
 import type { LucideIcon } from 'lucide-react'
-import type { ReactElement, ReactNode } from 'react'
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { Link, NavLink, type To } from 'react-router'
 
+import { heldTabsContext } from './heldTabs'
 import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
 
 /**
@@ -200,8 +208,28 @@ function Inner({
   )
 }
 
+/** In a tab row that is held in view (`StickyNav`), tells the row of a click that opens this tab, then that it is open. */
+function useHeldTab({ to, active, onClick }: LoosePageTab) {
+  const held = useContext(heldTabsContext)
+  const id = useId()
+  useLayoutEffect(() => {
+    if (active === true) held?.opened(id)
+  }, [active, held, id])
+  if (held === null) return onClick
+  return (event: MouseEvent) => {
+    // A link clicked with a key held opens elsewhere, and this page stays on its tab.
+    const elsewhere =
+      to !== undefined && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+    if (active === false && !elsewhere) held.opening(id)
+    onClick?.()
+  }
+}
+
 export function PageTab(props: PageTabProps): ReactElement {
-  const { look, children, icon, count, to, active, ...rest } = props as LoosePageTab
+  const loose = props as LoosePageTab
+  const { look, children, icon, count, to, active, ...own } = loose
+  const onClick = useHeldTab(loose)
+  const rest = onClick === undefined ? own : { ...own, onClick }
   const classes = LOOK[look]
   const inner = (
     <Inner look={look} icon={icon} count={count} active={active === true}>

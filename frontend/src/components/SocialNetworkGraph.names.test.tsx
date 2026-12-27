@@ -206,6 +206,15 @@ it('keeps the graph under one line, with Try again, when a later refresh fails',
   expect(refetch).toHaveBeenCalledOnce()
 })
 
+it("keeps its toolbar under the page's stuck tab row, except when it fills the window", async () => {
+  await visit('return')
+  const card = () => screen.getByText('Social Network Graph', { exact: false }).closest('.flex-col')
+  expect(card()).toHaveClass('isolate')
+  await userEvent.click(screen.getByTitle('Expand graph'))
+  expect(card()).toHaveClass('fixed', 'z-50')
+  expect(card()).not.toHaveClass('isolate')
+})
+
 describe('the switch when a choice has nothing to draw', () => {
   /** The main session answers `main`, the AG session `ag`. */
   function sessions(main: unknown, ag: unknown) {

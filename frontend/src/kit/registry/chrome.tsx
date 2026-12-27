@@ -695,7 +695,7 @@ export const entries: KitEntry[] = [
       'frontend/src/pages/WeekendRosterPage.tsx',
     ],
     nearest: [],
-    note: 'bg-background/95 sticky region with a blur; tabs and filters sit inside',
+    note: 'bg-background/95 sticky region with a blur; tabs and filters sit inside. Held under the app header (headerHeight), a solid band across the window',
     specimen: () => (
       <StickyNav>
         <span>Tabs</span>
