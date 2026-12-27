@@ -471,6 +471,7 @@ export default function CamperDetail() {
     if (displayPerson) {
       return (
         <div className="space-y-6">
+          {refreshFailed && <FailedLine onRetry={retryFailedReads} className="" />}
           <RecordCardHead
             back={{ to: '/campers', label: '← Back to All Campers' }}
             title={

@@ -42,8 +42,11 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 let refreshFailed = false
+let moreFailed = false
+const mockFetchNextPage = vi.fn()
 afterEach(() => {
   refreshFailed = false
+  moreFailed = false
 })
 vi.mock('../../../hooks/useSolverRuns', () => ({
   useSolverRuns: () => {
@@ -74,12 +77,13 @@ vi.mock('../../../hooks/useSolverRuns', () => ({
     return {
       data: { pages: [{ items: mockRuns, totalItems: mockRuns.length }] },
       isLoading: false,
-      isError: refreshFailed,
-      isSuccess: !refreshFailed,
-      error: refreshFailed ? new Error('boom') : null,
+      isError: refreshFailed || moreFailed,
+      isFetchNextPageError: moreFailed,
+      isSuccess: !refreshFailed && !moreFailed,
+      error: refreshFailed || moreFailed ? new Error('boom') : null,
       refetch: vi.fn(),
       hasNextPage: false,
-      fetchNextPage: vi.fn(),
+      fetchNextPage: mockFetchNextPage,
       isFetchingNextPage: false,
     }
   },
@@ -173,6 +177,19 @@ describe('SolverDebugPage', () => {
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
     expect(screen.getByText(/OPTIMAL/i)).toBeInTheDocument()
     expect(screen.queryByText(/failed to load solver runs/i)).not.toBeInTheDocument()
+  })
+
+  it('says more runs did not load, and Try again asks for those', () => {
+    mode = 'success'
+    moreFailed = true
+    mockRuns = [
+      { id: 'a', run_id: 'run_xyz', status: 'success', created: '2026-05-08T10:14:00Z', stats: {} },
+    ]
+    render(<SolverDebugPage />, { wrapper })
+    expect(screen.getByText(/Couldn't load more runs/)).toBeInTheDocument()
+    expect(screen.queryByText(/The last refresh failed/)).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(mockFetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('renders the runs table when there are runs', () => {

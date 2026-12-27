@@ -41,6 +41,7 @@ import { OutlierSection } from '../../../components/metrics/RetentionNotableOutl
 import { schoolAxisNames, sessionAxisNames, synagogueAxisNames } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { RetentionGenderTable } from '../../../components/metrics/RetentionGenderTable'
 import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNotes'
@@ -126,13 +127,14 @@ export default function RetentionOverview() {
     priorYear,
     filterOptions
   )
-  const { data: prior, isPlaceholderData: priorPlaceholder } = useRetentionMetrics(
+  const priorRead = useRetentionMetrics(
     priorReady ? priorYear - 1 : 0,
     priorYear,
     priorFilter,
     effectiveTeenPipeline,
     { samePointOf: currentYear }
   )
+  const { data: prior, isPlaceholderData: priorPlaceholder } = priorRead
 
   // Build date lookup from API response (prior year sessions have start_date)
   const priorSessionDateLookup = useMemo(() => {
@@ -146,6 +148,7 @@ export default function RetentionOverview() {
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
   // against last year, so the page waits for the map rather than pair by name.
   const lineages = useSessionLineages()
+  const beside = failedRefresh(priorRead, lineages)
 
   if (isLoading || lineages.isLoading) {
     return <LoadingBlock>Loading retention data...</LoadingBlock>
@@ -256,8 +259,11 @@ export default function RetentionOverview() {
     <Busy
       busy={isPlaceholderData || priorPlaceholder === true}
       what={String(currentYear)}
-      refreshFailed={error !== null}
-      onRetry={() => void refetch()}
+      refreshFailed={(error ?? beside.error) !== null}
+      onRetry={() => {
+        if (error) void refetch()
+        beside.retry()
+      }}
     >
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}

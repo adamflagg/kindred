@@ -308,7 +308,15 @@ export default function SolverDebugPage() {
         />
       ) : null}
 
-      {runs.isError && runs.data && <FailedLine onRetry={() => void runs.refetch()} />}
+      {runs.isError &&
+        runs.data &&
+        (runs.isFetchNextPageError ? (
+          <FailedLine onRetry={() => void runs.fetchNextPage()}>
+            Couldn&apos;t load more runs.
+          </FailedLine>
+        ) : (
+          <FailedLine onRetry={() => void runs.refetch()} />
+        ))}
       {runs.isLoading ? (
         <LoadingBlock>Loading solver runs…</LoadingBlock>
       ) : runs.isError && !runs.data ? (

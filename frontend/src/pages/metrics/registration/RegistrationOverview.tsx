@@ -90,6 +90,7 @@ import type {
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
@@ -282,6 +283,7 @@ export default function RegistrationOverview() {
   const pairingError = lineagesNeeded
     ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
     : null
+  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock>Loading registration data...</LoadingBlock>
@@ -296,7 +298,10 @@ export default function RegistrationOverview() {
       <LoadError
         label="session pairing"
         error={pairingError}
-        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
@@ -465,8 +470,11 @@ export default function RegistrationOverview() {
     <Busy
       busy={busy}
       what={String(busyYear)}
-      refreshFailed={error !== null}
-      onRetry={() => void refetch()}
+      refreshFailed={(error ?? beside.error) !== null}
+      onRetry={() => {
+        if (error) void refetch()
+        beside.retry()
+      }}
     >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <CompareBasisLine

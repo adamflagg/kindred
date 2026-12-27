@@ -157,6 +157,21 @@ describe('CamperDetail when a read fails', () => {
       expect(screen.getByText(/no active enrollments/)).toBeInTheDocument()
     })
 
+    it('keeps the person under one line when a later refresh fails, until Try again works', async () => {
+      const client = open()
+      expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+
+      reads.down.add('attendees')
+      await act(() => client.refetchQueries({ type: 'active' }))
+      expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.getByText('Pilar Birdsong')).toBeInTheDocument()
+
+      reads.down.clear()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    })
+
     it('still shows the bare number when the read worked and there is no such person', async () => {
       const { rows } = (await import('../lib/pocketbase')) as unknown as {
         rows: Record<string, unknown[]>

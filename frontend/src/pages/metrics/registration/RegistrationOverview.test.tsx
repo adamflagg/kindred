@@ -217,6 +217,49 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     screen.getByRole('button', { name: 'Try again' }).click()
     expect(refetch).toHaveBeenCalledTimes(1)
   })
+
+  it.each(['the lineage map', 'the compare year'])(
+    'keeps the comparison under one line when only a later refresh of %s fails',
+    (read) => {
+      comparing()
+      const refetch = vi.fn()
+      const failed = { error: new Error('timeout'), refetch }
+      vi.mocked(useSessionLineages).mockReturnValue({
+        ...loadedLineages(),
+        ...(read === 'the lineage map' ? failed : {}),
+      } as unknown as ReturnType<typeof useSessionLineages>)
+      if (read === 'the compare year') {
+        vi.mocked(useComparisonRegistrationData).mockReturnValue({
+          primary: { data: mockData, isLoading: false, error: null, refetch: vi.fn() },
+          comparison: { data: mockData, isLoading: false, ...failed },
+        } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+      }
+      render(<RegistrationOverview />)
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('asks for the session lists that failed, not only for a map that is already here', () => {
+    comparing()
+    const retrySessionsRun = vi.fn()
+    const session = vi.mocked(useMetricsSession).getMockImplementation()?.()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...session,
+      sessionsRunError: new Error('timeout'),
+      retrySessionsRun,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(retrySessionsRun).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('RegistrationOverview: one season draws its charts in pairs, with no gap', () => {

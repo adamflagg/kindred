@@ -135,6 +135,21 @@ describe('GeoAnalysis with a session picked', () => {
   })
 })
 
+describe("GeoAnalysis when only the compare year's later refresh fails", () => {
+  it('keeps the page under one line, and Try again asks for that year', () => {
+    const refetch = vi.fn()
+    vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
+      primary: { data: emptyGeo, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: { data: { ...emptyGeo, year: 2025 }, error: new Error('timeout'), refetch },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<GeoAnalysis />)
+    expect(screen.getByText('No Geographic Data')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('GeoAnalysis — same point last year (PM-8 A)', () => {
   it('asks for the compare year at the same point of this season', () => {
     render(<GeoAnalysis />)
