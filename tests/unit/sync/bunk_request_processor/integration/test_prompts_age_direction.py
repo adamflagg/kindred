@@ -5,7 +5,8 @@ Each of the 4 prompts that can emit age_preference requests must:
   (b) NOT contain old-shape phrases (target_name = "older"/"younger"/"unclear" or
       age_preference "older"/"younger") that would re-introduce the
       target_name-overload bug class, AND
-  (c) say that the camper's own age or grade makes no age_preference at all.
+  (c) say that the camper's own age or grade makes no age_preference at all, AND
+  (d) say that any other grade is compared with the camper's own, which gives the direction.
 
 `parse_not_bunk_with.txt` is excluded — it forbids age_preference output entirely.
 """
@@ -62,7 +63,16 @@ def test_prompt_does_not_contain_old_shape(prompt_name: str) -> None:
 
 # What the form's own two answers already say: a wish for the camper's own age or grade is no wish
 # for older or younger kids, so it makes no request.
-NO_REQUEST_WORDINGS = ["own age", "own grade", "similar age", "7th graders", "younger or older", "cabin or unit"]
+NO_REQUEST_WORDINGS = [
+    "own age",
+    "own grade",
+    "similar age",
+    '"6th graders" for a 6th grader',
+    '"5th/6th/7th" for a 6th grader',
+    "who a named person is",
+    "younger or older",
+    "cabin or unit",
+]
 
 
 def _rendered(prompt_name: str) -> str:
@@ -70,9 +80,15 @@ def _rendered(prompt_name: str) -> str:
     return format_prompt(prompt_name.removesuffix(".txt"), requester_info="Grade: 5\n", request_text="Own grade")
 
 
+def _rules(prompt_name: str) -> str:
+    """The shared age rules as the model gets them, each run of white space made one space."""
+    rules = _rendered(prompt_name).partition("=== AGE PREFERENCE RULES ===")[2].partition("\n===")[0]
+    return re.sub(r"\s+", " ", rules)
+
+
 @pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
 def test_prompt_says_own_age_or_grade_makes_no_age_preference(prompt_name: str) -> None:
-    rules = _rendered(prompt_name).partition("=== AGE PREFERENCE RULES ===")[2].partition("\n===")[0]
+    rules = _rules(prompt_name)
     no_request = rules.partition("NO age_preference request")[2]
     for wording in NO_REQUEST_WORDINGS:
         assert wording in no_request, f"{prompt_name} must list {wording!r} as making no age_preference"
@@ -80,9 +96,31 @@ def test_prompt_says_own_age_or_grade_makes_no_age_preference(prompt_name: str) 
 
 @pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
 def test_prompt_gives_same_age_or_older_a_direction(prompt_name: str) -> None:
-    rules = _rendered(prompt_name).partition("=== AGE PREFERENCE RULES ===")[2].partition("\n===")[0]
+    rules = _rules(prompt_name)
     assert re.search(r'"same age or older".*"older"', rules)
     assert re.search(r'"same age or younger".*"younger"', rules)
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_compares_another_grade_with_the_campers_own(prompt_name: str) -> None:
+    """A grade that is not only the camper's own is a direction, alone or beside the camper's own."""
+    direction = _rules(prompt_name).partition("NO age_preference request")[0]
+    assert "compare it with the camper's Grade" in direction
+    assert 'For a 6th grader "7th graders" and "6th/7th" are "older"; "5th graders" and "5th/6th" are "younger"' in (
+        direction
+    )
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_does_not_guess_when_the_campers_grade_is_not_known(prompt_name: str) -> None:
+    """Grade is blank, or 0 (kindergarten and "no grade" are both stored as 0): staff read the answer."""
+    unreadable = _rules(prompt_name).partition("Leave age_direction null ONLY")[2]
+    assert "Grade is missing, 0 or below" in unreadable
+
+
+def test_internal_notes_example_compares_the_grades() -> None:
+    example = _rendered("parse_internal_notes.txt").partition('Input: "Bunk with 5th/6th" for a 6th grader')[2]
+    assert example.lstrip().startswith('Output: 1 age_preference request with age_direction="younger"')
 
 
 @pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)

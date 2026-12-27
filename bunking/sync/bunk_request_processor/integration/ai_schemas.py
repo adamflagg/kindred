@@ -91,8 +91,9 @@ class AIBunkRequestItem(AIBaseRequestItem):
 
     age_direction: Literal["older", "younger"] | None = None
     """Direction for age_preference requests. None means the text asks for older or younger kids but the
-    model could not tell which, a failed parse that staff review. A wish for the camper's own age or grade
-    is no age_preference at all (config/prompts/_partials/age_preference_rules.txt).
+    model could not tell which (unreadable, or only a grade is named and the camper's own is not known), a
+    failed parse that staff review. A wish for the camper's own age or grade is no age_preference at all
+    (config/prompts/_partials/age_preference_rules.txt).
     Schema-level only — the provider enforces that drift (e.g. age_direction set on
     non-age_preference, or target_name set on age_preference) is salvaged + logged."""
 

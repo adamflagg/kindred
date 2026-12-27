@@ -56,9 +56,9 @@ Example 2 - Simple age directive:
 Input: "Bunk older"
 Output: 1 age_preference request with age_direction="older"
 
-Example 3 - Grades named with no older or younger (not a request):
-Input: "Bunk with 5th/6th"
-Output: 0 requests
+Example 3 - Grades named with no older or younger (compare with the camper's Grade):
+Input: "Bunk with 5th/6th" for a 6th grader
+Output: 1 age_preference request with age_direction="younger"
 
 Example 4 - CO reference with friend:
 Input: "CO noted friends with Riley Brooks"
