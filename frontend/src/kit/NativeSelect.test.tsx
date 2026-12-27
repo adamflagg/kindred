@@ -29,10 +29,6 @@ const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
     'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
   ],
   [
-    'syncControl',
-    'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
-  ],
-  [
     'auditPerson',
     'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none',
   ],
@@ -55,7 +51,7 @@ describe('NativeSelect', () => {
 
   it('appends layout classes from className', () => {
     const { container } = render(
-      <NativeSelect look="syncControl" className="min-w-[140px]">
+      <NativeSelect look="auditPerson" className="min-w-[140px]">
         <option>a</option>
       </NativeSelect>
     )

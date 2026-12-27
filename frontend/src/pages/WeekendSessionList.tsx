@@ -321,7 +321,6 @@ export default function WeekendSessionList() {
                     <span className="hidden sm:inline">total </span>parties
                   </>
                 }
-                labelSize="xs"
               />
             )}
             {totalUnplaced > 0 && (
@@ -333,7 +332,6 @@ export default function WeekendSessionList() {
                   </>
                 }
                 ink="amber"
-                labelSize="xs"
               />
             )}
           </>

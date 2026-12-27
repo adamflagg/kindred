@@ -272,17 +272,10 @@ export const entries: KitEntry[] = [
     'Captured native select look runSelect.'
   ),
   native(
-    'picker.native-sync-control',
-    'syncControl',
-    ['components/admin/SyncTab.tsx'],
-    ['picker.native-audit-person'],
-    'Captured native select look syncControl.'
-  ),
-  native(
     'picker.native-audit-person',
     'auditPerson',
     ['components/admin/audit/AuditLogTab.tsx', 'components/admin/audit/auditStyles.ts'],
-    ['picker.native-sync-control', 'picker.native-field'],
+    ['picker.native-field'],
     'Captured native select look auditPerson.'
   ),
   list(
