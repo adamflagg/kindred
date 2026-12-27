@@ -93,6 +93,7 @@ export function WeekendStatsBar({
   const partiesAssigned = counts.parties_assigned ?? 0
   const partiesUnassigned = counts.parties_unassigned ?? 0
   const spaces = counts.units_family_available ?? 0
+  const spaceWord = spaces === 1 ? 'space' : 'spaces'
   const unitsTotal = counts.units_total ?? 0
   const spots = counts.spots_family_available ?? 0
 
@@ -154,11 +155,11 @@ export function WeekendStatsBar({
                 names the unit, because the word beside it is outside the button. */}
             <Tooltip
               content="Merging or splitting cabins on the board changes this count"
-              aria-label={`${String(spaces)} spaces`}
+              aria-label={`${String(spaces)} ${spaceWord}`}
             >
               <b>{spaces}</b>
             </Tooltip>{' '}
-            spaces, {spareWords(spaces - partiesTotal)}
+            {spaceWord}, {spareWords(spaces - partiesTotal)}
           </TabRowFigure>
           {/* Beds answer "does this family fit this cabin", the board's question. Present, never leading. */}
           <TabRowFigure>

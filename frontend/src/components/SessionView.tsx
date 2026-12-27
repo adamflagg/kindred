@@ -115,6 +115,14 @@ export default function SessionView() {
   const [selectedBunkArea, setSelectedBunkArea] = useState<BunkArea>('all')
   // Here, not in the board: the amber words beside the tabs open the board's list of unassigned campers.
   const [queueOpen, setQueueOpen] = useState(false)
+  // Shut when the session changes, during render, as the weekend page does. The year and the id, because CampMinder
+  // reuses a session's id across seasons.
+  const boardOf = `${String(currentYear)}:${String(session?.cm_id)}`
+  const [lastBoardOf, setLastBoardOf] = useState(boardOf)
+  if (boardOf !== lastBoardOf) {
+    setLastBoardOf(boardOf)
+    setQueueOpen(false)
+  }
 
   // Fetch solver config values
   const autoApplyEnabled = useSolverConfigValue('solver.auto_apply_enabled', true) as boolean

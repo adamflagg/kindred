@@ -64,6 +64,18 @@ describe('WeekendStatsBar', () => {
     expect(figures(container)).toContain(line)
   })
 
+  it('says one space, not 1 spaces', () => {
+    const { container } = render(
+      <WeekendStatsBar
+        counts={counts({ units_family_available: 1, parties_total: 1 })}
+        spotsNeeded={0}
+        spacesUnmeasured={0}
+      />
+    )
+    expect(figures(container)).toContain('1 space, none to spare')
+    expect(screen.getByRole('button', { name: '1 space' })).toBeInTheDocument()
+  })
+
   it('singularises a lone unmeasured space', () => {
     render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={1} />)
     expect(screen.getByText('1 space not measured')).toBeInTheDocument()

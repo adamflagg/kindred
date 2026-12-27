@@ -5,8 +5,8 @@
  * 280px of permanent width for a list that is usually short and sometimes
  * empty. Summer has never had a rail; this is that divergence closing.
  *
- * `isExpanded` is local. Summer's board owns its badge's open state because
- * other board affordances read it; nothing on the weekend surfaces does.
+ * The page owns the open state where it passes `queueOpen`, so the amber words
+ * beside the tabs can open the list; the badge keeps it otherwise (`useQueueOpen`).
  */
 import { useDroppable } from '@dnd-kit/core'
 import { useCallback, useMemo, useState } from 'react'

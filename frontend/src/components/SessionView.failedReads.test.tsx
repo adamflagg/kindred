@@ -20,7 +20,8 @@ const SESSION_2 = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'mai
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
 }))
-vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
+const at = vi.hoisted(() => ({ year: 2026, second: false }))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => at.year }))
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
 }))
@@ -43,12 +44,12 @@ vi.mock('../hooks/usePermissions', () => ({
 }))
 vi.mock('../hooks/session', () => ({
   useSessionHierarchy: () => ({
-    session: SESSION,
+    session: at.second ? SESSION_2 : SESSION,
     allSessionsForLookup: [SESSION, SESSION_2],
     subSessions: [],
     agSessions: [],
     showAgArea: false,
-    selectedSession: '1001',
+    selectedSession: at.second ? '1002' : '1001',
   }),
   useSolverOperations: () => ({
     isSolving: false,
@@ -117,15 +118,14 @@ vi.mock('./notes/SubjectNotesScope', () => ({
 
 const { default: SessionView } = await import('./SessionView')
 
-function renderTab(tab: string) {
-  render(
-    <MemoryRouter initialEntries={[`/summer/session/1/${tab}`]}>
-      <Routes>
-        <Route path="/summer/session/:sessionId/*" element={<SessionView />} />
-      </Routes>
-    </MemoryRouter>
-  )
-}
+const page = (tab: string) => (
+  <MemoryRouter initialEntries={[`/summer/session/1/${tab}`]}>
+    <Routes>
+      <Route path="/summer/session/:sessionId/*" element={<SessionView />} />
+    </Routes>
+  </MemoryRouter>
+)
+const renderTab = (tab: string) => render(page(tab))
 
 function failed(): Read {
   return {
@@ -140,6 +140,8 @@ function failed(): Read {
 const loading = (): Read => ({ data: undefined, refetch: vi.fn() })
 
 beforeEach(() => {
+  at.year = 2026
+  at.second = false
   reads.bunks = { data: [], refetch: vi.fn() }
   reads.campers = { data: [], refetch: vi.fn() }
   reads.count = { data: 3, refetch: vi.fn() }
@@ -157,6 +159,20 @@ it('opens the list of campers to place from the figures beside the tabs', () => 
   expect(screen.getByText('the list is shut')).toBeInTheDocument()
   fireEvent.click(figures)
   fireEvent.click(screen.getByRole('button', { name: 'Close the list' }))
+  expect(screen.getByText('the list is shut')).toBeInTheDocument()
+})
+
+// A camper's panel, opened from the list, keeps the list up beside it: the press on the switcher then closes neither.
+// By season too: CampMinder reuses a session's id across years.
+it.each([
+  ['another session', { second: true }],
+  ['another season', { year: 2025 }],
+])('shuts the list of campers to place when %s opens', (_, next) => {
+  const { rerender } = renderTab('bunks')
+  fireEvent.click(screen.getByRole('button', { name: 'area stats' }))
+  expect(screen.getByText('the list is open')).toBeInTheDocument()
+  Object.assign(at, next)
+  rerender(page('bunks'))
   expect(screen.getByText('the list is shut')).toBeInTheDocument()
 })
 
