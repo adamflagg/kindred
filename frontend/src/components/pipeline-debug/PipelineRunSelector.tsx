@@ -65,8 +65,14 @@ export function PipelineRunSelector({
               label: `${formatRunDate(run.created)} — Session: ${run.session} — ${String(run.trace_count)} traces${run.pinned ? ' (pinned)' : ''}`,
             })),
           ]}
-          onChange={(v) => onSelectRun(v || null)}
+          onChange={(v) => {
+            // The list also answers a pick of the run it already shows; a new pick clears the filters below.
+            if (v !== (selectedRunId ?? '')) onSelectRun(v || null)
+          }}
           size="field"
+          // A run names every session id it covered, and its trace count comes last: the open list is as wide as the
+          // longest run, and the picked one is cut at the end of the row.
+          className="min-w-0 [&_[role=listbox]]:max-w-[80vw] [&>button]:min-w-0"
         />
 
         {selectedRun && (

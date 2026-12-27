@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import { PipelineRunSelector } from './PipelineRunSelector'
 import type { PipelineRun } from './types'
-import { aidOptions, aidPicked, chooseAid } from '../../test/aidPicker'
+import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../test/aidPicker'
 
 const mockRuns: PipelineRun[] = [
   {
@@ -114,6 +114,33 @@ describe('PipelineRunSelector', () => {
     await chooseAid('Pipeline run', first)
 
     expect(defaultProps.onSelectRun).toHaveBeenCalledWith('run-abc-123')
+  })
+
+  it('says nothing when the run already picked is picked again, so the filters under it stay', async () => {
+    const onSelectRun = vi.fn()
+    render(
+      <PipelineRunSelector
+        {...defaultProps}
+        selectedRunId="run-abc-123"
+        onSelectRun={onSelectRun}
+      />
+    )
+
+    await chooseAid('Pipeline run', /42 traces/)
+    expect(onSelectRun).not.toHaveBeenCalled()
+
+    await chooseAid('Pipeline run', /10 traces/)
+    expect(onSelectRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a long run whole in the open list, and cuts the picked one at the row, never past the page', async () => {
+    render(<PipelineRunSelector {...defaultProps} />)
+
+    await userEvent.click(aidPicker('Pipeline run'))
+    // A run over many sessions names every one of their ids. The kit's own list stops at 320px.
+    const box = screen.getByRole('listbox').parentElement
+    expect(box).toHaveClass('[&_[role=listbox]]:max-w-[80vw]')
+    expect(box).toHaveClass('min-w-0', '[&>button]:min-w-0')
   })
 
   it('highlights the selected run', () => {
