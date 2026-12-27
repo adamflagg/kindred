@@ -1,7 +1,7 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { RefreshFailed } from '../../kit/QueryGuard'
+import { FailedLine } from '../../kit/QueryGuard'
 import { KIT_BTN } from '../../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import {
@@ -178,7 +178,7 @@ export function SheetsTab() {
         </div>
       </div>
 
-      {error && <RefreshFailed onRetry={() => void refetch()} />}
+      {error && <FailedLine onRetry={() => void refetch()} />}
 
       {/* Loading State */}
       {isLoading && <LoadingBlock />}

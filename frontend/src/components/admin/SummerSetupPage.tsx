@@ -4,7 +4,7 @@ import { useLocation, useParams } from 'react-router'
 import { PageBand } from '../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Save, RotateCcw, Search, TreePine, X } from 'lucide-react'
-import { RefreshFailed } from '../../kit/QueryGuard'
+import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
@@ -160,7 +160,7 @@ export function SummerSetupPage() {
       </nav>
 
       {isLoading && <LoadingBlock />}
-      {error && ready && <RefreshFailed onRetry={() => void refetch()} />}
+      {error && ready && <FailedLine onRetry={() => void refetch()} />}
       {error && !ready && <ErrorPanel title="Failed to load configuration" />}
 
       {ready && (

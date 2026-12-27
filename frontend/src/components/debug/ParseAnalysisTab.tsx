@@ -12,7 +12,7 @@ import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { Chip } from '../../kit/Chip'
-import { LoadError } from '../../kit/QueryGuard'
+import { LoadError, FailedLine } from '../../kit/QueryGuard'
 import {
   useGroupedRequests,
   useParsePhase1Only,
@@ -94,6 +94,7 @@ export function ParseAnalysisTab() {
     isLoading: isLoadingGrouped,
     error: groupedError,
     isLoadingError: groupedFailed,
+    isRefetchError: groupedStale,
     refetch: refetchGrouped,
   } = useGroupedRequests({
     year: currentYear,
@@ -132,6 +133,7 @@ export function ParseAnalysisTab() {
     isLoading: isLoadingDetail,
     error: detailError,
     isLoadingError: detailFailed,
+    isRefetchError: detailStale,
     refetch: refetchDetail,
   } = useParseResultsBatchDual(selectedFieldIds)
 
@@ -301,6 +303,7 @@ export function ParseAnalysisTab() {
               )}
             </div>
           </div>
+          {groupedStale && <FailedLine onRetry={() => void refetchGrouped()} />}
           {groupedFailed ? (
             <LoadError label="camper" error={groupedError} onRetry={() => void refetchGrouped()} />
           ) : (
@@ -320,6 +323,7 @@ export function ParseAnalysisTab() {
 
         {/* Right panel: Multi-field detail view (8 cols) */}
         <div className="lg:col-span-8">
+          {detailStale && <FailedLine onRetry={() => void refetchDetail()} />}
           {detailFailed ? (
             <LoadError label="analysis" error={detailError} onRetry={() => void refetchDetail()} />
           ) : (

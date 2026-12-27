@@ -8,8 +8,8 @@
  * connection drops or the server is briefly away: utils/queryRetry.ts), and while the previous result stands in for
  * the next one (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
  * label never sits over the old season's numbers unmarked. When a refresh fails after the page is up, the page stays
- * under one line that says so (`RefreshFailed`). Pages that handle their states inline use `LoadError`,
- * `RefreshFailed` and `Busy` directly.
+ * under one line that says so (`FailedLine`). Pages that handle their states inline use `LoadError`,
+ * `FailedLine` and `Busy` directly.
  */
 
 import type { ReactNode } from 'react'
@@ -45,20 +45,23 @@ export function LoadError({
 }
 
 /**
- * One small line over a page that already shows its data, when a later refresh failed: the data stays (owner,
- * 2026-12-26). `QueryGuard` and `Busy` draw it; a page with neither puts it above what it keeps.
+ * One small line with "Try again", where the failed panel would be too much. By default it stands over a page that keeps
+ * its data when a later refresh failed (owner, 2026-12-26): `QueryGuard` and `Busy` draw it, and a page with neither puts
+ * it above what it keeps. With words of its own it names something small that could not be read.
  */
-export function RefreshFailed({
+export function FailedLine({
   onRetry,
   className = 'mb-2',
+  children = 'The last refresh failed, so this may be out of date.',
 }: {
   onRetry?: (() => void) | undefined
   /** Placement only. */
   className?: string
+  children?: ReactNode
 }) {
   return (
     <StateLine tone="error" small className={className}>
-      The last refresh failed, so this may be out of date.
+      {children}
       {onRetry && (
         <>
           {' '}
@@ -87,13 +90,13 @@ export function Busy({
   busy: boolean | undefined
   what: string | undefined
   steady?: boolean
-  /** The page is up and its last refresh failed: `RefreshFailed` stands above it. */
+  /** The page is up and its last refresh failed: `FailedLine` stands above it. */
   refreshFailed?: boolean
   onRetry?: (() => void) | undefined
   children: ReactNode
 }) {
   // The note keeps its own place in the tree, so the page under it is never drawn afresh when it comes or goes.
-  const note = refreshFailed && <RefreshFailed onRetry={onRetry} />
+  const note = refreshFailed && <FailedLine onRetry={onRetry} />
   if (!busy && !steady) {
     return (
       <>

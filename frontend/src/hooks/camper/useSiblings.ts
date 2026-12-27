@@ -37,6 +37,8 @@ export interface UseSiblingsResult {
   isLoading: boolean
   /** Set only when there is no list to show; a later refresh that fails keeps the one on screen. */
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
   refetch: () => unknown
 }
 
@@ -89,6 +91,7 @@ export function useSiblings(
     isLoading,
     error,
     isLoadingError,
+    isRefetchError,
     refetch,
   } = useQuery({
     queryKey: queryKeys.camperSiblings(householdId, personCmId, currentYear, viewer),
@@ -229,6 +232,7 @@ export function useSiblings(
     siblings,
     isLoading,
     error: isLoadingError ? error : null,
+    refreshFailed: isRefetchError,
     refetch,
   }
 }

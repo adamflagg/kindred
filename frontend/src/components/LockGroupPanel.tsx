@@ -37,7 +37,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
-import { RefreshFailed } from '../kit/QueryGuard'
+import { FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -556,7 +556,7 @@ function LockGroupPanel({
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
           {!isLoading && !isQueryError && (groupsStale || membersStale) && (
-            <RefreshFailed
+            <FailedLine
               className="px-4 pt-3"
               onRetry={() => {
                 if (groupsStale) void refetchGroups()

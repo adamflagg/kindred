@@ -2,7 +2,7 @@ import { Tent } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
-import { Busy, LoadError, QueryGuard, RefreshFailed } from '../QueryGuard'
+import { Busy, LoadError, QueryGuard, FailedLine } from '../QueryGuard'
 import {
   EmptyPanel,
   ErrorPanel,
@@ -106,13 +106,13 @@ export const entries: KitEntry[] = [
     )
   ),
   entry(
-    'refresh-failed',
-    'RefreshFailed',
+    'failed-line',
+    'FailedLine',
     'final',
     ['kit/QueryGuard.tsx', 'components/SessionList.tsx'],
     ['load-error', 'line-error'],
     'One small line over a page that keeps its data when a later refresh failed, with Try again.',
-    () => <RefreshFailed onRetry={() => undefined} />
+    () => <FailedLine onRetry={() => undefined} />
   ),
   entry(
     'query-guard',

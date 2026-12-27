@@ -44,7 +44,7 @@ import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
-import { RefreshFailed } from '../../kit/QueryGuard'
+import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -777,7 +777,7 @@ export function DrillDownModal({
         </span>
       </ToolbarRow>
 
-      {isRefetchError && <RefreshFailed className="px-6 pb-2" onRetry={() => void refetch()} />}
+      {isRefetchError && <FailedLine className="px-6 pb-2" onRetry={() => void refetch()} />}
 
       {/* Table */}
       <div className="flex-1 overflow-auto">

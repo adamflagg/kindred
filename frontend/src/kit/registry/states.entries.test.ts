@@ -23,7 +23,7 @@ describe('state registry entries', () => {
       'state.empty',
       'state.error',
       'state.load-error',
-      'state.refresh-failed',
+      'state.failed-line',
       'state.query-guard',
       'state.line',
       'state.line-loading',

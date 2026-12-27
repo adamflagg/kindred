@@ -15,7 +15,7 @@ import { formatReason } from '../utils/dispositionColors'
 import { sentenceCase } from '../kit/words'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { RefreshFailed } from '../kit/QueryGuard'
+import { FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
@@ -357,7 +357,7 @@ export function AllCamperRequestsModal({
     >
       <div className="px-7 pt-5 pb-6">
         {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
-        {isRefetchError && <RefreshFailed onRetry={() => void refetch()} />}
+        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
         {isLoadingError && <ErrorPanel frame={false} title="Failed to load requests." />}
         {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
         {requests.length > 0 && (

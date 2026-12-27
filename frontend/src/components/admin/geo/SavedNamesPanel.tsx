@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { History, Search } from 'lucide-react'
 import { AlertFold } from '../../../kit/CardSurface'
 import { RowAction } from '../../../kit/RowAction'
-import { RefreshFailed } from '../../../kit/QueryGuard'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { ErrorPanel, StateLine } from '../../../kit/States'
 import { KIT_BTN, KIT_SMALL } from '../../../kit/tokens'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
@@ -53,7 +53,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
 
   return (
     <>
-      {isError && <RefreshFailed className="" onRetry={() => void refetch()} />}
+      {isError && <FailedLine className="" onRetry={() => void refetch()} />}
       <AlertFold
         tone="plain"
         icon={History}

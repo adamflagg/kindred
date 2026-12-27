@@ -90,7 +90,8 @@ import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
-import { LoadError } from '../kit/QueryGuard'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
+import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
@@ -320,6 +321,7 @@ export default function CamperDetailsPanel({
     isLoading: camperLoading,
     error: camperError,
     isLoadingError: camperFailed,
+    isRefetchError: camperStale,
     refetch: refetchCamper,
   } = useQuery({
     queryKey: queryKeys.camperDetails(camperId, currentYear),
@@ -545,6 +547,7 @@ export default function CamperDetailsPanel({
   const {
     data: person,
     isLoadingError: personFailed,
+    isRefetchError: personStale,
     refetch: refetchPerson,
   } = useQuery({
     queryKey: queryKeys.personForSiblings(camperId, currentYear),
@@ -559,7 +562,11 @@ export default function CamperDetailsPanel({
   })
 
   // Fetch bunk requests
-  const { data: bunkRequests = [], isLoadingError: requestsFailed } = useQuery<PanelBunkRequest[]>({
+  const {
+    data: bunkRequests = [],
+    isLoadingError: requestsFailed,
+    isRefetchError: requestsStale,
+  } = useQuery<PanelBunkRequest[]>({
     queryKey: queryKeys.personBunkRequests(camper?.person_cm_id, currentYear),
     queryFn: async (): Promise<PanelBunkRequest[]> => {
       if (!camper?.person_cm_id) throw new Error('No camper person ID')
@@ -615,6 +622,7 @@ export default function CamperDetailsPanel({
   const {
     siblings,
     error: siblingsError,
+    refreshFailed: siblingsStale,
     refetch: refetchSiblings,
   } = useSiblings(
     person?.household_id,
@@ -630,7 +638,12 @@ export default function CamperDetailsPanel({
     originalBunkData,
     isLoading: isLoadingOriginalBunkData,
     error: errorOriginalBunkData,
+    refreshFailed: originalStale,
   } = useOriginalBunkData(camper?.person_cm_id, currentYear)
+
+  const refreshFailed =
+    camperStale || personStale || requestsStale || siblingsStale || originalStale
+  const retryFailedReads = useRetryFailedReads()
 
   // Trigger close - for embedded mode, call directly; for slide panel, start exit animation
   const handleClose = useCallback(() => {
@@ -915,6 +928,7 @@ export default function CamperDetailsPanel({
   // Render the panel content
   const renderContent = () => (
     <div className={embedded ? 'space-y-3' : 'flex-1 space-y-4 overflow-auto'}>
+      {refreshFailed && <FailedLine onRetry={retryFailedReads} className="px-4 pt-3" />}
       {/* Quick Stats Bar */}
       <div
         data-testid="quick-stats-bar"

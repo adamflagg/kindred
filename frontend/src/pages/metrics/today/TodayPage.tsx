@@ -19,7 +19,7 @@ import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
 import { DefRef, DefinitionNotes } from '../../../kit/DefinitionNotes'
-import { RefreshFailed } from '../../../kit/QueryGuard'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { RatioBar } from '../../../kit/charts/Bars'
 import { HeroKeyButton, HeroKeyRow } from '../../../kit/Legend'
@@ -542,7 +542,7 @@ export default function TodayPage() {
           </Card>
 
           {recentError && recentData && recentShown && (
-            <RefreshFailed className="-mb-1" onRetry={() => void recent.refetch()} />
+            <FailedLine className="-mb-1" onRetry={() => void recent.refetch()} />
           )}
           {recentError && !recentData ? (
             <Card as="section" surface="flat">

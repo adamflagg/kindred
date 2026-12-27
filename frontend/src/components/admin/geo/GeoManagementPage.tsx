@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { Checkbox } from '../../../kit/Checkbox'
-import { RefreshFailed } from '../../../kit/QueryGuard'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { KIT_BTN } from '../../../kit/tokens'
 import { ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
@@ -186,7 +186,7 @@ export function GeoManagementPage() {
               />
             ) : gaps ? (
               <>
-                {isError && <RefreshFailed className="" onRetry={() => void refetch()} />}
+                {isError && <FailedLine className="" onRetry={() => void refetch()} />}
                 <NonCanonicalsPanel
                   grouped={gaps.non_canonical_grouped}
                   ungrouped={gaps.non_canonical_ungrouped}

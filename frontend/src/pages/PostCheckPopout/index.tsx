@@ -17,7 +17,7 @@ import { noSessionLine } from '../../utils/noSessionLine'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
-import { RefreshFailed } from '../../kit/QueryGuard'
+import { FailedLine } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { KIT_BTN } from '../../kit/tokens'
 
@@ -267,7 +267,7 @@ function PostCheckPopoutContents({
   return (
     <div className="min-h-screen bg-white">
       {postCheckQuery.isError && (
-        <RefreshFailed className="px-6 pt-3" onRetry={() => void postCheckQuery.refetch()} />
+        <FailedLine className="px-6 pt-3" onRetry={() => void postCheckQuery.refetch()} />
       )}
       <PostCheckContents
         results={postCheckQuery.data}

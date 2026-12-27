@@ -16,7 +16,7 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { RefreshFailed } from '../../../kit/QueryGuard'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { KIT_BTN } from '../../../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { Segmented } from '../../../kit/Segmented'
@@ -129,7 +129,7 @@ export function CanonicalReferenceList({
         />
       )}
 
-      {isError && data && <RefreshFailed className="" onRetry={() => void refetch()} />}
+      {isError && data && <FailedLine className="" onRetry={() => void refetch()} />}
 
       {/* Results */}
       {isLoading ? (

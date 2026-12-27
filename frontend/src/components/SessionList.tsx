@@ -45,7 +45,7 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
-import { RefreshFailed } from '../kit/QueryGuard'
+import { FailedLine } from '../kit/QueryGuard'
 import { KIT_BTN } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
@@ -662,7 +662,7 @@ export default function SessionList() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {isRefetchError && <RefreshFailed onRetry={() => void refetch()} />}
+      {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
       {/* Forest Header */}
       <PageBand
         variant="lander"

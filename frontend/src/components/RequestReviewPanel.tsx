@@ -75,13 +75,16 @@ import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnH
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
-import { LoadError } from '../kit/QueryGuard'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
 import { Checkbox } from '../kit/Checkbox'
+
+/** Stands where the Split window names a source, when the read that tells it failed. */
+const SOURCE_UNREAD = "source couldn't be read"
 
 /** How many requesters a partly failed bulk action names before "and N more". */
 const MAX_FAILED_NAMES = 5
@@ -380,6 +383,7 @@ export default function RequestReviewPanel({
     isLoading,
     error: requestsError,
     isLoadingError: requestsFailed,
+    isRefetchError: requestsStale,
     refetch: refetchRequests,
   } = useQuery({
     queryKey: ['bunk-requests', sessionId, relatedSessionIds, year, queryKeyFilters],
@@ -471,6 +475,7 @@ export default function RequestReviewPanel({
     data: absorbedRequestsData = [],
     isLoading: isLoadingAbsorbedRequests,
     isLoadingError: absorbedRequestsFailed,
+    refetch: refetchAbsorbedRequests,
   } = useQuery({
     queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
     queryFn: async () => {
@@ -485,7 +490,12 @@ export default function RequestReviewPanel({
   })
 
   // Which source was the kept request's own: the merge wrote over it with the strongest one.
-  const { data: ownSourceLinks, isLoading: isLoadingOwnSourceLink } = useQuery({
+  const {
+    data: ownSourceLinks,
+    isLoading: isLoadingOwnSourceLink,
+    isLoadingError: ownSourceLinkFailed,
+    refetch: refetchOwnSourceLink,
+  } = useQuery({
     queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
@@ -495,6 +505,24 @@ export default function RequestReviewPanel({
     },
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
+
+  // Its merged-in requests usually tell (`ownSourceField`), else its own link does. With neither, it is not known: the
+  // strongest source is likely another request's.
+  const splitOwnSource = useMemo(() => {
+    if (!requestToSplit) return undefined
+    const link =
+      ownSourceLinks?.[0]?.source_field ||
+      (ownSourceLinkFailed || absorbedRequestsFailed ? SOURCE_UNREAD : undefined)
+    // An unread list explains nothing, so nothing may be read off it.
+    const mergedIn = absorbedRequestsFailed ? [requestToSplit] : absorbedRequestsData
+    return ownSourceField(requestToSplit, mergedIn, link) || 'Unknown'
+  }, [
+    requestToSplit,
+    absorbedRequestsData,
+    absorbedRequestsFailed,
+    ownSourceLinks,
+    ownSourceLinkFailed,
+  ])
 
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
@@ -517,9 +545,7 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field:
-          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
-          'Unknown',
+        source_field: splitOwnSource ?? 'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -545,7 +571,7 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData, ownSourceLinks])
+  }, [requestToSplit, absorbedRequestsData, splitOwnSource])
 
   // Loading state includes both the request itself and absorbed requests
   const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
@@ -1093,6 +1119,7 @@ export default function RequestReviewPanel({
 
   return (
     <>
+      {requestsStale && <FailedLine onRetry={() => void refetchRequests()} />}
       <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
         <ToolbarRow variant="requestsHead">
@@ -1154,8 +1181,8 @@ export default function RequestReviewPanel({
             </button>
           )}
 
-          {/* Total count: none when the list could not be read, never "0 total" */}
-          {!requestsFailed && (
+          {/* Total count: none until the list is read, never "0 total" */}
+          {!isLoading && !requestsFailed && (
             <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
           )}
         </ToolbarRow>
@@ -1675,6 +1702,11 @@ export default function RequestReviewPanel({
             sourceLinks={sourceLinks}
             isLoadingSourceLinks={isLoadingSourceLinks}
             sourceLinksFailed={absorbedRequestsFailed}
+            ownSourceFailed={ownSourceLinkFailed && splitOwnSource === SOURCE_UNREAD}
+            onRetrySources={() => {
+              if (absorbedRequestsFailed) void refetchAbsorbedRequests()
+              if (ownSourceLinkFailed) void refetchOwnSourceLink()
+            }}
             onSplitComplete={() => {
               splitDialog.close()
               toast.success('Request split successfully')

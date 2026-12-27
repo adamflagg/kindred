@@ -80,6 +80,7 @@ function open() {
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return client
 }
 
 beforeEach(async () => {
@@ -179,6 +180,28 @@ describe('CamperDetail when a read fails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('No siblings found')).toBeInTheDocument()
   })
+
+  it.each(['attendees', 'persons', 'bunk_requests', 'original_bunk_requests'])(
+    'keeps the page under one line when a later refresh of %s fails, until Try again works',
+    async (table) => {
+      const { rows } = (await import('../lib/pocketbase')) as unknown as {
+        rows: Record<string, unknown[]>
+      }
+      rows['persons'] = [{ ...PERSON, household_id: 5 }]
+      const client = open()
+      expect(await screen.findByText('Siblings')).toBeInTheDocument()
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+
+      reads.down.add(table)
+      await act(() => client.refetchQueries({ type: 'active' }))
+      expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.getByText('Siblings')).toBeInTheDocument()
+
+      reads.down.clear()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    }
+  )
 
   it('says the parent input could not be read, instead of leaving it out', async () => {
     reads.down.add('original_bunk_requests')

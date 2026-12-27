@@ -1,6 +1,6 @@
 /** The debug pages say a failed list failed, where the list would be: never a blank editor or "no results". */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -106,6 +106,7 @@ describe('Prompt Editor', () => {
     server.answers['prompts'] = null
     await act(() => client.invalidateQueries())
 
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
     expect(screen.getByText('You read requests.')).toBeInTheDocument()
     expect(screen.queryByText(/failed to load/i)).not.toBeInTheDocument()
   })
@@ -133,4 +134,19 @@ describe('Parse Analysis', () => {
 
     expect(await screen.findByText(/^Failed to load analysis data/)).toBeInTheDocument()
   })
+
+  it.each(['requests-grouped', 'parse-results-batch'])(
+    'keeps what it shows under one line when a later refresh of %s fails',
+    async (read) => {
+      open(<ParseAnalysisTab />)
+      fireEvent.click(await screen.findByText('Pilar Birdsong'))
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+      server.answers[read] = null
+      await act(() => client.invalidateQueries())
+
+      expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.getAllByText('Pilar Birdsong').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/^Failed to load/)).not.toBeInTheDocument()
+    }
+  )
 })

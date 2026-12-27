@@ -25,6 +25,7 @@ import { BunkingLegendButton } from '../BunkingLegend'
 import ModeBadge from '../ModeBadge'
 import OptimizeBunksButton from '../OptimizeBunksButton'
 import { Chip } from '../../kit/Chip'
+import { FailedLine } from '../../kit/QueryGuard'
 import { SessionHead } from '../../kit/SessionHead'
 import { TitleSwitcher } from '../../kit/TitleSwitcher'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -44,6 +45,9 @@ export interface SessionHeaderProps {
   scenarios: Array<{ id: string; name: string }>
   /** Whether scenarios are loading */
   scenarioLoading: boolean
+  /** The list could not be read: `scenarios` is empty for want of an answer. */
+  scenariosFailed?: boolean
+  onRetryScenarios?: (() => void) | undefined
   /** Whether solver is currently running */
   isSolving: boolean
   /** Whether solver results are being applied */
@@ -84,6 +88,8 @@ export default function SessionHeader({
   currentScenario,
   scenarios,
   scenarioLoading,
+  scenariosFailed = false,
+  onRetryScenarios,
   isSolving,
   isApplyingResults,
   capturedScenarioId,
@@ -217,6 +223,12 @@ export default function SessionHeader({
               />
             )}
           </div>
+
+          {scenariosFailed && (
+            <FailedLine onRetry={onRetryScenarios} className="">
+              Couldn&apos;t load the scenarios.
+            </FailedLine>
+          )}
 
           <button
             onClick={onShowScenarioManagement}

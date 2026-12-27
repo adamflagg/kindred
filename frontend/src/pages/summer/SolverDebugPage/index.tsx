@@ -23,7 +23,7 @@ import { SolverFiltersBar } from './SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from './solverColumns'
 import { SolverRunsTable } from './SolverRunsTable'
 import { SweepPanel, type SweepPanelPayload } from './SweepPanel'
-import { RefreshFailed } from '../../../kit/QueryGuard'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 
 const COLUMNS_STORAGE_KEY = 'solver-debug.visible-columns'
@@ -308,7 +308,7 @@ export default function SolverDebugPage() {
         />
       ) : null}
 
-      {runs.isError && runs.data && <RefreshFailed onRetry={() => void runs.refetch()} />}
+      {runs.isError && runs.data && <FailedLine onRetry={() => void runs.refetch()} />}
       {runs.isLoading ? (
         <LoadingBlock>Loading solver runs…</LoadingBlock>
       ) : runs.isError && !runs.data ? (
