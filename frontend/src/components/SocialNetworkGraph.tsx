@@ -9,7 +9,7 @@ import cytoscapeSvg from 'cytoscape-svg'
 import { useYear } from '../hooks/useCurrentYear'
 import { useBunkNames } from '../hooks/useBunkNames'
 import { Network } from 'lucide-react'
-import { QueryGuard } from '../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../kit/QueryGuard'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import clsx from 'clsx'
 import {
@@ -223,6 +223,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     error,
     isFetching,
     isPlaceholderData,
+    refetch,
   } = useScopedGraphData(dataSessionCmId, fetchFilter)
 
   // Graceful degradation: an active scope that resolves to zero nodes falls back
@@ -255,8 +256,9 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     error == null &&
     (graphData?.nodes.length ?? 0) === 0 &&
     ((resolved.active && !degraded) || (degraded && isFetching) || isPlaceholderData)
+  // With an error it is the last good answer: the graph stays, under a line saying the refresh failed.
   const shownGraph =
-    isLoading || fallbackPending || error || !graphData?.nodes.length ? undefined : graphData
+    isLoading || fallbackPending || !graphData?.nodes.length ? undefined : graphData
 
   // Compute the set of grades present in the current data for the legend
   const existingGrades = useMemo(() => {
@@ -809,13 +811,15 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
           </div>
         </ToolbarRow>
 
+        {shownGraph && error && <FailedLine onRetry={() => void refetch()} className="px-4 py-2" />}
         {/* Only the drawing gives way to a loading, failed or empty note. The row above holds the All / Boys / Girls /
-                AG switch, which is the way back from a choice with nothing to draw. */}
+            AG switch, which is the way back from a choice with nothing to draw. */}
         <QueryGuard
           isLoading={isLoading || fallbackPending}
-          error={error}
+          error={shownGraph ? null : error}
           data={shownGraph}
           label="social network"
+          onRetry={() => void refetch()}
           emptyMessage={graphData?.warnings?.[0] ?? 'No social network data available'}
           frame={false}
         >

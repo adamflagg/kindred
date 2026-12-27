@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 
@@ -23,6 +23,7 @@ vi.mock('react-hot-toast', () => ({
 
 // Candidates offered in the target-picker dropdown (session campers for attendees query)
 let attendeesFixture: Array<Record<string, unknown>> = []
+let requestsFail = false
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
@@ -30,6 +31,7 @@ vi.mock('../lib/pocketbase', () => ({
       getFullList: () => {
         if (name === 'persons') return Promise.resolve(personsFixture)
         if (name === 'attendees') return Promise.resolve(attendeesFixture)
+        if (requestsFail) return Promise.reject(new Error('offline'))
         return Promise.resolve(bunkRequestsFixture)
       },
       update: (...args: unknown[]) => updateMock(...args),
@@ -55,6 +57,7 @@ vi.mock('react-router', () => ({
 
 beforeEach(() => {
   userFixture = BUNKING_STAFF
+  requestsFail = false
   bunkRequestsFixture = []
   personsFixture = []
   attendeesFixture = []
@@ -66,7 +69,7 @@ beforeEach(() => {
 
 function renderModal(overrides: Partial<React.ComponentProps<typeof AllCamperRequestsModal>> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <AllCamperRequestsModal
         isOpen={true}
@@ -79,6 +82,7 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof AllCamperReq
       />
     </QueryClientProvider>
   )
+  return { ...view, qc }
 }
 
 describe('AllCamperRequestsModal shell', () => {
@@ -103,6 +107,37 @@ describe('AllCamperRequestsModal shell', () => {
   it('does not render when isOpen is false', () => {
     const { container } = renderModal({ isOpen: false })
     expect(container.textContent).not.toContain('Emma Johnson')
+  })
+})
+
+describe('AllCamperRequestsModal, a read that fails', () => {
+  const REQUEST = {
+    id: 'req1',
+    request_type: 'bunk_with',
+    requestee_id: 1000002,
+    requested_person_name: 'Liam Garcia',
+    status: 'resolved',
+    source_field: 'bunk_with',
+    year: 2026,
+  }
+
+  it('says it failed when nothing was read yet', async () => {
+    requestsFail = true
+    renderModal()
+    expect(await screen.findByText('Failed to load requests.')).toBeInTheDocument()
+    expect(screen.queryByText(/The last refresh failed/)).toBeNull()
+  })
+
+  it('keeps the cards under one line when a later refresh fails', async () => {
+    bunkRequestsFixture = [REQUEST]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    const { qc } = renderModal()
+    await screen.findAllByText('Liam Garcia')
+    requestsFail = true
+    await act(() => qc.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getAllByText('Liam Garcia').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Failed to load requests.')).toBeNull()
   })
 })
 

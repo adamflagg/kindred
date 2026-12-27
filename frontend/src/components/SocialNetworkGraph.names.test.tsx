@@ -29,6 +29,7 @@ vi.mock('../hooks/useBunkNames', () => ({
 vi.mock('../hooks/useLinkedAgSession', () => ({
   useLinkedAgSession: () => ({ agSessionCmId: h.agSessionCmId }),
 }))
+vi.mock('./CamperDetailsPanel', () => ({ default: () => <div data-testid="camper-panel" /> }))
 // The coloured cabin labels are page elements placed by measuring the screen, which jsdom cannot do.
 vi.mock('./graph/bubbleRenderer', () => ({ drawBunkBubbles: vi.fn(), clearBubbles: vi.fn() }))
 vi.mock('cytoscape', async (importOriginal) => {
@@ -173,6 +174,22 @@ describe.each(['first', 'return'] as const)('names on the graph, %s visit', (kin
     expect(camperNames()).toEqual(EVERY_NAME)
     expect(graph().getElementById('1').hasClass('highlighted')).toBe(false)
   })
+})
+
+it('keeps the graph under one line, with Try again, when a later refresh fails', async () => {
+  const refetch = vi.fn()
+  h.query.mockReturnValue({ ...loaded(GRAPH), error: new Error('server is down'), refetch })
+  renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+  await settled()
+  act(() => {
+    graph().getElementById('1').emit('tap')
+  })
+
+  expect(screen.getAllByText(/The last refresh failed/)).toHaveLength(1)
+  expect(screen.queryByText(/Failed to load social network/)).toBeNull()
+  expect(await screen.findByTestId('camper-panel')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(refetch).toHaveBeenCalledOnce()
 })
 
 describe('the switch when a choice has nothing to draw', () => {

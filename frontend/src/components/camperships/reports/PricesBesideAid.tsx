@@ -40,9 +40,10 @@ export function PricesBesideAid({
   return (
     <QueryGuard
       isLoading={prices.isLoading}
-      error={prices.data ? null : prices.error}
+      error={prices.error}
       data={prices.data}
       label="prices beside aid"
+      onRetry={() => void prices.refetch()}
     >
       {(report) => {
         const unpriced = unpricedWords(report)

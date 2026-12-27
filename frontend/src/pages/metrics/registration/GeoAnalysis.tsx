@@ -30,6 +30,7 @@ import {
   type GeoMapLayer,
 } from '../../../components/metrics/geo'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
@@ -85,6 +86,7 @@ export default function GeoAnalysis() {
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const beside = failedRefresh(comparison)
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
@@ -252,11 +254,14 @@ export default function GeoAnalysis() {
       />
 
       <QueryGuard
-        onRetry={() => void refetch()}
+        onRetry={() => {
+          if (error) void refetch()
+          beside.retry()
+        }}
         isPlaceholderData={busy}
         loadingLabel={String(busyYear)}
         isLoading={isLoading}
-        error={error}
+        error={error ?? beside.error}
         data={data}
         label="geographic"
       >

@@ -215,10 +215,11 @@ export function LedgerLines({
       {lines.data === undefined && <Toolbar right={close} />}
       <QueryGuard
         isLoading={lines.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={lines.data ? null : lines.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={lines.error}
         data={lines.data}
         label="the lines behind the total"
+        onRetry={() => void lines.refetch()}
       >
         {(data) => {
           const heading = linesHeading(

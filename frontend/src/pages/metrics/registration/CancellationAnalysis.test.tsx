@@ -376,6 +376,63 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the comparison under one line when only a later refresh of the lineage map fails', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("says so when only the compare year's own later refresh fails", () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    const refetch = vi.fn()
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        isLoading: false,
+        error: null,
+      },
+      comparison: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        error: new Error('timeout'),
+        refetch,
+      },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    const retrySessionsRun = vi.fn()
+    const session = vi.mocked(useMetricsSession).getMockImplementation()?.()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...session,
+      sessionsRunError: new Error('timeout'),
+      retrySessionsRun,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(retrySessionsRun).toHaveBeenCalledTimes(1)
+  })
+
   it('does not wait for the lineage map with no comparison', () => {
     vi.mocked(useMetricsSession).mockReturnValue({
       selectedSessionCmId: null,

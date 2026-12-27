@@ -27,6 +27,7 @@ export interface UseLodgingUnitsResult {
   isSuccess: boolean
   isError: boolean
   error: Error | null
+  refetch: () => void
 }
 
 export interface UseLodgingUnitsOptions {
@@ -63,5 +64,6 @@ export function useLodgingUnits(options: UseLodgingUnitsOptions = {}): UseLodgin
     isSuccess: query.isSuccess,
     isError: query.isError,
     error: query.error,
+    refetch: () => void query.refetch(),
   }
 }

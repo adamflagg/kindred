@@ -32,6 +32,8 @@ export interface UseCamperJourneyResult {
   counts: JourneyCounts
   isLoading: boolean
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
   /**
    * The viewed year's family weekends as a PARENT (kindred#2812) — the one
    * current-year row no live attendee builds. Every other current-year row is
@@ -95,7 +97,7 @@ export function useCamperJourney(
     [familyCabins]
   )
 
-  const error = journeyQ.error ?? null
+  const error = journeyQ.isRefetchError ? null : (journeyQ.error ?? null)
   return {
     rows: journeyQ.data?.rows ?? NO_ROWS,
     currentYearParentRows: journeyQ.data?.currentYearParentRows ?? NO_ROWS,
@@ -104,6 +106,7 @@ export function useCamperJourney(
     // loading — callers render a loader rather than an empty journey.
     isLoading: validPerson && error === null && journeyQ.isPending,
     error,
+    refreshFailed: journeyQ.isRefetchError,
     teenCabinsByWeekend,
     adultCabinsByWeekend,
     familyCabinsByWeekend,

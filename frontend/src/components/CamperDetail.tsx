@@ -53,6 +53,8 @@ import type {
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
 import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { KIT_BTN } from '../kit/tokens'
 import { Card } from '../kit/CardSurface'
 
@@ -335,6 +337,7 @@ export default function CamperDetail() {
     allAttendees,
     isLoading: camperLoading,
     error: camperError,
+    refreshFailed: camperStale,
     refetch: refetchCamper,
   } = useCamperEnrollment(personCmId, currentYear)
 
@@ -344,6 +347,7 @@ export default function CamperDetail() {
     isLoading: personLoading,
     error: personError,
     isLoadingError: personFailed,
+    isRefetchError: personStale,
     refetch: refetchPerson,
   } = useQuery({
     queryKey: ['person', personCmId, currentYear],
@@ -384,27 +388,40 @@ export default function CamperDetail() {
     counts: journeyCounts,
     isLoading: journeyLoading,
     error: journeyError,
+    refreshFailed: journeyStale,
   } = useCamperHistory(personCmId, currentYear, camper, allAttendees)
 
   // Fetch original CSV data using extracted hook
-  const { originalBunkData, error: originalBunkDataError } = useOriginalBunkData(
-    camper?.person_cm_id,
-    currentYear
-  )
+  const {
+    originalBunkData,
+    error: originalBunkDataError,
+    refreshFailed: originalBunkDataStale,
+  } = useOriginalBunkData(camper?.person_cm_id, currentYear)
 
   // Fetch all bunk requests using extracted hook
-  const { allBunkRequests, error: requestsError } = useAllBunkRequests(
-    camper?.person_cm_id,
-    currentYear
-  )
+  const {
+    allBunkRequests,
+    error: requestsError,
+    refreshFailed: requestsStale,
+  } = useAllBunkRequests(camper?.person_cm_id, currentYear)
 
   // Fetch siblings using extracted hook
   const {
     siblings,
     isLoading: siblingsLoading,
     error: siblingsError,
+    refreshFailed: siblingsStale,
     refetch: refetchSiblings,
   } = useSiblings(person?.household_id, personCmId, currentYear, isAdultProgram ? 'adult' : 'child')
+
+  const refreshFailed =
+    camperStale ||
+    personStale ||
+    originalBunkDataStale ||
+    requestsStale ||
+    siblingsStale ||
+    journeyStale
+  const retryFailedReads = useRetryFailedReads()
 
   const retrySiblings = () => void (personFailed ? refetchPerson() : refetchSiblings())
   // The reads behind the page usually fail together, so one press brings all of them back.
@@ -454,6 +471,7 @@ export default function CamperDetail() {
     if (displayPerson) {
       return (
         <div className="space-y-6">
+          {refreshFailed && <FailedLine onRetry={retryFailedReads} className="" />}
           <RecordCardHead
             back={{ to: '/campers', label: '← Back to All Campers' }}
             title={
@@ -487,28 +505,31 @@ export default function CamperDetail() {
 
   // camper is guaranteed non-null past this point.
   return (
-    <CamperDetailBody
-      camper={camper}
-      enrolledCampers={enrolledCampers}
-      currentYear={currentYear}
-      appCurrentYear={appCurrentYear}
-      person={person}
-      allBunkRequests={allBunkRequests}
-      requestsFailed={requestsError !== null && allBunkRequests.length === 0}
-      originalBunkData={originalBunkData}
-      originalBunkDataFailed={originalBunkDataError !== null}
-      siblings={siblings}
-      // The household comes from the person, so siblings wait for that read and fail with it.
-      siblingsLoading={siblingsLoading || personLoading}
-      siblingsError={siblingsError ?? (personFailed ? personError : null)}
-      onRetrySiblings={retrySiblings}
-      camperHistory={camperHistory}
-      journeyCounts={journeyCounts}
-      journeyLoading={journeyLoading}
-      journeyError={journeyError}
-      canManageBunking={canManageBunking}
-      isAdmin={isAdmin}
-      isAdultProgram={isAdultProgram}
-    />
+    <>
+      {refreshFailed && <FailedLine onRetry={retryFailedReads} />}
+      <CamperDetailBody
+        camper={camper}
+        enrolledCampers={enrolledCampers}
+        currentYear={currentYear}
+        appCurrentYear={appCurrentYear}
+        person={person}
+        allBunkRequests={allBunkRequests}
+        requestsFailed={requestsError !== null && !requestsStale}
+        originalBunkData={originalBunkData}
+        originalBunkDataFailed={originalBunkDataError !== null}
+        siblings={siblings}
+        // The household comes from the person, so siblings wait for that read and fail with it.
+        siblingsLoading={siblingsLoading || personLoading}
+        siblingsError={siblingsError ?? (personFailed ? personError : null)}
+        onRetrySiblings={retrySiblings}
+        camperHistory={camperHistory}
+        journeyCounts={journeyCounts}
+        journeyLoading={journeyLoading}
+        journeyError={journeyError}
+        canManageBunking={canManageBunking}
+        isAdmin={isAdmin}
+        isAdultProgram={isAdultProgram}
+      />
+    </>
   )
 }

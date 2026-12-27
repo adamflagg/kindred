@@ -117,6 +117,7 @@ export function UnresolvedAliasQueue() {
       error={queueQuery.error}
       data={queueQuery.data}
       label="unresolved cabin names"
+      onRetry={() => void queueQuery.refetch()}
       emptyMessage="No unresolved cabin names. Other kinds of ingest issue are not shown here."
     >
       {(rows) =>

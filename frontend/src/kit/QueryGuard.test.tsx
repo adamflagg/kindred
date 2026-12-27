@@ -8,6 +8,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { Busy, QueryGuard } from './QueryGuard'
 
@@ -296,5 +297,44 @@ describe('inside a card, frame={false}', () => {
   })
   it('an empty read has no border of its own', () => {
     expect(show(null)).not.toHaveClass('border')
+  })
+})
+
+describe('QueryGuard, a refresh that failed after the page was up', () => {
+  const FAILED = /The last refresh failed/
+  function Row() {
+    const [open, setOpen] = useState(false)
+    return <button onClick={() => setOpen(true)}>{open ? 'row open' : 'row closed'}</button>
+  }
+  const page = (error: Error | null, onRetry?: () => void) => (
+    <QueryGuard isLoading={false} error={error} data={{ n: 1 }} label="session" onRetry={onRetry}>
+      {() => <Row />}
+    </QueryGuard>
+  )
+
+  it('keeps the page and says so in one line, with Try again', () => {
+    const onRetry = vi.fn()
+    render(page(new Error('Network failure'), onRetry))
+    expect(screen.getByText('row closed')).toBeInTheDocument()
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an opened row open when the line comes and when it goes', () => {
+    const { rerender } = render(page(null))
+    fireEvent.click(screen.getByText('row closed'))
+    rerender(page(new Error('down')))
+    expect(screen.getByText('row open')).toBeInTheDocument()
+    rerender(page(null))
+    expect(screen.getByText('row open')).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
+  })
+
+  it('offers no Try again when the page cannot refetch', () => {
+    render(page(new Error('down')))
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

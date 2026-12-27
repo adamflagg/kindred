@@ -129,7 +129,7 @@ export default function ForecastPage() {
     return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="forecast" error={error} onRetry={() => void refetch()} />
   }
 
@@ -228,6 +228,11 @@ export default function ForecastPage() {
     <Busy
       busy={isPlaceholderData || (allSummer && programs.isPlaceholderData)}
       what={String(currentYear)}
+      refreshFailed={error !== null || (shown !== null && programs.error !== null)}
+      onRetry={() => {
+        if (error) void refetch()
+        if (programs.error) void programs.refetch()
+      }}
     >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
