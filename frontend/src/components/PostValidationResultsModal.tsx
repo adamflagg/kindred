@@ -920,8 +920,8 @@ export function PostCheckContents({
       return {
         label: 'Looks good',
         sublabel,
-        icon: AlertCircle,
-        tone: 'warn' as const,
+        icon: CheckCircle2,
+        tone: 'ok' as const,
       }
     }
     // Nothing actionable — use satisfaction tier to set the tone (ring already shows %).

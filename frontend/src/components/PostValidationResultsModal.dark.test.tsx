@@ -272,7 +272,7 @@ describe('Check Bunking, the top of the window', () => {
 
   it.each([
     ['Needs attention', 'red', 0.9, issues, stats],
-    ['Looks good', 'amber', 0.9, amber, quiet],
+    ['Looks good', 'forest', 0.9, amber, quiet],
     ['Excellent!', 'forest', 1, [], quiet],
     ['Looking Good', 'forest', 0.75, [], quiet],
     ['Needs Attention', 'amber', 0.6, elsewhere, quiet],
@@ -282,6 +282,15 @@ describe('Check Bunking, the top of the window', () => {
     expect(within(top).getByRole('heading', { name: title })).toHaveClass('font-display')
     expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
     expect(within(top).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
+  })
+
+  // The owner, Dec 27: "make looks good green".
+  it('gives "Looks good" the check mark of "Looking Good", and still says what there is to review', () => {
+    const top = head(0.9, amber)
+    expect(top).toHaveTextContent('1 cabin to review')
+    expect(within(top).getByTestId('dialog-head-icon').querySelector('svg')).toHaveClass(
+      'lucide-circle-check'
+    )
   })
 
   it('keeps every word in it, and the button that opens its own window', () => {
