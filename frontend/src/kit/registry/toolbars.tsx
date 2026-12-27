@@ -61,7 +61,7 @@ const ROWS: ReadonlyArray<
   [
     'requestsFilters',
     ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.row-area-band'],
+    ['toolbar.row-roster'],
     'Requests panel filter band: px-4 py-2, wrapping row',
   ],
   [
@@ -75,12 +75,6 @@ const ROWS: ReadonlyArray<
     ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
     ['page-head.band-frame'],
     'Campers hero band row inside PageBandFrame: search and filters in a column then a row',
-  ],
-  [
-    'areaBand',
-    ['frontend/src/components/session/AreaFilterBar.tsx'],
-    ['toolbar.row-requests-filters'],
-    'session Area filter band: hairline border, justify-between',
   ],
   [
     'graphHead',

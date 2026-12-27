@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import { ChartCard } from '../../components/metrics/ChartCard'
 import { MetricCard } from '../../components/metrics/MetricCard'
 import { SessionFlowSankey } from '../../components/metrics/SessionFlowSankey'
-import SessionStatsCompact from '../../components/SessionStatsCompact'
+import AreaFilterBar from '../../components/session/AreaFilterBar'
 import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
 import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { WeekendStatsBar } from '../../components/weekend/WeekendStatsBar'
@@ -91,7 +91,7 @@ describe('tile capture: MetricCard', () => {
   })
 })
 
-describe('tile capture: figure strips', () => {
+describe('tile capture: the figures beside a board’s tabs', () => {
   const bunks = [
     { id: 'b1', gender: 'M' },
     { id: 'b2', gender: 'F' },
@@ -102,9 +102,19 @@ describe('tile capture: figure strips', () => {
     { id: 'c3', gender: 'F', session_cm_id: 1 },
   ] as unknown as Camper[]
 
-  it('strip-summer', () => {
-    const { container } = render(<SessionStatsCompact bunks={bunks} campers={campers} />)
-    expectFixture('tile', 'strip-summer', normalisedHtml(container))
+  it('tab-row-summer', () => {
+    const { container } = render(
+      <AreaFilterBar
+        selectedArea="all"
+        onAreaChange={vi.fn()}
+        showAgArea={false}
+        bunks={bunks}
+        campers={campers}
+        agSessionCmIds={[]}
+        onShowUnassigned={vi.fn()}
+      />
+    )
+    expectFixture('tile', 'tab-row-summer', normalisedHtml(container))
   })
 
   function counts(over: Partial<RosterCountSummary> = {}): RosterCountSummary {
@@ -123,7 +133,7 @@ describe('tile capture: figure strips', () => {
     }
   }
 
-  it('strip-weekend-family', () => {
+  it('tab-row-weekend-family', () => {
     const { container } = render(
       <WeekendStatsBar
         counts={counts()}
@@ -132,7 +142,7 @@ describe('tile capture: figure strips', () => {
         attributionChip={<span>Cabin weekend 2</span>}
       />
     )
-    expectFixture('tile', 'strip-weekend-family', normalisedHtml(container))
+    expectFixture('tile', 'tab-row-weekend-family', normalisedHtml(container))
   })
 
   function cabin(code: string, over: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
@@ -179,7 +189,7 @@ describe('tile capture: figure strips', () => {
     }
   }
 
-  it('strip-weekend-adult', () => {
+  it('tab-row-weekend-adult', () => {
     const { container } = render(
       <WeekendStatsBar
         counts={counts({
@@ -198,7 +208,7 @@ describe('tile capture: figure strips', () => {
         units={[cabin('ridge-d'), cabin('pine-1', { shareability: 'single_party', sleeps: 2 })]}
       />
     )
-    expectFixture('tile', 'strip-weekend-adult', normalisedHtml(container))
+    expectFixture('tile', 'tab-row-weekend-adult', normalisedHtml(container))
   })
 })
 

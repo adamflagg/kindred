@@ -6,7 +6,7 @@
  * segment so a tab can be linked and reloaded. See `weekendNames.ts`.
  *
  * Laid out as the summer session view is, one program over: a title that is
- * itself the session switcher, a sticky pill-tab nav, a contextual stats bar,
+ * itself the session switcher, a sticky pill-tab nav with the figures beside it,
  * then the content. What diverges is the domain — parties into spaces rather
  * than campers into bunks, and share/housing requirements rather than bunk
  * requests.
@@ -369,6 +369,10 @@ export default function WeekendRosterPage() {
   } = usePanelParty(parties)
   useDismissOnDeadSpace(familyPanelParty !== null, requestFamilyPanelClose)
 
+  // Housing and Map each draw their own list of families still to place, in the corner, and both stay mounted: this is
+  // which one is open. The amber words beside the tabs open the tab's own, and take the other tabs to Housing's.
+  const [queueView, setQueueView] = useState<'housing' | 'map' | null>(null)
+
   // Closed when the weekend changes, during render, as the three tabs close
   // theirs (kindred#2138): a family enrolled in both weekends still matches, so
   // the hook's own guard never fires. THE YEAR AND THE ID, because CampMinder
@@ -378,6 +382,7 @@ export default function WeekendRosterPage() {
   if (weekend !== lastWeekend) {
     setLastWeekend(weekend)
     closeFamilyPanel()
+    setQueueView(null)
   }
 
   /**
@@ -410,6 +415,25 @@ export default function WeekendRosterPage() {
   const [openedViews, setOpenedViews] = useState<Set<View>>(() => new Set([view]))
   if (!openedViews.has(view)) {
     setOpenedViews(new Set(openedViews).add(view))
+  }
+
+  // REPLACE, not push. Three tabs and a habit of clicking through them would turn Back into a tour of the tabs you
+  // just left; the weekend is the destination, the tab is where you are standing in it.
+  //
+  // THE WHOLE QUERY, not just the season: the tabs stay mounted, so coming back has to find the roster's filters and
+  // the board's folded areas as they were.
+  const openView = (next: View) => {
+    void navigate(`/weekend/${sessionRef ?? ''}/${next}${search}`, { replace: true })
+  }
+
+  const queueOn = (tab: 'housing' | 'map') => ({
+    queueOpen: queueView === tab,
+    onQueueOpenChange: (open: boolean) => setQueueView(open ? tab : null),
+  })
+  const showUnplaced = () => {
+    const tab = view === 'map' ? 'map' : 'housing'
+    setQueueView(view === tab && queueView === tab ? null : tab)
+    if (view !== tab) openView(tab)
   }
 
   // Housing first, as summer leads with Bunks. A count shows no number until it is read, never 0.
@@ -555,11 +579,11 @@ export default function WeekendRosterPage() {
         >
           {(roster) => (
             <>
-              {/* Unified navigation region — tabs + contextual stats, sticky,
-                exactly as the summer session view stacks them. */}
+              {/* Unified navigation region: the tabs with the weekend's figures at the end of their
+                row, sticky, as the summer session view draws them. */}
               <StickyNav printHidden={view === 'housing'}>
                 <nav className={KIT_TABBAR} aria-label="View">
-                  <div className={PAGE_TAB_BAR.row} role="tablist">
+                  <div className={PAGE_TAB_BAR['row-figures']} role="tablist">
                     {TABS.map((tab) => (
                       <PageTab
                         key={tab.id}
@@ -571,56 +595,43 @@ export default function WeekendRosterPage() {
                         aria-controls={`weekend-panel-${tab.id}`}
                         active={view === tab.id}
                         icon={tab.icon}
-                        onClick={() => {
-                          // REPLACE, not push. Three tabs and a habit of
-                          // clicking through them would turn Back into a tour
-                          // of the tabs you just left; the weekend is the
-                          // destination, the tab is where you are standing in
-                          // it.
-                          //
-                          // THE WHOLE QUERY, not just the season: the tabs stay
-                          // mounted, so coming back has to find the roster's
-                          // filters and the board's folded areas as they were.
-                          void navigate(`/weekend/${sessionRef ?? ''}/${tab.id}${search}`, {
-                            replace: true,
-                          })
-                        }}
+                        onClick={() => openView(tab.id)}
                       >
                         {tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
                       </PageTab>
                     ))}
+                    <WeekendStatsBar
+                      counts={roster.counts ?? {}}
+                      spotsNeeded={spotsNeeded}
+                      spacesUnmeasured={spacesUnmeasured}
+                      sessionType={sessionType}
+                      parties={parties}
+                      units={units}
+                      onShowUnplaced={showUnplaced}
+                      attributionChip={
+                        <CabinWeekendEntry
+                          sessionCmId={selectedCmId ?? 0}
+                          weekendLabel={weekendName}
+                          canManage={canManageLodging}
+                          parties={parties}
+                          onOpenFamily={openFamilyPanel}
+                        />
+                      }
+                    />
                     {view === 'housing' && (
                       // The printed board (OD-52) is the Housing tab's paper copy.
                       <button
                         type="button"
                         data-testid="weekend-print-board"
                         onClick={() => window.print()}
-                        className={`${KIT_QUIET_LINK_CELL} ml-auto inline-flex items-center gap-2 px-3 py-2`}
+                        className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-2 px-3 py-2`}
                       >
-                        <Printer className="h-4 w-4" />
+                        <Printer className="h-4 w-4 max-xl:hidden" />
                         <span>Print</span>
                       </button>
                     )}
                   </div>
                 </nav>
-
-                <WeekendStatsBar
-                  counts={roster.counts ?? {}}
-                  spotsNeeded={spotsNeeded}
-                  spacesUnmeasured={spacesUnmeasured}
-                  sessionType={sessionType}
-                  parties={parties}
-                  units={units}
-                  attributionChip={
-                    <CabinWeekendEntry
-                      sessionCmId={selectedCmId ?? 0}
-                      weekendLabel={weekendName}
-                      canManage={canManageLodging}
-                      parties={parties}
-                      onOpenFamily={openFamilyPanel}
-                    />
-                  }
-                />
               </StickyNav>
 
               {/* FOUR STATIC PANELS (five where Requests is offered: its panel
@@ -703,6 +714,7 @@ export default function WeekendRosterPage() {
                                 sessionType={sessionType}
                                 maleOnly={maleOnly}
                                 weekendName={weekendName}
+                                {...queueOn('housing')}
                               />
                             </div>
                           </Suspense>
@@ -806,6 +818,7 @@ export default function WeekendRosterPage() {
                             sessionType={sessionType}
                             maleOnly={maleOnly}
                             weekendName={weekendName}
+                            {...queueOn('map')}
                           />
                         </Suspense>
                       </ErrorBoundary>

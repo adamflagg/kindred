@@ -22,6 +22,8 @@
  *   (`[data-camper-card]`/`[data-family-card]`) or on ANOTHER card's note
  *   corner (`[data-note-corner-for]`) is the exception -- those still save
  *   the open note first, the same as a press fully outside the queue.
+ *   The button beside the tabs that opens the queue (`[data-queue-opener]`,
+ *   `TabRowTodo`) is exempt as the queue's own toggle is.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -136,6 +138,7 @@ function useOutsidePointer(
       // narrower selector was a strict subset of this one) -- no eater
       // here either; a queue button's own onClick still needs to fire
       // normally, which is only the corner's concern above.
+      if (target.closest('[data-queue-opener]')) return
       if (
         target.closest('[data-floating-badge]') &&
         !target.closest('[data-camper-card], [data-family-card], [data-note-corner-for]')

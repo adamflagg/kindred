@@ -89,12 +89,24 @@ const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
 }
 
 export type PageTabBarLook =
-  'row' | 'rule-row' | 'sub-rule' | 'sub-well' | 'on-band' | 'fold' | 'jump-bar' | 'jump'
+  | 'row'
+  | 'row-figures'
+  | 'rule-row'
+  | 'sub-rule'
+  | 'sub-well'
+  | 'on-band'
+  | 'fold'
+  | 'jump-bar'
+  | 'jump'
 
 /** The element around a row of tabs, one string per look a call site drew. */
 // eslint-disable-next-line react-refresh/only-export-components -- class maps for the bars around the tabs, kept beside the tab they frame
 export const PAGE_TAB_BAR: Readonly<Record<PageTabBarLook, string>> = {
   row: 'flex flex-wrap items-center gap-1.5',
+  // A board's tab row, with its figures at the free end (`TabRowFigures`). Under 1280px the tabs give up their icons
+  // and some padding, whether or not the open tab has figures, so a tab never moves when another opens.
+  'row-figures':
+    'flex flex-wrap items-center gap-1.5 max-xl:gap-1 max-xl:[&>:is(a,[role=tab])]:px-2.5 max-xl:[&>:is(a,[role=tab])>svg]:hidden',
   'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
   'sub-rule': 'border-border/50 border-b py-2.5',
   'sub-well':

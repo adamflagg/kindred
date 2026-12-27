@@ -5,7 +5,6 @@ import { beforeAll, describe, it, vi } from 'vitest'
 
 import { ParseAnalysisFilters } from '../../components/debug/ParseAnalysisFilters'
 import { PipelineBatchList } from '../../components/pipeline-debug/PipelineBatchList'
-import AreaFilterBar from '../../components/session/AreaFilterBar'
 import { SolverFiltersBar } from '../../pages/summer/SolverDebugPage/SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solverColumns'
 import { expectFixture } from './fixture'
@@ -45,24 +44,6 @@ const parseProps = {
 }
 
 describe('plan 06 capture: summer filter toolbars', () => {
-  it('area-filter-bar', () => {
-    const view = render(
-      <AreaFilterBar
-        selectedArea="girls"
-        onAreaChange={vi.fn()}
-        bunks={[]}
-        campers={[]}
-        agSessionCmIds={[]}
-        showAgArea
-      />
-    )
-    expectFixture(
-      'toolbar',
-      'area-filter-bar',
-      outer(need(view.container.firstElementChild, 'area bar'))
-    )
-  })
-
   it('solver-filters', () => {
     const view = render(
       <SolverFiltersBar

@@ -5,7 +5,7 @@
  * between weekends belongs to the lander; this page's title doubles as the
  * switcher, mirroring the summer session header.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1653,6 +1653,84 @@ describe('the weekend type is threaded to every surface (kindred#2765)', () => {
     renderPage('1000001')
     expect(screen.queryByText(/shared-cabin places/)).not.toBeInTheDocument()
     expect(await screen.findByText('9/15')).toBeInTheDocument()
+  })
+})
+
+describe('the figures beside the tabs (owner, 2026-12-26)', () => {
+  beforeEach(() => {
+    rosterQuery.data = {
+      year: 2026,
+      session_cm_id: 1000001,
+      parties: [
+        {
+          grain: 'household',
+          household_cm_id: 101,
+          display_name: 'Birdsong Household',
+          sort_name: 'Birdsong',
+          party_size: 1,
+          unit_code: '',
+          unit_name: '',
+          unit_codes: [],
+          children: [{ person_cm_id: 9001, display_name: 'Pilar Birdsong', age: 6, grade: 0 }],
+        },
+      ],
+      units: [],
+      counts: { parties_total: 1, parties_assigned: 0, parties_unassigned: 1 },
+    }
+  })
+  const amber = () => screen.getByRole('button', { name: '1 needs a cabin' })
+  const openQueues = () => screen.queryAllByPlaceholderText('Filter by name...')
+
+  it('sit on the tab row, before Print', () => {
+    renderPage('1000001', 'housing')
+    expect(screen.getByRole('tablist')).toContainElement(amber())
+    expect(
+      amber().compareDocumentPosition(screen.getByTestId('weekend-print-board')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('open the list of families to place, and close it again', async () => {
+    renderPage('1000001', 'housing')
+    await screen.findByRole('button', { name: /1 unplaced parties/ })
+    await userEvent.click(amber())
+    expect(openQueues()).toHaveLength(1)
+    expect(openQueues()[0]).toBeVisible()
+    await userEvent.click(amber())
+    expect(openQueues()).toHaveLength(0)
+  })
+
+  it('go to Housing first from a tab that has no such list', async () => {
+    // A viewer: the roster's export button, which managers get, reads a query this file does not provide.
+    isAdmin = false
+    renderPage('1000001', 'roster')
+    await userEvent.click(amber())
+    expect(screen.getByRole('tab', { name: /Housing/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByPlaceholderText('Filter by name...')).toBeVisible()
+  })
+
+  // A family's panel, opened from the list, keeps the list up beside it: the press on the switcher then closes neither.
+  it('shut the list when the switcher opens another weekend', async () => {
+    renderPage('fc1', 'housing')
+    await screen.findByRole('button', { name: /1 unplaced parties/ })
+    await userEvent.click(amber())
+    const list = openQueues()[0]?.closest<HTMLElement>('[data-floating-badge]')
+    await userEvent.click(within(list ?? document.body).getByText(/Birdsong/))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/housing$/)
+    expect(openQueues()).toHaveLength(0)
+  })
+
+  it("open the map's own list on the Map tab, and only that one", async () => {
+    renderPage('1000001', 'map')
+    await screen.findByTestId('map-canvas')
+    await userEvent.click(amber())
+    expect(screen.getByRole('tab', { name: /Map/ })).toHaveAttribute('aria-selected', 'true')
+    expect(openQueues()).toHaveLength(1)
+    expect(openQueues()[0]).toBeVisible()
   })
 })
 

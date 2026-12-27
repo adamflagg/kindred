@@ -65,6 +65,7 @@ import { wholeBuildingHolders } from './boardLayout'
 import { FamilyCard } from './FamilyCard'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { FloatingUnplacedBadge } from './FloatingUnplacedBadge'
+import type { QueueOpenProps } from '../../kit/useQueueOpen'
 import { indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
 import { MapBaseLayer } from './MapBaseLayer'
 import { clusterByProximity, type Cluster } from './mapClustering'
@@ -166,7 +167,7 @@ const DWELL_MS = 400
 const POPOVER_HALF_WIDTH = 130
 const POPOVER_HALF_HEIGHT = 150
 
-export interface LodgingMapProps {
+export interface LodgingMapProps extends QueueOpenProps {
   parties: RosterPartyRow[]
   units: LodgingUnitRow[]
   year: number
@@ -224,6 +225,7 @@ export function LodgingMap({
   sessionType = '',
   maleOnly = false,
   weekendName = '',
+  ...queue
 }: LodgingMapProps) {
   // MEMOISED, and not as a micro-optimisation: panning updates `view` on every
   // pointermove, and an unmemoised call would re-run buildBoard — area bucketing,
@@ -1381,6 +1383,7 @@ export function LodgingMap({
           The component defaults the permission off, so the omission is the
           whole implementation — nothing to hard-code false. */}
       <FloatingUnplacedBadge
+        {...queue}
         parties={model.unplaced}
         onOpenParty={openParty}
         isPanelOpen={panelParty !== null}

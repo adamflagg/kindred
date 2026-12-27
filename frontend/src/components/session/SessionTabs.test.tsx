@@ -49,6 +49,25 @@ describe('SessionTabs', () => {
       requestCount: 25,
     }
 
+    it('puts the figures of the board on the tab row, after the tabs and before the upload note', () => {
+      const { container } = render(
+        <MemoryRouter>
+          <SessionTabs {...defaultProps} sessionName="Session 2" figures={<p>the figures</p>} />
+        </MemoryRouter>
+      )
+
+      const row = container.querySelector('nav')?.firstElementChild
+      expect([...(row?.children ?? [])].map((el) => el.textContent)).toEqual([
+        'Bunks',
+        'Campers (50)',
+        'Requests (25)',
+        'Graph',
+        'the figures',
+        '',
+      ])
+      expect(row).toHaveClass('max-xl:[&>:is(a,[role=tab])>svg]:hidden')
+    })
+
     it('renders all four tabs', () => {
       render(
         <MemoryRouter>

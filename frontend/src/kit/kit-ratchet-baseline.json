@@ -384,8 +384,8 @@
     "kit/registry/tabs.tsx#switch": 6,
     "kit/registry/tiles.tsx#card": 21,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 7,
-    "kit/registry/toolbars.tsx#toolbar": 62
+    "kit/registry/tiles.tsx#tile": 3,
+    "kit/registry/toolbars.tsx#toolbar": 61
   },
   "capturedFamilies": [
     "avatar",

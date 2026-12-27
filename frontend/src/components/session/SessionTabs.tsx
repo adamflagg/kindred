@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
@@ -43,6 +44,8 @@ interface SessionTabsProps {
   /** For the "What's new" window: who is placed where. */
   campers?: Camper[]
   bunks?: Bunk[]
+  /** The open tab's figures, at the free end of the row (`AreaFilterBar` on Bunks). */
+  figures?: ReactNode
 }
 
 export default function SessionTabs({
@@ -56,6 +59,7 @@ export default function SessionTabs({
   sessionName,
   campers,
   bunks,
+  figures,
 }: SessionTabsProps) {
   const { search } = useLocation()
   const tabs = createTabs({ camperCount, requestCount }).filter(
@@ -64,7 +68,7 @@ export default function SessionTabs({
 
   return (
     <nav className={KIT_TABBAR}>
-      <div className={PAGE_TAB_BAR.row}>
+      <div className={PAGE_TAB_BAR['row-figures']}>
         {tabs.map((tab) => (
           <PageTab
             key={tab.id}
@@ -76,6 +80,7 @@ export default function SessionTabs({
             {tab.label}
           </PageTab>
         ))}
+        {figures}
         {sessionName !== undefined && (
           <SessionLastUploadChip
             sessionCmId={sessionCmId}

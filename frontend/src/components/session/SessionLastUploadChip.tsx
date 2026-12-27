@@ -42,7 +42,7 @@ export default function SessionLastUploadChip({
         className="ml-auto"
         aria-label="View last upload changes for this session"
       >
-        <Download className="h-3.5 w-3.5" />
+        <Download className="h-3.5 w-3.5 max-xl:hidden" />
         <span>{session.total} new</span>
         {session.needReview > 0 && (
           <span className="text-amber-700 dark:text-amber-400">

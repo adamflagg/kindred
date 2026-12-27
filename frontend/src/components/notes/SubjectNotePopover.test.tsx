@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
+import { TabRowTodo } from '../../kit/TabRowFigures'
 import { HOUSEHOLD, noteRow, PERSON } from '../../test/notesScope'
 import { cardFor } from './cardFor'
 import { SubjectNoteCorner } from './SubjectNoteCorner'
@@ -276,6 +277,22 @@ describe('SubjectNotePopover', () => {
     } finally {
       badge.remove()
     }
+  })
+
+  it('a press on the button beside the tabs that opens the queue leaves the open note alone too', () => {
+    render(
+      <>
+        <Board />
+        <TabRowTodo count={3} one="needs a bunk" many="need a bunk" onClick={() => {}} />
+      </>
+    )
+    openPopover()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
+      target: { value: 'Arriving late Friday.' },
+    })
+    fireEvent.pointerDown(screen.getByRole('button', { name: '3 need a bunk' }))
+    expect(screen.getByRole('dialog', { name: 'Note' })).toBeInTheDocument()
+    expect(saveNote).not.toHaveBeenCalled()
   })
 
   it('a press on the expanded queue’s own close button keeps the popover open, no save', () => {

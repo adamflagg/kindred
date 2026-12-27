@@ -1,15 +1,14 @@
 /**
- * The contextual stats bar, in the summer session view's grammar.
+ * The weekend's figures, at the free end of the tab row as summer's are (owner, 2026-12-26).
  *
  * It must stay honest on the two things this domain gets wrong: spaces are the
  * capacity unit (not beds), and a note true of every cabin describes the
  * registry rather than warning about it.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
-import { KIT_CTL_H } from '../../kit/tokens'
 import { WeekendStatsBar } from './WeekendStatsBar'
 
 function counts(overrides: Partial<RosterCountSummary> = {}): RosterCountSummary {
@@ -29,60 +28,57 @@ function counts(overrides: Partial<RosterCountSummary> = {}): RosterCountSummary
 }
 
 describe('WeekendStatsBar', () => {
-  it('stands as tall as summer’s contextual bar', () => {
-    // Both bars are `py-2.5` inside the same bottom border, but summer's holds the area switch, which is `KIT_CTL_H`
-    // tall, and this one a single 20px line of `text-sm`. The minimum height is that switch's, so a change to the
-    // kit's control height has to reach both.
+  /** The figures as read, each with its own words. */
+  const figures = (container: HTMLElement) =>
+    [...(container.firstElementChild?.children ?? [])].map((el) => el.textContent)
+
+  it('sits at the end of the tab row, not on a line of its own', () => {
     const { container } = render(
       <WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />
     )
-    expect(container.firstElementChild).toHaveClass('border-border/50', 'border-b', 'py-2.5')
-    expect(container.firstElementChild?.firstElementChild).toHaveClass(
-      `min-${KIT_CTL_H}`,
-      'text-sm'
+    expect(container.firstElementChild).toHaveClass('flex-1', 'justify-end')
+    expect(container.querySelector('.border-b')).toBeNull()
+  })
+
+  it('says placed, spaces, beds, who is left, then the notes', () => {
+    const { container } = render(
+      <WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />
     )
+    expect(figures(container)).toEqual([
+      '56 of 62 placed',
+      '79 spaces, 17 to spare',
+      '223 of 389 beds',
+      '6 need a cabin',
+      '2 spaces not measured',
+    ])
   })
 
-  it('reports placement as assigned over total', () => {
-    render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />)
-    expect(screen.getByText('56')).toBeInTheDocument()
-    expect(screen.getByText('/62')).toBeInTheDocument()
-    expect(screen.getByText('placed')).toBeInTheDocument()
+  it.each([
+    [85, '79 spaces, 6 short'],
+    [79, '79 spaces, none to spare'],
+    [78, '79 spaces, 1 to spare'],
+  ])('with %i families, says %s', (parties_total, line) => {
+    const { container } = render(
+      <WeekendStatsBar counts={counts({ parties_total })} spotsNeeded={0} spacesUnmeasured={0} />
+    )
+    expect(figures(container)).toContain(line)
   })
 
-  it('leads capacity with spaces and their spare count', () => {
-    render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />)
-    expect(screen.getByText('79')).toBeInTheDocument()
-    expect(screen.getByText('spaces')).toBeInTheDocument()
-    expect(screen.getByText('(17 spare)')).toBeInTheDocument()
-  })
-
-  it('says short, not negative spare, when families outnumber spaces', () => {
-    render(
+  it('says one space, not 1 spaces', () => {
+    const { container } = render(
       <WeekendStatsBar
-        counts={counts({ parties_total: 85 })}
-        spotsNeeded={300}
+        counts={counts({ units_family_available: 1, parties_total: 1 })}
+        spotsNeeded={0}
         spacesUnmeasured={0}
       />
     )
-    expect(screen.getByText('(6 short)')).toBeInTheDocument()
-  })
-
-  it('keeps beds on the bar without letting them lead', () => {
-    render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />)
-    expect(screen.getByText('223')).toBeInTheDocument()
-    expect(screen.getByText('/389')).toBeInTheDocument()
-    expect(screen.getByText('beds')).toBeInTheDocument()
-  })
-
-  it('reports unmeasured spaces beside the beds they are missing from', () => {
-    render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />)
-    expect(screen.getByText('(2 unmeasured spaces)')).toBeInTheDocument()
+    expect(figures(container)).toContain('1 space, none to spare')
+    expect(screen.getByRole('button', { name: '1 space' })).toBeInTheDocument()
   })
 
   it('singularises a lone unmeasured space', () => {
     render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={1} />)
-    expect(screen.getByText('(1 unmeasured space)')).toBeInTheDocument()
+    expect(screen.getByText('1 space not measured')).toBeInTheDocument()
   })
 
   it('does not draw a write-ins chip', () => {
@@ -143,9 +139,18 @@ describe('WeekendStatsBar', () => {
     expect(screen.queryByText('21')).not.toBeInTheDocument()
   })
 
-  it('highlights parties still needing a cabin', () => {
-    render(<WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={0} />)
-    expect(screen.getByText('need a cabin')).toBeInTheDocument()
+  it('opens the list of families to place from the amber words', () => {
+    const onShowUnplaced = vi.fn()
+    render(
+      <WeekendStatsBar
+        counts={counts()}
+        spotsNeeded={223}
+        spacesUnmeasured={0}
+        onShowUnplaced={onShowUnplaced}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: '6 need a cabin' }))
+    expect(onShowUnplaced).toHaveBeenCalledOnce()
   })
 
   it('drops the needs-a-cabin figure when everyone is placed', () => {
@@ -156,7 +161,7 @@ describe('WeekendStatsBar', () => {
         spacesUnmeasured={0}
       />
     )
-    expect(screen.queryByText('need a cabin')).not.toBeInTheDocument()
+    expect(screen.queryByText(/need a cabin/)).not.toBeInTheDocument()
   })
 
   it('describes a wholly unconfirmed registry as a state, not a warning', () => {
@@ -193,52 +198,49 @@ describe('WeekendStatsBar', () => {
     expect(screen.getByText(/2 cabins have no allocation default/)).toBeInTheDocument()
   })
 
-  it('treats absent count fields as zero rather than rendering undefined', () => {
-    render(<WeekendStatsBar counts={{}} spotsNeeded={0} spacesUnmeasured={0} />)
-    expect(screen.getByText('(0 spare)')).toBeInTheDocument()
-  })
-
-  // The cabin-weekend chip (kindred#2648 UI half, Q1 decided 2026-08-31):
-  // inline in the stats bar's own row. It is the bar's ONLY slot since
-  // 2026-09-02 — the `trailing` one that held the right-aligned Compare and
-  // Push write-ins controls moved to the page header, where summer's
-  // `SessionHeader` keeps its actions — so what is pinned here is containment
-  // in the bar row, not order against a neighbour that no longer exists.
-  it('renders the attribution chip inline, inside the bar row', () => {
+  it('says one cabin name, one cabin', () => {
     const { container } = render(
       <WeekendStatsBar
-        counts={counts({})}
+        counts={counts({
+          unresolved_aliases: 1,
+          units_missing_allocation: 1,
+          units_unconfirmed: 1,
+        })}
+        spotsNeeded={223}
+        spacesUnmeasured={0}
+      />
+    )
+    expect(figures(container).at(-1)).toBe(
+      '1 of 82 cabins has unconfirmed amenities, 1 cabin name needs mapping, 1 cabin has no allocation default'
+    )
+  })
+
+  it('treats absent count fields as zero rather than rendering undefined', () => {
+    const { container } = render(
+      <WeekendStatsBar counts={{}} spotsNeeded={0} spacesUnmeasured={0} />
+    )
+    expect(figures(container)).toEqual(['0 of 0 placed', '0 spaces, none to spare', '0 of 0 beds'])
+  })
+
+  // The cabin-weekend chip (kindred#2648 UI half) is a FIGURE: it sits with the figures it is one of.
+  it('draws the attribution chip among the figures, before the notes', () => {
+    const { container } = render(
+      <WeekendStatsBar
+        counts={counts({ unresolved_aliases: 3 })}
         spotsNeeded={0}
         spacesUnmeasured={0}
         attributionChip={<button type="button">4 cabins need a weekend</button>}
       />
     )
-    const chip = screen.getByRole('button', { name: '4 cabins need a weekend' })
-    expect(container.firstElementChild?.firstElementChild?.contains(chip)).toBe(true)
+    expect(figures(container).slice(-2)).toEqual([
+      '4 cabins need a weekend',
+      '3 cabin names need mapping',
+    ])
   })
 
   it('renders no attribution-chip wrapper when the slot is empty', () => {
     render(<WeekendStatsBar counts={counts({})} spotsNeeded={0} spacesUnmeasured={0} />)
     expect(screen.queryByRole('button', { name: /need.*a weekend/i })).not.toBeInTheDocument()
-  })
-
-  it('keeps the chip inside the bar rather than pushed right like an action', () => {
-    // The chip is a FIGURE. It used to be pinned as sitting before the
-    // right-aligned action group; with that group gone to the header, the
-    // guarantee that still means something is that the chip never acquires
-    // the `ml-auto` the group had — which is what would make it read as an
-    // action parked at the far end of the row.
-    const { container } = render(
-      <WeekendStatsBar
-        counts={counts({})}
-        spotsNeeded={0}
-        spacesUnmeasured={0}
-        attributionChip={<button type="button">4 cabins need a weekend</button>}
-      />
-    )
-    const chip = screen.getByRole('button', { name: '4 cabins need a weekend' })
-    expect(container.querySelector('.ml-auto')).toBeNull()
-    expect(chip.closest('.border-b')).not.toBeNull()
   })
 })
 
@@ -343,8 +345,6 @@ describe('WeekendStatsBar on an adult weekend (kindred#2765)', () => {
     const { container } = renderAdult()
     // 4 guests + 1 unsized write-in = 5 placed; 4 of them in the two shared
     // cabins (16 places), 1 in the single-party unit.
-    // The figures sit in sibling spans separated by `gap`, not by spaces, so
-    // the DOM text runs them together.
     expect(container).toHaveTextContent(/5\s*placed/)
     expect(container).toHaveTextContent(/4\s*of\s*16\s*shared-cabin places/)
     expect(container).toHaveTextContent(/1\s*in other lodging/)
@@ -359,7 +359,7 @@ describe('WeekendStatsBar on an adult weekend (kindred#2765)', () => {
 
   it('still warns about guests with no cabin', () => {
     renderAdult()
-    expect(screen.getByText('need a cabin')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1 needs a cabin' })).toBeInTheDocument()
   })
 
   it('keeps the family bar unchanged on a family weekend', () => {
@@ -373,7 +373,7 @@ describe('WeekendStatsBar on an adult weekend (kindred#2765)', () => {
         units={units}
       />
     )
-    expect(container).toHaveTextContent('(17 spare)')
+    expect(container).toHaveTextContent('17 to spare')
     expect(container).toHaveTextContent('beds')
     expect(container).not.toHaveTextContent(/shared-cabin/)
   })
