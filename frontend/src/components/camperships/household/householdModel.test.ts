@@ -13,6 +13,7 @@ import {
   answerValue,
   answerWords,
   appliedBy,
+  bandPeople,
   bandSubtitle,
   bandTitle,
   camperOf,
@@ -50,8 +51,25 @@ describe('the band (§6.3 item 1; D32, D77; Decision 18)', () => {
     expect(bandTitle(SPLIT_PAGE)).toBe('The Johnson Family / The Garcia Family')
   })
 
-  it("folds one household's details into the subtitle, and counts several", () => {
-    expect(bandSubtitle(PAGE)).toBe('Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA')
+  it('gives one household its people on a line and how to reach them on the next, with no household number (owner 2026-12-26)', () => {
+    expect(bandPeople(PAGE)).toBe('Samuel Johnson')
+    expect(bandSubtitle(PAGE)).toBe('555-0100 · Riverside, CA')
+    const two = householdPage({
+      households: [householdCard({ adults: ['Samuel Johnson', 'Emma Johnson'] })],
+    })
+    expect(bandPeople(two)).toBe('Samuel Johnson · Emma Johnson')
+  })
+
+  it('leaves out a line with nothing to say', () => {
+    const bare = householdPage({
+      households: [householdCard({ adults: [], phone: '', city: '', county: null })],
+    })
+    expect(bandPeople(bare)).toBeUndefined()
+    expect(bandSubtitle(bare)).toBeUndefined()
+  })
+
+  it('counts several households on one line: each has its own card below', () => {
+    expect(bandPeople(SPLIT_PAGE)).toBeUndefined()
     expect(bandSubtitle(SPLIT_PAGE)).toBe(
       '2 households with a financial stake · opened from The Johnson Family'
     )
@@ -531,9 +549,7 @@ describe('a household card, trued to the mock (D14, D15)', () => {
 
   it('shows the county in the band when one household has no card of its own', () => {
     const page = { ...PAGE, households: [householdCard({ county: 'Riverside County' })] }
-    expect(bandSubtitle(page)).toBe(
-      'Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA · Riverside County'
-    )
+    expect(bandSubtitle(page)).toBe('555-0100 · Riverside, CA · Riverside County')
   })
 
   it('drops a missing field with its separator', () => {

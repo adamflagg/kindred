@@ -10,7 +10,6 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { HouseholdHistorySection } from '../../components/weekend/HouseholdHistorySection'
 import type { MapUnit } from '../../components/weekend/mapModel'
 import { MapUnitPopover } from '../../components/weekend/MapUnitPopover'
-import { ScenarioCompareModal } from '../../components/weekend/ScenarioCompareModal'
 import { WeekendFriendGroups } from '../../components/weekend/WeekendFriendGroups'
 import { WriteInCard } from '../../components/weekend/WriteInCard'
 import type { FriendGroupRow } from '../../types/friendGroups'
@@ -19,11 +18,9 @@ import type {
   HouseholdJourney,
   LodgingUnitRow,
   RosterPartyRow,
-  ScenarioCompare,
 } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { CAPTURE_WAIT } from './wait'
 
 let groups: FriendGroupRow[] = []
 vi.mock('../../hooks/useWeekendFriendGroups', () => ({
@@ -244,119 +241,6 @@ describe('button faces, weekend (12d1, unmigrated)', () => {
       'button',
       'map-unit-popover-1112',
       normalisedOuterHtml(screen.getByRole('button', { name: '← All of Cedar Lodge' }))
-    )
-  })
-
-  it('scenario-compare-modal:506 and :618 render as captured', async () => {
-    const side = (label: string, code: string) => ({
-      scenario_unit_label: label,
-      scenario_unit_codes: [code],
-      mirror_unit_label: label,
-      mirror_unit_codes: [code],
-    })
-    const compare: ScenarioCompare = {
-      year: 2026,
-      session_cm_id: 1309001,
-      scenario: 'scn_1',
-      session_name: 'Family Weekend One',
-      counts: { match: 1, both_unassigned: 0, conflict: 0, add: 1, remove: 0 },
-      parties: [
-        {
-          grain: 'household',
-          household_cm_id: 101,
-          person_cm_id: 0,
-          display_name: 'The Johnson Family',
-          cls: 'match',
-          both_unassigned: false,
-          ...side('Alpha 1', 'alpha-1'),
-        },
-        {
-          grain: 'household',
-          household_cm_id: 105,
-          person_cm_id: 0,
-          display_name: 'The Novak Family',
-          cls: 'add',
-          both_unassigned: false,
-          scenario_unit_label: 'Beta 3',
-          scenario_unit_codes: ['beta-3'],
-          mirror_unit_label: '',
-          mirror_unit_codes: [],
-        },
-      ],
-      write_ins: [
-        {
-          key: 'gamma-1',
-          label: 'Gamma 1',
-          cls: 'add',
-          live: [],
-          draft: [
-            {
-              unit_id: 'g1',
-              unit_code: 'gamma-1',
-              unit_name: 'Gamma 1',
-              occupant_name: 'Abara',
-              note: '',
-              party_size: 4,
-            },
-          ],
-        },
-        {
-          key: 'gamma-2',
-          label: 'Gamma 2',
-          cls: 'match',
-          live: [
-            {
-              unit_id: 'g2',
-              unit_code: 'gamma-2',
-              unit_name: 'Gamma 2',
-              occupant_name: 'Delacroix',
-              note: '',
-              party_size: null,
-            },
-          ],
-          draft: [
-            {
-              unit_id: 'g2',
-              unit_code: 'gamma-2',
-              unit_name: 'Gamma 2',
-              occupant_name: 'Delacroix',
-              note: '',
-              party_size: null,
-            },
-          ],
-        },
-      ],
-    }
-    mockFetchWithAuth.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve(compare),
-    })
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <ScenarioCompareModal
-          year={2026}
-          sessionCmId={1309001}
-          scenario="scn_1"
-          isOpen
-          onClose={vi.fn()}
-        />
-      </QueryClientProvider>
-    )
-    expectFixture(
-      'button',
-      'scenario-compare-modal-506',
-      normalisedOuterHtml(
-        await screen.findByRole('button', { name: /1 matching write-in/ }, CAPTURE_WAIT)
-      )
-    )
-    expectFixture(
-      'button',
-      'scenario-compare-modal-618',
-      normalisedOuterHtml(
-        await screen.findByRole('button', { name: /1 matching famil/ }, CAPTURE_WAIT)
-      )
     )
   })
 

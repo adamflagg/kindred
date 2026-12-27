@@ -146,7 +146,7 @@ describe('PageBand (page-head capture)', () => {
     expect(header.tagName).toBe('HEADER')
     expectClasses(
       header,
-      'bg-forest-800 dark:bg-forest-900 shadow-lodge-lg sticky top-0 z-20 mx-4 mt-4 rounded-2xl text-white'
+      'bg-forest-800 dark:bg-forest-900 shadow-lodge-lg relative z-20 mx-4 mt-4 rounded-2xl text-white'
     )
     const row = header.firstElementChild!.firstElementChild!
     expectClasses(row, 'flex items-center justify-between gap-4')

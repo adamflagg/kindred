@@ -163,7 +163,7 @@ export function BandText({ children }: { readonly children: ReactNode }) {
   return <div className="text-forest-200 text-right text-xs sm:text-sm">{children}</div>
 }
 
-/** The solid, sticky band with a back arrow (Scenario Comparison). */
+/** The solid band with a back arrow (Scenario Comparison). */
 export function BackBand({
   backTo,
   icon: Icon,
@@ -178,7 +178,7 @@ export function BackBand({
   readonly right?: ReactNode
 }) {
   return (
-    <header className="bg-forest-800 dark:bg-forest-900 shadow-lodge-lg sticky top-0 z-20 mx-4 mt-4 rounded-2xl text-white">
+    <header className="bg-forest-800 dark:bg-forest-900 shadow-lodge-lg relative z-20 mx-4 mt-4 rounded-2xl text-white">
       <div className="px-4 py-4 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">

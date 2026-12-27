@@ -38,20 +38,6 @@ export type StatTileProps =
       readonly valueInk?: string
       readonly sub?: ReactNode
     }
-  | {
-      readonly variant: 'caps'
-      readonly toneClass: string
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly testId?: string
-    }
-  | {
-      readonly variant: 'caps-row'
-      readonly toneClass: string
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly summary?: ReactNode
-    }
 
 export interface IconTileProps {
   readonly variant: 'toggle'
@@ -85,9 +71,6 @@ const TOGGLE_CALM = {
 } as const
 
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
-
-const CAPS_LABEL = 'text-xs font-bold tracking-wider uppercase opacity-80'
-const CAPS_VALUE = 'text-xl font-bold tabular-nums'
 
 function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
   const {
@@ -176,30 +159,6 @@ export function StatTile(props: StatTileProps) {
         </div>
       )
     }
-    case 'caps': {
-      const { toneClass, label, value, testId } = props
-      return (
-        <div
-          data-testid={testId}
-          className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${toneClass}`}
-        >
-          <span className={CAPS_LABEL}>{label}</span>
-          <span className={CAPS_VALUE}>{value}</span>
-        </div>
-      )
-    }
-    case 'caps-row': {
-      const { toneClass, label, value, summary } = props
-      return (
-        <div className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${toneClass}`}>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className={CAPS_LABEL}>{label}</span>
-            <span className={CAPS_VALUE}>{value}</span>
-          </div>
-          {summary !== undefined && <p className="truncate text-xs opacity-80">{summary}</p>}
-        </div>
-      )
-    }
   }
 }
 
@@ -223,75 +182,6 @@ export function IconTile({ icon: Icon, label, value, alert, onClick, testId }: I
         </p>
       </div>
     </button>
-  )
-}
-
-const SCORE_PANEL_TONE = {
-  production: 'border-dashed border-amber-400 bg-amber-50/40 dark:bg-amber-900/20',
-  bark: 'border-bark-200 bg-bark-50 dark:border-bark-700 dark:bg-bark-900/20',
-  forest: 'border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/20',
-} as const
-
-const SCORE_INK = {
-  good: 'text-forest-600 dark:text-forest-400',
-  warn: 'text-amber-600 dark:text-amber-400',
-  bad: 'text-red-600 dark:text-red-400',
-} as const
-
-/**
- * Validation score panel: a border-2 tinted box holding a two-column grid of `ScoreFigure`s.
- * `production` is the dashed-amber live snapshot; `missing` is the dashed placeholder whose
- * children are its words.
- */
-export function ScorePanel({
-  title,
-  tone,
-  children,
-}: {
-  readonly title: string
-  readonly tone: 'production' | 'bark' | 'forest' | 'missing'
-  readonly children: ReactNode
-}) {
-  if (tone === 'missing') {
-    return (
-      <div className="border-muted rounded-xl border-2 border-dashed p-4">
-        <div className="text-muted-foreground mb-2 truncate text-sm font-medium">{title}</div>
-        <div className="text-muted-foreground/60 text-sm">{children}</div>
-      </div>
-    )
-  }
-  return (
-    <div className={`rounded-xl border-2 p-4 ${SCORE_PANEL_TONE[tone]}`}>
-      <div className="mb-3 truncate text-sm font-semibold">{title}</div>
-      <div className="grid grid-cols-2 gap-3 text-sm">{children}</div>
-    </div>
-  )
-}
-
-/** One uppercase-labelled 20px figure; the caller maps its threshold to `ink`. */
-export function ScoreFigure({
-  label,
-  value,
-  ink,
-  aside,
-}: {
-  readonly label: ReactNode
-  readonly value: ReactNode
-  readonly ink: 'good' | 'warn' | 'bad'
-  readonly aside?: ReactNode
-}) {
-  return (
-    <div>
-      <div className="text-muted-foreground text-xs tracking-wider uppercase">{label}</div>
-      {aside !== undefined ? (
-        <div className="flex items-baseline gap-1">
-          <span className={`text-xl font-bold ${SCORE_INK[ink]}`}>{value}</span>
-          <span className="text-muted-foreground text-xs">{aside}</span>
-        </div>
-      ) : (
-        <div className={`text-xl font-bold ${SCORE_INK[ink]}`}>{value}</div>
-      )}
-    </div>
   )
 }
 
