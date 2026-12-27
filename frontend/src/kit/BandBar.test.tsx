@@ -36,7 +36,7 @@ describe('BandBar (kit round 4, 5g: "Draw it")', () => {
       />
     )
     expect(pieces().map((p) => p.dataset['key'])).toEqual(['aid'])
-    expect(screen.queryByTestId('band-bar-empty')).toBeNull()
+    expect(screen.getByTestId('band-bar')).toBeInTheDocument()
   })
 
   it('keeps an open part visible when nothing is left for it, since it still waits', () => {
@@ -64,10 +64,15 @@ describe('BandBar (kit round 4, 5g: "Draw it")', () => {
     expect(screen.queryByTestId('band-bar-done')).toBeNull()
   })
 
-  it('draws one empty dashed bar when there is nothing to size', () => {
-    render(<BandBar parts={[]} figures={[]} />)
-    expect(pieces()).toEqual([])
-    expect(screen.getByTestId('band-bar-empty')).toHaveClass('border-dashed')
+  it('draws no bar when there is nothing to size, only the figures', () => {
+    render(
+      <BandBar
+        parts={[{ key: 'aid', size: 0, tone: 'aid' }]}
+        figures={[{ key: 'aid', tone: 'aid', value: '—', label: 'aid' }]}
+      />
+    )
+    expect(screen.queryByTestId('band-bar')).toBeNull()
+    expect(figure('aid')).toHaveTextContent('— aid')
   })
 
   it('says every figure under the bar, with the colour of its part, and the whole at the right end', () => {

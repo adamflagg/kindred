@@ -83,7 +83,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
   it('says nothing is posted yet beside the aid, and fills nothing', () => {
     draw({ ...FULL, posted: null, states: [] }, numberOf)
     expect(posted()).toBeNull()
-    expect(words()[0]).toBe('$3,220 aid, decided2, nothing posted yet5')
+    expect(words()[0]).toBe('$3,220 aid, decided2, nothing posted5')
   })
 
   it('keeps a real $0 posted and its confirmation in sight', () => {
@@ -103,9 +103,9 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     expect(bar()).toEqual([['family_share', 4800]])
     expect(screen.getByTestId('band-bar-part')).toHaveClass('border-dashed')
     expect(words()).toEqual([
-      '— aid, decided2, nothing posted yet5',
+      '— aid, decided2, nothing posted5',
       '$0 grants3',
-      "— family's share4, not decided yet",
+      "— family's share4, not decided",
       '$4,800 cost1',
     ])
   })
@@ -118,9 +118,9 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
       ['family_share', 7000],
     ])
     expect(words()).toEqual([
-      '$2,000 aid, decided so far, nothing posted yet',
+      '$2,000 aid, decided so far, nothing posted',
       '$600 grants',
-      "— family's share, not decided yet",
+      "— family's share, not decided",
       '$9,600 cost',
     ])
   })
@@ -133,15 +133,15 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     ])
   })
 
-  it('cost not known: no bar to scale, so one empty bar, and the figures that are known', () => {
+  it('cost not known, as in a season with no prices: no bar, since nothing says how much of the cost each part is', () => {
     draw({ decided: 1420, grants: 0, posted: 1420 })
     expect(bar()).toEqual([])
-    expect(screen.getByTestId('band-bar-empty')).toBeInTheDocument()
+    expect(screen.queryByTestId('band-bar')).toBeNull()
     expect(words()).toEqual([
       '$1,420 aid, decided, posted',
       '$0 grants',
       "— family's share",
-      '— cost, not known yet',
+      '— cost, not known',
     ])
   })
 
@@ -149,7 +149,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     draw({})
     expect(bar()).toEqual([])
     expect(words()).toEqual([
-      '— aid, decided, nothing posted yet',
+      '— aid, decided, nothing posted',
       '— grants',
       "— family's share",
       '— cost',
@@ -182,7 +182,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
       family_share: 0,
     })
     expect(bar()).toEqual([['grants', 1000]])
-    expect(words()[0]).toBe('$0 aid, decided, nothing posted yet')
+    expect(words()[0]).toBe('$0 aid, decided, nothing posted')
   })
 
   it('very uneven parts: a thin one keeps its true amount and a smallest width', () => {
@@ -225,7 +225,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     it('stays in whole dollars when they add up, whatever cents are underneath', () => {
       draw({ ...base, cost: 4800, decided: 864.72, family_share: 3935.28 })
       expect(words()).toEqual([
-        '$865 aid, decided, nothing posted yet',
+        '$865 aid, decided, nothing posted',
         '$0 grants applied',
         "$3,935 family's share",
         '$4,800 cost',
@@ -241,7 +241,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
         grants_beyond_owed: 0.3,
         family_share: 0,
       })
-      expect(words()[0]).toBe('$100.60 aid, decided, nothing posted yet')
+      expect(words()[0]).toBe('$100.60 aid, decided, nothing posted')
       expect(
         screen.getByText('aid is $0.40 over cost, so the share is shown as $0')
       ).toBeInTheDocument()
@@ -250,7 +250,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
 
     it('stays in whole dollars when the excess in its note makes them add up', () => {
       draw({ ...base, cost: 800, decided: 900.6, aid_over_cost: 100.6, family_share: 0 })
-      expect(words()[0]).toBe('$901 aid, decided, nothing posted yet')
+      expect(words()[0]).toBe('$901 aid, decided, nothing posted')
       expect(
         screen.getByText('aid is $101 over cost, so the share is shown as $0')
       ).toBeInTheDocument()
@@ -258,7 +258,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
 
     it('stays in whole dollars while the share is not there yet', () => {
       draw({ cost: 4800, decided: 3489.5, grants: 0 })
-      expect(words()[0]).toBe('$3,490 aid, decided, nothing posted yet')
+      expect(words()[0]).toBe('$3,490 aid, decided, nothing posted')
     })
   })
 

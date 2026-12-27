@@ -64,7 +64,7 @@ export function HouseholdTotals({
   const allPosted = posted !== null && decided !== null && toCents(posted) === toCents(decided)
   const aidWord = totals.decided_partial === true ? 'aid, decided so far' : 'aid, decided'
 
-  // Without a cost there is nothing to size the parts against.
+  // Without a cost (a past season with no prices) nothing says how much of it each part is, so no bar is drawn.
   const parts: BandBarPart[] =
     cost === null
       ? []
@@ -89,7 +89,7 @@ export function HouseholdTotals({
         <>
           {noted(aidWord, 'decided')}
           {(nothingPosted || allPosted) && (
-            <>, {noted(nothingPosted ? 'nothing posted yet' : postedLabel(states), 'posted')}</>
+            <>, {noted(nothingPosted ? 'nothing posted' : postedLabel(states), 'posted')}</>
           )}
         </>
       ),
@@ -118,7 +118,7 @@ export function HouseholdTotals({
       label: (
         <>
           {noted("family's share", 'family_share')}
-          {share === null && cost !== null && ', not decided yet'}
+          {share === null && cost !== null && ', not decided'}
         </>
       ),
     },
@@ -129,8 +129,8 @@ export function HouseholdTotals({
       label: (
         <>
           {noted('cost', 'cost')}
-          {/* No grants figure at all means no request counts here, so there is no cost to wait for. */}
-          {cost === null && grants !== null && ', not known yet'}
+          {/* No grants figure at all means no request counts here, so there is no cost to know. */}
+          {cost === null && grants !== null && ', not known'}
         </>
       ),
     },

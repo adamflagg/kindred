@@ -4,10 +4,10 @@ import type { ReactNode } from 'react'
  * Who pays a whole, as one bar along the foot of a page's green band, with every figure in words under it (owner,
  * 2026-12-26, look review 4: "Draw it"). Each part is as wide as its amount; a small one keeps a smallest width, so it
  * never vanishes. The page computes and words every figure. A figure belongs under the bar even when it has no part on
- * it: "$0" and "—" are answers too.
+ * it: "$0" and "—" are answers too. With nothing to size, only the figures are drawn.
  */
 
-/** `aid` is pale until it is done (posted); `open` is dashed, for a part nobody has settled yet. */
+/** `aid` is an outlined pale green until it is done (posted), then solid; `open` is dashed, for a part nobody has settled yet. */
 export type BandBarTone = 'aid' | 'aidDone' | 'grants' | 'family' | 'open'
 
 export interface BandBarPart {
@@ -33,7 +33,7 @@ export interface BandBarFigure {
 
 // The band is the same green in both themes, so each colour is too.
 const FILL: Readonly<Record<BandBarTone, string>> = {
-  aid: 'bg-forest-400/45 dark:bg-forest-400/45',
+  aid: 'border border-forest-300/70 bg-forest-400/40 dark:border-forest-300/70 dark:bg-forest-400/40',
   aidDone: 'bg-forest-300 dark:bg-forest-300',
   grants: 'bg-sky-300/80 dark:bg-sky-300/80',
   family: 'bg-amber-300 dark:bg-amber-300',
@@ -53,29 +53,28 @@ export function BandBar({
   const drawn = parts.filter((part) => part.size > 0 || part.tone === 'open')
   return (
     <div>
-      <div className="flex h-3.5 gap-[3px]">
-        {drawn.length === 0 && (
-          <span data-testid="band-bar-empty" className={`flex-1 rounded-[5px] ${FILL.open}`} />
-        )}
-        {drawn.map(({ key, size, tone, done = 0 }) => (
-          <span
-            key={key}
-            data-testid="band-bar-part"
-            data-key={key}
-            className={`min-w-1.5 overflow-hidden rounded-[5px] ${FILL[tone]}`}
-            style={{ flexGrow: size, flexShrink: 1, flexBasis: 0 }}
-          >
-            {done > 0 && (
-              <span
-                data-testid="band-bar-done"
-                className={`block h-full min-w-1 ${FILL.aidDone}`}
-                style={{ width: `${String(Math.min(done / size, 1) * 100)}%` }}
-              />
-            )}
-          </span>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-7 gap-y-1">
+      {drawn.length > 0 && (
+        <div data-testid="band-bar" className="mb-2 flex h-3.5 gap-[3px]">
+          {drawn.map(({ key, size, tone, done = 0 }) => (
+            <span
+              key={key}
+              data-testid="band-bar-part"
+              data-key={key}
+              className={`min-w-1.5 overflow-hidden rounded-[5px] ${FILL[tone]}`}
+              style={{ flexGrow: size, flexShrink: 1, flexBasis: 0 }}
+            >
+              {done > 0 && (
+                <span
+                  data-testid="band-bar-done"
+                  className={`block h-full min-w-1 ${FILL.aidDone}`}
+                  style={{ width: `${String(Math.min(done / size, 1) * 100)}%` }}
+                />
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-baseline gap-x-7 gap-y-1">
         {figures.map((figure) => (
           <span
             key={figure.key}
