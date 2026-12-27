@@ -39,23 +39,28 @@ export function bandTitle(page: ApiAidHouseholdPage): string {
   return names.length > 0 ? names.join(' / ') : `Household ${String(page.household_cm_id)}`
 }
 
-/** One household: its details fold in (D32). Several: how many, and which one it was opened from. */
-export function bandSubtitle(page: ApiAidHouseholdPage): string {
-  const opened = page.households.find((h) => h.household_cm_id === page.household_cm_id)
+const joined = (parts: readonly string[]): string | undefined => {
+  const words = parts.filter(nonEmpty).join(' · ')
+  return words === '' ? undefined : words
+}
+
+/** The band's first line when the page has one household: its adults. Several have a card each, below (D32). */
+export function bandPeople(page: ApiAidHouseholdPage): string | undefined {
+  const [card, ...others] = page.households
+  return card === undefined || others.length > 0 ? undefined : joined(card.adults)
+}
+
+/**
+ * The band's next line. One household: how to reach it (D32), with no household number (owner 2026-12-26; the address
+ * bar and the request editor have it). Several: how many, and which one it was opened from.
+ */
+export function bandSubtitle(page: ApiAidHouseholdPage): string | undefined {
   if (page.households.length > 1) {
     return `${String(page.households.length)} households with a financial stake · opened from ${householdName(page, page.household_cm_id)}`
   }
-  const card = opened ?? page.households[0]
+  const card = page.households[0]
   if (card === undefined) return `household ${String(page.household_cm_id)}`
-  return [
-    card.adults.join(' · '),
-    `household ${String(card.household_cm_id)}`,
-    card.phone,
-    card.city,
-    card.county ?? '',
-  ]
-    .filter(nonEmpty)
-    .join(' · ')
+  return joined([card.phone, card.city, card.county ?? ''])
 }
 
 /** CampMinder holds another figure than Posted, so Posted keeps its cents beside it: the gap then adds up on screen. */
