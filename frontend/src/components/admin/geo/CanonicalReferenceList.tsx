@@ -17,7 +17,6 @@ import {
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
 import { FailedLine } from '../../../kit/QueryGuard'
-import { KIT_BTN } from '../../../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'

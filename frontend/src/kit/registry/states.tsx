@@ -111,7 +111,7 @@ export const entries: KitEntry[] = [
     'final',
     ['kit/QueryGuard.tsx', 'components/SessionList.tsx'],
     ['load-error', 'line-error'],
-    'One small line over a page that keeps its data when a later refresh failed, with Try again.',
+    'One small line with Try again: over a page that keeps its data when a later refresh failed, or, in words of its own, beside something small that could not be read.',
     () => <FailedLine onRetry={() => undefined} />
   ),
   entry(
