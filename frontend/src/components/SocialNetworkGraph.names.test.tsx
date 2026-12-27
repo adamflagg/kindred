@@ -65,17 +65,17 @@ class InstantWorker {
   terminate() {}
 }
 
-// Olivia is joined to eight others: the crowded camper whose name used to go once staff zoomed in.
+// Pilar is joined to eight others: the crowded camper whose name used to go once staff zoomed in.
 const NAMES = [
-  'Olivia Chen',
-  'Emma Johnson',
-  'Liam Garcia',
-  'Noah Kim',
-  'Ava Patel',
-  'Mia Brown',
-  'Lucas Reed',
-  'Ella Stone',
-  'Owen Hart',
+  'Pilar Birdsong',
+  'Tariq Castellanos',
+  'Quiana Voss',
+  'Jasper Delacroix',
+  'Shiloh Achterberg',
+  'Bianca Quesada',
+  'Cedric Lomax',
+  'Katya Popescu',
+  'Vikram Igwe',
 ]
 const GRAPH = {
   nodes: NAMES.map((name, i) => ({
@@ -169,9 +169,9 @@ describe.each(['first', 'return'] as const)('names on the graph, %s visit', (kin
     await visit(kind)
     act(() => {
       graph().zoom(1)
-      const olivia = graph().getElementById('1')
-      olivia.emit('mouseover')
-      olivia.emit('mouseout')
+      const pilar = graph().getElementById('1')
+      pilar.emit('mouseover')
+      pilar.emit('mouseout')
     })
     expect(camperNames()).toEqual(EVERY_NAME)
     expect(graph().getElementById('1').hasClass('highlighted')).toBe(false)
