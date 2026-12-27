@@ -15,7 +15,7 @@
  * centroid be dragged onto it the way `UnitMapPositionField` does for units —
  * that is what "is this family next to a bathhouse" (spec §7.2b) still needs.
  */
-import { KIT_BTN, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
+import { KIT_BTN, KIT_GLYPH_BTN, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import { useState } from 'react'
@@ -187,7 +187,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 )
               }}
               aria-label={`Delete ${area.name}`}
-              className={KIT_LINK_SM}
+              className={KIT_LINK_SM_DANGER}
             >
               Delete
             </button>

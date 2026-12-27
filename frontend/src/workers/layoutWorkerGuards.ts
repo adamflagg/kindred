@@ -3,9 +3,9 @@
  *
  * Problem: the LayoutWorker is long-lived (reused across renders) but the
  * Cytoscape instance is destroyed and recreated every time graphData /
- * viewMode / bunksData / showEdges / showLabels changes. A stale worker
- * message arriving after cy has been torn down calls cy.batch() on a
- * destroyed instance, which triggers:
+ * viewMode / bunksData / showEdges changes. A stale worker message arriving
+ * after cy has been torn down calls cy.batch() on a destroyed instance, which
+ * triggers:
  *
  *   TypeError: Cannot read properties of null (reading 'notify')
  *     at id.endBatch → Array.forEach → notify

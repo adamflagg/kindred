@@ -241,10 +241,11 @@ export const HH_LOCK = 'text-muted-foreground text-[11.5px]'
 
 /**
  * The small card button beside the card's cost (the mock's .btn.sm): Show / Hide Details,
- * receipt icon first, and Set Cost… (no icon).
+ * receipt icon first, and Set Cost…, Set Match… and Award Type… (no icon). Award Type… can be off, so it dims as the
+ * kit's other buttons do: no hover tint, a not-allowed cursor.
  */
 export const HH_DETAILS_BUTTON =
-  'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300'
+  'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300 disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45'
 
 // The meter and share-bar fills (Cards.tsx's Meter and ShareBar).
 export const TRACK = 'bg-[color-mix(in_oklab,var(--color-muted)_85%,var(--color-card))]'

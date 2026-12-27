@@ -107,12 +107,6 @@ const ROWS: ReadonlyArray<
     'Lock-group bulk bar: fixed, container-wide, no wrap',
   ],
   [
-    'solverFilters',
-    ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    [],
-    'Solver debug filter row, text-sm',
-  ],
-  [
     'roster',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.row-intro-actions'],
@@ -292,18 +286,6 @@ const TEXTS: ReadonlyArray<
     'xs medium control label, a real label element',
   ],
   [
-    'filtersHead',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'Parse filters heading: forest ink',
-  ],
-  [
-    'semiboldSm',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'semibold small words',
-  ],
-  [
     'countSm',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.text-muted-sm', 'toolbar.text-muted-xs'],
@@ -480,15 +462,9 @@ const SEARCHES: ReadonlyArray<
     'Drill-down modal search',
   ],
   [
-    'parse',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['toolbar.search-config'],
-    'Parse analysis search: bark border, rounded-xl, with clear button',
-  ],
-  [
     'config',
     ['frontend/src/components/admin/SummerSetupPage.tsx'],
-    ['toolbar.search-hero', 'toolbar.search-parse'],
+    ['toolbar.search-hero'],
     'Config tab search: large muted box with clear button',
   ],
   [
@@ -505,12 +481,9 @@ const SEARCHES: ReadonlyArray<
   ],
   [
     'kitForm',
-    [
-      'frontend/src/components/camperships/season/HistoryFilters.tsx',
-      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
-    ],
+    ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
     ['toolbar.search-kit-fixed', 'table.data-table'],
-    'Camperships history and pipeline batch search: a form carrying the grid search look',
+    'Camperships history search: a form carrying the grid search look',
   ],
   [
     'kitFixed',

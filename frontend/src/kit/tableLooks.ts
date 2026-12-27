@@ -9,6 +9,8 @@
  * grid constants exactly as that site built it.
  */
 import {
+  CELL_BG,
+  GROUP_ROW,
   HH_TABLE,
   HH_TH,
   HH_TH_NUM,
@@ -254,42 +256,24 @@ const SCENARIO_CHANGES = {
   tdText: 'px-4 py-3 text-sm',
 } as const
 
-/** The solver debug page's runs: a gray debug palette, an uppercase head, group divider rows. */
-const SOLVER_RUNS = {
-  table: 'w-full text-sm',
-  thead: 'border-b border-gray-200 bg-gray-50 text-xs tracking-wide text-gray-500 uppercase',
-  thPin: 'w-8 px-3 py-2.5 text-center',
-  th: 'px-3 py-2.5 text-left font-medium',
-  thNum: 'px-3 py-2.5 text-right font-medium',
-  tbody: 'divide-y divide-gray-100',
-  groupRow: 'bg-gray-50/60',
-  groupCell: 'px-5 py-1.5 text-center text-[11px] tracking-wide text-gray-500',
-  row: 'hover:bg-forest-50/30 cursor-pointer',
-  tdPin: 'px-3 py-2 text-center',
-  tdText: 'px-3 py-2 text-gray-700',
-  tdNowrap: 'px-3 py-2 whitespace-nowrap text-gray-700',
-  tdMuted: 'px-3 py-2 text-gray-600',
-  td: 'px-3 py-2',
-  tdNum: 'px-3 py-2 text-right text-gray-700',
-  tdFigure: 'px-3 py-2 text-right',
-  footer:
-    'flex items-center justify-between border-t border-gray-200 bg-gray-50 px-5 py-3 text-xs text-gray-500',
-} as const
+const GRID_CELL = `${TD} ${CELL_BG} whitespace-nowrap`
 
-/** The solver debug pinned comparison: the same gray palette, 20px end padding, section rows. */
-const SOLVER_PINNED = {
-  table: 'w-full text-sm',
-  thead: 'bg-gray-50 text-xs tracking-wide text-gray-500 uppercase',
-  th: 'px-5 py-2 text-left font-medium',
-  thNum: 'px-3 py-2 text-right font-medium',
-  thEnd: 'px-5 py-2 text-right font-medium',
-  tbody: 'divide-y divide-gray-100',
-  groupRow: 'bg-gray-50',
-  groupCell: 'px-5 py-1 text-xs font-semibold tracking-wide text-gray-600 uppercase',
-  row: 'hover:bg-forest-50/30',
-  td: 'px-5 py-2 text-gray-700',
-  tdNum: 'px-3 py-2 text-right text-gray-600',
-  tdEnd: 'px-5 py-2 text-right',
+/**
+ * FINAL (C2): the debug and solver pages' tables. The kit grid's own cells (`TH`, `TD`, `GROUP_ROW`), sized to their
+ * words, for a table that `DataTable` can't draw: dividers between commits, pinned runs, thousands of virtual rows.
+ */
+const GRID = {
+  frame: TABLE_CARD,
+  table: 'w-full border-separate border-spacing-0 text-sm tabular-nums',
+  th: TH,
+  thNum: TH.replace('text-left', 'text-right'),
+  groupCell: GROUP_ROW,
+  /** A row that opens something: the whole row answers the pointer, over its opaque cells. */
+  rowOpens: 'cursor-pointer [&:hover>*]:bg-muted',
+  td: GRID_CELL,
+  tdNum: `${GRID_CELL} text-right`,
+  tdMuted: `${GRID_CELL} text-muted-foreground`,
+  footBar: `${CELL_BG} text-muted-foreground flex items-center justify-between gap-3 px-3 py-2 text-xs`,
 } as const
 
 /** The solver diagnostics modals: a stone palette, collapsed borders, 12px. */
@@ -301,34 +285,6 @@ const DIAGNOSTICS = {
   td: 'px-2 py-1',
   tdMuted: 'px-2 py-1 text-stone-600',
   tdMutedNowrap: 'px-2 py-1 whitespace-nowrap text-stone-600',
-} as const
-
-/** The pipeline trace modal: a parchment/bark palette, a sticky head, a divided body. */
-const TRACE = {
-  table: 'w-full text-sm',
-  thead: 'bg-parchment-50 dark:bg-bark-800 sticky top-0',
-  headRow: 'text-muted-foreground border-b text-left text-xs font-medium',
-  th: 'px-3 py-2',
-  thTight: 'px-2 py-2',
-  tbody: 'divide-bark-100 dark:divide-bark-700 divide-y',
-  row: 'hover:bg-parchment-50 dark:hover:bg-bark-800 transition-colors',
-  td: 'px-3 py-1.5',
-  tdTight: 'px-2 py-1.5',
-  tdMuted: 'text-bark-500 dark:text-bark-400 px-3 py-1.5 text-xs',
-  tdCut: 'max-w-[200px] truncate px-3 py-1.5',
-} as const
-
-/** The disposition detail list: no left padding, small mono cells. */
-const DISPOSITION = {
-  table: 'w-full text-sm',
-  headRow: 'border-border text-muted-foreground border-b text-left text-xs font-medium',
-  th: 'pr-3 pb-2',
-  row: 'border-border border-b',
-  tdLabel: 'text-foreground py-2 pr-3 font-medium',
-  td: 'py-2 pr-3',
-  tdMuted: 'text-muted-foreground py-2 pr-3 text-xs',
-  tdMono: 'py-2 pr-3 font-mono text-xs',
-  tdSmall: 'py-2 pr-3 text-xs',
 } as const
 
 /** The request review list: a forest head band over `.request-table-grid` (that CSS class stays in index.css). */
@@ -349,19 +305,6 @@ const REQUEST_GRID = {
   cellMid: 'flex items-center justify-center px-4 py-3',
   cellStack: 'flex flex-col items-center justify-center gap-0.5 px-4 py-3',
   cellEnd: 'flex items-center justify-end px-4 py-3',
-} as const
-
-/** The pipeline batch list: a bark head band, focus-ring rows (`PIPELINE_GRID_COLS` is appended at the site). */
-const PIPELINE_GRID = {
-  head: 'bg-bark-50 dark:bg-bark-800/50 border-bark-200 dark:border-bark-700 sticky top-0 z-10 grid border-b',
-  row: 'hover:bg-parchment-100/50 dark:hover:bg-bark-800/30 focus-visible:ring-forest-500 border-bark-100 dark:border-bark-700/50 grid cursor-pointer items-center border-b transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-  cell: 'text-foreground truncate px-3 py-2 text-sm font-medium',
-  cellText: 'text-foreground truncate px-3 py-2 text-sm',
-  cellPlain: 'px-3 py-2',
-  cellFlex: 'flex items-center gap-1 px-3 py-2',
-  cellMuted: 'text-muted-foreground truncate px-3 py-2 text-xs',
-  cellSmall: 'px-3 py-2 text-xs',
-  cellMutedWide: 'text-muted-foreground hidden truncate px-3 py-2 text-xs lg:block',
 } as const
 
 /** Permissions by role: a small uppercase bold header over carded rows (`GRID`, the column template, stays in the module). */
@@ -614,13 +557,9 @@ export const TABLE_LOOK = {
   availability: AVAILABILITY,
   reportMid: REPORT_MID,
   scenarioChanges: SCENARIO_CHANGES,
-  solverRuns: SOLVER_RUNS,
-  solverPinned: SOLVER_PINNED,
+  grid: GRID,
   diagnostics: DIAGNOSTICS,
-  trace: TRACE,
-  disposition: DISPOSITION,
   requestGrid: REQUEST_GRID,
-  pipelineGrid: PIPELINE_GRID,
   permissionsGrid: PERMISSIONS_GRID,
   roster: ROSTER,
   lodging: LODGING,

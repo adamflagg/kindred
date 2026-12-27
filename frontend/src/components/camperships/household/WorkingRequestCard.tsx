@@ -20,7 +20,7 @@ import type { EditorExits } from './editorExits'
 import { ReleasedHolds } from './HoldActions'
 import { PairKeepForm } from './PairKeepForm'
 import { staffNames } from './historyWords'
-import { KIT_BTN2, KIT_LINK_INLINE, KIT_ROW_BTN } from '../../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_INLINE } from '../../../kit/tokens'
 import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import { OtherRequestLink } from './OtherRequestLink'
 import { ReasonForm } from './ReasonForm'
@@ -261,8 +261,7 @@ export function WorkingRequestCard({
   const awardTypeAction = offersAwardType ? (
     <button
       type="button"
-      // The kit's own disabled look (kit/tokens.ts buttons): dimmed, not-allowed cursor, no hover tint.
-      className={KIT_ROW_BTN}
+      className={HH_DETAILS_BUTTON}
       disabled={awardTypeLocked}
       title={
         awardTypeLocked ? 'Round 1 is posted: undo its Posted to change the award type' : undefined

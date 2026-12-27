@@ -5,6 +5,7 @@ import { EditorView } from '@codemirror/view'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseAid } from '../../test/aidPicker'
 import { ParseAnalysisTab } from './ParseAnalysisTab'
 import { PromptEditorTab } from './PromptEditorTab'
 
@@ -94,8 +95,7 @@ describe('Prompt Editor', () => {
     act(() => editor?.dispatch({ changes: { from: 0, insert: 'Edited. ' } }))
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('button', { name: /parse requests/i }))
-    fireEvent.click(screen.getByRole('button', { name: /disambiguate/i }))
+    await chooseAid('Prompt', 'Disambiguate')
     expect(await screen.findByText(/^Failed to load prompt data/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })

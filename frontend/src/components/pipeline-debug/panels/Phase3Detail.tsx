@@ -64,7 +64,7 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         )}
         {intent.ran && intent.ai_reasoning && (
           <div className="bg-muted rounded-lg p-3">
-            <p className="text-muted-foreground mb-1 text-xs font-medium">AI Reasoning</p>
+            <p className="text-muted-foreground mb-1 text-xs font-semibold">AI Reasoning</p>
             <p className="text-foreground text-sm">{intent.ai_reasoning}</p>
           </div>
         )}

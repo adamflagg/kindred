@@ -17,6 +17,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { KIT_GLYPH_BTN } from '../../kit/tokens'
 import type { PushBuildingReport, PushRowPayload } from '../../services/lodgingApi'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import type { Decision } from './PushWriteInsModal'
@@ -145,6 +146,16 @@ describe('PushDecisionDeck', () => {
     expect(screen.getByRole('button', { name: 'Push' })).toBeDisabled()
     rerender(deck({ decisions: { 'cedar-9': 'scenario', 'aspen-5': 'keep' } }))
     expect(screen.getByRole('button', { name: 'Push' })).toBeEnabled()
+  })
+
+  it("draws Previous and Next as the kit's icon button, dimmed at the ends of the deck", () => {
+    render(deck())
+    const previous = screen.getByRole('button', { name: 'Previous card' })
+    const next = screen.getByRole('button', { name: 'Next card' })
+    expect(previous.className).toBe(KIT_GLYPH_BTN)
+    expect(next.className).toBe(KIT_GLYPH_BTN)
+    expect(previous).toBeDisabled()
+    expect(next).toBeEnabled()
   })
 
   it('pairwise conflict picks a side and reports it', async () => {

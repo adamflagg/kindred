@@ -1,3 +1,4 @@
+import { KIT_PANEL_HEAD } from './tokens'
 import type { ReactNode } from 'react'
 
 /**
@@ -69,9 +70,7 @@ export function KeyValueGroup({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
-        {label}
-      </p>
+      <p className={KIT_PANEL_HEAD}>{label}</p>
       <div className="space-y-1">{children}</div>
     </div>
   )

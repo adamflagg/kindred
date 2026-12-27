@@ -102,7 +102,6 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   )
 
   const [selectedNodeId, setSelectedNodeId] = useState<number | null>(null)
-  const [showLabels, setShowLabels] = useState(true)
   const [showBubbles, setShowBubbles] = useState(true)
   const [isExpanded, setIsExpanded] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
@@ -335,7 +334,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     const cy = cytoscape({
       container: targetContainer,
       layout: { name: 'preset' }, // Prevent default grid layout
-      style: getCytoscapeStyles({ showLabels }),
+      style: getCytoscapeStyles(),
       panningEnabled: true,
       userPanningEnabled: true,
       zoomingEnabled: true,
@@ -563,7 +562,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     // in place once bunksData arrives, avoiding a full graph rebuild +
     // worker re-run that previously caused stale-token spinner stalls.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graphData, showLabels, bubbleRefs])
+  }, [graphData, bubbleRefs])
 
   // Patch parent (bunk) compound node labels when bunksData arrives, without
   // tearing down the cytoscape instance or restarting the layout. Parent nodes
@@ -680,16 +679,15 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     return () => clearTimeout(timeoutId)
   }, [showBubbles, showUnits, bunksData, bubbleRefs])
 
-  // Update labels without re-rendering the whole graph
+  // Runs once, and only finds a graph when its data was already loaded (staff came back to the tab). It then puts every
+  // node's label back on, over the styles that blank a cabin's own label and a crowded camper's (`.hide-label`), so a
+  // return visit shows more names than a first one. Kept as it was when the names button went: without it a
+  // return visit loses those names.
   useEffect(() => {
     if (cyRef.current) {
-      cyRef.current
-        .style()
-        .selector('node')
-        .style('label', showLabels ? 'data(label)' : '')
-        .update()
+      cyRef.current.style().selector('node').style('label', 'data(label)').update()
     }
-  }, [showLabels])
+  }, [])
 
   const handleZoomIn = () => {
     cyRef.current?.zoom(cyRef.current.zoom() * ZOOM_SETTINGS.inMultiplier)
@@ -724,11 +722,6 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
   const handleExpandToggle = () => {
     setIsExpanded(!isExpanded)
-  }
-
-  const toggleLabels = () => {
-    setShowLabels(!showLabels)
-    // The useEffect on [showLabels] handles the cy.style update.
   }
 
   return (
@@ -794,8 +787,6 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
                 />
 
                 <GraphControls
-                  showLabels={showLabels}
-                  onToggleLabels={toggleLabels}
                   showHelp={showHelp}
                   onToggleHelp={() => setShowHelp(!showHelp)}
                   isExpanded={isExpanded}

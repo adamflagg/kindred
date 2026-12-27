@@ -23,12 +23,14 @@ import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Picker } from '../../kit/Picker'
-import { Card } from '../../kit/CardSurface'
 import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { KIT_FLABEL, KIT_NUM } from '../../kit/tokens'
 
-/** Fixed height for the virtualized scroll viewport. */
+/** The kit's grid row: 5px, one 20px line, 5px and the rule. */
+const ROW_HEIGHT = 31
+
+/** The virtualized viewport's height at most: a short run's box ends at its last row. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
 
 /** Column definitions for sortable headers. */
@@ -48,14 +50,14 @@ const SORTABLE_COLUMNS: Array<{
   { label: 'Reasoning', field: 'ai_reasoning_summary', hiddenClass: 'hidden lg:block' },
 ]
 
-const LOOK = TABLE_LOOK.pipelineGrid
+const LOOK = TABLE_LOOK.grid
 
 /** Shared CSS grid template for header + rows so columns stay aligned.
  *  Small screens: 8 columns (Reasoning cell uses `hidden`, removed from flow).
  *  lg+: 9 columns including Reasoning. */
 const PIPELINE_GRID_COLS =
-  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_130px_90px_140px_80px_minmax(110px,1fr)_56px] ' +
-  'lg:grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_130px_90px_140px_80px_minmax(110px,1fr)_56px_minmax(140px,2fr)]'
+  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px] ' +
+  'lg:grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px_minmax(140px,2fr)]'
 
 /** Local sort state: field + direction. */
 type SortState = { field: keyof PipelineSummaryItem; desc: boolean } | null
@@ -156,7 +158,8 @@ export function PipelineBatchList({
   const { parentRef, rowVirtualizer } = useVirtualTable({
     data: visibleItems,
     height: VIRTUAL_VIEWPORT_HEIGHT,
-    rowHeightPreset: 'compact',
+    rowHeightPreset: 'dynamic',
+    estimateRowSize: () => ROW_HEIGHT,
     overscan: 15,
   })
 
@@ -171,150 +174,146 @@ export function PipelineBatchList({
   return (
     <div className="space-y-3">
       {/* Filter bar: one row, the kit's */}
-      <Card tint="parchment" pad="3">
-        <Toolbar
-          left={
-            <>
-              <ToolbarLabel text="Status" variant="field">
-                <Picker
-                  label="Status"
-                  value={filters.final_status ?? ''}
-                  options={[
-                    { value: '', label: 'All' },
-                    { value: 'RESOLVED', label: 'Resolved' },
-                    { value: 'PENDING', label: 'Pending' },
-                    { value: 'DECLINED', label: 'Declined' },
-                  ]}
-                  onChange={(v) => updateFilter('final_status', v || undefined)}
-                />
-              </ToolbarLabel>
-              <ToolbarLabel text="Source" variant="field" cuts>
-                <Picker
-                  fill
-                  label="Source"
-                  value={filters.source_field ?? ''}
-                  options={[
-                    { value: '', label: 'All' },
-                    { value: 'bunk_request_form', label: formatSourceField('bunk_request_form') },
-                    {
-                      value: 'staff_not_bunk_with',
-                      label: formatSourceField('staff_not_bunk_with'),
-                    },
-                    { value: 'bunking_notes', label: formatSourceField('bunking_notes') },
-                    { value: 'internal_notes', label: formatSourceField('internal_notes') },
-                    { value: 'socialize_with', label: formatSourceField('socialize_with') },
-                  ]}
-                  onChange={(v) => updateFilter('source_field', v || undefined)}
-                />
-              </ToolbarLabel>
-              <ToolbarLabel text="Method" variant="field" cuts>
-                <Picker
-                  fill
-                  label="Method"
-                  value={filters.resolution_method ?? ''}
-                  options={[
-                    { value: '', label: 'All' },
-                    { value: 'exact_match', label: 'Exact Match' },
-                    { value: 'fuzzy_match', label: 'Fuzzy Match' },
-                    { value: 'phonetic_match', label: 'Phonetic Match' },
-                    { value: 'school_disambiguation', label: 'School' },
-                    { value: 'prior_bunkmate_exact', label: 'Prior Bunkmate (exact)' },
-                    { value: 'prior_bunkmate_first_name', label: 'Prior Bunkmate (first)' },
-                    { value: 'ai_id_validated', label: 'AI ID Validated' },
-                    { value: 'ai_candidate_disambiguated', label: 'AI Candidate' },
-                    { value: 'ai_disambiguation', label: 'AI Disambiguation' },
-                    { value: 'social_graph_auto', label: 'Social Graph' },
-                    { value: 'age_preference', label: 'Age Preference' },
-                    { value: 'staff_filtered', label: 'Staff Filtered' },
-                    { value: 'placeholder', label: 'Placeholder' },
-                    { value: 'unresolved', label: 'Unresolved' },
-                  ]}
-                  onChange={(v) => updateFilter('resolution_method', v || undefined)}
-                />
-              </ToolbarLabel>
-              <ToolbarLabel text="Phase 3" variant="field">
-                <Picker
-                  label="Phase 3"
-                  value={
-                    filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)
-                  }
-                  options={[
-                    { value: '', label: 'All' },
-                    { value: 'true', label: 'Yes' },
-                    { value: 'false', label: 'No' },
-                  ]}
-                  onChange={(v) =>
-                    updateFilter('phase3_triggered', v === '' ? undefined : v === 'true')
-                  }
-                />
-              </ToolbarLabel>
-              <ToolbarLabel text="Confidence" variant="field">
-                <input
-                  id="filter-min-conf"
-                  type="number"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  placeholder="Min"
-                  aria-label="Lowest confidence"
-                  value={filters.min_confidence ?? ''}
-                  onChange={(e) =>
-                    updateFilter(
-                      'min_confidence',
-                      e.target.value === '' ? undefined : Number(e.target.value)
-                    )
-                  }
-                  className={`${KIT_NUM} w-14`}
-                />
-                <span className={KIT_FLABEL}>-</span>
-                <input
-                  id="filter-max-conf"
-                  type="number"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  placeholder="Max"
-                  aria-label="Highest confidence"
-                  value={filters.max_confidence ?? ''}
-                  onChange={(e) =>
-                    updateFilter(
-                      'max_confidence',
-                      e.target.value === '' ? undefined : Number(e.target.value)
-                    )
-                  }
-                  className={`${KIT_NUM} w-14`}
-                />
-              </ToolbarLabel>
-            </>
-          }
-          status={`${String(visibleItems.length)} ${visibleItems.length === 1 ? 'result' : 'results'}${visibleItems.length === items.length ? '' : ` of ${String(items.length)}`}`}
-          right={
-            <ToolbarSearch
-              variant="kitForm"
-              // the list filters as staff type; Enter must not reload the page and lose the run
-              form={{ onSubmit: (event) => event.preventDefault() }}
-              type="text"
-              placeholder="Search names..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-            />
-          }
-        />
-      </Card>
+      <Toolbar
+        left={
+          <>
+            <ToolbarLabel text="Status" variant="field">
+              <Picker
+                label="Status"
+                value={filters.final_status ?? ''}
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'RESOLVED', label: 'Resolved' },
+                  { value: 'PENDING', label: 'Pending' },
+                  { value: 'DECLINED', label: 'Declined' },
+                ]}
+                onChange={(v) => updateFilter('final_status', v || undefined)}
+              />
+            </ToolbarLabel>
+            <ToolbarLabel text="Source" variant="field" cuts>
+              <Picker
+                fill
+                label="Source"
+                value={filters.source_field ?? ''}
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'bunk_request_form', label: formatSourceField('bunk_request_form') },
+                  {
+                    value: 'staff_not_bunk_with',
+                    label: formatSourceField('staff_not_bunk_with'),
+                  },
+                  { value: 'bunking_notes', label: formatSourceField('bunking_notes') },
+                  { value: 'internal_notes', label: formatSourceField('internal_notes') },
+                  { value: 'socialize_with', label: formatSourceField('socialize_with') },
+                ]}
+                onChange={(v) => updateFilter('source_field', v || undefined)}
+              />
+            </ToolbarLabel>
+            <ToolbarLabel text="Method" variant="field" cuts>
+              <Picker
+                fill
+                label="Method"
+                value={filters.resolution_method ?? ''}
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'exact_match', label: 'Exact Match' },
+                  { value: 'fuzzy_match', label: 'Fuzzy Match' },
+                  { value: 'phonetic_match', label: 'Phonetic Match' },
+                  { value: 'school_disambiguation', label: 'School' },
+                  { value: 'prior_bunkmate_exact', label: 'Prior Bunkmate (exact)' },
+                  { value: 'prior_bunkmate_first_name', label: 'Prior Bunkmate (first)' },
+                  { value: 'ai_id_validated', label: 'AI ID Validated' },
+                  { value: 'ai_candidate_disambiguated', label: 'AI Candidate' },
+                  { value: 'ai_disambiguation', label: 'AI Disambiguation' },
+                  { value: 'social_graph_auto', label: 'Social Graph' },
+                  { value: 'age_preference', label: 'Age Preference' },
+                  { value: 'staff_filtered', label: 'Staff Filtered' },
+                  { value: 'placeholder', label: 'Placeholder' },
+                  { value: 'unresolved', label: 'Unresolved' },
+                ]}
+                onChange={(v) => updateFilter('resolution_method', v || undefined)}
+              />
+            </ToolbarLabel>
+            <ToolbarLabel text="Phase 3" variant="field">
+              <Picker
+                label="Phase 3"
+                value={
+                  filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)
+                }
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'true', label: 'Yes' },
+                  { value: 'false', label: 'No' },
+                ]}
+                onChange={(v) =>
+                  updateFilter('phase3_triggered', v === '' ? undefined : v === 'true')
+                }
+              />
+            </ToolbarLabel>
+            <ToolbarLabel text="Confidence" variant="field">
+              <input
+                id="filter-min-conf"
+                type="number"
+                min="0"
+                max="1"
+                step="0.05"
+                placeholder="Min"
+                aria-label="Lowest confidence"
+                value={filters.min_confidence ?? ''}
+                onChange={(e) =>
+                  updateFilter(
+                    'min_confidence',
+                    e.target.value === '' ? undefined : Number(e.target.value)
+                  )
+                }
+                className={`${KIT_NUM} w-14`}
+              />
+              <span className={KIT_FLABEL}>-</span>
+              <input
+                id="filter-max-conf"
+                type="number"
+                min="0"
+                max="1"
+                step="0.05"
+                placeholder="Max"
+                aria-label="Highest confidence"
+                value={filters.max_confidence ?? ''}
+                onChange={(e) =>
+                  updateFilter(
+                    'max_confidence',
+                    e.target.value === '' ? undefined : Number(e.target.value)
+                  )
+                }
+                className={`${KIT_NUM} w-14`}
+              />
+            </ToolbarLabel>
+          </>
+        }
+        status={`${String(visibleItems.length)} ${visibleItems.length === 1 ? 'result' : 'results'}${visibleItems.length === items.length ? '' : ` of ${String(items.length)}`}`}
+        right={
+          <ToolbarSearch
+            variant="kitFixed"
+            type="text"
+            placeholder="Search names..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        }
+      />
 
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody
           display-mode foot-guns when combined with absolute-positioned rows). */}
       {visibleItems.length === 0 ? (
         <EmptyPanel icon={Search} title="No results found." detail="Try adjusting filters." />
       ) : (
-        <Card className="overflow-hidden">
+        <div className={`${LOOK.frame} !overflow-hidden`}>
           <div
             ref={parentRef}
-            className="overflow-auto"
-            style={{ height: `${VIRTUAL_VIEWPORT_HEIGHT}px` }}
+            className="overflow-auto text-sm"
+            style={{ maxHeight: `${VIRTUAL_VIEWPORT_HEIGHT}px` }}
           >
             {/* Sticky header row */}
-            <div role="row" className={`${LOOK.head} ${PIPELINE_GRID_COLS}`}>
+            <div role="row" className={`sticky top-0 z-10 grid ${PIPELINE_GRID_COLS}`}>
               {SORTABLE_COLUMNS.map((col) => {
                 const isActive = sort?.field === col.field
                 const isDesc = isActive && sort.desc
@@ -338,8 +337,8 @@ export function PipelineBatchList({
                         <ArrowUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100" />
                       )
                     }
-                    className={`group ${col.hiddenClass ?? ''}`}
-                    buttonClassName="text-muted-foreground hover:text-foreground focus-visible:ring-forest-500 px-3 py-2 text-left text-xs font-medium select-none focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                    className={`${LOOK.th} group ${col.hiddenClass ?? ''}`}
+                    buttonClassName="hover:text-foreground text-left select-none"
                   />
                 )
               })}
@@ -349,7 +348,7 @@ export function PipelineBatchList({
                 represents all rows; each row is absolutely positioned. */}
             <div
               role="rowgroup"
-              className="divide-bark-100 dark:divide-bark-700/50 relative"
+              className="relative"
               style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
             >
               {rowVirtualizer.getVirtualItems().map((virtualRow) => {
@@ -376,11 +375,15 @@ export function PipelineBatchList({
                       height: `${virtualRow.size}px`,
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
-                    className={`${LOOK.row} ${PIPELINE_GRID_COLS}`}
+                    className={`${LOOK.rowOpens} focus-visible:ring-forest-500 grid focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
                   >
-                    <div className={LOOK.cell}>{item.requester_name}</div>
-                    <div className={LOOK.cellText}>{item.target_name}</div>
-                    <div className={LOOK.cellPlain}>
+                    <div className={`${LOOK.td} font-medium`} title={item.requester_name}>
+                      {item.requester_name}
+                    </div>
+                    <div className={LOOK.td} title={item.target_name}>
+                      {item.target_name}
+                    </div>
+                    <div className={LOOK.td}>
                       <Chip
                         shape="mark"
                         tone={sourceFieldTone(item.source_field)}
@@ -389,12 +392,19 @@ export function PipelineBatchList({
                         {formatSourceField(item.source_field)}
                       </Chip>
                     </div>
-                    <div className={LOOK.cellPlain}>
+                    <div className={LOOK.td}>
                       <Chip shape="pill" tone={statusTone(item.final_status)}>
                         {item.final_status}
                       </Chip>
                     </div>
-                    <div className={LOOK.cellFlex}>
+                    <div
+                      className={`${LOOK.td} flex items-center gap-1`}
+                      title={
+                        item.is_reciprocal
+                          ? [item.disposition_reason, 'reciprocal'].filter(Boolean).join(', ')
+                          : undefined
+                      }
+                    >
                       {item.disposition_reason ? (
                         <Chip
                           shape="mark"
@@ -404,7 +414,7 @@ export function PipelineBatchList({
                           {item.disposition_reason}
                         </Chip>
                       ) : (
-                        <span className="text-muted-foreground text-xs">{'\u2014'}</span>
+                        <span className="text-muted-foreground">{'\u2014'}</span>
                       )}
                       {item.is_reciprocal && (
                         <Chip shape="mark" tone="sky">
@@ -412,20 +422,25 @@ export function PipelineBatchList({
                         </Chip>
                       )}
                     </div>
-                    <div className={LOOK.cellPlain}>
+                    <div className={LOOK.td}>
                       <Chip shape="pill" tone={confidenceTone(item.final_confidence)}>
                         {item.final_confidence.toFixed(2)}
                       </Chip>
                     </div>
-                    <div className={LOOK.cellMuted}>{item.resolution_method || '\u2014'}</div>
-                    <div className={LOOK.cellSmall}>
+                    <div className={LOOK.tdMuted} title={item.resolution_method || undefined}>
+                      {item.resolution_method || '\u2014'}
+                    </div>
+                    <div className={LOOK.td}>
                       {item.phase3_triggered ? (
                         <span className="font-medium text-amber-600 dark:text-amber-400">Yes</span>
                       ) : (
                         <span className="text-muted-foreground">No</span>
                       )}
                     </div>
-                    <div className={LOOK.cellMutedWide}>
+                    <div
+                      className={`${LOOK.tdMuted} hidden lg:block`}
+                      title={item.ai_reasoning_summary || undefined}
+                    >
                       {item.ai_reasoning_summary || '\u2014'}
                     </div>
                   </div>
@@ -433,7 +448,7 @@ export function PipelineBatchList({
               })}
             </div>
           </div>
-        </Card>
+        </div>
       )}
     </div>
   )
