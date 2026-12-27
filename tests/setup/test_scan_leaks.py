@@ -11,6 +11,7 @@ import importlib
 import json
 import sqlite3
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -895,7 +896,7 @@ def _leftover_db(path: Path, *statements: str) -> Path:
     return path
 
 
-def _categories(scan_module, db: Path) -> list[tuple[str, str]]:
+def _categories(scan_module: ModuleType, db: Path) -> list[tuple[str, str]]:
     return [(v.category, v.table) for v in scan_module.scan(str(db))]
 
 
