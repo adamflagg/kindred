@@ -1,7 +1,7 @@
 """What a finished run set aside: staff keep-aparts it broke, and campers it left with no family request met.
 
 The results window lists both, so they are read from the final cabins, never from what the fallback was
-allowed to break: it makes every staff separation breakable and then breaks as few as it can.
+allowed to break: it makes every staff separation breakable but breaks one only where its least-bad plan needs it.
 """
 
 from collections.abc import Generator

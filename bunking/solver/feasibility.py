@@ -22,7 +22,7 @@ from bunking.solver.working_set import reduce_to_working_set
 if TYPE_CHECKING:
     from bunking.config import ConfigLoader
     from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectPerson, DirectSolverInput
-    from bunking.solver.constraints.staff_separation import BrokenStaffSeparation
+    from bunking.satisfaction.batch import BrokenStaffSeparation
     from bunking.solver.impossibility import ImpossibilityReport
     from bunking.solver.logging import ConstraintLogger
 

@@ -23,7 +23,7 @@ from bunking.models_v2 import (
     DirectSolverOutput,
 )
 from bunking.satisfaction import weight_for
-from bunking.satisfaction.batch import satisfied_request_ids_by_person
+from bunking.satisfaction.batch import satisfied_request_ids_by_person, staff_separations_broken
 from bunking.satisfaction.bucket import RequestBucket, is_counted_request
 from bunking.sync.bunk_request_processor.core.models import RequestType
 
@@ -47,7 +47,7 @@ from .constraints.helpers import is_ag_session
 from .constraints.level_progression import add_level_progression_constraints
 from .constraints.overflow_minimization import add_overflow_minimization_objective
 from .constraints.parent_paramount import add_must_satisfy_one_request_constraints
-from .constraints.staff_separation import add_staff_separation_constraints, staff_separations_broken
+from .constraints.staff_separation import add_staff_separation_constraints
 from .feasibility import CamperWithoutFamilyRequest, RequestValidationSummary
 from .feasibility import check_feasibility as _check_feasibility
 from .feasibility import find_infeasibility_cause as _find_infeasibility_cause
