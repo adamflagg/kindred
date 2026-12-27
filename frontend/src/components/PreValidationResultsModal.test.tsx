@@ -5,6 +5,7 @@ import PreValidationResultsModal from './PreValidationResultsModal'
 import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
 import { makeImpossibilityReport } from '../test/impossibilityReport'
 import { unpairedLight } from '../test/unpairedLight'
+import { weakInk } from '../test/weakInk'
 
 vi.mock('./CamperDetailsPanel', () => ({
   default: ({ camperId, onClose }: { camperId: string; onClose: () => void }) => (
@@ -1150,5 +1151,100 @@ describe('PreValidationResultsModal in dark mode', () => {
     const marks = [...screen.getAllByText('✓'), screen.getByText('1 over')]
     expect(marks).toHaveLength(3)
     expect(marks.flatMap(unpairedLight)).toEqual([])
+  })
+})
+
+describe('PreValidationResultsModal, every word readable in both themes', () => {
+  const person = (cm_id: number, name: string, gender: string, grade: number) => ({
+    cm_id,
+    name,
+    gender,
+    grade,
+  })
+  const request = (
+    request_id: string,
+    reason_code: string,
+    detail = {},
+    requestee: unknown = person(9, 'Liam Garcia', 'M', 8)
+  ) => ({
+    request_id,
+    reason_code,
+    reason_message: 'x',
+    request_type: 'bunk_with',
+    requester: person(8, 'Olivia Chen', 'F', 5),
+    requestee,
+    detail,
+    bucket: 'material_parent' as const,
+  })
+  const open = () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          valid: false,
+          errors: ['No cabins are set up.'],
+          warnings: [
+            'Emma Johnson (1) has conflicting requests for Liam Garcia (2) (both bunk with and not)',
+            'Too few beds.',
+          ],
+          statistics: {
+            ...baseStatistics,
+            capacity_breakdown: {
+              boys: { campers: 97, beds: 96, sufficient: false },
+              girls: { campers: 10, beds: 12, sufficient: true },
+              ag: { campers: 4, beds: 6, sufficient: true },
+            },
+          },
+          impossibility_report: makeImpossibilityReport({
+            total_impossible: 7,
+            mp_campers_entirely_impossible: [
+              {
+                ...person(7, 'Riley Sam', 'F', 4),
+                reason_codes: ['cross_session'],
+                session_cm_id: 1000001,
+              },
+            ],
+            by_reason: {
+              grade_compatibility: [request('a', 'grade_compatibility')],
+              cross_session: [request('b', 'cross_session', { requestee_session: 1000002 })],
+              pair_no_shared_bunk: [request('c', 'pair_no_shared_bunk')],
+              age_pref_no_eligible_grade: [
+                {
+                  ...request(
+                    'd',
+                    'age_pref_no_eligible_grade',
+                    { direction: 'older', pool_max_grade: 5 },
+                    null
+                  ),
+                  source_field: 'share_bunk_with',
+                },
+              ],
+              malformed: [request('e', 'malformed', {}, null)],
+              target_not_in_solver: [request('f', 'target_not_in_solver', {}, null)],
+              self_conflict: [request('g', 'self_conflict', { conflicting_type: 'not_bunk_with' })],
+            },
+          } as never),
+        }}
+        sessionLookup={noopSessionLookup}
+      />
+    )
+    fireEvent.click(screen.getByText('Details for nerds'))
+    return screen.getByRole('dialog')
+  }
+
+  it('sets no word too weak or too small in light mode', () => {
+    expect(weakInk(open())).toEqual([])
+  })
+
+  it('gives every card, word and label a dark colour', () => {
+    expect(unpairedLight(open())).toEqual([])
+  })
+
+  it('sets the beds of an area, and the figures under them, in bold ink', () => {
+    open()
+    for (const figure of ['97 / 96', '10 / 12', '4 / 6'])
+      expect(screen.getByText(figure)).toHaveClass('font-semibold', 'text-foreground')
   })
 })

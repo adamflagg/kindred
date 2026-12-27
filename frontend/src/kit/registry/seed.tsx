@@ -700,7 +700,7 @@ export const entries: KitEntry[] = [
     'dialog.dialog-head',
     'dialog',
     'DialogHead',
-    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky)",
+    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky, stop red, ok green)",
     ['dialog.modal'],
     () => (
       <DialogHead

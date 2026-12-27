@@ -5,6 +5,7 @@ import {
   Card,
   CardHead,
   FoldSection,
+  ListCard,
   ListFold,
   MovePill,
   PanelBand,
@@ -279,6 +280,28 @@ const HEAD_ENTRIES: KitEntry[] = [
         open={false}
         onToggle={() => {}}
       />
+    ),
+  },
+  {
+    id: 'card.list-card',
+    family: 'card',
+    export: 'ListCard',
+    status: 'final',
+    origin: [
+      'frontend/src/components/PostValidationResultsModal.tsx',
+      'frontend/src/components/SolverDiagnosticsModal.tsx',
+    ],
+    nearest: ['disclosure.details-danger', 'card.list-fold'],
+    note: 'what a check found: a white card under a red, amber or grey strip with its count',
+    specimen: () => (
+      <ListCard
+        tone="stop"
+        title="Families to contact"
+        note="1 follow-up call recommended"
+        count={1}
+      >
+        Emma Johnson
+      </ListCard>
     ),
   },
   {

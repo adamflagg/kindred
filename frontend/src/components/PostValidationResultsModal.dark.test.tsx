@@ -1,9 +1,10 @@
 // Check Bunking in dark mode, in its own window and over the board (release check, 2026-12-26): its cards kept their light
 // colours, so the words and the labels on them could not be read.
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { unpairedLight } from '../test/unpairedLight'
+import { weakInk } from '../test/weakInk'
 import { PostCheckContents } from './PostValidationResultsModal'
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -132,11 +133,15 @@ const issues = [
 const impossible = {
   total_impossible: 1,
   affected_campers: 1,
-  by_reason: { cross_session: [{ request_id: 'r9' }] },
+  by_reason: {
+    cross_session: [{ request_id: 'r9' }],
+    malformed: [],
+    pair_no_shared_bunk: [{ request_id: 'r7' }, { request_id: 'r8' }],
+  },
   flat: [],
 }
 
-function show(rate: number, report: unknown = impossible) {
+function show(rate: number, report: unknown = impossible, scenarioId?: string) {
   const { container } = render(
     <PostCheckContents
       sessionCmId={1000001}
@@ -152,6 +157,7 @@ function show(rate: number, report: unknown = impossible) {
       {...(report !== null && { impossibilityReport: report as never })}
       preCheckError={report === null}
       hideCloseButton
+      {...(scenarioId !== undefined && { scenarioId })}
     />
   )
   fireEvent.click(screen.getByText('Details by request source'))
@@ -176,5 +182,51 @@ describe('Check Bunking in dark mode', () => {
     const container = show(0.9, null)
     expect(screen.getByText(/Pre-check unavailable/)).toBeInTheDocument()
     expect(unpairedLight(container)).toEqual([])
+  })
+})
+
+// The owner looked at it (Dec 27): "impossible by reason, in light mode text count is also hard to read".
+describe('Check Bunking, its words and counts in light mode', () => {
+  it.each([0.9, 0.7, 0.3])('sets no word too weak, too faded or too small (rate %s)', (rate) => {
+    expect(weakInk(show(rate, impossible, 'plan-a'))).toEqual([])
+  })
+
+  it('sets the line about a missing Pre-Check in strong ink', () => {
+    expect(weakInk(show(0.9, null))).toEqual([])
+  })
+
+  it('lists the impossible requests by reason, most first, each count beside its reason in full ink', () => {
+    show(0.9)
+    const list = screen.getByRole('list', { name: 'Impossible by reason' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(["Can't share a cabin2", 'Different sessions1'])
+    const count = within(list).getByText('2')
+    expect(count).toHaveClass('font-semibold')
+    expect(count.className).not.toMatch(/muted/)
+  })
+
+  it('sets a count bolder than the words round it', () => {
+    show(0.9)
+    for (const figure of ['40 of 65', '9 of 10', '9/10', '2/4'])
+      expect(screen.getByText(figure).tagName).toBe('B')
+  })
+
+  it('keeps a name that opens the camper looking like one: the hand over it, a line under it', () => {
+    show(0.9)
+    expect(screen.getByRole('button', { name: 'Samuel Johnson' })).toHaveClass(
+      'cursor-pointer',
+      'hover:underline'
+    )
+  })
+
+  it('stands the names on the white card, under a tinted strip that carries the count', () => {
+    show(0.9)
+    const strip = screen.getByRole('heading', { name: 'Cabins to review' }).closest('[data-strip]')!
+    expect(strip).toHaveTextContent('2 cabins with warnings2')
+    for (const row of screen.getAllByTestId('cabin-review-row'))
+      expect(strip).not.toContainElement(row)
   })
 })

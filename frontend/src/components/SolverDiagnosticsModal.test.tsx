@@ -1,9 +1,11 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import SolverDiagnosticsModal from './SolverDiagnosticsModal'
 import type { SolverDiagnostics } from '../services/solver'
 import { unpairedLight } from '../test/unpairedLight'
+import { weakInk } from '../test/weakInk'
+import { TABLE_LOOK } from '../kit/tableLooks'
 
 // Light stand-ins so selecting a camper doesn't pull in the real lazy panel /
 // BunkRequestProvider (which need a query client + network).
@@ -245,5 +247,46 @@ describe('SolverDiagnosticsModal in dark mode', () => {
       />
     )
     expect(unpairedLight(screen.getByRole('dialog'))).toEqual([])
+  })
+})
+
+describe('SolverDiagnosticsModal, built from the kit', () => {
+  const open = (shown: SolverDiagnostics) => {
+    render(
+      <SolverDiagnosticsModal
+        isOpen
+        onClose={() => {}}
+        diagnostics={shown}
+        sessionCmId={1000001}
+        year={2026}
+      />
+    )
+    return screen.getByRole('dialog')
+  }
+
+  it.each([
+    ['with a cause, campers and requests', diagnostics],
+    ['with nothing to show', {} as SolverDiagnostics],
+  ])('sets no word too weak or too small in light mode, %s', (_, shown) => {
+    expect(weakInk(open(shown))).toEqual([])
+  })
+
+  it("draws the requests in the app's own grid, with how many beside the heading", () => {
+    const dialog = open(diagnostics)
+    const cell = within(dialog).getByRole('cell', { name: 'bunk_with' })
+    expect(cell).toHaveClass(...TABLE_LOOK.grid.td.split(' '))
+    const strip = within(dialog)
+      .getByRole('heading', { name: 'Requests that can never be satisfied (1)' })
+      .closest('[data-strip]')
+    expect(strip).not.toBeNull()
+  })
+
+  it('heads the window with its title and the session and year it was for', () => {
+    const dialog = open(diagnostics)
+    expect(
+      within(dialog).getByRole('heading', { name: 'Solver could not find a solution' })
+    ).toBeInTheDocument()
+    expect(within(dialog).getByTestId('dialog-head-icon')).toBeInTheDocument()
+    expect(within(dialog).getByText('session=1000001 · year=2026')).toBeInTheDocument()
   })
 })

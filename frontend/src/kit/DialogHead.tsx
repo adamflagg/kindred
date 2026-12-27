@@ -8,6 +8,10 @@ const TINT = {
   warn: 'border-amber-300 bg-amber-100 text-amber-700 dark:border-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   /** It only asks. */
   note: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
+  /** How a check came out: something must be done. */
+  stop: 'border-red-300 bg-red-100 text-red-700 dark:border-red-800 dark:bg-red-900/40 dark:text-red-300',
+  /** How a check came out: all is well. */
+  ok: 'border-forest-300 bg-forest-100 text-forest-700 dark:border-forest-700 dark:bg-forest-900/40 dark:text-forest-300',
 } as const
 
 /** A `Modal`'s `header`: a sans title with a sentence under it and, when it helps, a tinted icon. */

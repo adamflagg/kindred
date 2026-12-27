@@ -5,6 +5,7 @@ import { useCsvPipelineStatus } from '../hooks/useCsvPipelineStatus'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'
 import { Spinner } from '../kit/States'
+import { KIT_SMALL, KIT_STOP_INK } from '../kit/tokens'
 import { MenuPanel } from '../kit/MenuPanel'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
@@ -144,15 +145,13 @@ export default function CsvPipelineIndicator() {
                   </li>
                 )}
               </ul>
-              <p className="dark:text-muted-foreground text-xs text-gray-600">
-                {formatTimestamp(data.finishedAt)}
-              </p>
+              <p className={KIT_SMALL}>{formatTimestamp(data.finishedAt)}</p>
             </div>
           )}
           {data.phase === 'error' && (
             <div className="space-y-1 text-sm">
-              <p className="font-medium text-red-700 dark:text-red-400">Import failed</p>
-              <p className="dark:text-muted-foreground text-xs text-gray-700">{data.message}</p>
+              <p className={`${KIT_STOP_INK} font-semibold`}>Import failed</p>
+              <p className="text-foreground">{data.message}</p>
             </div>
           )}
         </MenuPanel>

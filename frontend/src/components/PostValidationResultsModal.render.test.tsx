@@ -2271,7 +2271,9 @@ describe('PostValidationResultsModal — Cabins to review section (Task 6)', () 
       />
     )
     const row = screen.getByTestId('cabin-review-row')
-    expect(row).toHaveClass('bg-white', 'dark:bg-card')
+    // The row has no fill of its own: it stands on its card, which is white, or dark, as the app's cards are.
+    expect(row.className).not.toMatch(/bg-/)
+    expect(row.closest('.bg-card')).not.toBeNull()
     const chips = row.querySelectorAll('span.rounded-full.truncate')
     expect(chips).toHaveLength(2)
     for (const chip of chips) expect(chip.className).toMatch(/dark:bg-.* dark:text-/)

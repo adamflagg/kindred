@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Chip } from './Chip'
+import { LIST_STRIP } from './tokens'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
@@ -152,31 +153,15 @@ export function DisclosureDetails({
       </details>
     )
   }
-  // The red and amber cards stay pale in dark mode, so their text keeps the light theme's dark ink there.
-  if (variant === 'danger') {
-    return (
-      <details
-        open={open}
-        className="dark:text-forest-900 rounded-lg border border-red-200 bg-red-50 p-3"
-      >
-        <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
-          <span>{summary}</span>
-          <Chip shape="pill" tone="red-on-light">
-            {count}
-          </Chip>
-        </summary>
-        {children}
-      </details>
-    )
-  }
+  // `ListCard`'s look, for a list that folds: the colour is the strip's, the words stand on the card.
+  const { strip, chip } = LIST_STRIP[variant === 'danger' ? 'stop' : 'warn']
   return (
-    <details
-      open={open}
-      className="dark:text-forest-900 rounded-lg border border-amber-200 bg-amber-50 p-3"
-    >
-      <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
+    <details open={open} className="border-border bg-card overflow-hidden rounded-xl border">
+      <summary
+        className={`${strip} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`}
+      >
         <span>{summary}</span>
-        <Chip shape="pill" tone="amber-on-light">
+        <Chip shape="pill" tone={chip}>
           {count}
         </Chip>
       </summary>

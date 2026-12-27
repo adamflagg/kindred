@@ -35,6 +35,7 @@ import { DrillDownDrawer } from '../../pages/summer/SolverDebugPage/DrillDownDra
 import { SweepPanel } from '../../pages/summer/SolverDebugPage/SweepPanel'
 import type { SolverRun } from '../../hooks/useSolverRuns'
 import { makeImpossibilityReport } from '../../test/impossibilityReport'
+import { KIT_BAND_STOP, KIT_BAND_WARN } from '../tokens'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 
@@ -444,8 +445,10 @@ describe('plan 13 capture: summer debug', () => {
       />
     )
     const details = Array.from(document.querySelectorAll('details'))
-    const danger = details.find((d) => d.className.includes('border-red-200'))
-    const warn = details.find((d) => d.className.includes('border-amber-200'))
+    const danger = details.find((d) =>
+      d.querySelector('summary')?.className.includes(KIT_BAND_STOP)
+    )
+    const warn = details.find((d) => d.querySelector('summary')?.className.includes(KIT_BAND_WARN))
     expect(danger).toBeDefined()
     expect(warn).toBeDefined()
     expectFixture('disclosure', 'prevalidation-danger', normalisedOuterHtml(danger!))

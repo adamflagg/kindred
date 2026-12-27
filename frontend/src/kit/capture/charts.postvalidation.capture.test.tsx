@@ -97,8 +97,8 @@ function show() {
 
 describe('chart capture: post-check modal bars', () => {
   it('post-validation-capacity', () => {
-    const { getByText } = show()
-    const rows = getByText('Placed by gender').nextElementSibling!.nextElementSibling!
+    const { getAllByTestId } = show()
+    const rows = getAllByTestId('placed-by-area')[0]!.parentElement!
     expectFixture('chart', 'post-validation-capacity', normalisedOuterHtml(rows))
   })
 })

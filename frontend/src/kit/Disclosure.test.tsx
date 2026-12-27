@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from './Disclosure'
+import { KIT_BAND_STOP, KIT_BAND_WARN } from './tokens'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
 const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
@@ -141,15 +142,15 @@ describe('Disclosure', () => {
   it.each([
     [
       'danger',
-      'rounded-lg border border-red-200 bg-red-50 p-3 dark:text-forest-900',
-      'flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden',
-      `${CHIP_SHAPES.pill} ${CHIP_TONES['red-on-light']}`,
+      'border-border bg-card overflow-hidden rounded-xl border',
+      `${KIT_BAND_STOP} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.red}`,
     ],
     [
       'warn',
-      'rounded-lg border border-amber-200 bg-amber-50 p-3 dark:text-forest-900',
-      'flex items-center justify-between font-semibold text-amber-900 cursor-pointer list-none [&::-webkit-details-marker]:hidden',
-      `${CHIP_SHAPES.pill} ${CHIP_TONES['amber-on-light']}`,
+      'border-border bg-card overflow-hidden rounded-xl border',
+      `${KIT_BAND_WARN} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.amber}`,
     ],
   ] as const)(
     '%s details: open, bare span summary, count pill',

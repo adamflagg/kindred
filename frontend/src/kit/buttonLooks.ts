@@ -56,8 +56,6 @@ export const BUTTON_LOOK = {
   solidTextSm:
     'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
   foldRowIconXs: 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left',
-  stoneNameRed:
-    'cursor-pointer font-medium text-stone-900 hover:text-red-700 dark:text-foreground dark:hover:text-red-300',
   detailsFoldRow:
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
   nameLinkCut:

@@ -253,6 +253,8 @@ const GRID = {
   table: 'w-full border-separate border-spacing-0 text-sm tabular-nums',
   th: TH,
   thNum: TH.replace('text-left', 'text-right'),
+  /** The same head in full ink, for a window read on its own: the grey one is 4.3 to 1 on its fill in light mode. */
+  thInk: TH.replace('text-muted-foreground', 'text-foreground'),
   groupCell: GROUP_ROW,
   /** A row that opens something: the whole row answers the pointer, over its opaque cells. */
   rowOpens: 'cursor-pointer [&:hover>*]:bg-muted',
@@ -260,17 +262,6 @@ const GRID = {
   tdNum: `${GRID_CELL} text-right`,
   tdMuted: `${GRID_CELL} text-muted-foreground`,
   footBar: `${CELL_BG} text-muted-foreground flex items-center justify-between gap-3 px-3 py-2 text-xs`,
-} as const
-
-/** The solver diagnostics modals: a stone palette, collapsed borders, 12px. */
-const DIAGNOSTICS = {
-  table: 'w-full border-collapse text-xs',
-  thead: 'bg-stone-100 dark:bg-muted',
-  th: 'border-b border-stone-300 px-2 py-1 text-left font-semibold dark:border-border',
-  row: 'border-b border-stone-200 dark:border-border',
-  td: 'px-2 py-1',
-  tdMuted: 'px-2 py-1 text-stone-600 dark:text-muted-foreground',
-  tdMutedNowrap: 'px-2 py-1 whitespace-nowrap text-stone-600 dark:text-muted-foreground',
 } as const
 
 /** The request review list: a forest head band over `.request-table-grid` (that CSS class stays in index.css). */
@@ -543,7 +534,6 @@ export const TABLE_LOOK = {
   reportMid: REPORT_MID,
   scenarioChanges: SCENARIO_CHANGES,
   grid: GRID,
-  diagnostics: DIAGNOSTICS,
   requestGrid: REQUEST_GRID,
   permissionsGrid: PERMISSIONS_GRID,
   roster: ROSTER,

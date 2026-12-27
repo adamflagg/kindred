@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useId, useMemo, useState } from 'react'
 import {
   CheckCircle2,
   AlertTriangle,
@@ -26,7 +26,22 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_BTN, KIT_BTN2, KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
+import { DialogHead } from '../kit/DialogHead'
+import {
+  KIT_BAND_WARN,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_CARD_HEADING,
+  KIT_OK_BG,
+  KIT_OK_INK,
+  KIT_POPEN_TEXT,
+  KIT_SMALL,
+  KIT_STOP_INK,
+  KIT_STOP_LINE,
+  KIT_SUBHEAD,
+  KIT_WARN_INK,
+  KIT_WARN_LINE,
+} from '../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../kit/States'
 
 interface CapacityBreakdownItem {
@@ -113,14 +128,14 @@ function EntirelyImpossibleMpSection({
       summary={<>{campers.length} camper(s) will get zero parent requests honored</>}
       count={campers.length}
     >
-      <div className="mt-2 space-y-2 border-t border-red-200 pt-2">
+      <div className="divide-border border-border divide-y border-t">
         {campers.map((c) => (
-          <div key={c.cm_id} className="text-sm">
+          <div key={c.cm_id} className="text-foreground px-3 py-2 text-sm">
             <div className="font-medium">
               <CamperNameButton cmId={c.cm_id} name={c.name} onSelect={onSelectCamper} /> (
               {c.gender}) · {formatGradeOrdinal(c.grade)}
             </div>
-            <div className="text-xs text-stone-600">{camperActionHints(c.reason_codes)}</div>
+            <div className={KIT_POPEN_TEXT}>{camperActionHints(c.reason_codes)}</div>
           </div>
         ))}
       </div>
@@ -159,7 +174,7 @@ function renderSubtext(
   switch (item.reason_code) {
     case 'grade_compatibility':
       return r ? (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
           {formatGradeOrdinal(r.grade)}
         </div>
@@ -172,7 +187,7 @@ function renderSubtext(
         (otherSessionCm !== undefined ? sessionLookup(otherSessionCm) : undefined) ??
         (otherSessionCm !== undefined ? `Session ${otherSessionCm}` : 'a different session')
       return (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
           {formatGradeOrdinal(r.grade)} · in <strong>{sessionName}</strong> session
         </div>
@@ -181,7 +196,7 @@ function renderSubtext(
 
     case 'pair_no_shared_bunk':
       return r ? (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
           {formatGradeOrdinal(r.grade)} — not AG session
         </div>
@@ -193,21 +208,21 @@ function renderSubtext(
       // narrow-grade sessions "already at oldest grade" reads false (#1752).
       if (dir === 'older' && item.detail?.['pool_max_grade'] !== undefined) {
         return (
-          <div className="text-xs text-stone-600">
+          <div className={KIT_POPEN_TEXT}>
             <strong>Wants older</strong> — no older peers in this session
           </div>
         )
       }
       if (dir === 'younger' && item.detail?.['pool_min_grade'] !== undefined) {
         return (
-          <div className="text-xs text-stone-600">
+          <div className={KIT_POPEN_TEXT}>
             <strong>Wants younger</strong> — no younger peers in this session
           </div>
         )
       }
       if (dir) {
         return (
-          <div className="text-xs text-stone-600">
+          <div className={KIT_POPEN_TEXT}>
             <strong>Wants {dir}</strong> — no same-gender peers
           </div>
         )
@@ -217,7 +232,7 @@ function renderSubtext(
 
     case 'malformed':
       return (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           <strong>Incomplete request</strong> — form is missing who they want to bunk with
         </div>
       )
@@ -226,16 +241,14 @@ function renderSubtext(
       // requestee is null here — the named friend isn't on the roster, so we
       // have no person record to render. Give staff the actionable line.
       return (
-        <div className="text-xs text-stone-600">
-          Requested friend isn&rsquo;t enrolled in this session
-        </div>
+        <div className={KIT_POPEN_TEXT}>Requested friend isn&rsquo;t enrolled in this session</div>
       )
 
     case 'self_conflict': {
       const conflictingType = item.detail?.['conflicting_type'] as string | undefined
       const conflictingVerb = conflictingType ? requestVerb(conflictingType) : 'do the opposite'
       return r ? (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
           {formatGradeOrdinal(r.grade)} — also marked <strong>{conflictingVerb}</strong>
         </div>
@@ -244,7 +257,7 @@ function renderSubtext(
 
     default:
       return r ? (
-        <div className="text-xs text-stone-600">
+        <div className={KIT_POPEN_TEXT}>
           {verb} <RequesteeName r={r} onSelectCamper={onSelectCamper} /> ·{' '}
           {formatGradeOrdinal(r.grade)}
         </div>
@@ -262,13 +275,16 @@ function ImpossibilityItems({
   onSelectCamper: (id: string) => void
 }) {
   return (
-    <div className="mt-2 space-y-2 border-t border-amber-200 pt-2">
+    <div className="divide-border border-border divide-y border-t">
       {items.map((item) => (
         // Composite key — a request can appear in multiple by_reason buckets
         // after the multi-reason fix; this component receives one bucket's
         // items so request_id is unique here, but include reason_code for
         // safety when callers later flatten.
-        <div key={`${item.request_id}-${item.reason_code}`} className="text-sm">
+        <div
+          key={`${item.request_id}-${item.reason_code}`}
+          className="text-foreground px-3 py-2 text-sm"
+        >
           <div className="font-medium">
             <CamperNameButton
               cmId={item.requester.cm_id}
@@ -294,16 +310,16 @@ function ImpossibilityItems({
 // Conflict warning card
 function ConflictCard({ names }: { names: { requester: string; requested: string } }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/8 p-2.5">
-      <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-amber-500/15">
-        <Zap className="h-3 w-3 text-amber-600" />
-      </div>
+    <div className={`${KIT_WARN_LINE} flex items-center gap-2 p-2.5`}>
+      <Zap className={`${KIT_WARN_INK} h-4 w-4 flex-shrink-0`} />
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
         <span className="text-foreground truncate font-medium">{names.requester}</span>
         <span className="text-muted-foreground text-xs">⇄</span>
         <span className="text-foreground truncate font-medium">{names.requested}</span>
       </div>
-      <span className="ml-auto text-xs whitespace-nowrap text-amber-600">conflict</span>
+      <span className={`${KIT_WARN_INK} ml-auto text-xs font-semibold whitespace-nowrap`}>
+        conflict
+      </span>
     </div>
   )
 }
@@ -315,6 +331,7 @@ export default function PreValidationResultsModal({
   sessionCmId,
   sessionLookup,
 }: PreValidationResultsModalProps) {
+  const titleId = useId()
   const [showDetails, setShowDetails] = useState(false)
   const [selectedCamperId, setSelectedCamperId] = useState<string | null>(null)
 
@@ -335,39 +352,32 @@ export default function PreValidationResultsModal({
   const conflictWarnings = parsedWarnings.filter((w) => w.type === 'conflict')
   const otherWarnings = parsedWarnings.filter((w) => w.type === 'other')
 
+  const toReview = errors.length + warnings.length + impossibility_report.total_impossible
   const headerContent = (
-    <div
-      className={`flex items-center gap-3 py-4 pr-14 pl-5 ${
-        showSuccess
-          ? 'from-forest-500/10 to-forest-400/5 bg-gradient-to-r'
-          : 'bg-gradient-to-r from-amber-500/15 to-amber-400/5'
-      }`}
-    >
-      <div
-        className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-          showSuccess
-            ? 'bg-forest-500 shadow-forest-500/30 text-white shadow-lg'
-            : 'bg-amber-500 text-white shadow-lg shadow-amber-500/30'
-        }`}
+    <div className="pb-3.5">
+      <DialogHead
+        titleId={titleId}
+        title={showSuccess ? 'Ready to Run!' : 'Heads Up'}
+        icon={showSuccess ? CheckCircle2 : AlertTriangle}
+        tone={showSuccess ? 'ok' : 'warn'}
       >
-        {showSuccess ? <CheckCircle2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
-      </div>
-      <div>
-        <h2 className="font-display text-foreground text-lg leading-tight font-bold">
-          {showSuccess ? 'Ready to Run!' : 'Heads Up'}
-        </h2>
-        <p className="text-muted-foreground text-sm">
+        <span className="text-foreground text-sm">
           {showSuccess
             ? 'All requests look good'
-            : `${errors.length + warnings.length + impossibility_report.total_impossible} thing${
-                errors.length + warnings.length + impossibility_report.total_impossible !== 1
-                  ? 's'
-                  : ''
-              } to review`}
-        </p>
-      </div>
+            : `${String(toReview)} thing${toReview !== 1 ? 's' : ''} to review`}
+        </span>
+      </DialogHead>
     </div>
   )
+
+  const breakdown = statistics.capacity_breakdown
+  const areas = breakdown
+    ? [
+        { label: 'Boys', ...breakdown.boys },
+        { label: 'Girls', ...breakdown.girls },
+        ...(breakdown.ag && breakdown.ag.campers > 0 ? [{ label: 'AG', ...breakdown.ag }] : []),
+      ]
+    : []
 
   const footerContent = (
     <div className="bg-muted/30 border-border/50 flex justify-end gap-2 border-t px-5 py-4">
@@ -383,26 +393,29 @@ export default function PreValidationResultsModal({
       onClose={onClose}
       header={headerContent}
       footer={footerContent}
+      ariaLabelledBy={titleId}
       size="md"
       noPadding
       scrollable
     >
       {/* Quick Stats Row */}
-      <div className="border-border/50 bg-muted/30 flex items-center justify-between border-b px-5 py-3">
+      <div className="border-border bg-muted/30 flex items-center justify-between border-y px-5 py-3">
         <div className="flex items-center gap-4 text-sm">
           <div className="text-muted-foreground flex items-center gap-1.5">
             <Users className="text-forest-500 h-4 w-4" />
-            <span className="text-foreground font-medium">{statistics.total_campers}</span>
+            <span className="text-foreground font-bold tabular-nums">
+              {statistics.total_campers}
+            </span>
             <span>campers</span>
           </div>
           <div className="text-muted-foreground flex items-center gap-1.5">
             <Home className="text-forest-500 h-4 w-4" />
-            <span className="text-foreground font-medium">{statistics.total_bunks}</span>
+            <span className="text-foreground font-bold tabular-nums">{statistics.total_bunks}</span>
             <span>bunks</span>
           </div>
           <div className="text-muted-foreground flex items-center gap-1.5">
             <Heart className="text-forest-500 h-4 w-4" />
-            <span className="text-foreground font-medium">{requestRate}%</span>
+            <span className="text-foreground font-bold tabular-nums">{requestRate}%</span>
             <span>have requests</span>
           </div>
         </div>
@@ -414,11 +427,8 @@ export default function PreValidationResultsModal({
           {errors.length > 0 && (
             <div className="space-y-2">
               {errors.map((err, i) => (
-                <div
-                  key={i}
-                  className="bg-destructive/8 border-destructive/20 flex items-center gap-2.5 rounded-xl border p-3"
-                >
-                  <Zap className="text-destructive h-4 w-4 flex-shrink-0" />
+                <div key={i} className={`${KIT_STOP_LINE} flex items-center gap-2 p-2.5`}>
+                  <Zap className={`${KIT_STOP_INK} h-4 w-4 flex-shrink-0`} />
                   <span className="text-foreground text-sm">{err}</span>
                 </div>
               ))}
@@ -428,10 +438,7 @@ export default function PreValidationResultsModal({
           {/* Conflict warnings - compact cards */}
           {conflictWarnings.length > 0 && (
             <div className="space-y-1.5">
-              <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-amber-600 uppercase">
-                <Zap className="h-3 w-3" />
-                Conflicting Requests
-              </p>
+              <h3 className={KIT_CARD_HEADING}>Conflicting Requests</h3>
               {conflictWarnings.map((w, i) => w.names && <ConflictCard key={i} names={w.names} />)}
             </div>
           )}
@@ -440,11 +447,8 @@ export default function PreValidationResultsModal({
           {otherWarnings.length > 0 && (
             <div className="space-y-1.5">
               {otherWarnings.map((w, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/8 p-2.5"
-                >
-                  <AlertTriangle className="h-4 w-4 flex-shrink-0 text-amber-600" />
+                <div key={i} className={`${KIT_WARN_LINE} flex items-center gap-2 p-2.5`}>
+                  <AlertTriangle className={`${KIT_WARN_INK} h-4 w-4 flex-shrink-0`} />
                   <span className="text-foreground text-sm">{w.message}</span>
                 </div>
               ))}
@@ -521,123 +525,50 @@ export default function PreValidationResultsModal({
 
           {showDetails && (
             <div className="animate-fade-in space-y-3 px-5 pb-4">
-              {/* Gender capacity breakdown */}
-              {statistics.capacity_breakdown && (
+              {/* Beds by area; all-gender only when it has campers */}
+              {areas.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                    Capacity by Area
-                  </p>
+                  <h3 className={KIT_SUBHEAD}>Capacity by Area</h3>
                   <div
-                    className={`grid gap-2 text-xs ${statistics.capacity_breakdown.ag && statistics.capacity_breakdown.ag.campers > 0 ? 'grid-cols-3' : 'grid-cols-2'}`}
+                    className={`grid gap-2 ${areas.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
                   >
-                    <div
-                      className={`rounded-lg p-2 ${
-                        statistics.capacity_breakdown.boys.sufficient
-                          ? 'bg-forest-500/10 border-forest-500/20 border'
-                          : 'border border-amber-500/20 bg-amber-500/10'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-foreground font-medium">Boys</span>
-                        <span
-                          className={
-                            statistics.capacity_breakdown.boys.sufficient
-                              ? 'text-forest-600 dark:text-forest-300'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }
-                        >
-                          {statistics.capacity_breakdown.boys.sufficient
-                            ? '✓'
-                            : `${statistics.capacity_breakdown.boys.campers - statistics.capacity_breakdown.boys.beds} over`}
-                        </span>
-                      </div>
-                      <div className="text-muted-foreground mt-0.5">
-                        {statistics.capacity_breakdown.boys.campers} /{' '}
-                        {statistics.capacity_breakdown.boys.beds}
-                      </div>
-                    </div>
-                    <div
-                      className={`rounded-lg p-2 ${
-                        statistics.capacity_breakdown.girls.sufficient
-                          ? 'bg-forest-500/10 border-forest-500/20 border'
-                          : 'border border-amber-500/20 bg-amber-500/10'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-foreground font-medium">Girls</span>
-                        <span
-                          className={
-                            statistics.capacity_breakdown.girls.sufficient
-                              ? 'text-forest-600 dark:text-forest-300'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }
-                        >
-                          {statistics.capacity_breakdown.girls.sufficient
-                            ? '✓'
-                            : `${statistics.capacity_breakdown.girls.campers - statistics.capacity_breakdown.girls.beds} over`}
-                        </span>
-                      </div>
-                      <div className="text-muted-foreground mt-0.5">
-                        {statistics.capacity_breakdown.girls.campers} /{' '}
-                        {statistics.capacity_breakdown.girls.beds}
-                      </div>
-                    </div>
-                    {/* AG column - only shown if there are AG campers */}
-                    {statistics.capacity_breakdown.ag &&
-                      statistics.capacity_breakdown.ag.campers > 0 && (
-                        <div
-                          className={`rounded-lg p-2 ${
-                            statistics.capacity_breakdown.ag.sufficient
-                              ? 'bg-forest-500/10 border-forest-500/20 border'
-                              : 'border border-amber-500/20 bg-amber-500/10'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-foreground font-medium">AG</span>
-                            <span
-                              className={
-                                statistics.capacity_breakdown.ag.sufficient
-                                  ? 'text-forest-600 dark:text-forest-300'
-                                  : 'text-amber-600 dark:text-amber-400'
-                              }
-                            >
-                              {statistics.capacity_breakdown.ag.sufficient
-                                ? '✓'
-                                : `${statistics.capacity_breakdown.ag.campers - statistics.capacity_breakdown.ag.beds} over`}
-                            </span>
-                          </div>
-                          <div className="text-muted-foreground mt-0.5">
-                            {statistics.capacity_breakdown.ag.campers} /{' '}
-                            {statistics.capacity_breakdown.ag.beds}
-                          </div>
+                    {areas.map(({ label, campers, beds, sufficient }) => (
+                      <div
+                        key={label}
+                        className={`border-border text-foreground rounded-lg border px-2.5 py-1.5 ${KIT_POPEN_TEXT} ${sufficient ? KIT_OK_BG : KIT_BAND_WARN}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span>{label}</span>
+                          <span
+                            className={`font-semibold ${sufficient ? KIT_OK_INK : KIT_WARN_INK}`}
+                          >
+                            {sufficient ? '✓' : `${String(campers - beds)} over`}
+                          </span>
                         </div>
-                      )}
+                        <div className="text-foreground text-sm font-semibold tabular-nums">
+                          {`${String(campers)} / ${String(beds)}`}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
               {/* Detailed stats - compact grid */}
-              <div className="grid grid-cols-4 gap-2 text-xs">
-                <div className="bg-muted/50 rounded-lg p-2 text-center">
-                  <div className="text-foreground font-semibold">{statistics.total_capacity}</div>
-                  <div className="text-muted-foreground text-[10px]">beds</div>
-                </div>
-                <div className="bg-muted/50 rounded-lg p-2 text-center">
-                  <div className="text-foreground font-semibold">{statistics.total_requests}</div>
-                  <div className="text-muted-foreground text-[10px]">requests</div>
-                </div>
-                <div className="bg-muted/50 rounded-lg p-2 text-center">
-                  <div className="text-foreground font-semibold">
-                    {statistics.campers_with_requests}
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { value: statistics.total_capacity, label: 'beds' },
+                  { value: statistics.total_requests, label: 'requests' },
+                  { value: statistics.campers_with_requests, label: 'w/ reqs' },
+                  { value: statistics.campers_without_requests, label: 'no reqs' },
+                ].map(({ value, label }) => (
+                  <div key={label} className="bg-muted/50 rounded-lg p-2 text-center">
+                    <div className="text-foreground text-sm font-semibold tabular-nums">
+                      {value}
+                    </div>
+                    <div className={KIT_SMALL}>{label}</div>
                   </div>
-                  <div className="text-muted-foreground text-[10px]">w/ reqs</div>
-                </div>
-                <div className="bg-muted/50 rounded-lg p-2 text-center">
-                  <div className="text-foreground font-semibold">
-                    {statistics.campers_without_requests}
-                  </div>
-                  <div className="text-muted-foreground text-[10px]">no reqs</div>
-                </div>
+                ))}
               </div>
             </div>
           )}

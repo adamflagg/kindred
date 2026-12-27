@@ -18,7 +18,7 @@ describe('DialogHead', () => {
   })
 
   it('tints its icon by what it is about', () => {
-    const tint = (tone: 'warn' | 'note') => {
+    const tint = (tone: 'warn' | 'note' | 'stop' | 'ok') => {
       const { unmount } = render(
         <DialogHead titleId="t" title="T" icon={AlertTriangle} tone={tone} />
       )
@@ -28,5 +28,8 @@ describe('DialogHead', () => {
     }
     expect(tint('warn')).toMatch(/amber/)
     expect(tint('note')).toMatch(/sky/)
+    // How a check came out: something must be done, or all is well.
+    expect(tint('stop')).toMatch(/red/)
+    expect(tint('ok')).toMatch(/forest/)
   })
 })

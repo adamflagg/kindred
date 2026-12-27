@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react'
 import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react'
 
-import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL } from './tokens'
+import { Chip } from './Chip'
+import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL, LIST_STRIP } from './tokens'
 
 /**
  * Card surfaces (C1 capture, provisional): the box a panel or section sits in, copied class for
@@ -134,6 +135,47 @@ export function CardHead({
       {meta !== undefined && <span className={KIT_SMALL}>{meta}</span>}
       {right}
     </div>
+  )
+}
+
+/**
+ * What a check found, as a white card under a tinted strip: the title, a grey line, and how many it lists. The colour
+ * is the strip's alone, so the words of the list are ink on the card in both themes.
+ */
+export function ListCard({
+  tone,
+  title,
+  note,
+  count,
+  testId,
+  children,
+}: {
+  readonly tone: keyof typeof LIST_STRIP
+  readonly title: string
+  readonly note?: ReactNode
+  readonly count?: number
+  readonly testId?: string
+  readonly children: ReactNode
+}) {
+  const { strip, chip } = LIST_STRIP[tone]
+  return (
+    <Card surface="flat" className="overflow-hidden" {...(testId !== undefined && { testId })}>
+      <div
+        data-strip={tone}
+        className={`${strip} border-border flex items-center justify-between gap-3 border-b px-3.5 py-2`}
+      >
+        <div>
+          <h3 className={KIT_CARD_HEADING}>{title}</h3>
+          {note !== undefined && <p className={KIT_SMALL}>{note}</p>}
+        </div>
+        {count !== undefined && (
+          <Chip shape="pill" tone={chip}>
+            {count}
+          </Chip>
+        )}
+      </div>
+      {children}
+    </Card>
   )
 }
 

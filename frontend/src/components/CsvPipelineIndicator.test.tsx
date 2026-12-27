@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import CsvPipelineIndicator from './CsvPipelineIndicator'
 import type { PipelinePhase } from '../services/csvPipelineStatus'
 import { unpairedLight } from '../test/unpairedLight'
+import { weakInk } from '../test/weakInk'
 
 const mockToast = { success: vi.fn() }
 vi.mock('react-hot-toast', () => ({
@@ -280,5 +281,23 @@ describe('CsvPipelineIndicator', () => {
     fireEvent.click(screen.getByRole('button', { name: /CSV pipeline status/i }))
     expect(screen.getByRole('region', { name: /pipeline detail/i })).toBeInTheDocument()
     expect(unpairedLight(container)).toEqual([])
+    expect(weakInk(container)).toEqual([])
+  })
+})
+
+describe('CsvPipelineIndicator, the box it opens', () => {
+  it("is the app's card, and says why an import failed at body size", () => {
+    setData({
+      phase: 'error',
+      finishedAt: '2026-06-01T12:00:00Z',
+      message: 'No requests in the file.',
+    })
+    render(<CsvPipelineIndicator />)
+    fireEvent.click(screen.getByRole('button', { name: /CSV pipeline status/i }))
+    expect(screen.getByRole('region', { name: /pipeline detail/i })).toHaveClass(
+      'bg-card',
+      'border-border'
+    )
+    expect(screen.getByText('No requests in the file.')).toHaveClass('text-foreground')
   })
 })
