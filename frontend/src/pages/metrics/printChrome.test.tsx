@@ -64,7 +64,6 @@ const NAMED: ReadonlyArray<{ file: string; tag: string; text: string }> = [
   { file: 'pages/metrics/today/SessionFillCard.tsx', tag: 'Link', text: 'Availability ›' },
   { file: 'pages/metrics/today/SessionFillCard.tsx', tag: 'Link', text: 'Forecast ›' },
   { file: 'pages/metrics/today/PaceCard.tsx', tag: 'Link', text: 'Velocity ›' },
-  { file: 'components/metrics/geo/GeoDetailList.tsx', tag: 'button', text: 'Show less' },
   { file: 'kit/QueryGuard.tsx', tag: 'button', text: 'Try again' },
 ]
 

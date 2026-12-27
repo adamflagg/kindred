@@ -129,7 +129,7 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/PageBand.tsx': { rawPageBand: 4 },
   // rawCard: Card itself, and the kit tiles, chart frames and state boxes whose lodge card is their own look.
   'kit/CardSurface.tsx': { rawCard: 1 },
-  'kit/Tiles.tsx': { rawCard: 4 },
+  'kit/Tiles.tsx': { rawCard: 2 },
   'kit/ChartFrame.tsx': { rawCard: 2 },
   'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
   'kit/confirm.ts': { windowConfirm: 1 },

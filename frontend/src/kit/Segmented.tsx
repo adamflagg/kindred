@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
+import { formatCount } from '../utils/numberFormat'
 import {
   KIT_SEG_BUTTON,
   KIT_SEG_BUTTON_ICON,
@@ -60,7 +61,9 @@ function Choice<V extends string>({
       {option.count !== undefined && (
         <>
           {' '}
-          <span className={option.iconOnly ? 'tabular-nums' : KIT_SEG_COUNT}>{option.count}</span>
+          <span className={option.iconOnly ? 'tabular-nums' : KIT_SEG_COUNT}>
+            {formatCount(option.count)}
+          </span>
         </>
       )}
     </>

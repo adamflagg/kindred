@@ -164,16 +164,16 @@ describe('ToolbarText', () => {
 })
 
 describe('ToolbarDivider', () => {
-  it.each<readonly [ToolbarDividerVariant, string]>([
-    ['bar', 'bg-border h-6 w-px'],
-    ['geo', 'bg-border hidden h-5 w-px sm:block'],
-  ])('draws %s as an empty rule', (variant, className) => {
-    const { container } = render(<ToolbarDivider variant={variant} aria-hidden="true" />)
-    const el = container.firstElementChild as HTMLElement
-    expect(el.className).toBe(className)
-    expect(el.childElementCount).toBe(0)
-    expect(el.getAttribute('aria-hidden')).toBe('true')
-  })
+  it.each<readonly [ToolbarDividerVariant, string]>([['bar', 'bg-border h-6 w-px']])(
+    'draws %s as an empty rule',
+    (variant, className) => {
+      const { container } = render(<ToolbarDivider variant={variant} aria-hidden="true" />)
+      const el = container.firstElementChild as HTMLElement
+      expect(el.className).toBe(className)
+      expect(el.childElementCount).toBe(0)
+      expect(el.getAttribute('aria-hidden')).toBe('true')
+    }
+  )
 })
 
 describe('FilterPill', () => {

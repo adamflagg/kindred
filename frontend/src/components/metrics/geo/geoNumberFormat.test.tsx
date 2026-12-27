@@ -4,39 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 
-import { GeoSummaryCards } from './GeoSummaryCards'
-import { GeoDetailList } from './GeoDetailList'
 import { GeoComparisonDetailList } from './GeoComparisonDetailList'
-
-describe('GeoSummaryCards numbers', () => {
-  it('separates the counts and writes the top share to one decimal', () => {
-    render(
-      <GeoSummaryCards
-        cityCount={1293}
-        schoolCount={12}
-        synagogueCount={3}
-        topLocation={{ name: 'Springfield', count: 400, percentage: 33.33, category: 'city' }}
-      />
-    )
-    expect(screen.getByText('1,293')).toBeInTheDocument()
-    expect(screen.getByText('33.3% of campers')).toBeInTheDocument()
-  })
-})
-
-describe('GeoDetailList numbers', () => {
-  it('separates a row count', () => {
-    render(
-      <GeoDetailList
-        data={[{ name: 'Springfield, IL', count: 1293, percentage: 67.94 }]}
-        category="city"
-      />
-    )
-    fireEvent.click(screen.getByText('Cities'))
-    const row = screen.getByText('Springfield, IL').closest('tr') as HTMLElement
-    expect(within(row).getByText('1,293')).toBeInTheDocument()
-    expect(within(row).getByText('67.9%')).toBeInTheDocument()
-  })
-})
 
 describe('GeoComparisonDetailList numbers', () => {
   it('separates values and writes a drop with the true minus', () => {

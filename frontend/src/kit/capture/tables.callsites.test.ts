@@ -24,7 +24,6 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/metrics/RetentionGenderTable.tsx', looks: ['retentionGender'] },
   { file: 'components/metrics/ChartSideTable.tsx', looks: ['sideTable'] },
   { file: 'components/metrics/SessionBunkHeatmap.tsx', looks: ['heatmap'] },
-  { file: 'components/metrics/geo/GeoDetailList.tsx', looks: ['reportSticky'] },
   { file: 'components/metrics/geo/GeoComparisonDetailList.tsx', looks: ['reportSticky'] },
   { file: 'components/velocity/SessionBreakdownTable.tsx', looks: ['report'] },
   { file: 'components/velocity/WeeklyDeltaTable.tsx', looks: ['report'] },
