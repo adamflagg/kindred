@@ -122,7 +122,7 @@ CASES = {
         {},
         {"ag"},
     ),
-    # At least 8 in each girls' or boys' cabin it uses, and a cabin may stay empty (owner, 2026-12-26).
+    # At least 8 in each girls' or boys' cabin it uses, and a cabin may stay empty.
     "14 girls: too many for one cabin, too few for two": (
         _campers((14, "F", MAIN)),
         [GIRLS, _cabin(5, "F")],
@@ -166,6 +166,20 @@ CASES = {
         _campers((15, "F", MAIN)),
         [GIRLS, _cabin(5, "F")],
         {1: list(range(1, 13))},
+        set(),
+    ),
+    # A camper with no sex recorded can go in any cabin, and a cabin with none takes anyone, so neither area has to
+    # reach 8 by itself.
+    "a camper with no sex recorded makes 8 with the girls": (
+        _campers((7, "F", MAIN), (1, "", MAIN), (8, "M", MAIN)),
+        [GIRLS, BOYS],
+        {},
+        set(),
+    ),
+    "girls and boys make 8 together in a cabin with no sex set": (
+        _campers((5, "F", MAIN), (5, "M", MAIN)),
+        [_cabin(1, ""), _cabin(5, "")],
+        {},
         set(),
     ),
     "all-gender cabins have no minimum": (

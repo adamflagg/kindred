@@ -152,12 +152,16 @@ def cabin_stops(inp: DirectSolverInput, ag_session_ids: set[int]) -> dict[CabinA
     for person in working.persons:
         if area := cabin_area(person, ag_session_ids):
             groups[area, person.session_cm_id] += 1
+    # With a camper or a cabin of no recorded sex, girls and boys can reach the minimum together. Then only room counts.
+    shared = {p.session_cm_id for p in working.persons if not p.gender}
+    shared |= {b.session_cm_id for b in working.bunks if not b.gender}
 
     stops: dict[CabinArea, CabinStop] = {}
     for (area, session), left in groups.items():
         planned = any(b.session_cm_id == session and _own_cabin(b, area) for b in inp.bunks)
         open_cabins = [b for b in working.bunks if b.session_cm_id == session and _own_cabin(b, area)]
-        why = _why_they_stop(left, open_cabins, planned=planned, minimum=0 if area == "ag" else MIN_BUNK_OCCUPANCY)
+        minimum = 0 if area == "ag" or session in shared else MIN_BUNK_OCCUPANCY
+        why = _why_they_stop(left, open_cabins, planned=planned, minimum=minimum)
         if why and area not in stops:
             stops[area] = CabinStop(why, left, one_group=area == "ag")
     if "ag" in stops:
