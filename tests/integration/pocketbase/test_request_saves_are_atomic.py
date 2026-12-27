@@ -70,7 +70,7 @@ class Camper:
         return await self.routes.merge_requests(body, SimpleNamespace())
 
     async def split(self, kept_id: str, *request_ids: str) -> Any:
-        sources = [{"original_request_id": r, "new_type": "bunk_with"} for r in request_ids]
+        sources = [{"original_request_id": r} for r in request_ids]
         body = self.routes.SplitRequestsRequest.model_validate({"request_id": kept_id, "split_sources": sources})
         return await self.routes.split_requests(body, SimpleNamespace())
 
@@ -122,6 +122,37 @@ async def test_a_merge_with_a_new_type_and_its_split(camper: Camper) -> None:
     assert camper.row(note).merged_into == ""
     assert camper.row(kept).source_fields == ["bunk_request_form"]
     assert camper.row(kept).metadata["merged_from"] == []
+
+
+async def test_after_its_split_a_staff_note_is_a_staff_note_again(camper: Camper) -> None:
+    """The second note is a merged-in one too, so only the kept note's own link says that it was a note."""
+    for field in ("bunk_request_form", "bunking_notes"):
+        camper.original(field)
+    kept = camper.request("bunking_notes", "bunk_with")
+    form = camper.request("bunk_request_form", "bunk_with", OTHER_TARGET)
+    second = camper.request("bunking_notes", "bunk_with", OTHER_TARGET)
+    await camper.merge(kept, form, second, final_type="bunk_with")
+    assert camper.row(kept).source_field == "bunk_request_form"
+
+    out = await camper.split(kept, form, second)
+
+    assert out.updated_source_fields == ["bunking_notes"]
+    assert (camper.row(kept).source_field, camper.row(kept).source_fields) == ("bunking_notes", ["bunking_notes"])
+
+
+async def test_a_split_that_would_leave_the_same_request_twice(camper: Camper) -> None:
+    kept = camper.request("bunking_notes", "bunk_with")
+    form = camper.request("bunk_request_form", "bunk_with", OTHER_TARGET)
+    await camper.merge(kept, form, final_type="bunk_with")
+    camper.request("bunking_notes", "bunk_with")
+    before = camper.everything()
+
+    with pytest.raises(HTTPException) as exc:
+        await camper.split(kept, form)
+
+    assert exc.value.status_code == 409
+    assert "then split again" in exc.value.detail
+    assert camper.everything() == before
 
 
 async def test_the_request_that_already_says_it_stays(camper: Camper) -> None:

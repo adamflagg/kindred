@@ -14,7 +14,7 @@ import {
   EditorGrid,
 } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, moneyApart } from '../../../kit/money'
 import { Segmented } from '../../../kit/Segmented'
 import {
   addBody,
@@ -75,6 +75,7 @@ export function AddRequestEditor({
   // B4: the kids' amounts for the weekend picked now, so the choice follows the Session picker.
   const choices =
     (draft.session === null ? undefined : target.askChoicesBy.get(draft.session)) ?? []
+  const choiceMoney = moneyApart(choices)
   const problem = tried ? addProblem(draft) : null
   const options = sessionOptions(target, names)
   const household = target.person_cm_id === 0
@@ -192,8 +193,8 @@ export function AddRequestEditor({
                   }
                   options={choices.map((x) => ({
                     value: String(x),
-                    label: formatMoney(x),
-                    title: `One of the kids entered ${formatMoney(x)} at registration`,
+                    label: choiceMoney(x),
+                    title: `One of the kids entered ${choiceMoney(x)} at registration`,
                   }))}
                   onChange={(value) => set({ ask: value })}
                 />
@@ -221,7 +222,7 @@ export function AddRequestEditor({
               checked={draft.recordRound1}
               onChange={(checked) => set({ recordRound1: checked })}
             >
-              {`Record CampMinder's ${formatMoney(cm)} as Round 1, posted${cmOn ? ` (${formatShortDate(cmOn)})` : ''}`}
+              {`Record CampMinder's ${formatExactMoney(cm)} as Round 1, posted${cmOn ? ` (${formatShortDate(cmOn)})` : ''}`}
             </EditorCheck>
           )}
           <EditorField label="Reason" htmlFor={reasonId} wide>

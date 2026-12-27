@@ -99,12 +99,12 @@ export function LodgingUnitRow({
       <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-1.5">
           {unit.is_container && (
-            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+            <Chip shape="pill" tone="stone">
               Building
             </Chip>
           )}
           {!unit.is_active && (
-            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+            <Chip shape="pill" tone="stone">
               Inactive
             </Chip>
           )}
@@ -125,7 +125,7 @@ export function LodgingUnitRow({
           {/* Last, because it qualifies everything before it: these are the
               amenities, and nobody has verified them. */}
           {!unit.is_confirmed && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-950_40.amber-300">
+            <Chip shape="pill" tone="amber">
               Unconfirmed
             </Chip>
           )}

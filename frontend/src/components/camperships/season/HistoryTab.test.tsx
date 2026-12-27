@@ -65,6 +65,7 @@ vi.mock('../../../hooks/usePermissions', () => ({
 vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 vi.mock('../../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => undefined,
+  useAidSessionRecords: () => undefined,
 }))
 
 const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']

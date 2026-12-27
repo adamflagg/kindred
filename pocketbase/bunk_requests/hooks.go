@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -35,20 +34,27 @@ const ReasonSessionMismatch = "session_mismatch"
 // lands and read them out after.
 var preUpdateCache sync.Map // map[string]pairCoords
 
-// RegisterHooks wires the reciprocity-recompute hooks, and the staff-save hook,
-// onto the bunk_requests collection. Errors are logged via slog and never block
-// the underlying write.
-func RegisterHooks(app *pocketbase.PocketBase) {
+// RegisterHooks wires the reciprocity-recompute hooks, the staff-save hook and the
+// ones that keep a request's words to bunking.manage onto the bunk_requests collection.
+// A failed recompute is logged via slog and never blocks the write.
+func RegisterHooks(app core.App) {
 	wireHooks(app)
 	slog.Info("bunk_requests hooks registered")
 }
 
-// wireHooks attaches every bunk_requests BindFunc call to any core.App
-// implementation. Extracted so that both RegisterHooks (production) and the
-// test suite (which uses *tests.TestApp, not *pocketbase.PocketBase) share a
-// single hook-binding implementation.
+// wireHooks attaches every bunk_requests BindFunc call to app.
 func wireHooks(app core.App) {
+	app.OnRecordEnrich("bunk_requests").BindFunc(sendWords)
+	app.OnRecordCreateRequest("bunk_requests").BindFunc(func(e *core.RecordRequestEvent) error {
+		if err := keepWrittenWords(e); err != nil {
+			return err
+		}
+		return e.Next()
+	})
 	app.OnRecordUpdateRequest("bunk_requests").BindFunc(func(e *core.RecordRequestEvent) error {
+		if err := keepWrittenWords(e); err != nil { // first: an Undo's note must be on the record below
+			return err
+		}
 		if !e.HasSuperuserAuth() { // Kindred's own services sign in as a superuser
 			releaseOnStaffSave(e.Record)
 		}
@@ -72,6 +78,7 @@ func wireHooks(app core.App) {
 		runRecompute(e)
 		return e.Next()
 	})
+	app.OnRecordDelete("bunk_requests").BindFunc(deleteFreeingMerged)
 	app.OnRecordAfterDeleteSuccess("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
 		runRecompute(e)
 		return e.Next()
@@ -83,19 +90,30 @@ func wireHooks(app core.App) {
 // status it already has, so the row alone could not say staff had decided. The
 // reason goes with the note because it was the job's, not theirs; a manual decline
 // has none.
+//
+// An Undo of that save writes the note back, onto a row that no longer has it, and
+// is let through: the request is the job's again.
 func releaseOnStaffSave(r *core.Record) {
-	metadata := map[string]any{}
-	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
-		return // not an object, so no note
-	}
-	if _, noted := metadata[SessionMoveKey]; !noted {
+	if !hasSessionMoveNote(r.Original()) {
 		return
 	}
-	delete(metadata, SessionMoveKey)
-	r.Set("metadata", metadata)
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err == nil { // else not an object, so no note
+		delete(metadata, SessionMoveKey)
+		r.Set("metadata", metadata)
+	}
 	if r.GetString("disposition_reason") == ReasonSessionMismatch {
 		r.Set("disposition_reason", "")
 	}
+}
+
+func hasSessionMoveNote(r *core.Record) bool {
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return false
+	}
+	_, noted := metadata[SessionMoveKey]
+	return noted
 }
 
 // captureOldCoords reads the pre-mutation pair coords directly from the DB

@@ -55,23 +55,20 @@ const mockAvailabilityResponse = {
       session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
+      min_grade: 2,
+      max_grade: 6,
+      enrolled: 38,
+      max: 72,
+      status: 'open',
       girls: {
-        min_grade: 2,
-        max_grade: 6,
         enrolled: 20,
         waitlisted: 0,
-        capacity: 36,
-        status: 'open',
         waitlisted_by_grade: {},
         waitlisted_persons: [],
       },
       boys: {
-        min_grade: 2,
-        max_grade: 6,
         enrolled: 18,
         waitlisted: 0,
-        capacity: 36,
-        status: 'open',
         waitlisted_by_grade: {},
         waitlisted_persons: [],
       },
@@ -81,23 +78,20 @@ const mockAvailabilityResponse = {
       session_name: 'Session 2',
       session_type: 'main',
       sort_order: 1,
+      min_grade: 2,
+      max_grade: 10,
+      enrolled: 98,
+      max: 98,
+      status: 'full',
       girls: {
-        min_grade: 2,
-        max_grade: 10,
         enrolled: 50,
         waitlisted: 3,
-        capacity: 60,
-        status: 'full',
         waitlisted_by_grade: {},
         waitlisted_persons: [],
       },
       boys: {
-        min_grade: 2,
-        max_grade: 10,
         enrolled: 48,
         waitlisted: 0,
-        capacity: 60,
-        status: 'limited',
         waitlisted_by_grade: {},
         waitlisted_persons: [],
       },
@@ -112,7 +106,7 @@ const mockAvailabilityResponse = {
       max_grade: 10,
       enrolled: 10,
       waitlisted: 0,
-      capacity: 24,
+      max: 24,
       status: 'open',
       waitlisted_by_grade: {},
       waitlisted_persons: [],
@@ -218,13 +212,13 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('AG Session 2')).toBeInTheDocument()
+      expect(screen.getByText('AG 2')).toBeInTheDocument()
     })
 
     expect(screen.getByText(/ag sessions/i)).toBeInTheDocument()
   })
 
-  it('shortens raw AG cabin names to "AG Session N (grades)"', async () => {
+  it('shortens raw AG cabin names to the short form, as Forecast does', async () => {
     const resp = {
       sessions: [],
       ag_sessions: [
@@ -236,7 +230,7 @@ describe('SessionAvailability', () => {
           max_grade: 8,
           enrolled: 10,
           waitlisted: 0,
-          capacity: 24,
+          max: 24,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -250,7 +244,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('AG Session 2 (7th & 8th)')).toBeInTheDocument()
+      expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
     })
     expect(
       screen.queryByText('All-Gender Cabin-Session 2 (7th & 8th grades)')
@@ -308,6 +302,7 @@ describe('SessionAvailability', () => {
     expect(screen.getByText('Limited Space')).toBeInTheDocument()
     expect(screen.getAllByText('Full').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('N/A').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Max not set')).toBeInTheDocument()
   })
 
   it('passes session_types from metrics session context to API', async () => {
@@ -387,23 +382,20 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 98,
+          max: 98,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 5,
-            capacity: 60,
-            status: 'full',
             waitlisted_by_grade: { 4: 3, 6: 2 },
             waitlisted_persons: [],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 48,
             waitlisted: 0,
-            capacity: 60,
-            status: 'limited',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -435,23 +427,20 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 38,
+          max: 120,
+          status: 'open',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 20,
             waitlisted: 0,
-            capacity: 60,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 18,
             waitlisted: 0,
-            capacity: 60,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -515,13 +504,14 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 90,
+          max: 90,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 8,
-            capacity: 50,
-            status: 'full',
             waitlisted_by_grade: { 3: 3, 4: 3, 6: 2 },
             waitlisted_persons: [
               { person_id: 1, first_name: 'Emma', last_name: 'Johnson', position: 1, grade: 3 },
@@ -532,12 +522,8 @@ describe('SessionAvailability', () => {
             ],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 40,
             waitlisted: 0,
-            capacity: 50,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -573,13 +559,14 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 90,
+          max: 90,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 3,
-            capacity: 50,
-            status: 'full',
             waitlisted_by_grade: { 4: 2, 6: 1 },
             waitlisted_persons: [
               { person_id: 1, first_name: 'Emma', last_name: 'Johnson', position: 1, grade: 4 },
@@ -588,12 +575,8 @@ describe('SessionAvailability', () => {
             ],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 40,
             waitlisted: 0,
-            capacity: 50,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -611,7 +594,7 @@ describe('SessionAvailability', () => {
     })
 
     // Find the WL pill (shows "3" as the total count)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     fireEvent.mouseEnter(pill)
 
     await waitFor(() => {
@@ -636,23 +619,20 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 90,
+          max: 90,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 5,
-            capacity: 50,
-            status: 'full',
             waitlisted_by_grade: { 4: 3, 6: 2 },
             waitlisted_persons: [],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 40,
             waitlisted: 0,
-            capacity: 50,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -699,7 +679,7 @@ describe('SessionAvailability', () => {
           max_grade: 10,
           enrolled: 10,
           waitlisted: 6,
-          capacity: 24,
+          max: 24,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -716,7 +696,7 @@ describe('SessionAvailability', () => {
       return { ok: true, json: async () => interactionResponse }
     })
     renderWithProviders(<SessionAvailability />)
-    await waitFor(() => expect(screen.getByText('AG Session 2')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('AG 2')).toBeInTheDocument())
 
     const pill = screen.getByRole('button', { name: '6' })
     pill.focus()
@@ -738,13 +718,14 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 90,
+          max: 90,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 5,
-            capacity: 50,
-            status: 'full',
             waitlisted_by_grade: { 4: 3, 6: 2 },
             waitlisted_persons: [
               { person_id: 1, first_name: 'Emma', last_name: 'Johnson', position: 1, grade: 4 },
@@ -755,12 +736,8 @@ describe('SessionAvailability', () => {
             ],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 40,
             waitlisted: 0,
-            capacity: 50,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -796,13 +773,14 @@ describe('SessionAvailability', () => {
           session_name: 'Session 1',
           session_type: 'main',
           sort_order: 0,
+          min_grade: 2,
+          max_grade: 10,
+          enrolled: 90,
+          max: 90,
+          status: 'full',
           girls: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 50,
             waitlisted: 3,
-            capacity: 50,
-            status: 'full',
             waitlisted_by_grade: { 4: 3 },
             waitlisted_persons: [
               { person_id: 1, first_name: 'Emma', last_name: 'Johnson', position: 1, grade: 4 },
@@ -811,12 +789,8 @@ describe('SessionAvailability', () => {
             ],
           },
           boys: {
-            min_grade: 2,
-            max_grade: 10,
             enrolled: 40,
             waitlisted: 0,
-            capacity: 50,
-            status: 'open',
             waitlisted_by_grade: {},
             waitlisted_persons: [],
           },
@@ -834,7 +808,7 @@ describe('SessionAvailability', () => {
     })
 
     // WL pill always has cursor-pointer (always opens drilldown)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     expect(pill).toHaveClass('cursor-pointer')
   })
 
@@ -858,7 +832,7 @@ describe('SessionAvailability', () => {
           max_grade: 12,
           enrolled: 45,
           waitlisted: 0,
-          capacity: 50,
+          max: 50,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -871,7 +845,7 @@ describe('SessionAvailability', () => {
           max_grade: 11,
           enrolled: 47,
           waitlisted: 0,
-          capacity: 40,
+          max: 40,
           status: 'full',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -911,7 +885,7 @@ describe('SessionAvailability', () => {
           max_grade: 12,
           enrolled: 45,
           waitlisted: 4,
-          capacity: 50,
+          max: 50,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -926,7 +900,7 @@ describe('SessionAvailability', () => {
 
     await waitFor(() => expect(screen.getByText('SCIT')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByText('4', { selector: 'button.inline-flex' }))
+    fireEvent.click(screen.getByText('4', { selector: 'button.rounded-full' }))
 
     await waitFor(() => {
       const drilldownCall = mockFetch.mock.calls
@@ -959,7 +933,7 @@ describe('SessionAvailability', () => {
           max_grade: 12,
           enrolled: 45,
           waitlisted: 0,
-          capacity: 50,
+          max: 50,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -972,7 +946,7 @@ describe('SessionAvailability', () => {
           max_grade: 11,
           enrolled: 47,
           waitlisted: 0,
-          capacity: 40,
+          max: 40,
           status: 'full',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -1012,7 +986,7 @@ describe('SessionAvailability', () => {
           max_grade: 10,
           enrolled: 10,
           waitlisted: 0,
-          capacity: 24,
+          max: 24,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -1027,7 +1001,7 @@ describe('SessionAvailability', () => {
           max_grade: 12,
           enrolled: 45,
           waitlisted: 0,
-          capacity: 50,
+          max: 50,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -1071,7 +1045,7 @@ describe('SessionAvailability', () => {
           max_grade: 10,
           enrolled: 10,
           waitlisted: 0,
-          capacity: 24,
+          max: 24,
           status: 'open',
           waitlisted_by_grade: {},
           waitlisted_persons: [],
@@ -1114,5 +1088,163 @@ describe('SessionAvailability', () => {
     await waitFor(() => {
       expect(screen.getAllByText('1,234')).toHaveLength(2)
     })
+  })
+})
+
+/** Owner, 2026-12-26: today's page as it is, with only its colours read from each session's one Max (#2942). */
+describe("SessionAvailability: today's layout, coloured by each session's one Max", () => {
+  const wait = (waitlisted = 0, byGrade: Record<number, number> = {}) => ({
+    waitlisted,
+    waitlisted_by_grade: byGrade,
+    waitlisted_persons: [],
+  })
+  const group = (name: string, status: string, over: object = {}) => ({
+    session_cm_id: 1001,
+    session_name: name,
+    session_type: 'main',
+    sort_order: 0,
+    min_grade: 4,
+    max_grade: 6,
+    enrolled: 40,
+    max: status === 'not_set' ? null : 72,
+    status,
+    girls: { enrolled: 22, ...wait() },
+    boys: { enrolled: 18, ...wait() },
+    ...over,
+  })
+  const cabin = (name: string, status: string, over: object = {}) => ({
+    ...group(name, status),
+    session_cm_id: 2001,
+    enrolled: 10,
+    max: status === 'not_set' ? null : 12,
+    ...wait(),
+    ...over,
+  })
+
+  async function show(over: object) {
+    mockUseMetricsSession.mockReturnValue({
+      selectedSessionCmId: null,
+      sessionTypesParam: 'main,embedded,ag,quest,scit,tli',
+      activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
+      durationParam: undefined,
+    })
+    const answer = { sessions: [], ag_sessions: [], teen_sessions: [], limited_threshold: 80 }
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ ...answer, ...over }) })
+    renderWithProviders(<SessionAvailability />)
+    await screen.findByText('Open Space')
+  }
+  const rowOf = (name: string) => screen.getByRole('cell', { name }).closest('tr')!
+  const TONES = {
+    'bg-emerald-100': 'open',
+    'bg-amber-200': 'limited',
+    'bg-red-200': 'full',
+    'bg-transparent': 'not set',
+    'bg-neutral-200': 'n/a',
+  }
+  /** Each grade cell's colour, in the row's order. */
+  const tones = (name: string) =>
+    [...rowOf(name).querySelectorAll('td')].flatMap((td) =>
+      Object.entries(TONES).flatMap(([look, word]) => (td.classList.contains(look) ? [word] : []))
+    )
+  const halves = (name: string) => {
+    const all = tones(name)
+    return [all.slice(0, all.length / 2), all.slice(all.length / 2)]
+  }
+  const camp = (word: string) => [
+    ...['n/a', 'n/a'],
+    ...[word, word, word],
+    ...['n/a', 'n/a', 'n/a', 'n/a'],
+  ]
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each([
+    ['open', 'open'],
+    ['limited', 'limited'],
+    ['full', 'full'],
+    ['not_set', 'not set'],
+  ])('a %s session has that one colour in the girls’ half and the boys’', async (status, word) => {
+    await show({ sessions: [group('Session 2', status)] })
+    expect(halves('Session 2')).toEqual([camp(word), camp(word)])
+  })
+
+  it('colours all-gender cabins, quests and teen programs the same way', async () => {
+    await show({
+      sessions: [group('Quest A', 'full', { session_type: 'quest' })],
+      ag_sessions: [cabin('AG Session 2', 'limited'), cabin('AG Session 3', 'not_set')],
+      teen_sessions: [
+        cabin('SCIT', 'open', { session_type: 'scit', min_grade: 12, max_grade: 12 }),
+      ],
+    })
+    expect(halves('Quest A')).toEqual([camp('full'), camp('full')])
+    expect(tones('AG 2')).toEqual(camp('limited'))
+    expect(tones('AG 3')).toEqual(camp('not set'))
+    expect(tones('SCIT')).toEqual(['n/a', 'open'])
+  })
+
+  it('adds no column and no word: only who waits is a number on the page', async () => {
+    const girls = { enrolled: 22, ...wait(3, { 5: 3 }) }
+    await show({ sessions: [group('Session 2', 'limited', { girls })] })
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    const grades = ['2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', 'WL']
+    expect(heads.map((h) => h.replace(/[↕↑↓]/, '')).filter(Boolean)).toEqual([
+      'Session',
+      "Girls' Availability",
+      "Boys' Availability",
+      ...grades,
+      ...grades,
+    ])
+    expect([...rowOf('Session 2').querySelectorAll('td')].map((c) => c.textContent)).toEqual([
+      ...['Session 2', '', '', '', '3', '', '', '', '', '', '3'],
+      ...['', '', '', '', '', '', '', '', '', '', '—'],
+    ])
+  })
+
+  it("sorts by the places available under the Max, from either half's heading, those with none last", async () => {
+    await show({
+      sessions: [
+        group('Session 2', 'open', { enrolled: 40, max: 72 }),
+        group('Session 3', 'not_set', { session_cm_id: 1003 }),
+        group('Session 4', 'full', { session_cm_id: 1004, enrolled: 75, max: 72 }),
+      ],
+    })
+    const order = () =>
+      [...document.querySelectorAll('tbody tr td:first-child')].map((c) => c.textContent)
+    for (const half of [/Girls' Availability/, /Boys' Availability/]) {
+      fireEvent.click(screen.getByRole('button', { name: half }))
+      const once = order()
+      fireEvent.click(screen.getByRole('button', { name: half }))
+      expect([once, order()]).toEqual(
+        expect.arrayContaining([
+          ['Session 4', 'Session 2', 'Session 3'],
+          ['Session 2', 'Session 4', 'Session 3'],
+        ])
+      )
+    }
+  })
+
+  it("the file adds the session's enrolled, its Max and the places available to today's rows", async () => {
+    const writeText = vi.fn(async (_text: string) => {})
+    await show({
+      sessions: [group('Session 2', 'open', { enrolled: 45 })],
+      ag_sessions: [cabin('AG Session 2', 'not_set')],
+    })
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    vi.unstubAllGlobals()
+    const [heads, ...rows] = writeText.mock.calls[0]![0].trim()
+      .split('\n')
+      .map((line) => line.split('\t'))
+    expect(heads!.slice(0, 9)).toEqual([
+      ...['Session', 'Group', 'Gender', 'Enrolled', 'Session enrolled', 'Max', 'Available'],
+      ...['Status', 'Waitlisted'],
+    ])
+    expect(rows.map((r) => r.slice(0, 9))).toEqual([
+      ['Session 2', 'Sessions', 'Girls', '22', '45', '72', '27', 'open', '0'],
+      ['Session 2', 'Sessions', 'Boys', '18', '45', '72', '27', 'open', '0'],
+      ['AG Session 2', 'AG Sessions', 'All', '10', '10', '', '', 'Max not set', '0'],
+    ])
+    expect(rows[2]!.slice(9, 15)).toEqual(['na', '0', 'na', '0', 'Max not set', '0'])
   })
 })

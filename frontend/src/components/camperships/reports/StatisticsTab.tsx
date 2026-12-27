@@ -101,8 +101,12 @@ export function StatisticsTab({ view }: { view: AidView }) {
   const chosen = tables.find((t) => t.key === choice.table)
   const sessionTable =
     chosen === undefined ? null : { pools: chosen.pools ?? [], label: chosen.label }
-  const requestSetNote =
-    (bySession ? programs.data : data)?.request_set ?? data?.request_set ?? null
+  // While a new date loads, the last date's tables stand in, dimmed; the picker's title waits for the new one's words.
+  const firstStale = bySession ? programs.isPlaceholderData : stats.isPlaceholderData
+  const stale = stats.isPlaceholderData || firstStale
+  const requestSetNote = stale
+    ? null
+    : ((bySession ? programs.data : data)?.request_set ?? data?.request_set ?? null)
 
   // The first table: By tier, or By session. Its Copy and Download CSV live on the controls row.
   const first = (() => {
@@ -133,6 +137,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
     rows: first?.rows ?? NO_ROWS,
     csvFilename: first?.csvFilename ?? 'statistics.csv',
     link: first?.link ?? link,
+    waiting: firstStale,
   })
 
   const decidedNote = entries.find((e) => e.key === 'decided_not_offered')?.text
@@ -273,7 +278,10 @@ export function StatisticsTab({ view }: { view: AidView }) {
         emptyMessage="Nothing to show for these choices."
       >
         {(stat) => (
-          <div className="space-y-4">
+          <div
+            data-stale={stale ? '' : undefined}
+            className={`space-y-4 ${stale ? 'opacity-60' : ''}`}
+          >
             {bySession ? (
               <QueryGuard
                 isLoading={programs.isLoading}
@@ -317,6 +325,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
               )
             )}
             <ReportTable
+              waiting={stats.isPlaceholderData}
               fixed
               heading={statisticsHeading(stat, 'Aid recipients who cancelled', false)}
               description="A request posted in two rounds is in two rows, so rows never add up to the cancelled applicants. Amounts are the lock's."
@@ -329,6 +338,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
               emptyText="No aid recipient has cancelled."
             />
             <ReportTable
+              waiting={stats.isPlaceholderData}
               fixed
               heading={statisticsHeading(stat, 'Round 1 and appeals by tier', false)}
               description="Each tier's appeals are counted at their Round 2 tier, and its apps at Round 1's."
@@ -340,6 +350,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
               countWords={countWords}
             />
             <ReportTable
+              waiting={stats.isPlaceholderData}
               fixed
               heading={statisticsHeading(stat, 'March committee outcomes', false)}
               description="The offers the March committee made, and what families did with them."

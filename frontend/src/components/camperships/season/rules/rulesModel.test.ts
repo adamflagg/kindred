@@ -172,9 +172,9 @@ describe('how each setting reads (rules/schema.py)', () => {
     expect(labelOf(['extra_terms', '0'])).toBe('1')
   })
 
-  it("reads an extra term's threshold as money, and a decimal exactly", () => {
+  it("reads an extra term's threshold as money, in whole dollars", () => {
     expect(formatSetting('5000', ['extra_terms', '0', 'threshold'])).toBe('$5,000')
-    expect(formatSetting('2399.72', ['minimum'])).toBe('$2,399.72')
+    expect(formatSetting('2399.72', ['minimum'])).toBe('$2,400')
   })
 
   it("tells an income term's money threshold from a check's plain one", () => {
@@ -256,6 +256,18 @@ describe('what a draft changed', () => {
     expect(changeWords({ path: ['minimum'], kind: 'changed', before: '100', after: '150' })).toBe(
       'Minimum award: $100 → $150'
     )
+  })
+
+  it('keeps the cents of a change that is only cents, whatever words the screen uses', () => {
+    const cents = {
+      path: ['minimum'],
+      kind: 'changed' as const,
+      before: '150',
+      after: '150.25',
+    }
+    expect(changeWords(cents)).toBe('Minimum award: $150 → $150.25')
+    expect(changeWords(cents, undefined, () => '$150')).toBe('Minimum award: $150 → $150.25')
+    expect(changeWords({ ...cents, after: '151.25' })).toBe('Minimum award: $150 → $151')
   })
 })
 

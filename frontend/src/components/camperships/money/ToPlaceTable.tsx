@@ -8,7 +8,7 @@ import { labelWords } from '../household/householdModel'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
-import { formatMoney, moneyCsv } from '../../../kit/money'
+import { formatExactMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
   candidateDetail,
@@ -109,7 +109,7 @@ function columnsFor(
           <span className={KIT_SMALL}>No application this season</span>
         ) : (
           line.candidates.map((c, i) => {
-            const money = formatMoney(c.not_yet_in_campminder)
+            const money = formatExactMoney(c.not_yet_in_campminder)
             return (
               <Fragment key={c.request_id}>
                 {i > 0 && ', '}
@@ -171,7 +171,7 @@ function columnsFor(
       width: WIDTH.amount,
       align: 'right',
       value: (line) => line.amount,
-      render: (line) => <Money value={line.amount} />,
+      render: (line) => <Money exact value={line.amount} />,
       csv: (line) => moneyCsv(line.amount),
     },
   ]
@@ -208,6 +208,7 @@ export function ToPlaceTable({
   toolbarAfterGrouping,
   toolbarStatus,
   toolbarActions,
+  belowToolbar,
 }: {
   data: ApiAidToPlace
   view: AidView
@@ -230,6 +231,8 @@ export function ToPlaceTable({
   toolbarAfterGrouping?: ReactNode
   toolbarStatus?: ReactNode
   toolbarActions?: ReactNode
+  /** A line between the toolbar and the table: a refusal's words, in full. */
+  belowToolbar?: ReactNode
 }) {
   const rows = useMemo(() => data.groups.flatMap((g) => g.lines), [data.groups])
   const columns = useMemo(() => columnsFor(view, marks), [view, marks])
@@ -258,6 +261,7 @@ export function ToPlaceTable({
       toolbarAfterGrouping={toolbarAfterGrouping}
       toolbarStatus={toolbarStatus}
       toolbarActions={toolbarActions}
+      belowToolbar={belowToolbar}
       groupSections={(g) =>
         g.grouped ? (
           <>

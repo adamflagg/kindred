@@ -17,7 +17,7 @@ import {
 } from '../utils/genderUtils'
 import { useVirtualTable } from '../hooks/useVirtualTable'
 import { useYear } from '../hooks/useCurrentYear'
-import { getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { formatGradeName } from '../utils/gradeUtils'
 import type { Camper, Bunk, Session } from '../types/app-types'
@@ -37,11 +37,10 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 // Bunk area color based on bunk prefix with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
-  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
-  if (bunkName.startsWith('AG-'))
-    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
-  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+  if (bunkName.startsWith('B-')) return 'sky'
+  if (bunkName.startsWith('G-')) return 'pink'
+  if (bunkName.startsWith('AG-')) return 'purple'
+  return 'stone'
 }
 
 interface CampersViewProps {
@@ -197,13 +196,8 @@ export default function CampersView({
     return getVisibleBunks(bunks, filterSex)
   }, [bunks, filterSex])
 
-  // The age a row shows, and the CSV writes
-  const ageOf = (camper: Camper) =>
-    getDisplayAgeForYear(
-      camper,
-      currentYear,
-      camper.expand?.session?.start_date ?? _session?.start_date
-    )
+  // The day a past year's age is read at, on the row and in the CSV
+  const ageDayOf = (camper: Camper) => camper.expand?.session?.start_date ?? _session?.start_date
 
   // Use the centralized virtual table hook
   const { parentRef, rowVirtualizer } = useVirtualTable({
@@ -314,7 +308,9 @@ export default function CampersView({
               <CsvButton
                 onDownload={() => {
                   const sessions = _session ? [_session] : []
-                  const rows = buildCamperRows(filteredCampers, sessions, { ageOf })
+                  const rows = buildCamperRows(filteredCampers, sessions, {
+                    ageOf: (camper) => getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                  })
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const sessionSlug = _session ? slugify(_session.name) : 'session'
                   const genderPart = filterSexCsvSegment(filterSex)
@@ -392,7 +388,13 @@ export default function CampersView({
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="dark:text-muted-foreground text-sm text-stone-500">
                             {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(ageOf(camper) ?? 0)} yrs ·{' '}
+                            {ageText(
+                              camper,
+                              currentYear,
+                              ageDayOf(camper),
+                              (age) => `${displayCampMinderAge(age)} yrs`
+                            )}{' '}
+                            ·{' '}
                             {camper.gender === 'M'
                               ? 'Boy'
                               : camper.gender === 'F'
@@ -401,7 +403,7 @@ export default function CampersView({
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
                             <Chip
-                              shape="full-1.5x0.5-xs"
+                              shape="soft"
                               tone={genderChipTone(getGenderCategory(genderIdentity))}
                             >
                               {genderIdentity}
@@ -413,10 +415,7 @@ export default function CampersView({
                       {/* Bunk Badge / Unassigned */}
                       <div className="w-28 flex-shrink-0 text-center">
                         {camper.bunkName ? (
-                          <Chip
-                            shape="lg-3x1.5-sm-sb+f+border+gap-1.5"
-                            tone={bunkAreaTone(camper.bunkName)}
-                          >
+                          <Chip shape="list" tone={bunkAreaTone(camper.bunkName)}>
                             <Home className="h-3.5 w-3.5" />
                             {camper.bunkName}
                           </Chip>

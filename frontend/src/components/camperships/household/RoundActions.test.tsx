@@ -49,6 +49,20 @@ const lineOf = (request: typeof emma, round = 1) => {
 }
 
 describe('RoundNextAction (D51; Decision 22)', () => {
+  it('names what the tick locks to the cent, as it is checked against CampMinder', async () => {
+    const [r1] = ROW_EMMA.rounds
+    const cents = householdRequest({
+      ...ROW_EMMA,
+      rounds: r1 === undefined ? [] : [{ ...r1, decided: 864.72 }],
+    })
+    render(<RoundNextAction request={cents} line={lineOf(cents)} year={2027} canApprove={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Posted · locks $864.72' }))
+    expect(posted).toHaveBeenCalledWith({
+      year: 2027,
+      body: { rows: [{ request_id: 'reqemma00000001', round: 1, amount: 864.72 }] },
+    })
+  })
+
   it('marks posted at the decided amount it names', async () => {
     render(<RoundNextAction request={emma} line={lineOf(emma)} year={2027} canApprove={false} />)
     await userEvent.click(screen.getByRole('button', { name: 'Mark Posted · locks $1,420' }))
@@ -417,6 +431,34 @@ describe('RoundChecklist (§5.2; D47)', () => {
       body: { rows: [{ request_id: 'reqsamuel000005', round: 1 }], accepted: true },
     })
   })
+
+  // The server refuses both on a loaded round (LOADED in decisions/rounds.py): the card says read-only, so they are off.
+  it.each(['reproduced', 'campminder_only'])(
+    'offers neither box on a round loaded from past records (%s), ticked or not',
+    (lock_source) => {
+      const loaded = (accepted: boolean) =>
+        householdRequest(
+          gridRow({
+            rounds: [
+              roundOut(1, 'posted', {
+                posted: 900,
+                posted_on: '2026-03-09',
+                accepted,
+                lock_source,
+              }),
+            ],
+          })
+        )
+      for (const request of [loaded(false), loaded(true)]) {
+        const { unmount } = render(
+          <RoundChecklist request={request} line={lineOf(request)} year={2026} />
+        )
+        expect(screen.getByRole('checkbox', { name: /^Posted/ })).toBeDisabled()
+        expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeDisabled()
+        unmount()
+      }
+    }
+  )
 
   it('offers neither box on a round not yet posted: Mark posted is the way', () => {
     render(<RoundChecklist request={emma} line={lineOf(emma)} year={2027} />)

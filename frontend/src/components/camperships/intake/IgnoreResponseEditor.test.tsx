@@ -7,8 +7,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CASEY } from './adultFormFixtures'
+import { ADULT_SESSIONS, CASEY, response, WW } from './adultFormFixtures'
 import { IgnoreResponseEditor } from './IgnoreResponseEditor'
+import { sessionIndex } from './intakeModel'
 
 function renderEditor(onIgnore = vi.fn(() => Promise.resolve()), onCancel = vi.fn()) {
   render(
@@ -61,5 +62,23 @@ describe('Ignore…', () => {
     expect(await screen.findByText('a reason is required')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Reason'), '{Escape}')
     expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('on a linked form: names the day it was sent, and what becomes of its request', () => {
+    render(
+      <IgnoreResponseEditor
+        response={response({
+          request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
+        })}
+        year={2027}
+        held={{ name: 'Rachel Garcia', names: sessionIndex(ADULT_SESSIONS) }}
+        onIgnore={vi.fn(() => Promise.resolve())}
+        onCancel={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Ignore a Response · “Rachel Garcia”, sent Nov 5')).toBeInTheDocument()
+    expect(screen.getByText("Leaves Rachel Garcia's row")).toBeInTheDocument()
+    expect(screen.getByText("Withdraws Rachel Garcia's WW request")).toBeInTheDocument()
+    expect(screen.queryByText('Leaves Responses to link')).toBeNull()
   })
 })

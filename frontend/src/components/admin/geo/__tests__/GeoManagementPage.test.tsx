@@ -48,7 +48,6 @@ vi.mock('../../../../hooks/useGeoData', () => ({
   })),
   useGeoOverrides: vi.fn(() => ({ data: [], isLoading: false })),
   useCreateOverride: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
-  useDeleteOverride: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useCanonicalSearch: vi.fn(() => ({ data: null, isLoading: false })),
   useCanonicalSources: vi.fn(() => ({ data: null, isLoading: false })),
   useBatchResolveCoords: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -56,6 +55,10 @@ vi.mock('../../../../hooks/useGeoData', () => ({
   useApproveSuggested: vi.fn(() => ({ mutate: mockApproveMutate, isPending: false })),
   useRejectSuggested: vi.fn(() => ({ mutate: mockRejectMutate, isPending: false })),
   useGeoPagePrefetch: vi.fn(),
+}))
+const mockSavedNames = vi.fn((_category: string, _year: number) => ({ data: [] as unknown[] }))
+vi.mock('../../../../hooks/useGeoSavedNames', () => ({
+  useSavedNames: (category: string, year: number) => mockSavedNames(category, year),
 }))
 vi.mock('../../../../hooks/useCurrentYear', () => ({
   useYear: vi.fn(() => 2025),
@@ -149,5 +152,32 @@ describe('GeoManagementPage', () => {
     renderPage()
     // MergeDialog title includes "Merge:" -- it should not be visible when dialog is closed
     expect(screen.queryByText(/Merge:/)).not.toBeInTheDocument()
+  })
+
+  it('lists the saved name changes of the tab that is open, folded until asked for', async () => {
+    mockSavedNames.mockImplementation((category) => ({
+      data: [
+        {
+          id: category,
+          kind: 'merge',
+          name: `${category} name`,
+          becomes: 'Other',
+          year: 2025,
+          saved_at: '2025-03-01T18:30:00Z',
+        },
+      ],
+    }))
+    renderPage()
+    const user = userEvent.setup()
+    expect(mockSavedNames).toHaveBeenLastCalledWith('city', 2025)
+    expect(screen.queryByTestId('saved-name')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /saved name changes/i }))
+    expect(screen.getByTestId('saved-name')).toHaveTextContent('city name')
+
+    await user.click(within(screen.getByTestId('category-tabs')).getByText('Schools'))
+    expect(screen.queryByTestId('saved-name')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /saved name changes/i }))
+    expect(screen.getByTestId('saved-name')).toHaveTextContent('school name')
   })
 })

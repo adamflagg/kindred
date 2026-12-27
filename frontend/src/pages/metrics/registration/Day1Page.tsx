@@ -291,12 +291,15 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
   )
 }
 
+/** The cards and the table show one phase at a time; the server counts what was added over all of them. */
+const ADDED_IN_NOTE = 'Numbers in brackets count all three phases together.'
+
 /** With one session picked: names what each earlier season added to it. */
 function AddedInBySeason({ data }: { data: Day1Response }) {
   const name = usePickedName()
   if (name === null) return null
   const seasons = data.prior_years.map((py) => ({ year: py.year, added: py.added_in ?? [] }))
-  return <AddedInSeasonsLine name={name} year={data.year} seasons={seasons} />
+  return <AddedInSeasonsLine name={name} year={data.year} seasons={seasons} note={ADDED_IN_NOTE} />
 }
 
 export default function Day1Page() {

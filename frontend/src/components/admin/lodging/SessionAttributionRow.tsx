@@ -44,13 +44,14 @@ import {
   EVIDENCE_LINE,
   occupantClause,
 } from './attributionEvidence'
-import { LABEL } from './lodgingStyles'
+import { CAPTION } from './lodgingStyles'
 import type {
   SessionAttributionCandidate,
   SessionAttributionQueueItem,
 } from '../../../hooks/useSessionAttributionQueue'
 import { Card } from '../../../kit/CardSurface'
 import { Chip, ChipButton } from '../../../kit/Chip'
+import { formatDateLook } from '../../../kit/dateFormats'
 
 export interface SessionAttributionRowProps {
   item: SessionAttributionQueueItem
@@ -144,11 +145,11 @@ export function SessionAttributionRow({
       <Card pad="4" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className={`${LABEL} mb-0.5`}>CampMinder says</p>
+            <p className={`${CAPTION} mb-0.5`}>CampMinder says</p>
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-foreground font-mono text-sm font-semibold">{item.rawValue}</p>
               {item.isStale && (
-                <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                <Chip shape="pill" tone="stone">
                   outdated
                 </Chip>
               )}
@@ -167,11 +168,13 @@ export function SessionAttributionRow({
               ) : (
                 partyLabel
               )}{' '}
-              · seen {item.occurrences}× · last checked {item.lastSeen}
+              · seen {item.occurrences}×
+              {item.lastSeen !== '' &&
+                ` · last checked ${formatDateLook(new Date(item.lastSeen), 'usMonthDayTime')}`}
             </p>
           </div>
           <div className="text-right">
-            <p className={`${LABEL} mb-0.5`}>Cabin</p>
+            <p className={`${CAPTION} mb-0.5`}>Cabin</p>
             <p className="font-mono text-xs">
               {item.resolvedUnitNames.length > 0 ? (
                 item.resolvedUnitNames.join(' + ')
@@ -189,7 +192,7 @@ export function SessionAttributionRow({
         )}
 
         <div>
-          <p className={LABEL}>
+          <p className={CAPTION}>
             Which weekend could this be? (only weekends this party is attending)
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -206,10 +209,7 @@ export function SessionAttributionRow({
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">{candidate.short}</p>
                   {candidate.isSuggested && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="violet-100.violet-800.d-violet-950_40.violet-300"
-                    >
+                    <Chip shape="pill" tone="purple">
                       best guess
                     </Chip>
                   )}
@@ -257,7 +257,7 @@ export function SessionAttributionRow({
            * candidates, and re-opens the row (see that hook's own doc comment).
            * This button exists so the option reads as offered, not missing.
            */}
-          <ChipButton shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+          <ChipButton shape="pill" tone="stone">
             I don&rsquo;t know yet
           </ChipButton>
         </div>

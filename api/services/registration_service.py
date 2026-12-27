@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from statistics import mean
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -32,9 +32,11 @@ from api.schemas.metrics import (
     YearsAtCampBreakdown,
 )
 from api.services.session_lineage_loader import load_session_lineages
+from api.services.session_max import SessionConfigs, own_max, session_configs, session_max
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
+    SUMMER_TEEN_TYPES,
     SessionPick,
     build_ag_parent_map,
     compute_first_summer_years,
@@ -46,6 +48,7 @@ from api.utils.session_metrics import (
     resolve_duration_sessions,
     resolve_scope_ids,
     session_length,
+    teen_config_key,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -84,6 +87,10 @@ logger = get_logger(__name__)
 def _in_identity_order(counts: Counter[str]) -> dict[str, int]:
     """A gender identity count, keyed in the order a split lists its labels (identity_sort_key)."""
     return {label: counts[label] for label in sorted(counts, key=identity_sort_key)}
+
+
+def _percent(count: int, limit: int | None) -> float | None:
+    return count / limit * 100 if limit else None
 
 
 class RegistrationService:
@@ -206,11 +213,10 @@ class RegistrationService:
         if cutoff is not None:
             # Same point: the records as they stood at the cutoff. Overview's Cancelled counts the
             # Cancelled status only (withdrawn never), so it does here too.
-            dated, persons, bunk_plans, default_capacity = await asyncio.gather(
+            dated, persons, availability_config = await asyncio.gather(
                 fetch_by_day_enrolled(self.repo, year),
                 self.repo.fetch_persons(year),
-                self.repo.fetch_bunk_plans(year),
-                self.repo.fetch_capacity_config(),
+                self.repo.fetch_availability_config(year),
             )
             enrolled_attendees, left = enrolled_on(dated, cutoff)
             requested_attendees = enrolled_attendees
@@ -224,8 +230,7 @@ class RegistrationService:
                 self.repo.fetch_attendees(year, "waitlisted"),
                 self.repo.fetch_attendees(year, "cancelled"),
                 self.repo.fetch_persons(year),
-                self.repo.fetch_bunk_plans(year),
-                self.repo.fetch_capacity_config(),
+                self.repo.fetch_availability_config(year),
             )
             # Type assertions for asyncio.gather results
             requested_attendees = cast(list[Any], results[0])
@@ -233,8 +238,7 @@ class RegistrationService:
             waitlisted_attendees = cast(list[Any], results[2])
             cancelled_attendees = cast(list[Any], results[3])
             persons = cast(dict[int, Any], results[4])
-            bunk_plans = cast(list[Any], results[5])
-            default_capacity = cast(int, results[6])
+            availability_config = cast(list[Any], results[5])
 
         # Filter attendees by session (cohort-gated: off-season teens excluded)
         combined_attendees = filter_attendees_by_session(
@@ -281,7 +285,11 @@ class RegistrationService:
         by_grade = self._compute_grade_breakdown(enrolled_person_ids, persons, total_enrolled)
         by_age = self._compute_age_breakdown(enrolled_person_ids, persons, total_enrolled, year)
         by_session = self._compute_session_breakdown(
-            combined_attendees, sessions, bunk_plans, default_capacity, added_to=compared.row_of if compared else {}
+            combined_attendees,
+            sessions,
+            session_configs(availability_config),
+            waitlisted_attendees,
+            added_to=compared.row_of if compared else {},
         )
         by_years_at_camp = self._compute_years_at_camp_breakdown(enrolled_person_ids, persons, total_enrolled)
         new_vs_returning = self._compute_new_vs_returning(enrolled_person_ids, persons, total_enrolled)
@@ -409,169 +417,83 @@ class RegistrationService:
         self,
         attendees: list[Any],
         sessions: dict[int, Any],
-        bunk_plans: list[Any] | None = None,
-        default_capacity: int = 12,
+        configs: SessionConfigs | None = None,
+        waitlisted: Sequence[Any] = (),
         added_to: Mapping[int, int] | None = None,
     ) -> list[SessionBreakdown]:
-        """Compute session breakdown with AG merging and capacity/utilization.
+        """Each session's campers, its all-gender cabins' included, against its Max (``session_max``).
+
+        A teen program has one Max for all its sessions, so its first row carries it, with every one of them counted.
 
         Args:
             attendees: List of attendee records with session expand.
             sessions: Dictionary mapping cm_id to session record.
-            bunk_plans: Optional list of bunk_plan records with bunk expand.
-            default_capacity: Default capacity per bunk (default: 12).
+            configs: The season's typed Maxes; None shows none.
+            waitlisted: The waitlisted attendees, so a cabin somebody waits for still needs a Max.
             added_to: Sessions counted on another one's row, each camper once (``PickedSessions.row_of``). That row has
-                no capacity: the sessions share cabins.
-
-        Returns:
-            List of SessionBreakdown with count, capacity, and utilization.
+                no Max: each of its sessions has its own.
         """
-        session_counts: dict[int, int] = {}
-        for a in attendees:
-            session = get_session_from_expand(a)
-            attendee_session_cm_id = getattr(session, "cm_id", None) if session else None
-            if attendee_session_cm_id:
-                sid_int = int(attendee_session_cm_id)
-                session_counts[sid_int] = session_counts.get(sid_int, 0) + 1
-
-        # Merge AG session counts into parent main sessions
+        configs = configs or {}
+        session_counts = self._count_by_session(attendees)
+        waiting = self._count_by_session(waitlisted)
         merged_counts = self._merge_ag_into_parent_sessions(session_counts, sessions)
-
-        # Calculate capacity per session
-        capacity_by_session = (
-            self._calculate_session_capacity(sessions, bunk_plans, default_capacity) if bunk_plans is not None else {}
-        )
-        for host in set((added_to or {}).values()):
+        hosts = set((added_to or {}).values())
+        for host in hosts:
             on_row = {sid for sid, row in (added_to or {}).items() if row == host}
             merged_counts = {sid: n for sid, n in merged_counts.items() if sid not in on_row}
-            capacity_by_session[host] = None
             if n := count_campers_once(attendees, with_ag(sessions, [host]) | on_row):
                 merged_counts[host] = n
+        rows = [(sid, n) for sid, n in sorted(merged_counts.items()) if sid in sessions]
+
+        def name(sid: int) -> str:
+            return str(getattr(sessions[sid], "name", f"Session {sid}"))
+
+        def held(cabin: int) -> int:
+            return session_counts.get(cabin, 0) + waiting.get(cabin, 0)
+
+        programs: dict[str, list[int]] = {}
+        for sid, _n in rows:
+            if (kind := getattr(sessions[sid], "session_type", "")) in SUMMER_TEEN_TYPES:
+                programs.setdefault(kind, []).append(sid)
+
+        def max_fields(sid: int, count: int) -> dict[str, Any]:
+            if sid in hosts:
+                return {}
+            kind = getattr(sessions[sid], "session_type", "")
+            if kind not in programs:
+                limit, missing = session_max(sid, sessions, configs, held)
+                return {"capacity": limit, "utilization": _percent(count, limit), "max_missing": missing}
+            limit, (lead, *others) = own_max(configs, teen_config_key(kind)), programs[kind]
+            if limit is None:
+                return {}
+            if sid != lead:
+                return {"max_with": [name(lead)]}
+            together = sum(merged_counts[s] for s in programs[kind])
+            return {
+                "capacity": limit,
+                "utilization": _percent(together, limit),
+                "max_with": [name(s) for s in others] or None,
+            }
 
         return [
             SessionBreakdown(
                 session_cm_id=sid,
-                session_name=getattr(sessions.get(sid), "name", f"Session {sid}"),
-                session_type=getattr(sessions.get(sid), "session_type", None),
-                count=c,
-                capacity=capacity_by_session.get(sid),
-                utilization=self._calculate_utilization(c, capacity_by_session.get(sid)),
+                session_name=name(sid),
+                session_type=getattr(sessions[sid], "session_type", None),
+                count=n,
+                **max_fields(sid, n),
             )
-            for sid, c in sorted(merged_counts.items())
-            if sid in sessions
+            for sid, n in rows
         ]
 
-    def _calculate_session_capacity(
-        self,
-        sessions: dict[int, Any],
-        bunk_plans: list[Any],
-        default_capacity: int,
-    ) -> dict[int, int | None]:
-        """Calculate capacity for each session from bunk_plans.
-
-        Args:
-            sessions: Dictionary mapping cm_id to session record.
-            bunk_plans: List of bunk_plan records with bunk expand.
-            default_capacity: Default capacity per bunk.
-
-        Returns:
-            Dictionary mapping session cm_id to total capacity.
-        """
-        # Build mapping: session PocketBase ID -> cm_id
-        pb_to_cm: dict[str, int] = {}
-        for cm_id, session in sessions.items():
-            pb_id = getattr(session, "id", None)
-            if pb_id:
-                pb_to_cm[pb_id] = cm_id
-
-        # Build AG -> parent mapping for capacity merging
-        ag_parent_map = build_ag_parent_map(sessions)
-
-        # Count bunk_plans per session (respecting AG bunk filtering for main sessions)
-        bunk_counts: dict[int, int] = {}
-        for bp in bunk_plans:
-            session_pb_id = getattr(bp, "session", None)
-            if not session_pb_id or session_pb_id not in pb_to_cm:
-                continue
-
-            cm_id = pb_to_cm[session_pb_id]
-            session = sessions.get(cm_id)
-            if not session:
-                continue
-
-            # Get bunk gender from expand
-            is_ag_bunk = self._is_ag_bunk(bp)
-            session_type = getattr(session, "session_type", None)
-
-            # For main sessions, exclude AG bunks (they belong to AG session)
-            # For embedded/ag sessions, include all bunks
-            if session_type == "main" and is_ag_bunk:
-                continue
-
-            bunk_counts[cm_id] = bunk_counts.get(cm_id, 0) + 1
-
-        # Merge AG capacity into parent sessions
-        merged_capacity: dict[int, int | None] = {}
-        for cm_id in sessions:
-            session = sessions[cm_id]
-            session_type = getattr(session, "session_type", None)
-
-            # Skip AG sessions (their capacity merges into parent)
-            if session_type == "ag" and cm_id in ag_parent_map:
-                continue
-
-            # Base capacity for this session
-            bunk_count = bunk_counts.get(cm_id, 0)
-
-            # Add AG capacity if this is a main session
-            if session_type == "main":
-                # Find AG sessions with this as parent and add their capacity
-                for ag_cm_id, parent_cm_id in ag_parent_map.items():
-                    if parent_cm_id == cm_id:
-                        bunk_count += bunk_counts.get(ag_cm_id, 0)
-
-            # Only set capacity if there are bunk_plans
-            if bunk_count > 0:
-                merged_capacity[cm_id] = bunk_count * default_capacity
-            else:
-                merged_capacity[cm_id] = None
-
-        return merged_capacity
-
-    def _is_ag_bunk(self, bunk_plan: Any) -> bool:
-        """Check if a bunk_plan is for an AG bunk (gender='Mixed').
-
-        Args:
-            bunk_plan: Bunk plan record with bunk expand.
-
-        Returns:
-            True if the bunk is an AG bunk (Mixed gender).
-        """
-        expand = getattr(bunk_plan, "expand", {}) or {}
-        bunk = expand.get("bunk") if isinstance(expand, dict) else getattr(expand, "bunk", None)
-        if not bunk:
-            return False
-
-        gender = getattr(bunk, "gender", "")
-        if not gender:
-            return False
-
-        gender_lower = gender.lower()
-        return gender_lower in ("mixed", "ag", "all-gender", "nb")
-
-    def _calculate_utilization(self, count: int, capacity: int | None) -> float | None:
-        """Calculate utilization percentage.
-
-        Args:
-            count: Number of enrolled campers.
-            capacity: Session capacity.
-
-        Returns:
-            Utilization percentage, or None if capacity is None or 0.
-        """
-        if capacity is None or capacity == 0:
-            return None
-        return (count / capacity) * 100
+    @staticmethod
+    def _count_by_session(attendees: Iterable[Any]) -> dict[int, int]:
+        counts: Counter[int] = Counter()
+        for a in attendees:
+            session = get_session_from_expand(a)
+            if session is not None and (cm_id := getattr(session, "cm_id", None)):
+                counts[int(cm_id)] += 1
+        return dict(counts)
 
     def _merge_ag_into_parent_sessions(
         self, session_counts: dict[int, int], sessions: dict[int, Any]

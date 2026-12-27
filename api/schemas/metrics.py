@@ -56,8 +56,24 @@ class SessionBreakdown(BaseModel):
         None, description="Session type (main, embedded, quest, scit, tli...); teen programs match by type"
     )
     count: int = Field(description="Number of campers")
-    capacity: int | None = Field(None, description="Session capacity (if available)")
-    utilization: float | None = Field(None, description="Capacity utilization percentage")
+    capacity: int | None = Field(
+        None,
+        description=(
+            "The session's Max, its all-gender cabins' added, as Availability, Today and Forecast read it. None when not "
+            "set (never the bunk plan's beds), and on a teen program's later sessions (`max_with`)"
+        ),
+    )
+    utilization: float | None = Field(None, description="The enrolled campers as a percent of `capacity`")
+    max_missing: list[str] | None = Field(
+        None, description="When only some of the session and its cabins have a Max: the ones with none"
+    )
+    max_with: list[str] | None = Field(
+        None,
+        description=(
+            "A teen program has one Max for all its sessions. On the row that carries it: the others counted in "
+            "`utilization`; on each other row: that row's name"
+        ),
+    )
 
 
 class YearsAtCampBreakdown(BaseModel):
@@ -208,6 +224,7 @@ class RetentionBySession(BaseModel):
 
     session_cm_id: int = Field(description="Session CampMinder ID")
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     base_count: int = Field(description="Count in base year")
     returned_count: int = Field(description="Count that returned in compare year")
     retention_rate: float = Field(description="Retention rate (0-1)")
@@ -295,6 +312,7 @@ class RetentionByPriorSession(BaseModel):
     """
 
     prior_session: str = Field(description="Session name from prior year")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     session_cm_id: int | None = Field(
         default=None, description="The session's CampMinder ID (AG folded into its parent), for lineage pairing"
     )
@@ -701,6 +719,7 @@ class WaitlistEnrolledSessionCount(BaseModel):
 
     session_cm_id: int = Field(description="Session CampMinder ID")
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     count: int = Field(description="Number of waitlisted persons enrolled in this session")
 
 
@@ -709,6 +728,7 @@ class WaitlistSessionBreakdown(BaseModel):
 
     session_cm_id: int = Field(description="Session CampMinder ID")
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     waitlisted: int = Field(description="Currently waitlisted count")
     no_enrollment: int = Field(default=0, description="Waitlisted with no other enrollment")
     has_enrollment: int = Field(default=0, description="Waitlisted but enrolled in other session")
@@ -811,6 +831,7 @@ class CancellationSessionBreakdown(BaseModel):
 
     session_cm_id: int = Field(description="Session CampMinder ID")
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     total_cancelled: int = Field(description="Total cancelled in this session")
     was_enrolled: int = Field(default=0, description="Cancelled after being enrolled")
     was_waitlisted: int = Field(default=0, description="Cancelled after being waitlisted")
@@ -922,6 +943,7 @@ class DrilldownSession(BaseModel):
     """Session info for a deduped drilldown attendee."""
 
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     session_cm_id: int = Field(description="Session CampMinder ID")
     effective_date: str | None = Field(
         None, description="This enrollment's Registered day (EffectiveDate), for one row per enrollment"
@@ -963,6 +985,7 @@ class DrilldownAttendee(BaseModel):
     enrollment_date: str | None = Field(None, description="Enrollment date for waitlist ordering")
     effective_date: str | None = Field(None, description="Original registration date (EffectiveDate from CampMinder)")
     session_name: str = Field(description="Session name")
+    session_type: str = Field(description="Its session_type, by which the page prints the name")
     session_cm_id: int = Field(description="Session CampMinder ID")
     status: str = Field(description="Enrollment status")
     is_returning: bool = Field(False, description="Whether camper is returning (years_at_camp > 1)")

@@ -1,9 +1,9 @@
 // Capture proof for family `chip` (03a, commit A): the scenario comparison change chips. Data follows
 // tabs.scenario.capture.test.tsx, with a moved, a newly assigned and a newly unassigned camper.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
@@ -74,7 +74,7 @@ vi.mock('../../services/solver', () => ({
   solverService: { validateBunking: () => new Promise(() => undefined) },
 }))
 
-// The scenario listbox is still fading out when the page is read; its transition attributes race.
+// The scenario listbox fades out after a pick; the page is read once it is gone, and its transition attributes race.
 const TRANSITION_ATTRIBUTES = ['data-closed', 'data-enter', 'data-leave', 'data-transition']
 
 describe('chip capture 03a: ScenarioComparisonPage', () => {
@@ -95,6 +95,7 @@ describe('chip capture 03a: ScenarioComparisonPage', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, { timeout: 5000 }))
     await screen.findByTitle('Changes Table', {}, { timeout: 5000 })
     await screen.findAllByText('Moved', {}, { timeout: 5000 })
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull(), { timeout: 5000 })
     expectFixture(
       'chip',
       'scenario-comparison-page-changes',

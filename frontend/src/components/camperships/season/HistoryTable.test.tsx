@@ -44,14 +44,14 @@ vi.mock('../../../hooks/camperships/useAidHistory', () => ({
     reads[id] ?? { data: undefined, isLoading: true, error: null, refetch },
 }))
 
-// The season's session names (useAidSessionNames), asked for the page's own season.
+// The season's session names (useAidSessionRecords), asked for the page's own season.
 const sessionNames = new Map([
-  [9300101, 'Session 1'],
-  [9300102, 'Session 2'],
-  [1000102, 'Session 2'],
+  [9300101, { name: 'Session 1', session_type: 'main' }],
+  [9300102, { name: 'Session 2', session_type: 'main' }],
+  [1000102, { name: 'Session 2', session_type: 'main' }],
 ])
 vi.mock('../../../hooks/camperships/useAidSessionNames', () => ({
-  useAidSessionNames: (year: number) => (year === 2027 ? sessionNames : undefined),
+  useAidSessionRecords: (year: number) => (year === 2027 ? sessionNames : undefined),
 }))
 
 const VIEW: AidView = { year: 2027, asOf: { kind: 'live' } }
@@ -93,7 +93,7 @@ describe('HistoryTable', () => {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
     }
     const posted = within(line(OP_POSTED.operation_id))
-    expect(posted.getByText(/Apr 9 16:05/)).toBeInTheDocument()
+    expect(posted.getByText(/Apr 9, 4:05 PM/)).toBeInTheDocument()
     expect(posted.getByText(REGISTRAR_EMAIL)).toBeInTheDocument()
     expect(posted.getByText('Offers & stages')).toBeInTheDocument()
     expect(
@@ -272,11 +272,12 @@ describe('HistoryTable in the box (spec §7.2 C)', () => {
       </MemoryRouter>
     )
 
-  it('fixes its columns at 124 / 190 / 132 / auto / 60 (history-8)', () => {
+  // When was 124 for a 24-hour time (history-8); "Nov 30, 12:44 PM" is cut short there (ruling of 2026-12-26).
+  it('fixes its columns at 142 / 190 / 132 / auto / 60', () => {
     inBox({})
     const cols = Array.from(document.querySelectorAll('col')).map((c) => c.className)
     expect(cols).toHaveLength(5)
-    expect(cols[0]).toContain('w-[124px]')
+    expect(cols[0]).toContain('w-[142px]')
     expect(cols[1]).toContain('w-[190px]')
     expect(cols[2]).toContain('w-[132px]')
     expect(cols[4]).toContain('w-[60px]')

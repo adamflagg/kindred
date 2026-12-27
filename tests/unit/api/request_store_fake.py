@@ -176,12 +176,15 @@ def client_for(store: FakeRequestStore, monkeypatch: pytest.MonkeyPatch) -> Test
     return TestClient(app)
 
 
-def merge(client: TestClient, *request_ids: str, final_type: str = "bunk_with", keep: str | None = None) -> Any:
+def merge(
+    client: TestClient, *request_ids: str, final_type: str = "bunk_with", keep: str | None = None, **extra: Any
+) -> Any:
     """Merge the requests, keeping the first one's target unless told otherwise."""
     body = {"request_ids": list(request_ids), "keep_target_from": keep or request_ids[0], "final_type": final_type}
+    body |= extra
     return client.post("/api/requests/merge", json=body)
 
 
 def split(client: TestClient, kept_id: str, *absorbed_ids: str) -> Any:
-    sources = [{"original_request_id": r, "new_type": "bunk_with", "new_target_id": None} for r in absorbed_ids]
+    sources = [{"original_request_id": r} for r in absorbed_ids]
     return client.post("/api/requests/split", json={"request_id": kept_id, "split_sources": sources})

@@ -10,13 +10,14 @@ import type {
   ApiAidHistoryPage,
   ApiAidHistoryRow,
 } from '../../../types/api-types'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { OFFSET_WORDS } from '../grants/registerModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatLongDate, parseIsoDay } from '../../../kit/dates'
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatMoney } from '../../../kit/money'
+import { moneyApart } from '../../../kit/money'
 import { aidSessionName } from '../sessions/sessionShort'
 import { codeWords } from '../requests/attention'
 import { changeWords, isRulesSection, type RulesNames, SECTION_TITLES } from './rules/rulesModel'
@@ -576,19 +577,29 @@ const LOCK_SOURCE_WORDS: ReadonlyMap<string, string> = new Map([
 
 /** What a row's values are read with: the season's session names, and whether it corrects money. */
 interface RowContext {
-  readonly sessions: ReadonlyMap<number, string> | undefined
-  /** An income correction: its previous value and value are money. */
-  readonly correctsMoney: boolean
+  readonly sessions: SessionRecords | undefined
+  /** An income correction's previous value and value, which are money; null on any other row. */
+  readonly correction: readonly unknown[] | null
   /** A decision's `amount`, worded by what it is: "Locked amount" (Posted), "Round 1 ask" (an ask). */
   readonly amountLabel: string | null
 }
 
-function fieldValue(entity: string, field: string, value: unknown, context: RowContext): string {
+/** The figures a value is read beside: its own old and new, or a correction's previous value and value. */
+const besideOf = (change: ApiAidFieldChange, context: RowContext): readonly unknown[] =>
+  context.correction ?? [change.before, change.after]
+
+function fieldValue(
+  entity: string,
+  field: string,
+  value: unknown,
+  context: RowContext,
+  beside: readonly unknown[]
+): string {
   if (value === null || value === undefined || value === '') return '—'
   if (isWordList(value)) return value.length === 0 ? '—' : value.map(codeText).join(', ')
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
   if (CODE_FIELDS.has(field) && typeof value === 'string') return codeWords(value)
-  if (field === 'session_cm_id') return context.sessions?.get(Number(value)) ?? String(value)
+  if (field === 'session_cm_id') return context.sessions?.get(Number(value))?.name ?? String(value)
   if (field === 'household_cm_id') return `Household ${String(value)}`
   if ((field === 'grantor_key' || field === 'field') && typeof value === 'string') {
     return codeText(value)
@@ -603,8 +614,8 @@ function fieldValue(entity: string, field: string, value: unknown, context: RowC
   const money =
     MONEY_FIELDS.has(field) ||
     MONEY_FIGURE.test(field) ||
-    (context.correctsMoney && (field === 'previous_value' || field === 'value'))
-  if (money && n !== null) return formatMoney(n)
+    (context.correction !== null && (field === 'previous_value' || field === 'value'))
+  if (money && n !== null) return moneyApart(beside.map(decimalOf))(n)
   if (PERCENT_FIELDS.has(field) && n !== null) return `${String(value)}%`
   if (typeof value === 'string' && ISO_DAY.test(value)) return formatLongDate(value)
   if (typeof value === 'string' && ISO_TIME.test(value)) return formatCampDateTime(value)
@@ -621,7 +632,8 @@ export interface FieldView {
 
 function fieldView(entity: string, change: ApiAidFieldChange, context: RowContext): FieldView {
   const field = change.path[0] ?? ''
-  const show = (value: unknown) => fieldValue(entity, field, value, context)
+  const show = (value: unknown) =>
+    fieldValue(entity, field, value, context, besideOf(change, context))
   return {
     label:
       (field === 'amount' ? context.amountLabel : null) ?? FIELD_LABELS[field] ?? codeText(field),
@@ -643,10 +655,7 @@ function fieldLine(entity: string, change: ApiAidFieldChange, context: RowContex
  * capacity by its session. Otherwise the record's word alone when the row links its household or
  * camper; the record id only when nothing else names it.
  */
-function subjectOf(
-  row: ApiAidHistoryRow,
-  sessions: ReadonlyMap<number, string> | undefined
-): string {
+function subjectOf(row: ApiAidHistoryRow, sessions: SessionRecords | undefined): string {
   const record = recordWords(row.entity, 1)
   const [, qualifier] = row.entity_id.split(':')
   if (row.entity === 'aid_decisions' && qualifier !== undefined && /^\d+$/.test(qualifier)) {
@@ -658,7 +667,7 @@ function subjectOf(
   const session =
     positiveInt(row.after, 'session_cm_id') ?? positiveInt(row.before, 'session_cm_id')
   if (session !== null)
-    return `${record} · ${sessions?.get(session) ?? `Session ${String(session)}`}`
+    return `${record} · ${sessions?.get(session)?.name ?? `Session ${String(session)}`}`
   // Never the record id (owner O4: ids only in the CSV).
   return record
 }
@@ -719,7 +728,7 @@ function rulesHead(row: ApiAidHistoryRow): string {
  * One row of an opened line: its action, record and reason, then the fields it recorded. `sessions`
  * (the season's session names, when the screen has them) names a session; else its number shows.
  */
-export function rowView(row: ApiAidHistoryRow, sessions?: ReadonlyMap<number, string>): RowView {
+export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowView {
   if (row.entity === RULES) {
     return {
       head: rulesHead(row),
@@ -760,7 +769,7 @@ export function rowView(row: ApiAidHistoryRow, sessions?: ReadonlyMap<number, st
   )
   const context: RowContext = {
     sessions,
-    correctsMoney: correctsMoney(row),
+    correction: correctsMoney(row) ? [row.after?.['previous_value'], row.after?.['value']] : null,
     amountLabel: amountLabel(row),
   }
   return {
@@ -775,17 +784,20 @@ export function rowView(row: ApiAidHistoryRow, sessions?: ReadonlyMap<number, st
   }
 }
 
+/** A session in the ruled short form; its number when the season's read has no such session. */
+function shortSession(id: number, sessions: SessionRecords | undefined): string {
+  const session = sessions?.get(id)
+  return session ? aidSessionName(session.name, session.session_type) : `Session ${String(id)}`
+}
+
 /** The row's session in the ruled short form (the full name goes in a title); null when the row names none. */
-export function rowSession(
-  row: ApiAidHistoryRow,
-  sessions?: ReadonlyMap<number, string>
-): string | null {
+export function rowSession(row: ApiAidHistoryRow, sessions?: SessionRecords): string | null {
   const id =
     row.session_cm_id ??
     positiveInt(row.after, 'session_cm_id') ??
     positiveInt(row.before, 'session_cm_id')
   if (id === null || id === 0) return null
-  return aidSessionName(sessions?.get(id) ?? `Session ${String(id)}`, undefined)
+  return shortSession(id, sessions)
 }
 
 /** One line of the change list: a key, the old value (struck) and the new one (bold). */
@@ -1017,18 +1029,14 @@ export interface CompactGroup {
 const COMPACT_ENTITIES: ReadonlySet<string> = new Set(['aid_decisions', 'aid_requests', PLACEMENTS])
 const COMPACT_AT = 3
 
-function compactRow(
-  r: ApiAidHistoryRow,
-  view: AidView,
-  sessions?: ReadonlyMap<number, string>
-): CompactRow {
+function compactRow(r: ApiAidHistoryRow, view: AidView, sessions?: SessionRecords): CompactRow {
   const household = r.household_cm_id
   const home = household === null ? null : householdHref(household, view)
   const roundText = r.after?.['round'] ?? r.before?.['round']
   const counts = r.entity === PLACEMENTS ? countsInWords(r.counts_in) : null
   const ask = r.entity === 'aid_requests' && r.action === 'create'
   const sessionFull = r.session_cm_id
-    ? (sessions?.get(r.session_cm_id) ?? `Session ${String(r.session_cm_id)}`)
+    ? (sessions?.get(r.session_cm_id)?.name ?? `Session ${String(r.session_cm_id)}`)
     : ''
   return {
     key: `${r.entity}:${r.entity_id}`,
@@ -1037,7 +1045,7 @@ function compactRow(
     camperHref: requestHref(r, household, view),
     household: household === null ? '—' : (r.household_name ?? `Household ${String(household)}`),
     householdHref: home,
-    session: sessionFull === '' ? '—' : aidSessionName(sessionFull, undefined),
+    session: r.session_cm_id ? shortSession(r.session_cm_id, sessions) : '—',
     sessionFull,
     round: counts?.text ?? (typeof roundText === 'number' ? `R${String(roundText)}` : null),
     roundMuted: counts?.muted ?? false,
@@ -1094,7 +1102,7 @@ export function requestHref(
 export function compactGroups(
   rows: readonly ApiAidHistoryRow[],
   view: AidView,
-  sessions?: ReadonlyMap<number, string>
+  sessions?: SessionRecords
 ): { groups: CompactGroup[]; rest: ApiAidHistoryRow[]; omitted: number } {
   const buckets = new Map<string, ApiAidHistoryRow[]>()
   for (const r of rows) {

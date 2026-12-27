@@ -88,7 +88,11 @@ export function CurrentYearProvider({ children }: { children: ReactNode }) {
 
   // Fetch configured year from backend sync status
   const { data: syncStatus } = useSyncStatusAPI()
-  const backendYear = syncStatus?._configured_year
+  // A failing read (`undefined`) keeps the season already known. Refresh Cache empties the cache entry, and without this
+  // the open page would go away and come back with every ask while the server is away. A 401 (`null`) does forget it.
+  const [knownYear, setKnownYear] = useState<number>()
+  const backendYear = syncStatus === undefined ? knownYear : syncStatus?._configured_year
+  if (backendYear !== knownYear) setKnownYear(backendYear)
 
   // No client-side fallback: wait for backend to provide the year.
   // This prevents queries from firing with wrong year before auth/config loads.

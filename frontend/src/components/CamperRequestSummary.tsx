@@ -10,6 +10,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -20,8 +21,8 @@ interface CamperRequestSummaryProps {
 
 /**
  * Renders the full set of bunk requests submitted by a given requester
- * (other than age_preference rows), used in the expanded request row so
- * reviewers can see all asks from a single camper at a glance. The
+ * (age preferences last), used in the expanded request row so reviewers
+ * can see all asks from a single camper at a glance. The
  * `currentRequestId` row gets a "you are here" ring highlight.
  */
 export function CamperRequestSummary({
@@ -44,7 +45,7 @@ export function CamperRequestSummary({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () => {
       return pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && (merged_into = "" || merged_into = null)`,
+        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
         sort: '-is_first_requested,request_type',
       })
     },
@@ -87,9 +88,11 @@ export function CamperRequestSummary({
 
   const isLoading = isAuthLoading || isLoadingRequests || isLoadingPersons
   const nonAgeRequests = requests.filter((r) => r.request_type !== 'age_preference')
-  const agePreferenceRequest = requests.find((r) => r.request_type === 'age_preference')
-  const isEmpty =
-    !isLoading && !isErrorRequests && nonAgeRequests.length === 0 && !agePreferenceRequest
+  // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
+  const agePreferenceRequests = requests.filter(
+    (r) => r.request_type === 'age_preference' && r.age_preference_target
+  )
+  const isEmpty = !isLoading && !isErrorRequests && requests.length === 0
 
   // Modal is rendered outside the branched body so that a transient loading
   // state — e.g. when the user updates a request's target from inside the
@@ -135,6 +138,12 @@ export function CamperRequestSummary({
     )
   }
 
+  const currentBadge = (
+    <Chip shape="pill" tone="ok">
+      Current request
+    </Chip>
+  )
+
   return (
     <div className="space-y-1">
       <div className="mb-1 flex items-center justify-between">
@@ -163,30 +172,30 @@ export function CamperRequestSummary({
               request={request}
               targetPerson={targetPerson}
               isCurrent={isCurrent}
-              badge={
-                isCurrent ? (
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="primary_15.primary.nodark"
-                    className="flex-shrink-0"
-                  >
-                    Current request
-                  </Chip>
-                ) : undefined
-              }
+              badge={isCurrent ? currentBadge : undefined}
             />
           </div>
         )
       })}
 
-      {agePreferenceRequest?.age_preference_target && (
-        <div
-          className={nonAgeRequests.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''}
-          data-testid={`request-row-${agePreferenceRequest.id}`}
-        >
-          <BunkRequestRow request={agePreferenceRequest} />
-        </div>
-      )}
+      {agePreferenceRequests.map((request, index) => {
+        const isCurrent = request.id === currentRequestId
+        return (
+          <div
+            key={request.id}
+            className={
+              index === 0 && nonAgeRequests.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''
+            }
+            data-testid={`request-row-${request.id}`}
+          >
+            <BunkRequestRow
+              request={request}
+              isCurrent={isCurrent}
+              badge={isCurrent ? currentBadge : undefined}
+            />
+          </div>
+        )
+      })}
 
       {modalNode}
     </div>

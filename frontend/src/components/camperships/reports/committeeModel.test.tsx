@@ -213,6 +213,16 @@ describe('the phase table (RPT-1; owner N2)', () => {
     expect(overUnderWords(null, null)).toBe('—')
   })
 
+  it('never says a season that is cents apart is $0 apart (D74: whole dollars on screen)', () => {
+    expect(overUnderWords(0.3, 'over')).toBe('less than $1 over')
+    expect(overUnderWords(1200.4, 'over')).toBe('$1,200 over')
+    const cents = {
+      ...COMMITTEE,
+      phases: COMMITTEE.phases.map((row, i) => ({ ...row, reconciliation: i === 0 ? 0.28 : 0 })),
+    }
+    expect(reconciliationWords(cents)).toMatch(/^Total − Σ phases: \d{4} less than \$1\. /)
+  })
+
   it('writes Over / under to the CSV as a plain signed number (under is negative), the words on screen', () => {
     const phase = phaseRows(COMMITTEE, 'budget')[0]
     expect(phase?.cells[13] && reportText(phase.cells[13])).toBe('$40,000 under')

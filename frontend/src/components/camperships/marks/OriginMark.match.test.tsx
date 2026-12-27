@@ -2,29 +2,29 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { originOf, originTitle } from '../intake/intakeModel'
+import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
 import { PILL } from '../../../kit/kitStyles'
 import { OriginMark } from './RequestMarks'
-import { MATCH_ORIGIN_WORD } from './words'
 
 describe('the match origin', () => {
-  it('is a chip of its own, outlined like added and reg. ask', () => {
+  it('is a chip of its own, outlined like added', () => {
     render(<OriginMark origin="match" title="Why it is here" />)
     const pill = screen.getByText('match')
     expect(pill.className).toBe(`${PILL.line} cursor-help`)
-    expect(MATCH_ORIGIN_WORD).toBe('match')
   })
 
-  it('reads a match-origin addition as the match, and says where it came from', () => {
+  it('reads a match-origin addition as the match, and says when and why in one line', () => {
     expect(originOf({ origin: 'match' })).toBe('match')
-    expect(originTitle({ origin: 'match' })).toBe(
-      "From CampMinder's match: the dashboard made this request for a match CampMinder posted. The match changes in CampMinder, not here."
+    expect(
+      originReason({ origin: 'match', added_at: '2027-03-04 02:00:00.000Z' }, INTAKE_WORDS)
+    ).toBe('Made Mar 3 for a match CampMinder posted. Change the match in CampMinder, not here.')
+    expect(originReason({ origin: 'match' })).toBe(
+      'Made for a match CampMinder posted. Change the match in CampMinder, not here.'
     )
   })
 
   it('leaves the other origins as they were', () => {
     expect(originOf({ origin: 'form' })).toBeNull()
     expect(originOf({ origin: 'added' })).toBe('added')
-    expect(originOf({ origin: 'registration_ask', reviewed: false })).toBe('reg_ask_review')
   })
 })

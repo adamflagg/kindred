@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { aidHref, type AidView } from '../view/asOf'
 import {
@@ -15,7 +16,7 @@ import {
   KIT_PMETA,
 } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'
 import { EffectList } from '../money/ToPlaceParts'
 import { PlaceCamperForm } from './PlaceCamperForm'
@@ -54,8 +55,8 @@ export function NeedsCamperPanel({
   need: ApiAidNeedsCamper
   year: number
   view: AidView
-  /** Session names by id (useAidSessionNames), for the suggestion's "camper · session". */
-  sessions: ReadonlyMap<number, string> | undefined
+  /** Session names by id (useAidSessionRecords), for the suggestion's "camper · session". */
+  sessions: SessionRecords | undefined
   canWork: boolean
   onDone: (words: string) => void
   /** A refusal goes up to the tab too: this panel unmounts when its line leaves or another line opens. */
@@ -105,7 +106,7 @@ export function NeedsCamperPanel({
         <div className={PANEL} data-panel="line">
           <div className={KIT_PANEL_HEAD}>The grant line in CampMinder</div>
           <div>
-            <b>{formatMoney(need.grant.amount)}</b>
+            <b>{formatExactMoney(need.grant.amount)}</b>
             {` · ${grantLineBare(need)}`}
           </div>
           {need.grant.description !== '' && (

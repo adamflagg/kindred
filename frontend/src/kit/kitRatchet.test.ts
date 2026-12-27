@@ -911,7 +911,7 @@ describe('countHits rawDateFormat (kit capture 12c)', () => {
 
   it('names the kit replacement', () => {
     expect(KIT_REPLACEMENT.rawDateFormat).toBe(
-      'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)'
+      'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, formatCampTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)'
     )
   })
 

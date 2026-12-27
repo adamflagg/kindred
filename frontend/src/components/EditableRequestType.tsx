@@ -1,6 +1,7 @@
 import { useState, useRef, memo } from 'react'
 import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../kit/PopPicker'
 import { useClickOutside } from '../hooks/useClickOutside'
+import { REQUEST_TYPE_OPTIONS, requestTypeLabel } from '../utils/requestTypeLabel'
 
 interface EditableRequestTypeProps {
   value: string
@@ -8,13 +9,7 @@ interface EditableRequestTypeProps {
   disabled?: boolean
 }
 
-const requestTypes = [
-  { value: 'bunk_with', label: 'Bunk With' },
-  { value: 'not_bunk_with', label: 'Not Bunk With' },
-  { value: 'age_preference', label: 'Age Preference' },
-]
-
-// Memoized component - only re-renders when value or disabled changes
+// Memoized component - only re-renders when a prop changes
 const EditableRequestType = memo(
   function EditableRequestType({ value, onChange, disabled }: EditableRequestTypeProps) {
     const [isOpen, setIsOpen] = useState(false)
@@ -23,8 +18,7 @@ const EditableRequestType = memo(
     // Close dropdown when clicking outside
     useClickOutside(dropdownRef, () => setIsOpen(false), isOpen)
 
-    const currentType = requestTypes.find((t) => t.value === value)
-    const label = currentType?.label ?? value
+    const label = requestTypeLabel(value)
 
     const handleSelect = (newType: string) => {
       if (newType !== value) {
@@ -45,7 +39,7 @@ const EditableRequestType = memo(
 
         {isOpen && (
           <PopPickerPanel look="inline">
-            {requestTypes.map((type) => (
+            {REQUEST_TYPE_OPTIONS.map((type) => (
               <PopPickerRow
                 key={type.value}
                 look="inline"
@@ -61,8 +55,12 @@ const EditableRequestType = memo(
     )
   },
   (prevProps, nextProps) => {
-    // Custom comparison - only re-render if value or disabled changes
-    return prevProps.value === nextProps.value && prevProps.disabled === nextProps.disabled
+    // onChange too: an older one checks the edit against the requests as they were back then
+    return (
+      prevProps.value === nextProps.value &&
+      prevProps.disabled === nextProps.disabled &&
+      prevProps.onChange === nextProps.onChange
+    )
   }
 )
 

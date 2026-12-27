@@ -20,6 +20,8 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
+from api.services.season_facts_repository import Editor
+
 if TYPE_CHECKING:
     from api.services.geo_service import GeoService
 
@@ -39,6 +41,17 @@ def _reset_geo_module_cache() -> Generator[None]:
 # ============================================================================
 # Fixtures
 # ============================================================================
+
+EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")
+
+
+def saved_choice(mock_pb: MagicMock) -> dict[str, Any]:
+    """The one row handed to PocketBase's route, which saves it with its Audit Log line."""
+    mock_pb.send.assert_called_once()
+    path, request = mock_pb.send.call_args.args
+    assert (path, request["method"]) == ("/api/custom/geo/save-name", "POST")
+    body: dict[str, Any] = request["body"]
+    return body
 
 
 def _make_mapping_record(
@@ -923,7 +936,7 @@ class TestOverrideCRUD:
             city="New City",
             state="CA",
         )
-        mock_pb.collection.return_value.create.return_value = created_record
+        mock_pb.send.return_value = vars(created_record)
 
         from api.schemas.geo import OverrideCreate
 
@@ -937,12 +950,11 @@ class TestOverrideCRUD:
         )
 
         with patch("api.services.geo_service.geocode_location", AsyncMock(return_value=None)):
-            result = await service.create_override(data)
+            result = await service.create_override(data, EDITOR)
 
         assert result.id == "new1"
         assert result.canonical_name == "New School"
-        # Verify PB create was called
-        mock_pb.collection.return_value.create.assert_called_once()
+        mock_pb.send.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_create_canonical_override_geocodes(self, service: GeoService, mock_pb: MagicMock) -> None:
@@ -971,7 +983,7 @@ class TestOverrideCRUD:
 
         with patch("api.services.geo_service.geocode_location", new_callable=AsyncMock) as mock_geocode:
             mock_geocode.return_value = (37.8044, -122.2712)
-            await service.create_override(data)
+            await service.create_override(data, EDITOR)
 
         # geocode_location should have been called
         mock_geocode.assert_called_once_with("Geocoded School", "Oakland", "CA")
@@ -991,15 +1003,6 @@ class TestOverrideCRUD:
         assert result.id == "upd1"
         mock_pb.collection.return_value.update.assert_called_once_with("upd1", {"notes": "Updated note"})
 
-    @pytest.mark.asyncio
-    async def test_delete_override(self, service: GeoService, mock_pb: MagicMock) -> None:
-        """Should delete an override record."""
-        mock_pb.collection.return_value.delete.return_value = None
-
-        await service.delete_override("del1")
-
-        mock_pb.collection.return_value.delete.assert_called_once_with("del1")
-
 
 # ============================================================================
 # Geocoding Tests
@@ -1015,7 +1018,8 @@ class TestGeocoding:
         from api.services.geo_service import geocode_location
 
         mock_response = Mock()
-        mock_response.json.return_value = [{"lat": "37.8044", "lon": "-122.2712"}]
+        address = {"ISO3166-2-lvl4": "US-CA", "state": "California", "country_code": "us"}
+        mock_response.json.return_value = [{"lat": "37.8044", "lon": "-122.2712", "address": address}]
 
         with patch("api.services.geo_service.httpx.AsyncClient") as mock_client_cls:
             mock_client = AsyncMock()
@@ -2196,17 +2200,16 @@ class TestMergeCanonical:
 
         mock_pb.collection.side_effect = collection_router
 
-        await service.merge_canonical("Old School", "New School", "school", 2025)
+        await service.merge_canonical("Old School", "New School", "school", 2025, EDITOR)
 
-        overrides_mock.create.assert_called_once_with(
-            {
-                "category": "school",
-                "override_type": "merge",
-                "canonical_name": "Old School",
-                "merged_into": "New School",
-                "year": 2025,
-            },
-        )
+        assert saved_choice(mock_pb) == {
+            "category": "school",
+            "override_type": "merge",
+            "canonical_name": "Old School",
+            "merged_into": "New School",
+            "year": 2025,
+            "by": EDITOR.email,
+        }
 
     @pytest.mark.asyncio
     async def test_updates_mappings_to_target(self, service: GeoService, mock_pb: MagicMock) -> None:
@@ -2227,7 +2230,7 @@ class TestMergeCanonical:
 
         mock_pb.collection.side_effect = collection_router
 
-        count = await service.merge_canonical("Old School", "New School", "school", 2025)
+        count = await service.merge_canonical("Old School", "New School", "school", 2025, EDITOR)
 
         assert count == 2
         assert mappings_mock.update.call_count == 2
@@ -2248,7 +2251,7 @@ class TestMergeCanonical:
 
         mock_pb.collection.side_effect = collection_router
 
-        count = await service.merge_canonical("Old School", "New School", "school", 2025)
+        count = await service.merge_canonical("Old School", "New School", "school", 2025, EDITOR)
 
         assert count == 0
 
@@ -2274,36 +2277,34 @@ class TestApproveSuggested:
     @pytest.mark.asyncio
     async def test_creates_canonical_override(self, service: GeoService, mock_pb: MagicMock) -> None:
         """Approving a suggested canonical should create a canonical override."""
-        await service.approve_suggested("Hillcrest Academy", "school", 2025, city="Springfield", state="IL")
+        await service.approve_suggested("Hillcrest Academy", "school", 2025, EDITOR, city="Springfield", state="IL")
 
-        mock_pb.collection.return_value.create.assert_called_once_with(
-            {
-                "category": "school",
-                "override_type": "canonical",
-                "canonical_name": "Hillcrest Academy",
-                "city": "Springfield",
-                "state": "IL",
-                "address_country": "",
-                "year": 2025,
-            },
-        )
+        assert saved_choice(mock_pb) == {
+            "category": "school",
+            "override_type": "canonical",
+            "canonical_name": "Hillcrest Academy",
+            "city": "Springfield",
+            "state": "IL",
+            "address_country": "",
+            "year": 2025,
+            "by": EDITOR.email,
+        }
 
     @pytest.mark.asyncio
     async def test_creates_override_with_defaults(self, service: GeoService, mock_pb: MagicMock) -> None:
         """Approving without city/state should use empty strings."""
-        await service.approve_suggested("Unknown Place", "city", 2025)
+        await service.approve_suggested("Unknown Place", "city", 2025, EDITOR)
 
-        mock_pb.collection.return_value.create.assert_called_once_with(
-            {
-                "category": "city",
-                "override_type": "canonical",
-                "canonical_name": "Unknown Place",
-                "city": "",
-                "state": "",
-                "address_country": "",
-                "year": 2025,
-            },
-        )
+        assert saved_choice(mock_pb) == {
+            "category": "city",
+            "override_type": "canonical",
+            "canonical_name": "Unknown Place",
+            "city": "",
+            "state": "",
+            "address_country": "",
+            "year": 2025,
+            "by": EDITOR.email,
+        }
 
 
 # ============================================================================
@@ -2330,11 +2331,10 @@ class TestApproveSuggestedCountry:
         from api.constants.geo import GeoCategory
 
         await service.approve_suggested(
-            "London School", GeoCategory.SCHOOL, 2025, city="London", state="", country="GB"
+            "London School", GeoCategory.SCHOOL, 2025, EDITOR, city="London", state="", country="GB"
         )
 
-        mock_pb.collection.return_value.create.assert_called_once()
-        payload = mock_pb.collection.return_value.create.call_args[0][0]
+        payload = saved_choice(mock_pb)
         assert payload["address_country"] == "GB"
 
     @pytest.mark.asyncio
@@ -2342,9 +2342,11 @@ class TestApproveSuggestedCountry:
         """approve_suggested without country should store empty string."""
         from api.constants.geo import GeoCategory
 
-        await service.approve_suggested("Hillcrest Academy", GeoCategory.SCHOOL, 2025, city="Springfield", state="IL")
+        await service.approve_suggested(
+            "Hillcrest Academy", GeoCategory.SCHOOL, 2025, EDITOR, city="Springfield", state="IL"
+        )
 
-        payload = mock_pb.collection.return_value.create.call_args[0][0]
+        payload = saved_choice(mock_pb)
         assert payload["address_country"] == ""
 
 
@@ -2376,7 +2378,7 @@ class TestRejectSuggested:
 
         mock_pb.collection.return_value.get_full_list.return_value = [mapping1, mapping2]
 
-        count = await service.reject_suggested("Bad Canonical", "school", 2025)
+        count = await service.reject_suggested("Bad Canonical", "school", 2025, EDITOR)
 
         assert count == 2
         delete_mock = mock_pb.collection.return_value.delete
@@ -2389,7 +2391,7 @@ class TestRejectSuggested:
         """Rejecting with no matching mappings should return 0."""
         mock_pb.collection.return_value.get_full_list.return_value = []
 
-        count = await service.reject_suggested("Nonexistent", "school", 2025)
+        count = await service.reject_suggested("Nonexistent", "school", 2025, EDITOR)
 
         assert count == 0
 
@@ -2419,11 +2421,9 @@ class TestRejectSuggestedDurable:
 
         mock_pb.collection.return_value.get_full_list.return_value = []
 
-        await service.reject_suggested("Bad Canonical", GeoCategory.CITY, 2025)
+        await service.reject_suggested("Bad Canonical", GeoCategory.CITY, 2025, EDITOR)
 
-        create_calls = mock_pb.collection.return_value.create.call_args_list
-        assert len(create_calls) >= 1
-        rejection_payload = create_calls[0][0][0]
+        rejection_payload = saved_choice(mock_pb)
         assert rejection_payload["override_type"] == "rejected"
         assert rejection_payload["canonical_name"] == "Bad Canonical"
         assert rejection_payload["category"] == "city"
@@ -2438,7 +2438,7 @@ class TestRejectSuggestedDurable:
         mapping1.id = "m1"
         mock_pb.collection.return_value.get_full_list.return_value = [mapping1]
 
-        count = await service.reject_suggested("Bad Canonical", GeoCategory.SCHOOL, 2025)
+        count = await service.reject_suggested("Bad Canonical", GeoCategory.SCHOOL, 2025, EDITOR)
 
         assert count == 1
         mock_pb.collection.return_value.delete.assert_called_with("m1")
@@ -3098,3 +3098,42 @@ class TestGeoSessionScopeUsesResolver:
 
         assert "session.cm_id" not in filters[0]
         assert "session.session_type" not in filters[0]
+
+
+# ============================================================================
+# The hand-kept school names (bunking/geo_normalizer/known_schools.py)
+# ============================================================================
+
+
+class TestSchoolsStoredUnderAnotherName:
+    """Geographic Data offers and places a listed school under the name it is stored by."""
+
+    @pytest.mark.asyncio
+    async def test_a_renamed_school_is_no_gap(self) -> None:
+        from api.services.geo_service import GeoService
+
+        pb = MagicMock()
+        pb.collection.side_effect = _route_collections(
+            {"normalized_mappings": [_make_mapping_record("SFUSD Claire Lilienthal", "Claire Lilienthal")]}
+        )
+
+        assert (await GeoService(pb).get_gaps("school", 2025)).total_gaps == 0
+
+    @pytest.mark.asyncio
+    async def test_the_search_offers_only_the_stored_name(self) -> None:
+        from api.services.geo_service import GeoService
+
+        pb = MagicMock()
+        pb.collection.side_effect = _route_collections({})
+
+        results = (await GeoService(pb).search_canonicals("school", "lilienthal", 2025)).results
+
+        assert [(r.canonical_name, r.city, r.source, r.has_coords) for r in results] == [
+            ("Claire Lilienthal", "San Francisco", "nces", True)
+        ]
+
+    def test_a_school_the_list_lacks_stays_out(self) -> None:
+        """Its town isn't known, so filling in the map would look the bare name up anywhere."""
+        from api.services.geo_service import _load_static_lookup
+
+        assert "Stafford Middle School" not in _load_static_lookup("school").values()

@@ -11,6 +11,7 @@ import {
   bindingPhrase,
   receiptSentence,
   receiptSentenceText,
+  stepsApart,
   stepValue,
   type AidTraceStep,
   type ReceiptSentencePart,
@@ -58,6 +59,7 @@ const CHIP_LIMITS: Readonly<Record<string, string>> = {
   cost_unknown: 'cost unknown',
   ask_missing: 'no ask entered',
   r1_unknown: 'Round 1 not worked out',
+  match: 'less match',
 }
 
 export function chipLimit(step: AidTraceStep): string | null {
@@ -106,6 +108,14 @@ export function receiptChips(trace: readonly AidTraceStep[]): ReceiptChipLine {
     chips.push({ round: null, parts: c.parts })
   }
 
+  // The camp's match is part of Round 1 (owner, 12-08), so it sits inside that chip, and only Round 1's own: the
+  // trace's total leaves a late match out. It comes before "posted", which is the regular part alone.
+  const match = (c: ReturnType<typeof chipBuilder>) => {
+    const step = find('r1_match')
+    if (!step || Number(step.value ?? 0) === 0) return
+    c.plain(' + match ')
+    c.figure(stepValue(step))
+  }
   for (const n of [1, 2, 3] as const) {
     const award = find(`r${String(n)}`)
     const locked = find(`r${String(n)}_locked`)
@@ -123,14 +133,17 @@ export function receiptChips(trace: readonly AidTraceStep[]): ReceiptChipLine {
         c.bound(limit)
         c.plain(' → ')
       }
-      c.figure(stepValue(award))
+      const money = stepsApart(locked ? [award, locked] : [award])
+      c.figure(stepValue(award, money))
+      if (n === 1) match(c)
       // A posted round counts what was posted; it is said only where it differs (D43, D52).
-      if (locked && stepValue(locked) !== stepValue(award)) {
+      if (locked && stepValue(locked, money) !== stepValue(award, money)) {
         c.plain(' · posted ')
-        c.figure(stepValue(locked))
+        c.figure(stepValue(locked, money))
       }
     } else if (locked) {
       c.figure(stepValue(locked))
+      if (n === 1) match(c)
     }
     chips.push({ round: `R${String(n)}`, parts: c.parts })
   }

@@ -138,7 +138,6 @@ describe('SessionDetailsTable', () => {
           currentYear={2026}
           compareYear={null}
           lineages={LINEAGES}
-          fullNames
         />
       )
       const header = screen.getByRole('button', { name: /^Session/ })
@@ -294,5 +293,86 @@ describe('SessionDetailsTable', () => {
       expect(screen.getByText(/2025:/)).toBeInTheDocument()
       expect(screen.getByText(/Sessions with no 2026 match are added/)).toBeInTheDocument()
     })
+  })
+})
+
+describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", () => {
+  const show = (current: SessionBreakdown[]) => {
+    render(
+      <SessionDetailsTable
+        current={current}
+        prior={null}
+        isComparing={false}
+        currentYear={2026}
+        compareYear={null}
+        lineages={LINEAGES}
+      />
+    )
+    return (name: string) =>
+      within(screen.getByText(name).closest('tr')!)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((c) => c.textContent)
+  }
+  const unset = (name: string, count: number, over: Partial<SessionBreakdown> = {}) => ({
+    ...s(name, count),
+    capacity: null,
+    utilization: null,
+    ...over,
+  })
+
+  it('heads the columns with Capacity, the word for what the page is about (owner, 2026-12-26)', () => {
+    show([s('Session A', 10)])
+    expect(
+      screen.getAllByRole('columnheader').map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
+    ).toEqual(['Session', 'Enrolled', 'Capacity', 'Utilization'])
+  })
+
+  it('says "not set" and gives no percent when none is typed, naming the cabin it waits on', () => {
+    const cells = show([
+      unset('Session A', 10),
+      unset('Session B', 5, { max_missing: ['Session C'] }),
+    ])
+    expect(cells('Session A')).toEqual(['10', 'not set', '—'])
+    expect(cells('Session B')).toEqual(['5', 'not set for Session C', '—'])
+    // No session has one, so the total has none either: not a 0
+    expect(cells('Total placements')).toEqual(['15', 'not set', '—'])
+  })
+
+  it("the total's percent counts only the sessions with a Max, and says how many campers that is", () => {
+    const cells = show([s('Session A', 30), unset('Session B', 5)])
+    expect(cells('Total placements')).toEqual(['35', '40', '75.0%30 compared'])
+  })
+
+  it('a teen program has one Max: its first session shows it, the others say whose row counts them', () => {
+    const cells = show([
+      { ...s('Session A', 30), utilization: 90, max_with: ['Session B'] },
+      unset('Session B', 6, { max_with: ['Session A'] }),
+    ])
+    expect(cells('Session A')).toEqual(['30', '40', '90.0%with Session B'])
+    expect(cells('Session B')).toEqual(['6', 'counted with Session A', '—'])
+    expect(cells('Total placements')).toEqual(['36', '40', '90.0%'])
+  })
+
+  it('the file says what the screen says: no Max, whose row counts it, and how many campers a percent compares', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    show([
+      { ...s('Session A', 30), utilization: 90, max_with: ['Session B'] },
+      unset('Session B', 6, { max_with: ['Session A'] }),
+      unset('Session C', 5),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(String(writeText.mock.calls[0]?.[0]).split('\n').slice(1)).toEqual([
+      'Session A (capacity with Session B)\t30\t40\t90',
+      'Session B\t6\tcounted with Session A\t',
+      'Session C\t5\tnot set\t',
+      'Total placements (capacity: 36 compared)\t41\t40\t90',
+    ])
+  })
+
+  it('says nothing of a Max on a session nobody is in', () => {
+    expect(show([unset('Session A', 0), s('Session B', 5)])('Session A')).toEqual(['0', '—', '—'])
   })
 })

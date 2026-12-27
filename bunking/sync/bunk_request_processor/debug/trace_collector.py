@@ -39,6 +39,8 @@ class TraceCollector:
         self.trigger = trigger
         self._traces: dict[str, TraceData] = {}
         self._trace_metadata: dict[str, dict[str, Any]] = {}
+        # Answers whose text had changed since they were last read, by trace key. The summary rows keep it.
+        self.changed_answers: set[str] = set()
 
     def _ensure_trace(self, key: str) -> TraceData:
         if key not in self._traces:
@@ -287,6 +289,7 @@ class TraceCollector:
                     "year": meta.get("year", 0),
                     "disposition_reason": br.disposition_reason or "",
                     "is_reciprocal": br.is_reciprocal,
+                    "answer_changed": key in self.changed_answers,
                 }
                 summary_tasks.append(
                     asyncio.to_thread(pb_client.collection("debug_pipeline_summary").create, summary_data)

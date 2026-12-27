@@ -145,16 +145,6 @@ def test_the_geo_override_schema_patch_is_refused(
 
 
 @pytest.mark.parametrize("bad_id", BAD_IDS)
-def test_the_geo_override_collection_delete_is_refused(
-    client: TestClient, pb_requests: list[tuple[str, str]], bad_id: str
-) -> None:
-    response = client.delete(f"/api/geo/overrides/{bad_id}")
-
-    assert response.status_code == 422
-    assert pb_requests == []
-
-
-@pytest.mark.parametrize("bad_id", BAD_IDS)
 def test_the_friend_group_collection_rename_is_refused(
     client: TestClient, pb_requests: list[tuple[str, str]], bad_id: str
 ) -> None:
@@ -176,7 +166,7 @@ def test_a_record_id_still_reaches_its_record(client: TestClient, pb_requests: l
 A_MERGE = {"request_ids": [A_RECORD_ID, "bcdefghij123456"], "keep_target_from": A_RECORD_ID, "final_type": "bunk_with"}
 A_SPLIT = {
     "request_id": A_RECORD_ID,
-    "split_sources": [{"original_request_id": "bcdefghij123456", "new_type": "bunk_with"}],
+    "split_sources": [{"original_request_id": "bcdefghij123456"}],
 }
 
 BODY_ID_FIELDS = [
@@ -195,7 +185,7 @@ BODY_ID_FIELDS = [
     pytest.param("/api/requests/split", {**A_SPLIT, "request_id": ".."}, ["body", "request_id"], id="split request_id"),
     pytest.param(
         "/api/requests/split",
-        {**A_SPLIT, "split_sources": [{"original_request_id": "..", "new_type": "bunk_with"}]},
+        {**A_SPLIT, "split_sources": [{"original_request_id": ".."}]},
         ["body", "split_sources", 0, "original_request_id"],
         id="split original_request_id",
     ),

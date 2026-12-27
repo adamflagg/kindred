@@ -447,7 +447,7 @@ export const entries: KitEntry[] = [
     family: 'dialog',
     export: 'askConfirm',
     status: 'provisional',
-    origin: [`${COMPONENTS}/admin/ConfigTab.tsx`],
+    origin: [`${COMPONENTS}/admin/SummerSetupPage.tsx`],
     nearest: ['popover.confirm'],
     note: 'browser-drawn confirm',
     specimen: () => (

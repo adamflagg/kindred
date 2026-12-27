@@ -36,6 +36,7 @@ import {
   LAST_READ,
   LIN,
   REFUSED,
+  response,
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
@@ -43,8 +44,13 @@ import { KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from '../../kit/tokens'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 
+// The season's sessions (useAidSessionRecords).
+let campSessions: () => Promise<unknown[]> = () => Promise.resolve([])
 vi.mock('../../lib/pocketbase', () => ({
-  pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
+  pb: {
+    authStore: { token: 'test-jwt', clear: vi.fn() },
+    collection: () => ({ getFullList: () => campSessions() }),
+  },
 }))
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
@@ -52,6 +58,13 @@ vi.mock('../../contexts/AuthContext', () => ({
 let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
+}))
+const saved: string[] = []
+vi.mock('../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../utils/csvExport')>()),
+  downloadCsv: (content: string) => {
+    saved.push(content)
+  },
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 vi.mock('../../hooks/camperships/useAidProgramNames', () => ({
@@ -101,6 +114,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 beforeEach(() => {
   granted = ['financial_aid.view', 'financial_aid.casework']
   forms = formsRead()
+  campSessions = () => Promise.resolve([])
   unlisted = { year: 2027, rows: [], sessions: SESSIONS }
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
@@ -216,13 +230,6 @@ describe('Requests › Form intake', () => {
     const tli = within(emmaRow).getByText('TLI').closest('[data-session-line]') as HTMLElement
     expect(within(tli).getByText('✓')).toBeInTheDocument()
     expect(within(tli).getByText('request')).toBeInTheDocument()
-    // A chip's amount keeps its gap from the word: a leading plain space collapses at the start of a flex item
-    // ("request$600" in the preview), so it is a no-break space.
-    const amounts = within(rowOf('Ava Chen-Okafor'))
-      .getAllByText(/^\s*\$[\d,]+$/)
-      .filter((e) => e.closest('[data-session-line]') !== null)
-    expect(amounts.length).toBeGreaterThan(0)
-    for (const a of amounts) expect(a.textContent.startsWith('\u00A0')).toBe(true)
     const twr = within(emmaRow).getByText('TWR').closest('[data-session-line]') as HTMLElement
     expect(within(twr).getByText('no request')).toBeInTheDocument()
     expect(within(emmaRow).queryByText('Active')).toBeNull()
@@ -232,10 +239,12 @@ describe('Requests › Form intake', () => {
       )
     ).toBeInTheDocument()
     expect(within(rowOf('Olivia Chen')).getAllByText('unclear')).toHaveLength(2)
+    // An amount typed at registration is a signal beside the session no request holds, never a request.
     expect(
-      within(rowOf('Ava Chen-Okafor')).getByText(/New BM2 request|New .* request from the \$1,200/)
+      within(rowOf('Ava Chen-Okafor')).getByText(
+        /^Ava is in S3, .* entered \$1,200 at registration/
+      )
     ).toBeInTheDocument()
-    expect(within(rowOf('Ava Chen-Okafor')).queryByText('from registration · review')).toBeNull()
     // B3: What to do names the amount too (bold); the CampMinder aid cell's is the amber one.
     const aid = within(rowOf('Riley Sam'))
       .getAllByText('$2,258')
@@ -255,7 +264,26 @@ describe('Requests › Form intake', () => {
     expect(within(rowOf('Emma Johnson')).getByText('Not on the form: At Camp')).toBeInTheDocument()
   })
 
-  it('offers Add a Request… on a gap row and Mark Reviewed on a rule-made one, for casework only', async () => {
+  it('shows an ask in whole dollars and writes its cents to the CSV, in the words that carry it', async () => {
+    forms = formsRead([
+      {
+        ...EMMA,
+        answers: (EMMA.answers ?? []).map((a) => ({ ...a, ask: 3000.4 })),
+        campminder_aid: [
+          { session_cm_id: 0, amount: 500.28, posted_on: '2027-03-09', on_request: false },
+        ],
+      },
+    ])
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    expect(within(rowOf('Emma Johnson')).getByText(/ · \$3,000$/)).toBeInTheDocument()
+    saved.length = 0
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    expect(saved[0]).toContain(' · $3,000.40')
+    expect(saved[0]).toContain('500.28')
+  })
+
+  it('offers Add a Request… and Mark Reviewed on a gap row, for casework only', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')
     expect(
@@ -338,47 +366,6 @@ describe('Requests › Form intake', () => {
     expect(rowOf('Emma Johnson')).toHaveAttribute('data-kept', 'true')
     expect(screen.getByText('4 rows · 4 families')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Needs a look 4' })).toBeInTheDocument()
-  })
-
-  it('marks a rule-made request reviewed, and keeps the row in view', async () => {
-    renderAt()
-    await screen.findByText('Ava Chen-Okafor')
-    forms = formsRead(
-      ROWS_2027.map((r) =>
-        r.key === AVA.key
-          ? {
-              ...r,
-              needs_look: false,
-              became: (r.became ?? []).map((b) =>
-                b.origin === 'registration_ask'
-                  ? { ...b, reviewed: true, reviewed_by: 'Pat Garcia' }
-                  : b
-              ),
-            }
-          : r
-      )
-    )
-    await userEvent.click(
-      within(rowOf('Ava Chen-Okafor')).getByRole('button', { name: 'Mark Reviewed' })
-    )
-    await waitFor(() =>
-      expect(posts()[0]![0]).toBe(
-        '/api/financial-aid/requests/2027/additions/addava00000001/review'
-      )
-    )
-    expect(
-      await screen.findByText(
-        "✓ Marked reviewed: Ava Chen-Okafor's request from the amount entered at registration"
-      )
-    ).toBeInTheDocument()
-    // B3: reviewed, the row has nothing left to do, and its request line keeps the amount it was made from.
-    await waitFor(() =>
-      expect(within(rowOf('Ava Chen-Okafor')).queryByText(/Check it\./)).toBeNull()
-    )
-    expect(
-      within(rowOf('Ava Chen-Okafor')).getByText('$1,200', { exact: false })
-    ).toBeInTheDocument()
-    expect(rowOf('Ava Chen-Okafor')).toHaveAttribute('data-kept', 'true')
   })
 
   it('says so when Needs a look is empty, and keeps the toolbar', async () => {
@@ -520,6 +507,57 @@ describe('Requests › Form intake', () => {
     expect(screen.queryByTestId('find-unlisted')).toBeNull()
   })
 
+  // Ruling 98: the session reads as on Requests, though the cabin it shares "AG 2" with is on no row here.
+  describe("a session that shares its tiny name with one only the season's list holds", () => {
+    const FIFTHS = {
+      session_cm_id: 9300201,
+      name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
+      session_type: 'ag',
+      program_key: 'summer',
+    }
+    const SEASON = [
+      { cm_id: 9300201, name: FIFTHS.name, session_type: 'ag' },
+      {
+        cm_id: 9300202,
+        name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
+        session_type: 'ag',
+      },
+    ]
+    const olivia = intakeRow({
+      key: '1000061:1000611',
+      household_cm_id: 1000061,
+      household_label: 'Grace Chen',
+      person_cm_id: 1000611,
+      camper_name: 'Olivia Chen',
+      enrolled_session_cm_ids: [FIFTHS.session_cm_id],
+      needs_look: true,
+      look_reasons: ['enrolled_no_request'],
+    })
+
+    it('reads a step longer on its row once the season is read, and as before until then', async () => {
+      let read: (rows: unknown[]) => void = () => undefined
+      campSessions = () => new Promise((resolve) => (read = resolve))
+      forms = { ...formsRead([olivia]), sessions: [FIFTHS] }
+      renderAt()
+      await screen.findByText('Olivia Chen')
+      expect(within(rowOf('Olivia Chen')).getByText('AG 2')).toBeInTheDocument()
+      read(SEASON)
+      expect(await within(rowOf('Olivia Chen')).findByText('AG 2 (5-6)')).toBeInTheDocument()
+    })
+
+    it('reads a step longer in Find a Camper Not Listed…', async () => {
+      campSessions = () => Promise.resolve(SEASON)
+      unlisted = { year: 2027, rows: [olivia], sessions: [FIFTHS] }
+      renderAt()
+      await screen.findByText('Emma Johnson')
+      await userEvent.click(screen.getByRole('button', { name: 'Find a Camper Not Listed…' }))
+      const panel = screen.getByTestId('find-unlisted')
+      await userEvent.type(within(panel).getByRole('searchbox', { name: "A camper's name" }), 'Oli')
+      await within(panel).findByText('Olivia Chen')
+      expect(within(panel).getByText(/AG 2 \(5-6\)/)).toBeInTheDocument()
+    })
+  })
+
   describe('the visual audit (2026-10-15)', () => {
     it("finds a camper by their own name, not only by their household's", async () => {
       renderAt('/aid/requests/intake?year=2027&show=all')
@@ -581,28 +619,28 @@ describe('Requests › Form intake', () => {
 describe('B4: a button that does it, right here', () => {
   const S2_ = S1 + 1
   const S3_ = S1 + 2
-  const EMMA_CHANGED = intakeRow({
+  /** One camper, a request on Session 3 and one on TWR: two chips in the same row. */
+  const TWO_REQUESTS = intakeRow({
     key: '1000021:1000211',
     household_cm_id: 1000021,
     household_label: 'Rosa Garcia',
     person_cm_id: 1000211,
     camper_name: 'Emma Garcia',
-    enrolled_session_cm_ids: [TWR],
+    enrolled_session_cm_ids: [S3_, TWR],
     became: [
-      became({
-        request_id: 'reqemmag000001',
-        program_key: 'twr',
-        session_cm_id: TWR,
-        origin: 'registration_ask',
-        ask: 290,
-        addition_id: 'addemmag00001',
-        reviewed: true,
-        ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
-      }),
+      became({ request_id: 'reqemmags30001', session_cm_id: S3_, ask: 2000 }),
+      became({ request_id: 'reqemmagtwr001', program_key: 'twr', session_cm_id: TWR, ask: 600 }),
     ],
     needs_look: true,
-    look_reasons: ['registration_ask_changed'],
+    look_reasons: ['campminder_aid'],
   })
+  const chipOf = (session: string) =>
+    within(
+      within(rowOf('Emma Garcia'))
+        .getByText(session)
+        .closest<HTMLElement>('[data-session-line]') as HTMLElement
+    ).getByRole('button')
+
   const LIAM_LEFT = intakeRow({
     key: '1000022:1000221',
     household_cm_id: 1000022,
@@ -648,65 +686,13 @@ describe('B4: a button that does it, right here', () => {
   })
 
   beforeEach(() => {
-    forms = formsRead([...ROWS_2027, EMMA_CHANGED, LIAM_LEFT, RILEY_UNCLEAR])
+    forms = formsRead([...ROWS_2027, TWO_REQUESTS, LIAM_LEFT, RILEY_UNCLEAR])
   })
 
   const buttons = (name: string) =>
     within(rowOf(name))
       .getAllByRole('button')
       .map((b) => b.textContent)
-
-  it('a new request from registration: Check Request…, then the quiet Mark Reviewed', async () => {
-    renderAt()
-    await screen.findByText('Ava Chen-Okafor')
-    const row = rowOf('Ava Chen-Okafor')
-    expect(within(row).getByRole('button', { name: 'Check Request…' })).toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'Mark Reviewed' })).toBeInTheDocument()
-    const all = buttons('Ava Chen-Okafor')
-    expect(all.indexOf('Check Request…')).toBeLessThan(all.indexOf('Mark Reviewed'))
-  })
-
-  it('Check Request… opens the request under the row; Looks Right clears it and keeps the row in view', async () => {
-    renderAt()
-    await screen.findByText('Ava Chen-Okafor')
-    await userEvent.click(
-      within(rowOf('Ava Chen-Okafor')).getByRole('button', { name: 'Check Request…' })
-    )
-    expect(screen.getByText(/^Check Request · Ava Chen-Okafor · /)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Looks Right' }))
-    await waitFor(() =>
-      expect(posts()[0]![0]).toBe(
-        '/api/financial-aid/requests/2027/additions/addava00000001/review'
-      )
-    )
-    expect(await screen.findByText(/^✓ Looks right: Ava Chen-Okafor's /)).toBeInTheDocument()
-    expect(rowOf('Ava Chen-Okafor')).toHaveAttribute('data-kept', 'true')
-  })
-
-  it("Update Amount… opens on the family's new amount; Save corrects it and clears the row in one write", async () => {
-    renderAt()
-    await screen.findByText('Emma Garcia')
-    await userEvent.click(
-      within(rowOf('Emma Garcia')).getByRole('button', { name: 'Update Amount…' })
-    )
-    expect(screen.getByText('Update Amount · Emma Garcia · TWR')).toBeInTheDocument()
-    expect(screen.getByLabelText('Amount')).toHaveValue('600')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(posts()[0]![0]).toBe('/api/financial-aid/applications/2027/1000021/corrections')
-    )
-    expect(JSON.parse(posts()[0]![1]!.body as string)).toEqual({
-      field: 'ask',
-      new_value: '600',
-      reason: '',
-      request_id: 'reqemmag000001',
-      review_addition_id: 'addemmag00001',
-    })
-    expect(
-      await screen.findByText("✓ Updated: Emma Garcia's TWR request is now $600")
-    ).toBeInTheDocument()
-    expect(rowOf('Emma Garcia')).toHaveAttribute('data-kept', 'true')
-  })
 
   // Owner 2026-12-23: a row open low in the list, then its session: the session opened under the edge of the window, or
   // (an editor that takes the focus) the browser centred the field and threw the list hundreds of pixels up.
@@ -731,14 +717,16 @@ describe('B4: a button that does it, right here', () => {
 
     it('in a row already open, moving the list no further than it must, before the field takes the focus', async () => {
       renderAt()
-      await screen.findByText('Emma Garcia')
-      await userEvent.click(within(rowOf('Emma Garcia')).getAllByRole('cell')[1]!)
-      expect(rowOf('Emma Garcia')).toHaveAttribute('data-highlighted', 'true')
+      await screen.findByText('Liam Lee')
+      await userEvent.click(within(rowOf('Liam Lee')).getAllByRole('cell')[1]!)
+      expect(rowOf('Liam Lee')).toHaveAttribute('data-highlighted', 'true')
       scrolled.length = 0
       await userEvent.click(
-        within(rowOf('Emma Garcia')).getByRole('button', { name: 'Update Amount…' })
+        within(rowOf('Liam Lee')).getByRole('button', { name: 'Cancel Request…' })
       )
-      expect(screen.getByLabelText('Amount')).toHaveFocus()
+      expect(document.querySelector('[data-opened-editor]')).toContainElement(
+        document.activeElement as HTMLElement
+      )
       expect(scrolled).toEqual([
         { part: 'opened part', block: 'nearest', focus: null },
         // Last, so a row too tall for the window still shows what was just opened.
@@ -833,23 +821,6 @@ describe('B4: a button that does it, right here', () => {
     ).toBeInTheDocument()
   })
 
-  /** One camper, a request on Session 3 and one on TWR: two chips in the same row. */
-  const TWO_REQUESTS = intakeRow({
-    ...EMMA_CHANGED,
-    enrolled_session_cm_ids: [S3_, TWR],
-    became: [
-      became({ request_id: 'reqemmags30001', session_cm_id: S3_, ask: 2000 }),
-      became({ request_id: 'reqemmagtwr001', program_key: 'twr', session_cm_id: TWR, ask: 600 }),
-    ],
-    look_reasons: ['campminder_aid'],
-  })
-  const chipOf = (session: string) =>
-    within(
-      within(rowOf('Emma Garcia'))
-        .getByText(session)
-        .closest<HTMLElement>('[data-session-line]') as HTMLElement
-    ).getByRole('button')
-
   it("a second session's chip opens on that session's own amount, never the first one's", async () => {
     forms = formsRead([TWO_REQUESTS])
     renderAt()
@@ -870,36 +841,6 @@ describe('B4: a button that does it, right here', () => {
       request_id: 'reqemmagtwr001',
       new_value: '650',
     })
-  })
-
-  it("from Check Request… to another session's Update Amount…: it opens on the family's new amount", async () => {
-    const [changed] = EMMA_CHANGED.became ?? []
-    const fresh = became({
-      request_id: 'reqemmags30001',
-      session_cm_id: S3_,
-      origin: 'registration_ask',
-      ask: 2000,
-      addition_id: 'addemmags3001',
-      reviewed: false,
-    })
-    forms = formsRead([
-      {
-        ...TWO_REQUESTS,
-        became: [fresh, changed!],
-        look_reasons: ['registration_ask_unreviewed', 'registration_ask_changed'],
-      },
-    ])
-    renderAt()
-    await screen.findByText('Emma Garcia')
-    await userEvent.click(
-      within(rowOf('Emma Garcia')).getByRole('button', { name: /Check Request…/ })
-    )
-    expect(await screen.findByRole('button', { name: 'Looks Right' })).toBeInTheDocument()
-    await userEvent.click(
-      within(rowOf('Emma Garcia')).getByRole('button', { name: /Update Amount…/ })
-    )
-    expect(await screen.findByLabelText('Amount')).toHaveValue('600')
-    expect(screen.queryByRole('button', { name: 'Looks Right' })).toBeNull()
   })
 
   it('a view-only person gets plain session words, no chips', async () => {
@@ -1174,6 +1115,27 @@ describe('an adult aid form row (adult aid form mock v2: K1 a, callouts 1–3)',
     expect(flag).toHaveAttribute('title', expect.stringContaining('No fee yet'))
   })
 
+  // As the server sends it: the request and the registration on the weekend, and the Adult Reg session beside it.
+  it('Sessions says Adults for an adult registered through Adult Reg: the line, its hover and the CSV', async () => {
+    const registered = {
+      ...grace,
+      enrolled_session_cm_ids: [FC4],
+      adult_reg_session_cm_ids: { [FC4]: FC4A },
+      became: [became({ program_key: 'family_camp', session_cm_id: FC4, ask: 700 })],
+    }
+    forms = { ...formsRead([registered]), sessions: [...SESSIONS, ...ADULT_SESSIONS] }
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Grace Chen-Whitfield')
+    const line = within(rowOf('Grace Chen-Whitfield')).getByText('FC4 Adults')
+    expect(line.closest('[data-session-line]')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Adult Reg: Family Camp 4.*: enrolled\. A request\.$/)
+    )
+    saved.length = 0
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    expect(saved[0]).toContain('FC4 Adults request')
+  })
+
   it("the opened row names the request's form", async () => {
     renderAt('/aid/requests/intake?year=2027&show=all')
     await userEvent.click(await screen.findByText('Family Camp 4 · $700'))
@@ -1425,6 +1387,37 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(await screen.findByText(/✓ Linked/)).toBeInTheDocument()
   })
 
+  it("Link… names a candidate's weekend by the season, not by the weekends its own read brings", async () => {
+    const twoNights = {
+      session_cm_id: 9300211,
+      name: "Women's Weekend (2 nights)",
+      session_type: 'adult',
+      program_key: 'adult_weekend',
+    }
+    campSessions = () =>
+      Promise.resolve([
+        { cm_id: 9300211, name: twoNights.name, session_type: 'adult' },
+        { cm_id: 9300212, name: "Women's Weekend (3 nights)", session_type: 'adult' },
+      ])
+    const [dana] = DANA_LINK.candidates ?? []
+    const answer = fetchSpy.getMockImplementation()!
+    fetchSpy.mockImplementation((url, init) =>
+      String(url).includes('/candidates')
+        ? Promise.resolve(
+            json({
+              ...DANA_LINK,
+              candidates: [{ ...dana, session_cm_ids: [9300211] }],
+              sessions: [twoNights],
+            })
+          )
+        : answer(url, init)
+    )
+    renderAt('/aid/requests/intake?year=2027&show=link')
+    const row = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Link…' }))
+    expect(await screen.findByText("Women's Weekend (2 nights) · enrolled")).toBeInTheDocument()
+  })
+
   it('Ignore…: Ignore Response stays off until a reason is picked, then posts it', async () => {
     renderAt('/aid/requests/intake?year=2027&show=link')
     const casey = (await screen.findByText('“Casey Sam”')).closest('tr') as HTMLElement
@@ -1582,6 +1575,168 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       await waitFor(() => expect(panelSets()).toHaveLength(2))
       expect(screen.getByText(/Adult aid form filed Nov 12/)).toBeInTheDocument()
       expect(screen.getByText(/Adult aid form filed Nov 10/)).toBeInTheDocument()
+    })
+  })
+
+  describe('a form already linked (owner 2026-12-23)', () => {
+    const rachel = intakeRow({
+      key: '1000009:1000091',
+      household_cm_id: 1000009,
+      household_label: 'Rachel Garcia',
+      person_cm_id: 1000091,
+      camper_name: 'Rachel Garcia',
+      filed: true,
+      registration_only: false,
+      needs_look: false,
+      look_reasons: [],
+      answers: [
+        {
+          program_key: 'adult_weekend',
+          option_text: "Women's Weekend (Oct 14-17)",
+          ask: 400,
+          named_session_cm_id: WW,
+          form_source: 'google_form',
+        },
+      ],
+      enrolled_session_cm_ids: [WW],
+      became: [
+        {
+          ...became({ program_key: 'adult_weekend', session_cm_id: WW, ask: 400 }),
+          request_id: 'reqrachel000001',
+          form_source: 'google_form',
+        },
+      ],
+    })
+    const RACHEL_GF = response({
+      person_cm_id: 1000091,
+      request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
+    })
+    const RACHEL_FC4 = response({
+      ...RACHEL_GF,
+      id: 'rec000000000021',
+      response_id: 'resp-rachel-fc4',
+      program_key: 'family_camp',
+      program_choice: 'Family Camp 4: Labor Day (Sep 3-6)',
+      weekend_session_cm_id: FC4,
+      submitted_at: '2026-11-02T17:00:00Z',
+      request: { request_id: 'reqrachel000002', session_cm_id: FC4, if_unlinked: 'repriced' },
+    })
+    const openRachel = async () => {
+      renderAt('/aid/requests/intake?year=2027&show=all')
+      const [name] = await screen.findAllByText('Rachel Garcia')
+      const row = name!.closest('tr') as HTMLElement
+      await userEvent.click(within(row).getAllByRole('cell')[1]!)
+      await waitFor(() => expect(document.querySelector('[data-adult-form-panels]')).not.toBeNull())
+      return row
+    }
+    const panelSets = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels]')]
+    beforeEach(() => {
+      forms = {
+        ...forms,
+        rows: [...ROWS_2027.filter((r) => r.key !== rachel.key), rachel],
+        form_responses: [RACHEL_GF, DANA],
+      }
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        String(url).includes('/candidates')
+          ? Promise.resolve(json({ ...DANA_LINK, id: RACHEL_GF.id, name_typed: 'Rachel Garcia' }))
+          : answer(url, init)
+      )
+    })
+
+    it('Link to Someone Else… and Ignore… sit in its panel, never on the row', async () => {
+      const row = await openRachel()
+      const panel = within(panelSets()[0]!)
+      expect(panel.getByRole('button', { name: 'Link to Someone Else…' })).toBeInTheDocument()
+      expect(panel.getByRole('button', { name: 'Ignore…' })).toBeInTheDocument()
+      expect(within(row).queryByRole('button', { name: /Link|Ignore/ })).toBeNull()
+    })
+
+    it('Link to Someone Else… opens under the panel, posts the person, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      expect(await screen.findByText(/^Link to Someone Else · “Rachel Garcia”/)).toBeInTheDocument()
+      expect(
+        screen.getByText("Pick who it belongs to: until then it stays Rachel Garcia's")
+      ).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
+      expect(screen.getByText("Withdraws Rachel Garcia's WW request")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url, init] = posts().find(([u]) => String(u).endsWith('/link'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/link`)
+      expect(JSON.parse(init?.body as string)).toEqual({ person_cm_id: 1000121 })
+      // Saved: the editor is gone and the row stays in view, opened.
+      expect(screen.queryByRole('button', { name: 'Link Response' })).toBeNull()
+      expect(names()).toContain(rachel.key)
+    })
+
+    it('Ignore… posts the reason, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url] = posts().find(([u]) => String(u).endsWith('/ignore'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/ignore`)
+    })
+
+    it('off its person, the shorter row comes back into the list: it may have been scrolled off for the editor', async () => {
+      const row = await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      const scrolled = vi.mocked(Element.prototype.scrollIntoView)
+      scrolled.mockClear()
+      forms = { ...forms, form_responses: [{ ...RACHEL_GF, match_status: 'ignored', row_key: '' }] }
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      await waitFor(() => expect(panelSets()).toHaveLength(0))
+      expect(scrolled.mock.contexts).toEqual([row])
+      expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+    })
+
+    it("a refused link shows the server's own words, never the row's Ignore…", async () => {
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        init?.method === 'POST' && String(url).endsWith('/link')
+          ? Promise.resolve(
+              json({ detail: 'that person is not registered for a 2027 session' }, 422)
+            )
+          : answer(url, init)
+      )
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Okafor' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(
+        await screen.findByText('that person is not registered for a 2027 session')
+      ).toBeInTheDocument()
+    })
+
+    it('with a form for each of two weekends, the editor opens under the one it is for', async () => {
+      forms = { ...forms, form_responses: [RACHEL_GF, RACHEL_FC4] }
+      await openRachel()
+      const [women, family] = panelSets()
+      await userEvent.click(within(women!).getByRole('button', { name: 'Ignore…' }))
+      const first = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 5/)
+      expect(women!.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(first.compareDocumentPosition(family!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      // The other form's button moves it there, with nothing kept from the first.
+      await userEvent.click(within(family!).getByRole('button', { name: 'Ignore…' }))
+      const second = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 2/)
+      expect(family!.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(screen.queryByText(/sent Nov 5/)).toBeNull()
+      expect(
+        screen.getByText("Puts Rachel Garcia's FC4 request back on their earlier form")
+      ).toBeInTheDocument()
+    })
+
+    it('a view-only person sees the form, and neither button nor what they would do', async () => {
+      granted = ['financial_aid.view']
+      await openRachel()
+      expect(within(panelSets()[0]!).queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/withdraws the/)).toBeNull()
     })
   })
 

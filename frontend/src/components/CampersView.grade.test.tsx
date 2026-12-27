@@ -40,11 +40,11 @@ function camper(grade: number, gradeName?: string): Camper {
   }
 }
 
-async function rowDetail(value: Camper): Promise<string> {
+async function rowDetail(value: Camper, text = /\byrs\b/): Promise<string> {
   render(<CampersView sessionId="1000001" campers={[value]} bunks={[]} />, {
     wrapper: createWrapper(),
   })
-  const detail = await screen.findByText(/\byrs\b/)
+  const detail = await screen.findByText(text)
   return detail.textContent
 }
 
@@ -59,5 +59,10 @@ describe('CampersView row grade', () => {
 
   it('says Graduated past 12th grade', async () => {
     expect(await rowDetail(camper(13, '12th+'))).toMatch(/^Graduated · \d+\.\d+ yrs · Girl$/)
+  })
+
+  it('says No birthdate, never 0.00 yrs, when CampMinder has none', async () => {
+    const value = { ...camper(7, '7th'), age: 0, birthdate: '' }
+    expect(await rowDetail(value, /7th Grade/)).toBe('7th Grade · No birthdate · Girl')
   })
 })

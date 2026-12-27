@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { KIT_FIELD_LABEL } from '../../../kit/tokens'
 import type { ApiAidRulesDraft } from '../../../types/api-types'
 import { rulesDraft } from './rules/rulesFixtures'
 import { AidApiError } from '../../../services/camperships/aidApi'
@@ -35,6 +36,7 @@ vi.mock('../../../hooks/camperships/useAidRules', () => ({
 }))
 vi.mock('../../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => new Map([[1000101, 'First Session']]),
+  useAidSessionRecords: () => undefined,
 }))
 vi.mock('../../../hooks/camperships/useAidSessionCatalog', () => ({
   useAidSessionCatalog: () => [],
@@ -141,6 +143,7 @@ describe('SeasonChrome (spec §4)', () => {
     renderChrome()
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
     expect(await screen.findByLabelText('Notes')).toBeInTheDocument()
+    expect(screen.getByText('Notes')).toHaveClass(...KIT_FIELD_LABEL.split(' '))
     expect(screen.getByText(/^e\.g\. “Board approved Apr 13”/)).toBeInTheDocument()
     expect(screen.getByText('Esc cancels')).toBeInTheDocument()
   })
@@ -459,6 +462,9 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2027')).toBeInTheDocument()
     expect(screen.getByLabelText('Why correct a completed season?')).toBeInTheDocument()
+    expect(screen.getByText('Why correct a completed season?')).toHaveClass(
+      ...KIT_FIELD_LABEL.split(' ')
+    )
     expect(
       screen.getByText(
         'If you unlock: Edit… and Approve… come back for this visit. Every save and approval is logged with this reason.'

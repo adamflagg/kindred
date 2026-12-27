@@ -30,7 +30,7 @@ vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 let fetchSpy: MockInstance<typeof fetch>
 let committee = COMMITTEE
-let committeeFor = null as ((url: string) => Response) | null
+let committeeFor = null as ((url: string) => Response | Promise<Response>) | null
 let pricesFor: () => Response
 let notesFor: (surface: string) => unknown[]
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -291,7 +291,8 @@ describe('YearOverYear: the one controls row', () => {
   })
 
   // Chromium reports '' at the first '0' of 03/15/2027 and at every Backspace: that is typing, not "back to the deadline".
-  it('keeps the date box open while a day is typed, and an emptied box returns to the last date', async () => {
+  // An emptied box does mean the deadline (release check 2026-12-23), once it is left.
+  it('keeps the date box open while a day is typed, and an emptied box returns to the deadline', async () => {
     renderView('/aid/reports/year-over-year?through=2027-02-15')
     await screen.findByRole('table', { name: PHASES })
     const date = within(toolbar()).getByLabelText('Received through')
@@ -302,9 +303,16 @@ describe('YearOverYear: the one controls row', () => {
     ).not.toBeChecked()
     expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
     fireEvent.blur(date)
-    expect(date).toHaveValue('2027-02-15')
-    expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
+    expect(screen.getByTestId('where').textContent).toBe('')
+    expect(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    ).toBeChecked()
+    await waitFor(() => expect(date).toHaveValue('2027-02-01'))
+    expect(date).toBeDisabled()
     // Nothing is read for the days it passes through; Enter reads the one that was meant.
+    await userEvent.click(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    )
     const before = committeeCalls().length
     typeDay(date, '2027-03-01')
     typeDay(date, '2027-03-15')
@@ -376,6 +384,111 @@ describe('YearOverYear: the one controls row', () => {
     expect(committeeCalls()).toEqual([
       '/api/financial-aid/reports/2027/committee?received_through=2027-02-15',
     ])
+  })
+
+  it('shows the deadline in the box when the emptied date was the deadline itself', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    await userEvent.click(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    )
+    const date = within(toolbar()).getByLabelText('Received through')
+    typeDay(date, '')
+    fireEvent.blur(date)
+    expect(screen.getByTestId('where').textContent).toBe('')
+    expect(date).toHaveValue('2027-02-01')
+  })
+
+  // The press leaves the box, which already goes back to the deadline: the click must not then untick it.
+  it('goes to the deadline when the emptied box is left by pressing its checkbox', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    const box = within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    await userEvent.click(box)
+    const date = within(toolbar()).getByLabelText('Received through')
+    typeDay(date, '')
+    fireEvent.mouseDown(box)
+    fireEvent.blur(date)
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(screen.getByTestId('where').textContent).toBe('')
+    // A later press unticks it as ever.
+    await userEvent.click(box)
+    expect(box).not.toBeChecked()
+  })
+
+  describe('while the figures for a new date load', () => {
+    let answer: (response: Response) => void
+    const typeADate = async () => {
+      committeeFor = (url) =>
+        url.includes('2027-03-15')
+          ? new Promise<Response>((resolve) => {
+              answer = resolve
+            })
+          : json(COMMITTEE)
+      renderView('/aid/reports/year-over-year?through=2027-02-15')
+      await screen.findByRole('table', { name: PHASES })
+      const date = within(toolbar()).getByLabelText('Received through')
+      typeDay(date, '2027-03-15')
+      return date
+    }
+
+    it('keeps the old tables, dimmed, and a Download CSV clicked straight away gives the new figures', async () => {
+      const date = await typeADate()
+      const button = within(headingRow(CUTOFF)).getByRole('button', { name: /download csv/i })
+      // The press leaves the box, which writes the day; the click lands on the same button.
+      fireEvent.mouseDown(button)
+      fireEvent.blur(date)
+      await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through=2027-03-15'))
+      expect(button).toBeInTheDocument()
+      expect(button).toBeEnabled()
+      expect(screen.getByRole('table', { name: CUTOFF }).closest('[data-stale]')).toHaveClass(
+        'opacity-60'
+      )
+      fireEvent.click(button)
+      // Never the last date's figures under the new date.
+      expect(downloadCsv).not.toHaveBeenCalled()
+      answer(json({ ...COMMITTEE, figures_on: '2027-04-12' }))
+      await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+      const csv = downloadCsv.mock.calls[0]?.[0] ?? ''
+      expect(csv).toContain('Apr 12, 2027')
+      expect(csv).toContain('through=2027-03-15')
+      expect(document.querySelector('[data-stale]')).toBeNull()
+    })
+
+    it('drops the click when the date is refused: there is nothing to download', async () => {
+      const date = await typeADate()
+      const button = within(headingRow(CUTOFF)).getByRole('button', { name: /download csv/i })
+      fireEvent.blur(date)
+      await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through=2027-03-15'))
+      fireEvent.click(button)
+      answer(json({ detail: 'That date is before the season.' }, 422))
+      await screen.findByText('Nothing to count at Mar 15, 2027:')
+      expect(downloadCsv).not.toHaveBeenCalled()
+    })
+
+    // From the default view the read without a date is cached already, so the refusal never takes the tables down.
+    it.each([PHASES, CUTOFF, BUDGET, APPEALS])(
+      'drops the click on %s when the date is refused and the tables stay up',
+      async (table) => {
+        committeeFor = (url) =>
+          url.includes('received_through')
+            ? new Promise<Response>((resolve) => {
+                answer = resolve
+              })
+            : json(COMMITTEE)
+        renderView()
+        await screen.findByRole('table', { name: PHASES })
+        await userEvent.click(
+          within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+        )
+        await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through='))
+        fireEvent.click(within(headingRow(table)).getByRole('button', { name: /download csv/i }))
+        answer(json({ detail: 'That date is before the season.' }, 422))
+        await screen.findByText('Nothing to count at Feb 1, 2027:')
+        expect(downloadCsv).not.toHaveBeenCalled()
+      }
+    )
   })
 
   it('says a future date counts to today', async () => {

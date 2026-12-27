@@ -5,7 +5,7 @@ Intake re-resolves a form request from registration on every run, and only an EN
 when CampMinder cancels the only session (of that kind of program) a form request sat on, the next run found no enrolled
 candidate and left the request "session unclear" with no candidates: no ✕ chip, no Needs a look, no Give a Reason, only
 "not enrolled", while Today counted it under "Session not settled". The ruling: in that case the request KEEPS its
-session and is treated exactly like a rule-made request CampMinder cancelled (Give a Reason…, counted once on Today's
+session and is treated exactly like an added request CampMinder cancelled (Give a Reason…, counted once on Today's
 "Cancelled: give a reason" line), and Requests and Form intake agree.
 
 Scope: the no-remaining-enrolled-candidate case only. A camper who switched to another enrolled session of the same kind
@@ -69,7 +69,7 @@ async def test_a_form_request_on_the_only_session_campminder_cancelled_keeps_its
 
 
 @pytest.mark.asyncio
-async def test_form_intake_asks_for_the_reason_as_it_does_for_a_rule_made_request() -> None:
+async def test_form_intake_asks_for_the_reason_as_it_does_for_an_added_request() -> None:
     store = await _emma_session_2_then_cancelled()
     request = _form_request(store)
     emma = await _row(store, EMMA)

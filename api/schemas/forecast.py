@@ -60,6 +60,19 @@ class SessionForecast(BaseModel):
             "with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal"
         ),
     )
+    max: int | None = Field(
+        None,
+        description=(
+            "The most campers staff would enroll, typed on Manage > Registration. A session's adds its all-gender cabins'; "
+            "None when any of them has none (`max_missing`), never a partial total or the bunk plan's beds"
+        ),
+    )
+    max_missing: list[str] | None = Field(
+        None, description="When only some of the session and its cabins have a Max: the ones with none"
+    )
+    max_enrolled: int | None = Field(
+        None, description="On a total: the campers in the sessions with a Max, the figure `max` is compared with"
+    )
     price: float | None = Field(None, description="Per-participant price from the session record")
     enrolled: int = Field(description="Current enrolled count")
     waitlisted: int | None = Field(
@@ -137,7 +150,7 @@ class LengthOwnComparison(BaseModel):
     enrolled: int = Field(description="This year's figure: a split's parts together, each camper once")
     prior_year_count: int | None = Field(None, description="As on the session's row; None when nothing matches")
     prior_sessions: list[str] = Field(description="The last-year sessions that figure counts")
-    prior_beds: int | None = Field(None, description="Their beds; None when any of them has none planned")
+    prior_max: int | None = Field(None, description="Their Maxes added up; None when any of them has none")
     split_with: list[str] | None = Field(None, description="As on the session's row")
     split_length: SessionLength | None = Field(None, description="As on the session's row")
 
@@ -158,8 +171,9 @@ class ForecastLengthRow(BaseModel):
         None, description="On the total: the campers in the sessions with a goal, which `pct_of_goal` divides"
     )
     pct_of_goal: float | None = None
-    beds: int | None = Field(None, description="Availability's beds added up; None when any session has none planned")
-    prior_beds: int | None = None
+    max: int | None = Field(None, description="The sessions' Maxes added up; None when any has none")
+    max_enrolled: int | None = Field(None, description="On the total: the campers in the sessions with a Max")
+    prior_max: int | None = None
     by_session: list[LengthOwnComparison] | None = Field(
         None, description="When last year ran none of this length: each session's own comparison instead"
     )
@@ -174,6 +188,13 @@ class ForecastLengthTable(BaseModel):
 
 class ForecastResponse(BaseModel):
     year: int
+    session_types: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Each session's session_type by its name, for this season and each one it is compared with. The answer lists "
+            "sessions by name alone in places, and the page prints a name by its type"
+        ),
+    )
     sessions: list[SessionForecast] = Field(description="Per-session forecast data")
     grand_total: SessionForecast = Field(description="Summed totals across sessions")
     week_number: int | None = Field(None, description="Week number relative to registration anchor")

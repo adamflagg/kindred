@@ -25,6 +25,16 @@ describe('syncService', () => {
       })
     })
 
+    it('says a sync it needs is already running', async () => {
+      const refused = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: 'Bunking sync already in progress' }),
+      })
+      await expect(syncService.refreshBunking(refused)).rejects.toThrow(
+        new Error('A sync this refresh needs is already running. Try again when it finishes.')
+      )
+    })
+
     it('says why the server refused a season it does not sync', async () => {
       const refused = vi.fn().mockResolvedValue({
         ok: false,
@@ -118,15 +128,49 @@ describe('syncService', () => {
         expect.objectContaining({ method: 'POST' })
       )
     })
+  })
 
-    it('should throw on non-ok response', async () => {
-      const mockFetchWithAuth = vi.fn().mockResolvedValue({
-        ok: false,
-        json: () => Promise.resolve({ error: 'boom' }),
-      })
+  // Both Refresh buttons read a refusal the way the Sync cards do (utils/syncRefusal).
+  describe.each([
+    ['refreshBunking', syncService.refreshBunking],
+    ['refreshFamilyCamp', syncService.refreshFamilyCamp],
+  ])('%s, refused', (_name, refresh) => {
+    const answers = (status: number, body: string) =>
+      refresh(() => Promise.resolve(new Response(body, { status })))
 
-      await expect(syncService.refreshFamilyCamp(mockFetchWithAuth)).rejects.toThrow(
-        'Failed to refresh family camp housing'
+    it.each([
+      [
+        400,
+        {
+          error:
+            'invalid year parameter "2024": a staff-triggered sync covers the synced seasons 2027 and 2026',
+        },
+        'This sync runs only for 2027 and 2026, not 2024.',
+      ],
+      [
+        500,
+        { error: 'CAMPMINDER_SEASON_ID out of range (2010-2050): 1999' },
+        'The season setting on the server is wrong and has to be fixed there.',
+      ],
+      [
+        403,
+        { data: {}, message: 'Permission required: bunking.manage.', status: 403 },
+        "You don't have permission to do this.",
+      ],
+      [400, { error: 'a plain sentence' }, 'a plain sentence'],
+      [400, { error: 'some_field is wrong' }, 'the server did not start the refresh'],
+      [
+        500,
+        { data: {}, message: 'Something went wrong while processing your request.', status: 500 },
+        'the server did not start the refresh',
+      ],
+    ])('answers %i %j in words for staff', async (status, body, shown) => {
+      await expect(answers(status, JSON.stringify(body))).rejects.toThrow(new Error(shown))
+    })
+
+    it('fails plainly when the answer has no reason', async () => {
+      await expect(answers(502, '<html>Bad Gateway</html>')).rejects.toThrow(
+        new Error('the server did not start the refresh')
       )
     })
   })

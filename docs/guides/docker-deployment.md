@@ -99,7 +99,8 @@ TZ=America/Los_Angeles
 
 `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD` name **Kindred's service superuser**: the
 account FastAPI, the sync and `kindred-init` use. The admin audit log (Manage > Audit Log) never
-records that account, except when it impersonates someone, and records everything any other
+records that account, except when it impersonates someone (a change it makes for a person is logged
+as that person's), and records everything any other
 superuser does, so it must not be a person's account. People sign in to the PocketBase admin (`/_/`) with their own superuser.
 
 - `docker/init-entrypoint.sh` runs `pocketbase superuser upsert` for the env account on every
@@ -136,7 +137,8 @@ migration 1500000207 applied (PocketBase admin > Settings > trusted proxy header
 ### 2. Configuration
 
 Runtime configuration (solver weights, AI thresholds, session hierarchy, budget goals) lives in
-the PocketBase `config` collection and is edited through **Manage › Config**; there are no
+the PocketBase `config` collection and is edited in the app (**Summer › Setup** and
+**Manage › Registration**); there are no
 `config/*.json` settings files to copy. AI provider settings are the exception and come from the
 environment (`AI_API_KEY`, `AI_MODEL`, `AI_PROVIDER`). The config directory
 (`${APPDATA_DIR}/kindred/config`, mounted at `/config`) holds only files you place, such as the

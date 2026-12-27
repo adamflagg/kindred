@@ -15,21 +15,36 @@ import (
 const movedRequestID = "movedrequest001"
 
 // setupStaffWritableRequests is bunk_requests with the fields a staff save and the session-move
-// job share, writable by anyone signed in.
+// job share. PocketBase hides `metadata`, as in 1500000291.
 func setupStaffWritableRequests(t testing.TB, app core.App) {
 	t.Helper()
 	col := core.NewBaseCollection("bunk_requests")
 	for _, name := range []string{"requester_id", "requestee_id", "session_id", "year"} {
 		col.Fields.Add(&core.NumberField{Name: name})
 	}
-	for _, name := range []string{"request_type", "status", "disposition_reason"} {
+	for _, name := range []string{"request_type", "status", "disposition_reason", "source_field"} {
 		col.Fields.Add(&core.TextField{Name: name})
 	}
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"}, &core.BoolField{Name: "staff_touched"})
-	col.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000})
+	col.Fields.Add(&core.JSONField{Name: "metadata", Hidden: true, MaxSize: 2000000})
+	col.Fields.Add(&core.JSONField{Name: "source_fields"})
 	col.UpdateRule = types.Pointer(`@request.auth.id != ""`)
 	if err := app.Save(col); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)
+	}
+	// A relation to itself, as in 1500000018: PocketBase blanks it on every row that points at a
+	// deleted one.
+	col.Fields.Add(&core.RelationField{Name: "merged_into", CollectionId: col.Id, MaxSelect: 1})
+	if err := app.Save(col); err != nil {
+		t.Fatalf("add merged_into: %v", err)
+	}
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatalf("find users: %v", err)
+	}
+	users.Fields.Add(&core.JSONField{Name: "cached_permissions"})
+	if err := app.Save(users); err != nil {
+		t.Fatalf("add cached_permissions: %v", err)
 	}
 }
 
@@ -72,6 +87,14 @@ func TestStaffSaveEndsASessionMoveSetAside(t *testing.T) {
 			stored:     map[string]any{"merged_from": []string{"abc"}},
 			body:       `{"status":"declined","staff_touched":true}`,
 			wantStatus: "declined", wantReason: ReasonSessionMismatch,
+		},
+		{
+			// Undo writes back what the row was, note included, onto a row the Reject took the note off.
+			name:   "staff undo that",
+			stored: map[string]any{"merged_from": []string{"abc"}},
+			body: `{"status":"declined","disposition_reason":"session_mismatch","staff_touched":false,` +
+				`"metadata":{"merged_from":["abc"],"before_session_move":{"status":"resolved"}}}`,
+			wantStatus: "declined", wantReason: ReasonSessionMismatch, wantNote: true,
 		},
 	} {
 		headers := map[string]string{}
@@ -147,6 +170,9 @@ func signIn(t testing.TB, app core.App, superuser bool) string {
 	account := core.NewRecord(col)
 	account.SetEmail("staff@example.com")
 	account.SetPassword("a-test-password")
+	if !superuser {
+		account.Set("cached_permissions", []string{permBunkingManage})
+	}
 	if err = app.Save(account); err != nil {
 		t.Fatalf("save account: %v", err)
 	}

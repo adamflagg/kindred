@@ -10,6 +10,7 @@ import type {
   ApiAidHouseholdRequest,
 } from '../../../types/api-types'
 import { parseMoneyInput } from '../editor/editor'
+import { isLoadedRequest } from './cardEdits'
 
 export type FieldKind = 'money' | 'count' | 'flag' | 'override'
 
@@ -132,9 +133,9 @@ export interface CaseworkOffers {
   readonly session: boolean
   readonly duplicate: boolean
   readonly headcount: boolean
-  /** Set Cost…: a live request on a season whose rules are approved (the server's own gate). */
+  /** Set Cost…: a live request on a season whose rules are approved, not one loaded from past records (the server's own gates). */
   readonly cost: boolean
-  /** Set Match…: a live request, not one made only for CampMinder's match, and not while the match is locked or ticked Posted (the server refuses both). */
+  /** Set Match…: a live request, not one made only for CampMinder's match, not one loaded from past records, and not while the match is locked or ticked Posted (the server refuses each). */
   readonly match: boolean
 }
 
@@ -165,16 +166,18 @@ export function caseworkOffers(
   // request (CampMinder's or Kindred's) takes no Headcount… or Settle Session… — reopen first. The
   // server allows both; this is product parity, not a refusal.
   const cancelled = row.cancellation !== null
+  const loaded = isLoadedRequest(row)
   return {
     shares: offersShares(row),
     session: !cancelled && row.request_status === 'unmatched_session',
     duplicate: row.request_status === 'duplicate_pending',
     headcount: !closed && !cancelled && row.person_cm_id === 0 && row.program_key === 'family_camp',
-    cost: row.request_status === 'active' && !cancelled && rulesApproved,
+    cost: row.request_status === 'active' && !cancelled && rulesApproved && !loaded,
     match:
       row.request_status === 'active' &&
       !cancelled &&
       rulesApproved &&
+      !loaded &&
       row.match_only !== true &&
       !matchLocked(row),
   }

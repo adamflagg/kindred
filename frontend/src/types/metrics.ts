@@ -33,8 +33,14 @@ export interface SessionBreakdown {
   /** Session type; teen programs (scit/tli) are compared by type in Session Details. */
   session_type?: string | null
   count: number
+  /** The session's Max, its all-gender cabins' added; null when not set. */
   capacity: number | null
+  /** The enrolled campers as a percent of the Max. */
   utilization: number | null
+  /** When only some of the session and its cabins have a Max: the ones with none. */
+  max_missing?: string[] | null
+  /** A teen program has one Max: the others `utilization` counts, or on each other row the row that carries it. */
+  max_with?: string[] | null
 }
 
 export interface YearsAtCampBreakdown {
@@ -135,6 +141,7 @@ export interface RetentionByGrade {
 export interface RetentionBySession {
   session_cm_id: number
   session_name: string
+  session_type: string
   base_count: number
   returned_count: number
   retention_rate: number
@@ -193,6 +200,7 @@ export interface RetentionByFirstSummerYear {
 
 export interface RetentionByPriorSession {
   prior_session: string
+  session_type: string
   /** The session's cm_id (AG folded into its parent), for lineage pairing. */
   session_cm_id?: number | null
   start_date?: string | null
@@ -409,6 +417,8 @@ export interface RetentionRateBarItem {
   baseCount: number
   returnedCount: number
   id?: string | number // Optional identifier for drilldown (e.g., session_cm_id, grade number)
+  /** A session's bar: its session_type, by which the axis shortens its name. */
+  sessionType?: string
   /** Last year's rate for the same row (#3207 PR 11): same point while live, final after. */
   priorRate?: number | null
 }
@@ -416,6 +426,7 @@ export interface RetentionRateBarItem {
 // Drilldown types (chart click-through)
 export interface DrilldownSession {
   session_name: string
+  session_type: string
   session_cm_id: number
   /** This enrollment's Registered day (effective_date), for one row per enrollment. */
   effective_date?: string | null
@@ -496,6 +507,7 @@ export interface DrilldownAttendee {
   enrollment_date?: string
   effective_date?: string
   session_name: string
+  session_type: string
   session_cm_id: number
   status: string
   is_returning: boolean
@@ -518,12 +530,14 @@ export interface DrilldownAttendee {
 export interface WaitlistEnrolledSessionCount {
   session_cm_id: number
   session_name: string
+  session_type: string
   count: number
 }
 
 export interface WaitlistSessionBreakdown {
   session_cm_id: number
   session_name: string
+  session_type: string
   waitlisted: number
   no_enrollment: number
   has_enrollment: number
@@ -579,6 +593,7 @@ export interface RegistrationMonthBreakdown {
 export interface CancellationSessionBreakdown {
   session_cm_id: number
   session_name: string
+  session_type: string
   total_cancelled: number
   was_enrolled: number
   was_waitlisted: number

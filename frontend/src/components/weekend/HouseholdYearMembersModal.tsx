@@ -52,7 +52,7 @@ import { Link } from 'react-router'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { StateLine } from '../../kit/States'
 import { Modal } from '../../kit/Modal'
 import { ModalHead } from '../../kit/PanelHead'
@@ -219,38 +219,25 @@ export function HouseholdYearMembersModal({
       ariaLabelledBy={TITLE_ID}
     >
       <div className="flex flex-col gap-4 p-4">
-        {/* The segmented control the weekend surface already uses — the same
-            grammar as `HouseholdRosterTable`'s need filters, tightened one
-            step for a modal. Buttons and `aria-pressed`, not `role="tablist"`:
-            per `frontend/CLAUDE.md`, accessibility here is deliberately
-            minimal, and `aria-pressed` is what the sibling control states. */}
+        {/* The app's one pick-one strip, not `role="tablist"`: per `frontend/CLAUDE.md`,
+            accessibility here is deliberately minimal. */}
         {showsTabs && (
-          <div data-testid="year-members-weekend-tabs" className={SWITCH_WELL['well-wrap']}>
-            {[null, ...sessions.map((session) => session.session_cm_id ?? 0)].map((cmId) => {
-              const isSelected = activeCmId === cmId
-              const label =
-                cmId === null
-                  ? 'All'
-                  : sessionName(
-                      sessions.find((session) => session.session_cm_id === cmId)?.name ?? '',
-                      'family',
-                      'tiny'
-                    )
-              return (
-                <SwitchButton
-                  key={cmId === null ? 'all' : String(cmId)}
-                  look="well-small"
-                  type="button"
-                  aria-pressed={isSelected}
-                  on={isSelected}
-                  onClick={() => {
-                    setSelectedCmId(cmId)
-                  }}
-                >
-                  {label}
-                </SwitchButton>
-              )
-            })}
+          <div data-testid="year-members-weekend-tabs">
+            <Segmented
+              label="Weekend"
+              wrap
+              value={String(activeCmId ?? 'all')}
+              options={[
+                { value: 'all', label: 'All' },
+                ...sessions.map((session) => ({
+                  value: String(session.session_cm_id ?? 0),
+                  label: sessionName(session.name ?? '', 'family', 'tiny'),
+                })),
+              ]}
+              onChange={(value) => {
+                setSelectedCmId(value === 'all' ? null : Number(value))
+              }}
+            />
           </div>
         )}
 

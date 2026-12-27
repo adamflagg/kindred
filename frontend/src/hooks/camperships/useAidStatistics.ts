@@ -12,6 +12,7 @@ import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
 import { usePermissions } from '../usePermissions'
+import { standInForDate } from './reportStandIn'
 import { useAidAsOf } from './useAidAsOf'
 
 /**
@@ -27,9 +28,11 @@ export function useAidStatistics(choice: StatisticsChoice) {
   const { isLoading: authLoading } = useAuth()
   const { hasPermission } = usePermissions()
   const params = useMemo(() => statisticsQuery(choice, asOf), [choice, asOf])
+  const queryKey = queryKeys.aidReport(year, 'statistics', params)
   return useQuery({
-    queryKey: queryKeys.aidReport(year, 'statistics', params),
+    queryKey,
     queryFn: () => fetchAidStatistics(fetchWithAuth, year, params),
     enabled: year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
+    placeholderData: standInForDate(queryKey),
   })
 }

@@ -119,6 +119,54 @@ class OverrideResponse(BaseModel):
     )
 
 
+class NameMove(BaseModel):
+    """What an undo does to one name."""
+
+    name: str = Field(description="The name families wrote, or the one it was listed under")
+    now: str = Field(description="What it counts as today")
+    after: str | None = Field(
+        description="What it counts as once undone, through another saved choice. Null: what it was before anyone chose"
+    )
+
+
+class UndoChange(BaseModel):
+    """What an undo does in these seasons, once their next sync has run."""
+
+    seasons: list[int] = Field(description="Newest first")
+    moves: list[NameMove] = Field(description="Empty when another saved choice decides")
+
+
+class SavedNameItem(BaseModel):
+    """A choice staff saved about a name, and what undoing it changes."""
+
+    id: str = Field(description="PocketBase record ID")
+    kind: Literal["merge", "mapping", "rename", "approval", "rejection"] = Field(
+        description="merge: one listed name into another; mapping: a name to a listed one; rename: to a new name; "
+        "approval: the name is right; rejection: it is off the page"
+    )
+    name: str = Field(description="The name the choice is about")
+    becomes: str = Field(description="The name it was given. An approval and a rejection keep the name")
+    year: int = Field(description="The season it was saved in; it holds from then on")
+    saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
+    saved_by: str | None = Field(description="Who saved it last. Null when that was before saves were logged")
+    replaced: bool = Field(description="A later choice about the same name counts instead")
+    kept_from: int | None = Field(
+        description="From this season on another saved choice approves or rejects the name too, so the undo changes "
+        "nothing there. Null when none does"
+    )
+    changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
+    unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
+    stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
+    drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this choice made it")
+    drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")
+
+
+class UndoSavedNameRequest(BaseModel):
+    """Request body for undoing a saved choice about a name."""
+
+    becomes: str = Field(description="The name the undone choice gave, as the list showed it", min_length=1)
+
+
 class PlaceCoords(BaseModel):
     """A place staff located by hand: its name and its spot, and nothing about who saved it or why."""
 

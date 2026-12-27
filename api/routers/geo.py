@@ -5,13 +5,14 @@ This router provides endpoints for:
 - Viewing gaps in geographic data (missing coordinates)
 - Searching canonical entries with source metadata
 - Inspecting raw value sources for a canonical name
-- Managing geo overrides (CRUD)
+- Saving choices about names, and spots
+- Listing the choices staff saved about names, and undoing one
 - The hand-saved spots the Geographic map draws
 """
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
@@ -35,9 +36,13 @@ from ..schemas.geo import (
     PlaceCoords,
     RejectRequest,
     RejectResponse,
+    SavedNameItem,
     SourcesResponse,
+    UndoSavedNameRequest,
 )
+from ..services.geo_saved_names import SavedNameChangedError, SavedNameGoneError
 from ..services.geo_service import GeoService
+from ..services.season_facts_repository import Editor
 
 router = APIRouter(prefix="/api/geo", tags=["geo"])
 
@@ -45,6 +50,11 @@ router = APIRouter(prefix="/api/geo", tags=["geo"])
 def _get_service() -> GeoService:
     """Create a GeoService instance with the shared PocketBase client."""
     return GeoService(pb)
+
+
+def _editor(request: Request, user: AuthUser) -> Editor:
+    """Who a choice is logged as."""
+    return Editor(email=user.email, ip=request.client.host if request.client else "")
 
 
 # ============================================================================
@@ -109,7 +119,7 @@ async def search_canonicals(
 # ============================================================================
 
 
-@router.get("/canonicals/{canonical_name}/sources", response_model=SourcesResponse)
+@router.get("/canonicals/{canonical_name:path}/sources", response_model=SourcesResponse)
 async def get_sources(
     canonical_name: str,
     category: GeoCategory = Query(..., description="Category: city, school, or congregation"),
@@ -185,11 +195,12 @@ async def get_place_coords(
 @router.post("/overrides", response_model=OverrideResponse, status_code=201)
 async def create_override(
     data: OverrideCreate,
+    request: Request,
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> OverrideResponse:
-    """Create a new geo override."""
+    """Save a mapping, a new name or a spot. A choice about a name is written to the Audit Log."""
     service = _get_service()
-    return await service.create_override(data)
+    return await service.create_override(data, _editor(request, user))
 
 
 @router.patch("/overrides/{override_id}", response_model=OverrideResponse)
@@ -203,14 +214,35 @@ async def update_override(
     return await service.update_override(override_id, data)
 
 
-@router.delete("/overrides/{override_id}", status_code=204)
-async def delete_override(
+# ============================================================================
+# Saved Names (what staff chose about names, and Undo)
+# ============================================================================
+
+
+@router.get("/saved-names", response_model=list[SavedNameItem])
+async def list_saved_names(
+    category: GeoCategory = Query(..., description="Category: city, school, or congregation"),
+    year: int = Query(..., description="Season viewed; choices saved in earlier seasons still hold", ge=2000, le=2100),
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
+) -> list[SavedNameItem]:
+    """The choices staff saved about names, newest first, each with what undoing it changes."""
+    return await _get_service().list_saved_names(category, year)
+
+
+@router.post("/saved-names/{override_id}/undo", status_code=204)
+async def undo_saved_name(
     override_id: PBRecordId,
+    body: UndoSavedNameRequest,
+    request: Request,
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> Response:
-    """Delete a geo override."""
-    service = _get_service()
-    await service.delete_override(override_id)
+    """Undo one saved choice about a name. Campers' names follow at the next sync. Written to the Audit Log."""
+    try:
+        await _get_service().undo_saved_name(override_id, body.becomes, _editor(request, user))
+    except SavedNameGoneError as exc:
+        raise HTTPException(status_code=404, detail="This was already undone") from exc
+    except SavedNameChangedError as exc:
+        raise HTTPException(status_code=409, detail="This name was changed again since the list loaded") from exc
     return Response(status_code=204)
 
 
@@ -219,37 +251,41 @@ async def delete_override(
 # ============================================================================
 
 
-@router.post("/canonicals/{canonical_name}/merge")
+@router.post("/canonicals/{canonical_name:path}/merge")
 async def merge_canonical(
     canonical_name: str,
     body: MergeRequest,
-    _: None = Depends(require_permission(Permission.METRICS_GEO)),
-    service: GeoService = Depends(_get_service),
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> MergeResponse:
-    """Merge one canonical into another, reassigning all mappings."""
-    count = await service.merge_canonical(canonical_name, body.target, body.category, body.year)
+    """Merge one canonical into another, reassigning all mappings. Written to the Audit Log, as the two below are."""
+    count = await _get_service().merge_canonical(
+        canonical_name, body.target, body.category, body.year, _editor(request, user)
+    )
     return MergeResponse(merged_count=count)
 
 
-@router.post("/canonicals/{canonical_name}/approve")
+@router.post("/canonicals/{canonical_name:path}/approve")
 async def approve_suggested(
     canonical_name: str,
     body: ApproveRequest,
-    _: None = Depends(require_permission(Permission.METRICS_GEO)),
-    service: GeoService = Depends(_get_service),
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> dict[str, str]:
     """Approve a suggested canonical by creating a canonical override."""
-    await service.approve_suggested(canonical_name, body.category, body.year, body.city, body.state, body.country)
+    await _get_service().approve_suggested(
+        canonical_name, body.category, body.year, _editor(request, user), body.city, body.state, body.country
+    )
     return {"status": "approved"}
 
 
-@router.post("/canonicals/{canonical_name}/reject")
+@router.post("/canonicals/{canonical_name:path}/reject")
 async def reject_suggested(
     canonical_name: str,
     body: RejectRequest,
-    _: None = Depends(require_permission(Permission.METRICS_GEO)),
-    service: GeoService = Depends(_get_service),
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> RejectResponse:
     """Reject a suggested canonical by dissolving its cluster."""
-    count = await service.reject_suggested(canonical_name, body.category, body.year)
+    count = await _get_service().reject_suggested(canonical_name, body.category, body.year, _editor(request, user))
     return RejectResponse(dissolved_count=count)

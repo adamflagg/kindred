@@ -185,9 +185,7 @@ def repo() -> Any:
         r for r in history if r.person_id in ids and r.year <= max_year
     ]
     fake.fetch_drilldown_households.return_value = {}
-    fake.fetch_bunk_plans.return_value = []
     fake.fetch_bunk_assignments.return_value = []
-    fake.fetch_capacity_config.return_value = 12
     wire_session_lineages(fake, SESSIONS, LINEAGES)
     return fake
 

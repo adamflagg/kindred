@@ -97,13 +97,12 @@ export const KIT_CARD = HH_CARD
 /** cs-card-title 13.5/700: inside KIT_CARD, which sets 13.5. */
 export const KIT_CARD_TITLE = 'font-bold'
 /**
- * cs-card-title on a real h3/h2: fonts.css and index.css style bare headings OUTSIDE any cascade layer, so they
- * beat Tailwind's layered utilities (Fraunces, 30px). The important modifiers win until the app-wide fix (#2954).
+ * cs-card-title on a real h2, h3 or h4. The bare heading rules sit in the base layer (index.css), so these classes win.
  */
-export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} !font-sans !text-[13.5px] !leading-normal !tracking-[inherit]`
+export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} font-sans text-[13.5px] leading-normal tracking-[inherit]`
 /** Today's hero (design-language section 13 "The hero bar"): a 16/22 bold title and a 24/28 headline figure. */
 export const KIT_HERO_TITLE =
-  '!text-[16px] !leading-[22px] !font-bold !font-sans !tracking-[inherit] text-foreground'
+  'text-[16px] leading-[22px] font-bold font-sans tracking-[inherit] text-foreground'
 export const KIT_HERO_FIG =
   'text-[24px] leading-[28px] font-bold tabular-nums tracking-[-0.01em] text-foreground'
 export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] pt-3.5 pb-3'
@@ -191,8 +190,29 @@ export const KIT_NUM = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 text-right ta
 /** The same box holding a value the page filled in from another box, not one staff typed: forest ink, 600. */
 export const KIT_NUM_FILLED = `${KIT_NUM.replace('text-foreground', 'text-primary')} font-semibold`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
-/** An editor's text or number field (.cf-field): 30px at 13.5px on card white. */
-export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
+/** Typed text keeps its own weight inside a bold label, and a field that can't be typed in dims like a picker does. */
+const FIELD_TYPED = 'font-normal disabled:cursor-not-allowed disabled:opacity-45'
+/**
+ * The app's one field (.cf-field; owner 2026-12-23, #3799): 30px at 13.5px on card white. A site adds placement, and for
+ * figures `text-right tabular-nums`.
+ */
+export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2 ${FIELD_TYPED}`
+/** The field with a KIT_FIELD_GLYPH in front, and room at its end for a clear button or a key cap. */
+export const KIT_FIELD_SEARCH = `${FIELD_FACE} ${CTL_FOCUS} pr-7 pl-[34px] ${FIELD_TYPED}`
+/** The glyph in a KIT_FIELD_SEARCH; the two share a `relative` box. */
+export const KIT_FIELD_GLYPH =
+  'text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2'
+/** The field over several lines: the same face, as tall as its `rows`, and staff can drag it taller. */
+export const KIT_FIELD_AREA = `${FIELD_FACE.replace('h-[30px]', 'min-h-16')} ${CTL_FOCUS} resize-y px-2 py-[5px] leading-normal ${FIELD_TYPED}`
+/** A picker drawn as a field whose picks sit inside it as chips: 30px, and it grows a line at a time. */
+export const KIT_FIELD_FRAME = `${FIELD_FACE.replace('h-[30px]', 'min-h-[30px]')} flex flex-wrap items-center gap-1.5 py-0.5 pr-2 pl-[34px]`
+/** A native select beside a field (`NativeSelect look="field"`), in the field picker's dress until it is a `Picker`. */
+export const KIT_FIELD_SELECT = `${FIELD_FACE} ${CTL_FOCUS} cursor-pointer px-2 font-medium disabled:cursor-not-allowed disabled:opacity-45`
+/** A field staff left empty and tried to save: amber, not an error's red. It reads the field's `aria-invalid`. */
+export const KIT_FIELD_MISSING =
+  'aria-[invalid=true]:border-amber-500 aria-[invalid=true]:dark:border-amber-400'
+/** A field's label: small, dark and bolder, no capitals (owner 2026-12-23, #3799). A label with an icon or badge adds `flex`. */
+export const KIT_FIELD_LABEL = 'text-foreground block text-[12.5px] leading-[18px] font-semibold'
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
 const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
@@ -229,9 +249,8 @@ export const KIT_ROW_ACTION_TAG =
  */
 export const SESSION_CHIP =
   'inline-flex cursor-pointer items-baseline rounded-[6px] px-1 -mx-1 text-left underline decoration-1 underline-offset-[3px] decoration-[color-mix(in_oklab,currentColor_40%,transparent)] hover:decoration-current'
-/** Rule 30: the tint of a chip whose session is where the fix is: forest (a request to check), amber (none), stone (cancelled). */
-export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>> = {
-  ok: 'bg-forest-50 ring-1 ring-inset ring-forest-200 dark:bg-forest-900/30 dark:ring-forest-800',
+/** Rule 30: the tint of a chip whose session is where the fix is: amber (no request), stone (cancelled). */
+export const SESSION_CHIP_FIX: Readonly<Record<'amber' | 'stone', string>> = {
   amber: 'bg-amber-50 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800',
   stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
 }
@@ -262,12 +281,22 @@ export const KIT_FCHIP_WARN =
 // ── The segmented switcher (§18; .cf-seg): every single-choice view filter, counts inside ──
 export const KIT_SEG_WELL =
   'border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** The same well where its choices may not fit on one line: it grows a row instead of overflowing. */
+export const KIT_SEG_WELL_WRAP =
+  'border-border box-border inline-flex min-h-[26px] max-w-full flex-wrap gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** On a phone every button is 44px tall (index.css): the one-line well grows around them, and may wrap. */
+export const KIT_SEG_PHONE = 'max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
+/** A choice that is only an icon and its count: closer sides, so a row of them fits a narrow list. */
+export const KIT_SEG_BUTTON_ICON =
+  'inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */
 export const KIT_SEG_COUNT = 'ml-[3px] tabular-nums opacity-75'
+/** A choice's icon, before its label or its count. */
+export const KIT_SEG_ICON = 'mr-1 h-3.5 w-3.5 flex-none'
 /** A choice's second, amber count (the to-link flag): beside the count, never replacing it. */
 export const KIT_SEG_FLAG =
   'ml-1 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-bold'
@@ -325,7 +354,8 @@ export const KIT_FGRID_TWO =
 /** Payer Shares (#g6-shares): Household · Share · %, each in its own column, so the % is never covered. */
 export const KIT_FGRID_PAYER =
   'grid grid-cols-[max-content_minmax(0,1fr)_max-content_72px_max-content] items-center gap-x-2.5 gap-y-1.5'
-export const KIT_FGRID_LABEL = 'text-muted-foreground text-[12.5px] whitespace-nowrap'
+/** An editor grid's label: the field's label on one line (owner 2026-12-26). */
+export const KIT_FGRID_LABEL = `${KIT_FIELD_LABEL} whitespace-nowrap`
 /**
  * An editor's checkbox and its sentence (rule 14; Add a Request…'s "Record CampMinder's $X as Round 1, posted"): one
  * 30px row at 13.5px, the field height, so it lines up with the fields beside it. The row is the box's label.

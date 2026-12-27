@@ -32,19 +32,19 @@ export function geoSourceTone(source: string): ChipTone {
   switch (source) {
     case 'nces':
     case 'pss':
-      return 'forest-100.forest-700.d-forest-800.forest-300'
+      return 'ok'
     case 'simplemaps':
-      return 'blue-100.blue-700.d-blue-900.blue-300'
+      return 'sky'
     case 'suggested':
-      return 'amber-100.amber-700.d-amber-900.amber-300'
+      return 'amber'
     case 'curated':
-      return 'purple-100.purple-700.d-purple-900.purple-300'
+      return 'purple'
     case 'manual':
-      return 'stone-100.stone-700.d-stone-800.stone-300'
+      return 'stone'
     case 'verified':
-      return 'green-100.green-700.d-green-900.green-300'
+      return 'ok'
     default:
-      return 'gray-100.gray-700.d-gray-800.gray-300'
+      return 'stone'
   }
 }
 

@@ -1465,6 +1465,7 @@ export type DebugPipelineRunsRecord<
 
 export type DebugPipelineSummaryRecord = {
   ai_reasoning_summary?: string
+  answer_changed?: boolean
   bunk_request?: RecordIdString
   created: IsoAutoDateString
   disposition_reason?: string
@@ -2343,6 +2344,7 @@ export type OriginalBunkRequestsFieldOptions =
   (typeof OriginalBunkRequestsFieldOptions)[keyof typeof OriginalBunkRequestsFieldOptions]
 export type OriginalBunkRequestsRecord = {
   content: string
+  content_changed?: boolean
   content_hash?: string
   created: IsoAutoDateString
   field: OriginalBunkRequestsFieldOptions

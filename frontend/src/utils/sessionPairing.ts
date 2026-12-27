@@ -183,6 +183,31 @@ export function sessionsWithNobody(
   }
 }
 
+/**
+ * Whether a prior session left without a match runs this season all the same, at another length than the one picked:
+ * both seasons' rows are cut to that length, so a session whose length changed is left without its match.
+ */
+export function otherLengthTest(
+  currentRows: readonly PairableSession[],
+  { lineages, year, priorYear }: PairingSeasons,
+  run: SessionsRun | undefined
+): (prior: PairableSession) => boolean {
+  if (!run) return () => false
+  const shown = new Set([
+    ...currentRows.map((r) => r.session_cm_id),
+    ...run.current.map((s) => s.cm_id),
+  ])
+  return (prior) => {
+    const ids = sameSessionIn(lineages, priorYear, prior.session_cm_id, year)
+    return ids.length > 0 && !ids.some((id) => shown.has(id))
+  }
+}
+
+/** What Session Details says of a prior session with no match in `year`. */
+export function unmatchedLabel(otherLength: boolean | undefined, year: number): string {
+  return `${otherLength ? 'another length' : 'not offered'} in ${String(year)}`
+}
+
 /** One side of a `ComparisonSummaryTable` row; the table pairs rows by `pairKey`. */
 export interface PairedSummaryItem {
   name: string
@@ -197,13 +222,40 @@ export interface PriorFigure {
   value: number
 }
 
+/** One session of a compared breakdown, with both its sides, for a table that shows more than the one figure. */
+export interface PairedSessionRow<T> {
+  key: string
+  session_name: string
+  /** False for a session this season does not run, or runs outside what the page shows (`otherLength`). */
+  offered: boolean
+  /** Not `offered`, but only because it runs at another length than the one picked. */
+  otherLength?: boolean
+  /** This season's row; undefined when nobody is in the session, or it is not offered. */
+  current: T | undefined
+  /** What it compares with; undefined for a session the other season did not run. */
+  prior: PriorFigure | undefined
+}
+
+/** The rows of a breakdown with nothing to compare. */
+export function uncomparedRows<T extends PairableSession & { session_name: string }>(
+  current: readonly T[]
+): Array<PairedSessionRow<T>> {
+  return current.map((row) => ({
+    key: String(row.session_cm_id),
+    session_name: row.session_name,
+    offered: true,
+    current: row,
+    prior: undefined,
+  }))
+}
+
 /**
  * Items for a `ComparisonSummaryTable` of a by-session breakdown, paired one-to-one by
  * `pairSessionsOneToOne`: render with `matchKey="pairKey"`. A current row and its one prior row
  * share a pairKey; values are never added together. A session both seasons `run` with a row in only
  * one of them is paired at 0 (`sessionsWithNobody`, last in its season); a row nothing paired keeps a
- * key of its own and shows as NEW or GONE. Each side keeps its own order. `priorOf` gives what each of
- * `current`'s rows is paired with.
+ * key of its own and shows as NEW or GONE. Each side keeps its own order. `rows` is the same sessions in the
+ * table's order, for the page's Session Details.
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
   current: readonly T[],
@@ -214,7 +266,7 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
 ): {
   primaryData: PairedSummaryItem[]
   compareData: PairedSummaryItem[]
-  priorOf: Map<T, PriorFigure>
+  rows: Array<PairedSessionRow<T>>
 } {
   type Figure = PairableSession & PriorFigure
   const figure = (row: T): Figure => ({
@@ -241,12 +293,8 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
 
   const { matches } = pairSessionsOneToOne(currentRows, priorRows, seasons)
   const pairOfPrior = new Map<Figure, number>()
-  const priorOf = new Map<T, PriorFigure>()
   matches.forEach((p, i) => {
-    if (!p) return
-    pairOfPrior.set(p, i)
-    const row = current[i]
-    if (row) priorOf.set(row, { session_name: p.session_name, value: p.value })
+    if (p) pairOfPrior.set(p, i)
   })
 
   const primaryData = currentRows.map((c, i) => ({
@@ -262,5 +310,32 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
       pairKey: i === undefined ? `retired-${j}` : `pair-${i}`,
     }
   })
-  return { primaryData, compareData, priorOf }
+
+  const priorFigure = (p: Figure): PriorFigure => ({
+    session_name: p.session_name,
+    value: p.value,
+  })
+  const rows: Array<PairedSessionRow<T>> = currentRows.map((c, i) => {
+    const match = matches[i]
+    return {
+      key: `pair-${i}`,
+      session_name: c.session_name,
+      offered: true,
+      current: current[i],
+      prior: match && priorFigure(match),
+    }
+  })
+  const atOtherLength = otherLengthTest(currentRows, seasons, run)
+  priorRows.forEach((p, j) => {
+    if (pairOfPrior.has(p)) return
+    rows.push({
+      key: `retired-${j}`,
+      session_name: p.session_name,
+      offered: false,
+      ...(atOtherLength(p) && { otherLength: true }),
+      current: undefined,
+      prior: priorFigure(p),
+    })
+  })
+  return { primaryData, compareData, rows }
 }

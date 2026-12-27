@@ -16,7 +16,7 @@ import type { CardNoteSlots } from '../../types/noteSlots'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { FloatingQueueBadge } from '../../kit/FloatingQueueBadge'
 import { UNPLACED_DROPPABLE_ID } from './dragPlacement'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { FamilyCard } from './FamilyCard'
 import { partyIdentityLabel, partySearchText } from './householdIdentity'
 import { partyKey } from './partyKey'
@@ -191,63 +191,43 @@ export function FloatingUnplacedBadge({
       )}
       filterRow={
         <div data-testid="unplaced-filters" className="flex flex-wrap items-center gap-1">
-          {filterGroups.map((spec) => {
-            const Icon = spec.Icon
-            const isActive = group === spec.key
-            const count = counts[spec.key]
-            return (
-              <SwitchButton
-                key={spec.key}
-                look="icon-count"
-                type="button"
-                on={isActive}
-                // Icon + count, no text label (owner pick 2026-08-24), so the
-                // label is the button's only name -- a test handle per
-                // frontend/CLAUDE.md, not an accessibility posture.
-                aria-label={spec.label}
-                aria-pressed={isActive}
-                title={spec.label}
-                // A zero-count chip is DIMMED, never hidden: a chip that
-                // vanished could not tell staff the group is empty, and empty
-                // groups are ordinary (2026's FC3 has no power parties). The
-                // active chip stays live at zero so it can be switched off.
-                disabled={count === 0 && !isActive}
-                onClick={() => {
-                  setGroup((current) => (current === spec.key ? null : spec.key))
-                }}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
-                />
-                {spec.worded === true && <span>{spec.label}</span>}
-                {count}
-              </SwitchButton>
-            )
-          })}
+          {/* A zero count is DIMMED, never hidden: a choice that vanished could not tell staff
+              the group is empty, and empty groups are ordinary (2026's FC3 has no power
+              parties). The picked one stays live at zero so it can be switched off. */}
+          <Segmented<UnplacedFilterKey>
+            label="Group"
+            wrap
+            value={group}
+            options={filterGroups.map((spec) => ({
+              value: spec.key,
+              label: spec.label,
+              title: spec.label,
+              icon: spec.Icon,
+              iconTone: spec.hueClassName,
+              // Icon + count, no text label (owner pick 2026-08-24), but for the worded one.
+              iconOnly: spec.worded !== true,
+              count: counts[spec.key],
+              disabled: counts[spec.key] === 0 && group !== spec.key,
+            }))}
+            onChange={(key) => {
+              setGroup((current) => (current === key ? null : key))
+            }}
+          />
           {isAdultWeekend && (
             // Segmented, worded, right-anchored (owner picks 2026-09-27 from
             // the kindred#2859 mock). Both states stay visible because there
             // are only two -- a flip button would hide the one you are not on.
-            <div className={SWITCH_WELL.mini}>
-              {AGE_ORDERS.map(({ key, label }) => {
-                const isActive = ageOrder === key
-                return (
-                  <SwitchButton
-                    key={key}
-                    look="mini"
-                    type="button"
-                    on={isActive}
-                    aria-pressed={isActive}
-                    title={`${label} first`}
-                    onClick={() => {
-                      setAgeOrder(key)
-                    }}
-                  >
-                    {label}
-                  </SwitchButton>
-                )
-              })}
-            </div>
+            <Segmented
+              label="Age order"
+              className="ml-auto"
+              value={ageOrder}
+              options={AGE_ORDERS.map(({ key, label }) => ({
+                value: key,
+                label,
+                title: `${label} first`,
+              }))}
+              onChange={setAgeOrder}
+            />
           )}
         </div>
       }

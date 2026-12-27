@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide-react'
 
 import { CampMinderIcon } from '../../icons'
 import { costReasonLower } from './costReasons'
-import { formatCampDateTime } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import type { AidView } from '../view/asOf'
 import { Money } from '../../../kit/MoneyText'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -16,13 +16,7 @@ import { ConfirmationState, OriginMark } from '../marks/RequestMarks'
 import { StatusPill } from '../../../kit/Pills'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
-import {
-  addedByWords,
-  askChangedWords,
-  originOf,
-  originTitle,
-  type OriginWords,
-} from '../intake/intakeModel'
+import { addedByWords, originOf, originReason, type OriginWords } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
 import { requestStage } from '../requests/stage'
@@ -34,6 +28,7 @@ import {
   cancellationWords,
   cardCost,
   cardDecided,
+  cardNotes,
   householdChipName,
   requestStatusWords,
   roundLines,
@@ -43,10 +38,11 @@ import {
   type RoundLine,
   householdLabel,
   type HouseholdLabel,
+  isGapped,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { staffNames, whoWords } from './historyWords'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney, toCents } from '../../../kit/money'
 import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
@@ -122,8 +118,10 @@ function MoneyLine({
       )}
       {/* D13: the mock's "Decided $X · Posted $Y". */}
       <span>
-        Decided <Money value={cardDecided(row)} className="font-bold" /> · Posted{' '}
-        <Money value={row.total_posted} className="font-bold" />
+        Decided{' '}
+        <Money exact={isGapped(row.confirmation)} value={cardDecided(row)} className="font-bold" />{' '}
+        · Posted{' '}
+        <Money exact={isGapped(row.confirmation)} value={row.total_posted} className="font-bold" />
       </span>
       {row.confirmation && <ConfirmationState confirmation={row.confirmation} />}
     </div>
@@ -173,10 +171,10 @@ function ShareTable({
                 className={`${SHARE.td} text-right tabular-nums`}
               >{`${String(share.share_pct)}%`}</td>
               <td className={`${SHARE.td} text-right tabular-nums`}>
-                <Money value={share.decided} />
+                <Money exact={isGapped(confirmation)} value={share.decided} />
               </td>
               <td className={`${SHARE.td} text-right tabular-nums`}>
-                <Money value={share.posted} />
+                <Money exact={isGapped(confirmation)} value={share.posted} />
               </td>
               <td className={SHARE.td}>
                 {confirmation ? <ConfirmationState confirmation={confirmation} /> : '—'}
@@ -211,7 +209,7 @@ interface RequestCardProps {
 
 /** "Oct 7": the day a stored time falls on, at camp. */
 function costDay(iso: string): string {
-  return formatCampDateTime(iso).split(' ').slice(0, 2).join(' ')
+  return formatShortDate(campDay(iso))
 }
 
 /**
@@ -244,10 +242,12 @@ export function RequestCard({
   const [costDetail, setCostDetail] = useState(false)
   const override = row.cost_override ?? null
   const names = staffNames(page)
-  // PR 3 (design rule 9): an added or rule-made request carries its origin mark; staff read by name, the day at camp.
+  // PR 3 (design rule 9): an added or match request carries its origin mark and its reason; staff read by name,
+  // the day at camp.
   const addition = request.addition ?? null
   const origin = addition === null ? null : originOf(addition)
   const originWords: OriginWords = { who: (actor) => whoWords(actor, names), day: costDay }
+  const reason = addition === null ? '' : originReason(addition, originWords)
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -272,9 +272,7 @@ export function RequestCard({
             <StatusPill tone="sky">{row.award_type.label}</StatusPill>
           </span>
         )}
-        {addition !== null && origin !== null && (
-          <OriginMark origin={origin} title={originTitle(addition, originWords)} />
-        )}
+        {addition !== null && origin !== null && <OriginMark origin={origin} title={reason} />}
         {applied && (
           <>
             <span className={HH_NOTE}>applied by</span>
@@ -317,6 +315,12 @@ export function RequestCard({
           {addition.retire_reason ?? ''}” · its decisions are kept
         </p>
       )}
+      {addition !== null && addition.live && addition.origin !== 'added' && reason !== '' && (
+        // The same line the request's opened row on Requests says. Not on a removed one: it says what to do next.
+        <p data-testid="origin-reason" className={HH_NOTE}>
+          {reason}
+        </p>
+      )}
       {addition !== null && origin === 'added' && (
         // Set Cost's grammar ("Set by Name, date: “note”"), the name bold; the mark's title says the same.
         <p data-testid="added-by" className={HH_NOTE} title={addedByWords(addition, originWords)}>
@@ -325,12 +329,6 @@ export function RequestCard({
             {addition.added_by ? whoWords(addition.added_by, names) : 'staff'}
           </b>
           {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “{addition.added_reason}”
-        </p>
-      )}
-      {addition?.ask_changed && addition.live !== false && (
-        // OD-19 ruling 3: shown, never applied. Staff decide; Mark Reviewed on Form intake clears its look.
-        <p data-testid="ask-changed" className={HH_AMBER_NOTE}>
-          {askChangedWords(addition.ask_changed)}
         </p>
       )}
       {row.cancellation && (
@@ -355,8 +353,9 @@ export function RequestCard({
       {/* Round 3 (B): the chip line on top; opened, a switcher across its versions, each diffed against the one before. */}
       <ReceiptVersions request={request} view={view} open={details.open} />
       {/* The server's notes (calculator warnings, D81's "not yet marked posted"), as the grid's attention cell words them. */}
-      {/* A set cost resolves an unknown price, so that note goes while one is set; the rest stay. */}
-      {(row.notes ?? [])
+      {/* A set cost resolves an unknown price, so that note goes while one is set; the rest stay. A line about the
+          family's income or expenses its other cards carry too is said once, above them (FamilyNotes). */}
+      {cardNotes(request, page)
         .filter((issue) => !(override && issue.code === 'cost_unknown'))
         .map((issue, index) => (
           <p key={`${issue.code}:${String(index)}`} className={HH_AMBER_NOTE}>
@@ -452,33 +451,40 @@ function AwardTypeLines({
   // extra is a rule of the season and doesn't depend on the share, so it shows whole.
   const shareMissing = row.holds.some((h) => h.code === 'full_cost_share_missing')
   const line = 'flex justify-between gap-6 border-b border-dotted py-0.5'
+  // Drawn as a sum, as the household band is: when its whole dollars don't add up, every line keeps its cents.
+  const read = (value: number) => Math.round(toCents(value) / 100)
+  const addsUp =
+    shareMissing ||
+    cost === null ||
+    round1?.decided == null ||
+    read(cost) - read(type.outside_grants ?? 0) + read(type.extra_in_award ?? 0) ===
+      read(round1.decided)
+  const money = addsUp ? formatMoney : formatExactMoney
   return (
     <div className="space-y-1">
       {cost !== null && (
         <div data-testid="award-type-breakdown" className="max-w-sm text-[13px]">
           <div className={line}>
             <span>{`Cost (${row.session_name})`}</span>
-            <span>{formatMoney(cost)}</span>
+            <span>{money(cost)}</span>
           </div>
           <div className={line}>
             <span>The partner’s share</span>
-            <span>
-              {shareMissing ? 'not on file' : `−${formatMoney(type.outside_grants ?? 0)}`}
-            </span>
+            <span>{shareMissing ? 'not on file' : `−${money(type.outside_grants ?? 0)}`}</span>
           </div>
           <div className={line}>
             <span>{`Extra in the ${type.label} award`}</span>
             <span>
-              {`+${formatMoney(shareMissing ? type.extra_amount : (type.extra_in_award ?? 0))}`}
+              {`+${money(shareMissing ? type.extra_amount : (type.extra_in_award ?? 0))}`}
             </span>
           </div>
           <div className={`${line} font-semibold`}>
             <span>Round 1</span>
-            <span>{round1?.decided == null ? '—' : formatMoney(round1.decided)}</span>
+            <span>{round1?.decided == null ? '—' : money(round1.decided)}</span>
           </div>
           <div className={line}>
             <span>Family pays</span>
-            <span>{type.family_pays == null ? '—' : formatMoney(type.family_pays)}</span>
+            <span>{type.family_pays == null ? '—' : money(type.family_pays)}</span>
           </div>
         </div>
       )}

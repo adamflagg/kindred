@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { FilterChip, Toolbar, ToolbarLabel, ToolbarLead, ToolbarStatus } from './Toolbar'
-import { KIT_FLABEL, KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from './tokens'
+import { KIT_FIELD_LABEL, KIT_FLABEL, KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from './tokens'
 
 describe('Toolbar', () => {
   it('lays lead, left, status and right on one row that never wraps, the right group pushed to the edge', () => {
@@ -155,6 +155,13 @@ describe('ToolbarStatus', () => {
     )
   })
 
+  it('reads whole on two short lines with tone hold, never cut (owner 2026-12-24)', () => {
+    render(<ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>)
+    expect(screen.getByText('Save or cancel the edit first.').className).toBe(
+      'w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400'
+    )
+  })
+
   it('takes a title of its own', () => {
     render(<ToolbarStatus title="The long sentence">Short</ToolbarStatus>)
     expect(screen.getByText('Short')).toHaveAttribute('title', 'The long sentence')
@@ -188,5 +195,31 @@ describe('ToolbarLabel split', () => {
     expect(inner.className).toBe(KIT_FLABEL)
     expect(inner.parentElement?.className).toBe('inline-flex items-center gap-1.5')
     expect(inner.parentElement?.tagName).toBe('SPAN')
+  })
+})
+
+describe('ToolbarLabel field', () => {
+  it('draws the dark, bold field label beside its control, which keeps its own weight', () => {
+    render(
+      <ToolbarLabel text="Status" variant="field">
+        <span>picker</span>
+      </ToolbarLabel>
+    )
+    const inner = screen.getByText('Status')
+    expect(inner.className).toBe(`${KIT_FIELD_LABEL} whitespace-nowrap`)
+    expect(inner.parentElement?.className).toBe('inline-flex items-center gap-1.5')
+    expect(inner.parentElement?.tagName).toBe('SPAN')
+    expect(screen.getByText('picker').closest('.font-semibold')).toBeNull()
+  })
+
+  it('gives way when `cuts`, so a long pick is cut before the row runs over', () => {
+    render(
+      <ToolbarLabel text="Source" variant="field" cuts>
+        <span>picker</span>
+      </ToolbarLabel>
+    )
+    expect(screen.getByText('Source').parentElement?.className).toBe(
+      'inline-flex min-w-0 items-center gap-1.5'
+    )
   })
 })

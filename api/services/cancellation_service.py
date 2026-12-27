@@ -332,6 +332,7 @@ class CancellationService:
                     CancellationSessionBreakdown(
                         session_cm_id=sid,
                         session_name=getattr(session, "name", f"Session {sid}"),
+                        session_type=session.session_type,
                         total_cancelled=counts["total_cancelled"],
                         was_enrolled=counts["was_enrolled"],
                         was_waitlisted=counts["was_waitlisted"],

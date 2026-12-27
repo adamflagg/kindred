@@ -77,7 +77,7 @@ const permRegistrationManage = "registration.manage"
 // writes, so the ones a non-admin holding registration.manage may write:
 // registration dates; participant goals (budget); and grade ranges, caps and the
 // Limited number (session_availability). Matched against the row's `category`
-// column. metadata.business_category only groups rows on the admin Config tab:
+// column. metadata.business_category only groups rows on the Summer › Setup page:
 // goals and grade rows carry none, and any caller can put one in a body.
 var registrationManageCategories = map[string]bool{
 	"registration":         true,
@@ -226,6 +226,8 @@ func RegisterHooks(app core.App) {
 	app.OnRecordUpdateRequest("config").BindFunc(func(e *core.RecordRequestEvent) error {
 		return guardConfigWrite(e, false)
 	})
+	// A session's Max is never below its budget goal (session_max_guard.go)
+	registerSessionMaxGuard(app)
 
 	// Admin "view as" persona: point e.Auth at the persona stand-in (view_as.go).
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {

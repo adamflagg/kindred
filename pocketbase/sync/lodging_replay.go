@@ -88,9 +88,13 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 		return result, err
 	}
 
-	candidates, err := s.sessionWindowsFor(householdCMID, personCMID, year)
+	reach, err := s.reachFor(householdCMID, personCMID, year)
 	if err != nil {
 		return result, fmt.Errorf("loading session windows: %w", err)
+	}
+	if len(reach.Windows) == 0 && reach.SameCabinElsewhere {
+		result.Placed = true // as the sync reads it: the family is in this cabin already
+		return result, nil
 	}
 	lastUpdated, err := s.observationTimestampFor(householdCMID, personCMID, year, raw)
 	if err != nil {
@@ -104,7 +108,8 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 		SourceField:   row.GetString("source_field"),
 		HouseholdCMID: householdCMID,
 		PersonCMID:    personCMID,
-		Candidates:    candidates,
+		Candidates:    reach.Windows,
+		Cards:         reach.Cards,
 		LastUpdated:   lastUpdated,
 		Now:           now,
 		// Read off THIS row rather than through newReplayScope's per-party map,
@@ -270,28 +275,37 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 	}
 
 	// One index for the whole grain, indexed into per party -- the same call and
-	// the same result the sync's grain pass uses. sessionWindowsFor's per-party
-	// filter is the wrong tool at this scale: it prunes in Go AFTER a whole-year
-	// attendee scan, so calling it inside this loop would run one such scan per
-	// household, and a string 300 households wrote is a common shape.
+	// the same result the sync's grain pass uses. reachFor is the wrong tool at
+	// this scale: it runs a whole-year attendee scan, so calling it inside this
+	// loop would run one such scan per household, and a string 300 households
+	// wrote is a common shape.
 	indexes, err := buildSessionIndexes(
 		app, year, sessionTypesForGrain(byHousehold), byHousehold, allParties)
 	if err != nil {
 		return 0, fmt.Errorf("building the session index: %w", err)
 	}
-	sessionIndex := indexes.Attribution
+	typed, err := s.loadTypedCabins(&indexes, year)
+	if err != nil {
+		return 0, fmt.Errorf("reading the household cabins: %w", err)
+	}
 
 	now := time.Now().UTC()
 	placed := 0
 	for _, p := range parties {
 		before := s.issues.Observations()
+		reach := cabinReachOf(&indexes, typed, p.cmID())
+		if len(reach.Windows) == 0 && reach.SameCabinElsewhere {
+			placed++ // as the sync reads it: the family is in this cabin already
+			continue
+		}
 		s.ingestValue(&ingestContext{
 			Year:          year,
 			Raw:           raw,
 			SourceField:   sourceField,
 			HouseholdCMID: p.HouseholdCMID,
 			PersonCMID:    p.PersonCMID,
-			Candidates:    sessionIndex[p.cmID()],
+			Candidates:    reach.Windows,
+			Cards:         reach.Cards,
 			LastUpdated:   p.LastUpdated,
 			Now:           now,
 			// This click is about a STRING, not about any one party, so each
@@ -636,28 +650,34 @@ func (s *LodgingAssignmentsSync) observationTimestampFor(
 	return s.currentValueClock(rows[0], year), nil
 }
 
-// sessionWindowsFor returns the weekend windows this party's value could
-// describe: the same slice the sync's whole-year index would hold for it.
+// reachFor returns the weekends this party's value could describe, and the
+// cards it is placed on there: the same answer the sync's whole-year pass
+// reaches for it.
 //
 // Grain picks the session types, exactly as the two sync passes do -- the
 // household grain reads the family-camp field and looks at family weekends, the
 // person grain reads the reportable field and looks at adult weekends. The two
 // are never both set on one observation, so testing the household id first is
 // the same branch ingestValue's callers already took.
-func (s *LodgingAssignmentsSync) sessionWindowsFor(
-	householdCMID, personCMID, year int,
-) ([]SessionWindow, error) {
+//
+// A household takes the unfiltered index: which card its cabin goes to can
+// depend on another household's (cabinHolder).
+func (s *LodgingAssignmentsSync) reachFor(householdCMID, personCMID, year int) (cabinReach, error) {
 	byHousehold := householdCMID > 0
-	cmID := personCMID
+	cmID, only := personCMID, personCMID
 	if byHousehold {
-		cmID = householdCMID
+		cmID, only = householdCMID, allParties
 	}
 
-	indexes, err := buildSessionIndexes(s.App, year, sessionTypesForGrain(byHousehold), byHousehold, cmID)
+	indexes, err := buildSessionIndexes(s.App, year, sessionTypesForGrain(byHousehold), byHousehold, only)
 	if err != nil {
-		return nil, err
+		return cabinReach{}, err
 	}
-	return indexes.Attribution[cmID], nil
+	typed, err := s.loadTypedCabins(&indexes, year)
+	if err != nil {
+		return cabinReach{}, err
+	}
+	return cabinReachOf(&indexes, typed, cmID), nil
 }
 
 // sessionTypesForGrain names the weekends a grain's cabin value can possibly

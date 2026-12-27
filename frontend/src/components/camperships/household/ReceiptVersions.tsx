@@ -2,10 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Receipt as ReceiptIcon } from 'lucide-react'
 
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
 import type { AidView } from '../view/asOf'
 import { BINDING_TEXT } from '../../../kit/kitStyles'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { ReceiptLabelLine } from '../receipt/ReceiptSentence'
 import {
   bindingPhrase,
@@ -49,7 +50,7 @@ const MARK_CLASS: Readonly<Record<LineMark, string>> = {
 
 /** The value as this version has it, struck and replaced where it moved (the weekend diff grammar). */
 function LineValue({ step, diff }: { step: AidTraceStep; diff: LineDiff }) {
-  const now = stepValue(step)
+  const now = stepValue(step, diff.exact ? formatExactMoney : formatMoney)
   if (diff.mark === 'gone') return <del className={HH_DIFF_DEL}>{diff.was}</del>
   if (diff.mark === 'changed')
     return (
@@ -91,20 +92,12 @@ function Line({
       <span>
         {step.label}
         {diff.mark === 'new' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.green-700.d-nobg.green-300"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="ok" className="ml-1.5">
             new
           </Chip>
         )}
         {diff.mark === 'gone' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.red-600.d-nobg.red-400"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="red" className="ml-1.5">
             gone
           </Chip>
         )}
@@ -233,26 +226,17 @@ function VersionHead({
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
       {versions.length > 1 && (
-        <div className={SWITCH_WELL.raised}>
-          {versions.map((version) => {
-            const on = version === selected
-            return (
-              <SwitchButton
-                key={version.key}
-                look="raised-lead"
-                on={on}
-                type="button"
-                // A test handle (the switcher is queried by which version is picked).
-                aria-pressed={on}
-                onClick={() => pick(version.key)}
-                lead={version.name}
-              >
-                {version.date !== null && <span>{version.date}</span>}
-                {version.total !== null && <span className="tabular-nums">{version.total}</span>}
-              </SwitchButton>
-            )
-          })}
-        </div>
+        <Segmented
+          label="Version"
+          wrap
+          value={selected.key}
+          options={versions.map((version) => ({
+            value: version.key,
+            label: version.name,
+            details: [version.date, version.total].filter((part) => part !== null),
+          }))}
+          onChange={pick}
+        />
       )}
       <span className={`${HH_NOTE} ml-auto text-xs`}>{compare}</span>
     </div>

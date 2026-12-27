@@ -48,6 +48,7 @@ vi.mock('../../contexts/LockGroupContext', () => ({
   useLockGroupContext: () => ({
     groups: groupList,
     selectedGroupId: mockSelectedGroupId,
+    membersByGroup: {},
     addCamperToGroup: vi.fn().mockResolvedValue(true),
   }),
 }))

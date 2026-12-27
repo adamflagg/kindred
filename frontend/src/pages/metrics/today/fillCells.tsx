@@ -18,7 +18,7 @@ const LOOK = TABLE_LOOK.reportMid
 /** The words under or in place of a comparison: the number cell never wraps, these do. */
 export const SPLIT_LINE = `${KIT_SMALL} block font-normal whitespace-normal`
 
-/** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
+/** The kit meter (Meter's track): forest to the fill, amber stripes past 100% of the Max. */
 export function FillBar({
   enrolled,
   of,
@@ -32,13 +32,13 @@ export function FillBar({
   return (
     <FillMeter
       pct={filled}
-      over={filled !== null && basis === 'plan' && filled > 100 ? filled - 100 : 0}
+      over={filled !== null && basis === 'max' && filled > 100 ? filled - 100 : 0}
       testId="fill-meter"
     />
   )
 }
 
-/** Beds or Goal, the meter and the percent; or, across the three, why there is none (with no hover needed). */
+/** Max or Goal, the meter and the percent; or, across the three, why there is none (with no hover needed). */
 export function BasisCells({
   enrolled,
   of,

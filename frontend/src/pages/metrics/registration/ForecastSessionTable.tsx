@@ -15,7 +15,7 @@ import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
-import { ForecastFrame, ForecastSortHead, type ForecastRead } from './forecastParts'
+import { ForecastFrame, ForecastSortHead, NoMax, type ForecastRead } from './forecastParts'
 import {
   cabinLabel,
   outsideChange,
@@ -37,6 +37,7 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
       <tr className={LOOK.headRow}>
         <ForecastSortHead label="Session" field="name" sort={sort} align="left" />
         {head('Goal', 'goal')}
+        {head('Max', 'max')}
         {head('Enrolled', 'enrolled')}
         <th className={LOOK.th}>B / G</th>
         {head('WL', 'waitlisted')}
@@ -157,12 +158,15 @@ export type RowFigures = Pick<
 export function FigureRow({
   row,
   name,
+  max,
   third,
   prior,
   kind,
 }: {
   row: RowFigures
   name: ReactNode
+  /** A session's Max. A program has no such column. */
+  max?: ReactNode
   /** Boys and girls, or infants. */
   third: ReactNode
   /** Its three cells; null when the season has no comparison. */
@@ -179,6 +183,7 @@ export function FigureRow({
     <tr className={muted ? `${look} ${MUTED}` : look}>
       <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>{name}</td>
       <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
+      {max !== undefined && <td className={LOOK.tdNum}>{max}</td>}
       <td className={strong}>{formatCount(row.enrolled)}</td>
       <td className={LOOK.tdNum}>{third}</td>
       <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
@@ -230,6 +235,7 @@ export function SessionRow({
           )}
         </>
       }
+      max={row.max == null ? <NoMax /> : formatCount(row.max)}
       third={<Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />}
       prior={
         read.showPrior && (
@@ -244,9 +250,12 @@ export function SessionRow({
 export function OutsideRow({
   row,
   read,
+  withMax,
 }: {
   row: ForecastOutsideRow
   read: Pick<ForecastRead, 'year'>
+  /** A session's table has a Max column; a program's has none. */
+  withMax: boolean
 }) {
   const figure = (
     value: number | null | undefined,
@@ -262,7 +271,7 @@ export function OutsideRow({
   return (
     <tr className={`${LOOK.row} ${MUTED}`}>
       <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
-      <td colSpan={6} />
+      <td colSpan={withMax ? 7 : 6} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
       <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
@@ -288,7 +297,7 @@ export function ForecastSessionTable({
           <SessionRow
             key={`${session.session_type}-${String(session.session_cm_id)}`}
             row={session}
-            name={sessionName(session.session_name, undefined, 'short')}
+            name={sessionName(session.session_name, session.session_type, 'short')}
             read={read}
           />,
           ...cabins.map((cabin) => (
@@ -302,7 +311,7 @@ export function ForecastSessionTable({
           )),
         ])}
         {section.outside.map((row) => (
-          <OutsideRow key={row.kind} row={row} read={read} />
+          <OutsideRow key={row.kind} row={row} read={read} withMax />
         ))}
       </tbody>
       {section.withTotal && section.total && (

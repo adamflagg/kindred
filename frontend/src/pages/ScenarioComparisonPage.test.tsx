@@ -9,7 +9,6 @@ import {
   getExportButtonLabel,
   getExportButtonTitle,
   excludeStaffAssignments,
-  shouldWarnEnrollmentUnavailable,
   DEFAULT_VIEW_MODE,
   VIEW_MODE_TABS,
   ENROLLED_ATTENDEES_FILTER,
@@ -591,25 +590,6 @@ describe('excludeStaffAssignments (#1791 staff exclusion, prod + draft)', () => 
 
   it('is a no-op for an already staff-free list (e.g. a solver draft)', () => {
     expect(excludeStaffAssignments([liam, olivia, emma], enrolled, true)).toHaveLength(3)
-  })
-})
-
-// ─── #1791 F2: surface a failed enrolled lookup instead of silently ──────────
-// re-including staff. When the enrolled query errors we degrade to unfiltered
-// (never blank the side), but a production comparison must warn that counts may
-// include staff rather than fail silently.
-describe('shouldWarnEnrollmentUnavailable (#1791 F2)', () => {
-  it('warns when the enrolled query errored and a production side is shown', () => {
-    expect(shouldWarnEnrollmentUnavailable(true, 'production', 'scenX')).toBe(true)
-    expect(shouldWarnEnrollmentUnavailable(true, 'scenX', 'production')).toBe(true)
-  })
-
-  it('does not warn on error for a draft-vs-draft comparison', () => {
-    expect(shouldWarnEnrollmentUnavailable(true, 'scenA', 'scenB')).toBe(false)
-  })
-
-  it('does not warn when the enrolled query has no error', () => {
-    expect(shouldWarnEnrollmentUnavailable(false, 'production', 'scenA')).toBe(false)
   })
 })
 

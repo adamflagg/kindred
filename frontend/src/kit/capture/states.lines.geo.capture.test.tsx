@@ -17,12 +17,12 @@ const geo = vi.hoisted((): { gaps: GeoQuery; canon: GeoQuery } => ({
   gaps: { data: undefined, isLoading: false, isError: false },
   canon: { data: undefined, isLoading: false, isError: false },
 }))
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: () => geo.gaps,
   useAllCanonicals: () => geo.canon,
   useGeoOverrides: () => ({ data: [], isLoading: false }),
   useCreateOverride: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteOverride: () => ({ mutate: vi.fn(), isPending: false }),
   useCanonicalSearch: () => ({ data: null, isLoading: false }),
   useCanonicalSources: () => ({ data: null, isLoading: false }),
   useBatchResolveCoords: () => ({ mutateAsync: vi.fn(), isPending: false }),

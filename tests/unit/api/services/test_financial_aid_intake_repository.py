@@ -498,21 +498,18 @@ async def test_an_additions_times_read_as_utc_stamps_whatever_shape_the_sdk_hand
         retired_at=datetime(2026, 10, 17, 2, 5, 0, tzinfo=UTC),
         retired_by="registrar@example.com",
         retire_reason="Not attending after all",
-        reviewed_at="2026-10-18 03:00:00.000Z",
-        reviewed_by="",
     )
     pb = RecordingPb(tables={"aid_request_additions": [stored]})
     (addition,) = await FinancialAidIntakeRepository(pb).fetch_request_additions(2027)
     assert addition.created == "2026-10-16 01:44:02.377Z"
     assert addition.retired_at == "2026-10-17 02:05:00.000Z"
-    assert addition.reviewed_at == "2026-10-18 03:00:00.000Z"
-    blank = SimpleNamespace(**{**vars(stored), "retired_at": "", "reviewed_at": None})
+    blank = SimpleNamespace(**{**vars(stored), "retired_at": None})
     pb.tables["aid_request_additions"] = [blank]
     (addition,) = await FinancialAidIntakeRepository(pb).fetch_request_additions(2027)
-    assert (addition.retired_at, addition.reviewed_at, addition.live) == ("", "", True)
+    assert (addition.retired_at, addition.live) == ("", True)
 
 
-# -- PR 4b: the registration-ask rule's two reads ----------------------------------------------------------------------
+# -- PR 4b: the registration-ask match's two reads ----------------------------------------------------------------------
 
 
 @pytest.mark.asyncio

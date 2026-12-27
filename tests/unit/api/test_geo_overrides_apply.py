@@ -17,8 +17,11 @@ from pocketbase.models.record import Record
 
 from api.schemas.geo import OverrideCreate
 from api.services.geo_service import GeoService
+from api.services.season_facts_repository import Editor
 
 pytestmark = pytest.mark.asyncio
+
+EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")
 
 LISTED = {"riverside elementary": "Riverside Elementary"}
 
@@ -65,7 +68,8 @@ def mapping(original: str, normalized: str, **fields: Any) -> Record:
 
 
 class FakePB:
-    """One mock per collection, so a test can read what was asked of and written to each."""
+    """One mock per collection, so a test can read what was asked of and written to each. A choice about a name goes to
+    PocketBase's own route instead (`saves`)."""
 
     def __init__(self, overrides: list[Record] | None = None, mappings: list[Record] | None = None) -> None:
         self.overrides = MagicMock()
@@ -74,6 +78,19 @@ class FakePB:
         self.overrides.update.side_effect = lambda row_id, body: override(**body, id=row_id)
         self.mappings = MagicMock()
         self.mappings.get_full_list.return_value = mappings or []
+        self.saves = MagicMock(side_effect=self._save)
+
+    @staticmethod
+    def _save(row: dict[str, Any]) -> dict[str, Any]:
+        """What the route answers: the stored row, without the person."""
+        kept = {field: value for field, value in row.items() if field != "by"}
+        return {**vars(override("canonical", "")), **kept}
+
+    def send(self, path: str, request: dict[str, Any]) -> dict[str, Any]:
+        assert (path, request["method"]) == ("/api/custom/geo/save-name", "POST")
+        assert request["headers"] == {"X-Real-IP": EDITOR.ip}
+        answer: dict[str, Any] = self.saves(request["body"])
+        return answer
 
     def collection(self, name: str) -> MagicMock:
         return {"geo_overrides": self.overrides, "normalized_mappings": self.mappings}[name]
@@ -293,7 +310,7 @@ class TestResolvingAName:
             mappings=[mapping("oakwod", "Oakwod Academy", id="m1"), mapping("Oakwod Acad", "Oakwod Academy", id="m2")]
         )
 
-        await service(pb).create_override(resolve(override_type, "Oakwod Academy", "Oakwood Academy"))
+        await service(pb).create_override(resolve(override_type, "Oakwod Academy", "Oakwood Academy"), EDITOR)
 
         query = pb.mappings.get_full_list.call_args.kwargs["query_params"]["filter"]
         assert 'category = "school" && year = 2026' in query
@@ -307,7 +324,7 @@ class TestResolvingAName:
         """ "Fix" on a source variant sends the spelling itself, not the name it is listed under."""
         pb = FakePB(mappings=[mapping("oakwod", "Riverside Elementary")])
 
-        await service(pb).create_override(resolve("alias", "oakwod", "Oakwood Academy"))
+        await service(pb).create_override(resolve("alias", "oakwod", "Oakwood Academy"), EDITOR)
 
         assert 'original_value = "oakwod"' in pb.mappings.get_full_list.call_args.kwargs["query_params"]["filter"]
         assert pb.mappings.update.call_count == 1
@@ -315,7 +332,7 @@ class TestResolvingAName:
     async def test_creating_an_entry_under_its_own_name_moves_nobody(self) -> None:
         pb = FakePB(mappings=[mapping("oakwood", "Oakwood Academy")])
 
-        await service(pb).create_override(resolve("canonical", "Oakwood Academy", "Oakwood Academy"))
+        await service(pb).create_override(resolve("canonical", "Oakwood Academy", "Oakwood Academy"), EDITOR)
 
         pb.mappings.update.assert_not_called()
 
@@ -325,24 +342,45 @@ class TestResolvingAName:
         await service(pb).create_override(
             OverrideCreate(
                 category="school", override_type="canonical", canonical_name="Oakwood Academy", lat=1, lng=2, year=2026
-            )
+            ),
+            EDITOR,
         )
 
         pb.mappings.update.assert_not_called()
 
-    async def test_resolving_a_name_again_changes_the_saved_mapping(self) -> None:
-        """The table allows one alias per name and season, so a second row would be refused."""
-        saved = override("alias", "Riverside Elementary", id="ov7", raw_value="oakwod")
-        pb = FakePB(overrides=[saved])
+    @pytest.mark.parametrize("override_type", ["alias", "canonical"])
+    async def test_pocketbase_saves_it_with_the_person_who_chose_it(self, override_type: str) -> None:
+        """Its route writes the row and the Audit Log line together. Resolving a name again rewrites its row there."""
+        pb = FakePB()
 
-        await service(pb).create_override(resolve("alias", "oakwod", "Oakwood Academy"))
+        saved = await service(pb).create_override(resolve(override_type, "oakwod", "Oakwood Academy"), EDITOR)
 
-        query = pb.overrides.get_full_list.call_args.kwargs["query_params"]["filter"]
-        assert query == 'category = "school" && year = 2026 && override_type = "alias" && raw_value = "oakwod"'
+        (row,), _ = pb.saves.call_args
+        assert row == {
+            "category": "school",
+            "override_type": override_type,
+            "raw_value": "oakwod",
+            "canonical_name": "Oakwood Academy",
+            "city": "",
+            "state": "",
+            "merged_into": "",
+            "notes": "",
+            "year": 2026,
+            "by": "emma.johnson@example.com",
+        }
+        assert (saved.id, saved.canonical_name) == ("ov1", "Oakwood Academy")
         pb.overrides.create.assert_not_called()
-        (row_id, body), _ = pb.overrides.update.call_args
-        assert row_id == "ov7"
-        assert body["canonical_name"] == "Oakwood Academy"
+
+    async def test_a_typed_spot_chooses_no_name_so_it_is_stored_as_before(self) -> None:
+        pb = FakePB()
+        spot = OverrideCreate(
+            category="school", override_type="canonical", canonical_name="Oakwood Academy", lat=1, lng=2, year=2026
+        )
+
+        await service(pb).create_override(spot, EDITOR)
+
+        pb.saves.assert_not_called()
+        assert pb.overrides.create.call_args.args[0]["lat"] == 1
 
 
 class TestASavedDecisionIsNotReportedAsLost:
@@ -358,19 +396,19 @@ class TestASavedDecisionIsNotReportedAsLost:
         geo = service(pb)
 
         if save == "a mapping":
-            await geo.create_override(resolve("alias", "Oakwod Academy", "Riverside Elementary"))
+            await geo.create_override(resolve("alias", "Oakwod Academy", "Riverside Elementary"), EDITOR)
         elif save == "a merge":
-            assert await geo.merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026) == 1
+            assert await geo.merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026, EDITOR) == 1
         else:
-            assert await geo.reject_suggested("Oakwod Academy", "school", 2026) == 1
+            assert await geo.reject_suggested("Oakwod Academy", "school", 2026, EDITOR) == 1
 
-        pb.overrides.create.assert_called_once()
+        pb.saves.assert_called_once()
 
     async def test_a_refused_row_still_fails_the_save_and_moves_nobody(self) -> None:
         pb = FakePB(mappings=[mapping("oakwod", "Oakwod Academy")])
-        pb.overrides.create.side_effect = RuntimeError("refused")
+        pb.saves.side_effect = RuntimeError("refused")
 
         with pytest.raises(RuntimeError):
-            await service(pb).merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026)
+            await service(pb).merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026, EDITOR)
 
         pb.mappings.update.assert_not_called()

@@ -53,16 +53,16 @@ const LOOK = TABLE_LOOK.drillDown
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
   if (a.sessions && a.sessions.length > 0) {
-    return a.sessions.map((s) => sessionName(s.session_name, undefined, 'short')).join(', ')
+    return a.sessions.map((s) => sessionName(s.session_name, s.session_type, 'short')).join(', ')
   }
-  return sessionName(a.session_name, undefined, 'short')
+  return sessionName(a.session_name, a.session_type, 'short')
 }
 
 /** Get enrolled sessions display: comma-joined or "—" if empty. */
 function getEnrolledDisplay(a: DrilldownAttendee): string {
   if (a.enrolled_sessions && a.enrolled_sessions.length > 0) {
     return a.enrolled_sessions
-      .map((s) => sessionName(s.session_name, undefined, 'short'))
+      .map((s) => sessionName(s.session_name, s.session_type, 'short'))
       .join(', ')
   }
   return '—'
@@ -607,7 +607,7 @@ export function DrillDownModal({
           {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
         </Link>
         {attendee.is_returning && (
-          <Chip shape="r-1x0.5-xs" tone="primary_10.primary.nodark" className="ml-1.5">
+          <Chip shape="pill" tone="ok" className="ml-1.5">
             R
           </Chip>
         )}
@@ -657,11 +657,7 @@ export function DrillDownModal({
         <td className={LOOK.td}>
           {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
           {!attendee.is_returning && (
-            <Chip
-              shape="r-1x0.5-xs"
-              tone="amber-100.amber-800.d-amber-900_30.amber-400"
-              className="ml-1.5"
-            >
+            <Chip shape="pill" tone="amber" className="ml-1.5">
               DNR
             </Chip>
           )}

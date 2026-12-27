@@ -247,9 +247,9 @@ function Status({
 }
 
 const BADGE = {
-  now: { words: 'Now', tone: 'forest-600.white.nodark' },
-  open: { words: 'Open', tone: 'forest-100.forest-700.d-forest-900_30.forest-300' },
-  to_link: { words: 'To link', tone: 'amber-100.amber-700.d-amber-900_30.amber-300' },
+  now: { words: 'Now', tone: 'solid' },
+  open: { words: 'Open', tone: 'ok' },
+  to_link: { words: 'To link', tone: 'amber' },
 } as const
 
 /** Shaped as the camper journey's "Now". */
@@ -257,7 +257,7 @@ function Badge({ of }: { readonly of: HistoryItem['badge'] }) {
   if (of === null) return null
   const { words, tone } = BADGE[of]
   return (
-    <Chip shape="r-1.5x0.5-10-b" tone={tone}>
+    <Chip shape="mark" tone={tone}>
       {words}
     </Chip>
   )

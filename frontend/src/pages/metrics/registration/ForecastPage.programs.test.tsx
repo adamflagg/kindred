@@ -357,6 +357,68 @@ describe('the two sections', () => {
     ])
   })
 
+  // #2790: two of a season that would print the same print in full, on the row, in the notes and in the file
+  const THREE = program({
+    ...WOMENS,
+    name: "Women's Weekend (3 nights)",
+    prior_names: ["Women's Weekend (3 nights)"],
+  })
+  const TWO = program({
+    ...WOMENS,
+    name: "Women's Weekend (2 nights)",
+    prior_names: ["Women's Weekend (2 nights)"],
+    session_cm_ids: [3011],
+  })
+
+  it('gives two programs that would read the same their full names', async () => {
+    serve(
+      withWeekend([program({}), THREE, TWO], {
+        not_offered: {
+          prior_year_count: 9,
+          prior_parts: [
+            { name: 'Quiet Weekend ($50 fee)', program_type: 'adult', prior: 4 },
+            { name: 'Quiet Weekend ($90 fee)', program_type: 'adult', prior: 5 },
+          ],
+          two_year_prior_count: 3,
+          two_year_parts: [{ name: 'Quiet Weekend ($50 fee)', program_type: 'adult', prior: 3 }],
+        },
+      })
+    )
+    show()
+    expect(await screen.findByText("Women's Weekend (3 nights)")).toBeInTheDocument()
+    expect(screen.getByText("Women's Weekend (2 nights)")).toBeInTheDocument()
+    expect(screen.getByText('Family Camp 1')).toBeInTheDocument()
+    const said = notes('weekend')
+    expect(said).toContain("Own opening day: Women's Weekend (3 nights) Dec 1, 2026")
+    expect(said).toContain(
+      '2026: Quiet Weekend ($50 fee) (4), Quiet Weekend ($90 fee) (5). 2025: Quiet Weekend (3).'
+    )
+    // The same program under the same short name is no other name for it
+    expect(said).not.toContain('is beside')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Download CSV' }))
+    const file = String(downloads.csv.mock.calls[0]?.[0])
+    expect(file).toContain("Weekend Programs,Women's Weekend (3 nights),")
+    expect(file).toContain("Weekend Programs,Women's Weekend (2 nights),")
+  })
+
+  it('does not say a theme twice beside a full name', async () => {
+    const other = { name: 'Family Camp 1: Autumn Weekend', session_cm_ids: [3009] }
+    serve(withWeekend([program({}), program(other)]))
+    show()
+    expect(cells(await rowOf('Family Camp 1: Autumn Weekend'))[0]).toBe(
+      'Family Camp 1: Autumn Weekend45 children, 55 adults'
+    )
+  })
+
+  it('keeps every row as wide as its headings, so a prior figure sits under its own', async () => {
+    show()
+    const rows = within(await table('Family Camp 1')).getAllByRole('row')
+    const width = (r: HTMLElement) =>
+      [...r.querySelectorAll<HTMLTableCellElement>('th, td')].reduce((n, c) => n + c.colSpan, 0)
+    expect(rows.map(width)).toEqual(rows.map(() => width(rows[0]!)))
+  })
+
   it("adds up last year's programs no row continues, then the total", async () => {
     show()
     expect(cells(await rowOf('Not offered in 2027'))).toEqual([
@@ -379,7 +441,12 @@ describe('the two sections', () => {
     show()
     await screen.findByText('All programs')
     expect(screen.queryByText('Grand Total')).not.toBeInTheDocument()
-    expect(cells(await rowOf('Summer total')).slice(0, 3)).toEqual(['Summer total', '400', '300'])
+    expect(cells(await rowOf('Summer total')).slice(0, 4)).toEqual([
+      'Summer total',
+      '400',
+      'Max not set',
+      '300',
+    ])
     expect(cells(await rowOf('All programs')).slice(0, 7)).toEqual([
       'All programssummer, weekends and Bay Area',
       ...['576', '429', '--', '11', '74.5%', '−147'],
@@ -608,19 +675,19 @@ describe('the file', () => {
     await screen.findByText('All programs')
     const lines = await csv()
     expect(lines[0]).toBe(
-      'Section,Session,Goal,Enrolled,Boys,Girls,Infants,Waitlisted,% Goal,vs Budget,Prior Yr,vs same point,2yr Prior,Budget Rev,Actual Rev,Delta $,Rev %'
+      'Section,Session,Goal,Max,Enrolled,Boys,Girls,Infants,Waitlisted,% Goal,vs Budget,Prior Yr,vs same point,2yr Prior,Budget Rev,Actual Rev,Delta $,Rev %'
     )
     const at = lines.findIndex((l) => l.startsWith(',Summer total,'))
     expect(at).toBeGreaterThan(0)
     expect(lines.slice(at + 1).filter(Boolean)).toEqual([
-      'Weekend Programs,Family Camp 1,90,100,,,4,7,111.1,10,70,30,60,63000,68500,5500,108.7',
-      "Weekend Programs,Women's Weekend,50,20,,,,0,40,-30,32,-12,44,37500,15000,-22500,40",
-      'Weekend Programs,Not offered in 2027,,,,,,,,,26,-26,31,,,,',
-      'Weekend Programs,Total,140,120,,,4,7,111.1,10,128,-8,135,63000,68500,5500,108.7',
-      'Bay Area Programs,B*Mitzvah Y1 East Bay,16,4,3,1,,0,25,-12,9,-5,7,48000,12000,-36000,25',
-      'Bay Area Programs,Hebrew,20,5,2,3,,0,25,-15,8,-3,12,,,,',
-      'Bay Area Programs,Total,36,9,,,,7,111.1,10,17,-8,19,63000,68500,5500,108.7',
-      ',All programs,576,429,,,,11,74.5,-147,425,4,414,63000,68500,5500,108.7',
+      'Weekend Programs,Family Camp 1,90,,100,,,4,7,111.1,10,70,30,60,63000,68500,5500,108.7',
+      "Weekend Programs,Women's Weekend,50,,20,,,,0,40,-30,32,-12,44,37500,15000,-22500,40",
+      'Weekend Programs,Not offered in 2027,,,,,,,,,,26,-26,31,,,,',
+      'Weekend Programs,Total,140,,120,,,4,7,111.1,10,128,-8,135,63000,68500,5500,108.7',
+      'Bay Area Programs,B*Mitzvah Y1 East Bay,16,,4,3,1,,0,25,-12,9,-5,7,48000,12000,-36000,25',
+      'Bay Area Programs,Hebrew,20,,5,2,3,,0,25,-15,8,-3,12,,,,',
+      'Bay Area Programs,Total,36,,9,,,,7,111.1,10,17,-8,19,63000,68500,5500,108.7',
+      ',All programs,576,,429,,,,11,74.5,-147,425,4,414,63000,68500,5500,108.7',
     ])
   })
 

@@ -63,6 +63,47 @@ class TestGeoNormalize:
         )
         assert response.status_code == 422
 
+    @pytest.mark.asyncio
+    async def test_a_group_keeps_the_name_it_is_sent_with(self, client):
+        response = await client.post(
+            "/api/internal/geo-normalize",
+            json={
+                "category": "school",
+                "values": [{"value": "Quillfeather Academy", "state": "CA", "country": "US"}],
+                "names": [{"name": "The Quillfeather Academy School", "kind": "last_season", "country": "US"}],
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["Quillfeather Academy"]["canonical"] == "The Quillfeather Academy School"
+
+
+class TestSchoolLevels:
+    """Tests for POST /api/internal/school-levels."""
+
+    @pytest.mark.asyncio
+    async def test_names_only_the_answers_that_join(self, client):
+        """One school near one town is joined; the same answer from elsewhere is left out of the reply."""
+        response = await client.post(
+            "/api/internal/school-levels",
+            json={
+                "answers": [
+                    {"value": "Rosa Parks", "name": "Rosa Parks", "town": "Sacramento, CA"},
+                    {"value": "Rosa Parks", "name": "Rosa Parks", "town": "Seattle, WA"},
+                    {"value": "Rosa Parks", "name": "Rosa Parks", "town": ""},
+                ]
+            },
+        )
+        assert response.status_code == 200
+        assert response.json() == {
+            "joins": [{"value": "Rosa Parks", "town": "Sacramento, CA", "name": "Rosa Parks Elementary"}]
+        }
+
+    @pytest.mark.asyncio
+    async def test_nothing_to_join(self, client):
+        response = await client.post("/api/internal/school-levels", json={"answers": []})
+        assert response.status_code == 200
+        assert response.json() == {"joins": []}
+
 
 class TestProcessRequests:
     """Tests for POST /api/internal/process-requests."""

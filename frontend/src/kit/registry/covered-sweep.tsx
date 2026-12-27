@@ -2,14 +2,8 @@ import { createElement } from 'react'
 
 import { BUTTON_LOOK, type ButtonLook } from '../buttonLooks'
 import { CsvButton, type CsvLook } from '../CsvButton'
-import {
-  formatCampMoment,
-  formatDateLook,
-  formatDayRange,
-  formatPrintStamp,
-  type DateLook,
-} from '../dateFormats'
-import { formatCampDateTime, formatLongDate, formatShortDate } from '../dates'
+import { formatDateLook, formatDayRange, formatPrintStamp, type DateLook } from '../dateFormats'
+import { formatCampDateTime, formatCampTime, formatLongDate, formatShortDate } from '../dates'
 import { DefRef, type DefRefLook } from '../DefinitionNotes'
 import { KIT_OK_INK } from '../kitStyles'
 import { formatWholeMoney } from '../money'
@@ -171,8 +165,18 @@ const FINAL_BASE: KitEntry[] = [
     status: 'final',
     origin: [],
     nearest: ['date.short-date'],
-    note: 'a stored time on camp time, 24-hour, "Apr 9 16:05"',
+    note: 'a stored time on camp time, "Apr 9, 4:05 PM"',
     specimen: () => <span>{formatCampDateTime('2026-07-04T19:00:00Z')}</span>,
+  },
+  {
+    id: 'date.camp-time',
+    family: 'date',
+    export: 'formatCampTime',
+    status: 'final',
+    origin: [],
+    nearest: ['date.camp-date-time'],
+    note: 'the clock alone of a stored time on camp time, "4:05 PM"',
+    specimen: () => <span>{formatCampTime('2026-07-04T19:00:00Z')}</span>,
   },
 ]
 
@@ -825,7 +829,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'an amber-500 fill at px-3 py-1.5 text-xs',
   },
   forestSaveLg: {
-    origin: [c('admin/ConfigTab.tsx')],
+    origin: [c('admin/SummerSetupPage.tsx')],
     note: "admin's large forest Save at px-6 py-3 with a shadow",
   },
   forestXsIcon: {
@@ -1308,12 +1312,12 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'outline face drawn in admin (User)',
   },
   redTextSm: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'text or link face drawn in admin (ConfigTab)',
+    origin: [c('admin/SummerSetupPage.tsx')],
+    note: 'text or link face drawn in admin (SummerSetupPage)',
   },
   mutedOutlineLg: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'outline face drawn in admin (ConfigTab)',
+    origin: [c('admin/SummerSetupPage.tsx')],
+    note: 'outline face drawn in admin (SummerSetupPage)',
   },
   plainOutlineSmProcessRequestOptions: {
     origin: [c('admin/ProcessRequestOptions.tsx')],
@@ -1801,6 +1805,7 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       // The Check Bunking PDF prints 12-hour times (owner, 2026-12-23).
       c('PdfExport/BunkPlanReport.tsx'),
       c('PdfExport/cabinRosters.ts'),
+      c('admin/lodging/SessionAttributionRow.tsx'),
     ],
     note: 'en-US "Jul 4, 4:05 PM" (formatTimestamp swaps in " at ")',
   },
@@ -1832,13 +1837,9 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
     origin: [AUDIT_SENTENCES],
     note: 'en-US "Sat, Jul 4, 2026"',
   },
-  usClock24: {
+  usClockSeconds: {
     origin: [AUDIT_SENTENCES],
-    note: 'en-US 24-hour clock, 2-digit hour and minute',
-  },
-  usClock24Seconds: {
-    origin: [AUDIT_SENTENCES],
-    note: 'en-US 24-hour clock with seconds',
+    note: 'en-US clock with seconds, "4:05:09 PM"',
   },
   usWeekdayLongMonthDay: {
     origin: [s('hooks/useRegistrationDates.ts')],
@@ -1910,16 +1911,6 @@ const movedDateEntries: KitEntry[] = [
     nearest: ['date.us-weekday-year-month-day'],
     note: 'the printed page\'s stamp, "Thu Oct 15, 2026, 4:12 PM" on camp time (was metrics/printStamp)',
     specimen: () => <span>{formatPrintStamp(SPECIMEN_AT)}</span>,
-  },
-  {
-    id: 'date.camp-moment',
-    family: 'date',
-    export: 'formatCampMoment',
-    status: 'provisional',
-    origin: [c('camperships/season/scenarios/controlsModel.ts')],
-    nearest: [finalId('formatCampDateTime')],
-    note: 'a stored moment on camp time, "Feb 3, 2:10 pm" (was controlsModel formatPileMoment)',
-    specimen: () => <span>{formatCampMoment('2026-07-04T19:00:00Z')}</span>,
   },
 ]
 

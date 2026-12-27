@@ -16,12 +16,13 @@ import { SUMMER_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import {
   buildPreview,
   figureWrites,
+  leftOutPairs,
   matchSessions,
   type ConfigRecordLike,
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, adultRegWeekends, setupName } from './seasonSetupModel'
+import { FEE_FIELDS, adultRegWeekends, setupNames } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -73,15 +74,19 @@ const withGoal = (sessions: readonly SessionData[]) =>
 
 const isBlank = (item: { existingValue: unknown }) => item.existingValue === null
 
-/** How many values each group would write. */
-export function copyCounts(preview: PopulatePreview): Record<CopyGroup, number> {
+/** How many values each group would write, with these groups ticked: a Max is checked against a goal copied too. */
+export function copyCounts(
+  preview: PopulatePreview,
+  ticked: ReadonlySet<CopyGroup>
+): Record<CopyGroup, number> {
+  const leftOut = leftOutPairs(preview, ticked)
   return {
     dates: preview.registrationDates.filter(isBlank).length,
     grades:
       preview.gradeItems.filter(isBlank).length +
       (preview.threshold?.existingValue === null ? 1 : 0),
-    caps: preview.capItems.filter(isBlank).length,
-    goals: preview.budgetItems.filter(isBlank).length,
+    caps: preview.capItems.filter(isBlank).length - leftOut.caps.size,
+    goals: preview.budgetItems.filter(isBlank).length - leftOut.goals.size,
     fees: preview.priceItems.filter((p) => !p.existing).length,
   }
 }
@@ -101,9 +106,11 @@ function previewOf(
   now: SeasonReads,
   lineages: SessionLineageMap
 ): PopulatePreview {
-  // The names the card shows, so a weekend reads the same in both places.
-  const targets = liveOnly(now.sessions).map((s) => ({ ...s, name: setupName(s).name }))
   const priceOf = new Map(now.facts.prices.map((p) => [p.cm_id, p]))
+  const live = liveOnly(now.sessions)
+  // The names the card shows, out of the sessions it lists (`useAdminSessions`), so a weekend reads the same in both.
+  const nameOf = setupNames(live.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
+  const targets = live.map((s) => ({ ...s, name: nameOf(s).name }))
   const takesAFee = (s: SessionData) => {
     const p = priceOf.get(s.cm_id)
     return !p?.not_running && !p?.cancelled && !p?.placeholder
@@ -277,7 +284,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
             description: `Registration date for ${item.key}`,
           })
         )
-      // Grades and a cap share a row, so ticking both makes one write.
+      // Grades and a Max share a row, so ticking both makes one write.
       for (const row of figureWrites(from, groups))
         await write(
           writeRow('session_availability', row.configKey, row.recordId, row.value),
@@ -287,7 +294,9 @@ export function useCopyFromLastYear(year: number, open: boolean) {
         await write(
           writeRow('session_availability', 'limited_threshold', null, from.threshold.newValue)
         )
-      for (const item of groups.has('goals') ? from.budgetItems.filter(isBlank) : [])
+      const { goals: refused } = leftOutPairs(from, groups)
+      const goals = from.budgetItems.filter((i) => isBlank(i) && !refused.has(i))
+      for (const item of groups.has('goals') ? goals : [])
         await write(writeRow('budget', item.newConfigKey, item.existingRecordId, item.writeValue))
     } finally {
       if (written.any) await refreshConfigReads(queryClient, year, groups.has('dates'))

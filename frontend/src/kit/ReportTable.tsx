@@ -106,6 +106,10 @@ export interface ReportTableProps {
   readonly notes?: readonly DefinitionNote[] | undefined
   /** The table's own choice words, after a count link's title ("All award tables · Round 1"; statistics-m1). */
   readonly countWords?: string | undefined
+  /** The rows stand in for a choice still loading: Copy and Download CSV wait for its own (`useReportExport`). */
+  readonly waiting?: boolean | undefined
+  /** The choice was refused: a Copy or Download CSV clicked while it loaded is dropped. */
+  readonly refused?: boolean | undefined
 }
 
 const BODY_KINDS = new Set(['body', 'end'])
@@ -141,8 +145,8 @@ function countTitle(n: number, scope: CountScope): string {
 
 function figureContent(cell: ReportValue, href: string | undefined, scope: CountScope): ReactNode {
   if (cell.kind === 'money') {
-    // whole dollars on screen only: Copy and the CSV read the value itself (statistics-6)
-    return <Money value={cell.value} whole={cell.whole === true} />
+    // Whole dollars, as Copy writes them (`reportText`); the CSV keeps the cents (D74).
+    return <Money value={cell.value} />
   }
   if (href !== undefined && cell.kind === 'count' && cell.value !== null && cell.value > 0) {
     return (
@@ -259,6 +263,8 @@ export function ReportTable({
   bounded = false,
   notes,
   countWords,
+  waiting,
+  refused,
 }: ReportTableProps) {
   const columnKeys = useMemo(() => columns.map((c) => c.key), [columns])
   const noteWords = (n: number) => notes?.find((note) => note.n === n)?.text
@@ -330,6 +336,8 @@ export function ReportTable({
     rows: ordered,
     csvFilename,
     link,
+    waiting,
+    refused,
   })
 
   const header = (column: ReportColumn, index: number, rowSpan?: number) => {

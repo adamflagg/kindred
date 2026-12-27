@@ -6,6 +6,9 @@ CCD Directory CSV (for school status), and the PSS (Private School Survey)
 CSV for private schools.  Filters to California and writes to
 bunking/geo_normalizer/data/schools.json.
 
+The state gives many schools the same name. `coords` and `location` hold the first
+one, which is where the map puts the name; `more_places` holds the others.
+
 Data sources:
 - EDGE Geocode: https://nces.ed.gov/programs/edge/geographic/schoollocations
   Download URL (2024-25): https://nces.ed.gov/ccd/Data/zip/ccd_sch_029_2425_w_1a_073025.zip
@@ -221,43 +224,30 @@ def build_json(
     public_schools: list[dict[str, Any]],
     pss_schools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Build the schools.json structure with lookup + coords + location."""
+    """Build the schools.json structure with lookup + coords + location + more_places."""
     lookup: dict[str, str] = {}
     coords: dict[str, list[float]] = {}
     location: dict[str, dict[str, str]] = {}
+    more_places: dict[str, list[dict[str, Any]]] = {}
 
-    # Process public schools from NCES geocode
-    for school in public_schools:
-        name: str = school["name"]
-        # Keep original NCES casing (usually ALL CAPS) but title-case it
-        canonical = name.title()
-
-        # Deduplicate: keep first occurrence
+    # Public names are usually ALL CAPS in the file; private ones are title-cased already
+    schools = [{**school, "name": school["name"].title()} for school in public_schools]
+    for school in [*schools, *(pss_schools or [])]:
+        canonical: str = school["name"]
         lower = canonical.lower()
-        if lower not in lookup:
-            lookup[lower] = canonical
-            coords[canonical] = [round(school["lat"], 4), round(school["lon"], 4)]
-            if school.get("city") or school.get("state"):
-                location[canonical] = {}
-                if school.get("city"):
-                    location[canonical]["city"] = school["city"]
-                if school.get("state"):
-                    location[canonical]["state"] = school["state"]
-
-    # Process PSS private schools
-    if pss_schools:
-        for school in pss_schools:
-            canonical = school["name"]
-            lower = canonical.lower()
-            if lower not in lookup:
-                lookup[lower] = canonical
-                coords[canonical] = [round(school["lat"], 4), round(school["lon"], 4)]
-                if school.get("city") or school.get("state"):
-                    location[canonical] = {}
-                    if school.get("city"):
-                        location[canonical]["city"] = school["city"]
-                    if school.get("state"):
-                        location[canonical]["state"] = school["state"]
+        at = [round(school["lat"], 4), round(school["lon"], 4)]
+        if lower in lookup:
+            # The first one keeps the name's place on the map
+            canonical = lookup[lower]
+            others = more_places.setdefault(canonical, [])
+            if at not in [coords[canonical], *(other["coords"] for other in others)]:
+                others.append({"city": school["city"], "coords": at})
+            continue
+        lookup[lower] = canonical
+        coords[canonical] = at
+        place = {key: school[key] for key in ("city", "state") if school.get(key)}
+        if place:
+            location[canonical] = place
 
     # Add supplemental private schools
     for name, info in SUPPLEMENTAL_SCHOOLS.items():
@@ -274,6 +264,7 @@ def build_json(
         "lookup": dict(sorted(lookup.items())),
         "coords": dict(sorted(coords.items())),
         "location": dict(sorted(location.items())),
+        "more_places": {name: others for name, others in sorted(more_places.items()) if others},
     }
 
 

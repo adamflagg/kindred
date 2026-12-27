@@ -19,6 +19,12 @@
     "label": "Summer › Compare scenarios",
     "path": "/summer/session/:sessionId/compare"
   },
+  {
+    "key": "summer.setup",
+    "area": "summer",
+    "label": "Summer › Setup",
+    "path": "/summer/setup/*"
+  },
   { "key": "weekend", "area": "weekend", "label": "Weekend", "path": "/weekend/*" },
   {
     "key": "weekend.sessions",
@@ -103,12 +109,6 @@
     "area": "manage",
     "label": "Manage › Session Lineage",
     "path": "/manage/lineage"
-  },
-  {
-    "key": "manage.config",
-    "area": "manage",
-    "label": "Manage › Config",
-    "path": "/manage/config/*"
   },
   { "key": "manage.sync", "area": "manage", "label": "Manage › Sync", "path": "/manage/sync" },
   { "key": "people", "area": "people", "label": "People", "path": "/campers" },

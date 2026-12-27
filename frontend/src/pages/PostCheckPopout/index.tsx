@@ -244,7 +244,8 @@ function PostCheckPopoutContents({
   })
 
   // Pre-check report — shares the same cache key as ValidateBunkingButton and
-  // SolverDebugPage, so if those have run the data is already available.
+  // SolverDebugPage, so when this opens in their tab the data is already
+  // available. In its own window it has its own cache and fetches as it opens.
   const preCheckQuery = useQuery<PreCheckCacheValue>({
     queryKey: queryKeys.preCheck(sessionCmId, year),
     queryFn: () => solverService.preValidateRequests(sessionCmId, year, fetchWithAuth),

@@ -85,7 +85,7 @@ describe('Spinner', () => {
       <RefreshCw className="text-primary h-6 w-6 animate-spin" />,
     ],
     [
-      'ConfigTab',
+      'SummerSetupPage',
       <Spinner icon="refresh" size="4" />,
       <RefreshCw className="h-4 w-4 animate-spin" />,
     ],

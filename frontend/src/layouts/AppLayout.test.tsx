@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { queryKeys } from '../utils/queryKeys'
@@ -52,8 +52,10 @@ vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
   useSyncStatusAPI: (...args: unknown[]) => syncStatusSpy(...args),
 }))
 
+// 0 is the year before the season is known
+let mockYear = 2026
 vi.mock('../hooks/useCurrentYear', () => ({
-  useYear: () => 2026,
+  useYear: () => mockYear,
 }))
 
 vi.mock('../hooks/useTheme', () => ({
@@ -90,7 +92,7 @@ vi.mock('../components/YearSelector', () => ({
 }))
 
 vi.mock('../components/CacheStatus', () => ({
-  default: () => null,
+  default: () => <div data-testid="loading-pill" />,
 }))
 
 vi.mock('../components/BunkRequestsUpload', () => ({
@@ -208,6 +210,45 @@ describe('Program Switcher', () => {
   })
 })
 
+describe('the page body waits for the season', () => {
+  const renderPage = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/weekend/sessions']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/weekend/sessions" element={<p>0 family weekends</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+  beforeEach(() => {
+    mockPerms = { hasPermission: () => false, isAdmin: false }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  afterEach(() => void (mockYear = 2026))
+
+  it('keeps the page out until the season is known, with the header in place', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByText('0 family weekends')).toBeNull()
+    expect(screen.getByTestId('year-selector')).toBeInTheDocument()
+  })
+
+  it('leaves the floating "Loading..." pill out: it would blink with every ask', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByTestId('loading-pill')).toBeNull()
+  })
+
+  it('shows the page once it is known', () => {
+    renderPage()
+    expect(screen.getByTestId('loading-pill')).toBeInTheDocument()
+    expect(screen.getByText('0 family weekends')).toBeInTheDocument()
+  })
+})
+
 describe('Weekend › Setup link (#3511)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -245,6 +286,38 @@ describe('Weekend › Setup link (#3511)', () => {
     fireEvent.click(screen.getByText('Jane Smith'))
     expect(screen.getByRole('link', { name: 'My Account' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
+  })
+})
+
+describe('Summer › Setup link (#3511)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPerms = { hasPermission: () => true, isAdmin: true }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  const setup = () => screen.queryByRole('link', { name: 'Setup' })
+
+  it('sits between Campers and Debug, keeps the season, and is not lit elsewhere', () => {
+    renderAppLayout('/summer/sessions?year=2025')
+    expect(setup()).toHaveAttribute('href', '/summer/setup?year=2025')
+    expect(setup()).not.toHaveClass('active')
+    const names = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(names.slice(names.indexOf('Campers'), names.indexOf('Debug') + 1)).toEqual([
+      'Campers',
+      'Setup',
+      'Debug',
+    ])
+  })
+
+  it('is lit on either Setup tab', () => {
+    renderAppLayout('/summer/setup/requests')
+    expect(setup()).toHaveClass('active')
+  })
+
+  it('is hidden from everyone but administrators, Bunking Staff included', () => {
+    mockPerms = { hasPermission: () => true, isAdmin: false }
+    renderAppLayout('/summer/sessions')
+    expect(setup()).toBeNull()
   })
 })
 
@@ -645,7 +718,7 @@ describe('AppLayout requests upload label', () => {
       renderAppLayout()
       const line = screen.getByText(/^Assignments synced 6h ago$/)
       const hover = line.closest('[title]')?.getAttribute('title') ?? ''
-      expect(hover).toContain('Apr 22 05:00')
+      expect(hover).toContain('Apr 22, 5:00 AM')
       expect(hover).toContain('created 1')
     } finally {
       vi.useRealTimers()
@@ -878,7 +951,7 @@ describe('AppLayout weekend freshness stack', () => {
         .getByText(/Housing synced/)
         .closest('[title]')
         ?.getAttribute('title') ?? ''
-    expect(title).toBe('Last housing sync • Apr 22 05:00')
+    expect(title).toBe('Last housing sync • Apr 22, 5:00 AM')
   })
 
   /**
@@ -1439,7 +1512,7 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
 
 // A CSV is uploaded from this bar on any page, so the bar is what notices when its requests have been read.
 describe('when an uploaded CSV has been read', () => {
-  it('counts the pending requests again, whatever page is open', () => {
+  it("counts the pending requests and reads campers' own answers again, whatever page is open", () => {
     mockPerms = { hasPermission: () => true, isAdmin: false }
     const processing = (status: string) =>
       syncStatusSpy.mockImplementation(() => ({
@@ -1448,6 +1521,11 @@ describe('when an uploaded CSV has been read', () => {
     const client = new QueryClient()
     const count = queryKeys.bunkRequestsCount('1000002', 2026, 'pending', [1000002])
     client.setQueryData(count, 3)
+    const answers = queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)
+    client.setQueryData(answers, [])
+    // An open merged row's sources: reading a CSV can merge another answer into it.
+    const sources = [...queryKeys.expandedSourceLinksPrefix(), 'request-1']
+    client.setQueryData(sources, [])
     const page = () => (
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/summer/sessions']}>
@@ -1462,5 +1540,7 @@ describe('when an uploaded CSV has been read', () => {
     processing('success')
     rerender(page())
     expect(client.getQueryState(count)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(answers)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(sources)?.isInvalidated).toBe(true)
   })
 })

@@ -46,6 +46,22 @@ describe('SweepPanel', () => {
     expect(screen.getByLabelText(/Label \(optional\)/i).tagName).toBe('INPUT')
   })
 
+  // The labels are drawn in the text colour, which is near-white in dark mode, so the
+  // card under them has to turn dark too.
+  it('turns its card dark with the labels on it', () => {
+    render(
+      <SweepPanel
+        sessions={fakeSessions}
+        scenarios={fakeScenarios}
+        onRunSweep={vi.fn()}
+        onCancelSweep={vi.fn()}
+        inFlightSweep={null}
+      />
+    )
+    const label = screen.getByText('Session', { selector: 'label' })
+    expect(label.closest('.bg-white')).toHaveClass('dark:bg-card')
+  })
+
   it('calls onRunSweep with correct payload for production', () => {
     const onRunSweep = vi.fn()
     render(

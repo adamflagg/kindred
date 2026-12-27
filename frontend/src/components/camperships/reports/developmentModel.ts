@@ -471,6 +471,19 @@ export function notPlacedWords(dev: ApiAidDevelopment): string | null {
   return clauses.length === 0 ? null : clauses.join(' ')
 }
 
+/**
+ * Why a total can read a dollar away from its lines (owner 2026-12-24): each figure is the exact one rounded once, as
+ * on every page. Null while no figure in the table has cents, when every sum reads exact.
+ */
+export function roundedWords(rows: readonly ReportRow[]): string | null {
+  const cents = rows.some((row) =>
+    row.cells.some((cell) => cell.kind === 'money' && toCents(cell.value ?? 0) % 100 !== 0)
+  )
+  return cents
+    ? 'Shown in whole dollars, added up with the cents, so a total can look $1 off.'
+    : null
+}
+
 /** Why a line in no group has none (owner ruling 2026-12-08: an unplaced line takes its funder's one group). */
 export type NoGroupReason = 'needs a group' | 'several groups' | 'no group'
 

@@ -192,9 +192,7 @@ export function MakeRulesDraftDialog({
                     key={section.section}
                     label={
                       <span className="flex flex-col items-start gap-1 whitespace-normal">
-                        <span className="text-foreground font-medium">
-                          {SECTION_TITLES[section.section]}
-                        </span>
+                        <span>{SECTION_TITLES[section.section]}</span>
                         <span className={PILL.amber}>becomes Draft</span>
                       </span>
                     }

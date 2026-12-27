@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { aidPicker, chooseAid } from '../../../test/aidPicker'
-import { KIT_FGRID, KIT_FGRID_PAYER, KIT_FGRID_TWO } from '../../../kit/tokens'
+import { KIT_FGRID, KIT_FGRID_LABEL, KIT_FGRID_PAYER, KIT_FGRID_TWO } from '../../../kit/tokens'
 import { gridRow, roundOut, ROW_EMMA } from '../requests/gridFixtures'
 import { CancelForm } from './CancelForm'
 import {
@@ -54,13 +54,13 @@ const done = vi.fn()
 beforeEach(() => done.mockReset())
 
 const grid = () => screen.getByTestId('aid-editor-grid')
-/** The grid's label cells, in order: the muted span before each field. */
+/** The grid's label cells, in order: the field label (dark and bold, owner 2026-12-26) before each field. */
 const labels = () =>
   Array.from(grid().children)
     .filter(
       (cell) =>
         (cell.tagName === 'SPAN' || cell.tagName === 'LABEL') &&
-        cell.className.includes('text-muted-foreground')
+        cell.className.includes(KIT_FGRID_LABEL)
     )
     .map((cell) => cell.textContent)
 const side = () => document.querySelector('[data-editor-side]') as HTMLElement

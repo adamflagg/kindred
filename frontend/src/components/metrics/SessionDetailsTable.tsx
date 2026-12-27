@@ -1,15 +1,18 @@
 import type { ApiOverviewPair } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
-import { sessionName } from '../../utils/sessionName'
+import { namedRow, seasonSessionNames } from '../../utils/sessionName'
+import { unmatchedLabel, type SessionsRun } from '../../utils/sessionPairing'
 import { Chip } from '../../kit/Chip'
 import { FoldedFigure } from './FoldedFigure'
 import {
   buildSessionDetailRows,
   sessionDetailTotals,
   type PickedCampers,
+  type SessionDetailRow,
 } from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
+import { notSet } from '../../utils/sessionMax'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
@@ -45,7 +48,7 @@ const TOTAL_LABEL = 'Total placements'
 /**
  * The Overview's Session Details table. In compare mode a prior-year session with no current
  * match shows as its own row after the current ones, with a muted "not offered in {year}" pill
- * (decision 43 / K8).
+ * (decision 43 / K8), or "another length in {year}" when it runs at another length than the one picked.
  */
 export function SessionDetailsTable({
   current,
@@ -56,7 +59,7 @@ export function SessionDetailsTable({
   lineages,
   picked,
   pairs,
-  fullNames = false,
+  run,
 }: {
   current: readonly SessionBreakdown[]
   prior: readonly SessionBreakdown[] | null | undefined
@@ -69,26 +72,34 @@ export function SessionDetailsTable({
   picked?: PickedCampers | undefined
   /** With no session picked, the sessions a split or a merge links to several of last year's, by Today's rule. */
   pairs?: readonly ApiOverviewPair[] | undefined
-  /** A picked split: its parts' names in full, since the short form of "Session 3 North" and "South" is one name. */
-  fullNames?: boolean
+  /** The sessions each season ran in the page's scope: they tell another length from not offered. */
+  run?: SessionsRun | undefined
 }) {
-  // Two sessions the short form gives one name (the parts of a split) show in full, so each can be told apart
-  const shortNames = current.map((c) => sessionName(c.session_name, undefined, 'chart'))
-  const clashing = new Set(shortNames.filter((n, i) => shortNames.indexOf(n) !== i))
-  const rowName = (name: string) => {
-    const short = sessionName(name, undefined, 'chart')
-    return fullNames || clashing.has(short) ? name : short
-  }
+  // Each season names its own sessions: two that would print the same use the next longer name
+  const [ofNow, ofBefore] = [current, prior ?? []].map((season) => {
+    const names = seasonSessionNames(season.map(namedRow), 'short')
+    return new Map(season.map((s, i) => [s.session_name, names[i]]))
+  })
+  const rowName = (row: SessionDetailRow) =>
+    (row.retired ? ofBefore : ofNow)?.get(row.sessionName) ?? row.sessionName
   const seasons =
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
-  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked, pairs)
+  const naturalRows = buildSessionDetailRows(
+    current,
+    prior,
+    isComparing,
+    seasons,
+    picked,
+    pairs,
+    run
+  )
   const waiting = useWaiting()
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {
       case 'name':
-        return rowName(row.sessionName)
+        return rowName(row)
       case 'enrolled':
         return row.enrolled
       case 'capacity':
@@ -113,18 +124,21 @@ export function SessionDetailsTable({
   ]
   const exportRows = [
     ...rows.map((row) => [
-      rowName(row.sessionName) +
-        (row.retired ? ` (not offered in ${String(currentYear)})` : '') +
-        (row.together ? ` (${row.together})` : ''),
+      rowName(row) +
+        (row.retired ? ` (${unmatchedLabel(row.otherLength, currentYear)})` : '') +
+        (row.together ? ` (${row.together})` : '') +
+        (row.maxWith ? ` (capacity with ${row.maxWith})` : ''),
       row.enrolled,
-      row.capacity,
+      row.noMax ?? row.capacity,
       row.utilization === null ? null : Math.round(row.utilization * 10) / 10,
       ...(comparing ? [row.priorEnrolled, row.delta] : []),
     ]),
     [
-      TOTAL_LABEL + (totalCompared ? ` (${totalCompared})` : ''),
+      TOTAL_LABEL +
+        (totalCompared ? ` (${totalCompared})` : '') +
+        (totals.inMax === null ? '' : ` (capacity: ${formatCount(totals.inMax)} compared)`),
       totals.enrolled,
-      totals.capacity,
+      totals.capacity ?? notSet(),
       totals.utilization === null ? null : Math.round(totals.utilization * 10) / 10,
       ...(comparing ? [totals.priorEnrolled, totals.delta] : []),
     ],
@@ -185,24 +199,26 @@ export function SessionDetailsTable({
             {rows.map((row) => (
               <tr key={row.key} className={LOOK.row}>
                 <td className={LOOK.tdLabel}>
-                  {rowName(row.sessionName)}
+                  {rowName(row)}
                   {row.priorName && (
                     <span className="text-muted-foreground ml-1 text-xs">
                       (was: {row.priorName})
                     </span>
                   )}
                   {row.retired && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="muted.muted-foreground.nodark"
-                      className="ml-1.5"
-                    >
-                      not offered in {currentYear}
+                    <Chip shape="pill" tone="stone" className="ml-1.5">
+                      {unmatchedLabel(row.otherLength, currentYear)}
                     </Chip>
                   )}
                 </td>
                 <td className={LOOK.tdNum}>{formatCount(row.enrolled)}</td>
-                <td className={LOOK.tdNum}>{formatCount(row.capacity)}</td>
+                <td className={LOOK.tdNum}>
+                  {row.noMax ? (
+                    <span className={KIT_SMALL}>{row.noMax}</span>
+                  ) : (
+                    formatCount(row.capacity)
+                  )}
+                </td>
                 <td className={LOOK.tdDelta}>
                   {row.utilization !== null ? (
                     <span className={utilizationClass(row.utilization)}>
@@ -211,6 +227,7 @@ export function SessionDetailsTable({
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
+                  {row.maxWith && <span className={TOGETHER_LINE}>with {row.maxWith}</span>}
                 </td>
                 {comparing && (
                   <>
@@ -236,7 +253,13 @@ export function SessionDetailsTable({
             <tr className={LOOK.totalRow}>
               <td className={LOOK.totalCell}>{TOTAL_LABEL}</td>
               <td className={LOOK.tdNum}>{formatCount(totals.enrolled)}</td>
-              <td className={LOOK.tdNum}>{formatCount(totals.capacity)}</td>
+              <td className={LOOK.tdNum}>
+                {totals.capacity === null ? (
+                  <span className={KIT_SMALL}>{notSet()}</span>
+                ) : (
+                  formatCount(totals.capacity)
+                )}
+              </td>
               <td className={LOOK.tdDelta}>
                 {totals.utilization !== null ? (
                   <span className={utilizationClass(totals.utilization)}>
@@ -244,6 +267,9 @@ export function SessionDetailsTable({
                   </span>
                 ) : (
                   <span className="text-muted-foreground">—</span>
+                )}
+                {totals.inMax !== null && (
+                  <span className={TOGETHER_LINE}>{formatCount(totals.inMax)} compared</span>
                 )}
               </td>
               {comparing && (
