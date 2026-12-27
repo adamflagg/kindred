@@ -89,13 +89,17 @@ function typeDot(requestType: string) {
 }
 
 // What became of a request that isn't approved, and why. A reason left over from
-// before staff decided ("Matched" on a declined row) is not shown.
+// before staff decided ("Matched" on a declined row) is not shown, nor is "Unclear age
+// preference" once they picked older or younger: saving the pick leaves the reason as it was.
 function StatusNote({ request }: { request: BunkRequestsResponse }) {
   if (request.status === 'resolved') return null
+  const directionPicked =
+    request.disposition_reason === 'undirected_preference' && !!request.age_preference_target
   return (
     <span className="text-muted-foreground truncate text-[11px]">
       · {sentenceCase(request.status)}
-      {shouldShowReasonInStatus(request.status, request.disposition_reason) &&
+      {!directionPicked &&
+        shouldShowReasonInStatus(request.status, request.disposition_reason) &&
         ` · ${formatReason(request.disposition_reason)}`}
     </span>
   )

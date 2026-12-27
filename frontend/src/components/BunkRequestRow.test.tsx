@@ -544,6 +544,19 @@ describe('BunkRequestRow — what became of the request', () => {
     expect(container).toHaveTextContent('· Pending · Unclear age preference')
   })
 
+  it('drops "Unclear age preference" once staff have picked older or younger', () => {
+    // Picking a direction saves only the direction: the row stays pending with its old reason.
+    const { container } = render(
+      <BunkRequestRow
+        request={agePreference({
+          status: 'pending',
+          disposition_reason: 'undirected_preference',
+        })}
+      />
+    )
+    expect(container).toHaveTextContent(/^Prefers bunking with older campers· Pending$/)
+  })
+
   it.each(['bunk_with', 'not_bunk_with'] as const)(
     'gives a %s row its status before the reason too',
     (request_type) => {
