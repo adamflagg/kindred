@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 
 import SolverDebugPage from './index'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
+import { aidOptions } from '../../../test/aidPicker'
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useYear: () => 2026,
@@ -246,7 +247,7 @@ describe('SolverDebugPage', () => {
     expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(/sweep failed/i)
   })
 
-  it('offers no retired session in its session pickers (OD-08)', () => {
+  it('offers no retired session in its session pickers (OD-08)', async () => {
     mockSessions = [
       {
         id: 's1',
@@ -266,7 +267,7 @@ describe('SolverDebugPage', () => {
       },
     ]
     render(<SolverDebugPage />, { wrapper })
-    const optionNames = screen.getAllByRole('option').map((o) => o.textContent)
+    const optionNames = await aidOptions('Filter by session')
     expect(optionNames.some((o) => o.includes('Session 1'))).toBe(true)
     expect(optionNames.some((o) => o.includes('Session 2'))).toBe(false)
   })

@@ -5,6 +5,7 @@
  * Uses fallback pattern: shows debug results if available, otherwise production.
  */
 
+import { KIT_CARD_HEADING } from '../../kit/tokens'
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import toast from '../../kit/toast'
@@ -270,7 +271,7 @@ export function ParseAnalysisTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Filters */}
       <ParseAnalysisFilters
         sessions={dropdownSessions}
@@ -288,12 +289,12 @@ export function ParseAnalysisTab() {
       />
 
       {/* Two-panel layout: Camper list (left) + Detail (right) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left panel: Camper list (4 cols) */}
         <div className="lg:col-span-4">
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <div>
-              <h3 className="font-display text-foreground text-xl font-bold">Campers</h3>
+          <div className="mb-2 flex h-[26px] items-center">
+            <div className="flex items-center gap-2">
+              <h3 className={KIT_CARD_HEADING}>Campers</h3>
               {groupedData && groupedData.items.length > 0 && (
                 <Chip shape="pill" tone="stone">
                   {groupedData.items.length} total

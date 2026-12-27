@@ -139,7 +139,7 @@ export function ToolbarLabel({
   readonly plain?: boolean
   /**
    * `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies).
-   * `field`: the same, with the dark field label (Pipeline Debug's filters; owner 2026-12-26).
+   * `field`: the same, with the dark field label (the debug pages' filters; owner 2026-12-26).
    */
   readonly variant?: 'kit' | 'split' | 'field'
   /** `field` only: around a `fill` Picker with long choices, which is cut once the row has no room left, never before. */

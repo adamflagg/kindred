@@ -15,7 +15,7 @@ import { SolverFiltersBar } from '../../pages/summer/SolverDebugPage/SolverFilte
 import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solverColumns'
 import { SweepPanel } from '../../pages/summer/SolverDebugPage/SweepPanel'
 import { aidPicker } from '../../test/aidPicker'
-import { around, capture, must } from './pickerHelpers'
+import { around, capture } from './pickerHelpers'
 
 vi.mock('../../hooks/useSearchPersons', () => ({
   useSearchPersons: () => ({ data: undefined, isLoading: false }),
@@ -43,8 +43,6 @@ afterEach(() => {
   if (originalTz === undefined) delete process.env['TZ']
   else process.env['TZ'] = originalTz
 })
-
-const q = (sel: string) => document.querySelector(sel)
 
 describe('plan 05 capture: debug selects', () => {
   it('captures solver-filters-bar', async () => {
@@ -80,13 +78,7 @@ describe('plan 05 capture: debug selects', () => {
         inFlightSweep={null}
       />
     )
-    await capture(
-      'sweep-panel-selects',
-      around(
-        screen.getByLabelText<HTMLSelectElement>(/^Session$/i),
-        screen.getByLabelText<HTMLSelectElement>(/^Source$/i)
-      )
-    )
+    await capture('sweep-panel-selects', around(aidPicker('Session'), aidPicker('Source')))
   })
 
   it('captures parse-analysis-filters', async () => {
@@ -132,19 +124,13 @@ describe('plan 05 capture: debug selects', () => {
     await userEvent.click(screen.getByText(/browse/i))
     await capture(
       'new-trace-browse-filters',
-      around(
-        must(q('select[aria-label="Source field filter"]'), 'field filter'),
-        must(q('select[aria-label="Processed status filter"]'), 'processed filter')
-      )
+      around(aidPicker('Source field filter'), aidPicker('Processed status filter'))
     )
   })
 
   it('captures new-trace-run-options', async () => {
     renderTrace()
-    await capture(
-      'new-trace-run-options',
-      around(must(q('#session-select'), '#session-select'), must(q('#stop-after-phase'), 'stop'))
-    )
+    await capture('new-trace-run-options', around(aidPicker('Session'), aidPicker('Stop after')))
   })
 
   it('captures pipeline-batch-filters', async () => {

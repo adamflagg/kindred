@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CELL_BG,
+  GROUP_ROW,
   HH_TABLE,
   HH_TH,
   HH_TH_NUM,
@@ -18,12 +20,12 @@ import { TD_LABEL, TH_LABEL } from './reportStyles'
 import { KIT_BODY } from './tokens'
 import { TABLE_LOOK } from './tableLooks'
 
-const GRID_LOOKS = ['requestGrid', 'pipelineGrid', 'permissionsGrid']
+const GRID_LOOKS = ['requestGrid', 'permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 38 looks', () => {
-    expect(looks).toHaveLength(38)
+  it('has the 34 looks', () => {
+    expect(looks).toHaveLength(34)
   })
 
   it('every table look has table, th and td; every grid look has head and row', () => {
@@ -204,16 +206,12 @@ const PINNED: Array<[string, string, string, string]> = [
     'text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase',
     'px-4 py-3',
   ],
-  ['solverRuns', 'w-full text-sm', 'px-3 py-2.5 text-left font-medium', 'px-3 py-2'],
-  ['solverPinned', 'w-full text-sm', 'px-5 py-2 text-left font-medium', 'px-5 py-2 text-gray-700'],
   [
     'diagnostics',
     'w-full border-collapse text-xs',
     'border-b border-stone-300 px-2 py-1 text-left font-semibold',
     'px-2 py-1',
   ],
-  ['trace', 'w-full text-sm', 'px-3 py-2', 'px-3 py-1.5'],
-  ['disposition', 'w-full text-sm', 'pr-3 pb-2', 'py-2 pr-3'],
   [
     'roster',
     'w-full min-w-3xl text-left',
@@ -306,21 +304,22 @@ describe('TABLE_LOOK pins each look', () => {
     expect(look['td']).toBe(td)
   })
 
-  it('pins the solverRuns footer bar (SolverRunsTable legend + Load more)', () => {
-    expect(TABLE_LOOK.solverRuns.footer).toBe(
-      'flex items-center justify-between border-t border-gray-200 bg-gray-50 px-5 py-3 text-xs text-gray-500'
-    )
+  it('the debug pages share one grid, built from the kit cells, with no raw palette colour', () => {
+    const { grid } = TABLE_LOOK
+    expect(grid.frame).toBe(TABLE_CARD)
+    expect(grid.th).toBe(TH)
+    expect(grid.thNum).toBe(TH.replace('text-left', 'text-right'))
+    expect(grid.td).toBe(`${TD} ${CELL_BG} whitespace-nowrap`)
+    expect(grid.tdNum).toBe(`${grid.td} text-right`)
+    expect(grid.groupCell).toBe(GROUP_ROW)
+    expect(Object.values(grid).join(' ')).not.toMatch(/\b(gray|bark|parchment|stone|white)\b/)
   })
 
-  it('pins the three grids', () => {
+  it('pins the two div grids', () => {
     expect(TABLE_LOOK.requestGrid.head).toBe(
       'bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b'
     )
     expect(TABLE_LOOK.requestGrid.row).toBe('border-b transition-colors')
-    expect(TABLE_LOOK.pipelineGrid.head).toBe(
-      'bg-bark-50 dark:bg-bark-800/50 border-bark-200 dark:border-bark-700 sticky top-0 z-10 grid border-b'
-    )
-    expect(TABLE_LOOK.pipelineGrid.row).toContain('focus-visible:ring-forest-500')
     expect(TABLE_LOOK.permissionsGrid.head).toBe(
       'text-muted-foreground border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase'
     )
