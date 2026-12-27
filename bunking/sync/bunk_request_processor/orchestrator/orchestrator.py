@@ -2301,8 +2301,8 @@ class RequestOrchestrator:
     def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
         """Hold back each answer whose AI call failed (rejected, or still failing after the retries).
 
-        The model never read those answers, so marking them processed would lose them. A parse that
-        failed because the model answered with nothing usable has no error_type and is processed.
+        The model never read those answers, so marking them processed would lose them. An answer the
+        model read and found no request in is a good parse, so it is processed like any other.
         """
         api_errors = [r for r in ai_parse_results if not r.is_valid and r.metadata.get("error_type")]
         self._stats["phase1_api_errors"] = len(api_errors)

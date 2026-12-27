@@ -29,12 +29,11 @@ This field may contain ANY request type:
 2. "not_bunk_with" - Staff recommends separation
    Keywords: "not with", "separate from", "avoid", "neg request", "don't bunk with"
 
-3. "age_preference" - Age/grade recommendations
-   Leave target_name null.
-   Set age_direction to "older" or "younger" for a clear direction.
-   Leave age_direction null when the preference is undirected.
+3. "age_preference" - Staff recommend older or younger cabinmates
    Keywords: "bunk older", "same age/younger", "would do better with younger kids"
+   See AGE PREFERENCE RULES: the camper's own age or grade is NOT a request.
 
+{age_preference_rules}
 === NARRATIVE EXTRACTION RULES ===
 
 1. Extract EXPLICIT requests only - don't infer from behavioral observations
@@ -102,9 +101,9 @@ Example 8 - Unit placement (not bunk request):
 Input: "Same unit as twin Lily Thompson if possible"
 Output: 0 requests (unit placement, not cabin assignment - note in parse_notes if helpful)
 
-Example 9 - Undirected age preference:
-Input: "Age-wise, no strong direction — just somewhere age-appropriate"
-Output: 1 age_preference request with age_direction=null — undirected; staff will review.
+Example 9 - Own age or grade (not a request):
+Input: "Mom asked for girls her own grade"
+Output: 0 requests
 
 === TEMPORAL CONFLICTS (CRITICAL!) ===
 
@@ -134,7 +133,7 @@ DO NOT extract:
 For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
-- age_direction: age_preference requests only — "older", "younger", or null (undirected).
+- age_direction: age_preference requests only — "older" or "younger" (see AGE PREFERENCE RULES).
 - keywords_found: Priority words like "must", "recommend", "counselors noted"
 
 {output_field_rules}
