@@ -301,7 +301,7 @@ export default function SessionView() {
             validation?.campers_without_family_request?.filter((c) => !skipped.has(c.person_cm)),
             campers
           ),
-          // #1638 Stream C — resolve parent-NBW yields to names for the rose advisory.
+          // #1638 Stream C — resolve parent-NBW yields to names for its notice.
           parent_separation_yields: resolveYields(
             result.stats?.request_validation?.parent_nbw_yielded,
             camperNameById
