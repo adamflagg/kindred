@@ -810,7 +810,11 @@ describe('AssignFamilyModal — the Jotform picker', () => {
       expect(screen.getByTestId('write-in-region')).toHaveTextContent(
         '“Quiana Voss” is already written in here. The form will be linked to them'
       )
-      await user.click(screen.getByRole('button', { name: 'Link to Quiana Voss' }))
+      const link = screen.getByRole('button', { name: 'Link to Quiana Voss' })
+      // A long name is cut inside the button: the kit's button never wraps, and would run off the dialog.
+      expect(link).toHaveClass('max-w-full')
+      expect(within(link).getByText('Link to Quiana Voss')).toHaveClass('truncate')
+      await user.click(link)
       expect(onWriteIn).toHaveBeenCalledWith({
         occupantName: 'Quiana Voss',
         note: 'arrives Saturday',

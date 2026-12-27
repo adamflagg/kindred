@@ -125,7 +125,7 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
-/** KIT_LINK_SM in red, for the one that takes something away (Weekend status: Cancel, beside a green Reinstate). */
+/** KIT_LINK_SM in red: Weekend status's Cancel, beside a green Reinstate, and a role's Delete. */
 export const KIT_LINK_SM_DANGER =
   'text-red-700 dark:text-red-300 font-medium hover:underline text-xs'
 /** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
@@ -239,8 +239,6 @@ const BTN_WHITE =
 export const KIT_BTN = `${BTN_SHAPE} bg-forest-700 border-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 dark:hover:bg-forest-600 dark:hover:border-forest-600`
 /** The secondary action (Close, Back, Clear). */
 export const KIT_BTN2 = `${BTN_SHAPE} ${BTN_WHITE} text-foreground`
-/** The same in grey: nothing to do behind it, but staff may still open it (Push write-ins at 0). */
-export const KIT_BTN2_QUIET = `${BTN_SHAPE} ${BTN_WHITE} text-muted-foreground`
 /** The primary action that deletes, clears or turns down (Clear Assignments, Decline). */
 export const KIT_BTN_DANGER = `${BTN_SHAPE} border-red-700 bg-red-700 text-white dark:text-white hover:border-red-800 hover:bg-red-800 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-700 dark:hover:bg-red-700`
 /** The same as a second button, for a page where it isn't the main thing to do (Sign Out, Reset to Defaults). */
@@ -265,7 +263,7 @@ export const KIT_BTN_ICON =
  * than its neighbours; this one is the cell's own 20px line, so the row stays the grid's 30px.
  */
 export const KIT_ROW_BTN =
-  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
+  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
 /**
  * B4 (design-language rule 29; owner 2026-12-08): a row's MAIN action, the fix itself, as the forest row button. The
  * same 20px box as `KIT_ROW_BTN`, filled, so the one thing to do on the row is the first thing seen.

@@ -117,10 +117,12 @@ export function NewWriteInLine({
       />
       <button
         type="submit"
-        className={KIT_BTN2}
+        className={`${KIT_BTN2} max-w-full`}
         disabled={busy || room === undefined || occupantName === ''}
       >
-        {existing === undefined ? 'Create and link' : `Link to ${existing.occupant_name}`}
+        <span className="truncate">
+          {existing === undefined ? 'Create and link' : `Link to ${existing.occupant_name}`}
+        </span>
       </button>
       <button type="button" className={KIT_LINK_SM} disabled={busy} onClick={onCancel}>
         Cancel

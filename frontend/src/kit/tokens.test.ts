@@ -291,7 +291,7 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
   /** One set of buttons, taller in a dialog (owner 2026-12-23, #3803). */
   describe('§4: the one button set', () => {
     const token = (name: string) => classes((cs as unknown as Record<string, string>)[name] ?? '')
-    const SET = ['KIT_BTN', 'KIT_BTN2', 'KIT_BTN2_QUIET', 'KIT_BTN_DANGER', 'KIT_BTN_DANGER2']
+    const SET = ['KIT_BTN', 'KIT_BTN2', 'KIT_BTN_DANGER', 'KIT_BTN_DANGER2']
 
     it.each(SET)('%s is 26px on a page and 32px in a dialog', (name) => {
       expect(token(name)).toEqual(
@@ -354,6 +354,10 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
 
     it.each(['KIT_ROW_BTN', 'KIT_ROW_BTN_MAIN'])('%s is 20px with a 12px icon', (name) => {
       expect(token(name)).toEqual(expect.arrayContaining(['h-5', 'gap-1', '[&_svg]:size-3']))
+    })
+
+    it('a disabled row button keeps its face when pointed at', () => {
+      expect(token('KIT_ROW_BTN')).toContain('disabled:hover:bg-card')
     })
 
     it('a quiet link is grey ink at the sizes of the green one', () => {

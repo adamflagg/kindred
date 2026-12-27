@@ -1184,9 +1184,11 @@ export function AssignFamilyModal({
                   type="button"
                   onClick={writeIn}
                   disabled={isSaving || alreadyHere}
-                  className={KIT_BTN}
+                  className={`${KIT_BTN} max-w-full`}
                 >
-                  {heldOccupant !== undefined && !alreadyHere ? `Link to ${trimmed}` : 'Write in'}
+                  <span className="truncate">
+                    {heldOccupant !== undefined && !alreadyHere ? `Link to ${trimmed}` : 'Write in'}
+                  </span>
                 </button>
               </div>
             </div>

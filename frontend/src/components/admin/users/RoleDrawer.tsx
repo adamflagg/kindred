@@ -1,4 +1,4 @@
-import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { StateLine } from '../../../kit/States'
@@ -486,7 +486,7 @@ function DrawerBody({
           ) : (
             <button
               type="button"
-              className={`${KIT_QUIET_LINK_SM} inline-flex items-center gap-1 self-start`}
+              className={`${KIT_LINK_SM_DANGER} inline-flex items-center gap-1 self-start`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />
