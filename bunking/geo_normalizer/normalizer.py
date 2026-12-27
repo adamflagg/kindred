@@ -479,6 +479,12 @@ _ANSWER_PARTS = re.compile(r"[,;/&+()\[\]\n]|\.\s|\.$|\s-+|-+\s|--+|\s(?:and|but
 _TOWN_SHORT_FORMS = {"San Francisco": "sf", "Los Angeles": "la", "Redwood City": "rwc", "Walnut Creek": "wc"}
 
 
+def _load_congregation_places() -> tuple[dict[str, list[float]], dict[str, dict[str, str]]]:
+    """Where each listed congregation is: its [lat, lng], and its city and state."""
+    data = json.loads(files("bunking.geo_normalizer.data").joinpath("congregations.json").read_text())
+    return data["coords"], data["location"]
+
+
 def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bool]]:
     """Every name on the congregation list, split into words once.
 
@@ -488,8 +494,7 @@ def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bo
     global _CONGREGATION_ENTRIES
     if _CONGREGATION_ENTRIES is None:
         lookup, _ = _load_congregation_lookup()
-        data_file = files("bunking.geo_normalizer.data").joinpath("congregations.json")
-        location: dict[str, dict[str, str]] = json.loads(data_file.read_text()).get("location", {})
+        _, location = _load_congregation_places()
         entries = []
         for name, canonical in lookup.items():
             city = location.get(canonical, {}).get("city", "")
@@ -501,8 +506,17 @@ def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bo
     return _CONGREGATION_ENTRIES
 
 
-def _match_congregation(answer: str) -> str | None:
-    """The listed congregation that the whole answer names, or None.
+class _Named(NamedTuple):
+    """A listed congregation that the whole answer names."""
+
+    says_town: bool  # the answer has its town as well
+    score: float  # how close the spelling is
+    parts: frozenset[int]  # the parts of the answer that are its name
+    spread: bool  # its name runs over several of them
+
+
+def congregations_named(answer: str, *, town_known: bool = False) -> dict[str, _Named]:
+    """The listed congregations that the whole answer names, by canonical name.
 
     Every part of the answer has to be the name (spelling aside), the
     congregation's own town, its kind, or common words such as "member". An
@@ -510,6 +524,9 @@ def _match_congregation(answer: str) -> str | None:
     it guesses: it may list several synagogues or tell a story. "Beth El in San
     Diego" is therefore not Berkeley's Beth El, and "Temple Sinai and Kehilla"
     is neither.
+
+    With town_known, a listed name with a town in it is named without the town
+    too: "Temple Isaiah" names Lafayette's and Los Angeles's.
     """
     parts = [congregation_words(part) for part in _ANSWER_PARTS.split(answer)]
     # "(not a member)" is about being a member; "Not Temple Sinai" is about the synagogue.
@@ -523,7 +540,7 @@ def _match_congregation(answer: str) -> str | None:
         own_words = [[word for word in part if not _is_any_word(word, town)] for part in parts]
         names_town = own_words != parts
         # "Temple Emanu-El San Jose" is not named by an answer that leaves San Jose out.
-        if needs_town and not names_town:
+        if needs_town and not names_town and not town_known:
             continue
         own_words = [[] if CONGREGATION_KINDS.issuperset(words) else words for words in own_words]
         to_match[canonical] = {i for i, words in enumerate(own_words) if words}
@@ -537,12 +554,21 @@ def _match_congregation(answer: str) -> str | None:
             matched.setdefault(canonical, set()).update(same)
             rank = (names_town, fuzz.token_sort_ratio(answer.lower(), name))
             ranks[canonical] = max(rank, ranks.get(canonical, rank))
-    whole = [canonical for canonical in ranks if matched[canonical] == to_match[canonical]]
-    best = max(whole, key=ranks.__getitem__, default=None)
-    if best and best not in spread_over_parts and len(to_match[best]) > 1:
+    return {
+        canonical: _Named(*rank, frozenset(matched[canonical]), canonical in spread_over_parts)
+        for canonical, rank in ranks.items()
+        if matched[canonical] == to_match[canonical]
+    }
+
+
+def _match_congregation(answer: str) -> str | None:
+    """The listed congregation that the whole answer names, or None."""
+    named = congregations_named(answer)
+    best = max(named, key=lambda canonical: named[canonical][:2], default=None)
+    if best and not named[best].spread and len(named[best].parts) > 1:
         # "Emanu-El and Emanu-El San Jose" is two places: the first name alone is San Francisco's.
         typed_parts = _ANSWER_PARTS.split(answer)
-        if any(_match_congregation(typed_parts[i]) not in (None, best) for i in to_match[best]):
+        if any(_match_congregation(typed_parts[i]) not in (None, best) for i in named[best].parts):
             return None
     return best
 

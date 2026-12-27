@@ -8,7 +8,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { makeProps } from '../../components/admin/users/testFixtures'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 interface Query {
@@ -115,7 +115,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'config-tab-failed',
-      normalisedOuterHtml(screen.getByText('Failed to load configuration').parentElement as Element)
+      stateOuterHtml(screen.getByText('Failed to load configuration').parentElement as Element)
     )
   })
   it('SummerSetupPage no settings', () => {
@@ -127,18 +127,14 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'config-tab-no-settings',
-      normalisedOuterHtml(screen.getByText('No settings found').parentElement as Element)
+      stateOuterHtml(screen.getByText('No settings found').parentElement as Element)
     )
   })
   it('SheetsTab failed', () => {
     sheets.workbooks = { data: undefined, isLoading: false, error: new Error('Boom') }
     renderCapture(<SheetsTab />)
-    const el = document.querySelector('p.text-sm.text-red-600') as Element
-    expectFixture(
-      'state',
-      'sheets-tab-failed',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
-    )
+    const el = screen.getByText('Failed to load workbooks: Boom')
+    expectFixture('state', 'sheets-tab-failed', stateOuterHtml(el))
   })
   it('SheetsTab no workbooks', () => {
     sheets.workbooks = { data: [], isLoading: false, error: null }
@@ -146,7 +142,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'sheets-tab-none',
-      normalisedOuterHtml(screen.getByText('No workbooks yet').parentElement as Element)
+      stateOuterHtml(screen.getByText('No workbooks yet').parentElement as Element)
     )
   })
   it('UsersTable empty', () => {
@@ -160,7 +156,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'users-table-empty',
-      normalisedOuterHtml(screen.getByText('Users will appear here after signing in via Pocket ID'))
+      stateOuterHtml(screen.getByText('Users will appear here after signing in via Pocket ID'))
     )
   })
   it('UserDrawer no roles', () => {
@@ -177,7 +173,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'user-drawer-no-roles',
-      normalisedOuterHtml(screen.getByText(/No roles yet\. They can sign in/))
+      stateOuterHtml(screen.getByText(/No roles yet\. They can sign in/))
     )
   })
   it('RoleDrawer no holders', () => {
@@ -200,7 +196,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'role-drawer-no-holders',
-      normalisedOuterHtml(screen.getByText('No one has this role.'))
+      stateOuterHtml(screen.getByText('No one has this role.'))
     )
     void userEvent
   })

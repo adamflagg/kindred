@@ -65,7 +65,7 @@ export function AllergiesAndDiet({ householdCmId, year }: { householdCmId: numbe
       startsOpen={false}
     >
       {failed ? (
-        <StateLine tone="red600SmPaired">{error.message}</StateLine>
+        <StateLine tone="error">{error.message}</StateLine>
       ) : (
         <ul className="flex flex-col gap-2.5">
           {answers.map(({ label, Icon, words }) => (

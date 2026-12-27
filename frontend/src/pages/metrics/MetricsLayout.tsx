@@ -22,8 +22,8 @@ import { outsideSummer, scopeLine, scopeWords, type ScopeLine } from './scopeLin
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
-import { LoadingBlock, StateLine } from '../../kit/States'
-import { KIT_BODY, KIT_LINK } from '../../kit/tokens'
+import { EmptyPanel, LoadingBlock } from '../../kit/States'
+import { KIT_LINK } from '../../kit/tokens'
 import { hasLength, isTeenProgram } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { noProgramIn } from '../../utils/noProgramIn'
@@ -171,7 +171,7 @@ function SeasonGatedOutlet() {
     return <LoadError label="season" error={error} onRetry={refetch} />
   }
   if (hasRows === undefined) {
-    return <LoadingBlock variant="page" testId="season-rows-loading" />
+    return <LoadingBlock testId="season-rows-loading" />
   }
   if (!hasRows) {
     return (
@@ -186,21 +186,20 @@ function SeasonGatedOutlet() {
   }
   if (noProgram !== null) {
     return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {/* one inline run: the flex line would drop the space beside the link */}
-        <span className={KIT_BODY}>
-          {noProgramIn(noProgram, currentYear, teensOnly)}
-          {teensOnly && (
+      <EmptyPanel
+        title={`${noProgramIn(noProgram, currentYear, teensOnly)}${teensOnly ? '.' : ''}`}
+        detail={
+          teensOnly ? (
             <>
-              . Teen programs are under{' '}
+              Teen programs are under{' '}
               <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
                 Teens
               </Link>
               .
             </>
-          )}
-        </span>
-      </StateLine>
+          ) : undefined
+        }
+      />
     )
   }
   return <Outlet />

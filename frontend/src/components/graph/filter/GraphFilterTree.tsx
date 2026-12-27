@@ -304,7 +304,7 @@ export default function GraphFilterTree({
           )
         })}
         {visibleGroups.length === 0 && (
-          <StateLine tone="mutedSm" as="li" className="px-3 py-3">
+          <StateLine as="li" className="px-3 py-3">
             No matching units or bunks.
           </StateLine>
         )}

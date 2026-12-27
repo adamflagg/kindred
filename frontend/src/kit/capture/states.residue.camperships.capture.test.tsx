@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -51,7 +51,7 @@ describe('state capture (07b residue): Camperships held notes', () => {
       </MemoryRouter>
     )
     const el = screen.getByText("Requests isn't part of the development view.").parentElement
-    expectFixture('state', 'requests-not-for-development-note', normalisedOuterHtml(el!))
+    expectFixture('state', 'requests-not-for-development-note', stateOuterHtml(el!))
   })
 
   it('AidMoneyPage refused tab note is unchanged', () => {
@@ -67,6 +67,6 @@ describe('state capture (07b residue): Camperships held notes', () => {
       </QueryClientProvider>
     )
     const el = screen.getByText(/isn.t one of its tabs/)
-    expectFixture('state', 'aid-money-page-refused-tab', normalisedOuterHtml(el))
+    expectFixture('state', 'aid-money-page-refused-tab', stateOuterHtml(el))
   })
 })

@@ -27,7 +27,7 @@ import type {
   SourceViewMode,
   ParseResultData,
 } from './types'
-import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
+import { EmptyPanel, LoadingBlock, Spinner, StateLine } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { KIT_BTN } from '../../kit/tokens'
 
@@ -174,7 +174,7 @@ function FieldRow({
           </h5>
           <div className="space-y-2">
             {intents.length === 0 ? (
-              <EmptyPanel variant="intents" title="No intents parsed" />
+              <StateLine as="div">No intents parsed</StateLine>
             ) : (
               intents.map((intent, idx) => (
                 <ParseIntentCard key={idx} intent={intent} index={idx} />
@@ -232,7 +232,7 @@ export function ParseAnalysisDetail({
   }
 
   if (isLoading && fields.length > 0) {
-    return <LoadingBlock variant="debugTall">Loading analysis...</LoadingBlock>
+    return <LoadingBlock>Loading analysis...</LoadingBlock>
   }
 
   if (!camperName || fields.length === 0) {
@@ -249,11 +249,7 @@ export function ParseAnalysisDetail({
         </div>
 
         {/* Empty state content */}
-        <EmptyPanel
-          variant="debugDetail"
-          icon={User}
-          title="Select a camper to view their fields"
-        />
+        <EmptyPanel icon={User} title="Select a camper to view their fields" />
       </div>
     )
   }

@@ -6,7 +6,7 @@ import { describe, it, vi } from 'vitest'
 
 import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -63,6 +63,6 @@ describe('state capture: request review panel', () => {
     )
     await userEvent.click(expand as HTMLElement)
     const el = await screen.findByText('Loading source details...', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'request-review-panel-source-details-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'request-review-panel-source-details-loading', stateOuterHtml(el))
   })
 })

@@ -20,6 +20,7 @@ import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 import { useWaiting } from '../../kit/waiting'
+import { EmptyPanel } from '../../kit/States'
 import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
@@ -131,7 +132,7 @@ export function ComparisonSummaryTable({
         <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
-        <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
+        <EmptyPanel frame={false} title="No data to compare" />
       </Card>
     )
   }

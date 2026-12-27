@@ -7,7 +7,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
-import { LoadingBlock, Spinner, StateLine } from '../kit/States'
+import { Spinner, StateLine } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
@@ -362,11 +362,13 @@ function SplitRequestForm({
           </div>
 
           {isLoadingSourceLinks && (
-            <LoadingBlock variant="inlineSpan">Loading source links...</LoadingBlock>
+            <StateLine loading as="div">
+              Loading source links...
+            </StateLine>
           )}
 
           {!isLoadingSourceLinks && sourceLinks.length === 0 && (
-            <StateLine tone="mutedSm">No sources available to split.</StateLine>
+            <StateLine>No sources available to split.</StateLine>
           )}
         </div>
 

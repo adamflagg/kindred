@@ -109,7 +109,7 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         <>
           <DisclosureSection title={`Candidates Sent (${intent.candidates_sent.length})`}>
             {intent.candidates_sent.length === 0 ? (
-              <StateLine tone="mutedXs">No candidates</StateLine>
+              <StateLine small>No candidates</StateLine>
             ) : (
               <div className="space-y-2">
                 {intent.candidates_sent.map((c, idx) => {
@@ -199,7 +199,7 @@ export function Phase3Detail({
       />
 
       {data.length === 0 ? (
-        <StateLine tone="mutedSmItalic">No disambiguation data.</StateLine>
+        <StateLine>No disambiguation data.</StateLine>
       ) : (
         <>
           <IntentTabs items={data} activeTab={activeTab} onTabChange={onTabChange} />

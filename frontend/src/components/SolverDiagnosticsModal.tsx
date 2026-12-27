@@ -172,7 +172,7 @@ export default function SolverDiagnosticsModal({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -181,7 +181,7 @@ export default function SolverDiagnosticsModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${KIT_BTN2} mt-2`}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>

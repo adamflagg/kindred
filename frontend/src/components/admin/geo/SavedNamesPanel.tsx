@@ -31,9 +31,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
   const [asked, setAsked] = useState<SavedNameItem | null>(null)
 
   if (!saved) {
-    return isError ? (
-      <ErrorPanel variant="geoDashed" title="Saved name changes didn’t load" />
-    ) : null
+    return isError ? <ErrorPanel title="Saved name changes didn’t load" /> : null
   }
   if (saved.length === 0) return null
 
@@ -82,9 +80,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
           </div>
         ))}
         {shown.length === 0 && (
-          <StateLine tone="mutedSm" className="px-3 py-2">
-            No saved change has that name.
-          </StateLine>
+          <StateLine className="px-3 py-2">No saved change has that name.</StateLine>
         )}
       </AlertFold>
       {asked && <UndoSavedNameDialog item={asked} onClose={() => setAsked(null)} />}

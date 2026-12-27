@@ -37,7 +37,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
-import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -551,12 +551,10 @@ function LockGroupPanel({
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
           {isLoading ? (
-            <StateLine tone="muted" as="div" className="p-6 text-center">
-              Loading groups...
-            </StateLine>
+            <LoadingBlock>Loading groups...</LoadingBlock>
           ) : isQueryError ? (
             <ErrorPanel
-              variant="groups"
+              frame={false}
               data={{ 'panel-error': true }}
               title="Failed to load friend groups"
               detail={
@@ -569,7 +567,7 @@ function LockGroupPanel({
             />
           ) : groups.length === 0 ? (
             <EmptyPanel
-              variant="groups"
+              frame={false}
               icon={Users}
               title="No friend groups yet"
               detail={
@@ -578,7 +576,7 @@ function LockGroupPanel({
             />
           ) : filteredGroups.length === 0 ? (
             <EmptyPanel
-              variant="groups"
+              frame={false}
               icon={Users}
               title="No friend groups in this area"
               detail={
@@ -750,9 +748,7 @@ function LockGroupPanel({
                         <div>
                           <span className={`${KIT_FIELD_LABEL} mb-2`}>Members</span>
                           {members.length === 0 ? (
-                            <StateLine tone="mutedSm">
-                              No members yet. Add campers using Ctrl+Click.
-                            </StateLine>
+                            <StateLine>No members yet. Add campers using Ctrl+Click.</StateLine>
                           ) : (
                             <div className="space-y-2">
                               {members.map((member: ExpandedMember) => {

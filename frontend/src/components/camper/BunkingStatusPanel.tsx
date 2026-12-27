@@ -372,9 +372,9 @@ export function BunkingStatusPanel({
         ) : (
           <div className="py-4 text-center">
             {requestsFailed ? (
-              <StateLine tone="red500Sm">Couldn't load bunk requests</StateLine>
+              <StateLine tone="error">Couldn't load bunk requests</StateLine>
             ) : (
-              <StateLine tone="mutedSm">No bunk requests on file</StateLine>
+              <StateLine>No bunk requests on file</StateLine>
             )}
           </div>
         )}

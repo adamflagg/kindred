@@ -17,7 +17,7 @@ import {
   KIT_GLYPH_BTN,
   KIT_GLYPH_BTN_DANGER,
 } from '../kit/tokens'
-import { EmptyPanel, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 interface Scenario {
   id: string
@@ -240,12 +240,10 @@ export default function ScenarioManagementModal({
           {/* Scenarios List */}
           <div className="flex-1 space-y-3 overflow-y-auto p-6 pt-4">
             {isLoading ? (
-              <StateLine tone="muted" as="div" className="py-8 text-center">
-                Loading scenarios...
-              </StateLine>
+              <LoadingBlock>Loading scenarios...</LoadingBlock>
             ) : scenarios.length === 0 ? (
               <EmptyPanel
-                variant="scenarios"
+                frame={false}
                 icon={FlaskConical}
                 title="No draft scenarios yet"
                 detail="Create a scenario to experiment with different bunking arrangements"

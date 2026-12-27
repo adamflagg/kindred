@@ -258,9 +258,11 @@ describe('Rounds & budget (spec §5)', () => {
     expect(screen.getByTestId('season-card')).toBeInTheDocument()
   })
 
-  it("keeps today's line for a pool the season does not have", () => {
+  it('says so in the large empty panel for a pool the season does not have', () => {
     renderAt('/aid/season/rounds-budget?pool=nope')
-    expect(screen.getByText(/No pool "nope" in 2027's budget\./)).toBeInTheDocument()
+    const words = screen.getByText(/No pool "nope" in 2027's budget\./)
+    expect(words.closest('[data-kit-state="empty"]')).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'All Pools ›' })).toBeInTheDocument()
   })
 
   it('Edit Plan… is finance-only and live-only, and also serves a season with no approved rules yet (it sets the first budget)', () => {

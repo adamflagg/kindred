@@ -165,18 +165,12 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
           searchAll &&
           searchQuery.trim().length > 0 &&
           searchQuery.trim().length < 3 && (
-            <StateLine tone="mutedSm" className="px-2">
-              Type 3+ characters to search all entries.
-            </StateLine>
+            <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
           )}
 
         {filteredResults.length === 0 &&
           (!searchAll || searchQuery.trim().length >= 3) &&
-          searchQuery.trim() && (
-            <StateLine tone="mutedSm" className="px-2">
-              No matching entries found.
-            </StateLine>
-          )}
+          searchQuery.trim() && <StateLine className="px-2">No matching entries found.</StateLine>}
 
         {/* Cancel + Merge */}
         <div className="border-border flex items-center justify-end gap-3 border-t pt-3">

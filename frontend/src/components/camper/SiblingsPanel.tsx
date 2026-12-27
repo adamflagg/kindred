@@ -14,7 +14,7 @@ import { formatGradeName } from '../../utils/gradeUtils'
 import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
-import { EmptyPanel, LoadingBlock, StateLine } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface SiblingsPanelProps {
@@ -45,11 +45,9 @@ export function SiblingsPanel({
       <PanelBand tone="pink" icon={<Users className="h-5 w-5" />} title={title} />
       <div className="p-5">
         {isLoading ? (
-          <LoadingBlock variant="panel">Loading...</LoadingBlock>
+          <LoadingBlock>Loading...</LoadingBlock>
         ) : error ? (
-          <div className="py-4 text-center">
-            <StateLine tone="red500Sm">Error loading siblings</StateLine>
-          </div>
+          <ErrorPanel frame={false} title="Error loading siblings" />
         ) : siblings.length > 0 ? (
           <div className="space-y-3">
             {siblings.map((sibling) => (
@@ -120,7 +118,7 @@ export function SiblingsPanel({
           </div>
         ) : (
           <EmptyPanel
-            variant="journey"
+            frame={false}
             icon={Users}
             title={
               title === 'Household'

@@ -6,20 +6,22 @@ of that name is near the camper's town. Anything less certain stays as it was ty
 two rows for one school is a smaller mistake than one row for two schools.
 
 It works the other way too: "Hillcrest Elementary" is "Hillcrest" where the list has
-that school without a level.
+that school without a level. And some listed names are longer than what anybody writes
+("Anthony G. Bacich Elementary"): those have their short name in ALSO_CALLED.
 """
 
 import json
 import math
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from functools import cache
 from importlib.resources import files
+from statistics import median
 from typing import NamedTuple
 
-from bunking.geo_normalizer.known_schools import CALLED, EITHER_OF_TWO
-from bunking.geo_normalizer.names import is_same_school, is_same_word, split_school
+from bunking.geo_normalizer.known_schools import ALSO_CALLED, CALLED, EITHER_OF_TWO
+from bunking.geo_normalizer.names import is_same_name, is_same_school, is_same_word, split_school
 from bunking.geo_normalizer.normalizer import (
     _load_school_lookup,
     _load_school_words,
@@ -30,9 +32,9 @@ from bunking.geo_normalizer.normalizer import (
 
 type Coords = tuple[float, float]
 
-# How far from the camper's town a school is still near: 6 miles. The town reaches from its
-# centre to every listed school in it, so a large one is near more than a small one. Most
-# campers whose school is known for certain live within this of it.
+# How far from the camper's town a school or a synagogue is still near: 6 miles. The town
+# reaches from its centre to every listed school in it, so a large one is near more than a
+# small one. Most campers whose school is known for certain live within this of it.
 NEAR_KM = 10.0
 # A school in another town could just as well be one a little further on, so there the name
 # has to be the only one within this.
@@ -42,6 +44,12 @@ TOWN_REACH_KM = 40.0
 # A wrong spot can be closer than that, but it stands alone: a large town reaches from its centre
 # to its edge in steps no longer than this, from one school to the next.
 TOWN_STEP_KM = 8.0
+
+# Towns that families live in and the list of towns lacks, with no school to tell where they are.
+MORE_TOWNS: dict[str, Coords] = {
+    "Belvedere Tiburon, CA": (37.8735, -122.4566),
+    "Greenbrae, CA": (37.9485, -122.5247),
+}
 
 # The list's "Parks (Rosa) Elementary"
 _LAST_NAME_FIRST = re.compile(r"^([^(]+) \(([^)]+)\)(.*)$")
@@ -64,8 +72,11 @@ def _km(a: Coords, b: Coords) -> float:
 class SchoolMap:
     """The listed schools and where they are."""
 
-    def __init__(self, places: Iterable[Place], towns: Mapping[str, Coords]) -> None:
+    def __init__(
+        self, places: Iterable[Place], towns: Mapping[str, Coords], also_called: Mapping[str, tuple[str, ...]] = {}
+    ) -> None:
         self._places = list(places)
+        self._also_called = {name: [split_school(short) for short in shorts] for name, shorts in also_called.items()}
         self._parts = [split_school(place.name) for place in self._places]
         self._towns = towns
         self._schools_in: dict[str, list[Coords]] = defaultdict(list)
@@ -101,7 +112,11 @@ class SchoolMap:
 
         away = {i: self._km_from(town_name, self._towns[town], self._places[i].at) for i in self._carrying(words)}
         fits = [
-            i for i, km in away.items() if km <= NEAR_KM and self._is_called(i, words) and self._is_surely_near(town, i)
+            i
+            for i, km in away.items()
+            if km <= NEAR_KM
+            and (self._is_called(i, words) or self._is_short_for(i, words))
+            and self._is_surely_near(town, i)
         ]
         if not fits:
             return None
@@ -111,9 +126,26 @@ class SchoolMap:
             return None
 
         listed, listed_levels = self._places[fit].name, self._parts[fit][1]
+        if self._is_short_for(fit, words):
+            return listed if self._is_short_for(fit, words, levels) else None
         if bool(levels) == bool(listed_levels):
             return None
         return _stored_name(listed, answer, listed_levels)
+
+    def spot_of(self, town: str) -> Coords | None:
+        """The centre of "City, ST", or the middle of its listed schools when the towns lack it."""
+        if town in self._towns:
+            return self._towns[town]
+        town_name, _, state = town.rpartition(", ")
+        schools = self._schools_in.get(town_name.lower())
+        if state != "CA" or not schools:
+            return None
+        return median(lat for lat, _ in schools), median(lng for _, lng in schools)
+
+    def km_from(self, town: str, at: Coords) -> float:
+        """How far a place is from "City, ST", measured like a school. Far, when the town is on no list."""
+        spots = self._sure_spots(town) if town in self._towns else [self.spot_of(town)]
+        return min((_km(at, spot) for spot in spots if spot), default=math.inf)
 
     def _carrying(self, words: list[str]) -> set[int]:
         """The schools whose name has every one of these words in it, and maybe more."""
@@ -137,6 +169,13 @@ class SchoolMap:
             ):
                 return True
         return False
+
+    def _is_short_for(self, i: int, words: list[str], levels: Collection[str] = ()) -> bool:
+        """These words, with one of these levels if there are any, are a short name of the school."""
+        return any(
+            is_same_name(words, short, self._real_words) and (not levels or not short_levels.isdisjoint(levels))
+            for short, short_levels in self._also_called.get(self._places[i].name, ())
+        )
 
     def _km_from(self, town_name: str, centre: Coords, at: Coords) -> float:
         schools = self._schools_in.get(town_name.lower(), ())
@@ -175,10 +214,10 @@ def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
 
 
 @cache
-def _school_map() -> SchoolMap:
+def school_map() -> SchoolMap:
     data = files("bunking.geo_normalizer.data")
     schools = json.loads(data.joinpath("schools.json").read_text())
-    towns = json.loads(data.joinpath("us_cities.json").read_text())["coords"]
+    towns = json.loads(data.joinpath("us_cities.json").read_text())["coords"] | MORE_TOWNS
     places = [
         Place(CALLED.get(name, name), place["city"], tuple(place["coords"]))
         for name, at in schools["coords"].items()
@@ -187,9 +226,9 @@ def _school_map() -> SchoolMap:
             *schools["more_places"].get(name, []),
         ]
     ]
-    return SchoolMap(places, towns)
+    return SchoolMap(places, towns, ALSO_CALLED)
 
 
 def school_near(typed: str, name: str, town: str) -> str | None:
     """SchoolMap.name_near on the state's list."""
-    return _school_map().name_near(typed, name, town)
+    return school_map().name_near(typed, name, town)

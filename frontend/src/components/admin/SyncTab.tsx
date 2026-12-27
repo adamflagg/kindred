@@ -3,7 +3,7 @@ import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { KIT_BTN2 } from '../../kit/tokens'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
-import { Spinner, SpinnerRing } from '../../kit/States'
+import { LoadingBlock, Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
@@ -345,11 +345,7 @@ export function SyncTab() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <SpinnerRing variant="lodge" />
-      </div>
-    )
+    return <LoadingBlock />
   }
 
   const enrollmentHold = syncStatus._enrollment_hold
@@ -845,7 +841,7 @@ export function SyncTab() {
                           'shadow-sm'
                         )}
                       >
-                        <Spinner size="3.5" tone="forestPaired" />
+                        <Spinner size="3.5" tone="primary" />
                         <span className="text-forest-800 dark:text-forest-200 text-sm font-medium whitespace-nowrap">
                           <span className="text-forest-600 dark:text-forest-400">{job.year}</span>
                           <span className="text-forest-400 dark:text-forest-600 mx-1.5">·</span>

@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactElement } from 'react'
 import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from './tokens'
 import { Radio } from './Checkbox'
 import { DialogFrame } from './DialogFrame'
-import { StateLine } from './States'
+import { EmptyPanel } from './States'
 
 /** One space the source can trade with. */
 export interface SwapChoice {
@@ -60,9 +60,7 @@ export function SwapDialog({
       </div>
 
       {choices.length === 0 ? (
-        <StateLine tone="mutedSm" className="py-6 text-center">
-          {emptyText}
-        </StateLine>
+        <EmptyPanel frame={false} title={emptyText} />
       ) : (
         <div
           role="radiogroup"

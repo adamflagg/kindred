@@ -409,9 +409,10 @@ describe('Money › To place (§8.1)', () => {
   it('says why a season before 2027 has nothing to place', async () => {
     reads = [TO_PLACE_SKIPPED]
     renderTab()
-    expect(
-      await screen.findByText('Nothing to place: 2026 predates To place, which starts in 2027.')
-    ).toBeInTheDocument()
+    const words = await screen.findByText(
+      'Nothing to place: 2026 predates To place, which starts in 2027.'
+    )
+    expect(words.closest('[data-kit-state="empty"]')).not.toBeNull()
   })
 
   describe('a refusal is never lost (review I1)', () => {
@@ -2105,14 +2106,13 @@ describe('ux3: the opened row against the final mock', () => {
   })
 
   // to-place-11
-  it('keeps the one-row toolbar for a season that predates To place, with the plain under-line', async () => {
+  it('keeps the one-row toolbar for a season that predates To place, with the large empty panel under it (#3801)', async () => {
     reads = [TO_PLACE_SKIPPED]
     renderTab()
     const under = await screen.findByText(
       'Nothing to place: 2026 predates To place, which starts in 2027.'
     )
-    expect(under).toHaveClass('text-xs', 'text-muted-foreground', 'ml-0.5', 'mt-1.5')
-    expect(under.closest('.card-lodge')).toBeNull()
+    expect(under.closest('[data-kit-state="empty"]')).not.toBeNull()
     const bar = screen.getByTestId('aid-toolbar')
     expect(bar).toHaveTextContent('0 lines open')
     expect(within(bar).getByRole('button', { name: /Download CSV/ })).toBeInTheDocument()

@@ -30,7 +30,7 @@ export function AidDefinitionNotes({
   // A failed refetch keeps the notes already loaded; the message is for when there are none.
   if (error && notes.length === 0) {
     return (
-      <StateLine tone="mutedXs" className="mt-3">
+      <StateLine small className="mt-3">
         The definitions for these figures couldn&apos;t load.
       </StateLine>
     )
