@@ -111,9 +111,11 @@ type JobMeta struct {
 	// PrimaryOnly: covers its own N-1..N+1 window from the primary pass; the N-1 pass skips it.
 	PrimaryOnly bool
 	// Gate is an environment check a job must pass before a derived queue includes it --
-	// IS_DOCKER for process_requests, google.WritesAllowed for multi_workbook_export. nil means
-	// unconditionally available. This is a RUNTIME check, distinct from Cadences/Triggers,
-	// which are static declarations of what a job is eligible for.
+	// IS_DOCKER for process_requests, google.AutoExportAllowed for multi_workbook_export. nil
+	// means unconditionally available. This is a RUNTIME check, distinct from Cadences/Triggers,
+	// which are static declarations of what a job is eligible for. Only the crons and a full run
+	// read it: a job named on its own (?service=, its own route) or run with its phase starts
+	// whatever its Gate says, so a route that must refuse checks for itself.
 	Gate func() bool
 }
 
@@ -372,11 +374,15 @@ var syncJobMeta = []JobMeta{
 	// withheld until this task -- setting TriggerFullRun earlier would have double-exported on
 	// every unified run while the epilogue still fired (TestExportRunsExactlyOnceInAFullRun is
 	// the regression guard).
+	//
+	// The Gate is off by default (GOOGLE_SHEETS_AUTO_EXPORT): the export then runs only when
+	// somebody asks for it, through its card, Manage > Sheets, ?service= or the export phase.
+	// Those need google.WritesAllowed, which each route checks.
 	{ID: "multi_workbook_export", Phase: PhaseExport,
 		Description: "Export to Google Sheets",
 		Cadences:    CadenceDaily | CadenceWeeklyGlobal,
 		Triggers:    TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun,
-		Gate:        google.WritesAllowed},
+		Gate:        google.AutoExportAllowed},
 }
 
 // GetJobMeta returns the sync job metadata array
@@ -1703,9 +1709,9 @@ func (o *Orchestrator) anyJobRunningLocked() bool {
 //
 // cadenceQueue, not jobsWithCadence directly, so this shares available()'s Gate filtering with
 // every other derived queue. That was a no-op for the five PhaseGlobal rows (none carries a
-// Gate) but is load-bearing now: multi_workbook_export's Gate is google.WritesAllowed, and without
-// it an environment that may not export would have this list name a service that was never
-// registered, and RunWeeklySync would log "sync service not found" every week.
+// Gate) but is load-bearing now: multi_workbook_export's Gate is google.AutoExportAllowed, and
+// without it Sunday's run would export while the export is paused, or, where Kindred may not write
+// to Google, name a service that was never registered and log "sync service not found" every week.
 func GetWeeklySyncJobs() []string {
 	return cadenceQueue(CadenceWeeklyGlobal)
 }
@@ -2759,14 +2765,14 @@ func (o *Orchestrator) ensurePrimaryClient() {
 // These services require N API calls (one per entity) and run once per week.
 //
 // This is the REAL Sunday-2am cron path (scheduler.go): GetWeeklySyncJobs() is every
-// CadenceWeeklyGlobal row, multi_workbook_export included since this task. Do not call this
+// CadenceWeeklyGlobal row, multi_workbook_export included when its Gate is open. Do not call this
 // from checkGlobalTablesEmpty's bootstrap -- see runGlobalTableBootstrap, which is that path's
 // job list instead, deliberately excluding the export (spec §3: "a repair path, not a
 // membership question").
 //
 // After the weekly queue, the prior season gets its own run of the season-scoped weekly jobs
 // (secondarySeasonQueue drops the globals, so that is multi_workbook_export alone, and only when
-// google.WritesAllowed): the prior season's workbook stays current through the winter
+// google.AutoExportAllowed): the prior season's workbook stays current through the winter
 // programs (spec §5).
 //
 // Both exports write every tab, changed or not: the primary's through exportFilter, the prior
@@ -4047,8 +4053,8 @@ func (o *Orchestrator) InitializeSyncServices() error {
 	processor.Trigger = "scheduled"
 	o.RegisterService("process_requests", processor)
 
-	// Register Google Sheets multi-workbook export (optional, requires configuration). Its
-	// queues drop it by the same rule (the job's Gate), so this is the one line that says why.
+	// Register Google Sheets multi-workbook export (optional, requires configuration). The crons
+	// and a full run drop it by its Gate, so the lines here are the ones that say why.
 	if google.WritesRefused() {
 		slog.Info("Google Sheets export not registered", "reason", google.ErrWritesRefused)
 	}
@@ -4068,7 +4074,12 @@ func (o *Orchestrator) InitializeSyncServices() error {
 				slog.Warn("Multi-workbook export disabled: year resolution failed", "error", err)
 			} else {
 				o.RegisterService("multi_workbook_export", exporter)
-				slog.Info("Multi-workbook export service registered")
+				if google.AutoExportAllowed() {
+					slog.Info("Multi-workbook export service registered")
+				} else {
+					slog.Info("Multi-workbook export service registered; it runs only when asked for",
+						"reason", "GOOGLE_SHEETS_AUTO_EXPORT is not true")
+				}
 			}
 		}
 	}
