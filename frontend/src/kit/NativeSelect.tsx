@@ -16,7 +16,6 @@ export type NativeSelectLook =
   | 'compareYear'
   | 'parseFilter'
   | 'runSelect'
-  | 'syncControl'
   | 'auditPerson'
 
 const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevron?: string }> = {
@@ -43,10 +42,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   runSelect: {
     select:
       'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  },
-  syncControl: {
-    select:
-      'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
   },
   auditPerson: {
     select:
