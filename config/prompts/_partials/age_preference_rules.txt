@@ -3,10 +3,15 @@
 An age_preference is a wish for OLDER kids or for YOUNGER kids. Set age_direction to "older" or
 "younger" and leave target_name null.
 - "prefers older kids", "same age or older", "own grade/older", "own grade and one grade up" -> "older"
-- "bunk younger", "same age or younger", "own grade/younger", "not with older kids" -> "younger"
+- "bunk younger", "same age or younger", "own grade/younger" -> "younger"
 - a grade named with no "older" or "younger": compare it with the camper's Grade above. A grade above the
   camper's own, alone or beside it, -> "older"; a grade below, alone or beside it, -> "younger". For a 6th
   grader "7th graders" and "6th/7th" are "older"; "5th graders" and "5th/6th" are "younger".
+- kids or a grade the text does NOT want give the other direction. "not with younger kids", "no younger",
+  "not with the youngest kids", "no 5th graders" for a 6th grader -> "older"; "not with older kids",
+  "no older", "not with the oldest kids", "no 7th graders" for a 6th grader -> "younger"
+- the camper was the oldest and does not want that again -> "older"; the camper was the youngest and does
+  not want that again -> "younger"
 - When a family and staff want different directions, use the one the staff note settles on.
 
 These make NO age_preference request, because every cabin already has kids of the camper's own age:

@@ -102,6 +102,20 @@ def test_prompt_gives_same_age_or_older_a_direction(prompt_name: str) -> None:
 
 
 @pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_turns_a_not_round_both_ways(prompt_name: str) -> None:
+    """With only "not with older kids" listed, the live model sometimes read "not with younger kids" as younger."""
+    direction = _rules(prompt_name).partition("NO age_preference request")[0]
+    assert re.search(
+        r'"not with younger kids", "no younger", [^;]*"no 5th graders" for a 6th grader -> "older"', direction
+    )
+    assert re.search(
+        r'"not with older kids", "no older", [^;]*"no 7th graders" for a 6th grader -> "younger"', direction
+    )
+    assert 'was the oldest and does not want that again -> "older"' in direction
+    assert 'was the youngest and does not want that again -> "younger"' in direction
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
 def test_prompt_compares_another_grade_with_the_campers_own(prompt_name: str) -> None:
     """A grade that is not only the camper's own is a direction, alone or beside the camper's own."""
     direction = _rules(prompt_name).partition("NO age_preference request")[0]
