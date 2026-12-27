@@ -510,9 +510,11 @@ Reciprocity and household co-requests are batch signals, detected across the who
 |---|---|---|---|
 | `socialize_with` dropdown | Directional (OLDER or YOUNGER) | **1.0** | Pre-parsed, exact dropdown match |
 | AI-parsed from `bunk_with` | Directional (OLDER or YOUNGER) | **0.90** | `age_preference` — AI extracted direction from reasoning |
-| AI-parsed, no direction | Undirected (None) | **0.50** | `age_preference_undirected` — staff review needed |
+| AI-parsed, direction unreadable | None | **0.50** | `age_preference_undirected` — staff review needed |
 
-Directional mapping: AI extracts OLDER/YOUNGER from reasoning (e.g., "wants to be with older kids"). When the AI recognizes an age preference but cannot determine direction, `age_preference` is None and the request goes to staff review at 0.50 confidence.
+Directional mapping: the AI returns the direction in `age_direction` ("wants to be with older kids", "same age or older" → older). The rules it follows are one shared file, `config/prompts/_partials/age_preference_rules.txt`.
+
+**Own age or own grade makes no request.** Both answers on the form already include the camper's own grade, so "kids his own age", "own grade", a grade named with no older or younger, "younger or older" and a cabin or unit placement give no `age_preference`; a friend named in the same text is still a request. A text that asks for nothing else gives an empty list, which is a good parse: the answer is marked processed and the family's words stay on the camper. No direction is only for a text that asks for older or younger kids but cannot be read; `age_preference` is then None and the request goes to staff review at 0.50 confidence.
 
 **Traces:** the Phase 2 trace still carries `Phase2FinalResult.confidence_factors` (`debug/trace_models.py`), filled from the winning candidate's score breakdown in the orchestrator, not from a formula.
 

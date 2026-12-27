@@ -4,7 +4,8 @@ Each of the 4 prompts that can emit age_preference requests must:
   (a) mention the `age_direction` field, AND
   (b) NOT contain old-shape phrases (target_name = "older"/"younger"/"unclear" or
       age_preference "older"/"younger") that would re-introduce the
-      target_name-overload bug class.
+      target_name-overload bug class, AND
+  (c) say that the camper's own age or grade makes no age_preference at all.
 
 `parse_not_bunk_with.txt` is excluded — it forbids age_preference output entirely.
 """
@@ -13,6 +14,8 @@ import re
 from pathlib import Path
 
 import pytest
+
+from bunking.sync.bunk_request_processor.prompts.loader import clear_cache, format_prompt
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 PROMPTS_DIR = REPO_ROOT / "config" / "prompts"
@@ -55,3 +58,36 @@ def test_prompt_does_not_contain_old_shape(prompt_name: str) -> None:
             f"{prompt_name} contains deprecated old-shape phrase {match.group()!r} — "
             f"this was the bug class age_direction was introduced to eliminate (#1401)."
         )
+
+
+# What the form's own two answers already say: a wish for the camper's own age or grade is no wish
+# for older or younger kids, so it makes no request.
+NO_REQUEST_WORDINGS = ["own age", "own grade", "similar age", "7th graders", "younger or older", "cabin or unit"]
+
+
+def _rendered(prompt_name: str) -> str:
+    clear_cache()
+    return format_prompt(prompt_name.removesuffix(".txt"), requester_info="Grade: 5\n", request_text="Own grade")
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_says_own_age_or_grade_makes_no_age_preference(prompt_name: str) -> None:
+    rules = _rendered(prompt_name).partition("=== AGE PREFERENCE RULES ===")[2].partition("\n===")[0]
+    no_request = rules.partition("NO age_preference request")[2]
+    for wording in NO_REQUEST_WORDINGS:
+        assert wording in no_request, f"{prompt_name} must list {wording!r} as making no age_preference"
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_gives_same_age_or_older_a_direction(prompt_name: str) -> None:
+    rules = _rendered(prompt_name).partition("=== AGE PREFERENCE RULES ===")[2].partition("\n===")[0]
+    assert re.search(r'"same age or older".*"older"', rules)
+    assert re.search(r'"same age or younger".*"younger"', rules)
+
+
+@pytest.mark.parametrize("prompt_name", AGE_PREF_PROMPTS)
+def test_prompt_does_not_teach_a_null_direction_as_a_normal_answer(prompt_name: str) -> None:
+    """Null is for a wish that is there but cannot be read, never for "no direction"."""
+    text = _rendered(prompt_name)
+    assert "undirected" not in text.lower()
+    assert "age_direction=null" not in text

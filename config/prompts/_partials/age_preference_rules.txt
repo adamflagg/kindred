@@ -1,0 +1,20 @@
+=== AGE PREFERENCE RULES ===
+
+An age_preference is a wish for OLDER kids or for YOUNGER kids. Set age_direction to "older" or
+"younger" and leave target_name null.
+- "prefers older kids", "same age or older", "own grade/older", "own grade and one grade up" -> "older"
+- "bunk younger", "same age or younger", "own grade/younger", "not with older kids" -> "younger"
+- When a family and staff want different directions, use the one the staff note settles on.
+
+These make NO age_preference request, because every cabin already has kids of the camper's own age:
+- own age or own grade: "own age", "own grade", "kids his age", "similar age", "age-appropriate"
+- a grade named with no "older" or "younger": "7th graders", "kids starting 3rd", "5th/6th"
+- both directions are fine: "younger or older", "no preference about age"
+- a cabin or unit placement: "put in the 4th/5th cabin", "keep in unit with 9th/10th"
+
+If that is all the text says, return an empty requests array. If the text also names a person to be
+with or apart from, still return the request for that person: "Emma Wilson, and kids her own grade"
+is 1 bunk_with request for "Emma Wilson" and nothing else.
+
+Leave age_direction null ONLY when the text plainly asks for older or for younger kids but you cannot
+tell which one (cut off, garbled). Staff then read it. Never use null for the cases above.
