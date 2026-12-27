@@ -74,14 +74,19 @@ export function CardState<T>({
   if (query.isLoading) {
     return <LoadingBlock>Loading {label}…</LoadingBlock>
   }
-  if (query.error) {
+  if (query.error && query.data === undefined) {
     return <LoadError label={label} error={query.error} onRetry={onRetry} frame={frame} />
   }
   if (query.data === undefined) {
     return <EmptyPanel frame={frame} title={`No ${label} data yet`} />
   }
   return (
-    <Busy busy={query.isPlaceholderData} what={busyWhat}>
+    <Busy
+      busy={query.isPlaceholderData}
+      what={busyWhat}
+      refreshFailed={query.error !== null}
+      onRetry={onRetry}
+    >
       {children(query.data)}
     </Busy>
   )

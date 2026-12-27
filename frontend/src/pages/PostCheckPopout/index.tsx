@@ -17,6 +17,7 @@ import { noSessionLine } from '../../utils/noSessionLine'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
+import { RefreshFailed } from '../../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { KIT_BTN } from '../../kit/tokens'
 
@@ -70,7 +71,7 @@ function PostCheckPopoutPage() {
   const {
     data: allSessions,
     isLoading: sessionsLoading,
-    isError: sessionsError,
+    isLoadingError: sessionsError,
     error: sessionsErrorObj,
   } = useQuery({
     queryKey: queryKeys.sessions(year),
@@ -249,7 +250,7 @@ function PostCheckPopoutContents({
     return <LoadingBlock className="min-h-screen">Loading post-check results…</LoadingBlock>
   }
 
-  if (postCheckQuery.isError || !postCheckQuery.data) {
+  if (!postCheckQuery.data) {
     return (
       <ErrorPanel
         className="m-6"
@@ -265,6 +266,9 @@ function PostCheckPopoutContents({
 
   return (
     <div className="min-h-screen bg-white">
+      {postCheckQuery.isError && (
+        <RefreshFailed className="px-6 pt-3" onRetry={() => void postCheckQuery.refetch()} />
+      )}
       <PostCheckContents
         results={postCheckQuery.data}
         sessionCmId={sessionCmId}

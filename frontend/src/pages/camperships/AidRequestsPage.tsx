@@ -701,10 +701,11 @@ export default function AidRequestsPage() {
       )}
       <QueryGuard
         isLoading={grid.isLoading}
-        // Decision 33: a failed background refetch keeps what loaded.
-        error={grid.data ? null : grid.error}
+        // Decision 33: a failed background refetch keeps what loaded, and the guard says so.
+        error={grid.error}
         data={grid.data}
         label="Requests"
+        onRetry={() => void grid.refetch()}
       >
         {(data) =>
           !live && view.key !== 'all' ? (

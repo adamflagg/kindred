@@ -45,6 +45,8 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
+import { RefreshFailed } from '../kit/QueryGuard'
+import { KIT_BTN } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip, ChipButton } from '../kit/Chip'
@@ -470,7 +472,9 @@ export default function SessionList() {
   const {
     data: allSessions = [],
     isLoading,
-    error,
+    isLoadingError,
+    isRefetchError,
+    refetch,
   } = useQuery({
     queryKey: ['sessions', currentYear],
     queryFn: async () => {
@@ -629,8 +633,17 @@ export default function SessionList() {
     return <LoadingBlock>Loading sessions...</LoadingBlock>
   }
 
-  if (error) {
-    return <ErrorPanel title="Failed to load sessions." detail="Please try again." />
+  if (isLoadingError) {
+    return (
+      <ErrorPanel
+        title="Failed to load sessions."
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+            Try again
+          </button>
+        }
+      />
+    )
   }
 
   if (sessions.length === 0) {
@@ -649,6 +662,7 @@ export default function SessionList() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      {isRefetchError && <RefreshFailed onRetry={() => void refetch()} />}
       {/* Forest Header */}
       <PageBand
         variant="lander"

@@ -179,6 +179,7 @@ export function SeasonRollForwardPanel() {
         error={previewQuery.error}
         data={preview}
         label="roll-forward preview"
+        onRetry={() => void previewQuery.refetch()}
         emptyMessage={`Could not read what would carry forward from ${String(fromYear)}.`}
       >
         {(plan) => (

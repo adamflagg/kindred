@@ -41,6 +41,10 @@ vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }))
 
+let refreshFailed = false
+afterEach(() => {
+  refreshFailed = false
+})
 vi.mock('../../../hooks/useSolverRuns', () => ({
   useSolverRuns: () => {
     if (mode === 'loading') {
@@ -70,9 +74,10 @@ vi.mock('../../../hooks/useSolverRuns', () => ({
     return {
       data: { pages: [{ items: mockRuns, totalItems: mockRuns.length }] },
       isLoading: false,
-      isError: false,
-      isSuccess: true,
-      error: null,
+      isError: refreshFailed,
+      isSuccess: !refreshFailed,
+      error: refreshFailed ? new Error('boom') : null,
+      refetch: vi.fn(),
       hasNextPage: false,
       fetchNextPage: vi.fn(),
       isFetchingNextPage: false,
@@ -150,6 +155,24 @@ describe('SolverDebugPage', () => {
     render(<SolverDebugPage />, { wrapper })
     expect(screen.getByText(/failed to load solver runs/i)).toBeInTheDocument()
     expect(screen.getByText(/boom/)).toBeInTheDocument()
+  })
+
+  it('keeps the runs under one line when a later refresh fails', () => {
+    mode = 'success'
+    refreshFailed = true
+    mockRuns = [
+      {
+        id: 'a',
+        run_id: 'run_xyz',
+        status: 'success',
+        created: '2026-05-08T10:14:00Z',
+        stats: { status: 'OPTIMAL', walltime_seconds: 12 },
+      },
+    ]
+    render(<SolverDebugPage />, { wrapper })
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText(/OPTIMAL/i)).toBeInTheDocument()
+    expect(screen.queryByText(/failed to load solver runs/i)).not.toBeInTheDocument()
   })
 
   it('renders the runs table when there are runs', () => {

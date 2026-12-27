@@ -60,9 +60,10 @@ export function useSeasonHasRows(year: number): SeasonRows {
 
   // Fail closed (ub:PR#3219:0, owner 2026-10-25): if the count errors, say so. Showing the pages would
   // put a normal-looking page over a check that never answered; the empty state would claim a season
-  // is empty when it may not be.
+  // is empty when it may not be. A season already found to have rows keeps its pages when only a later
+  // recount fails (owner 2026-12-26: a failed refresh never takes the page away).
   return {
-    hasRows: query.isError ? undefined : query.data,
+    hasRows: query.isError && !query.data ? undefined : query.data,
     isLoading: query.isPending && query.fetchStatus !== 'idle',
     error: query.error,
     refetch: () => void query.refetch(),

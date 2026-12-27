@@ -151,11 +151,11 @@ export default function RetentionOverview() {
     return <LoadingBlock>Loading retention data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="retention" error={error} onRetry={() => void refetch()} />
   }
 
-  if (lineages.error || !lineages.data) {
+  if (!lineages.data) {
     return (
       <LoadError
         label="session pairing"
@@ -253,7 +253,12 @@ export default function RetentionOverview() {
   const regionOutliers = computeRetentionOutliers(regionBars, data.overall_retention_rate)
 
   return (
-    <Busy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData || priorPlaceholder === true}
+      what={String(currentYear)}
+      refreshFailed={error !== null}
+      onRetry={() => void refetch()}
+    >
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}
         {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}

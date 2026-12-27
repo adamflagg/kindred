@@ -779,6 +779,17 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the comparison when only a later refresh of the lineage map fails', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+  })
+
   it('shows the session pairing error, not endless loading, for a picked session when the map fails', () => {
     comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
     vi.mocked(useMetricsSession).mockReturnValue({

@@ -376,6 +376,17 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the comparison when only a later refresh of the lineage map fails', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+  })
+
   it('does not wait for the lineage map with no comparison', () => {
     vi.mocked(useMetricsSession).mockReturnValue({
       selectedSessionCmId: null,

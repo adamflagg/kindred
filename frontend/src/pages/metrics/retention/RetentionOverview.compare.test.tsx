@@ -120,6 +120,7 @@ delete priorFinal.as_of_date
 let prior: RetentionMetrics | undefined = priorLive
 let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
+const refresh = { error: null as Error | null, refetch: vi.fn() }
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => {
     useRetentionMetricsMock(...args)
@@ -131,7 +132,7 @@ vi.mock('../../../hooks/useMetrics', () => ({
         error: null,
         isPlaceholderData: priorPlaceholder,
       }
-    return { data: current, isLoading: false, error: null }
+    return { data: current, isLoading: false, error: refresh.error, refetch: refresh.refetch }
   },
 }))
 // 2024's 9100031 was renamed into 2025's 9100022, renamed again into 2026's 9100012 (one lineage).
@@ -460,5 +461,27 @@ describe('session pairing waits for the session lineage map (session lineages PR
     lineagesState.value = loadedLineages(lineageMap([]))
     render(<RetentionOverview />)
     expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBeNull()
+  })
+})
+
+describe('a refresh that fails after the page is up', () => {
+  it('keeps the charts under one line, and Try again refetches', () => {
+    refresh.error = new Error('boom')
+    try {
+      render(<RetentionOverview />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(charts.size).toBeGreaterThan(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      refresh.error = null
+    }
+  })
+
+  it('keeps the charts when only the lineage map failed to refresh', () => {
+    lineagesState.value = { ...loadedLineages(LINEAGES), error: new Error('boom') }
+    render(<RetentionOverview />)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(charts.size).toBeGreaterThan(0)
   })
 })

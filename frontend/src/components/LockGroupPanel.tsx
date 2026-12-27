@@ -37,6 +37,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
+import { RefreshFailed } from '../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -308,7 +309,9 @@ function LockGroupPanel({
   const {
     data: groups = [],
     isLoading: groupsLoading,
-    isError: groupsError,
+    isLoadingError: groupsError,
+    isRefetchError: groupsStale,
+    refetch: refetchGroups,
   } = useQuery({
     queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
     queryFn: async () => {
@@ -329,7 +332,9 @@ function LockGroupPanel({
   const {
     data: allMembers = [],
     isLoading: membersLoading,
-    isError: membersError,
+    isLoadingError: membersError,
+    isRefetchError: membersStale,
+    refetch: refetchMembers,
   } = useQuery({
     queryKey: ['locked-group-members-panel', scenarioId, sessionPbId, groups.length],
     queryFn: async () => {
@@ -550,6 +555,15 @@ function LockGroupPanel({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
+          {!isLoading && !isQueryError && (groupsStale || membersStale) && (
+            <RefreshFailed
+              className="px-4 pt-3"
+              onRetry={() => {
+                if (groupsStale) void refetchGroups()
+                if (membersStale) void refetchMembers()
+              }}
+            />
+          )}
           {isLoading ? (
             <LoadingBlock>Loading groups...</LoadingBlock>
           ) : isQueryError ? (

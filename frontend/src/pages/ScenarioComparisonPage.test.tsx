@@ -484,6 +484,25 @@ describe('ValidationSection — QueryGuard four states', () => {
     expect(panel?.parentElement).toHaveClass('mb-6') // clear of the figures below, as the score card is
   })
 
+  it.each([
+    ['both sides are in: keeps the scores under one line', true],
+    ['one side never loaded: says it failed, never one side alone', false],
+  ])('a failed read, %s', (_, both) => {
+    render(
+      <ValidationSection
+        isLoading={false}
+        error={new Error('Network error')}
+        leftValidation={leftValidation}
+        rightValidation={both ? leftValidation : undefined}
+        leftScenarioName="Before"
+        rightScenarioName="After"
+      />
+    )
+    expect(screen.queryByText('Validation Details') !== null).toBe(both)
+    expect(screen.queryByText(/The last refresh failed/) !== null).toBe(both)
+    expect(screen.queryByText(/Failed to load/i) !== null).toBe(!both)
+  })
+
   it('empty state: renders empty message when both validations are null', () => {
     render(
       <ValidationSection

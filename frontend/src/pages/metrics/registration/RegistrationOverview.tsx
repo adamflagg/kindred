@@ -279,13 +279,15 @@ export default function RegistrationOverview() {
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
-  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock>Loading registration data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
   }
 
@@ -460,7 +462,12 @@ export default function RegistrationOverview() {
   )
 
   return (
-    <Busy busy={busy} what={String(busyYear)}>
+    <Busy
+      busy={busy}
+      what={String(busyYear)}
+      refreshFailed={error !== null}
+      onRetry={() => void refetch()}
+    >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <CompareBasisLine
           basis={compareBasis}

@@ -16,6 +16,8 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { RefreshFailed } from '../../../kit/QueryGuard'
+import { KIT_BTN } from '../../../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
@@ -51,7 +53,7 @@ export function CanonicalReferenceList({
   const [sortMode, setSortMode] = useState<SortMode>('popular')
   const [expandedName, setExpandedName] = useState<string | null>(null)
 
-  const { data, isLoading, isError } = useAllCanonicals(category, year)
+  const { data, isLoading, isError, refetch } = useAllCanonicals(category, year)
 
   // Client-side filter + sort
   const results = useMemo(() => {
@@ -127,11 +129,20 @@ export function CanonicalReferenceList({
         />
       )}
 
+      {isError && data && <RefreshFailed className="" onRetry={() => void refetch()} />}
+
       {/* Results */}
       {isLoading ? (
         <LoadingBlock>Loading entries...</LoadingBlock>
-      ) : isError ? (
-        <ErrorPanel title="Failed to load entries" />
+      ) : isError && !data ? (
+        <ErrorPanel
+          title="Failed to load entries"
+          action={
+            <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+              Try again
+            </button>
+          }
+        />
       ) : results.length > 0 ? (
         <div className="space-y-1">
           {results.map((entry) => (

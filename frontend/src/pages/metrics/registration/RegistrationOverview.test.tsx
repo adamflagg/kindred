@@ -591,3 +591,19 @@ describe('RegistrationOverview: the length bar counts a camper once per session,
     expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
   })
 })
+
+describe('RegistrationOverview: a refresh that fails after the page is up', () => {
+  it('keeps the numbers under one line, and Try again refetches', () => {
+    const refetch = vi.fn()
+    vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
+      primary: { data: mockData, isLoading: false, error: new Error('timeout'), refetch },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<RegistrationOverview />)
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('1,134')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+})

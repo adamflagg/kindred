@@ -8,12 +8,15 @@ import type { DrilldownAttendee, DrilldownFilter } from '../../types/metrics'
 // Default mock returns empty data
 let mockAttendees: DrilldownAttendee[] = []
 
+const mockRefresh = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }))
 // Mock the auth-dependent hook
 vi.mock('../../hooks/useDrilldownAttendees', () => ({
   useDrilldownAttendees: () => ({
     data: mockAttendees,
     isLoading: false,
-    error: null,
+    error: mockRefresh.error,
+    isRefetchError: mockRefresh.error !== null,
+    refetch: mockRefresh.refetch,
   }),
 }))
 
@@ -63,6 +66,20 @@ describe('DrillDownModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAttendees = []
+  })
+
+  it('keeps the list under one line when a later refresh fails', () => {
+    mockRefresh.error = new Error('offline')
+    try {
+      renderWithClient(<DrillDownModal {...defaultProps} />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load data/)).toBeNull()
+      expect(screen.getByRole('table')).toHaveTextContent('No campers found')
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(mockRefresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      mockRefresh.error = null
+    }
   })
 
   describe('keyboard accessibility', () => {

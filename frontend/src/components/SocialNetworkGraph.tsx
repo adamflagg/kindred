@@ -223,6 +223,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     isLoading,
     error,
     isFetching,
+    refetch,
   } = useScopedGraphData(dataSessionCmId, fetchFilter)
 
   // Graceful degradation: an active scope that resolves to zero nodes falls back
@@ -737,6 +738,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       error={error}
       data={graphData?.nodes.length ? graphData : undefined}
       label="social network"
+      onRetry={() => void refetch()}
       emptyMessage={graphData?.warnings?.[0] ?? 'No social network data available'}
     >
       {() => (

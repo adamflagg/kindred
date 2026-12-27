@@ -66,9 +66,10 @@ export function ZipCodes({ view }: { view: AidView }) {
       {refusal === null && (
         <QueryGuard
           isLoading={zip.isLoading}
-          error={zip.data ? null : zip.error}
+          error={zip.error}
           data={zip.data}
           label="ZIP codes"
+          onRetry={() => void zip.refetch()}
           emptyMessage="Nothing to show for this group."
         >
           {(data) => {

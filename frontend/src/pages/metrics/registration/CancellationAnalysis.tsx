@@ -243,7 +243,9 @@ export default function CancellationAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
-  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -275,7 +277,7 @@ export default function CancellationAnalysis() {
     [compData]
   )
 
-  if (pairingError && !isLoading && !error) {
+  if (pairingError && !isLoading && !(error && !data)) {
     return (
       <LoadError
         label="session pairing"

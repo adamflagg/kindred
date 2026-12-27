@@ -252,7 +252,7 @@ export default function VelocityPage() {
     return <LoadingBlock>Loading velocity data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="velocity" error={error} onRetry={() => void refetch()} />
   }
 
@@ -605,7 +605,12 @@ export default function VelocityPage() {
   ]
 
   return (
-    <Busy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData}
+      what={String(currentYear)}
+      refreshFailed={error !== null}
+      onRetry={() => void refetch()}
+    >
       <div className="space-y-6">
         {/* Controls */}
         <div data-tour="velocity-controls" data-app-chrome>

@@ -553,7 +553,7 @@ export default function WeekendRosterPage() {
       ) : (
         <QueryGuard
           isLoading={rosterQuery.isLoading}
-          error={rosterQuery.data ? null : rosterQuery.error}
+          error={rosterQuery.error}
           data={rosterQuery.data}
           label="weekend roster"
           onRetry={() => void rosterQuery.refetch()}
