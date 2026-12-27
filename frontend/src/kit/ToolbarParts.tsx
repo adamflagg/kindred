@@ -185,11 +185,10 @@ export function ToolbarText({
   return createElement(tag, { ...rest, className }, children)
 }
 
-export type ToolbarDividerVariant = 'bar' | 'geo'
+export type ToolbarDividerVariant = 'bar'
 
 const TOOLBAR_DIVIDERS: Record<ToolbarDividerVariant, string> = {
   bar: 'bg-border h-6 w-px',
-  geo: 'bg-border hidden h-5 w-px sm:block',
 }
 
 /** A vertical rule between toolbar groups. */

@@ -53,30 +53,6 @@ export type StatTileProps =
       readonly summary?: ReactNode
     }
 
-export type IconTint = 'blue' | 'emerald' | 'amber' | 'primary'
-export type IconTileProps =
-  | {
-      readonly variant: 'side'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly value: ReactNode
-      readonly label: ReactNode
-    }
-  | {
-      readonly variant: 'side-name'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly name: string
-      readonly label: ReactNode
-    }
-
-const ICON_TINT = {
-  blue: { chip: 'rounded-lg bg-blue-500/10 p-2', icon: 'h-5 w-5 text-blue-500' },
-  emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
-  amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
-  primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
-} as const
-
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
 
 const CAPS_LABEL = 'text-xs font-bold tracking-wider uppercase opacity-80'
@@ -190,45 +166,6 @@ export function StatTile(props: StatTileProps) {
             <span className={CAPS_VALUE}>{value}</span>
           </div>
           {summary !== undefined && <p className="truncate text-xs opacity-80">{summary}</p>}
-        </div>
-      )
-    }
-  }
-}
-
-export function IconTile(props: IconTileProps) {
-  switch (props.variant) {
-    case 'side': {
-      const { icon: Icon, tint, value, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div>
-              <div className="text-foreground text-2xl font-bold">{value}</div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
-        </div>
-      )
-    }
-    case 'side-name': {
-      const { icon: Icon, tint, name, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-foreground truncate text-lg font-bold" title={name}>
-                {name}
-              </div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
         </div>
       )
     }

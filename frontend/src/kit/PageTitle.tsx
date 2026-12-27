@@ -6,9 +6,9 @@ import { Card } from './CardSurface'
 
 /**
  * Page titles: the plain heading that opens a page (no forest band). PROVISIONAL (kit capture 10):
- * captured as-is from the debug pages (`debug`), the Analytics header (`metrics`), the Geographic
- * Analysis header (`geo`) and My Account (`account`). The four differ by accident (font, size,
- * icon placement) and are kept as they are. Module words come in as props.
+ * captured as-is from the debug pages (`debug`), the Analytics header (`metrics`), Registration's
+ * Geographic (`geo`; its controls share the title's line since look review 4) and My Account
+ * (`account`). The four differ by accident (font, size, icon placement) and are kept as they are. Module words come in as props.
  */
 
 export type PageTitleProps =
@@ -31,7 +31,14 @@ export type PageTitleProps =
       readonly subtitleTestId?: string
     }
   | {
-      readonly variant: 'geo' | 'account'
+      readonly variant: 'geo'
+      readonly icon: LucideIcon
+      readonly title: ReactNode
+      /** The page's own controls, at the right end of the title's line. */
+      readonly action?: ReactNode
+    }
+  | {
+      readonly variant: 'account'
       readonly icon: LucideIcon
       readonly title: ReactNode
       readonly subtitle: ReactNode
@@ -66,18 +73,19 @@ export function PageTitle(props: PageTitleProps) {
       </div>
     )
   }
-  const { icon: Icon, title, subtitle } = props
   if (props.variant === 'geo') {
+    const { icon: Icon, title, action } = props
     return (
-      <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <h1 className="text-foreground flex items-center gap-2 text-2xl font-bold">
           <Icon className="text-primary h-6 w-6" />
           {title}
         </h1>
-        <p className="text-muted-foreground mt-1">{subtitle}</p>
+        {action && <div className="ml-auto">{action}</div>}
       </div>
     )
   }
+  const { icon: Icon, title, subtitle } = props
   return (
     <Card pad="4-6" className="mb-6">
       <h1 className="font-display flex items-center gap-3 text-2xl font-bold sm:text-3xl">

@@ -1,4 +1,4 @@
-import { History, MapPin, User } from 'lucide-react'
+import { History, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import {
@@ -13,7 +13,6 @@ import {
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import {
   BandFigure,
-  IconTile,
   LoudCard,
   ScoreFigure,
   ScorePanel,
@@ -32,7 +31,6 @@ const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
-const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
 const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
@@ -394,32 +392,6 @@ export const entries: KitEntry[] = [
     ['tile.caps'],
     'caps tile with label and figure on one baseline row, optional truncating summary',
     () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
-  ),
-  make(
-    'tile.icon-side',
-    'side',
-    [GEO_CARDS],
-    ['tile.metric'],
-    'owner: the coloured icon chip is its unique value',
-    () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
-    'IconTile'
-  ),
-  make(
-    'tile.icon-name',
-    'side-name',
-    [GEO_CARDS],
-    ['tile.icon-side'],
-    '18px truncating name instead of a count',
-    () => (
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
-    ),
-    'IconTile'
   ),
   make(
     'tile.score-panel',

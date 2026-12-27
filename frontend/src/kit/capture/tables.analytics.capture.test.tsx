@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import { ChartSideTable } from '../../components/metrics/ChartSideTable'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
 import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
 import { SessionBunkHeatmap } from '../../components/metrics/SessionBunkHeatmap'
 import { SessionDetailsTable } from '../../components/metrics/SessionDetailsTable'
@@ -246,23 +245,6 @@ describe('Analytics components', () => {
       />
     )
     expectFixture('table', 'year-by-year-table', tablesOf(container, 'table', 2))
-  })
-
-  it('geo-detail-list', () => {
-    const { container } = render(
-      <GeoDetailList
-        data={[
-          { name: 'San Francisco, CA', count: 25, percentage: 30 },
-          { name: 'Portland, OR', count: 10, percentage: 12 },
-          { name: 'Denver, CO', count: 5, percentage: 6 },
-        ]}
-        category="city"
-        isOpen
-        selectedItem="Portland, OR"
-        onItemClick={() => {}}
-      />
-    )
-    expectFixture('table', 'geo-detail-list', tablesOf(container))
   })
 
   it('geo-comparison-detail-list', () => {
