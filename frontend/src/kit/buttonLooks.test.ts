@@ -90,7 +90,7 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ],
   [
     'dottedNameLink',
-    'text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none',
+    'text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none dark:hover:decoration-current dark:focus:decoration-current',
   ],
   [
     'amberIconXxs',
