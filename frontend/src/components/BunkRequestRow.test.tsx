@@ -516,7 +516,7 @@ describe('BunkRequestRow — what became of the request', () => {
     const { container } = render(
       <BunkRequestRow request={agePreference({ age_preference_target: '' })} />
     )
-    expect(container).toHaveTextContent('Age preference, older or younger not chosen')
+    expect(container).toHaveTextContent(/^Older or younger not chosen$/)
     expect(container).not.toHaveTextContent('Prefers bunking with')
   })
 

@@ -265,7 +265,7 @@ describe('CamperRequestSummary', () => {
     ])
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="reqBlank" />)
     const row = await screen.findByTestId('request-row-reqBlank')
-    expect(row).toHaveTextContent('older or younger not chosen')
+    expect(row).toHaveTextContent('Older or younger not chosen')
     expect(row).toHaveTextContent('Current request')
   })
 

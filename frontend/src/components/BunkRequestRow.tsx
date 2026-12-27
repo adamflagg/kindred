@@ -91,7 +91,7 @@ function typeDot(requestType: string) {
 // What became of a request that isn't approved, and why. A reason left over from
 // before staff decided ("Matched" on a declined row) is not shown.
 function StatusNote({ request }: { request: BunkRequestsResponse }) {
-  if (!request.status || request.status === 'resolved') return null
+  if (request.status === 'resolved') return null
   return (
     <span className="text-muted-foreground truncate text-[11px]">
       · {sentenceCase(request.status)}
@@ -184,10 +184,7 @@ export function BunkRequestRow({
             campers
           </span>
         ) : (
-          <span>
-            Age preference,{' '}
-            <span className="text-foreground font-medium">older or younger not chosen</span>
-          </span>
+          <span className="text-foreground font-medium">Older or younger not chosen</span>
         )}
         <StatusNote request={request} />
         {badge}
