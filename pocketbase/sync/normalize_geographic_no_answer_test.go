@@ -26,6 +26,9 @@ func TestNoAnswer_EmptiesWhatAnEarlierRunStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := s.camper(map[string]any{"school": "Oakwood Academy"})
+	noTown := map[string]any{"address_city": "Tba", "address_state": "CA", "normalized_city": "Tba, CA"}
+	noTownCamper := s.camper(noTown)
+	noTownParent := s.relative(noTown)
 
 	s.mustSync()
 
@@ -38,6 +41,8 @@ func TestNoAnswer_EmptiesWhatAnEarlierRunStored(t *testing.T) {
 	s.expect("sibling with no enrollment", sibling, "normalized_school", "")
 	s.expect("parent whose answer nobody asked about", parent, "normalized_school", "Kept")
 	s.expect("another camper", other, "normalized_school", "Oakwood Academy")
+	s.expect("camper with no town", noTownCamper, "normalized_city", "")
+	s.expect("parent with no town", noTownParent, "normalized_city", "")
 	if len(s.asked) != 0 || len(s.askedOf) != 0 {
 		t.Errorf("asked about a no-answer with its town: %v %v", s.asked, s.askedOf)
 	}

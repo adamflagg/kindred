@@ -193,6 +193,13 @@ class TestTownsAbroad:
         assert set(self._named(typed, known(kind, "Tel-Aviv", country="IL")).values()) == {"Tel-Aviv"}
         assert self._named(typed[:1], known(kind, "Tel Aviv", country="JO")) == {"tel aviv": "tel aviv"}
 
+    @pytest.mark.parametrize("kind", ["approved", "saved"])
+    def test_a_name_saved_without_its_country_holds(self, kind: KnownNameKind) -> None:
+        """A merge, a rename and a spot are saved with none. A merge finds the exact name only."""
+        typed = [("tel aviv", "IL"), ("Tel Aviv", "IL")]
+        names = [*known(kind, "tel aviv"), *known("last_season", "Tel Aviv", country="IL")]
+        assert set(self._named(typed, names).values()) == {"tel aviv"}
+
     def test_staff_before_last_season(self) -> None:
         names = [*known("last_season", "tel aviv", country="IL"), *known("approved", "Tel-Aviv", country="IL")]
         assert self._named([("Tel Aviv", "IL")], names) == {"Tel Aviv": "Tel-Aviv"}

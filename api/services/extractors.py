@@ -102,8 +102,11 @@ def extract_school(person: Any) -> str:
 
 
 def extract_city(person: Any) -> str:
-    """Extract city from person, preferring normalized_city."""
-    return getattr(person, "normalized_city", None) or getattr(person, "address_city", "") or ""
+    """Extract city from person, preferring normalized_city. "TBA" and the like are no town."""
+    if normalized := getattr(person, "normalized_city", None):
+        return str(normalized)
+    typed = getattr(person, "address_city", None) or ""
+    return "" if is_no_answer(typed) else typed
 
 
 def extract_synagogue(person: Any) -> str:

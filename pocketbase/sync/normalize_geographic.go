@@ -806,9 +806,8 @@ func (n *NormalizeGeographicSync) normalizeCitiesByContext(
 			return nil, err
 		}
 		for key := range groups[geoCtx] {
-			if normalized, ok := results[key.Value]; ok {
-				result[cityLookupKey(key.Value, key.State, key.Country)] = normalizedEntry(normalized)
-			}
+			// One left out of the reply names no place, as in normalizeWithPython
+			result[cityLookupKey(key.Value, key.State, key.Country)] = normalizedEntry(results[key.Value])
 		}
 	}
 	return result, nil
@@ -1263,7 +1262,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 				if town == "" {
 					town = lookup.cityNameAnyCountry(city, state, aliasOverrides, mergeOverrides)
 				}
-				setResolved("normalized_city", town, false)
+				_, seen := lookup.cityByState[cityLookupKey(city, state, "")]
+				setResolved("normalized_city", town, seen)
 			} else if clearCity {
 				set("normalized_city", "")
 			}

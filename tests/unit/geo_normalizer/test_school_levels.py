@@ -7,7 +7,7 @@ real list, which is public.
 import pytest
 
 from bunking.geo_normalizer.known_schools import ALSO_CALLED
-from bunking.geo_normalizer.normalizer import _load_school_lookup
+from bunking.geo_normalizer.normalizer import _load_school_lookup, normalize_school_value
 from bunking.geo_normalizer.school_levels import Place, SchoolMap, school_map, school_near
 
 TOWNS = {
@@ -234,6 +234,13 @@ class TestOnTheRealList:
         """Sebastopol's Park Side Elementary, though the group's own spelling is a school in Pittsburg."""
         assert school_near(typed, name, "Sebastopol, CA") == "Park Side Elementary"
 
+    @pytest.mark.parametrize(
+        ("typed", "town"), [("Willard", "Santa Ana, CA"), ("Clark", "Clovis, CA"), ("La Paz", "Mission Viejo, CA")]
+    )
+    def test_a_level_the_state_calls_otherwise_is_one_row(self, typed: str, town: str) -> None:
+        """The state says "Willard Intermediate", and "Willard Middle School" is stored as "Willard Middle"."""
+        assert school_near(typed, typed, town) == normalize_school_value(f"{typed} Middle School") == f"{typed} Middle"
+
     def test_a_school_the_state_writes_last_name_first_keeps_the_row_families_write(self) -> None:
         """ "Chavez (Cesar) Elementary" there, and "Cesar Chavez Elementary" is what a full answer is stored under."""
         assert school_near("Cesar Chavez", "Cesar Chavez", "San Francisco, CA") == "Cesar Chavez Elementary"
@@ -272,6 +279,13 @@ class TestThePlaceNearestItsCampers:
     @pytest.mark.parametrize("towns", [(), ("Nowhere, CA",), ("",), ("Larkmoor",)])
     def test_no_town_to_measure_from_is_no_answer(self, towns: tuple[str, ...]) -> None:
         assert self._nearest(*towns) is None
+
+    def test_a_camper_who_lives_near_none_of_them_has_no_say(self) -> None:
+        """Theirs is a school the list lacks, or they moved: Oakland's "Preschool" is not the one in Lake Elsinore."""
+        schools = SchoolMap(self.PLACES, TOWNS | {"Larkmoor, CA": (36.00, -122.00)})
+        assert schools.nearest_place("Pearmain Middle", ["Larkmoor, CA"] * 2) is None
+        towns = [*["Larkmoor, CA"] * 2, "Coldwater Bend, CA"]
+        assert _town(schools.nearest_place("Pearmain Middle", towns)) == "Coldwater Bend"
 
     def test_a_name_with_one_place_or_none_is_no_question(self) -> None:
         assert self._nearest("Ambervale, CA", name="Umberland High") is None

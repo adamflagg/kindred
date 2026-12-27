@@ -21,7 +21,7 @@ from statistics import median
 from typing import NamedTuple
 
 from bunking.geo_normalizer.known_schools import ALSO_CALLED, CALLED, EITHER_OF_TWO
-from bunking.geo_normalizer.names import is_same_name, is_same_school, is_same_word, split_school
+from bunking.geo_normalizer.names import is_other_level, is_same_name, is_same_word, split_school
 from bunking.geo_normalizer.normalizer import (
     _load_school_lookup,
     _load_school_words,
@@ -150,8 +150,7 @@ class SchoolMap:
     def nearest_place(self, name: str, towns: Iterable[str]) -> Place | None:
         """Of several schools called `name`, the one that most of the campers from these towns ("City, ST") live nearest.
 
-        None when the name has one place, or no camper's town is one on the map: there is nothing to choose, or to
-        choose by.
+        None when the name has one place, or no camper lives near one: there is nothing to choose, or to choose by.
         """
         if not self.has_several(name):
             return None
@@ -164,8 +163,12 @@ class SchoolMap:
             if state != "CA" or centre is None:  # the list is California's
                 continue
             # A school in the campers' own town comes before one just over its border
-            nearest = min((place.town.lower() != town_name.lower(), _km(centre, place.at), place) for place in places)
-            campers[nearest[2]] += count
+            elsewhere, _, nearest = min(
+                (place.town.lower() != town_name.lower(), _km(centre, place.at), place) for place in places
+            )
+            if elsewhere and self.km_from(town, nearest.at) > NEAR_ANOTHER_TOWN_KM:
+                continue  # theirs is one the list lacks, or they moved
+            campers[nearest] += count
             for place in places:
                 away[place] += count * _km(centre, place.at)
         return max(sorted(campers), key=lambda place: (campers[place], -away[place]), default=None)
@@ -246,14 +249,13 @@ def _first_name_first(name: str) -> str:
 
 def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
     """The name the school's other spellings are stored under, so that this one lands on the same row."""
-    if _first_name_first(listed) == listed:
-        # Written as families write it. What `answer` leads to may be a far school that reads like this one.
-        return normalize_school_value(listed)
     lookup, _ = _load_school_lookup()
+    words = sorted(split_school(listed)[0])
     for level in sorted(levels):
         # What a family that did write the level gets
         stored = normalize_school_value(f"{answer} {level}")
-        if stored.lower() in lookup and is_same_school(stored, listed, _load_school_words()):
+        # Spelled another way it is a far school that reads like this one: Parkside, not Park Side
+        if stored.lower() in lookup and sorted(split_school(stored)[0]) == words and not is_other_level(stored, listed):
             return stored
     return normalize_school_value(listed)
 

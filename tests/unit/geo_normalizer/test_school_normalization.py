@@ -632,6 +632,15 @@ class TestNoAnswer:
             "—",
             "No.",
             "No School",
+            "No school yet",
+            "Not in school yet",
+            "Not sure yet",
+            "Don\u2019t know",
+            "None currently",
+            "None at this time",
+            "None right now",
+            "None at present",
+            "Not currently",
         ]
         + ["emma.johnson@example.com", " Emma@Example.com "],
     )

@@ -230,13 +230,23 @@ STATE_SUFFIX_PATTERN = re.compile(r",\s*[A-Z]{2}(\s+\d{5}(-\d{4})?)?$", re.IGNOR
 _NO_ANSWERS = frozenset(
     {
         "",
+        "dontknow",
         "na",
         "no",
         "nocongregation",
         "none",
+        "noneatpresent",
+        "noneatthistime",
+        "nonecurrently",
+        "nonerightnow",
         "noneyet",
         "noschool",
+        "noschoolyet",
         "notapplicable",
+        "notcurrently",
+        "notinschoolyet",
+        "notsure",
+        "notsureyet",
         "notyet",
         "null",
         "tba",
@@ -923,17 +933,21 @@ _FIRST_CHOICE: tuple[KnownNameKind, ...] = ("approved", "saved", "last_season")
 def _normalize_towns_abroad(items: Sequence[dict[str, str]], names: Sequence[KnownName]) -> dict[str, NormalizedResult]:
     """Join the spellings of a town abroad. No list knows these towns, so nothing looser than the above is safe.
 
-    The name is staff's, else last season's, else the plainest spelling.
+    The name is staff's, else last season's, else the plainest spelling. Only an approval is saved with its country, so
+    a name of staff's without one counts in every country.
     """
 
     def town(name: str, country: str) -> tuple[str, str]:
         return country.strip().upper(), _SPACES_AND_HYPHENS.sub("", name).casefold()
 
+    countries = {item["country"] for item in items}
     spellings: dict[tuple[str, str], list[tuple[int, str]]] = {}
     for known in names:
         if known.kind in _FIRST_CHOICE:
             rank = _FIRST_CHOICE.index(known.kind)
-            spellings.setdefault(town(known.name, known.country), []).append((rank, known.name))
+            anywhere = not known.country and known.kind != "last_season"
+            for country in countries if anywhere else {known.country}:
+                spellings.setdefault(town(known.name, country), []).append((rank, known.name))
     for item in items:
         typed = (len(_FIRST_CHOICE), " ".join(item["value"].split()))
         spellings.setdefault(town(item["value"], item["country"]), []).append(typed)
