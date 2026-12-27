@@ -262,7 +262,7 @@ describe('Check Bunking, the top of the window', () => {
             issues: found,
           } as never
         }
-        impossibilityReport={{ ...impossible, total_impossible: 0, by_reason: {} } as never}
+        impossibilityReport={{ ...impossible, total_impossible: 0, by_reason: {} }}
       />
     )
     return screen.getByTestId('dialog-head')
