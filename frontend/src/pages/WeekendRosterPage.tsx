@@ -369,6 +369,10 @@ export default function WeekendRosterPage() {
   } = usePanelParty(parties)
   useDismissOnDeadSpace(familyPanelParty !== null, requestFamilyPanelClose)
 
+  // Housing and Map each draw their own list of families still to place, in the corner, and both stay mounted: this is
+  // which one is open. The amber words beside the tabs open the tab's own, and take the other tabs to Housing's.
+  const [queueView, setQueueView] = useState<'housing' | 'map' | null>(null)
+
   // Closed when the weekend changes, during render, as the three tabs close
   // theirs (kindred#2138): a family enrolled in both weekends still matches, so
   // the hook's own guard never fires. THE YEAR AND THE ID, because CampMinder
@@ -378,6 +382,7 @@ export default function WeekendRosterPage() {
   if (weekend !== lastWeekend) {
     setLastWeekend(weekend)
     closeFamilyPanel()
+    setQueueView(null)
   }
 
   /**
@@ -421,9 +426,6 @@ export default function WeekendRosterPage() {
     void navigate(`/weekend/${sessionRef ?? ''}/${next}${search}`, { replace: true })
   }
 
-  // Housing and Map each draw their own list of families still to place, in the corner, and both stay mounted: this is
-  // which one is open. The amber words beside the tabs open the tab's own, and take the other tabs to Housing's.
-  const [queueView, setQueueView] = useState<'housing' | 'map' | null>(null)
   const queueOn = (tab: 'housing' | 'map') => ({
     queueOpen: queueView === tab,
     onQueueOpenChange: (open: boolean) => setQueueView(open ? tab : null),

@@ -5,7 +5,7 @@
  * between weekends belongs to the lander; this page's title doubles as the
  * switcher, mirroring the summer session header.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1707,6 +1707,21 @@ describe('the figures beside the tabs (owner, 2026-12-26)', () => {
     await userEvent.click(amber())
     expect(screen.getByRole('tab', { name: /Housing/ })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByPlaceholderText('Filter by name...')).toBeVisible()
+  })
+
+  // A family's panel, opened from the list, keeps the list up beside it: the press on the switcher then closes neither.
+  it('shut the list when the switcher opens another weekend', async () => {
+    renderPage('fc1', 'housing')
+    await screen.findByRole('button', { name: /1 unplaced parties/ })
+    await userEvent.click(amber())
+    const list = openQueues()[0]?.closest<HTMLElement>('[data-floating-badge]')
+    await userEvent.click(within(list ?? document.body).getByText(/Birdsong/))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/housing$/)
+    expect(openQueues()).toHaveLength(0)
   })
 
   it("open the map's own list on the Map tab, and only that one", async () => {

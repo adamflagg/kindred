@@ -52,7 +52,7 @@ describe('TabRowTodo', () => {
         <TabRowTodo count={1} one="needs a cabin" many="need a cabin" onClick={() => {}} />
         <p>the board</p>
         <FloatingQueueBadge
-          items={['Chen']}
+          items={['Birdsong']}
           sortKey={(x) => [x]}
           getSearchText={(x) => x}
           renderList={(rows) => rows.join()}

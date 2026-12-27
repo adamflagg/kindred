@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { KIT_SMALL } from './tokens'
 
 /**
  * The figures of a board, at the free end of its tab row (owner, 2026-12-26: "Up beside the tabs"), so the cabins
@@ -25,7 +26,7 @@ export function TabRowFigure({
   readonly small?: boolean
   readonly children: ReactNode
 }) {
-  if (small) return <span className="text-xs">{children}</span>
+  if (small) return <span className={KIT_SMALL}>{children}</span>
   return (
     <span className="[&_b]:text-foreground whitespace-nowrap tabular-nums [&_b]:font-semibold">
       {children}
