@@ -7,13 +7,14 @@
  * D-UNCOVERED (owner, 2026-10-15; #3207): an error offers "Try again" (the app itself asks once more only when the
  * connection drops or the server is briefly away: utils/queryRetry.ts), and while the previous result stands in for
  * the next one (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
- * label never sits over the old season's numbers unmarked. Pages that handle their states inline
- * use `LoadError` and `Busy` directly.
+ * label never sits over the old season's numbers unmarked. When a refresh fails after the page is up, the page stays
+ * under one line that says so (`FailedLine`). Pages that handle their states inline use `LoadError`,
+ * `FailedLine` and `Busy` directly.
  */
 
 import type { ReactNode } from 'react'
-import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from './States'
-import { KIT_BTN } from './tokens'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, StateLine } from './States'
+import { KIT_BTN, KIT_LINK_SM } from './tokens'
 
 /** The failed panel, with "Try again" when the page can refetch. */
 export function LoadError({
@@ -44,6 +45,36 @@ export function LoadError({
 }
 
 /**
+ * One small line with "Try again", where the failed panel would be too much. By default it stands over a page that keeps
+ * its data when a later refresh failed (owner, 2026-12-26): `QueryGuard` and `Busy` draw it, and a page with neither puts
+ * it above what it keeps. With words of its own it names something small that could not be read.
+ */
+export function FailedLine({
+  onRetry,
+  className = 'mb-2',
+  children = 'The last refresh failed, so this may be out of date.',
+}: {
+  onRetry?: (() => void) | undefined
+  /** Placement only. */
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <StateLine tone="error" small className={className}>
+      {children}
+      {onRetry && (
+        <>
+          {' '}
+          <button type="button" data-app-chrome className={KIT_LINK_SM} onClick={onRetry}>
+            Try again
+          </button>
+        </>
+      )}
+    </StateLine>
+  )
+}
+
+/**
  * The busy cue: while `busy`, the children dim and go inert under "Loading {what}…". By default they are drawn afresh when
  * it starts and ends, so a table forgets its sort; `steady` keeps them, for a page whose own controls start the wait. It
  * puts two plain wrappers around the children, so use it round a page's one root element.
@@ -52,15 +83,29 @@ export function Busy({
   busy,
   what,
   steady = false,
+  refreshFailed = false,
+  onRetry,
   children,
 }: {
   busy: boolean | undefined
   what: string | undefined
   steady?: boolean
+  /** The page is up and its last refresh failed: `FailedLine` stands above it. */
+  refreshFailed?: boolean
+  onRetry?: (() => void) | undefined
   children: ReactNode
 }) {
-  if (!busy && !steady) return <>{children}</>
-  return (
+  // The note keeps its own place in the tree, so the page under it is never drawn afresh when it comes or goes.
+  const note = refreshFailed && <FailedLine onRetry={onRetry} />
+  if (!busy && !steady) {
+    return (
+      <>
+        {note}
+        {children}
+      </>
+    )
+  }
+  const region = (
     <div className={busy ? 'space-y-2' : undefined}>
       {busy && (
         <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
@@ -78,11 +123,19 @@ export function Busy({
       </div>
     </div>
   )
+  return (
+    <>
+      {note}
+      {region}
+    </>
+  )
 }
 
 interface QueryGuardProps<T> {
   isLoading: boolean
+  /** The read's own error, as it is: with `data` it is a refresh that failed, and the page stays under one line. */
   error: Error | null
+  /** Undefined until the read has loaded. A page made of several reads gives it only once all of them have. */
   data: T | undefined
   label: string
   emptyMessage?: string
@@ -113,7 +166,7 @@ export function QueryGuard<T>({
     return <LoadingBlock>Loading {label} data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label={label} error={error} onRetry={onRetry} frame={frame} />
   }
 
@@ -122,7 +175,12 @@ export function QueryGuard<T>({
   }
 
   return (
-    <Busy busy={isPlaceholderData} what={loadingLabel}>
+    <Busy
+      busy={isPlaceholderData}
+      what={loadingLabel}
+      refreshFailed={error !== null}
+      onRetry={onRetry}
+    >
       {children(data)}
     </Busy>
   )

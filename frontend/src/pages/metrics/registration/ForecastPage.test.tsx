@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -879,5 +879,29 @@ describe('ForecastPage sort headers (#3207 PR 10 scan)', () => {
     renderWithProviders(<ForecastPage />)
     fireEvent.click(await screen.findByRole('button', { name: /^vs same point/ }))
     expect(order()).toEqual(['Session 3', 'Session 2', 'Session 4'])
+  })
+})
+
+describe('ForecastPage: a refresh that fails after the page is up', () => {
+  it('keeps the table under one line until Try again works', async () => {
+    mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
+    setupMockFetch(mockResponse([session({ session_name: 'Session 2' })]))
+    const client = createTestQueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ForecastPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await screen.findByText('Session 2')
+    mockFetch.mockRejectedValue(new Error('offline'))
+    await act(() => client.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText('Session 2')).toBeInTheDocument()
+
+    setupMockFetch(mockResponse([session({ session_name: 'Session 2' })]))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 })

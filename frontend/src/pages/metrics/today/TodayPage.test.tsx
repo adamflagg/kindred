@@ -1768,3 +1768,53 @@ describe('Today › an open camper list', () => {
     vi.mocked(useDrilldown).mockImplementation(mocked)
   })
 })
+
+describe('Today › a refresh that fails after the page is up (owner, 2026-12-26)', () => {
+  const oneSession = () =>
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedSessionCmId: 1000200,
+        selectedSession: { cm_id: 1000200, name: 'Session 2' },
+      })
+    )
+  const sessions = (data: ApiTodaySessions | undefined, refetch = vi.fn()) =>
+    vi
+      .mocked(useTodaySessions)
+      .mockReturnValue(
+        q(data, { error: new Error('boom'), refetch }) as unknown as ReturnType<
+          typeof useTodaySessions
+        >
+      )
+
+  it('Session fill keeps its table under one line, and its note', () => {
+    const refetch = vi.fn()
+    sessions(SESSIONS, refetch)
+    renderPage()
+    expect(within(fill()).getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(within(fill()).getAllByRole('row').length).toBeGreaterThan(2)
+    expect(
+      screen.getAllByRole('listitem').some((line) => line.textContent.includes('Fill: Goal'))
+    ).toBe(true)
+    fireEvent.click(within(fill()).getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalled()
+    expect(within(hero()).queryByText(/The last refresh failed/)).toBeNull()
+  })
+
+  it('one session picked: the hero keeps its figure, whose Session fill is only out of date', () => {
+    oneSession()
+    sessions(SESSIONS)
+    renderPage()
+    expect(within(hero()).getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(within(hero()).getByTestId('hero-figure')).toBeInTheDocument()
+  })
+
+  it('Newly enrolled keeps its list under one line', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q(RECENT, { error: new Error('boom') }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(recent()).toHaveTextContent('Liam Garcia')
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+  })
+})

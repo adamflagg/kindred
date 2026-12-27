@@ -140,6 +140,8 @@ export interface UseCamperHistoryResult {
   counts: JourneyCounts
   isLoading: boolean
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
 }
 
 export function useCamperHistory(
@@ -162,6 +164,7 @@ export function useCamperHistory(
     data: currentRows = NO_CURRENT,
     isLoading,
     error,
+    isRefetchError,
   } = useQuery({
     queryKey: queryKeys.currentYearCamperRows(personCmId, currentYear, currentYearCampers),
     queryFn: async () => {
@@ -224,6 +227,7 @@ export function useCamperHistory(
     camperHistory,
     counts: journey.counts,
     isLoading: isLoading || journey.isLoading,
-    error: error ?? journey.error,
+    error: (isRefetchError ? null : error) ?? journey.error,
+    refreshFailed: isRefetchError || journey.refreshFailed,
   }
 }

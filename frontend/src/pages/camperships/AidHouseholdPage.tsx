@@ -276,10 +276,11 @@ export default function AidHouseholdPage() {
       ) : (
         <QueryGuard
           isLoading={page.isLoading}
-          // Decision 33: a failed background refetch keeps what loaded.
-          error={data ? null : page.error}
+          // Decision 33: a failed background refetch keeps what loaded, and the guard says so.
+          error={page.error}
           data={data}
           label="household"
+          onRetry={() => void page.refetch()}
         >
           {(loaded) => (
             <HouseholdBody

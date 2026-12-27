@@ -1,5 +1,5 @@
 /** The journey section every side panel shares: a camper's, an adult guest's, a household's. */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -61,5 +61,18 @@ describe('CampJourneySection', () => {
     unmount()
     show({ rows: [], emptyText: 'No family camp history on file' })
     expect(screen.getByText('No family camp history on file')).toBeInTheDocument()
+  })
+
+  it('says a refresh failed with no rows too, where "none" may no longer be so', () => {
+    const onRetry = vi.fn()
+    const failed = { rows: [], refreshFailed: true, onRetry }
+    const { unmount } = show({ ...failed, emptyText: 'No family camp history on file' })
+    expect(screen.getByText('No family camp history on file')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    unmount()
+    show(failed)
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 })

@@ -44,6 +44,7 @@ import {
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
@@ -234,7 +235,10 @@ export default function WaitlistAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
-  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
+  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -269,23 +273,29 @@ export default function WaitlistAnalysis() {
     [compData]
   )
 
-  if (pairingError && !isLoading && !error) {
+  if (pairingError && !isLoading && !(error && !data)) {
     return (
       <LoadError
         label="session pairing"
         error={pairingError}
-        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
 
   return (
     <QueryGuard
-      onRetry={() => void refetch()}
+      onRetry={() => {
+        if (error) void refetch()
+        beside.retry()
+      }}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
-      error={error}
+      error={error ?? beside.error}
       data={data}
       label="waitlist"
     >

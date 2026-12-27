@@ -289,9 +289,10 @@ export function RoundsBudgetTab() {
   return (
     <QueryGuard
       isLoading={budget.isLoading}
-      error={budget.data ? null : budget.error}
+      error={budget.error}
       data={budget.data}
       label="Rounds & budget"
+      onRetry={() => void budget.refetch()}
     >
       {/* Keyed by season: an open Edit Plan… must not carry one season's figures to another's draft. */}
       {(data) => <RoundsBudgetBody key={view.year} budget={data} view={view} />}

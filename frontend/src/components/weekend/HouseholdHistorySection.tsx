@@ -157,7 +157,7 @@ export function HouseholdHistorySection({
   householdCmId,
   currentYear,
 }: HouseholdHistorySectionProps) {
-  const { data, isLoading, error } = useHouseholdJourney(householdCmId)
+  const { data, isLoading, error, isRefetchError, refetch } = useHouseholdJourney(householdCmId)
   const [open, setOpen] = useState(true)
   const [openRow, setOpenRow] = useState<HouseholdJourneyRow | null>(null)
 
@@ -173,7 +173,9 @@ export function HouseholdHistorySection({
         emptyText="No family camp history on file"
         rows={historyRows(years, currentYear, setOpenRow)}
         isLoading={isLoading}
-        error={error}
+        error={isRefetchError ? null : error}
+        refreshFailed={isRefetchError}
+        onRetry={() => void refetch()}
         // No badge until there is a record: "0" over a spinner calls a returning family a first-timer.
         note={years.length > 0 ? years.length : undefined}
         open={open}

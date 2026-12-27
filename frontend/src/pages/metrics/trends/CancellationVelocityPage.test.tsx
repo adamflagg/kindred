@@ -115,11 +115,13 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
 
 const mockState = { data: mockVelocityData, isPlaceholderData: false }
 
+const refresh = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }))
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({
     data: mockState.data,
     isLoading: false,
-    error: null,
+    error: refresh.error,
+    refetch: refresh.refetch,
     isPlaceholderData: mockState.isPlaceholderData,
   }),
 }))
@@ -844,5 +846,21 @@ describe('CancellationVelocityPage: what a session compares with (owner, 2026-12
     expect(screen.getByText('No 2-week program in 2025.')).toBeInTheDocument()
     expect(mockControls.dropDefaultPrior).not.toHaveBeenCalled()
     expect(screen.queryByText('no history')).toBeNull()
+  })
+})
+
+describe('CancellationVelocityPage: a refresh that fails after the page is up', () => {
+  it('keeps the charts under one line, and Try again refetches', () => {
+    refresh.error = new Error('boom')
+    try {
+      render(<CancellationVelocityPage />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByTestId('responsive-container').length).toBeGreaterThan(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      refresh.error = null
+    }
   })
 })

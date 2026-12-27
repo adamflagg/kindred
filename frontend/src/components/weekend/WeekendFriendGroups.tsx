@@ -675,7 +675,7 @@ export function WeekendFriendGroups({
         // in-flight and the not-yet-asked cases, which is what the user is
         // actually looking at.
         isLoading={groupsQuery.isPending}
-        error={groupsQuery.data ? null : groupsQuery.error}
+        error={groupsQuery.error}
         data={groupsQuery.data}
         label="friend group"
         onRetry={() => void groupsQuery.refetch()}
