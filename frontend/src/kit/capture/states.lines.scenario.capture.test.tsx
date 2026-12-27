@@ -115,9 +115,7 @@ async function renderWithDraft() {
   fireEvent.click(trigger)
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
   await waitFor(() => {
-    expect(screen.getByText('Total Campers').closest('p')?.nextElementSibling?.textContent).toBe(
-      '4'
-    )
+    expect(screen.getByTestId('compare-placed').children[2]?.textContent).toBe('4')
   }, CAPTURE_WAIT)
   return view
 }

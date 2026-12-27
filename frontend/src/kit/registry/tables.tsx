@@ -171,7 +171,7 @@ export const entries: KitEntry[] = [
   look(
     'scenarioChanges',
     ['table.sheets', 'table.analytics-report'],
-    'uppercase tracked header, divided body',
+    'uppercase tracked header, divided 34px rows, no box round it (look review 4, 2026-12-26)',
     ['frontend/src/pages/ScenarioComparisonPage.tsx']
   ),
   look(

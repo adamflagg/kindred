@@ -196,9 +196,9 @@ const PINNED: Array<[string, string, string, string]> = [
   ],
   [
     'scenarioChanges',
-    'w-full',
-    'text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase',
-    'px-4 py-3',
+    'w-full text-sm',
+    'text-muted-foreground px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
+    'px-2 py-[7px]',
   ],
   [
     'diagnostics',

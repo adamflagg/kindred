@@ -1,4 +1,4 @@
-// Kit capture 02b (cards): ScenarioComparisonPage's card surfaces (changes table, validation, bunk
+// Kit capture 02b (cards): ScenarioComparisonPage's card surfaces (bunk
 // comparison card). Same data-layer mocks as the tiles capture. Fixtures generated on the unmigrated
 // code (commit A).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -113,30 +113,12 @@ async function renderWithDraft() {
   fireEvent.click(trigger)
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
   await waitFor(() => {
-    expect(screen.getByText('Total Campers').closest('p')?.nextElementSibling?.textContent).toBe(
-      '3'
-    )
+    expect(screen.getByTestId('compare-placed').children[2]?.textContent).toBe('3')
   }, CAPTURE_WAIT)
   return view
 }
 
 describe('card surfaces: scenario comparison', () => {
-  it('card-scenario-comparison-changes-table', async () => {
-    await renderWithDraft()
-    const card = screen.getByText('Camper').closest('.card-lodge')
-    if (!card) throw new Error('changes table card not found')
-    expectFixture('card', 'scenario-comparison-page-1124', normalisedOuterHtml(card))
-  })
-
-  it('card-scenario-comparison-validation', async () => {
-    await renderWithDraft()
-    const card = await screen
-      .findByText('Validation Details', undefined, CAPTURE_WAIT)
-      .then((el) => el.closest('.card-lodge'))
-    if (!card) throw new Error('validation card not found')
-    expectFixture('card', 'scenario-comparison-page-1230', normalisedOuterHtml(card))
-  })
-
   it('card-scenario-comparison-bunk-card', async () => {
     await renderWithDraft()
     fireEvent.click(screen.getByRole('button', { name: /Split View/ }))
