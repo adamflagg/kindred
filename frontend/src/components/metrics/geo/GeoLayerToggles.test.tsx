@@ -79,8 +79,14 @@ describe('GeoLayerToggles', () => {
   })
 
   it('without counts is the map’s own row: its three layers and the zones, no Regions list', () => {
-    const { counts: _counts, ...map } = defaultProps
-    render(<GeoLayerToggles {...map} />)
+    render(
+      <GeoLayerToggles
+        activeLayers={defaultProps.activeLayers}
+        onToggleLayer={vi.fn()}
+        showRegions
+        onToggleRegions={vi.fn()}
+      />
+    )
     expect(screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)).toEqual([
       'Cities',
       'Schools',

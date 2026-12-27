@@ -71,11 +71,11 @@ export function RankList({
           </>
         )
         return (
-          <li key={row.name}>
+          <li key={row.name} className="break-inside-avoid">
             {onPick ? (
               <button
                 type="button"
-                className={`${face} hover:bg-muted cursor-pointer`}
+                className={`${face} hover:bg-muted cursor-pointer focus-visible:-outline-offset-2`}
                 onClick={() => onPick(row.name)}
               >
                 {inner}

@@ -64,7 +64,9 @@ export function GeoLayerToggles({
       {/* Secondary toggles */}
       <label className="flex cursor-pointer items-center gap-1.5 text-sm">
         <Checkbox look="geoLayer" checked={showRegions} onChange={onToggleRegions} />
-        <span className="text-muted-foreground">Region zones</span>
+        <span className={showRegions ? 'text-foreground' : 'text-muted-foreground'}>
+          Region zones
+        </span>
       </label>
     </ToolbarRow>
   )
