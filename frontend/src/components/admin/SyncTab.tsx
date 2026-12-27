@@ -916,7 +916,7 @@ export function SyncTab() {
                     <div key={item.id} className="flex flex-shrink-0 items-center gap-1">
                       <div
                         className={clsx(
-                          'group flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-all',
+                          'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-all',
                           'bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/30 dark:to-amber-900/10',
                           'border-amber-200 hover:border-amber-300 dark:border-amber-800 dark:hover:border-amber-700'
                         )}

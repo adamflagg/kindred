@@ -1474,6 +1474,29 @@ describe('SyncTab names a queued CSV upload', () => {
   })
 })
 
+// Owner, 2026-12-26: it showed only while the pointer was on the queued sync.
+describe('SyncTab cancels a queued sync', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  it('with a small x on each one that always shows', () => {
+    const queued = { type: 'unified', service: 'all', queued_at: '2026-12-26T10:00:00Z' }
+    seasonStatusFields = {
+      _queue: [
+        { ...queued, id: 'q1', year: 2026, position: 1 },
+        { ...queued, id: 'q2', year: 2025, position: 2 },
+      ],
+      _queue_length: 2,
+    }
+    renderSyncTab()
+
+    const crosses = screen.getAllByRole('button', { name: 'Cancel' })
+    expect(crosses).toHaveLength(2)
+    for (const cross of crosses) expect(cross.className).not.toMatch(/opacity-0|group-hover/)
+  })
+})
+
 describe('SyncTab Refresh Cache', () => {
   const press = (answer: Promise<unknown>) => {
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(answer))

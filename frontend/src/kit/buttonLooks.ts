@@ -29,9 +29,9 @@ export const BUTTON_LOOK = {
   plainTextXs:
     'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100',
   plainIconXxs: 'rounded p-0.5 hover:bg-gray-200',
-  // The ✕ on a queued sync, inside its amber box.
+  // The ✕ on a queued sync, inside its amber box; it always shows (owner, 2026-12-26).
   amberIconXxs:
-    'rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
+    'rounded p-0.5 text-amber-600 transition-colors hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
   // Names you click, fold-out headings and one-offs.
   loginHero:
     'bg-primary text-primary-foreground shadow-lodge-md hover:shadow-lodge-lg flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0',

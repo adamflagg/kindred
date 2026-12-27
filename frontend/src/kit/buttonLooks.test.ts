@@ -92,7 +92,7 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ],
   [
     'amberIconXxs',
-    'rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
+    'rounded p-0.5 text-amber-600 transition-colors hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
   ],
   ['inkLink', 'text-foreground font-semibold underline-offset-2 hover:underline'],
   [
