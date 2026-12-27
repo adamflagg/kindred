@@ -17,7 +17,7 @@
  */
 import { formatDateLook } from '../../../kit/dateFormats'
 import { formatLongDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -189,8 +189,9 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
 
 /** "2027-03-15" → "Mar 15, 2027". */
 const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+/** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
 const feeWords = (value: unknown): string | null =>
-  typeof value === 'number' ? formatMoney(value) : null
+  typeof value === 'number' ? formatExactMoney(value) : null
 
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
@@ -242,22 +243,40 @@ function deadlineSentence(entry: AuditEntry): SentencePart[] {
   return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
 }
 
-/** "undid the school merge of Oakwood Academy into Oakwood Day School (2026)". */
-function geoUndoSentence(entry: AuditEntry): SentencePart[] {
+const GEO_ACTIONS: ReadonlySet<string> = new Set(['geo_save', 'geo_undo'])
+
+const GEO_DID: Readonly<Record<string, string>> = {
+  merge: 'merged',
+  mapping: 'mapped',
+  rename: 'renamed',
+  approval: 'approved',
+  rejection: 'rejected',
+}
+
+/** An approval and a rejection keep the name they are about, so there is no second name to show. */
+const keepsName = (entry: AuditEntry) =>
+  ['approval', 'rejection'].includes(str(detailOf(entry)['kind']))
+
+/** "merged the school Oakwood Academy into Oakwood Day School (2026)", and "undid the school merge of ...". */
+function geoSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
   const kind = firstText(str(d['kind']), 'change')
+  const undo = entry.action === 'geo_undo'
+  const becomes = firstText(str((undo ? entry.before : entry.after)?.['becomes']), 'another name')
+  const did = undo
+    ? `undid the ${str(d['category'])} ${kind} of `
+    : `${GEO_DID[kind] ?? 'changed'} the ${str(d['category'])} `
   return [
-    t(`undid the ${str(d['category'])} ${kind} of `),
+    t(did),
     b(firstText(entry.target_label, entry.record_id)),
-    t(kind === 'merge' ? ' into ' : ' to '),
-    b(firstText(str(entry.before?.['becomes']), 'another name')),
+    ...(keepsName(entry) ? [] : [t(kind === 'merge' ? ' into ' : ' to '), b(becomes)]),
     t(` (${str(d['year'])})`),
   ]
 }
 
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
-  if (entry.action === 'geo_undo') return geoUndoSentence(entry)
+  if (GEO_ACTIONS.has(entry.action)) return geoSentence(entry)
   if (entry.action === 'session_fee') return feeSentence(entry)
   if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
@@ -406,7 +425,9 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   const after = entry.after ?? {}
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
-  return (entry.fields ?? []).map((field) => {
+  const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
+  const fields = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  return fields.map((field) => {
     const nameKeys = isUserRoleUpdate ? USER_ROLE_NAME_KEYS[field] : undefined
     if (nameKeys) {
       return {

@@ -1,4 +1,4 @@
-/** Asks once before a saved merge, mapping or rename is undone, and says what that changes and when. */
+/** Asks once before a saved choice about a name is undone, and says what that changes and when. */
 import { useId, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 import { Card } from '../../../kit/CardSurface'

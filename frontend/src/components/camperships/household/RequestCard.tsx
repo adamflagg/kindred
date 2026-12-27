@@ -38,10 +38,11 @@ import {
   type RoundLine,
   householdLabel,
   type HouseholdLabel,
+  isGapped,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { staffNames, whoWords } from './historyWords'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney, toCents } from '../../../kit/money'
 import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
@@ -117,8 +118,10 @@ function MoneyLine({
       )}
       {/* D13: the mock's "Decided $X · Posted $Y". */}
       <span>
-        Decided <Money value={cardDecided(row)} className="font-bold" /> · Posted{' '}
-        <Money value={row.total_posted} className="font-bold" />
+        Decided{' '}
+        <Money exact={isGapped(row.confirmation)} value={cardDecided(row)} className="font-bold" />{' '}
+        · Posted{' '}
+        <Money exact={isGapped(row.confirmation)} value={row.total_posted} className="font-bold" />
       </span>
       {row.confirmation && <ConfirmationState confirmation={row.confirmation} />}
     </div>
@@ -168,10 +171,10 @@ function ShareTable({
                 className={`${SHARE.td} text-right tabular-nums`}
               >{`${String(share.share_pct)}%`}</td>
               <td className={`${SHARE.td} text-right tabular-nums`}>
-                <Money value={share.decided} />
+                <Money exact={isGapped(confirmation)} value={share.decided} />
               </td>
               <td className={`${SHARE.td} text-right tabular-nums`}>
-                <Money value={share.posted} />
+                <Money exact={isGapped(confirmation)} value={share.posted} />
               </td>
               <td className={SHARE.td}>
                 {confirmation ? <ConfirmationState confirmation={confirmation} /> : '—'}
@@ -448,33 +451,40 @@ function AwardTypeLines({
   // extra is a rule of the season and doesn't depend on the share, so it shows whole.
   const shareMissing = row.holds.some((h) => h.code === 'full_cost_share_missing')
   const line = 'flex justify-between gap-6 border-b border-dotted py-0.5'
+  // Drawn as a sum, as the household band is: when its whole dollars don't add up, every line keeps its cents.
+  const read = (value: number) => Math.round(toCents(value) / 100)
+  const addsUp =
+    shareMissing ||
+    cost === null ||
+    round1?.decided == null ||
+    read(cost) - read(type.outside_grants ?? 0) + read(type.extra_in_award ?? 0) ===
+      read(round1.decided)
+  const money = addsUp ? formatMoney : formatExactMoney
   return (
     <div className="space-y-1">
       {cost !== null && (
         <div data-testid="award-type-breakdown" className="max-w-sm text-[13px]">
           <div className={line}>
             <span>{`Cost (${row.session_name})`}</span>
-            <span>{formatMoney(cost)}</span>
+            <span>{money(cost)}</span>
           </div>
           <div className={line}>
             <span>The partner’s share</span>
-            <span>
-              {shareMissing ? 'not on file' : `−${formatMoney(type.outside_grants ?? 0)}`}
-            </span>
+            <span>{shareMissing ? 'not on file' : `−${money(type.outside_grants ?? 0)}`}</span>
           </div>
           <div className={line}>
             <span>{`Extra in the ${type.label} award`}</span>
             <span>
-              {`+${formatMoney(shareMissing ? type.extra_amount : (type.extra_in_award ?? 0))}`}
+              {`+${money(shareMissing ? type.extra_amount : (type.extra_in_award ?? 0))}`}
             </span>
           </div>
           <div className={`${line} font-semibold`}>
             <span>Round 1</span>
-            <span>{round1?.decided == null ? '—' : formatMoney(round1.decided)}</span>
+            <span>{round1?.decided == null ? '—' : money(round1.decided)}</span>
           </div>
           <div className={line}>
             <span>Family pays</span>
-            <span>{type.family_pays == null ? '—' : formatMoney(type.family_pays)}</span>
+            <span>{type.family_pays == null ? '—' : money(type.family_pays)}</span>
           </div>
         </div>
       )}

@@ -178,8 +178,8 @@ describe("Round 1 lowered by the camp's match (traces from the calculator)", () 
     )
   })
 
-  it('says the rounding, not the match again', () => {
-    expect(round1(MATCH_CENTS)).toContain("less the camp's match $500, = $300.50 → $301. ")
+  it('prints the amount once where only the rounding to a dollar differs (D74)', () => {
+    expect(round1(MATCH_CENTS)).toContain("less the camp's match $500, = $301. ")
   })
 
   it('leaves the match out of the working when it lowered nothing', () => {

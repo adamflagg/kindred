@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { SYNC_TYPE_NAMES, useRunIndividualSync } from './useRunIndividualSync'
+import { SYNC_TYPES } from '../components/admin/syncTypes'
 import { getBackendSyncJobIds, getBackendSyncPostRouteSegments } from '../test/backendSyncJobIds'
 import { queryKeys } from '../utils/queryKeys'
 
@@ -44,6 +45,10 @@ describe('SYNC_TYPE_NAMES', () => {
     expect(runnableIds.length).toBeLessThan(getBackendSyncJobIds().length)
 
     expect(Object.keys(SYNC_TYPE_NAMES).sort()).toEqual(runnableIds.slice().sort())
+  })
+
+  it.each(Object.keys(SYNC_TYPE_NAMES))("calls %s by its card's name", (id) => {
+    expect(SYNC_TYPE_NAMES[id]).toBe(SYNC_TYPES.find((type) => type.id === id)?.name)
   })
 })
 

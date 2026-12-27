@@ -36,7 +36,8 @@ The family panel shows the same cake and the whole answer under **Family**. A
 family's two form notes each get their own cut line in Requests, labelled
 **Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
 first note hid the second. On 2024 and 2025 weekends **Reg Form** comes from the
-registration form's earlier box (owner, 2026-12-24). When both are blank, the
+registration form's earlier box (owner, 2026-12-24), in the side panel's order and
+in the share icon's hover text too (owner, 2026-12-26). When both are blank, the
 bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
 **Reg Form Bunk Notes**, **Fam Info Form Bunk Notes**, **Bunk Request Form**. Both
 come from one map, `noteLabels.ts`; a family's note never shows CampMinder's
@@ -304,6 +305,11 @@ resolved by an implementer without guessing.
   `isAdultSessionType(sessionType)` — never inferred from grain — and only when
   the payload carries `bunking_request` (a `bunking.manage` caller); a family
   weekend's card is unchanged. Module: `components/weekend/bunkingRequest.ts`.
+  A write-in linked to forms from several people (first and last name, folded)
+  draws one mark for all of them: solid when anyone asked, the dot only when
+  one person's own forms changed. Its tooltip and its panel give each person's
+  request by name, and each "coming with" icon's tooltip names who ticked it
+  (owner, 2026-12-26).
 - **A last-year cabin needs enrolled attendance that year behind it**
   (kindred#2767, folding in the FC5 staff report). The cabin string survives a
   cancellation; the card now agrees with the journey (kindred#2618) on which

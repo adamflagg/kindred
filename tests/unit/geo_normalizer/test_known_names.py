@@ -1,0 +1,134 @@
+"""A group of spellings keeps the name it is known by: staff's, then the list's, then last season's.
+
+Each season is grouped on its own, so without this the plainest spelling typed that year names the group, and a
+name staff saved a season ago no longer finds it.
+"""
+
+import pytest
+
+from bunking.geo_normalizer.normalizer import (
+    CITY_ALIASES,
+    KnownName,
+    KnownNameKind,
+    _load_city_location,
+    normalize_values,
+)
+
+
+def known(kind: KnownNameKind, *names: str, country: str = "") -> list[KnownName]:
+    return [KnownName(name=name, kind=kind, country=country) for name in names]
+
+
+def named(category: str, values: list[str], names: list[KnownName], state: str = "CA") -> dict[str, str]:
+    items = [{"value": value, "state": state, "country": "US"} for value in values]
+    return {value: result["canonical"] for value, result in normalize_values(category, items, names).items()}
+
+
+SPELLINGS = ["Quillfeather Academy", "Quillfeather Academy School"]
+KEPT = "The Quillfeather Academy School"
+
+
+class TestAGroupKeepsItsName:
+    @pytest.mark.parametrize("kind", ["approved", "saved", "last_season"])
+    def test_the_known_name_beats_the_plainest_typed(self, kind: KnownNameKind) -> None:
+        assert set(named("school", SPELLINGS, []).values()) == {"Quillfeather Academy"}
+        assert set(named("school", SPELLINGS, known(kind, KEPT)).values()) == {KEPT}
+
+    def test_synagogues_too(self) -> None:
+        typed = ["Beth Quillfeather", "Congregation Beth Quillfeather"]
+        assert set(named("congregation", typed, []).values()) == {"Beth Quillfeather"}
+        kept = "Temple Beth Quillfeather"
+        assert set(named("congregation", typed, known("last_season", kept)).values()) == {kept}
+
+    def test_towns_too(self) -> None:
+        typed = ["Quillfeather Hills", "Quillfeather Hill"]
+        assert set(named("city", typed, []).values()) == {"Quillfeather Hill, CA"}
+        kept = "Quillfeather Hills, CA"
+        assert set(named("city", typed, known("last_season", kept)).values()) == {kept}
+
+    def test_a_known_name_nobody_typed_like_is_not_in_the_answer(self) -> None:
+        assert named("school", ["Thistledown Academy"], known("saved", KEPT)) == {
+            "Thistledown Academy": "Thistledown Academy"
+        }
+
+    def test_nothing_typed_is_nothing_named(self) -> None:
+        assert named("school", [], known("saved", KEPT)) == {}
+
+
+class TestWhoWins:
+    def test_staff_before_last_season(self) -> None:
+        names = [*known("last_season", "Quillfeather Academy School"), *known("approved", KEPT)]
+        assert set(named("school", SPELLINGS, names).values()) == {KEPT}
+
+    def test_two_names_side_by_side_last_season_stay_two(self) -> None:
+        names = known("approved", KEPT) + known("last_season", KEPT, "Quillfeather Academy")
+        assert named("school", ["Quillfeather Academy", KEPT], names) == {
+            "Quillfeather Academy": "Quillfeather Academy",
+            KEPT: KEPT,
+        }
+
+    def test_two_saved_names_are_never_joined(self) -> None:
+        assert named("school", SPELLINGS, known("approved", *SPELLINGS)) == {name: name for name in SPELLINGS}
+
+    @pytest.mark.parametrize("kind", ["saved", "last_season"])
+    def test_a_listed_name_before_a_misspelling_somebody_saved(self, kind: KnownNameKind) -> None:
+        assert named("school", ["Berkeley High School", "Berkely High"], known(kind, "Berkely High")) == {
+            "Berkeley High School": "Berkeley High",
+            "Berkely High": "Berkeley High",
+        }
+
+    def test_an_approved_name_keeps_its_group_when_the_list_learns_it(self) -> None:
+        typed = ["Berkeley High School", "Berkely High"]
+        assert set(named("school", typed, known("approved", "Berkely High")).values()) == {"Berkely High"}
+
+    def test_a_listed_name_gathers_nobody_else(self) -> None:
+        """A school typed without its level is joined by the camper's town, not because the list has the longer name."""
+        assert named("school", ["Rosa Parks"], known("last_season", "Rosa Parks Elementary")) == {
+            "Rosa Parks": "Rosa Parks"
+        }
+
+    def test_schools_of_two_levels_stay_apart_under_a_name_without_one(self) -> None:
+        typed = ["Quillfeather Middle", "Quillfeather High"]
+        result = named("school", typed, known("last_season", "Quillfeather"))
+        assert len(set(result.values())) == 2
+
+
+class TestTowns:
+    def test_a_real_place_before_a_name_last_season_had(self) -> None:
+        assert named("city", ["Oaklnd"], known("last_season", "Oaklnd, CA")) == {"Oaklnd": "Oakland, CA"}
+
+    def test_a_short_form_reads_as_a_place_on_the_list(self) -> None:
+        assert [town for town in CITY_ALIASES.values() if town not in _load_city_location()] == []
+
+    def test_a_town_never_takes_a_name_from_another_state(self) -> None:
+        assert named("city", ["Quillfeather Hill"], known("last_season", "Quillfeather Hills, CO")) == {
+            "Quillfeather Hill": "Quillfeather Hill, CA"
+        }
+
+
+class TestOneSpelling:
+    """Fix gives one typed spelling another name. Its old group stays where it was."""
+
+    def test_it_neither_joins_nor_names_the_group_it_was_taken_from(self) -> None:
+        assert named("school", SPELLINGS, known("one_spelling", "quillfeather academy")) == {
+            "Quillfeather Academy": "Quillfeather Academy",
+            "Quillfeather Academy School": "Quillfeather Academy School",
+        }
+
+    def test_a_town_is_taken_out_as_it_was_typed(self) -> None:
+        names = [KnownName("quillfeather hills", "one_spelling"), KnownName("Quillfeather Hill, CA", "last_season")]
+        assert named("city", ["Quillfeather Hills", "Quillfeather Hil"], names) == {
+            "Quillfeather Hills": "Quillfeather Hills, CA",
+            "Quillfeather Hil": "Quillfeather Hill, CA",
+        }
+
+    def test_a_listed_school_still_reads_as_listed(self) -> None:
+        assert named("school", ["Berkeley High School"], known("one_spelling", "berkeley high school")) == {
+            "Berkeley High School": "Berkeley High"
+        }
+
+
+class TestOtherCountries:
+    def test_a_school_abroad_names_no_group_here(self) -> None:
+        names = known("last_season", KEPT, country="GB")
+        assert set(named("school", SPELLINGS, names).values()) == {"Quillfeather Academy"}

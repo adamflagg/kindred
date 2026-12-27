@@ -7,7 +7,7 @@
 import type { ApiAidGridRow, ApiAidQueue } from '../../../types/api-types'
 import { formatShortDate, parseIsoDay } from '../../../kit/dates'
 import { formatGap } from '../money/formatGap'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import type { AttentionItem } from './NeedsAttentionCell'
 import { lateMatchOwed, matchFundWords } from './matchWords'
 import { ROUND_STATUS_WORDS } from './stage'
@@ -257,7 +257,7 @@ function reconciliation(row: ApiAidGridRow): GridAttention | null {
       // "Short $50" in the pill; formatGap stays lower case for the mid-sentence CM ✓ detail.
       return note(
         sentence(formatGap(c.locked, c.in_campminder) ?? c.status),
-        `CampMinder shows ${formatMoney(c.in_campminder)}.`,
+        `CampMinder shows ${formatExactMoney(c.in_campminder)}.`,
         'not_reconciled',
         CHECK_POSTING,
         sentence(c.status)
@@ -266,7 +266,7 @@ function reconciliation(row: ApiAidGridRow): GridAttention | null {
       return note(
         // Owner ruling V1 (10-03): one vocabulary with the back end's "Short in CM".
         'Missing in CM',
-        `Posted ${formatMoney(c.locked)}; the last sync found nothing for it.`,
+        `Posted ${formatExactMoney(c.locked)}; the last sync found nothing for it.`,
         'not_reconciled',
         CHECK_POSTING
       )
@@ -292,11 +292,12 @@ function reconciliation(row: ApiAidGridRow): GridAttention | null {
   }
 }
 
-/** Every item the row needs, most pressing first (Decision 7's order). */
+/** Every item the row needs, most pressing first (Decision 7's order). `money` words an award: the CSV passes the exact one. */
 export function attentionItems(
   row: ApiAidGridRow,
   today: string,
-  cancelledOnShown = false
+  cancelledOnShown = false,
+  money: typeof formatMoney = formatMoney
 ): GridAttention[] {
   // CLOSED-SEASONS-DONE (CSD-5): a closed season's row needs nothing; the column stays empty.
   if (row.closed === true) return []
@@ -315,7 +316,7 @@ export function attentionItems(
         'Reverse posting',
         `${toReversePrefix(row, cancelledOnShown)}${
           live !== null
-            ? `${formatMoney(live)} still live in CampMinder: reverse it there; the row clears on the next sync.`
+            ? `${formatExactMoney(live)} still live in CampMinder: reverse it there; the row clears on the next sync.`
             : 'Reverse the posting in CampMinder; the row clears on the next sync.'
         }`,
         'to_reverse',
@@ -331,7 +332,7 @@ export function attentionItems(
   if (lower !== undefined) {
     items.push(
       note(
-        `Lower award ${formatMoney(lower.amount)}`,
+        `Lower award ${formatExactMoney(lower.amount)}`,
         lower.message,
         null,
         LOWER_IN_CAMPMINDER,
@@ -344,7 +345,7 @@ export function attentionItems(
     items.push(
       note(
         // A camper who switched sessions still attends, so the grant moves with them: no sum is owed back yet.
-        refund.moved === true ? 'Move grant' : `Refund ${formatMoney(refund.amount)}`,
+        refund.moved === true ? 'Move grant' : `Refund ${formatExactMoney(refund.amount)}`,
         refund.message,
         null,
         refund.moved ? MOVE_OR_REFUND : REFUND_THEN_REVERSE,
@@ -357,7 +358,7 @@ export function attentionItems(
     items.push(
       note(
         ROUND_STATUS_WORDS.pending_approval,
-        `R${String(pending.round)} ${formatMoney(pending.pending_approval)} is above the registrar's limit: finance approves it from Today › Pending approval.`,
+        `R${String(pending.round)} ${money(pending.pending_approval)} is above the registrar's limit: finance approves it from Today › Pending approval.`,
         'pending_approval',
         // Finance approves on the request's card (the household page's round actions).
         toRequest(`Approve Round ${String(pending.round)} (Finance)`)
@@ -395,17 +396,17 @@ export function attentionItems(
   // server says it: the pill (`label`) and the words beside it (`message`). Where the server says a hand
   // tick is the way through (`mark_posted`), the step is Mark Posted on that round (owner, title case);
   // family-level money is placed in Money › To place, the family's lines (ruling C).
-  for (const money of row.unticked ?? []) {
+  for (const stop of row.unticked ?? []) {
     items.push(
       note(
-        money.label,
-        money.message,
+        stop.label,
+        stop.message,
         'not_reconciled',
-        money.mark_posted
-          ? money.match === true
-            ? { kind: 'markPosted', label: 'Mark Posted', round: money.round, match: true }
-            : { kind: 'markPosted', label: 'Mark Posted', round: money.round }
-          : money.code === 'family_level'
+        stop.mark_posted
+          ? stop.match === true
+            ? { kind: 'markPosted', label: 'Mark Posted', round: stop.round, match: true }
+            : { kind: 'markPosted', label: 'Mark Posted', round: stop.round }
+          : stop.code === 'family_level'
             ? TO_PLACE_STEP
             : null
       )
@@ -417,7 +418,7 @@ export function attentionItems(
     items.push(
       note(
         'Late match',
-        `${sentence(matchFundWords(late.round.late_match?.fund_name))} ${formatMoney(late.amount)} was recorded after Round 1 posted, so it needs its own offer.`,
+        `${sentence(matchFundWords(late.round.late_match?.fund_name))} ${money(late.amount)} was recorded after Round 1 posted, so it needs its own offer.`,
         'needs_offer',
         // Mark Posted for the match is on the request's card.
         OPEN_REQUEST
@@ -451,9 +452,10 @@ export function attentionFor(
   row: ApiAidGridRow,
   view: 'all' | ApiAidQueue,
   today: string,
-  cancelledOnShown = false
+  cancelledOnShown = false,
+  money: typeof formatMoney = formatMoney
 ): GridAttention | null {
-  const items = attentionItems(row, today, cancelledOnShown)
+  const items = attentionItems(row, today, cancelledOnShown, money)
   const own = view === 'all' ? undefined : items.find((item) => item.queue === view)
   return own ?? items[0] ?? null
 }

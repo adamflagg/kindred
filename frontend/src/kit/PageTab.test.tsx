@@ -36,14 +36,8 @@ const LOOKS: readonly LookRow[] = [
     off: 'text-forest-200 hover:bg-white/10',
   },
   {
-    look: 'on-band-icon',
-    base: 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-    on: 'text-forest-800 bg-white',
-    off: 'text-white/70 hover:bg-white/10 hover:text-white',
-  },
-  {
     look: 'fold',
-    base: 'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-bold text-foreground cursor-pointer',
+    base: 'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer',
     on: 'bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30',
     off: 'border-transparent hover:bg-muted/50',
   },
@@ -66,7 +60,7 @@ function button(look: PageTabLook, active: boolean) {
 describe('PageTab', () => {
   it('covers every look', () => {
     expect(LOOKS.map((l) => l.look).sort()).toEqual(
-      ['pill', 'sub', 'on-band', 'on-band-icon', 'fold', 'jump'].sort()
+      ['pill', 'sub', 'on-band', 'fold', 'jump'].sort()
     )
   })
 
@@ -208,13 +202,15 @@ describe('PageTab', () => {
     expect(b.container.querySelector('svg')?.getAttribute('class')).toContain('h-3.5 w-3.5')
   })
 
-  it('on-band-icon hides the label below sm', () => {
+  it('a tab on the band shows its words beside its icon at every width', () => {
     const { container } = render(
-      <PageTab look="on-band-icon" active onClick={noop} icon={Info}>
-        Grid
+      <PageTab look="on-band" active onClick={noop} icon={Info}>
+        Split View
       </PageTab>
     )
-    expect(container.querySelector('button > span')?.getAttribute('class')).toBe('hidden sm:inline')
+    expect(container.querySelector('svg')?.getAttribute('class')).toContain('h-4 w-4')
+    expect(container.querySelector('button')?.lastChild?.textContent).toBe('Split View')
+    expect(container.querySelector('button > span')).toBeNull()
   })
 
   it('count draws per look', () => {
@@ -264,7 +260,6 @@ describe('PageTab', () => {
       'sub-well':
         'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
       'on-band': 'flex flex-wrap gap-1',
-      'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
       fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',
       'jump-bar':
         'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',

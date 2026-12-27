@@ -49,12 +49,11 @@ describe('a section card (spec §6.2 D)', () => {
 
   it('keeps its title in the card face: 13.5px sans, whatever the bare h3 rule says', () => {
     card()
-    // fonts.css and index.css style h3 outside any layer, so only an important class beats them (app-wide fix: #2954)
     expect(screen.getByRole('heading', { name: 'Who can ask, and how much' })).toHaveClass(
-      '!font-sans',
-      '!text-[13.5px]',
-      '!leading-normal',
-      '!tracking-[inherit]'
+      'font-sans',
+      'text-[13.5px]',
+      'leading-normal',
+      'tracking-[inherit]'
     )
   })
 

@@ -458,7 +458,7 @@ function buildColumns(
       sortValue: spec.sortValue,
       render: renderFor(key, ctx, links, onTick, figure, sessionOf),
       mark: spec.noteKey !== undefined ? noteMarks?.[spec.noteKey] : undefined,
-      // A money cell is cut in a narrow column ($6,866.41 in 74px): its title is the full figure.
+      // A money cell can be cut in a narrow column: its title is the figure in full.
       title:
         CELL_TITLE[key] ??
         (spec.money

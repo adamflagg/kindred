@@ -9,7 +9,12 @@ import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
-import { countsLessThanEnrolled, outsideLabel, type SectionInView } from './forecastRows'
+import {
+  countsLessThanEnrolled,
+  maxCountsLessThanEnrolled,
+  outsideLabel,
+  type SectionInView,
+} from './forecastRows'
 
 type Short = ForecastRead['short']
 const rowName = (r: SessionForecast) => sessionName(r.session_name, r.session_type, 'short')
@@ -107,13 +112,54 @@ export function GoalCountNote({
   total: SessionForecast
   rows: readonly SessionForecast[]
 }) {
-  const { enrolled, goal_enrolled: counted } = total
+  return (
+    <CountNote
+      counts="Goal, % Goal, vs Budget and revenue count"
+      set="goal"
+      counted={total.goal_enrolled}
+      enrolled={total.enrolled}
+      left={rows.filter((r) => r.enrolled > 0 && !r.participant_goal)}
+    />
+  )
+}
+
+/** The same for the total's Max. */
+export function MaxCountNote({
+  total,
+  rows,
+}: {
+  total: SessionForecast
+  rows: readonly SessionForecast[]
+}) {
+  return (
+    <CountNote
+      counts="Max counts"
+      set="Max"
+      counted={total.max_enrolled}
+      enrolled={total.enrolled}
+      left={rows.filter((r) => r.enrolled > 0 && r.max == null)}
+    />
+  )
+}
+
+function CountNote({
+  counts,
+  set,
+  counted,
+  enrolled,
+  left,
+}: {
+  counts: string
+  set: 'goal' | 'Max'
+  counted: number | null | undefined
+  enrolled: number
+  left: readonly SessionForecast[]
+}) {
   if (counted == null) return null
-  const left = rows.filter((r) => r.enrolled > 0 && !r.participant_goal)
   return (
     <>
-      <Term>Total</Term>&apos;s Goal, % Goal, vs Budget and revenue count only sessions whose goal
-      is set: <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
+      <Term>Total</Term>&apos;s {counts} only sessions whose {set} is set:{' '}
+      <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
       {left.length > 0 && (
         <>
           {' '}
@@ -131,8 +177,13 @@ const leftOut = (rows: readonly SessionForecast[]) =>
     </>
   ))
 
-function goalNote(session: SessionForecast, missing: readonly string[], short: Short): string {
-  const blank = `${rowName(session)}'s goal is blank until`
+function gapNote(
+  figure: 'goal is blank' | 'Max is not set',
+  session: SessionForecast,
+  missing: readonly string[],
+  short: Short
+): string {
+  const blank = `${rowName(session)}'s ${figure} until`
   const cabins = missing.filter((name) => name !== session.session_name)
   if (cabins.length === missing.length)
     return `${blank} ${cabins.map((name) => short(name)).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
@@ -231,13 +282,26 @@ export function ForecastSessionNotes({
         ? [
             {
               key: `goal-${String(r.session_cm_id)}`,
-              text: goalNote(r, r.goal_missing, short),
+              text: gapNote('goal is blank', r, r.goal_missing, short),
+            },
+          ]
+        : []
+    ),
+    ...rows.flatMap((r) =>
+      r.max_missing?.length
+        ? [
+            {
+              key: `max-${String(r.session_cm_id)}`,
+              text: gapNote('Max is not set', r, r.max_missing, short),
             },
           ]
         : []
     ),
     ...(section.withTotal && section.total && countsLessThanEnrolled(section.total)
       ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
+      : []),
+    ...(section.withTotal && section.total && maxCountsLessThanEnrolled(section.total)
+      ? [{ key: 'max-total', text: <MaxCountNote total={section.total} rows={rows} /> }]
       : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, read) })),
     ...(showPrior ? unmatchedNote(section, read) : []),

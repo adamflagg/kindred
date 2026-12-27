@@ -10,7 +10,7 @@ import { Permission } from '../../../constants/permissions'
 import { PagerInline } from '../../../kit/PagerInline'
 import { FilterPill, ToolbarRow } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
@@ -102,26 +102,19 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           }}
           placeholder="Search name or email"
         />
-        <div className={SWITCH_WELL.count}>
-          {BUCKETS.map(([id, label]) => {
-            // A role filter replaces the bucket, so no bucket reads as active beside it.
-            const active = url.bucket === id && !roleFilter
-            const n = id ? counts[id] : counts.all
-            return (
-              <SwitchButton
-                key={label}
-                look="count"
-                type="button"
-                aria-pressed={active}
-                on={active}
-                onClick={() => url.setBucket(active ? null : id)}
-                count={n}
-              >
-                {label}
-              </SwitchButton>
-            )
-          })}
-        </div>
+        <Segmented<Bucket | 'all'>
+          label="Show"
+          // A role filter replaces the bucket, so no bucket reads as active beside it.
+          value={roleFilter ? null : (url.bucket ?? 'all')}
+          options={BUCKETS.map(([id, label]) => ({
+            value: id ?? 'all',
+            label,
+            count: id ? counts[id] : counts.all,
+          }))}
+          onChange={(id) =>
+            url.setBucket(id === 'all' || (id === url.bucket && !roleFilter) ? null : id)
+          }
+        />
         {roleFilter && (
           <FilterPill
             variant="usersRole"

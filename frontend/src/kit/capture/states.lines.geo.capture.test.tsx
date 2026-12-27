@@ -23,7 +23,6 @@ vi.mock('../../hooks/useGeoData', () => ({
   useAllCanonicals: () => geo.canon,
   useGeoOverrides: () => ({ data: [], isLoading: false }),
   useCreateOverride: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteOverride: () => ({ mutate: vi.fn(), isPending: false }),
   useCanonicalSearch: () => ({ data: null, isLoading: false }),
   useCanonicalSources: () => ({ data: null, isLoading: false }),
   useBatchResolveCoords: () => ({ mutateAsync: vi.fn(), isPending: false }),

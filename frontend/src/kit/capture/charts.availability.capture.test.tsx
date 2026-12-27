@@ -26,18 +26,8 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mockFetch, isAuthenticated: true }),
 }))
 
-const side = (
-  status: string,
-  enrolled: number,
-  waitlisted: number,
-  byGrade: Record<string, number>
-) => ({
-  min_grade: 2,
-  max_grade: 10,
-  enrolled,
+const waiting = (byGrade: Record<string, number> = {}, waitlisted = 0) => ({
   waitlisted,
-  capacity: 60,
-  status,
   waitlisted_by_grade: byGrade,
   waitlisted_persons: [],
 })
@@ -49,16 +39,26 @@ const response = {
       session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
-      girls: side('open', 20, 0, {}),
-      boys: side('limited', 52, 0, {}),
+      min_grade: 2,
+      max_grade: 10,
+      enrolled: 32,
+      max: 60,
+      status: 'open',
+      girls: { enrolled: 20, ...waiting() },
+      boys: { enrolled: 12, ...waiting() },
     },
     {
       session_cm_id: 1002,
       session_name: 'Session 2',
       session_type: 'main',
       sort_order: 1,
-      girls: side('full', 60, 5, { '4': 3, '5': 2 }),
-      boys: side('limited', 48, 1, { '6': 1 }),
+      min_grade: 2,
+      max_grade: 10,
+      enrolled: 118,
+      max: 130,
+      status: 'limited',
+      girls: { enrolled: 60, ...waiting({ '4': 3, '5': 2 }, 5) },
+      boys: { enrolled: 48, ...waiting({ '6': 1 }, 1) },
     },
   ],
   ag_sessions: [
@@ -70,7 +70,7 @@ const response = {
       max_grade: 10,
       enrolled: 10,
       waitlisted: 0,
-      capacity: 24,
+      max: 24,
       status: 'open',
       waitlisted_by_grade: {},
       waitlisted_persons: [],

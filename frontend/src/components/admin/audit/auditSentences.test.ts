@@ -84,7 +84,7 @@ const rates = (standard: number | null, infant: number | null): Side => ({
   family_rate_standard: standard,
 })
 
-/** An undone merge, mapping or rename as pocketbase/geonames logs it. */
+/** An undone choice about a name as pocketbase/geonames logs it. */
 function geoUndo(kind: string, category: string, extra: Side = {}): AuditEntry {
   const before = { becomes: 'Oakwood Day School', ...extra }
   return entry({
@@ -126,6 +126,11 @@ describe('an undone name on Geo Data', () => {
       { field: 'city', before: 'Riverbank', after: null },
       { field: 'lat', before: '37.5', after: null },
     ])
+  })
+
+  it('an approval kept its name, so there is no value to show', () => {
+    const undone = geoUndo('approval', 'school', { becomes: 'Oakwood Academy', city: 'Riverbank' })
+    expect(fieldChanges(undone)).toEqual([{ field: 'city', before: 'Riverbank', after: null }])
   })
 })
 

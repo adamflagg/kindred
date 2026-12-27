@@ -6,6 +6,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
 import toast from '../kit/toast'
+import { syncJobName } from '../components/admin/syncTypes'
+import { extractErrorMessage } from './createSyncMutation'
+
+const EXPORT_NAME = syncJobName('multi_workbook_export')
 
 /**
  * Workbook record from sheets_workbooks collection
@@ -94,7 +98,7 @@ export function useMultiWorkbookExport() {
     },
     onSuccess: (data) => {
       if (data?.status === 'started') {
-        toast('Multi-workbook export started', {
+        toast(`${EXPORT_NAME} sync started`, {
           icon: '\u2713',
           duration: 5000,
           className: 'toast-lodge toast-lodge-success',
@@ -108,41 +112,10 @@ export function useMultiWorkbookExport() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
     },
     onError: (error) => {
-      let errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      let errorMessage = extractErrorMessage(error)
       if (errorMessage.includes('already in progress')) {
-        errorMessage = 'Multi-workbook export is already running.'
+        errorMessage = `${EXPORT_NAME} sync is already running.`
       }
-      toast.error(errorMessage)
-    },
-  })
-}
-
-/**
- * Hook for refreshing the master index
- */
-export function useRefreshMasterIndex() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async () => {
-      const response = await pb.send('/api/custom/sync/multi-workbook-export?includeGlobals=true', {
-        method: 'POST',
-      })
-      return response
-    },
-    onSuccess: () => {
-      toast('Master index refresh started', {
-        icon: '\u2713',
-        duration: 3000,
-        className: 'toast-lodge toast-lodge-success',
-        style: {
-          borderLeft: '4px solid hsl(160, 100%, 21%)',
-        },
-      })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sheetsWorkbooks() })
-    },
-    onError: (error) => {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
       toast.error(errorMessage)
     },
   })

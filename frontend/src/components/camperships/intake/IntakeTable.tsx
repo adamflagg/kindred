@@ -22,7 +22,7 @@ import { StatusPill } from '../../../kit/Pills'
 import { RegStatusMark } from '../../../kit/RegStatusMark'
 import { actionColumn, type RowActionSpec } from '../../../kit/RowAction'
 import { SessionChip } from '../../../kit/SessionChip'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { AdultFormPanels, type OnFormFix } from './AdultFormPanels'
 import {
   andList,
@@ -257,8 +257,8 @@ function campminderTitle(row: FormIntakeRowOut, names: SessionIndex): string {
           ? fullName(a.session_cm_id, names)
           : 'a session the dashboard cannot tell'
       return a.on_request
-        ? `${formatMoney(a.amount)} of camp aid posted on the ${where} request`
-        : `CampMinder posted ${formatMoney(a.amount)} of camp aid on this family's ${where}${a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, and no request holds it. Shown, never counted, as Season's "CampMinder aid on no request".`
+        ? `${formatExactMoney(a.amount)} of camp aid posted on the ${where} request`
+        : `CampMinder posted ${formatExactMoney(a.amount)} of camp aid on this family's ${where}${a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, and no request holds it. Shown, never counted, as Season's "CampMinder aid on no request".`
     })
     .join(' · ')
 }
@@ -371,7 +371,7 @@ function IntakeDetail({
     if (!a.on_request)
       evidence.push(
         <span className={AMBER}>
-          CampMinder aid <b>{formatMoney(a.amount)}</b>
+          CampMinder aid <b>{formatExactMoney(a.amount)}</b>
           {a.session_cm_id > 0 ? ` on ${tinyName(a.session_cm_id, names)}` : ''}
           {a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, no request holds it
         </span>
@@ -393,7 +393,7 @@ function IntakeDetail({
   const requests = (row.became ?? []).map((b) => {
     const source =
       b.origin === 'added'
-        ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatMoney(b.round1_posted)} posted` : ''}`
+        ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatExactMoney(b.round1_posted)} posted` : ''}`
         : b.origin === 'match'
           ? "from CampMinder's match"
           : b.status === 'withdrawn'
@@ -507,6 +507,21 @@ const CSV_EXTRA: ReadonlyArray<TableCsvExtra<IntakeGridRow>> = [
     value: (r) => (gridAmberAid(r) > 0 ? gridAmberAid(r).toFixed(2) : ''),
   },
 ]
+
+/** On the aid form, as text: the adult responses' asks, else the row's own answers. */
+function askedText(
+  g: IntakeGridRow,
+  names: SessionIndex,
+  programs: Readonly<Record<string, string>>,
+  money: typeof formatMoney = formatMoney
+): string {
+  const asked = askedByResponses(g)
+  return g.kind === 'response' || asked.length > 0
+    ? asked.map((r) => responseAsked(r, names, programs, money).main).join('; ')
+    : onFormLines(g.row, names, programs, money)
+        .map((l) => l.text)
+        .join('; ')
+}
 
 const DASH = <span className={MUTED}>—</span>
 
@@ -635,14 +650,9 @@ export function IntakeTable({
         width: 170,
         wrap: true,
         mark: marks.asked,
-        value: (g) => {
-          const asked = askedByResponses(g)
-          return g.kind === 'response' || asked.length > 0
-            ? asked.map((r) => responseAsked(r, names, programs).main).join('; ')
-            : onFormLines(g.row, names, programs)
-                .map((l) => l.text)
-                .join('; ')
-        },
+        value: (g) => askedText(g, names, programs),
+        // The amounts are only in these words, so the file's keep their cents (D74: Download CSV stays exact).
+        csv: (g) => askedText(g, names, programs, formatExactMoney),
         title: (g) => {
           const asked = askedByResponses(g)
           return g.kind === 'response' || asked.length > 0
@@ -720,6 +730,10 @@ export function IntakeTable({
         wrap: true,
         value: onRow(
           (r) => todoText(r, names, programs, closed),
+          (r) => responseTodo(r, names)
+        ),
+        csv: onRow(
+          (r) => todoText(r, names, programs, closed, formatExactMoney),
           (r) => responseTodo(r, names)
         ),
         render: onRow(

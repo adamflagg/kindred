@@ -8,7 +8,7 @@ import type { EffectLine } from '../money/toPlaceModel'
 import { namesApart } from '../../../utils/namesApart'
 import type { SessionNamer } from '../../../utils/sessionName'
 import { aidSessionLadder, aidSessionNamer } from '../sessions/sessionShort'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import type {
   ApiAidCandidateSession,
   ApiAidGrants,
@@ -107,7 +107,7 @@ export function grantEffects(
   return [
     {
       sym: 'info',
-      text: `Lowers ${suggestionShort(need, sessions)}'s share by ${formatMoney(need.grant.amount)} in the round it counts in`,
+      text: `Lowers ${suggestionShort(need, sessions)}'s share by ${formatExactMoney(need.grant.amount)} in the round it counts in`,
     },
     { sym: 'hand', text: 'A Posted round stands' },
   ]

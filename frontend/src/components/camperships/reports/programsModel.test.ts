@@ -466,14 +466,14 @@ describe('the session table as the final mock draws it (ux3 statistics)', () => 
     ],
   }
 
-  it('shows money in whole dollars and keeps the cents in Copy and the CSV (statistics-6)', () => {
+  it('shows money in whole dollars and in Copy, and keeps the cents in the CSV (D74)', () => {
     const rows = programRows(CENTS, ALL, linkOf)
     const requested = programColumns(() => null).findIndex((c) => c.key === 'Round 1-requested')
     const cell = rows[1]?.cells[requested]
-    expect(cell).toMatchObject({ kind: 'money', value: 4097.2, whole: true })
+    expect(cell).toMatchObject({ kind: 'money', value: 4097.2 })
     const columns = programColumns(() => null)
     const heading = programsHeading(CENTS)
-    expect(copyText(heading, columns, rows)).toContain('$4,097.20')
+    expect(copyText(heading, columns, rows)).toContain('$4,097\t')
     expect(csvLines(heading, columns, rows, '/l').flat()).toContain('4097.20')
   })
 

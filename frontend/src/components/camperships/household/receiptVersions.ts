@@ -5,7 +5,8 @@
  */
 import type { ApiAidReceipt } from '../../../types/api-types'
 import { formatShortDate } from '../../../kit/dates'
-import { stepValue, type AidTraceStep } from '../receipt/receiptModel'
+import { formatExactMoney } from '../../../kit/money'
+import { stepsApart, stepValue, type AidTraceStep } from '../receipt/receiptModel'
 
 export interface ReceiptVersion {
   /** Stable across refetches: "r1" for a posted round, "current" for the live receipt. */
@@ -68,6 +69,8 @@ export interface LineDiff {
   readonly mark: LineMark
   /** The earlier version's value, as its line words it: a changed or a gone line's. */
   readonly was: string | null
+  /** The two versions differ only in cents: this one's value is worded to the cent too. */
+  readonly exact?: true
 }
 
 /** A round's worked-out lines, which its lock line supersedes once the round is posted. */
@@ -81,9 +84,17 @@ const WORKED_OUT: Readonly<Record<string, readonly string[]>> = {
 
 const SAME: LineDiff = { mark: 'same', was: null }
 
+/** An earlier line against this one: whether they read the same, the earlier one's words, and the cents if they need them. */
+function compared(was: AidTraceStep, now: AidTraceStep) {
+  const money = stepsApart([was, now])
+  const words = stepValue(was, money)
+  const precision: Pick<LineDiff, 'exact'> = money === formatExactMoney ? { exact: true } : {}
+  return { same: words === stepValue(now, money), words, precision }
+}
+
 /**
  * Each line of `trace` against `prev`, keyed by the step's key (never its position), plus a "gone"
- * entry for each line only `prev` had. Values compare as the receipt words them. The first version
+ * entry for each line only `prev` had. Values compare to the cent. The first version
  * (`prev` null) is all "same": nothing before it to compare.
  *
  * Two lines are not news, as the mock draws them: a posted round's worked-out lines (its lock line
@@ -99,10 +110,9 @@ export function diffMarks(
     for (const step of trace) marks.set(step.key, SAME)
     return marks
   }
-  const before = new Map(prev.map((step) => [step.key, stepValue(step)]))
+  const before = new Map(prev.map((step) => [step.key, step]))
   const superseded = new Set(trace.flatMap((step) => WORKED_OUT[step.key] ?? []))
   for (const step of trace) {
-    const now = stepValue(step)
     const was = before.get(step.key)
     if (superseded.has(step.key)) {
       marks.set(step.key, { mark: 'superseded', was: null })
@@ -110,9 +120,14 @@ export function diffMarks(
       const award = step.key.endsWith('_locked')
         ? before.get(step.key.slice(0, -'_locked'.length))
         : undefined
-      marks.set(step.key, award === now ? SAME : { mark: 'new', was: null })
+      const against = award === undefined ? null : compared(award, step)
+      marks.set(
+        step.key,
+        against?.same === true ? SAME : { mark: 'new', was: null, ...against?.precision }
+      )
     } else {
-      marks.set(step.key, was === now ? SAME : { mark: 'changed', was })
+      const { same, words, precision } = compared(was, step)
+      marks.set(step.key, same ? SAME : { mark: 'changed', was: words, ...precision })
     }
   }
   const keys = new Set(trace.map((step) => step.key))

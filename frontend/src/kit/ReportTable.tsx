@@ -138,8 +138,8 @@ function countTitle(n: number, scope: CountScope): string {
 
 function figureContent(cell: ReportValue, href: string | undefined, scope: CountScope): ReactNode {
   if (cell.kind === 'money') {
-    // whole dollars on screen only: Copy and the CSV read the value itself (statistics-6)
-    return <Money value={cell.value} whole={cell.whole === true} />
+    // Whole dollars, as Copy writes them (`reportText`); the CSV keeps the cents (D74).
+    return <Money value={cell.value} />
   }
   if (href !== undefined && cell.kind === 'count' && cell.value !== null && cell.value > 0) {
     return (

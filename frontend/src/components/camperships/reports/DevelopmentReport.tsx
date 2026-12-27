@@ -24,6 +24,7 @@ import {
   developmentTable,
   groupsFromWords,
   notPlacedWords,
+  roundedWords,
   noFiguresWords,
   PAST_NOTE_KEY,
   type AsOfPick,
@@ -136,7 +137,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
         {(read) => {
           const capped = cappedWords(read)
           const groupsFrom = groupsFromWords(read)
-          const lines = [groupsFrom, notPlacedWords(read), capped].filter(
+          const lines = [groupsFrom, notPlacedWords(read), capped, roundedWords(rows)].filter(
             (line): line is string => line !== null
           )
           return (

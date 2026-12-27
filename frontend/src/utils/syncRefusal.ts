@@ -1,13 +1,11 @@
-import { CURRENT_YEAR_SYNC_TYPES, GLOBAL_SYNC_TYPES } from '../components/admin/syncTypes'
+import { SYNC_TYPES, syncJobName } from '../components/admin/syncTypes'
 
 /** What staff read when a refusal carries no reason they could use. The PocketBase client's own words. */
 export const NO_REASON = 'Something went wrong.'
 
-const CARDS = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
-
 /** `<card name> <rest>`, or no reason at all for a job that has no card to name. */
 const aboutJob = (id: string | undefined, rest: string): string => {
-  const card = CARDS.find((type) => type.id === id)
+  const card = SYNC_TYPES.find((type) => type.id === id)
   return card ? `${card.name} ${rest}` : NO_REASON
 }
 
@@ -21,7 +19,7 @@ const REWORDED: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^(.*already in progress): \w+$/, (said) => said],
   [
     /CAMPMINDER_SEASON_ID/,
-    () => 'The season setting on the server is wrong. Ask an admin to fix it.',
+    () => 'The season setting on the server is wrong and has to be fixed there.',
   ],
   [
     /^invalid year parameter "(.*)": .* covers the synced seasons (\d+) and (\d+)$/,
@@ -55,9 +53,29 @@ const REWORDED: Array<[RegExp, (...groups: string[]) => string]> = [
     /^Multi-workbook export service not available$/,
     () => aboutJob('multi_workbook_export', "isn't set up on this server."),
   ],
+  // Sent when any one job of the refresh is busy, which is as often the hourly or weekly run as
+  // another press: neither may claim the refresh itself is running.
+  [
+    /^(Bunking sync|Family camp refresh) already in progress$/,
+    () => 'A sync this refresh needs is already running. Try again when it finishes.',
+  ],
+  [
+    /^Session \d+ is not a family-camp weekend in (\d+)\.$/,
+    (year) => `This weekend isn't a family camp weekend in ${year}.`,
+  ],
+  [
+    /^Could not build the (\d+) refresh: /,
+    (year) => `The ${year} refresh isn't set up on this server.`,
+  ],
+  [
+    /^Could not resolve family-camp sessions: /,
+    () => "The server couldn't read the list of weekends.",
+  ],
   [/^only the live site writes to Google/, () => 'Only the live site can write to Google Sheets.'],
   [/^Invalid session parameter/, () => "That session wasn't recognized. Pick it again."],
   [/^Permission required: /, () => "You don't have permission to do this."],
+  // PocketBase's stock sentence for a 400 or 500 with nothing to say.
+  [/^Something went wrong while processing your request\.$/, () => NO_REASON],
   [/^Authentication required/, () => "You're signed out. Sign in again."],
 ]
 
@@ -73,8 +91,14 @@ export function plainSyncRefusal(reason: string): string {
   return CODE_WORDS.test(reason) ? NO_REASON : reason
 }
 
+/** plainSyncRefusal for a press that was just refused: what staff don't read goes to the console. */
+export function readSyncRefusal(sent: string): string {
+  const shown = plainSyncRefusal(sent)
+  if (shown !== sent) console.warn('Sync refused:', sent)
+  return shown
+}
+
 /** What a `service` the page sends is called on that page. */
 export function syncServiceName(service: string): string {
-  if (service === 'all') return 'all services'
-  return CARDS.find((type) => type.id === service)?.name ?? service
+  return service === 'all' ? 'all services' : syncJobName(service)
 }

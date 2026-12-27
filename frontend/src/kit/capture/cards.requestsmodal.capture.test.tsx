@@ -39,7 +39,7 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+  useAuth: () => ({ user: { id: 'u1', cached_permissions: ['bunking.manage'] }, isLoading: false }),
 }))
 vi.mock('react-router', () => ({
   useLocation: () => ({ search: '' }),

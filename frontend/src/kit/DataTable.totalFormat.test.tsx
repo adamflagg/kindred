@@ -112,4 +112,27 @@ describe('DataTable totalFormat', () => {
     expect(footerCells(container).some((td) => td.textContent.includes('$600'))).toBe(true)
     expect(container.querySelector('tbody')?.textContent).toContain('$100')
   })
+
+  const cents = (totalFormat?: 'exact-money'): DataColumn<Row> => ({
+    ...MONEY,
+    value: (r) => r.cost + 0.2,
+    total: (rows) => sum(rows, (r) => r.cost + 0.2),
+    totalFormat,
+  })
+
+  it('adds the exact figures and rounds the total once (three $.20 lines make $.60, so a dollar more)', async () => {
+    const { container } = renderTable([NAME, cents()])
+    expect(container.querySelector('tbody')?.textContent).toContain('$100')
+    const total = footerCells(container).find((td) => td.textContent.includes('$601'))
+    expect(total).toHaveAttribute('title', '$601')
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    expect(files[0]).toContain('100.20')
+  })
+
+  it("keeps an exact-money column's cents, cells, total and title (the Money tabs)", () => {
+    const { container } = renderTable([NAME, cents('exact-money')])
+    expect(container.querySelector('tbody')?.textContent).toContain('$100.20')
+    const total = footerCells(container).find((td) => td.textContent.includes('$600.60'))
+    expect(total).toHaveAttribute('title', '$600.60')
+  })
 })

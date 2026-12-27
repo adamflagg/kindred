@@ -50,7 +50,7 @@ import {
 } from './kitStyles'
 import { csvCell, withLinkLine } from './csv'
 import { isPageKey } from './keyboard'
-import { formatMoney, moneyCsv } from './money'
+import { formatExactMoney, formatMoney, moneyCsv } from './money'
 import { formatCount, formatPct } from './report'
 import { Money } from './MoneyText'
 import {
@@ -93,7 +93,7 @@ export interface TableRowNav {
 }
 
 /** What a total column's figures are (`DataColumn.totalFormat`). */
-export type TotalFormat = 'money' | 'count' | 'percent'
+export type TotalFormat = 'money' | 'exact-money' | 'count' | 'percent'
 
 export interface DataColumn<Row> {
   readonly key: string
@@ -136,8 +136,8 @@ export interface DataColumn<Row> {
   readonly csv?: ((row: Row) => string) | undefined
   readonly total?: ((rows: readonly Row[]) => number | null) | undefined
   /**
-   * What a `total` column's figures are: money (the default), a count ("1,293") or a percentage of
-   * 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
+   * What a `total` column's figures are: money in whole dollars (the default), money to the cent
+   * (`exact-money`, the Money tabs), a count ("1,293") or a percentage of 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
    */
   readonly totalFormat?: TotalFormat | undefined
   /** The total's ink, when its money means something apart (Form intake's amber "shown, never counted"). */
@@ -394,7 +394,13 @@ const moneyValue = (value: CellValue): number | null => (typeof value === 'numbe
 function TotalFigure<Row>({ column, value }: { column: DataColumn<Row>; value: number | null }) {
   if (column.totalFormat === 'count' || column.totalFormat === 'percent')
     return <span className={column.totalClassName}>{totalText(column.totalFormat, value)}</span>
-  return <Money value={value} className={column.totalClassName} />
+  return (
+    <Money
+      exact={column.totalFormat === 'exact-money'}
+      value={value}
+      className={column.totalClassName}
+    />
+  )
 }
 
 /** How a total column's figure reads on screen and in its title. */
@@ -403,7 +409,9 @@ const totalText = (format: TotalFormat | undefined, value: number | null): strin
     ? formatCount(value)
     : format === 'percent'
       ? formatPct(value)
-      : formatMoney(value)
+      : format === 'exact-money'
+        ? formatExactMoney(value)
+        : formatMoney(value)
 
 /** How a total column's figure is written to the CSV: plain numbers, as the report tables write them. */
 const totalCsv = (format: TotalFormat | undefined, value: number | null): string =>
@@ -1153,7 +1161,7 @@ export function DataTable<Row>({
                 c.totalFormat === 'count' || c.totalFormat === 'percent' ? (
                   totalText(c.totalFormat, value)
                 ) : (
-                  <Money value={moneyValue(value)} />
+                  <Money exact={c.totalFormat === 'exact-money'} value={moneyValue(value)} />
                 )
               ) : (
                 value

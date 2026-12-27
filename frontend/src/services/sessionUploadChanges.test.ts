@@ -18,7 +18,7 @@ const answer = (over: Partial<UploadAnswer> = {}): UploadAnswer => ({
   requester_cm_id: 1,
   requester_name: 'Emma Johnson',
   source_field: 'bunk_request_form',
-  first_stored: '2027-05-18 21:00:05.000Z',
+  answer_changed: false,
   ...over,
 })
 
@@ -49,29 +49,24 @@ describe('fetchUploadAnswers', () => {
       requester_cm_id: 1,
       requester_name: 'Emma Johnson',
       source_field: 'bunk_request_form',
-      expand: { original_request: { created: '2027-04-02 17:00:00.000Z' } },
+      answer_changed: true,
     }
-    // One answer naming two friends is two rows of the run; an erased answer has no record left.
-    getFullList.mockResolvedValue([
-      row,
-      row,
-      { requester_cm_id: 3, requester_name: 'Liam Garcia', source_field: 'socialize_with' },
-    ])
+    const other = {
+      ...row,
+      requester_cm_id: 3,
+      requester_name: 'Liam Garcia',
+      answer_changed: false,
+    }
+    // One answer naming two friends is two rows of the run.
+    getFullList.mockResolvedValue([row, row, other])
     const answers = await fetchUploadAnswers('run-1', [1000001, 1000099])
 
     expect(collection).toHaveBeenCalledWith('debug_pipeline_summary')
     expect(listArgs()['filter']).toBe(
       'run_id = "run-1" && (session_cm_id = 1000001 || session_cm_id = 1000099)'
     )
-    expect(answers).toEqual([
-      answer({ first_stored: '2027-04-02 17:00:00.000Z' }),
-      {
-        requester_cm_id: 3,
-        requester_name: 'Liam Garcia',
-        source_field: 'socialize_with',
-        first_stored: '',
-      },
-    ])
+    expect(listArgs()['fields']?.split(',')).toContain('answer_changed')
+    expect(answers).toEqual([row, other])
   })
 })
 
@@ -122,8 +117,7 @@ describe('buildUploadChanges', () => {
         request({ id: 'c', source_field: 'socialize_with', source_fields: ['socialize_with'] }),
         // Another camper's old request.
         request({ id: 'd', requester_id: 9 }),
-      ],
-      null
+      ]
     )
     expect(changes).toHaveLength(1)
     expect(changes[0]?.camperName).toBe('Emma Johnson')
@@ -138,8 +132,7 @@ describe('buildUploadChanges', () => {
           source_field: 'bunking_notes',
           source_fields: ['bunking_notes', 'bunk_request_form'],
         }),
-      ],
-      null
+      ]
     )
     expect(changes[0]?.requests).toHaveLength(1)
   })
@@ -157,14 +150,13 @@ describe('buildUploadChanges', () => {
             ],
           },
         }),
-      ],
-      null
+      ]
     )
     expect(folded?.requests).toHaveLength(1)
   })
 
   it('leaves out a camper whose answer left no request', () => {
-    expect(buildUploadChanges([answer()], [], null)).toEqual([])
+    expect(buildUploadChanges([answer()], [])).toEqual([])
   })
 
   it("puts the family's requests before staff's", () => {
@@ -173,34 +165,25 @@ describe('buildUploadChanges', () => {
       [
         request({ id: 'staff', source_field: 'bunking_notes', source_fields: ['bunking_notes'] }),
         request({ id: 'family' }),
-      ],
-      null
+      ]
     )
     expect(changes[0]?.requests.map((r) => r.id)).toEqual(['family', 'staff'])
   })
 
-  it('marks a camper whose answer was already on file when the CSV was uploaded', () => {
-    const uploadedAt = '2027-05-18T14:00:00-07:00'
+  it('marks a camper when the upload changed an answer listed here', () => {
     const changes = buildUploadChanges(
       [
-        answer({ first_stored: '2027-04-02 17:00:00.000Z' }),
+        answer({ answer_changed: true }),
         answer({ requester_cm_id: 3, requester_name: 'Liam Garcia' }),
+        // Changed, but to words that ask for nobody: what is listed came from the form.
+        answer({ requester_cm_id: 3, source_field: 'bunking_notes', answer_changed: true }),
       ],
-      [request(), request({ id: 'r2', requester_id: 3 })],
-      uploadedAt
+      [request(), request({ id: 'r2', requester_id: 3 })]
     )
     expect(changes.map((c) => [c.camperCmId, c.changedAnswer])).toEqual([
       [1, true],
       [3, false],
     ])
-  })
-
-  it('does not call an answer changed when the upload time is unknown or the answer is gone', () => {
-    const old = answer({ first_stored: '2027-04-02 17:00:00.000Z' })
-    expect(buildUploadChanges([old], [request()], null)[0]?.changedAnswer).toBe(false)
-    const gone = answer({ first_stored: '' })
-    const at = '2027-05-18T14:00:00-07:00'
-    expect(buildUploadChanges([gone], [request()], at)[0]?.changedAnswer).toBe(false)
   })
 })
 
@@ -229,8 +212,7 @@ describe('countUploadChanges', () => {
         request({ id: 'b', status: 'declined' }),
         request({ id: 'c', status: 'pending' }),
         request({ id: 'd', requester_id: 3, status: 'pending' }),
-      ],
-      null
+      ]
     )
     expect(countUploadChanges(changes)).toEqual({ total: 4, needReview: 2 })
   })

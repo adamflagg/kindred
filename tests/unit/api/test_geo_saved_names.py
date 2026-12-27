@@ -1,4 +1,4 @@
-"""Saved merges, mappings and renames on Geographic Data: the list, and what undoing one changes."""
+"""What staff saved about names on Geographic Data: the list, saving one, and what undoing one changes."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from pocketbase.errors import ClientResponseError
 from pocketbase.models.record import Record
 
-from api.schemas.geo import SavedNameItem
+from api.schemas.geo import OverrideResponse, SavedNameItem, SourcesResponse
 from api.services.geo_saved_names import NameRules, SavedNameChangedError, SavedNameGoneError
 from api.services.geo_service import GeoService
 from api.services.season_facts_repository import Editor
@@ -73,7 +73,22 @@ def in_order(*rows: Record) -> list[Record]:
     return list(rows)
 
 
-async def saved_names(*rows: Record, year: int = 2026, synced: tuple[int, ...] = (2026, 2025)) -> list[SavedNameItem]:
+def approval(name: str, **fields: Any) -> Record:
+    return row("canonical", name, **fields)
+
+
+def rejection(name: str, **fields: Any) -> Record:
+    return row("rejected", name, **fields)
+
+
+def logged(record_id: str, name: str, email: str = "emma.johnson@example.com") -> Record:
+    """The Audit Log's line for a save of this row."""
+    return Record({"id": "log1", "collectionId": "y", "record_id": record_id, "actor_name": name, "actor_email": email})
+
+
+async def saved_names(
+    *rows: Record, year: int = 2026, synced: tuple[int, ...] = (2026, 2025), log: tuple[Record, ...] = ()
+) -> list[SavedNameItem]:
     table: list[Any] = in_order(*rows)
 
     def read(query_params: dict[str, str]) -> list[Record]:
@@ -81,8 +96,14 @@ async def saved_names(*rows: Record, year: int = 2026, synced: tuple[int, ...] =
         up_to = int(query_params["filter"].rpartition("year <= ")[2])
         return [r for r in table if r.year <= up_to]
 
+    def read_log(query_params: dict[str, str]) -> list[Record]:
+        assert query_params["filter"] == 'action = "geo_save"'
+        assert query_params["sort"] == "created"
+        return list(log)
+
+    readers = {"geo_overrides": read, "admin_audit_log": read_log}
     pb = MagicMock()
-    pb.collection.return_value.get_full_list.side_effect = read
+    pb.collection.side_effect = lambda name: MagicMock(get_full_list=MagicMock(side_effect=readers[name]))
     with patch("api.services.geo_service.synced_season_years", AsyncMock(return_value=list(synced))):
         return await GeoService(pb).list_saved_names("school", year)
 
@@ -129,15 +150,46 @@ class TestTheList:
             ("rename", "Rivrbank", "Riverbank Elementary", 2025),
         }
 
-    async def test_a_row_that_changed_no_name_is_not_on_it(self) -> None:
+    async def test_an_approval_and_a_rejection_are_on_it(self) -> None:
+        items = await saved_names(
+            approval("Oakwood Academy"),
+            rename("Riverbank", "Riverbank", lat=37.5, lng=-122.0),  # Create new, under the name it had
+            rejection("The Oaks"),
+        )
+
+        assert {(i.kind, i.name, i.becomes) for i in items} == {
+            ("approval", "Oakwood Academy", "Oakwood Academy"),
+            ("approval", "Riverbank", "Riverbank"),
+            ("rejection", "The Oaks", "The Oaks"),
+        }
+
+    async def test_a_spot_is_not_on_it(self) -> None:
         assert (
             await saved_names(
-                row("canonical", "Oakwood Academy"),
-                rename("Oakwood Academy", "Oakwood Academy"),
-                row("rejected", "The Oaks"),
+                row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0),
+                row("canonical", "The Oaks", nominatim_status="no_result"),
             )
             == []
         )
+
+    async def test_it_says_who_saved_it_last_when_that_is_known(self) -> None:
+        items = await saved_names(
+            merge("Oakwood Academy", "Oakwood Day School"),
+            mapping("The Oaks", "Riverside Elementary"),
+            approval("Riverbank"),
+            log=(logged("ov2", "Liam Garcia"), logged("ov2", "Emma Johnson"), logged("ov3", "")),
+        )
+
+        assert {i.kind: i.saved_by for i in items} == {
+            "merge": None,  # saved before saves were logged
+            "mapping": "Emma Johnson",
+            "approval": "emma.johnson@example.com",
+        }
+
+    async def test_an_approval_of_a_name_merged_away_since_is_replaced(self) -> None:
+        items = await saved_names(approval("Oakwood Academy"), merge("Oakwood Academy", "Oakwood Day School"))
+
+        assert {i.kind: i.replaced for i in items} == {"approval": True, "merge": False}
 
     async def test_the_newest_save_comes_first_with_its_time(self) -> None:
         items = await saved_names(
@@ -302,6 +354,67 @@ class TestAPlaceTheRenameMade:
         assert (item.drops_name, item.drops_spot) == (False, False)
 
 
+@pytest.mark.asyncio
+class TestUndoingAnApprovalOrARejection:
+    async def test_it_moves_nobody_to_another_name(self) -> None:
+        for made in (approval, rejection):
+            item = await the_one(made("Oakwood Academy", year=2025), of="ov1")
+
+            assert moves(item) == {(2026, 2025): []}
+            assert item.kept_from is None
+
+    async def test_an_undone_approval_takes_the_name_and_its_spots(self) -> None:
+        spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0, year=2027)
+        item = await the_one(approval("Oakwood Academy"), spot, of="ov1", synced=(2027, 2026))
+        assert (item.drops_name, item.drops_spot) == (True, True)
+
+        item = await the_one(approval("Oakwood Academy"), of="ov1")
+        assert (item.drops_name, item.drops_spot) == (True, False)
+
+    @pytest.mark.parametrize(
+        "other", [approval("Oakwood Academy", year=2025), rename("The Oaks", "Oakwood Academy", year=2025)]
+    )
+    async def test_a_name_another_choice_makes_stays_with_its_spots(self, other: Record) -> None:
+        spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0)
+        item = await the_one(other, approval("Oakwood Academy"), spot, of="ov2")
+
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, False)
+
+    async def test_an_approval_of_a_later_season_keeps_the_name_only_from_there(self) -> None:
+        item = await the_one(
+            approval("Oakwood Academy"), approval("Oakwood Academy", year=2027), of="ov1", synced=(2027, 2026)
+        )
+
+        assert (item.kept_from, item.drops_name) == (2027, True)
+
+    async def test_a_spot_that_stays_keeps_the_name_from_its_own_season(self) -> None:
+        """The spots stay while another approval holds, and a place with a spot is a known one."""
+        spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0)
+        later = approval("Oakwood Academy", year=2027)
+        item = await the_one(approval("Oakwood Academy"), spot, later, of="ov1", synced=(2027, 2026))
+
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2026, False, False)
+
+    async def test_a_spot_on_the_approval_itself_goes_even_when_the_name_stays(self) -> None:
+        created = rename("Oakwood Academy", "Oakwood Academy", lat=37.5, lng=-122.0)
+        item = await the_one(approval("Oakwood Academy", year=2025), created, of="ov2")
+
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, True)
+
+    async def test_a_name_rejected_twice_stays_rejected(self) -> None:
+        item = await the_one(rejection("Oakwood Academy", year=2025), rejection("oakwood academy"), of="ov2")
+
+        assert item.kept_from == 2025
+        assert moves(item) == {(2026,): []}
+
+    async def test_a_name_rejected_again_for_a_later_season_is_back_only_before_it(self) -> None:
+        later = rejection("Oakwood Academy", year=2027)
+        item = await the_one(rejection("Oakwood Academy"), later, of="ov1", synced=(2027, 2026))
+
+        assert item.kept_from == 2027
+        assert [change.seasons for change in item.changes] == [[2027], [2026]]
+
+
 EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")
 
 
@@ -339,6 +452,8 @@ class TestTheUndo:
 
 ID = "abcdefghijklmno"
 UNDO = f"/api/geo/saved-names/{ID}/undo"
+SCHOOL_2026 = {"category": "school", "year": 2026}
+SLASHED = "Oakwood%20%2F%20Riverbank"  # as the page sends "Oakwood / Riverbank"
 BODY = {"becomes": "Oakwood Day School"}
 
 
@@ -385,3 +500,61 @@ class TestTheRoutes:
         service.undo_saved_name.side_effect = error()
 
         assert persona_client(router, self._holder()).post(UNDO, json=BODY).status_code == status
+
+    @pytest.mark.parametrize(
+        ("path", "body", "method"),
+        [
+            ("overrides", {**SCHOOL_2026, "override_type": "alias", "canonical_name": "The Oaks"}, "create_override"),
+            ("canonicals/Oakwood/merge", {**SCHOOL_2026, "target": "The Oaks"}, "merge_canonical"),
+            ("canonicals/Oakwood/approve", SCHOOL_2026, "approve_suggested"),
+            ("canonicals/Oakwood/reject", SCHOOL_2026, "reject_suggested"),
+        ],
+    )
+    def test_a_save_is_logged_as_the_person_signed_in(
+        self, service: MagicMock, path: str, body: dict[str, Any], method: str
+    ) -> None:
+        from api.routers.geo import router
+
+        answers = {
+            "create_override": OverrideResponse(id=ID, override_type="alias", canonical_name="The Oaks", **SCHOOL_2026)
+        }
+        setattr(service, method, AsyncMock(return_value=answers.get(method, 1)))
+        who = self._holder()
+
+        response = persona_client(router, who).post(f"/api/geo/{path}", json=body)
+
+        assert response.status_code in (200, 201)
+        call = getattr(service, method).await_args
+        assert [a.email for a in call.args if isinstance(a, Editor)] == [persona_user(who).email]
+
+    def test_a_name_with_a_slash_can_be_opened(self, service: MagicMock) -> None:
+        from api.routers.geo import router
+
+        service.get_sources = AsyncMock(return_value=SourcesResponse(canonical_name="Oakwood / Riverbank", sources=[]))
+        response = persona_client(router, self._holder()).get(
+            f"/api/geo/canonicals/{SLASHED}/sources?category=school&year=2026"
+        )
+
+        assert response.status_code == 200
+        assert service.get_sources.await_args.args[1] == "Oakwood / Riverbank"
+
+    @pytest.mark.parametrize(
+        ("action", "method"),
+        [("merge", "merge_canonical"), ("approve", "approve_suggested"), ("reject", "reject_suggested")],
+    )
+    def test_a_name_with_a_slash_can_be_decided(self, service: MagicMock, action: str, method: str) -> None:
+        from api.routers.geo import router
+
+        setattr(service, method, AsyncMock(return_value=1))
+        response = persona_client(router, self._holder()).post(
+            f"/api/geo/canonicals/{SLASHED}/{action}", json={**SCHOOL_2026, "target": "The Oaks"}
+        )
+
+        assert response.status_code == 200
+        assert getattr(service, method).await_args.args[0] == "Oakwood / Riverbank"
+
+    def test_a_saved_name_is_taken_back_only_by_the_undo(self) -> None:
+        """A plain delete would leave no Audit Log line."""
+        from api.routers.geo import router
+
+        assert persona_client(router, self._holder()).delete(f"/api/geo/overrides/{ID}").status_code == 405

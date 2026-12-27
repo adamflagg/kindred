@@ -4,7 +4,7 @@
  */
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 
 export const needsKey = (n: ApiAidNeedsCamper) => String(n.grant.transaction_cm_id)
 
@@ -15,7 +15,7 @@ export const MAX_GRANT_PLACEMENTS = 500
 export function grantLineWords(n: ApiAidNeedsCamper): string {
   const g = n.grant
   const who = g.grantor_key === '' ? g.description || 'no grantor yet' : g.grantor_name
-  const parts = [formatMoney(g.amount), who, 'posted to the household']
+  const parts = [formatExactMoney(g.amount), who, 'posted to the household']
   if (g.recorded_on !== '') parts.push(formatShortDate(g.recorded_on))
   return parts.join(' · ')
 }

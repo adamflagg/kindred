@@ -54,19 +54,15 @@ import {
   Globe,
   SYNC_PHASES,
   getSyncTypesByPhase,
+  syncJobName,
   type SyncPhase,
 } from './syncTypes'
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { FoldToggle } from '../../kit/FoldRow'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
-
-/** A job's card name; a job this build has no card for reads as its id, in words. */
-function jobName(jobId: string): string {
-  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
-}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -142,7 +138,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
                 {run.year}
                 {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
               </ToolbarText>{' '}
-              {run.never_ran.map(jobName).join(', ')}
+              {run.never_ran.map(syncJobName).join(', ')}
             </ToolbarText>
           </p>
         ))}
@@ -624,24 +620,23 @@ export function SyncTab() {
             {/* Selection Group */}
             <ToolbarRow variant="syncWell">
               {/* Mode Toggle */}
-              <div className={SWITCH_WELL.inset}>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'full'}
-                  onClick={() => setSyncMode('full')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Full
-                </SwitchButton>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'phase'}
-                  onClick={() => setSyncMode('phase')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Phase
-                </SwitchButton>
-              </div>
+              <Segmented
+                label="Mode"
+                value={syncMode}
+                options={[
+                  {
+                    value: 'full',
+                    label: 'Full',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                  {
+                    value: 'phase',
+                    label: 'Phase',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                ]}
+                onChange={setSyncMode}
+              />
 
               <ToolbarDivider variant="well" />
 
@@ -882,7 +877,7 @@ export function SyncTab() {
                   {remainingJobs.slice(0, 4).map((jobId) => {
                     return (
                       <Chip as="div" key={jobId} shape="pill" tone="teal">
-                        {jobName(jobId)}
+                        {syncJobName(jobId)}
                       </Chip>
                     )
                   })}
