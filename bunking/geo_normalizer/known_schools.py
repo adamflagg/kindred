@@ -69,6 +69,53 @@ CALLED = {
     "Rosa Parks Environmental Science": "Rosa Parks Elementary",
 }
 
+# What families call a listed school whose name on the list is longer. With or without its level the short
+# name is stored under the list's name, but only for a family near the school (school_levels.py): "Wood"
+# is another school in another town. Each was checked against the list and the grades of the children.
+ALSO_CALLED: dict[str, tuple[str, ...]] = {
+    "Amelia Earhart Elementary": ("Earhart Elementary",),
+    "Anthony G. Bacich Elementary": ("Bacich Elementary",),
+    "Ardis G. Egan Junior High": ("Egan Junior High",),
+    "Benjamin Bubb Elementary": ("Bubb Elementary",),
+    "Clarendon Alternative Elementary": ("Clarendon Elementary",),
+    "Crocker Highlands Elementary": ("Crocker Elementary",),
+    "Denman (James) Middle": ("Denman Middle",),
+    "Donald L. Rheem Elementary": ("Rheem Elementary", "Donald Rheem Elementary"),
+    "Flynn (Leonard R.) Elementary": ("Flynn Elementary",),
+    "Frank Otis Elementary": ("Otis Elementary",),
+    "Frank S. Greene Jr. Middle": ("Greene Middle",),
+    "Fred T. Korematsu Middle": ("Korematsu Middle", "Korematsu Junior High"),
+    "Gabriela Mistral Elementary": ("Mistral Elementary",),
+    "Henry M. Gunn High": ("Gunn High",),
+    "Isaac Newton Graham Middle": ("Graham Middle",),
+    "James B. Davidson Middle": ("Davidson Middle",),
+    "Jewish Community High School Of The Bay": ("Jewish Community High",),
+    "Kehillah Jewish High School": ("Kehillah High",),
+    "King (Thomas Starr) Elementary": ("Starr King Elementary",),
+    "Longfellow Arts And Technology Middle": ("Longfellow Middle",),
+    "Louis E. Stocklmeir Elementary": ("Stocklmeir Elementary",),
+    "M. H. Stanley Middle": ("Stanley Middle",),
+    "Mary E. Silveira Elementary": ("Mary Silveira Elementary",),
+    "Melrose Avenue Elementary": ("Melrose Elementary",),
+    "Micheltorena Street Elementary": ("Micheltorena Elementary",),
+    "Neil A. Armstrong Elementary": ("Neil Armstrong Elementary",),
+    "Oliver Wendell Holmes Junior High": ("Holmes Junior High",),
+    "Oxford Elementary At West Campus": ("Oxford Elementary",),
+    "Paul Revere Charter Middle": ("Paul Revere Middle",),
+    "Peabody (George) Elementary": ("Peabody Elementary",),
+    "Raymond J. Fisher Middle": ("Fisher Middle",),
+    "Robert E. Willett Elementary": ("Willett Elementary",),
+    "Sloat (Commodore) Elementary": ("Sloat Elementary",),
+    "Summit Public School: Tahoma": ("Summit Tahoma High",),
+    "Sunridge Charter": ("Sunridge Elementary",),
+    "Twin Hills Charter Middle": ("Twin Hills Middle",),
+    "Urban School Of San Francisco": ("Urban High",),
+    "Wallenberg (Raoul) Traditional High": ("Wallenberg High",),
+    "West Hillsborough": ("West Elementary",),
+    "Will C. Wood Middle": ("Wood Middle",),
+    "William G. Paden Elementary": ("Paden Elementary",),
+}
+
 
 def rename_listed_schools(data: dict[str, Any]) -> None:
     """In the loaded schools.json, give a listed school that is stored under another name that name.
