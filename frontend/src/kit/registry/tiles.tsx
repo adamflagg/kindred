@@ -12,17 +12,8 @@ import {
   PanelFold,
 } from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
-import {
-  BandFigure,
-  IconTile,
-  LoudCard,
-  ScoreFigure,
-  ScorePanel,
-  StatDivider,
-  StatItem,
-  StatStrip,
-  StatTile,
-} from '../Tiles'
+import { BandFigure, IconTile, LoudCard, ScoreFigure, ScorePanel, StatTile } from '../Tiles'
+import { TabRowFigure, TabRowFigures, TabRowTodo } from '../TabRowFigures'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -36,7 +27,7 @@ const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
 const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
 const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
-const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
+const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
@@ -490,61 +481,45 @@ export const entries: KitEntry[] = [
     () => <ScoreFigure label="Families to call" value={0} ink="good" />,
     'ScoreFigure'
   ),
-  make(
-    'tile.strip',
-    '',
-    [STATS_COMPACT],
-    ['tile.strip-ruled'],
-    'summer one-line figure strip',
-    () => (
-      <StatStrip>
-        <StatItem>
-          <span>24</span>
-          <span>campers</span>
-        </StatItem>
-      </StatStrip>
+  // The figures of a board, beside its tabs: settled (owner, 2026-12-26), in place of the figure strip under them.
+  {
+    id: 'tile.tab-row',
+    family: 'tile',
+    export: 'TabRowFigures',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['page-tabs.bar-row-figures'],
+    note: "a board's figures at the free end of its tab row, two lines at most as tall as a tab",
+    specimen: () => (
+      <TabRowFigures>
+        <TabRowFigure>
+          <b>21</b> of <b>24</b> placed
+        </TabRowFigure>
+      </TabRowFigures>
     ),
-    'StatStrip'
-  ),
-  make(
-    'tile.strip-ruled',
-    'ruled',
-    [STATS_BAR],
-    ['tile.strip'],
-    'weekend: same strip under a rule, min-h-10',
-    () => (
-      <StatStrip ruled>
-        <StatItem>
-          <span>12</span>
-          <span>parties</span>
-        </StatItem>
-      </StatStrip>
+  },
+  {
+    id: 'tile.tab-row-figure',
+    family: 'tile',
+    export: 'TabRowFigure',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['tile.tab-row'],
+    note: 'one figure and its words, never split; small for a note about the data',
+    specimen: () => <TabRowFigure small>3 cabin names need mapping</TabRowFigure>,
+  },
+  {
+    id: 'tile.tab-row-todo',
+    family: 'tile',
+    export: 'TabRowTodo',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['tile.tab-row'],
+    note: 'who is still to place, in amber: opens the corner queue',
+    specimen: () => (
+      <TabRowTodo count={3} one="needs a bunk" many="need a bunk" onClick={() => {}} />
     ),
-    'StatStrip'
-  ),
-  make(
-    'tile.strip-item',
-    '',
-    [STATS_COMPACT, STATS_BAR],
-    ['tile.strip'],
-    'gap 1/2/3, amber for "needs"',
-    () => (
-      <StatItem tone="amber">
-        <span>3</span>
-        <span>need bunking</span>
-      </StatItem>
-    ),
-    'StatItem'
-  ),
-  make(
-    'tile.strip-divider',
-    '',
-    [STATS_COMPACT, STATS_BAR],
-    ['tile.strip'],
-    'the | between groups',
-    () => <StatDivider />,
-    'StatDivider'
-  ),
+  },
   make(
     'tile.band',
     '',

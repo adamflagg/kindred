@@ -1,20 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Clock, MapPin } from 'lucide-react'
-import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
-import {
-  BandFigure,
-  IconTile,
-  ScoreFigure,
-  ScorePanel,
-  StatDivider,
-  StatItem,
-  StatStrip,
-  StatTile,
-  LoudCard,
-} from './Tiles'
+import { BandFigure, IconTile, ScoreFigure, ScorePanel, StatTile, LoudCard } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -364,33 +353,7 @@ describe('ScoreFigure', () => {
   })
 })
 
-describe('figure strip and band figure', () => {
-  it('strip is one wrapping row; ruled adds the rule and min-h-10', () => {
-    const { container } = render(<StatStrip>x</StatStrip>)
-    expect(root(container).className).toBe('flex flex-wrap items-center gap-x-6 gap-y-2 text-sm')
-    const ruled = render(<StatStrip ruled>x</StatStrip>).container
-    expect(root(ruled).className).toBe('border-border/50 border-b py-2.5')
-    expect((root(ruled).firstElementChild as HTMLElement).className).toBe(
-      'flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm'
-    )
-  })
-
-  it('item gap 1/2/3 and amber tone', () => {
-    const cls = (el: ReactElement) => root(render(el).container).className
-    expect(cls(<StatItem gap={1}>x</StatItem>)).toBe('flex items-center gap-1')
-    expect(cls(<StatItem>x</StatItem>)).toBe('flex items-center gap-2')
-    expect(cls(<StatItem gap={3}>x</StatItem>)).toBe('flex items-center gap-3')
-    expect(cls(<StatItem tone="amber">x</StatItem>)).toBe(
-      'flex items-center gap-2 text-amber-600 dark:text-amber-400'
-    )
-  })
-
-  it('divider is a sm-only bar', () => {
-    const { container } = render(<StatDivider />)
-    expect(root(container).className).toBe('text-border hidden sm:inline')
-    expect(root(container).textContent).toBe('|')
-  })
-
+describe('band figure', () => {
   // 20px, the household page's size (owner, 2026-12-23, #3695).
   it('band figure: a 20px figure, white or amber, over a 12px label', () => {
     const { container } = render(<BandFigure value={4} label="campers" ink="amber" />)

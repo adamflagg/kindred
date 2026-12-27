@@ -71,6 +71,7 @@ import {
 import { FamilyCard, FamilyCardPreview } from './FamilyCard'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { FloatingUnplacedBadge } from './FloatingUnplacedBadge'
+import type { QueueOpenProps } from '../../kit/useQueueOpen'
 import { partyIdentityLabel } from './householdIdentity'
 import { LodgingUnitCard } from './LodgingUnitCard'
 import { partyKey } from './partyKey'
@@ -84,7 +85,7 @@ import { WriteInDetailsPanel } from './WriteInDetailsPanel'
 import { Card } from '../../kit/CardSurface'
 import { EmptyPanel } from '../../kit/States'
 
-export interface LodgingBoardProps {
+export interface LodgingBoardProps extends QueueOpenProps {
   parties: RosterPartyRow[]
   units: LodgingUnitRow[]
   year: number
@@ -202,6 +203,7 @@ export function LodgingBoard({
   sessionType = '',
   maleOnly = false,
   weekendName = '',
+  ...queue
 }: LodgingBoardProps) {
   // ── The swap happens AT the gesture, not at the refetch (owner ruling,
   // kindred#2537: no perceptible delay between the click and the morph).
@@ -1027,6 +1029,7 @@ export function LodgingBoard({
         </Card>
 
         <FloatingUnplacedBadge
+          {...queue}
           parties={board.unplaced}
           onOpenParty={openParty}
           isPanelOpen={panelParty !== null || panelWriteIn !== null}

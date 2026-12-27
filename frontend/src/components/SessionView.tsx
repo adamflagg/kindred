@@ -111,6 +111,8 @@ export default function SessionView() {
   const [showScenarioManagementModal, setShowScenarioManagementModal] = useState(false)
   const [showClearDialog, setShowClearDialog] = useState(false)
   const [selectedBunkArea, setSelectedBunkArea] = useState<BunkArea>('all')
+  // Here, not in the board: the amber words beside the tabs open the board's list of unassigned campers.
+  const [queueOpen, setQueueOpen] = useState(false)
 
   // Fetch solver config values
   const autoApplyEnabled = useSolverConfigValue('solver.auto_apply_enabled', true) as boolean
@@ -431,7 +433,7 @@ export default function SessionView() {
         canManage={canManage}
       />
 
-      {/* Unified Navigation Region - Tabs + Area Filter */}
+      {/* Unified Navigation Region: the tabs, with the board's figures and area filter at the end of their row */}
       <StickyNav>
         <SessionTabs
           sessionId={sessionId}
@@ -444,19 +446,21 @@ export default function SessionView() {
           sessionName={session.name}
           campers={campers}
           bunks={bunks}
+          figures={
+            activeTab === 'bunks' &&
+            boardReady && (
+              <AreaFilterBar
+                selectedArea={selectedBunkArea}
+                onAreaChange={setSelectedBunkArea}
+                showAgArea={showAgArea}
+                bunks={bunks}
+                campers={campers}
+                agSessionCmIds={agSessions.map((s) => s.cm_id)}
+                onShowUnassigned={() => setQueueOpen((open) => !open)}
+              />
+            )
+          }
         />
-
-        {/* Contextual Bar - Area filter + Stats (Bunks tab only) */}
-        {activeTab === 'bunks' && boardReady && (
-          <AreaFilterBar
-            selectedArea={selectedBunkArea}
-            onAreaChange={setSelectedBunkArea}
-            showAgArea={showAgArea}
-            bunks={bunks}
-            campers={campers}
-            agSessionCmIds={agSessions.map((s) => s.cm_id)}
-          />
-        )}
       </StickyNav>
 
       {/* Content - Using Activity to preserve state across tab switches */}
@@ -499,6 +503,8 @@ export default function SessionView() {
                   onToggleBunkLock={toggleBunkLock}
                   onLockAll={lockAll}
                   onUnlockAll={unlockAll}
+                  queueOpen={queueOpen}
+                  onQueueOpenChange={setQueueOpen}
                 />
               </SubjectNotesScope>
             </CamperHistoryProvider>

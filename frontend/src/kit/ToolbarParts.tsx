@@ -12,7 +12,6 @@ export type ToolbarRowVariant =
   | 'requestsFilters'
   | 'bulkRequests'
   | 'heroBand'
-  | 'areaBand'
   | 'graphHead'
   | 'scenarioFilter'
   | 'scenarioFilterWrap'
@@ -45,10 +44,6 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
   ],
   // the inner row only: the gradient frame is kit PageBandFrame's, used around this row
   heroBand: ['flex flex-col gap-3 sm:flex-row sm:items-center'],
-  areaBand: [
-    'border-border/50 border-b py-2.5',
-    'flex flex-wrap items-center justify-between gap-4',
-  ],
   graphHead: [
     'border-border relative z-30 border-b px-4 py-2',
     'flex items-center justify-between gap-3',

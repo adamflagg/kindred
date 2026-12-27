@@ -83,7 +83,15 @@ vi.mock('./SolverProgressModal', () => ({
   useSolverProgress: () => ({}),
 }))
 vi.mock('./SolverDiagnosticsModal', () => ({ default: () => null }))
-vi.mock('./BunkingBoardByArea', () => ({ default: () => <div>the board</div> }))
+vi.mock('./BunkingBoardByArea', () => ({
+  default: (props: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void }) => (
+    <div>
+      <p>the board</p>
+      <p>{props.queueOpen === true ? 'the list is open' : 'the list is shut'}</p>
+      <button onClick={() => props.onQueueOpenChange?.(false)}>Close the list</button>
+    </div>
+  ),
+}))
 vi.mock('./RequestReviewPanel', () => ({ default: () => null }))
 vi.mock('./CampersView', () => ({ default: () => <div>the campers table</div> }))
 vi.mock('./FriendGroupsView', () => ({ default: () => <div>the graph</div> }))
@@ -92,7 +100,9 @@ vi.mock('./ScenarioManagementModal', () => ({ default: () => null }))
 vi.mock('./session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./session')>()),
   SessionHeader: () => null,
-  AreaFilterBar: () => <div>area stats</div>,
+  AreaFilterBar: (props: { onShowUnassigned?: () => void }) => (
+    <button onClick={props.onShowUnassigned}>area stats</button>
+  ),
   ClearAssignmentsDialog: () => null,
 }))
 vi.mock('../providers/BunkRequestProvider', () => ({
@@ -136,6 +146,19 @@ beforeEach(() => {
 })
 
 const ERROR = 'Failed to load board data: read timed out'
+
+it('opens the list of campers to place from the figures beside the tabs', () => {
+  renderTab('bunks')
+  const figures = screen.getByRole('button', { name: 'area stats' })
+  expect(figures.closest('nav')).toContainElement(screen.getByRole('link', { name: 'Bunks' }))
+  fireEvent.click(figures)
+  expect(screen.getByText('the list is open')).toBeInTheDocument()
+  fireEvent.click(figures)
+  expect(screen.getByText('the list is shut')).toBeInTheDocument()
+  fireEvent.click(figures)
+  fireEvent.click(screen.getByRole('button', { name: 'Close the list' }))
+  expect(screen.getByText('the list is shut')).toBeInTheDocument()
+})
 
 describe('SessionView when a read fails', () => {
   it.each([

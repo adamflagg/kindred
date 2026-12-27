@@ -16,6 +16,7 @@ import type { Bunk, Camper, BunkWithCampers, DragItem } from '../types/app-types
 import BunkCard from './BunkCard'
 import BunkSwapModal from './BunkSwapModal'
 import FloatingUnassignedBadge from './FloatingUnassignedBadge'
+import { useQueueOpen, type QueueOpenProps } from '../kit/useQueueOpen'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { swapMoves } from '../utils/bunkSwap'
 import { camperSubject } from './notes/subjectNoteModel'
@@ -44,7 +45,7 @@ import { getBoardBottomPaddingClass } from '../utils/bunkBoardLayout'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
 import { EmptyPanel } from '../kit/States'
 
-interface BunkingBoardByAreaProps {
+interface BunkingBoardByAreaProps extends QueueOpenProps {
   sessionId: string
   sessionCmId: number
   bunks: Bunk[]
@@ -96,7 +97,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
   } | null>(null)
   const [selectedBunkForSwap, setSelectedBunkForSwap] = useState<BunkWithCampers | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [isUnassignedExpanded, setIsUnassignedExpanded] = useState(false)
+  const [isUnassignedExpanded, setIsUnassignedExpanded] = useQueueOpen(props)
   const [draggedGroupMembers, setDraggedGroupMembers] = useState<Camper[]>([])
   const [, startTransition] = useTransition()
   const currentYear = useYear()

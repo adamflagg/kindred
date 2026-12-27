@@ -523,7 +523,7 @@ pipeline cannot take that filename.
 | Scenarios + draft assignments | `api/routers/scenarios.py`, `NewScenarioModal`, `ScenarioManagementModal` | `WeekendScenarioPicker.tsx`; `scenarios.py` `_is_weekend_session_type`, `_seed_weekend_scenario`, `lodging_assignments_draft` | ✅ SHIPPED — program-aware create / rename / delete / seed / clear |
 | Legend | `BunkingLegend.tsx` | `WeekendLegendButton`, the same file (`BunkingLegend.tsx`) | ✅ SHIPPED, shared component |
 | Unplaced badge | `FloatingUnassignedBadge.tsx` | `FloatingUnplacedBadge.tsx` | ✅ SHIPPED |
-| Utilisation / session stats | `BunkUtilizationBar.tsx`, `SessionStats.tsx` | `WeekendStatsBar.tsx` | ✅ SHIPPED |
+| Utilisation / session stats | `BunkUtilizationBar.tsx`, `session/AreaFilterBar.tsx` | `WeekendStatsBar.tsx` | ✅ SHIPPED |
 | Detail panel + alerts | `CamperDetailsPanel.tsx`, `CamperAlertSection.tsx` | `FamilyDetailsPanel.tsx`, `HousingNeedDetails.tsx` | ✅ SHIPPED |
 | Tooltip | `ui/Tooltip.tsx` — `CamperTooltip.tsx` deleted 2026-09-22, it was never rendered anywhere | `ui/Tooltip.tsx`, the same file | ✅ SHIPPED, shared component |
 | Year-over-year journey | `CamperDetail.tsx` camp journey | `HouseholdHistorySection.tsx`, in the panels' shared `CampJourneySection` | ✅ SHIPPED |

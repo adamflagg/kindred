@@ -255,6 +255,9 @@ describe('PageTab', () => {
   it("bars and parts hold today's strings", () => {
     expect(PAGE_TAB_BAR).toEqual({
       row: 'flex flex-wrap items-center gap-1.5',
+      // Under 1280px the tabs give up their icons and some padding, so the figures keep the row.
+      'row-figures':
+        'flex flex-wrap items-center gap-1.5 max-xl:gap-1 max-xl:[&>:is(a,[role=tab])]:px-2.5 max-xl:[&>:is(a,[role=tab])>svg]:hidden',
       'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
       'sub-rule': 'border-border/50 border-b py-2.5',
       'sub-well':

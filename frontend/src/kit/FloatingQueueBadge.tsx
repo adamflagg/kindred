@@ -191,6 +191,8 @@ export function FloatingQueueBadge<T>({
 
       // Never close when a row is clicked — it was clicked to open something.
       if (target.closest(cardSelector)) return
+      // Nor on the button beside the tabs that opens this list (`TabRowTodo`): its click closes it.
+      if (target.closest('[data-queue-opener]')) return
 
       if (
         isExpanded &&

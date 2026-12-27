@@ -1,7 +1,6 @@
 /**
- * The weekend's numbers, in the contextual-bar grammar the summer session
- * view uses (`SessionStatsCompact`): icon, bold figure, muted label, pipe
- * separators, one line.
+ * The weekend's figures, at the free end of the tab row as summer's are (`AreaFilterBar`; owner, 2026-12-26: "Up
+ * beside the tabs"). They stay on every tab of the weekend.
  *
  * The unit is the SPACE, not the spot. A family holds a whole cabin whether
  * or not it fills it, so a cabin sleeping 8 housing a family of 3 leaves
@@ -15,16 +14,10 @@
  * The space count is provisional: merging or splitting cabins on the board
  * moves it, which the title on the spaces figure says.
  *
- * The bar is one line, and that is a budget. Placed, spaces and beds, the
- * needs-a-cabin warning, the attribution chip and the right-aligned Compare
- * and Push write-ins controls together overran it and wrapped to two, so the
- * staff-housing count came out (2026-09-01). It was not wrong — permanent
- * staff cabins were never the weekend's inventory, which is why they are
- * excluded from spaces rather than counted in them — it was just the figure
- * staff act on least, and it is still visible where they DO act on it: the
- * admin unit list, the unit form's allocation field, and the board legend's
- * dashed square. Anything added here from now on costs one of the figures
- * above it.
+ * THE ROOM IS WHAT THE TABS LEAVE, and that is a budget: two short lines, as tall as a tab. The staff-housing count
+ * came out for that reason (2026-09-01). It was not wrong: permanent staff cabins were never the weekend's inventory,
+ * and it still shows where staff act on it, in the admin unit list, the unit form's allocation field and the board
+ * legend's dashed square. A figure added here costs one of the others.
  *
  * AN ADULT WEEKEND DRAWS DIFFERENT FIGURES IN THE SAME SLOTS (kindred#2765).
  * Every guest is a party of one, so "spaces (N spare / N short)" compares guests
@@ -32,15 +25,13 @@
  * and "beds" is the family-pool bed total nobody plans an adult weekend by. The
  * adult bar shows guests placed and the shared-cabin places — 8 × the open
  * shared cabins, the only fixed denominator — then everyone else as "other
- * lodging": "84 placed · 52 of 240 shared-cabin places · 32 in other lodging".
- * Same three groups, so the same one-line budget. The family bar is unchanged.
+ * lodging": "84 placed", "52 of 240 shared-cabin places", "32 in other lodging".
  */
-import { AlertCircle, BedDouble, Home, Users } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { StatDivider, StatItem, StatStrip } from '../../kit/Tiles'
+import { TabRowFigure, TabRowFigures, TabRowTodo } from '../../kit/TabRowFigures'
 import { Tooltip } from '../../kit/Tooltip'
 import { ADULT_SHARED_CABIN_GUESTS, adultLodgingTally } from './adultCapacity'
 
@@ -57,15 +48,8 @@ export interface WeekendStatsBarProps {
    */
   spacesUnmeasured: number
   /**
-   * The cabin-weekend attribution chip (kindred#2648 UI half), INLINE with the
-   * bar's other figures — Q1, decided 2026-08-31. It is a figure, not an
-   * action, and it sits with the figures it is one of.
-   *
-   * THE ONLY SLOT LEFT. There was a `trailing` one beside it, holding the
-   * right-aligned Compare and Push write-ins controls; 2026-09-02 moved those
-   * to the page header, where summer's `SessionHeader` keeps its actions.
-   * That is also what stopped this bar wrapping to two lines — the pressure
-   * kindred#2686 relieved by striking the staff-housing count a day earlier.
+   * The cabin-weekend attribution chip (kindred#2648 UI half), among the figures: it is a figure, not an action (Q1,
+   * decided 2026-08-31). Compare and Push write-ins are actions, and sit in the page header as summer's do.
    */
   attributionChip?: ReactNode
   /**
@@ -76,10 +60,19 @@ export interface WeekendStatsBarProps {
   /** The roster's parties and units — read on an adult weekend only, by `adultLodgingTally`. */
   parties?: RosterPartyRow[]
   units?: LodgingUnitRow[]
+  /** The amber words were pressed: show who still needs a cabin. */
+  onShowUnplaced?: () => void
 }
 
 const NO_PARTIES: RosterPartyRow[] = []
 const NO_UNITS: LodgingUnitRow[] = []
+const NOTHING = () => {}
+
+/** How the spaces compare with the families, in words. */
+function spareWords(spare: number): string {
+  if (spare < 0) return `${String(-spare)} short`
+  return spare === 0 ? 'none to spare' : `${String(spare)} to spare`
+}
 
 export function WeekendStatsBar({
   counts,
@@ -89,6 +82,7 @@ export function WeekendStatsBar({
   sessionType = '',
   parties = NO_PARTIES,
   units = NO_UNITS,
+  onShowUnplaced = NOTHING,
 }: WeekendStatsBarProps) {
   const isAdult = isAdultSessionType(sessionType)
   const adult = useMemo(
@@ -101,9 +95,11 @@ export function WeekendStatsBar({
   const spaces = counts.units_family_available ?? 0
   const unitsTotal = counts.units_total ?? 0
   const spots = counts.spots_family_available ?? 0
-  const spare = spaces - partiesTotal
 
+  // Registry state, not an alarm: a note true of every cabin describes the registry rather than warning about it.
   const notes: string[] = []
+  if (adult === null && spacesUnmeasured > 0)
+    notes.push(`${String(spacesUnmeasured)} space${spacesUnmeasured === 1 ? '' : 's'} not measured`)
   const unconfirmed = counts.units_unconfirmed ?? 0
   if (unconfirmed > 0) {
     notes.push(
@@ -119,129 +115,56 @@ export function WeekendStatsBar({
     notes.push(`${String(missingAllocation)} cabins have no allocation default`)
 
   return (
-    <StatStrip ruled>
-      {/* `min-h-10` matches summer's bar, which is the same `py-2.5` around a
-          segmented area control 40px tall. This one holds a single line of
-          `text-sm` — 20px — so identical padding still reads 20px tighter. */}
+    <TabRowFigures>
       {adult !== null ? (
         <>
-          <StatItem>
-            <Users className="text-primary h-4 w-4 flex-shrink-0" />
-            <span className="font-semibold tabular-nums">{adult.placed}</span>
-            <span className="text-muted-foreground">placed</span>
-          </StatItem>
-
-          <StatDivider />
-
-          <StatItem>
-            <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
-            <span className="font-semibold tabular-nums">{adult.sharedGuests}</span>
-            <span className="text-muted-foreground">of</span>
+          <TabRowFigure>
+            <b>{adult.placed}</b> placed
+          </TabRowFigure>
+          <TabRowFigure>
+            <b>{adult.sharedGuests}</b> of{' '}
             <Tooltip
               content={`Up to ${String(ADULT_SHARED_CABIN_GUESTS)} guests in each shared cabin open this weekend`}
               aria-label={`${String(adult.sharedPlaces)} shared-cabin places`}
-              className="font-semibold tabular-nums"
             >
-              {adult.sharedPlaces}
-            </Tooltip>
-            <span className="text-muted-foreground">shared-cabin places</span>
-          </StatItem>
-
-          <StatDivider />
-
-          <StatItem>
-            <BedDouble className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-            <span className="font-semibold tabular-nums">{adult.otherGuests}</span>
-            <span className="text-muted-foreground">in other lodging</span>
-          </StatItem>
+              <b>{adult.sharedPlaces}</b>
+            </Tooltip>{' '}
+            shared-cabin places
+          </TabRowFigure>
+          <TabRowFigure>
+            <b>{adult.otherGuests}</b> in other lodging
+          </TabRowFigure>
         </>
       ) : (
         <>
-          <StatItem>
-            <Users className="text-primary h-4 w-4 flex-shrink-0" />
-            <span className="tabular-nums">
-              <span className="font-semibold">{partiesAssigned}</span>
-              <span className="text-muted-foreground">/{partiesTotal}</span>
-            </span>
-            <span className="text-muted-foreground">placed</span>
-          </StatItem>
-
-          <StatDivider />
-
-          <StatItem>
-            <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
-            {/* kindred#2177: all three notes in this group were `title` on a
-                plain `<span>`, so a staff member on a tablet could read the
-                figure and never why it moves. */}
-            {/* Each figure names its own unit. As a `<span>` these were never
-                focusable and the word beside them was enough; as tab stops they
-                were three buttons called "79", "3" and "21", because the word
-                lives in a sibling the accessible name cannot reach. Each label
-                still CONTAINS its visible text, so the name matches what is on
-                screen (WCAG 2.5.3). */}
+          <TabRowFigure>
+            <b>{partiesAssigned}</b> of <b>{partiesTotal}</b> placed
+          </TabRowFigure>
+          <TabRowFigure>
+            {/* A `Tooltip`, not a `title`: staff on a tablet can read why the count moves (kindred#2177). Its label
+                names the unit, because the word beside it is outside the button. */}
             <Tooltip
               content="Merging or splitting cabins on the board changes this count"
               aria-label={`${String(spaces)} spaces`}
-              className="font-semibold tabular-nums"
             >
-              {spaces}
-            </Tooltip>
-            <span className="text-muted-foreground">spaces</span>
-            <span className="text-muted-foreground tabular-nums">
-              ({spare < 0 ? `${String(Math.abs(spare))} short` : `${String(spare)} spare`})
-            </span>
-            {/* Two chips used to hang off this figure and both are gone. The
-                write-ins one went 2026-08-21 (kindred#2503): its tooltip said a
-                write-in was "excluded from family spaces", which stopped being
-                true the moment a sized write-in left the cabin available with
-                beds free. The staff-housing one (`units_staff_housing`) went
-                2026-09-01, for room rather than for being wrong — see the
-                header comment. */}
-          </StatItem>
-
-          <StatDivider />
-
-          {/* Beds answer "does this family fit this cabin" — the board's
-              question. Present, never leading. */}
-          <StatItem>
-            <BedDouble className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-            <span className="tabular-nums">
-              <span className="font-semibold">{spotsNeeded}</span>
-              <span className="text-muted-foreground">/{spots}</span>
-            </span>
-            <span className="text-muted-foreground">beds</span>
-            {spacesUnmeasured > 0 && (
-              <span className="text-muted-foreground">
-                ({spacesUnmeasured} unmeasured space{spacesUnmeasured === 1 ? '' : 's'})
-              </span>
-            )}
-          </StatItem>
+              <b>{spaces}</b>
+            </Tooltip>{' '}
+            spaces, {spareWords(spaces - partiesTotal)}
+          </TabRowFigure>
+          {/* Beds answer "does this family fit this cabin", the board's question. Present, never leading. */}
+          <TabRowFigure>
+            <b>{spotsNeeded}</b> of <b>{spots}</b> beds
+          </TabRowFigure>
         </>
       )}
-
-      {partiesUnassigned > 0 && (
-        <>
-          <StatDivider />
-          <StatItem tone="amber">
-            <AlertCircle className="h-4 w-4 flex-shrink-0" />
-            <span className="font-semibold tabular-nums">{partiesUnassigned}</span>
-            <span>need a cabin</span>
-          </StatItem>
-        </>
-      )}
-
-      {attributionChip !== undefined && (
-        <>
-          <StatDivider />
-          <StatItem>{attributionChip}</StatItem>
-        </>
-      )}
-
-      {/* Registry state, not an alarm: a note true of every cabin describes
-            the registry rather than warning about it. */}
-      {notes.length > 0 && (
-        <span className="text-muted-foreground/80 text-xs">{notes.join(' · ')}</span>
-      )}
-    </StatStrip>
+      <TabRowTodo
+        count={partiesUnassigned}
+        one="needs a cabin"
+        many="need a cabin"
+        onClick={onShowUnplaced}
+      />
+      {attributionChip}
+      {notes.length > 0 && <TabRowFigure small>{notes.join(', ')}</TabRowFigure>}
+    </TabRowFigures>
   )
 }

@@ -162,13 +162,15 @@ export const entries: KitEntry[] = [
   ),
   bar(
     'row',
-    [
-      'components/session/SessionTabs.tsx',
-      'pages/WeekendRosterPage.tsx',
-      'components/metrics/MetricsTypeTabs.tsx',
-    ],
+    ['components/metrics/MetricsTypeTabs.tsx'],
     ['page-tabs.bar-rule-row'],
     'inner tab row, gap 1.5, centred'
+  ),
+  bar(
+    'row-figures',
+    ['components/session/SessionTabs.tsx', 'pages/WeekendRosterPage.tsx'],
+    ['page-tabs.bar-row', 'tile.tab-row'],
+    "a board's tab row with its figures at the end; under 1280px the tabs drop their icons"
   ),
   bar(
     'rule-row',
