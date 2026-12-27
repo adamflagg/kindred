@@ -208,11 +208,14 @@ export function StickyNav({
   return (
     <div
       {...(appChrome ? { 'data-app-chrome': true } : {})}
-      className={
-        printHidden
-          ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
-          : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
-      }
+      className={[
+        'bg-background/95 sticky top-0 z-10 backdrop-blur-sm',
+        printHidden ? 'print:hidden' : '',
+        // On paper it keeps its own place: under the header, it would cover a line of a page printed while scrolled.
+        headerHeight === undefined ? '' : 'print:static',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={headerHeight === undefined ? undefined : { top: headerHeight }}
     >
       {children}
