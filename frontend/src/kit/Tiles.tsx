@@ -3,7 +3,6 @@ import type { ComponentType, KeyboardEvent, ReactNode } from 'react'
 
 import { Chip } from './Chip'
 import { DefRef } from './DefinitionNotes'
-import { Money } from './MoneyText'
 
 /**
  * Figure tiles (C1 capture, provisional but for `metric`, the standard tile, and `LoudCard`): each look is a named variant of `StatTile`, copied
@@ -419,40 +418,16 @@ export function StatDivider() {
 }
 
 /**
- * A figure on the forest page band: a right-aligned 20px display number over a small forest-300 label. The Sessions
- * and Weekends lists took the household band's size (owner, 2026-12-23, #3695).
+ * A figure on the forest page band: a right-aligned 20px display number over a small forest-300 label, on the
+ * Sessions and Weekends lists (20px: owner, 2026-12-23, #3695).
  */
-export type BandFigureProps =
-  | {
-      readonly variant?: undefined
-      readonly value: ReactNode
-      readonly label: ReactNode
-      readonly ink?: 'white' | 'amber'
-    }
-  | {
-      /** Camperships' household band: a Money figure (white unless the module inks it), an 11px label. */
-      readonly variant: 'money'
-      readonly amount: number | null
-      readonly label: ReactNode
-      readonly ink?: string | undefined
-      /** Keep the cents, as `Money exact` does. */
-      readonly exact?: boolean | undefined
-    }
+export interface BandFigureProps {
+  readonly value: ReactNode
+  readonly label: ReactNode
+  readonly ink?: 'white' | 'amber'
+}
 
-export function BandFigure(props: BandFigureProps) {
-  if (props.variant === 'money') {
-    return (
-      <div className="text-right">
-        <Money
-          value={props.amount}
-          exact={props.exact}
-          className={`font-display block text-lg font-bold sm:text-xl ${props.ink ?? 'text-white'}`}
-        />
-        <span className="text-forest-300 text-[11px] whitespace-nowrap">{props.label}</span>
-      </div>
-    )
-  }
-  const { value, label, ink = 'white' } = props
+export function BandFigure({ value, label, ink = 'white' }: BandFigureProps) {
   return (
     <div className="text-right">
       <div

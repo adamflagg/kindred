@@ -19,7 +19,11 @@ import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
 import { HouseholdCards } from '../../components/camperships/household/HouseholdCards'
-import { bandSubtitle, bandTitle } from '../../components/camperships/household/householdModel'
+import {
+  bandPeople,
+  bandSubtitle,
+  bandTitle,
+} from '../../components/camperships/household/householdModel'
 import { HouseholdTotals } from '../../components/camperships/household/HouseholdTotals'
 import { HouseholdTabs, type KeptTab } from '../../components/camperships/household/HouseholdTabs'
 import { QueueWalkStrip } from '../../components/camperships/household/QueueWalkStrip'
@@ -238,6 +242,7 @@ export default function AidHouseholdPage() {
         // D20: the mock's "$" tile (amber on white/10, the band's own tile).
         icon={DollarSign}
         title={data ? bandTitle(data) : `Household ${householdCmId ?? ''}`}
+        lead={data ? bandPeople(data) : undefined}
         subtitle={data ? bandSubtitle(data) : undefined}
         asOf={LIVE}
         closed={closed}
@@ -253,7 +258,7 @@ export default function AidHouseholdPage() {
             />
           ) : undefined
         }
-        stats={
+        foot={
           data ? (
             <HouseholdTotals totals={data.totals} numberOf={definitions.numberOf} />
           ) : undefined

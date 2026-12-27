@@ -80,6 +80,15 @@ describe('PageBand (page-head capture)', () => {
     expect([...text.children].map((c) => c.tagName)).toEqual(['H1', 'P', 'EM'])
   })
 
+  it('aid: a foot runs the band’s whole width under the row, and only when given', () => {
+    const { container, rerender } = render(<PageBand variant="aid" icon={Tent} title="T" />)
+    expect(container.firstElementChild!.children).toHaveLength(1)
+    rerender(<PageBand variant="aid" icon={Tent} title="T" foot={<i>bar</i>} />)
+    const outer = container.firstElementChild!
+    expect(outer.children).toHaveLength(2)
+    expect(outer.lastElementChild!.textContent).toBe('bar')
+  })
+
   it('bar: one flex-wrap row, mr-auto left group, text-xl h1 and text-sm subtitle, stats rendered bare', () => {
     const { container } = render(
       <PageBand

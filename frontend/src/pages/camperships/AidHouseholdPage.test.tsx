@@ -165,9 +165,15 @@ describe('AidHouseholdPage (§6.3)', () => {
     )
   })
 
-  it('names the family in the band, with the totals on its right (D77)', () => {
+  it('names the family in the band, with who pays the cost as one bar along its foot (kit round 4, 5g)', () => {
     renderAt('/aid/households/1000001')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The Johnson Family')
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveTextContent('The Johnson Family')
+    const band = title.closest('.rounded-xl') as HTMLElement
+    expect(within(band).getAllByTestId('band-bar-part').length).toBeGreaterThan(0)
+    // Two lines under the name, and no household number.
+    expect(within(band).getByText('Samuel Johnson')).toBeInTheDocument()
+    expect(band).not.toHaveTextContent('1000001')
     expect(screen.getByText('$9,300')).toBeInTheDocument()
     expect(screen.getByText('posted · 1 short $210')).toBeInTheDocument()
     expect(asked).toContain(1000001)
