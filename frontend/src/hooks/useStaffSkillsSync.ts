@@ -1,10 +1,6 @@
-import { createSyncMutation } from './createSyncMutation'
+import { createJobSync } from './createSyncMutation'
 
 /**
  * Hook for running the staff skills extraction sync.
  */
-export const useStaffSkillsSync = createSyncMutation<number>({
-  endpoint: (year) => `/api/custom/sync/staff-skills?year=${year}`,
-  displayName: 'Staff Skills',
-  alreadyRunningMessage: 'Staff Skills sync is already running.',
-})
+export const useStaffSkillsSync = createJobSync('staff_skills')

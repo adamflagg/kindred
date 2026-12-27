@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 
@@ -23,6 +23,7 @@ vi.mock('react-hot-toast', () => ({
 
 // Candidates offered in the target-picker dropdown (session campers for attendees query)
 let attendeesFixture: Array<Record<string, unknown>> = []
+let requestsFail = false
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
@@ -30,6 +31,7 @@ vi.mock('../lib/pocketbase', () => ({
       getFullList: () => {
         if (name === 'persons') return Promise.resolve(personsFixture)
         if (name === 'attendees') return Promise.resolve(attendeesFixture)
+        if (requestsFail) return Promise.reject(new Error('offline'))
         return Promise.resolve(bunkRequestsFixture)
       },
       update: (...args: unknown[]) => updateMock(...args),
@@ -37,8 +39,12 @@ vi.mock('../lib/pocketbase', () => ({
   },
 }))
 
+// Staff who manage bunking, unless a test says otherwise.
+const BUNKING_STAFF = { id: 'u1', is_admin: false, cached_permissions: ['bunking.manage'] }
+let userFixture: Record<string, unknown> = BUNKING_STAFF
+
 vi.mock('../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+  useAuth: () => ({ user: userFixture, isLoading: false, isBypassMode: false }),
 }))
 
 vi.mock('react-router', () => ({
@@ -50,6 +56,8 @@ vi.mock('react-router', () => ({
 }))
 
 beforeEach(() => {
+  userFixture = BUNKING_STAFF
+  requestsFail = false
   bunkRequestsFixture = []
   personsFixture = []
   attendeesFixture = []
@@ -61,7 +69,7 @@ beforeEach(() => {
 
 function renderModal(overrides: Partial<React.ComponentProps<typeof AllCamperRequestsModal>> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <AllCamperRequestsModal
         isOpen={true}
@@ -74,6 +82,7 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof AllCamperReq
       />
     </QueryClientProvider>
   )
+  return { ...view, qc }
 }
 
 describe('AllCamperRequestsModal shell', () => {
@@ -98,6 +107,37 @@ describe('AllCamperRequestsModal shell', () => {
   it('does not render when isOpen is false', () => {
     const { container } = renderModal({ isOpen: false })
     expect(container.textContent).not.toContain('Emma Johnson')
+  })
+})
+
+describe('AllCamperRequestsModal, a read that fails', () => {
+  const REQUEST = {
+    id: 'req1',
+    request_type: 'bunk_with',
+    requestee_id: 1000002,
+    requested_person_name: 'Liam Garcia',
+    status: 'resolved',
+    source_field: 'bunk_with',
+    year: 2026,
+  }
+
+  it('says it failed when nothing was read yet', async () => {
+    requestsFail = true
+    renderModal()
+    expect(await screen.findByText('Failed to load requests.')).toBeInTheDocument()
+    expect(screen.queryByText(/The last refresh failed/)).toBeNull()
+  })
+
+  it('keeps the cards under one line when a later refresh fails', async () => {
+    bunkRequestsFixture = [REQUEST]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    const { qc } = renderModal()
+    await screen.findAllByText('Liam Garcia')
+    requestsFail = true
+    await act(() => qc.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getAllByText('Liam Garcia').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Failed to load requests.')).toBeNull()
   })
 })
 
@@ -163,6 +203,80 @@ describe('AllCamperRequestsModal cards', () => {
     personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
     renderModal()
     expect(await screen.findByText(/Explicit name match/)).toBeTruthy()
+  })
+
+  // The server leaves these fields out for anyone without bunking.manage
+  // (pocketbase/bunk_requests/private_words.go). The page says nothing about it.
+  it('shows the request without a word of its source or notes when the server left them out', async () => {
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Tariq Castellanos',
+        status: 'resolved',
+        confidence_score: 0.98,
+        source_field: 'internal_notes',
+        year: 2026,
+      },
+    ]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
+    renderModal()
+    expect(await screen.findByText('Tariq Castellanos')).toBeInTheDocument()
+    expect(screen.getByText('Internal Notes')).toBeInTheDocument()
+    expect(screen.getByText('98%')).toBeInTheDocument()
+    expect(screen.queryByText('No source text captured.')).toBeNull()
+    expect(screen.queryByText(/Processing Notes/)).toBeNull()
+    expect(screen.queryByText('None.')).toBeNull()
+  })
+
+  it.each([
+    ['sent', { original_text: 'Tariq please', parse_notes: '' }, true],
+    ['left out', {}, false],
+  ])(
+    'the Staff edited chip names the source and notes only when they are %s',
+    async (_, words, named) => {
+      bunkRequestsFixture = [
+        {
+          id: 'req1',
+          request_type: 'bunk_with',
+          requestee_id: 1000002,
+          requested_person_name: 'Tariq Castellanos',
+          status: 'resolved',
+          source_field: 'internal_notes',
+          staff_touched: true,
+          year: 2026,
+          ...words,
+        },
+      ]
+      renderModal()
+      const title = (await screen.findByText('Staff edited'))
+        .closest('[title]')
+        ?.getAttribute('title')
+      expect(title).toMatch(/^A staff user has manually edited this request/)
+      expect(title?.includes('source/notes')).toBe(named)
+    }
+  )
+
+  it('still says so when a request a manager reads has no source text or notes', async () => {
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Tariq Castellanos',
+        status: 'resolved',
+        source_field: 'internal_notes',
+        original_text: '',
+        source_detail: '',
+        source_fragment: '',
+        parse_notes: '',
+        year: 2026,
+      },
+    ]
+    renderModal()
+    expect(await screen.findByText('No source text captured.')).toBeInTheDocument()
+    expect(screen.getByText('None.')).toBeInTheDocument()
   })
 
   it('never renders a "Current request" chip inside the modal', async () => {
@@ -245,6 +359,71 @@ describe('AllCamperRequestsModal cards', () => {
     expect(
       divider.compareDocumentPosition(ageCardButton) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+
+  it('draws a card for each age preference when the answers disagree', async () => {
+    // As the sync leaves them: the dropdown answer stands, the one from the family's words waits.
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Tariq Castellanos',
+        status: 'resolved',
+        source_field: 'bunk_with',
+        year: 2026,
+      },
+      {
+        id: 'reqOlder',
+        request_type: 'age_preference',
+        age_preference_target: 'older',
+        status: 'resolved',
+        source_field: 'socialize_with',
+        original_text: 'Kids their own grade and one grade above',
+        year: 2026,
+      },
+      {
+        id: 'reqYounger',
+        request_type: 'age_preference',
+        age_preference_target: 'younger',
+        status: 'pending',
+        source_field: 'bunk_request_form',
+        original_text: 'With the younger kids please',
+        year: 2026,
+      },
+    ]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
+    renderModal({ currentRequestId: 'reqYounger' })
+    expect(await screen.findByText('3 requests')).toBeInTheDocument()
+
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    const [, older, younger] = cards.map((card) => within(card))
+    expect(older!.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
+    expect(older!.getByText('Kids their own grade and one grade above')).toBeInTheDocument()
+    expect(older!.queryByText('Viewing')).toBeNull()
+    expect(younger!.getByRole('button', { name: 'Prefers younger' })).toBeInTheDocument()
+    expect(younger!.getByText('With the younger kids please')).toBeInTheDocument()
+    expect(younger!.getByText('Viewing')).toBeInTheDocument()
+    // One heading for the pair, above both.
+    expect(screen.getAllByText('Age preference', { selector: 'span' })).toHaveLength(1)
+
+    fireEvent.click(younger!.getByRole('button', { name: 'Approve' }))
+    fireEvent.click(await screen.findByRole('button', { name: /confirm/i }))
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith('reqYounger', {
+        status: 'resolved',
+        staff_touched: true,
+      })
+    )
+  })
+
+  it('gives the header a dark wash in dark mode, so its small words stay readable', async () => {
+    renderModal()
+    const header = (await screen.findByText('All requests')).parentElement!
+    expect(header.style.backgroundImage).toContain('var(--header-wash)')
+    expect(header).toHaveClass('[--header-wash:var(--color-forest-50)]')
+    expect(header).toHaveClass('dark:[--header-wash:var(--color-forest-900)]')
   })
 })
 
@@ -662,5 +841,114 @@ describe('AllCamperRequestsModal — staff_touched badge', () => {
     // Wait for card to render
     await screen.findByText('Liam Garcia')
     expect(screen.queryByText(/staff edited/i)).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Without bunking.manage the server refuses every change, so none is offered
+// ---------------------------------------------------------------------------
+describe('AllCamperRequestsModal without bunking.manage', () => {
+  const requests = [
+    {
+      id: 'req1',
+      request_type: 'bunk_with',
+      requestee_id: 1000002,
+      requested_person_name: 'Tariq Castellanos',
+      status: 'resolved',
+      year: 2026,
+    },
+    {
+      id: 'req2',
+      request_type: 'not_bunk_with',
+      requestee_id: 0,
+      requested_person_name: 'Pilar Birdsong',
+      status: 'pending',
+      year: 2026,
+    },
+    {
+      id: 'req3',
+      request_type: 'age_preference',
+      age_preference_target: 'older',
+      status: 'resolved',
+      year: 2026,
+    },
+  ]
+
+  beforeEach(() => {
+    bunkRequestsFixture = requests
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
+  })
+
+  it.each([
+    ['no permission', { id: 'u2', is_admin: false, cached_permissions: [] }],
+    ['another permission', { id: 'u2', is_admin: false, cached_permissions: ['metrics.view'] }],
+  ])('offers nothing but Close to someone with %s', async (_, user) => {
+    userFixture = user
+    renderModal()
+    await screen.findByText('Tariq Castellanos')
+    const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['Close modal'])
+  })
+
+  it('reads the kind and the target of each request as plain text', async () => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    renderModal()
+    await screen.findByText('Tariq Castellanos')
+    for (const text of [
+      'Bunk With',
+      'Tariq Castellanos',
+      'Not Bunk With',
+      'Pilar Birdsong (unresolved)',
+      'Age Preference',
+      'Prefers older',
+    ]) {
+      expect(screen.getByText(text).closest('button')).toBeNull()
+    }
+  })
+
+  it.each([
+    ['person', { request_type: 'bunk_with', requestee_id: 0, requested_person_name: '' }],
+    ['preference', { request_type: 'age_preference', age_preference_target: '' }],
+  ])('does not ask for a %s the request never had', async (_, fields) => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    bunkRequestsFixture = [{ id: 'req1', status: 'pending', year: 2026, ...fields }]
+    renderModal()
+    await screen.findByText('1 request')
+    expect(screen.queryByText(/^Select /)).toBeNull()
+    expect(screen.queryByText('→')).toBeNull()
+  })
+
+  it('reads both age preferences as plain text, with no words and no buttons', async () => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    bunkRequestsFixture = [
+      ...requests,
+      {
+        id: 'req4',
+        request_type: 'age_preference',
+        age_preference_target: 'younger',
+        status: 'pending',
+        year: 2026,
+      },
+    ]
+    renderModal()
+    await screen.findByText('4 requests')
+    expect(screen.getAllByRole('article')).toHaveLength(4)
+    for (const text of ['Prefers older', 'Prefers younger']) {
+      expect(screen.getByText(text).closest('button')).toBeNull()
+    }
+    const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['Close modal'])
+    expect(screen.queryByText(/Processing Notes/)).toBeNull()
+    expect(screen.queryByText('No source text captured.')).toBeNull()
+  })
+
+  it('keeps every control for an admin', async () => {
+    userFixture = { id: 'u3', is_admin: true, cached_permissions: [] }
+    renderModal()
+    await screen.findByText('Tariq Castellanos')
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Bunk With' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
   })
 })

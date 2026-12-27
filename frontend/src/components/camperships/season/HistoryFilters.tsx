@@ -6,36 +6,22 @@ import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../
 import { Segmented } from '../../../kit/Segmented'
 import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
-import { KIT_DATE, KIT_FLABEL } from '../../../kit/tokens'
+import { KIT_FLABEL } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 import type { ApiAidHistoryKindCount } from '../../../types/api-types'
+import { DayInput } from '../view/DayInput'
+import { useDraftText } from '../view/useDraftText'
 import {
   actorWords,
   chipKinds,
   KIND_LABELS,
-  isSeasonDay,
   type HistoryFilterKey,
   type HistoryFilters as Filters,
 } from './historyModel'
 
-/**
- * A box's text while it is edited, which follows the URL's value when that changes from elsewhere
- * (Back, a pasted link): React's reset-state-on-prop-change, in render. A `key` would remount the box
- * and drop focus on every commit.
- */
-function useDraft(value: string): [string, (text: string) => void] {
-  const [text, setText] = useState(value)
-  const [seen, setSeen] = useState(value)
-  if (value !== seen) {
-    setSeen(value)
-    setText(value)
-  }
-  return [text, setText]
-}
-
 /** The search writes on Enter or on leaving the box, never per keystroke (D15; the lead's rule). */
 function SearchBox({ initial, onSearch }: { initial: string; onSearch: (text: string) => void }) {
-  const [text, setText] = useDraft(initial)
+  const [text, setText] = useDraftText(initial)
   const commit = () => {
     const trimmed = text.trim()
     if (trimmed !== initial) onSearch(trimmed)
@@ -63,13 +49,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (text: st
 
 const orNull = (value: string): string | null => (value === '' ? null : value)
 
-/**
- * A date box. A browser fires `change` on every digit once the box holds a whole day (typing 15 into
- * 04/20 passes through 04/01), and a typed year passes through 0002-…, 0020-…, 0202-…, so nothing is
- * written per change: the day lands on leaving the box or Enter, as the search does (I1). Only an
- * empty box or a day in a season's year is kept (I4); any other day goes back to the URL's. A partly
- * typed box reads '' too (badInput): it is reset in the DOM, since with no URL day React sees no change.
- */
+/** One end of the range; an emptied box means no date on that side. */
 function DayBox({
   label,
   value,
@@ -79,35 +59,10 @@ function DayBox({
   value: string | null
   onDay: (day: string | null) => void
 }) {
-  const current = value ?? ''
-  const [text, setText] = useDraft(current)
-  const commit = (input: HTMLInputElement) => {
-    // A partly erased box reads '' too, but it is a half-edited day, not "no date": back to the URL's.
-    // Forced in the DOM: with '' on both sides React never rewrites the input's partial segments.
-    if (input.validity.badInput) {
-      input.value = current
-      setText(current)
-      return
-    }
-    if (text === current) return
-    if (text === '') onDay(null)
-    else if (isSeasonDay(text)) onDay(text)
-    else setText(current)
-  }
   return (
     <label className={`${KIT_FLABEL} flex items-center justify-between gap-3 px-2 py-1`}>
       {label}
-      <input
-        type="date"
-        aria-label={label}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={(event) => commit(event.currentTarget)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commit(event.currentTarget)
-        }}
-        className={KIT_DATE}
-      />
+      <DayInput aria-label={label} value={value ?? ''} onDay={onDay} onEmpty={() => onDay(null)} />
     </label>
   )
 }

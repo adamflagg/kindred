@@ -7,6 +7,7 @@ retention rates, and historical trends.
 
 import os
 from collections.abc import Coroutine
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -17,9 +18,10 @@ from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, schedule_aid_war
 from api.services.camp_calendar import get_camp_today
 from api.services.cancellation_service import CancellationService
 from api.services.day1_service import Day1Service
-from api.services.drilldown_service import DrilldownService
+from api.services.drilldown_service import PLACE_BREAKDOWNS, DrilldownService
 from api.services.financial_aid_development_repository import DEVELOPMENT_HISTORY_TABLES
 from api.services.financial_aid_form_intake_cache import sync_changes_form_intake
+from api.services.forecast_programs import ForecastProgramsService
 from api.services.forecast_service import ForecastService
 from api.services.geo_service import clear_person_id_cache
 from api.services.historical_service import HistoricalService
@@ -37,7 +39,7 @@ from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
-from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
+from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.social_graph_builder import SocialGraphBuilder
@@ -56,7 +58,7 @@ from ..dependencies import (
     pb,
 )
 from ..schemas.day1 import Day1Response
-from ..schemas.forecast import ForecastResponse, Opening, WeekOption
+from ..schemas.forecast import ForecastProgramsResponse, ForecastResponse, Opening, WeekOption
 from ..schemas.metrics import (
     CancellationMetricsResponse,
     DrilldownAttendee,
@@ -611,6 +613,23 @@ async def get_drilldown_attendees(
             "once. False: the picked session alone. Needs session_cm_id"
         ),
     ),
+    returned_only: bool = Query(
+        False,
+        description="Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it "
+        "needs. False: the whole group, with is_returning saying who did",
+    ),
+    as_of: date | None = Query(
+        None,
+        description="Geographic's other season (city, school and synagogue lists only): the day that season is counted "
+        "at, its as_of_date. The list then holds who had a spot on that day. Enrolled campers only",
+    ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description="Geographic's other season (city, school and synagogue lists only): the season session_cm_id was "
+        "picked in, when it is not this year. The list then reads the sessions the pick compares with, as the number does",
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> list[DrilldownAttendee]:
     """Get attendee list for a specific breakdown value.
@@ -622,6 +641,10 @@ async def get_drilldown_attendees(
 
     session_types_list = parse_summer_session_types(session_types)
     status_list = status_filter.split(",") if status_filter else None
+    if (as_of is not None or picked_in is not None) and breakdown_type not in PLACE_BREAKDOWNS:
+        raise HTTPException(status_code=422, detail="as_of and picked_in read city, school and synagogue lists only")
+    if as_of is not None and (compare_year is not None or status_list not in (None, ["enrolled"])):
+        raise HTTPException(status_code=422, detail="as_of lists enrolled campers only")
 
     repository = _create_repository()
     service = DrilldownService(repository)
@@ -639,6 +662,9 @@ async def get_drilldown_attendees(
             duration=duration,
             include_teen_pipeline=include_teen_pipeline,
             all_parts=all_parts,
+            returned_only=returned_only,
+            as_of=as_of,
+            picked_in=picked_in,
         ),
     )
 
@@ -741,11 +767,56 @@ async def get_forecast(
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
     check_duration_session_exclusive(duration, session_cm_id)
+    _check_one_day(day_offset, opening)
+    return await _forecast(
+        year, get_camp_today(), session_types, session_cm_id, day_offset=day_offset, opening=opening, duration=duration
+    )
+
+
+@router.get("/forecast/programs", response_model=ForecastProgramsResponse)
+async def get_forecast_programs(
+    year: int = Query(..., description="Year to forecast", ge=2000, le=2100),
+    day_offset: int | None = Query(None, ge=-1, description="As on /forecast"),
+    opening: Opening | None = Query(None, description="As on /forecast"),
+    user: AuthUser = Depends(get_current_user),
+) -> ForecastProgramsResponse:
+    """Forecast's Weekend and Bay Area sections (#3696). Nothing in them is in a summer number."""
+    _check_one_day(day_offset, opening)
+    camp_today = get_camp_today()
+    cache_params = {"year": year, "camp_today": camp_today, "day_offset": day_offset, "opening": opening}
+    cached: ForecastProgramsResponse | None = metrics_cache.get("forecast_programs", **cache_params)
+    if cached is not None:
+        return cached
+
+    # All of summer, as the page asks /forecast for it, so the two share one cache entry
+    summer = await _forecast(year, camp_today, ",".join(DISPLAY_SESSION_TYPES), day_offset=day_offset, opening=opening)
+    repository = _create_repository()
+    service = ForecastProgramsService(repository)
+    result = await compute_off_loop(
+        repository,
+        service.calculate_programs(year, summer=summer, day_offset=day_offset, opening=opening, today=camp_today),
+    )
+    metrics_cache.set("forecast_programs", result, **cache_params)
+    return result
+
+
+def _check_one_day(day_offset: int | None, opening: Opening | None) -> None:
     if opening is not None and day_offset is not None:
         raise HTTPException(status_code=422, detail="opening and day_offset are mutually exclusive")
 
+
+async def _forecast(
+    year: int,
+    camp_today: date,
+    session_types: str | None,
+    session_cm_id: int | None = None,
+    *,
+    day_offset: int | None,
+    opening: Opening | None,
+    duration: SessionLength | None = None,
+) -> ForecastResponse:
+    """The summer forecast, from the cache when it holds it."""
     # The camp day is in the key: the forecast's current point moves with it (see get_velocity).
-    camp_today = get_camp_today()
     cache_params = {
         "year": year,
         "camp_today": camp_today,
@@ -1074,11 +1145,3 @@ async def invalidate_metrics_cache(
 ) -> dict[str, int]:
     """Clear the server caches (browser callers). Requires `registration.manage` (admin passes): whoever edits a screen that triggers the clear; see `invalidate_server_caches`."""
     return invalidate_server_caches(sync_type)
-
-
-@router.get("/cache/stats")
-async def get_cache_stats(
-    user: AuthUser = Depends(get_current_user),
-) -> dict[str, int | float]:
-    """Get metrics cache statistics (hit rate, size, etc.)."""
-    return metrics_cache.get_stats()

@@ -8,10 +8,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '../test/testUtils'
 import EditableRequestTarget from './EditableRequestTarget'
 
-const camperPersons = vi.hoisted(() => ({ list: [] as unknown[] }))
+const camperPersons = vi.hoisted((): { list: unknown[]; read: object } => ({ list: [], read: {} }))
+const refetch = vi.fn()
 
 vi.mock('../hooks/useSessionCamperPersons', () => ({
-  useSessionCamperPersons: () => ({ data: camperPersons.list }),
+  useSessionCamperPersons: () => ({ data: camperPersons.list, refetch, ...camperPersons.read }),
 }))
 
 // Mock the pocketbase module
@@ -60,10 +61,33 @@ describe('EditableRequestTarget', () => {
     })
   })
 
+  describe('camper list not here', () => {
+    const openWith = (read: object) => {
+      camperPersons.read = { data: undefined, ...read }
+      render(<EditableRequestTarget {...defaultProps} />)
+      fireEvent.click(screen.getByRole('button'))
+      camperPersons.read = {}
+    }
+
+    it('says the campers could not be loaded, not that there are none, and offers Try again', () => {
+      openWith({ isLoadingError: true })
+      expect(screen.getByText("Couldn't load campers.")).toBeInTheDocument()
+      expect(screen.queryByText('No campers found')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledOnce()
+    })
+
+    it('says they are loading, not that there are none', () => {
+      openWith({ isLoading: true })
+      expect(screen.getByText('Loading campers...')).toBeInTheDocument()
+      expect(screen.queryByText('No campers found')).not.toBeInTheDocument()
+    })
+  })
+
   describe('camper list grade', () => {
-    const openWith = (grade: number) => {
+    const openWith = (grade: number, age = 12.05) => {
       camperPersons.list = [
-        { id: 'p1', cm_id: 1, first_name: 'Liam', last_name: 'Garcia', age: 12.05, grade },
+        { id: 'p1', cm_id: 1, first_name: 'Liam', last_name: 'Garcia', birthdate: '', age, grade },
       ]
       render(<EditableRequestTarget {...defaultProps} />)
       fireEvent.click(screen.getByRole('button'))
@@ -80,6 +104,10 @@ describe('EditableRequestTarget', () => {
 
     it('shows the age alone for a zero grade', () => {
       expect(openWith(0)).toMatch(/^Age \d+\.\d+$/)
+    })
+
+    it('says No birthdate, never Age 0.00, when CampMinder has none', () => {
+      expect(openWith(7, 0)).toBe('No birthdate • 7th')
     })
   })
 })

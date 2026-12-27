@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 import type { ApiAidHistoryOperation, ApiAidHistoryOperationDetail } from '../../types/api-types'
 import type { AidView } from '../../components/camperships/view/asOf'
@@ -34,14 +34,14 @@ vi.mock('../../hooks/camperships/useAidHistory', () => ({
     reads[id] ?? { data: undefined, isLoading: true, error: null, refetch },
 }))
 
-// The season's session names (useAidSessionNames), asked for the page's own season.
+// The season's session names (useAidSessionRecords), asked for the page's own season.
 const sessionNames = new Map([
-  [9300101, 'Session 1'],
-  [9300102, 'Session 2'],
-  [1000102, 'Session 2'],
+  [9300101, { name: 'Session 1', session_type: 'main' }],
+  [9300102, { name: 'Session 2', session_type: 'main' }],
+  [1000102, { name: 'Session 2', session_type: 'main' }],
 ])
 vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
-  useAidSessionNames: (year: number) => (year === 2027 ? sessionNames : undefined),
+  useAidSessionRecords: (year: number) => (year === 2027 ? sessionNames : undefined),
 }))
 
 const VIEW: AidView = { year: 2027, asOf: { kind: 'live' } }
@@ -77,7 +77,7 @@ describe('state capture: history lines', () => {
     expectFixture(
       'state',
       'history-table-no-match',
-      normalisedOuterHtml(
+      stateOuterHtml(
         screen.getByText('No operations match these filters.').parentElement as Element
       )
     )
@@ -87,7 +87,7 @@ describe('state capture: history lines', () => {
     expectFixture(
       'state',
       'history-table-tail',
-      normalisedOuterHtml(screen.getByText('Loading the next page…').parentElement as Element)
+      stateOuterHtml(screen.getByText('Loading the next page…').parentElement as Element)
     )
   })
   it('HistoryTable rows loading', () => {
@@ -96,7 +96,7 @@ describe('state capture: history lines', () => {
     expectFixture(
       'state',
       'history-table-rows-loading',
-      normalisedOuterHtml(screen.getByText('Loading its rows…'))
+      stateOuterHtml(screen.getByText('Loading its rows…'))
     )
   })
   it('HistoryTable rows failed', () => {
@@ -110,7 +110,7 @@ describe('state capture: history lines', () => {
     expectFixture(
       'state',
       'history-table-rows-failed',
-      normalisedOuterHtml(screen.getByText("Its rows didn't load.").parentElement as Element)
+      stateOuterHtml(screen.getByText("Its rows didn't load.").parentElement as Element)
     )
   })
   it('HistoryTable rows not in the log', () => {
@@ -124,7 +124,7 @@ describe('state capture: history lines', () => {
     expectFixture(
       'state',
       'history-table-rows-not-in-log',
-      normalisedOuterHtml(screen.getByText('This operation is not in the log you can read.'))
+      stateOuterHtml(screen.getByText('This operation is not in the log you can read.'))
     )
   })
 })

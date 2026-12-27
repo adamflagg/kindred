@@ -10,6 +10,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import {
   buildSessionLineageMap,
@@ -26,7 +27,7 @@ export function useSessionLineages() {
       const response = await fetchWithAuth('/api/metrics/session-lineages')
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch session lineages')
+        throw new ApiError(error.detail ?? 'Failed to fetch session lineages', response.status)
       }
       const body: { entries: SessionLineageEntry[] } = await response.json()
       return buildSessionLineageMap(body.entries)

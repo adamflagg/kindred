@@ -7,7 +7,7 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { ErrorPanel } from '../kit/States'
 
 const LOOK = TABLE_LOOK.diagnostics
@@ -132,7 +132,7 @@ export default function SolverDiagnosticsModal({
                 {impossibilityReport.flat.map((item: ImpossibilityReportItem) => (
                   <tr key={`${item.request_id}-${item.reason_code}`} className={LOOK.row}>
                     <td className={LOOK.td}>
-                      <Chip shape="full-2x0.5-10-sb" tone="stone-100.stone-700.nodark">
+                      <Chip shape="pill" tone="stone">
                         {item.reason_code}
                       </Chip>
                     </td>
@@ -172,7 +172,7 @@ export default function SolverDiagnosticsModal({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -181,7 +181,7 @@ export default function SolverDiagnosticsModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>

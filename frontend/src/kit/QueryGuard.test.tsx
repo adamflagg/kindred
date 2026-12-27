@@ -8,6 +8,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { Busy, QueryGuard } from './QueryGuard'
 
@@ -241,5 +242,116 @@ describe('QueryGuard — app-wide use', () => {
 
     expect(screen.getByText('Loading test data...')).toBeInTheDocument()
     expect(screen.queryByText(/Failed/)).not.toBeInTheDocument()
+  })
+})
+
+// Owner ruling 2026-12-23 (#3801): the guard's three states are the kit's three, large and centred, so every page
+// and the summer board (its LoadError) follow.
+describe('the three states are the large centred ones', () => {
+  const guard = (over: { isLoading?: boolean; error?: Error }) =>
+    render(
+      <QueryGuard
+        isLoading={over.isLoading ?? false}
+        error={over.error ?? null}
+        data={undefined}
+        label="board"
+        onRetry={vi.fn()}
+      >
+        {() => <div>Content</div>}
+      </QueryGuard>
+    ).container.firstElementChild
+
+  it('loading', () => {
+    expect(guard({ isLoading: true })).toHaveClass('flex-col', 'items-center', 'py-14')
+  })
+  it('empty', () => {
+    const panel = guard({})
+    expect(panel).toHaveClass('flex-col', 'items-center', 'py-12', 'border-dashed')
+    expect(panel?.querySelector('p')).toHaveClass('text-base', 'font-semibold')
+  })
+  it('error, with Try again under the words', () => {
+    const panel = guard({ error: new Error('read timed out') })
+    expect(panel).toHaveClass('flex-col', 'items-center', 'py-12', 'border-red-300')
+    expect(panel?.querySelector('p')).toHaveTextContent('Failed to load board data: read timed out')
+    expect(panel?.lastElementChild).toHaveTextContent('Try again')
+  })
+})
+
+// A card, or a table's scroll box, already draws the box: a second border inside it reads as a mistake.
+describe('inside a card, frame={false}', () => {
+  const show = (error: Error | null) =>
+    render(
+      <QueryGuard
+        isLoading={false}
+        error={error}
+        data={undefined}
+        label="past seasons"
+        frame={false}
+      >
+        {() => null}
+      </QueryGuard>
+    ).container.querySelector('[data-kit-state]')
+
+  it('a failed load has no border of its own', () => {
+    expect(show(new Error('Boom'))).not.toHaveClass('border')
+  })
+  it('an empty read has no border of its own', () => {
+    expect(show(null)).not.toHaveClass('border')
+  })
+})
+
+describe('QueryGuard, a refresh that failed after the page was up', () => {
+  const FAILED = /The last refresh failed/
+  function Row() {
+    const [open, setOpen] = useState(false)
+    return <button onClick={() => setOpen(true)}>{open ? 'row open' : 'row closed'}</button>
+  }
+  const page = (error: Error | null, onRetry?: () => void) => (
+    <QueryGuard isLoading={false} error={error} data={{ n: 1 }} label="session" onRetry={onRetry}>
+      {() => <Row />}
+    </QueryGuard>
+  )
+
+  it('keeps the page and says so in one line, with Try again', () => {
+    const onRetry = vi.fn()
+    render(page(new Error('Network failure'), onRetry))
+    expect(screen.getByText('row closed')).toBeInTheDocument()
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an opened row open when the line comes and when it goes', () => {
+    const { rerender } = render(page(null))
+    fireEvent.click(screen.getByText('row closed'))
+    rerender(page(new Error('down')))
+    expect(screen.getByText('row open')).toBeInTheDocument()
+    rerender(page(null))
+    expect(screen.getByText('row open')).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
+  })
+
+  it('says it in the words of the page when it has its own', () => {
+    render(
+      <QueryGuard
+        isLoading={false}
+        error={new Error('down')}
+        data={{ n: 1 }}
+        label="session"
+        failedWords="Couldn't load 2025, so nothing is compared."
+      >
+        {() => <Row />}
+      </QueryGuard>
+    )
+    expect(screen.getByText("Couldn't load 2025, so nothing is compared.")).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
+    expect(screen.getByText('row closed')).toBeInTheDocument()
+  })
+
+  it('offers no Try again when the page cannot refetch', () => {
+    render(page(new Error('down')))
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

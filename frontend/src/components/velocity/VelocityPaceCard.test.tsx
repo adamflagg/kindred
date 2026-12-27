@@ -3,10 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import { VelocityPaceCard } from './VelocityPaceCard'
 import type { PaceModel, PaceRow } from './velocityPace'
 
+let nextCmId = 1000001
 function row(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
   const change = now - prior
   return {
-    cmId: name.length,
+    cmId: nextCmId++,
     name,
     now,
     prior,

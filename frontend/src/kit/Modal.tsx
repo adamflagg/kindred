@@ -40,6 +40,8 @@ interface ModalProps {
    */
   afterLeave?: () => void
   title?: string
+  /** A line or two of small facts under `title`, in the title's own look. A sentence that explains uses `DialogHead`. */
+  subtitle?: ReactNode
   header?: ReactNode // Custom header content (overrides title)
   footer?: ReactNode // Footer content
   children: ReactNode
@@ -227,6 +229,7 @@ export function Modal({
   onClose,
   afterLeave,
   title,
+  subtitle,
   header,
   footer,
   children,
@@ -372,6 +375,11 @@ export function Modal({
   // flip is what makes this load-bearing, so it ships alongside it.
   const hasCustomHeader = header !== undefined && header !== null
   const hasSimpleTitle = !hasCustomHeader && title !== undefined
+  const simpleTitle = (
+    <h2 id="modal-title" className="text-xl font-bold">
+      {title}
+    </h2>
+  )
 
   const resolvedLabelledBy = ariaLabelledBy ?? (hasSimpleTitle ? 'modal-title' : undefined)
 
@@ -463,6 +471,8 @@ export function Modal({
           leaveFrom="opacity-100 scale-100"
           leaveTo="opacity-0 scale-[0.96]"
           data-testid="modal-content"
+          // The kit's buttons read this to grow to 32px (design-language section 4).
+          data-kit-dialog=""
           // -1: not a natural Tab stop, only a JS-focus fallback for the rare
           // dialog with no focusable content of its own.
           tabIndex={-1}
@@ -504,10 +514,17 @@ export function Modal({
 
           {/* Simple title mode */}
           {hasSimpleTitle && (
-            <div className="mb-4 flex items-center justify-between">
-              <h2 id="modal-title" className="text-xl font-bold">
-                {title}
-              </h2>
+            <div
+              className={`mb-4 flex ${subtitle === undefined ? 'items-center' : 'items-start'} justify-between`}
+            >
+              {subtitle === undefined ? (
+                simpleTitle
+              ) : (
+                <div>
+                  {simpleTitle}
+                  {subtitle}
+                </div>
+              )}
               <button
                 onClick={onClose}
                 disabled={closeDisabled}

@@ -6,13 +6,18 @@
  * type `access`, not `roles` — `roles` is reserved for role *definitions*
  * (the `roles` collection). The role-assignment cases below sit under Access.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEntry } from '../../../types/auditLog'
 import {
+  TYPE_LABEL,
   describeEntry,
   fieldChanges,
   formatValue,
+  sentenceText,
+  whenLabel,
   whenTitle,
   type SentencePart,
 } from './auditSentences'
@@ -46,7 +51,152 @@ function said(e: AuditEntry): string {
     .join('')
 }
 
+type Side = Record<string, unknown>
+
+/** A session's fee save as the server logs it: a blank fee is null. */
+function feeSave(before: Side, after: Side, target = 'Session 2'): AuditEntry {
+  return entry({
+    action: 'session_fee',
+    collection: 'camp_sessions',
+    record_id: 'sessiontwo00001',
+    target_label: target,
+    fields: Object.keys(after),
+    before,
+    after,
+    detail: { year: 2027 },
+  })
+}
+
+function deadlineSave(before: string | null, after: string | null): AuditEntry {
+  return entry({
+    action: 'aid_deadline',
+    collection: 'config',
+    record_id: 'cfgdeadline0001',
+    target_label: 'registration.2027.aid_application_deadline',
+    fields: ['value'],
+    before: { value: before },
+    after: { value: after },
+    detail: { year: 2027 },
+  })
+}
+
+const rates = (standard: number | null, infant: number | null): Side => ({
+  family_rate_infant: infant,
+  family_rate_standard: standard,
+})
+
+/** An undone choice about a name as pocketbase/geonames logs it. */
+function geoUndo(kind: string, category: string, extra: Side = {}): AuditEntry {
+  const before = { becomes: 'Oakwood Day School', ...extra }
+  return entry({
+    action: 'geo_undo',
+    collection: 'geo_overrides',
+    record_id: 'geooverride0001',
+    target_label: 'Oakwood Academy',
+    fields: Object.keys(before),
+    before,
+    after: Object.fromEntries(Object.keys(before).map((key) => [key, null])),
+    detail: { kind, category, year: 2026 },
+  })
+}
+
+describe('an undone name on Geo Data', () => {
+  it.each([
+    [
+      'merge',
+      'school',
+      'undid the school merge of *Oakwood Academy* into *Oakwood Day School* (2026)',
+    ],
+    [
+      'mapping',
+      'city',
+      'undid the city mapping of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+    [
+      'rename',
+      'congregation',
+      'undid the congregation rename of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+  ])('says which %s and what it had become', (kind, category, sentence) => {
+    expect(said(geoUndo(kind, category))).toBe(sentence)
+  })
+
+  it('shows all the row held, now gone', () => {
+    expect(fieldChanges(geoUndo('rename', 'school', { city: 'Riverbank', lat: 37.5 }))).toEqual([
+      { field: 'becomes', before: 'Oakwood Day School', after: null },
+      { field: 'city', before: 'Riverbank', after: null },
+      { field: 'lat', before: '37.5', after: null },
+    ])
+  })
+
+  it('an approval kept its name, so there is no value to show', () => {
+    const undone = geoUndo('approval', 'school', { becomes: 'Oakwood Academy', city: 'Riverbank' })
+    expect(fieldChanges(undone)).toEqual([{ field: 'city', before: 'Riverbank', after: null }])
+  })
+})
+
 describe('describeEntry', () => {
+  it.each<[string, AuditEntry, string]>([
+    [
+      'a fee changed',
+      feeSave({ price: 3000 }, { price: 3200 }),
+      "changed *Session 2*'s fee from $3,000 to $3,200 (2027)",
+    ],
+    [
+      'an old fee with cents',
+      feeSave({ price: 900.5 }, { price: 901 }),
+      "changed *Session 2*'s fee from $900.50 to $901 (2027)",
+    ],
+    [
+      'a first fee',
+      feeSave({ price: null }, { price: 2800 }),
+      "set *Session 2*'s fee to $2,800 (2027)",
+    ],
+    [
+      'a fee cleared',
+      feeSave({ price: 3000 }, { price: null }),
+      "cleared *Session 2*'s fee, which was $3,000 (2027)",
+    ],
+    [
+      'both Family Camp fees changed',
+      feeSave(rates(500, 100), rates(550, 120), 'Family Camp 1'),
+      "changed *Family Camp 1*'s fee from $500 to $550 and infant fee from $100 to $120 (2027)",
+    ],
+    [
+      'only the infant fee changed',
+      feeSave({ family_rate_infant: 100 }, { family_rate_infant: 120 }, 'Family Camp 1'),
+      "changed *Family Camp 1*'s infant fee from $100 to $120 (2027)",
+    ],
+    [
+      'first Family Camp fees',
+      feeSave(rates(null, null), rates(500, 100), 'Family Camp 1'),
+      "set *Family Camp 1*'s fee to $500 and infant fee to $100 (2027)",
+    ],
+    [
+      'both Family Camp fees cleared',
+      feeSave(rates(500, 100), rates(null, null), 'Family Camp 1'),
+      "cleared *Family Camp 1*'s fee, which was $500, and infant fee, which was $100 (2027)",
+    ],
+    [
+      'the deadline moved',
+      deadlineSave('2027-03-01', '2027-03-15'),
+      'moved the *2027* aid deadline from Mar 1 to Mar 15',
+    ],
+    [
+      'a deadline outside its season names the year',
+      deadlineSave('2026-12-15', '2027-01-05'),
+      'moved the *2027* aid deadline from Dec 15, 2026 to Jan 5',
+    ],
+    ['a first deadline', deadlineSave(null, '2027-03-01'), 'set the *2027* aid deadline to Mar 1'],
+    [
+      'the deadline cleared',
+      deadlineSave('2027-03-01', null),
+      'cleared the *2027* aid deadline, which was Mar 1',
+    ],
+  ])('%s', (_name, saved, want) => {
+    expect(said(saved)).toBe(want)
+  })
+
   it.each<[string, Partial<AuditEntry>, string]>([
     // Access
     [
@@ -466,11 +616,55 @@ describe('describeEntry', () => {
         ended: null,
       })
     )
-    expect(got).toMatch(/^previewed as \[Registrar\], from \d\d:\d\d \(no end recorded\)$/)
+    expect(got).toMatch(/^previewed as \[Registrar\], from \d{1,2}:\d\d [AP]M \(no end recorded\)$/)
+  })
+})
+
+// The server's search looks for these same sentences (api/services/admin_audit_log_words.py).
+describe('the lines the search is held to', () => {
+  interface Line {
+    name: string
+    row: Partial<Omit<AuditEntry, 'fields'>> & { fields?: string }
+    session_name?: string
+    ended?: string
+    sentence: string
+  }
+  const shared = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../../../tests/fixtures/audit_log_lines.json'), 'utf-8')
+  ) as { type_labels: Record<string, string>; base: Partial<AuditEntry>; lines: Line[] }
+
+  it.each(shared.lines.map((line) => [line.name, line] as const))('%s', (_name, line) => {
+    const { fields, ...row } = line.row
+    const named = line.session_name ? { target_label: `${line.session_name} (2027)` } : {}
+    const shown = entry({
+      ...shared.base,
+      ...row,
+      ...named,
+      fields: fields?.split(' ') ?? [],
+      ended: line.ended ?? null,
+    })
+    expect(sentenceText(describeEntry(shown))).toBe(line.sentence)
+  })
+
+  it('the type labels', () => {
+    expect(TYPE_LABEL).toEqual(shared.type_labels)
   })
 })
 
 describe('fieldChanges', () => {
+  it('shows fees as money, under the names Manage > Registration gives them', () => {
+    expect(fieldChanges(feeSave(rates(500, null), rates(550, 1120), 'Family Camp 1'))).toEqual([
+      { field: 'fee', before: '$500', after: '$550' },
+      { field: 'infant fee', before: null, after: '$1,120' },
+    ])
+  })
+
+  it('shows the aid deadline as a date', () => {
+    expect(fieldChanges(deadlineSave('2027-03-01', null))).toEqual([
+      { field: 'aid deadline', before: 'Mar 1, 2027', after: null },
+    ])
+  })
+
   it('reads the changed fields in the server order', () => {
     const got = fieldChanges(
       entry({
@@ -595,7 +789,13 @@ describe('fieldChanges', () => {
 
 describe('whenTitle', () => {
   it('carries the seconds and the IP', () => {
-    const title = whenTitle(entry({ ip: '10.0.20.5' }))
-    expect(title).toMatch(/\d\d:\d\d:07 · IP 10\.0\.20\.5$/)
+    const at = entry({ created: '2026-09-25T23:20:07Z', ip: '10.0.20.5' })
+    expect(whenTitle(at)).toBe('Fri, Sep 25, 2026, 4:20:07 PM · IP 10.0.20.5')
+  })
+})
+
+describe('whenLabel', () => {
+  it('is the West Coast day and 12-hour clock', () => {
+    expect(whenLabel('2026-09-25T23:20:07Z')).toBe('Fri, Sep 25, 4:20 PM')
   })
 })

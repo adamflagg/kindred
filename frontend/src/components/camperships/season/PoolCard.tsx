@@ -46,13 +46,15 @@ export function PoolCard({
   const title =
     drawn.allocated === null
       ? `${card.label}: no allocation yet, so nothing to measure against`
-      : `${card.label}: ${String(
-          drawn.allocated === 0 ? 0 : Math.round((100 * (drawn.committed ?? 0)) / drawn.allocated)
-        )}% of its allocation committed · ${
-          card.parts
-            .map((p) => `Round ${String(p.round)} ${formatMoney(p.committed)}`)
-            .join(' · ') || 'nothing committed yet'
-        }`
+      : drawn.committed === null
+        ? `${card.label}: committed isn't known for that date`
+        : `${card.label}: ${String(
+            drawn.allocated === 0 ? 0 : Math.round((100 * drawn.committed) / drawn.allocated)
+          )}% of its allocation committed · ${
+            card.parts
+              .map((p) => `Round ${String(p.round)} ${formatMoney(p.committed)}`)
+              .join(' · ') || 'nothing committed yet'
+          }`
   return (
     <FoldCard
       shape="compact"

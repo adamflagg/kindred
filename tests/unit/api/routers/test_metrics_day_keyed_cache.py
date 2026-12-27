@@ -97,3 +97,55 @@ async def test_forecast_reads_a_day_or_an_opening_never_both() -> None:
     with pytest.raises(HTTPException) as refused:
         await _forecast(metrics, opening="early", day_offset=6)
     assert refused.value.status_code == 422
+
+
+async def _programs(metrics: Any, opening: str | None = None, day_offset: int | None = None) -> Any:
+    return await metrics.get_forecast_programs(year=2027, day_offset=day_offset, opening=opening, user=_user())
+
+
+@pytest.mark.asyncio
+async def test_forecasts_programs_add_to_the_summer_forecast_the_page_already_read() -> None:
+    """The page asks for both: summer is worked out once, for the whole of summer and on the same day."""
+    from api.routers import metrics
+
+    metrics_cache.invalidate_all()
+    summer = MagicMock()
+    with (
+        patch("api.routers.metrics._create_repository", return_value=object()),
+        patch("api.routers.metrics.get_camp_today", return_value=date(2027, 2, 9)),
+        patch("api.routers.metrics.ForecastService") as forecast,
+        patch("api.routers.metrics.ForecastProgramsService") as programs,
+    ):
+        forecast.return_value.calculate_forecast = AsyncMock(return_value=summer)
+        programs.return_value.calculate_programs = AsyncMock(side_effect=lambda *a, **kw: MagicMock())
+        await metrics.get_forecast(
+            year=2027,
+            session_types="main,embedded,ag,quest,scit,tli",
+            session_cm_id=None,
+            day_offset=20,
+            opening=None,
+            duration=None,
+            user=_user(),
+        )
+        first = await _programs(metrics, day_offset=20)
+        assert await _programs(metrics, day_offset=20) is first
+        await _programs(metrics, day_offset=27)
+
+        summers = [c.kwargs for c in forecast.return_value.calculate_forecast.await_args_list]
+        asked = [c.kwargs for c in programs.return_value.calculate_programs.await_args_list]
+    assert [(s["day_offset"], s["session_types"]) for s in summers] == [
+        (day, ["main", "embedded", "ag", "quest", "scit", "tli"]) for day in (20, 27)
+    ]
+    assert [(a["day_offset"], a["summer"], a["today"]) for a in asked] == [
+        (day, summer, date(2027, 2, 9)) for day in (20, 27)
+    ]
+    metrics_cache.invalidate_all()
+
+
+@pytest.mark.asyncio
+async def test_forecasts_programs_read_a_day_or_an_opening_never_both() -> None:
+    from api.routers import metrics
+
+    with pytest.raises(HTTPException) as refused:
+        await _programs(metrics, opening="early", day_offset=6)
+    assert refused.value.status_code == 422

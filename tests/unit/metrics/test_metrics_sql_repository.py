@@ -332,70 +332,6 @@ class TestFetchSummerEnrollmentHistory:
 
 
 # ============================================================================
-# Test: fetch_bunk_plans
-# ============================================================================
-
-
-class TestFetchBunkPlans:
-    """Test fetching bunk plans with bunk expansion."""
-
-    @pytest.mark.asyncio
-    async def test_returns_plans_with_bunk_expand(self, sql_db: sqlite3.Connection) -> None:
-        """Returns bunk_plan records with bunk in expand."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_bunk_plans(2025)
-        assert len(result) == 3  # B-1/S1, G-1/S1, AG-1/AG-S1
-        for bp in result:
-            expand = bp.expand
-            assert "bunk" in expand
-            bunk = expand["bunk"]
-            assert hasattr(bunk, "name")
-            assert hasattr(bunk, "gender")
-
-    @pytest.mark.asyncio
-    async def test_preserves_session_pb_id(self, sql_db: sqlite3.Connection) -> None:
-        """The session field is the PocketBase ID string."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_bunk_plans(2025)
-        session_ids = {bp.session for bp in result}
-        assert "ses_s1" in session_ids
-        assert "ses_ag1" in session_ids
-
-    @pytest.mark.asyncio
-    async def test_session_filter(self, sql_db: sqlite3.Connection) -> None:
-        """Filter by session PB IDs."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_bunk_plans(2025, session_pb_ids=["ses_s1"])
-        assert len(result) == 2  # B-1 and G-1 for Session 1
-
-
-# ============================================================================
-# Test: fetch_capacity_config
-# ============================================================================
-
-
-class TestFetchCapacityConfig:
-    """Test fetching default cabin capacity."""
-
-    @pytest.mark.asyncio
-    async def test_returns_configured_value(self, sql_db: sqlite3.Connection) -> None:
-        """Returns the integer capacity from config table."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_capacity_config()
-        assert result == 12
-        assert isinstance(result, int)
-
-    @pytest.mark.asyncio
-    async def test_default_when_missing(self, sql_db: sqlite3.Connection) -> None:
-        """Returns 12 when config row is missing."""
-        sql_db.execute("DELETE FROM config WHERE config_key = 'default'")
-        sql_db.commit()
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_capacity_config()
-        assert result == 12
-
-
-# ============================================================================
 # Test: fetch_attendees_with_persons
 # ============================================================================
 
@@ -719,6 +655,81 @@ class TestFetchApplicationTimes:
         read = [sql for sql in statements if "person_custom_values" in sql]
         assert read
         assert all("value" not in sql.replace("person_custom_values", "") for sql in read)
+
+
+class TestFetchSentInTimes:
+    """When the sync first saw an application it had seen unfinished sent in (a live season's clock)."""
+
+    @pytest.mark.asyncio
+    async def test_the_first_time_each_application_left_unfinished(self, sql_db: sqlite3.Connection) -> None:
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("h1", 1001, 2025, "incomplete", "enrolled", "2025-01-20 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h2", 1001, 2025, "incomplete", "applied", "2025-01-12 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h3", 1001, 2025, "incomplete", "applied", "2025-02-01 18:00:03.000Z", "ses_s2", "per_emma"),
+                # No persons row linked yet
+                ("h4", 1002, 2025, "incomplete", "applied", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                ("h5", 1001, 2025, "applied", "enrolled", "2025-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h6", 1001, 2024, "incomplete", "applied", "2024-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h7", 1003, 2025, "incomplete", "applied", "", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-12 18:00:03.000Z",
+            (1001, 1000002): "2025-02-01 18:00:03.000Z",
+            (1002, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
+    @pytest.mark.asyncio
+    async def test_one_cleared_and_sent_in_after_all_was_sent_in_then(self, sql_db: sqlite3.Connection) -> None:
+        """Clearing a form does not send it in. One the sync never saw sent in still reads when it was cleared: it can
+        have gone in between two syncs (``applications.py``)."""
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("r1", 1001, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r2", 1001, 2025, "none", "applied", "2025-01-20 18:00:03.000Z", "ses_s1", ""),
+                ("r3", 1002, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r4", 1002, 2025, "none", "incomplete", "2025-01-15 18:00:03.000Z", "ses_s1", ""),
+                ("r5", 1002, 2025, "incomplete", "applied", "2025-01-21 18:00:03.000Z", "ses_s1", ""),
+                ("r6", 1003, 2025, "incomplete", "none", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                # Never seen unfinished
+                ("r7", 1004, 2025, "none", "applied", "2025-01-14 18:00:03.000Z", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-20 18:00:03.000Z",
+            (1002, 1000001): "2025-01-21 18:00:03.000Z",
+            (1003, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
+
+class TestFetchClearedForms:
+    """The forms the sync saw go from unfinished straight to none, and never saw sent in."""
+
+    @pytest.mark.asyncio
+    async def test_a_form_with_any_other_status_on_record_was_sent_in(self, sql_db: sqlite3.Connection) -> None:
+        steps = [
+            (1001, 2025, "incomplete", "none", "ses_s1"),
+            (1001, 2025, "incomplete", "applied", "ses_s2"),
+            (1001, 2025, "applied", "none", "ses_s2"),
+            (1002, 2025, "incomplete", "none", "ses_s1"),
+            (1002, 2025, "none", "applied", "ses_s1"),  # cleared, then sent in after all
+            (1002, 2025, "applied", "none", "ses_s1"),
+            (1003, 2025, "applied", "incomplete", "ses_s1"),  # sent in, then opened again
+            (1003, 2025, "incomplete", "none", "ses_s1"),
+            (1004, 2025, "applied", "none", "ses_s1"),
+            (1005, 2024, "incomplete", "none", "ses_s1"),
+        ]
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                (f"c{n}", pid, year, old, new, f"2025-01-{n + 1:02d} 18:00:03.000Z", session, "")
+                for n, (pid, year, old, new, session) in enumerate(steps)
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_cleared_forms(2025) == {(1001, 1000001)}
 
 
 class TestFetchFirstCharges:

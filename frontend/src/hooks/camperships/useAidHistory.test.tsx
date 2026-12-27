@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { DETAIL_POSTED, PAGE } from '../../components/camperships/season/historyFixtures'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidHistoryOperation } from './useAidHistory'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -66,8 +67,7 @@ describe('useAidHistoryOperation', () => {
   })
 
   it('answers a 404 at once, without the retries a fault gets', async () => {
-    // A client that would retry three times, at once: only the hook's own rule stops it.
-    client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } })
+    client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
     fetchSpy.mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify({ detail: 'no operation' }), { status: 404 }))
     )
@@ -77,7 +77,7 @@ describe('useAidHistoryOperation', () => {
   })
 
   it('answers a 401 at once too: a signed-out reader is not retried', async () => {
-    client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } })
+    client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
     fetchSpy.mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }))
     )

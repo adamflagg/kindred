@@ -157,6 +157,19 @@ describe('stepHighlight (up/down; D13, D31)', () => {
     expect(stepHighlight(order, 'z', 1)).toBe('a')
   })
 
+  it('goes on from where a gone row was, when told the order it was last in', () => {
+    const was = ['a', 'gone', 'b', 'c']
+    expect(stepHighlight(order, 'gone', 1, was)).toBe('b')
+    expect(stepHighlight(order, 'gone', -1, was)).toBe('a')
+    // Neighbours that left with it are passed over, and the ends hold.
+    expect(stepHighlight(['a', 'c'], 'b', 1, ['a', 'b', 'x', 'c'])).toBe('c')
+    expect(stepHighlight(order, 'gone', 1, ['a', 'b', 'c', 'gone'])).toBe('c')
+    expect(stepHighlight(order, 'gone', -1, ['gone', 'a', 'b', 'c'])).toBe('a')
+    // An order it was never in, or one that shares no row, starts over.
+    expect(stepHighlight(order, 'z', 1, was)).toBe('a')
+    expect(stepHighlight(order, 'gone', 1, ['x', 'gone', 'y'])).toBe('a')
+  })
+
   it('has nothing to highlight in an empty table', () => {
     expect(stepHighlight([], null, 1)).toBeNull()
   })

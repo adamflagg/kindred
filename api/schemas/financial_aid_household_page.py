@@ -25,7 +25,7 @@ from bunking.financial_aid.calculator.result import TraceStep
 
 class ConfirmationStateOut(BaseModel):
     """How many requests (or payer shares, on a household card) are in one confirmation state, and their
-    summed gap (in CampMinder minus posted: negative is short). "posted · 1 short $210" (D77, D59)."""
+    summed gap (in CampMinder minus what the server expects there: negative is short). "posted · 1 short $210" (D77, D59)."""
 
     status: ConfirmationStatusOut
     count: int
@@ -143,6 +143,11 @@ class ShareLineOut(BaseModel):
     posted: float | None
     in_campminder: float | None
     status: ConfirmationStatusOut | None
+    # What `in_campminder` is read against, so short or over is in_campminder less this, never less `posted`: a round
+    # CampMinder already holds counts here before tonight's tick posts it. The share's own part of the request's
+    # confirmation, or the request's whole figure for one payer; None while `status` is. Defaulted only so older
+    # fixtures still type-check.
+    expected: float | None = None
 
 
 class ReceiptLabelOut(BaseModel):
@@ -197,8 +202,8 @@ class HouseholdRequestOut(BaseModel):
     # Every duplicate_pending request in the season, on any household, whose duplicate_of is this request, by household
     # then request id. Defaulted only so older fixtures still type-check; the page always fills it.
     duplicates_waiting: list[DuplicateWaitingOut] = Field(default_factory=list)
-    # PR 3: the addition behind an added or rule-made request (who added it, why, Mark Reviewed, the posted rounds
-    # Remove… pre-checks); None for a request the aid form made. Built as Form intake's Became builds it.
+    # PR 3: the addition behind an added request (who added it, why, the posted rounds Remove…
+    # pre-checks); None for a request the aid form made. Built as Form intake's Became builds it.
     addition: RequestAdditionOut | None = None
     # Adult aid form PR 3 (GF-2 = B): a request priced by its own adult aid form response carries that answer set, so
     # Income shows one labelled set per form. "" / None / "" for every request the household application prices.

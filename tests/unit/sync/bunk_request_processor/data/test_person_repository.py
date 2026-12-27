@@ -620,9 +620,7 @@ class TestBulkFindByCmIdsCaching:
     @pytest.fixture
     def repository(self, mock_pb_client):
         mock_client, _ = mock_pb_client
-        PersonRepository._from_factory = True
         repo = PersonRepository(mock_client)
-        PersonRepository._from_factory = False
         return repo
 
     def _create_person_mock(self, cm_id, first_name, last_name, **kwargs):

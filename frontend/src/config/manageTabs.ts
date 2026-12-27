@@ -4,12 +4,7 @@ import {
   CalendarDays,
   FileSpreadsheet,
   GitBranch,
-  Home,
   RefreshCw,
-  Sliders,
-  Workflow,
-  Database,
-  Settings2,
   ScrollText,
 } from 'lucide-react'
 import { Permission } from '../constants/permissions'
@@ -38,7 +33,7 @@ export function canSeeTab(
 }
 
 export interface ManageTabConfig {
-  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'lodging' | 'sync' | 'config' | 'audit'
+  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'sync' | 'audit'
   label: string
   path: string
   icon: LucideIcon
@@ -75,28 +70,10 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     access: { kind: 'permission', codename: Permission.SHEETS_EXPORT },
   },
   {
-    // Confirming cabins, correcting the unit registry and resolving ingest
-    // names are bunking staff's work, so this sits behind bunking.manage
-    // rather than admin — matching the write rules on every lodging_*
-    // collection (pb_migrations/1500000130).
-    id: 'lodging',
-    label: 'Family Camp Lodging',
-    path: '/manage/lodging',
-    icon: Home,
-    access: { kind: 'permission', codename: Permission.BUNKING_MANAGE },
-  },
-  {
     id: 'sync',
     label: 'Sync Operations',
     path: '/manage/sync',
     icon: RefreshCw,
-    access: { kind: 'admin' },
-  },
-  {
-    id: 'config',
-    label: 'Configuration',
-    path: '/manage/config',
-    icon: Sliders,
     access: { kind: 'admin' },
   },
   {
@@ -107,44 +84,5 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     path: '/manage/audit',
     icon: ScrollText,
     access: { kind: 'admin' },
-  },
-]
-
-export interface ConfigCategoryDef {
-  id: string
-  name: string
-  path: string
-  icon: LucideIcon
-  description: string
-}
-
-export const CONFIG_CATEGORIES: ConfigCategoryDef[] = [
-  {
-    id: 'solver',
-    name: 'Bunk Optimizer',
-    path: '/manage/config/solver',
-    icon: Sliders,
-    description: 'Cabin assignment rules',
-  },
-  {
-    id: 'processing',
-    name: 'Request Processing',
-    path: '/manage/config/processing',
-    icon: Workflow,
-    description: 'AI-powered request pipeline',
-  },
-  {
-    id: 'history',
-    name: 'Data & History',
-    path: '/manage/config/history',
-    icon: Database,
-    description: 'Historical context & tracking',
-  },
-  {
-    id: 'general',
-    name: 'General',
-    path: '/manage/config/general',
-    icon: Settings2,
-    description: 'UI and display preferences',
   },
 ]

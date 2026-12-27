@@ -29,13 +29,17 @@ class GapsResponse(BaseModel):
     """Three-tier gap classification response."""
 
     canonical_no_coords: list[GapItem] = Field(
-        description="Known canonical entries (in static lookup) missing coordinates"
+        description="Known entries (in the static lookup, or approved by staff) missing coordinates"
     )
     non_canonical_grouped: list[GapItem] = Field(
         description="Non-canonical entries with multiple source variants (discovered by clustering)"
     )
     non_canonical_ungrouped: list[GapItem] = Field(description="Single raw values that passed through unmatched")
     total_gaps: int = Field(description="Total number of distinct gap entries")
+    matched: int = Field(
+        description="Distinct names nobody has to resolve: listed, approved by staff, or placed. With the two "
+        "non-canonical lists it adds up to every name in scope"
+    )
 
 
 class CanonicalEntry(BaseModel):
@@ -47,7 +51,9 @@ class CanonicalEntry(BaseModel):
     country: str = Field(default="", description="Country code (empty = US)")
     source: str = Field(default="", description="Data source: nces, simplemaps, curated, manual, suggested")
     has_coords: bool = Field(default=False, description="Whether coordinates are available")
-    camper_count: int = Field(default=0, description="Number of campers referencing this value")
+    camper_count: int = Field(
+        default=0, description="Campers with this value, each once; 0 when none of those counted has it"
+    )
 
 
 class CanonicalSearchResponse(BaseModel):
@@ -60,7 +66,7 @@ class SourceItem(BaseModel):
     """A raw value variant that maps to a canonical name."""
 
     original_value: str = Field(description="The original/raw value from source data")
-    count: int = Field(description="Number of occurrences of this raw value")
+    count: int = Field(description="Campers with this raw value, each once; 0 when none of those counted has it")
     confidence: float = Field(description="Normalization confidence score (0.0-1.0)")
     state_distribution: dict[str, int] = Field(
         default_factory=dict,
@@ -119,6 +125,63 @@ class OverrideResponse(BaseModel):
     )
 
 
+class NameMove(BaseModel):
+    """What an undo does to one name."""
+
+    name: str = Field(description="The name families wrote, or the one it was listed under")
+    now: str = Field(description="What it counts as today")
+    after: str | None = Field(
+        description="What it counts as once undone, through another saved choice. Null: what it was before anyone chose"
+    )
+
+
+class UndoChange(BaseModel):
+    """What an undo does in these seasons, once their next sync has run."""
+
+    seasons: list[int] = Field(description="Newest first")
+    moves: list[NameMove] = Field(description="Empty when another saved choice decides")
+
+
+class SavedNameItem(BaseModel):
+    """A choice staff saved about a name, and what undoing it changes."""
+
+    id: str = Field(description="PocketBase record ID")
+    kind: Literal["merge", "mapping", "rename", "approval", "rejection"] = Field(
+        description="merge: one listed name into another; mapping: a name to a listed one; rename: to a new name; "
+        "approval: the name is right; rejection: it is off the page"
+    )
+    name: str = Field(description="The name the choice is about")
+    becomes: str = Field(description="The name it was given. An approval and a rejection keep the name")
+    year: int = Field(description="The season it was saved in; it holds from then on")
+    saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
+    saved_by: str | None = Field(description="Who saved it last. Null when that was before saves were logged")
+    replaced: bool = Field(description="A later choice about the same name counts instead")
+    kept_from: int | None = Field(
+        description="From this season on another saved choice approves or rejects the name too, so the undo changes "
+        "nothing there. Null when none does"
+    )
+    changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
+    unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
+    stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
+    drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this choice made it")
+    drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")
+
+
+class UndoSavedNameRequest(BaseModel):
+    """Request body for undoing a saved choice about a name."""
+
+    becomes: str = Field(description="The name the undone choice gave, as the list showed it", min_length=1)
+
+
+class PlaceCoords(BaseModel):
+    """A place staff located by hand: its name and its spot, and nothing about who saved it or why."""
+
+    category: GeoCategory = Field(description="Category: city, school, or congregation")
+    name: str = Field(description="The canonical name the map looks up")
+    lat: float = Field(description="Latitude coordinate")
+    lng: float = Field(description="Longitude coordinate")
+
+
 class MergeRequest(BaseModel):
     """Request body for merging one canonical into another."""
 
@@ -162,4 +225,10 @@ class BatchResolveResponse(BaseModel):
     resolved: int
     skipped: int
     skipped_names: list[str]
+    not_placed: list[str] = Field(
+        description="Every known name still without a spot: the skipped ones, and those an earlier run could not place"
+    )
+    no_answer: list[str] = Field(
+        description="Those of not_placed whose lookup got no answer this time: the next run asks for them again"
+    )
     paused: bool = False

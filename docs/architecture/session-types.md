@@ -20,10 +20,20 @@ filter: `(session_type = "main" || session_type = "embedded") && year = ${curren
 ## Embedded Sessions Explained
 Embedded sessions are **fully independent** sessions that happen during partial date ranges. They use the **same physical cabins** as main sessions but during **different time periods**.
 
-**Capacity calculation**:
-- Capacity = `bunk_plans count × defaultCapacity` (from config, typically 12)
+**Planned beds** (what the board and the solver fill; never a session's capacity on an Analytics page, which is its
+Max, below):
+- Beds = `bunk_plans count × defaultCapacity` (from config, typically 12)
 - Each `bunk_plan` represents "work to do" - a camper assignment slot
 - No overage logic - always use the standard capacity from config
+
+**Goal, Max and placed** (#2942, owner 2026-12-23), all compared with enrolled campers only:
+- **Goal**: the budget's enrollment target (`budget` config, `participant_goal`)
+- **Max**: the most campers staff would enroll, typed on Manage › Registration (`session_availability` config,
+  `capacity_override`), never below the goal. Not camp's physical limit. A session's adds its AG cabins', and SCIT and
+  TLI have one for the program. None typed reads "Max not set": a bunk plan never stands in for it. A typed 0 is
+  a blank too, except an AG cabin's, where it is no places: its session keeps its own Max
+- **Placed**: enrolled campers with a cabin. It says nothing of capacity
+- One rule, `api/services/session_max.py`, read by Overview, Today, Availability and Forecast
 
 ## AG (All-Gender) Sessions
 - Run the full duration of their parent main session
@@ -60,27 +70,29 @@ independently.
     exact name after the prefix, and only then by identical dates, when exactly one weekend matches. Otherwise it is left
     empty and logged. Names come first because CampMinder's 2027 setup gives one Adult Reg session the next weekend's
     dates.
-  - **Counts as Family Camp** for the household's Family Camp enrollment status (owner ruling 2026-10-14), the camper
-    journey, the daily person custom-values cohort, and Camperships (aid is `family_camp`; an unclaimed one takes its
-    weekend's rules program; a household's Family Camp aid request resolves to the paired weekend when Adult Reg is its
-    only enrollment, `api/services/financial_aid_session_resolver.py`). `counted_session` there is the one rule every
-    aid read uses: cancelling the Adult Reg registration cancels the weekend's request, and CampMinder aid posted on the
-    Adult Reg session is on the weekend's request. An unpaired one counts as itself.
+  - **Counts as Family Camp** (owner ruling 2026-10-14) for the camper journey, the daily person custom-values cohort,
+    and Camperships (aid is `family_camp`; an unclaimed one takes its weekend's rules program; a household's Family
+    Camp aid request resolves to the paired weekend when Adult Reg is its only enrollment,
+    `api/services/financial_aid_session_resolver.py`). `counted_session` there is the one rule every aid read uses:
+    cancelling the Adult Reg registration cancels the weekend's request, and CampMinder aid posted on the Adult Reg
+    session is on the weekend's request. An unpaired one counts as itself.
   - **Its fee is its weekend's** (owner, 2026-12-23): the weekend's fee per adult (`family_rate_standard`), wherever a
     session's fee is read for pricing, whatever price is stored on it. A weekend with no fee gives none. The prices
     endpoint refuses a fee on one, and Manage › Registration gives it no box. One that matches no weekend (no
     `parent_id`, or a weekend that is retired or a holder) keeps its own stored price and its own box. The rule, and
     the AG one it follows (an AG session's fee is its main session's), is `bunking/session_fees.py`; the season-facts
     answer names the paying session as `inherits_from`.
-  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Manage › Family Camp Lodging ›
-    Jotform beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
+  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Weekend › Setup › Jotform,
+    beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
     are matched against that session's registrations as an adult weekend's are. With no weekend board to hold a Requests
     tab, its queue is reviewed on the Jotform tab itself. A regular `family` weekend takes no Jotform.
   - **Shares its paired weekend's lodging board** (owner ruling 2026-10-14, OD-52): Adult Reg has no board of its own,
     but its enrolled adults appear on the Family Camp board the session's `parent_id` names. An adult whose household has
     people at the weekend joins that family's card (and counts as a bed); anyone else gets an own card, flagged
     `adult_reg`, with sharing "not asked". An own card is Returning on its household's Family Camp history or on an
-    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. Adult Reg stays out of
+    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. The
+    exported Family Camp roster places them the same way (`pocketbase/sync/family_camp_roster_adult_reg.go`, owner ruling
+    2026-12-23). Adult Reg stays out of
     the adult board, the weekend list and summer metrics.
 
 ## Frontend AG Detection Best Practices

@@ -18,9 +18,6 @@ import { normalisedOuterHtml } from './renderSnapshot'
 vi.mock('../../components/session/SessionLastUploadChip', () => ({
   default: () => <div data-testid="last-upload-chip" />,
 }))
-vi.mock('../../components/SessionStatsCompact', () => ({
-  default: () => <div data-testid="session-stats" />,
-}))
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isAdmin: true }),
 }))
@@ -139,21 +136,21 @@ describe('plan 01 capture: prop-driven tabs and switches', () => {
       onAreaChange: vi.fn(),
       bunks: [],
       campers: [],
-      defaultCapacity: 12,
       agSessionCmIds: [],
+      onShowUnassigned: vi.fn(),
     }
     const withAg = render(<AreaFilterBar {...props} showAgArea />)
     expectFixture(
       'switch',
       'area-filter-ag',
-      normalisedOuterHtml(screen.getByRole('button', { name: 'All' }).parentElement!)
+      normalisedOuterHtml(screen.getByRole('group', { name: 'Area' }))
     )
     withAg.unmount()
     render(<AreaFilterBar {...props} showAgArea={false} />)
     expectFixture(
       'switch',
       'area-filter-no-ag',
-      normalisedOuterHtml(screen.getByRole('button', { name: 'All' }).parentElement!)
+      normalisedOuterHtml(screen.getByRole('group', { name: 'Area' }))
     )
   })
 

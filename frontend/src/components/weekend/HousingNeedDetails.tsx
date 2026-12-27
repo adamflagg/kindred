@@ -70,7 +70,6 @@ import type {
 } from '../../types/lodging'
 import { shortDate } from './bunkingRequest'
 import { askedNeedGlyphs, needExplainTexts } from './needGlyphs'
-import { Section } from './PanelSection'
 import { ProvenanceTag } from './panelRows'
 
 export interface HousingNeedDetailsProps {
@@ -92,12 +91,9 @@ export interface HousingNeedDetailsProps {
   /** OD-52: Adult Reg adults whose own words print, named, under the
    *  Accommodation row. Each is read by person, one request per adult. */
   adultRegWords?: readonly AdultRegWordsSource[] | undefined
-  /** Draw a titled section around the rows -- and nothing, heading included,
-   *  when there are none (owner ruling 2026-10-07: no empty headings). */
-  title?: string | undefined
   /**
-   * Draws the section around the rows instead of the `title` heading, under the
-   * same rule: nothing to say, nothing drawn (the adult guest panel's fold).
+   * Draws the section around the rows -- and nothing, heading included, when
+   * there are none (owner ruling 2026-10-07: no empty headings).
    */
   frame?: ((rows: ReactNode) => ReactNode) | undefined
 }
@@ -156,7 +152,7 @@ interface PanelRow {
 
 /** What one Jotform line under a need says. `registration` is set only where
  *  the two disagree; `answer` is `''` for an unanswered question. */
-interface JotformLine {
+export interface JotformLine {
   need: JotformNeedAnswerRow['need']
   answer: string
   registration?: string | undefined
@@ -175,10 +171,7 @@ interface JotformLine {
  */
 function JotformSays({ line }: { line: JotformLine }) {
   // The yes/no tones are the weekend panels' pill grammar, first drawn by `SharePreferenceChip` (kindred#2759).
-  const tone: ChipTone =
-    line.answer === 'Yes'
-      ? 'emerald-100.emerald-800.d-emerald-950_40.emerald-300'
-      : 'red-100.red-800.d-red-950_40.red-300'
+  const tone: ChipTone = line.answer === 'Yes' ? 'ok' : 'red'
   return (
     <>
       <p
@@ -189,7 +182,7 @@ function JotformSays({ line }: { line: JotformLine }) {
             keep the line's copied text and textContent readable. */}
         <ProvenanceTag>{`Jotform · ${shortDate(line.submittedAt)}`}</ProvenanceTag>{' '}
         {line.answer.length > 0 && (
-          <Chip shape="full-2x0.5-xs-sb+f" tone={tone} data-testid={`jotform-answer-${line.need}`}>
+          <Chip shape="pill" tone={tone} data-testid={`jotform-answer-${line.need}`}>
             {line.answer}
           </Chip>
         )}{' '}
@@ -207,6 +200,39 @@ function JotformSays({ line }: { line: JotformLine }) {
   )
 }
 
+/**
+ * A need only the Jotform speaks to, as a row of its own: a guest's, where registration has no such row,
+ * and a write-in's (`WriteInDetailsPanel`), who has no registration for the row to name.
+ */
+export function JotformNeedRow({
+  label,
+  person,
+  line,
+  registrationTag,
+}: {
+  label: string
+  /** Whose need it is, where one panel holds several people's. */
+  person?: string | undefined
+  line: JotformLine
+  registrationTag?: string | undefined
+}) {
+  return (
+    <li data-testid={`need-row-jotform-${line.need}`} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground font-semibold">{label}</span>
+        {person !== undefined && (
+          <>
+            {' '}
+            <span className="text-foreground min-w-0 font-semibold break-words">{person}</span>{' '}
+          </>
+        )}
+        {registrationTag !== undefined && <ProvenanceTag>{registrationTag}</ProvenanceTag>}
+      </div>
+      <JotformSays line={line} />
+    </li>
+  )
+}
+
 export function HousingNeedDetails({
   party,
   householdCmId,
@@ -216,7 +242,6 @@ export function HousingNeedDetails({
   jotformAccommodation,
   sourceTag,
   adultRegWords,
-  title,
   frame,
 }: HousingNeedDetailsProps) {
   const { hasPermission } = usePermissions()
@@ -427,14 +452,11 @@ export function HousingNeedDetails({
   ].flatMap(({ line, ...entry }) =>
     line !== undefined && !entry.covered ? [{ ...entry, line }] : []
   )
-  const titled = (node: ReactNode) => {
-    if (frame !== undefined) return frame(node)
-    return title === undefined ? node : <Section title={title}>{node}</Section>
-  }
+  const framed = (rows: ReactNode) => (frame === undefined ? rows : frame(rows))
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
-    return titled(
-      <StateLine tone="mutedSm" testId="housing-need-loading">
+    return framed(
+      <StateLine loading testId="housing-need-loading">
         Loading housing needs…
       </StateLine>
     )
@@ -445,7 +467,7 @@ export function HousingNeedDetails({
   // roster booleans rather than predicted by a flag.
   if (rows.length === 0 && orphans.length === 0 && error === null) return null
 
-  return titled(
+  return framed(
     <ul className="flex flex-col gap-2.5">
       {error !== null && (
         // NO SPINNER, deliberately asymmetric with the rows below: every row
@@ -485,11 +507,7 @@ export function HousingNeedDetails({
             </span>
             {sourceTag !== undefined && <ProvenanceTag>{sourceTag}</ProvenanceTag>}
             {row.isBlocker && (
-              <Chip
-                shape="r-1.5x0.5-10-b+tracking-wider+upper"
-                tone="red-200.red-900.d-red-500_30.red-100"
-                className="ml-auto"
-              >
+              <Chip shape="mark" tone="red" className="ml-auto">
                 Blocker
               </Chip>
             )}
@@ -523,19 +541,14 @@ export function HousingNeedDetails({
         </li>
       ))}
       {orphans.map((orphan) => (
-        <li
+        <JotformNeedRow
           key={`jotform-${orphan.line.need}`}
-          data-testid={`need-row-jotform-${orphan.line.need}`}
-          className="flex flex-col gap-1"
-        >
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground font-semibold">{orphan.label}</span>
-            {sourceTag !== undefined && (
-              <ProvenanceTag>{`${sourceTag}: ${orphan.registration}`}</ProvenanceTag>
-            )}
-          </div>
-          <JotformSays line={orphan.line} />
-        </li>
+          label={orphan.label}
+          line={orphan.line}
+          registrationTag={
+            sourceTag === undefined ? undefined : `${sourceTag}: ${orphan.registration}`
+          }
+        />
       ))}
     </ul>
   )

@@ -3,7 +3,8 @@ import { Activity, type ReactElement, type ReactNode, type Ref } from 'react'
 /**
  * Dialog frames (capture C1, provisional): the scrim, the positioning shell and the card of every dialog
  * that draws its own today. Look only: no portal, no Escape, no focus, no overlay token. Each caller keeps
- * its own behaviour (modalStack, createPortal) and passes its content as children.
+ * its own behaviour (modalStack, createPortal) and passes its content as children. The card carries
+ * `data-kit-dialog`, which the kit's buttons read to grow to 32px (design-language section 4).
  */
 export type DialogFrameVariant =
   // One layer: the scrim is the outer div's own background.
@@ -110,7 +111,9 @@ export function DialogFrame({
   if (one) {
     return (
       <div className={one.outer}>
-        <div className={one.card}>{children}</div>
+        <div data-kit-dialog="" className={one.card}>
+          {children}
+        </div>
       </div>
     )
   }
@@ -124,7 +127,10 @@ export function DialogFrame({
           onClick={onScrimClick}
         />
         <Activity mode={open ? 'visible' : 'hidden'}>
-          <div className={`${SOCIAL_CARD} ${narrow ? SOCIAL_CARD_NARROW : SOCIAL_CARD_WIDE}`}>
+          <div
+            data-kit-dialog=""
+            className={`${SOCIAL_CARD} ${narrow ? SOCIAL_CARD_NARROW : SOCIAL_CARD_WIDE}`}
+          >
             {children}
           </div>
           {after}
@@ -140,6 +146,7 @@ export function DialogFrame({
       <div aria-hidden="true" className={layer.scrim} onClick={onScrimClick} />
       <div
         ref={cardRef}
+        data-kit-dialog=""
         role={role}
         aria-modal={ariaModal}
         aria-labelledby={ariaLabelledby}

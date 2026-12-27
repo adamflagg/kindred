@@ -9,7 +9,7 @@ import {
   type MetricsSessionContextType,
 } from '../../hooks/useMetricsSession'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { makeClient, renderCapture } from '../../test/captureStateHarness'
 
 /** What the next metrics fetch answers; keyed by a url fragment. */
@@ -38,6 +38,7 @@ const NOTHING = vi.hoisted(() => ({
 vi.mock('../../hooks/useVelocity', () => ({ useVelocity: () => NOTHING }))
 vi.mock('../../hooks/useForecast', () => ({
   useForecast: () => ({ ...NOTHING, data: { sessions: [] } }),
+  useForecastPrograms: () => NOTHING,
 }))
 vi.mock('../../hooks/useMetrics', async (orig) => ({
   ...(await orig<typeof import('../../hooks/useMetrics')>()),
@@ -90,6 +91,10 @@ const METRICS: MetricsSessionContextType = {
   compareYear: null,
   setCompareYear: noop,
   isComparing: false,
+  sessionsRun: undefined,
+  sessionsRunLoading: false,
+  sessionsRunError: null,
+  retrySessionsRun: noop,
   includeTeenPipeline: false,
   setIncludeTeenPipeline: noop,
   scopeHasTeens: false,
@@ -112,7 +117,7 @@ const PAGES: Array<[string, string, string, unknown, () => React.ReactElement]> 
   ],
   [
     'velocity-page-empty',
-    'No velocity data available. Nobody has applied yet, or this season has no registration date.',
+    'No velocity data available.',
     '/velocity',
     { combined: { weekly: [] } },
     () => <VelocityPage />,
@@ -156,7 +161,7 @@ describe('state capture: metrics lines', () => {
         client: makeClient(),
       })
       const el = await screen.findByText(words, undefined, CAPTURE_WAIT)
-      expectFixture('state', name, normalisedOuterHtml(el))
+      expectFixture('state', name, stateOuterHtml(el))
     })
   }
 
@@ -174,7 +179,7 @@ describe('state capture: metrics lines', () => {
     expectFixture(
       'state',
       'today-parts-card-state-empty',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
 })

@@ -19,7 +19,7 @@ const OLD_NEUTRAL_BLUE = 'text-blue-600 dark:text-blue-400'
 const ALL_CHANGE_FIGURES = [
   'components/metrics/MetricCard.tsx',
   'components/metrics/ComparisonSummaryTable.tsx',
-  'components/metrics/geo/GeoComparisonDetailList.tsx',
+  'kit/ChangeBars.tsx',
   'components/metrics/RetentionNotableOutliers.tsx',
   'pages/metrics/trends/VelocityPage.tsx',
   'pages/metrics/trends/CancellationVelocityPage.tsx',

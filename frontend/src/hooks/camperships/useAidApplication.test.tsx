@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { applicationOut } from '../../components/camperships/household/householdFixtures'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidApplication } from './useAidApplication'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -27,7 +28,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   granted = ['financial_aid.view']
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() =>

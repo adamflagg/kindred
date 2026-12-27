@@ -77,6 +77,16 @@ describe('BunkingBoardByArea prod mode wiring', () => {
     )
   })
 
+  it('lets the page open and close the list of unassigned campers', () => {
+    const onQueueOpenChange = vi.fn()
+    render(<BunkingBoardByArea {...baseProps} queueOpen onQueueOpenChange={onQueueOpenChange} />)
+    const badge = vi.mocked(FloatingUnassignedBadge).mock.lastCall?.[0]
+    expect(badge?.isExpanded).toBe(true)
+    badge?.onToggle()
+    badge?.onClose()
+    expect(onQueueOpenChange.mock.calls).toEqual([[false], [false]])
+  })
+
   it('does not call the prod-mode warning toast on render', () => {
     render(<BunkingBoardByArea {...baseProps} isProductionMode={true} />)
     const toastMock = vi.mocked(toast as unknown as ReturnType<typeof vi.fn>)

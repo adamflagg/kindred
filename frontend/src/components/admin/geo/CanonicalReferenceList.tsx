@@ -16,17 +16,20 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { FailedLine } from '../../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
+import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN_DANGER2, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface CanonicalReferenceListProps {
   category: GeoCategory
   year: number
+  /** "Active enrollees only": whose campers the numbers count. */
+  activeOnly?: boolean
   onReassignSource: (originalValue: string) => void
   onApprove?: (entry: CanonicalEntry) => void
   onReject?: (entry: CanonicalEntry) => void
@@ -40,6 +43,7 @@ type SortMode = 'popular' | 'alpha'
 export function CanonicalReferenceList({
   category,
   year,
+  activeOnly = true,
   onReassignSource,
   onApprove,
   onReject,
@@ -51,7 +55,7 @@ export function CanonicalReferenceList({
   const [sortMode, setSortMode] = useState<SortMode>('popular')
   const [expandedName, setExpandedName] = useState<string | null>(null)
 
-  const { data, isLoading, isError } = useAllCanonicals(category, year)
+  const { data, isLoading, isError, refetch } = useAllCanonicals(category, year, true, activeOnly)
 
   // Client-side filter + sort
   const results = useMemo(() => {
@@ -91,32 +95,21 @@ export function CanonicalReferenceList({
           <Compass className="text-forest-500 h-4 w-4" />
           <span className="text-foreground text-sm font-medium">Canonical Entries</span>
           {data?.results && (
-            <Chip shape="full-1.5x0.5-xs" tone="forest-500_15.forest-600.nodark">
+            <Chip shape="pill" tone="ok">
               {data.results.length}
             </Chip>
           )}
           <div className="flex-1" />
           {/* Sort toggle */}
-          <div className={SWITCH_WELL.tint}>
-            <SwitchButton
-              look="tint-left"
-              type="button"
-              on={sortMode === 'popular'}
-              onClick={() => setSortMode('popular')}
-              icon={ArrowDownWideNarrow}
-            >
-              Popular
-            </SwitchButton>
-            <SwitchButton
-              look="tint-right"
-              type="button"
-              on={sortMode === 'alpha'}
-              onClick={() => setSortMode('alpha')}
-              icon={ArrowDownAZ}
-            >
-              A-Z
-            </SwitchButton>
-          </div>
+          <Segmented
+            label="Sort"
+            value={sortMode}
+            options={[
+              { value: 'popular', label: 'Popular', icon: ArrowDownWideNarrow },
+              { value: 'alpha', label: 'A-Z', icon: ArrowDownAZ },
+            ]}
+            onChange={setSortMode}
+          />
         </div>
       )}
 
@@ -138,23 +131,29 @@ export function CanonicalReferenceList({
         />
       )}
 
+      {isError && data && <FailedLine className="" onRetry={() => void refetch()} />}
+
       {/* Results */}
       {isLoading ? (
-        <div className="flex items-center justify-center px-4 py-8">
-          <StateLine tone="mutedSm" as="span">
-            Loading entries...
-          </StateLine>
-        </div>
-      ) : isError ? (
-        <ErrorPanel variant="geoDashed" title="Failed to load entries" />
+        <LoadingBlock>Loading entries...</LoadingBlock>
+      ) : isError && !data ? (
+        <ErrorPanel
+          title="Failed to load entries"
+          action={
+            <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+              Try again
+            </button>
+          }
+        />
       ) : results.length > 0 ? (
-        <div className="space-y-1">
+        <div>
           {results.map((entry) => (
             <CanonicalRow
               key={entry.canonical_name}
               entry={entry}
               category={category}
               year={year}
+              activeOnly={activeOnly}
               isExpanded={expandedName === entry.canonical_name}
               onToggle={() => handleToggleExpand(entry.canonical_name)}
               onReassignSource={onReassignSource}
@@ -167,9 +166,9 @@ export function CanonicalReferenceList({
           ))}
         </div>
       ) : !hasData ? (
-        <EmptyPanel variant="geoDashed" title="No entries for this category" />
+        <EmptyPanel title="No entries for this category" />
       ) : (
-        <EmptyPanel variant="geoDashed" title="No results found" />
+        <EmptyPanel title="No results found" />
       )}
     </div>
   )
@@ -183,6 +182,7 @@ interface CanonicalRowProps {
   entry: CanonicalEntry
   category: GeoCategory
   year: number
+  activeOnly: boolean
   isExpanded: boolean
   onToggle: () => void
   onReassignSource: (originalValue: string) => void
@@ -197,6 +197,7 @@ function CanonicalRow({
   entry,
   category,
   year,
+  activeOnly,
   isExpanded,
   onToggle,
   onReassignSource,
@@ -210,7 +211,8 @@ function CanonicalRow({
     category,
     entry.canonical_name,
     year,
-    isExpanded
+    isExpanded,
+    activeOnly
   )
 
   const dimmed = entry.camper_count === 0
@@ -218,7 +220,7 @@ function CanonicalRow({
   return (
     <div
       data-testid="canonical-row"
-      className={`border-border rounded-md border ${dimmed ? 'opacity-50' : ''}`}
+      className={`border-border/60 border-b ${dimmed ? 'opacity-50' : ''}`}
     >
       {/* Collapsed row — the toggle affordance is a real <button> wrapping the
           name/badges (kindred#2063 pattern), not a click handler on this
@@ -228,7 +230,7 @@ function CanonicalRow({
         <button
           type="button"
           onClick={onToggle}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-2 text-left"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-3 pl-1.5 text-left"
         >
           <span
             data-testid="canonical-name"
@@ -239,23 +241,16 @@ function CanonicalRow({
 
           {/* Location badge */}
           {(entry.city || entry.state || entry.country) && (
-            <Chip
-              shape={entry.source === 'suggested' ? 'r-1.5x0.5-xs+italic' : 'r-1.5x0.5-xs'}
-              tone="stone-100.stone-600.d-stone-800.stone-400"
-              className="shrink-0"
-            >
-              {formatLocation(entry.city, entry.state, entry.country, entry.canonical_name) ||
-                entry.state}
+            <Chip shape="pill" tone="stone">
+              <span className={entry.source === 'suggested' ? 'italic' : undefined}>
+                {formatLocation(entry.city, entry.state, entry.country, entry.canonical_name) ||
+                  entry.state}
+              </span>
             </Chip>
           )}
 
           {/* Source badge */}
-          <Chip
-            data-testid="source-badge"
-            shape="r-1.5x0.5-xs-m"
-            tone={geoSourceTone(entry.source)}
-            className="shrink-0"
-          >
+          <Chip data-testid="source-badge" shape="pill" tone={geoSourceTone(entry.source)}>
             {sourceLabel(entry.source)}
           </Chip>
         </button>
@@ -264,7 +259,7 @@ function CanonicalRow({
         {onMerge && (
           <button
             type="button"
-            className={`${BUTTON_LOOK.forestIconXs} shrink-0`}
+            className={KIT_GLYPH_BTN}
             onClick={() => {
               onMerge(entry)
             }}
@@ -351,7 +346,7 @@ function ExpandedSources({
               {isFuzzy && (
                 <button
                   type="button"
-                  className={`${BUTTON_LOOK.forestTextXsCanonicalReference} ml-1 shrink-0`}
+                  className={`${KIT_LINK_SM} ml-1 inline-flex shrink-0 items-center gap-1`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onReassignSource(src.original_value)
@@ -376,7 +371,7 @@ function ExpandedSources({
               onApprove?.(entry)
             }}
             disabled={approvePending}
-            className={BUTTON_LOOK.forestXsIcon}
+            className={KIT_BTN}
             aria-label="Approve suggested canonical"
           >
             <Check className="h-3 w-3" />
@@ -389,7 +384,7 @@ function ExpandedSources({
               onReject?.(entry)
             }}
             disabled={rejectPending}
-            className={BUTTON_LOOK.redFillXs}
+            className={KIT_BTN_DANGER2}
             aria-label="Reject suggested canonical"
           >
             <X className="h-3 w-3" />

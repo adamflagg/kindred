@@ -1078,7 +1078,7 @@ class TestFamilyCampParties:
             ],
             fetch_family_camp_registrations={"hh_1": _rec(request_text="Near the Garcia family please")},
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         share = roster.parties[0].share
         assert share.request_text == "Near the Garcia family please"
@@ -1110,7 +1110,7 @@ class TestFamilyCampParties:
                 )
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         party = roster.parties[0]
         assert party.share.preference == "maybe_mutual"
@@ -1255,7 +1255,7 @@ class TestShareAdditionalAdults:
                 fetch_attendees_for_session=[_child()],
                 fetch_family_camp_registrations={"hh_1": _rec(additional_adults=answer)},
             )
-            return (await LodgingRosterService(repo).build_roster(2026, 1000001)).parties[0]
+            return (await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)).parties[0]
 
         with_answer = await party_for(self.ANSWER)
         without = await party_for("")
@@ -1775,6 +1775,25 @@ class TestAdultRegOnFamilyBoard:
         assert lone.placement_household_cm_id == 0
 
     @pytest.mark.asyncio
+    async def test_a_family_card_reads_the_row_of_its_household_relation(self) -> None:
+        # Bug 57: the ingest and the draft cleanup key a placement by the same
+        # household (`pocketbase/sync/lodging_two_households.go`). A row under
+        # the child's legacy `household_id` would leave the family unplaced.
+        child = _child()
+        child.expand["person"].household_id = 2000009
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Garcia Family")},
+            fetch_attendees_for_session=[child],
+            fetch_assignments=[_placement_row(household_cm_id=2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [(p.household_cm_id, p.unit_code) for p in roster.parties] == [(2000001, "ridge-a")]
+
+    @pytest.mark.asyncio
     async def test_a_lone_card_carries_its_household_relation_row(self) -> None:
         # The household card it used to be was keyed by the RELATION's
         # household, so that is the row it keeps -- not the legacy column's.
@@ -2252,19 +2271,24 @@ class TestAdultGuestIdentity:
         assert guest.retired_at == "2026-11-03 08:00:00.000Z"
 
     @pytest.mark.asyncio
-    async def test_a_family_camp_board_carries_none(self) -> None:
-        """Its panel does not change, a lone Adult Reg adult's card included."""
+    async def test_a_family_camp_board_carries_it_for_a_lone_adult_only(self) -> None:
+        """A lone Adult Reg adult's panel ends in a CampMinder button (kindred#2756), so it needs the
+        retired stamp. A family's has no such button."""
+        lone = _adult_reg(1000060, "Quiana", "Voss", "hh_9", 2000009)
+        lone.expand["person"].retired_at = "2026-11-03 08:00:00.000Z"
         repo = _repo(
             fetch_session=FAMILY_SESSION,
             fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Voss Family")},
             fetch_attendees_for_session=[_child()],
-            fetch_adult_reg_attendees=[_adult_reg(1000060, "Quiana", "Voss", "hh_9", 2000009)],
+            fetch_adult_reg_attendees=[lone],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
 
-        assert sorted(p.grain for p in roster.parties) == ["household", "person"]
-        assert [p.guest for p in roster.parties] == [None, None]
+        guests = {party.grain: party.guest for party in roster.parties}
+        assert guests["household"] is None
+        assert guests["person"] is not None
+        assert guests["person"].retired_at == "2026-11-03 08:00:00.000Z"
 
 
 # A 2025 adult weekend sharing the board's program id: CampMinder reuses a
@@ -2621,9 +2645,9 @@ class TestAdultGuestNeedFlags:
         assert lit == {"needs_private_bathroom"}
 
     @pytest.mark.asyncio
-    async def test_adult_infant_never_feeds_has_infant(self) -> None:
-        """A deliberate divergence from the Go ingest: Adult-Infant's only
-        non-"No" 2026 value is "I'm attending Men's Weekend"."""
+    async def test_a_yes_to_the_infant_question_reaches_the_roster(self) -> None:
+        """Owner ruling 2026-12-23: the roster's "Infant in party" chip and icon
+        read this flag, so a guest who said Yes has to carry it."""
         repo = _repo(
             fetch_session=ADULT_SESSION,
             fetch_attendees_for_session=[_guest()],
@@ -2632,7 +2656,7 @@ class TestAdultGuestNeedFlags:
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
 
-        assert roster.parties[0].flags.has_infant is False
+        assert roster.parties[0].flags.has_infant is True
 
     @pytest.mark.asyncio
     async def test_a_bathroom_guest_in_a_camper_cabin_carries_the_family_shape(self) -> None:
@@ -3053,7 +3077,7 @@ class TestUnitsAndCounts:
             # boolean it used to share with the staff<->family role.
             fetch_write_ins=[_rec(unit="u1", occupant_name="Liam Garcia", note="Back Monday")],
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         by_code = {u.code: u for u in roster.units}
         # The room holds no row of its own -- and is closed all the same.
@@ -3684,7 +3708,7 @@ class TestSlotMergeTiers:
                 _rec(unit="u1", family_available=False, note="Kitchen lead, Fri-Sun", occupant_name="Emma Johnson")
             ],
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         by_code = {u.code: u for u in roster.units}
         assert by_code["ridge-a"].occupant_name == "Emma Johnson"
@@ -4647,8 +4671,8 @@ class TestScenarioResolution:
             _repo(fetch_session=FAMILY_SESSION, fetch_units=units, fetch_availability=availability)
         )
 
-        live = await service.build_roster(2026, 1000001)
-        scoped = await scenario_service.build_roster(2026, 1000001, scenario="scn_1")
+        live = await service.build_roster(2026, 1000001, include_private_notes=True)
+        scoped = await scenario_service.build_roster(2026, 1000001, scenario="scn_1", include_private_notes=True)
 
         assert [u.is_family_available for u in live.units] == [u.is_family_available for u in scoped.units]
         assert live.counts.units_family_available == scoped.counts.units_family_available == 1
@@ -9248,7 +9272,7 @@ class TestTwoWriteInRowsOnOneUnit:
             ],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         unit = roster.units[0]
         assert [cover.occupant_name for cover in unit.write_ins] == ["Liam Garcia", "Ava Martinez"]
@@ -9365,7 +9389,7 @@ class TestTwoWriteInRowsOnOneUnit:
             ],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         unit = roster.units[0]
         assert unit.occupant_name == "Liam Garcia"
@@ -9875,7 +9899,7 @@ class TestWriteInsResolveFromTheirOwnTable:
             fetch_write_ins=[_rec(unit="u1", occupant_name="Liam Garcia", note="Back Monday", party_size=2)],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         unit = roster.units[0]
         assert unit.occupant_name == "Liam Garcia"
@@ -9970,7 +9994,7 @@ class TestWriteInsResolveFromTheirOwnTable:
             fetch_write_ins=[],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         unit = roster.units[0]
         assert unit.family_available_override is True
@@ -10148,7 +10172,7 @@ class TestWriteInsResolveFromTheirOwnTable:
             fetch_write_ins=[_rec(unit="u1", occupant_name="Liam Garcia", note="Back Monday")],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         by_code = {u.code: u for u in roster.units}
         assert by_code["house-a"].family_available_override is None
@@ -10397,7 +10421,9 @@ class TestAScenariosWriteInsReplaceTheLiveOnes:
             fetch_draft_write_ins=[_rec(unit="u1", occupant_name="Olivia Chen", note="Paper registration")],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, scenario="scn_1")
+        roster = await LodgingRosterService(repo).build_roster(
+            2026, 1000001, scenario="scn_1", include_private_notes=True
+        )
 
         unit = roster.units[0]
         # No ROLE row anywhere for this unit, so no role override -- the draft
@@ -10486,7 +10512,9 @@ class TestAScenariosWriteInsReplaceTheLiveOnes:
             fetch_availability=[_rec(unit="u1", family_available=True, occupant_name="", note="Director away")],
         )
 
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, scenario="scn_1")
+        roster = await LodgingRosterService(repo).build_roster(
+            2026, 1000001, scenario="scn_1", include_private_notes=True
+        )
 
         repo.fetch_availability.assert_awaited_once_with(2026, 1000001)
         assert roster.units[0].family_available_override is True
@@ -10586,7 +10614,7 @@ class TestRequestProvenanceBlocks:
                 ]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         share = roster.parties[0].share
         assert [block.source_field for block in share.request_blocks] == [
@@ -10617,7 +10645,7 @@ class TestRequestProvenanceBlocks:
                 ]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         blocks = roster.parties[0].share.request_blocks
         assert len(blocks) == 1
@@ -10642,7 +10670,7 @@ class TestRequestProvenanceBlocks:
                 ]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         entries = roster.parties[0].share.request_blocks[0].entries
         assert len(entries) == 1
@@ -10656,8 +10684,8 @@ class TestRequestProvenanceBlocks:
         renders these in grey so an internal note never reads as a family's
         own ask.
 
-        `include_staff_notes` is passed because these two blocks need
-        `bunking.manage` -- see `TestStaffAuthoredBlocksAreScreenReduced`.
+        `include_private_notes` is passed because every written note needs
+        `bunking.manage` -- see `TestPrivateNotesAreScreenReduced`.
         """
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -10671,7 +10699,7 @@ class TestRequestProvenanceBlocks:
                 ]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_staff_notes=True)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         blocks = roster.parties[0].share.request_blocks
         assert [(block.source_field, block.authorship) for block in blocks] == [
@@ -10690,7 +10718,7 @@ class TestRequestProvenanceBlocks:
             fetch_attendees_for_session=[_child()],
             fetch_family_camp_registrations={"hh_1": _rec(request_text="")},
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         assert roster.parties[0].share.request_blocks == []
 
@@ -10702,7 +10730,7 @@ class TestRequestProvenanceBlocks:
             fetch_attendees_for_session=[_child()],
             fetch_request_text_values={"hh_2": [_value("Shared-request", "Not this family's ask")]},
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         assert roster.parties[0].share.request_blocks == []
 
@@ -10724,7 +10752,7 @@ class TestRequestProvenanceBlocks:
                 ]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         blocks = roster.parties[0].share.request_blocks
         assert [block.source_field for block in blocks] == ["Shared-request"]
@@ -10741,7 +10769,7 @@ class TestRequestProvenanceBlocks:
                 "hh_1": [RequestValueRow(source_field="Shared-request", text="A quiet corner", person=None)]
             },
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         entry = roster.parties[0].share.request_blocks[0].entries[0]
         assert entry.contributors == []
@@ -10764,7 +10792,7 @@ class TestRequestProvenanceBlocks:
             fetch_family_camp_registrations={"hh_1": _rec(request_text="")},
             fetch_request_text_values={"hh_1": [_value("Share Bunk With", "With the Garcia family")]},
         )
-        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001, include_private_notes=True)
 
         share = roster.parties[0].share
         assert share.request_text == ""
@@ -10785,21 +10813,12 @@ class TestRequestProvenanceBlocks:
         repo.fetch_request_text_values.assert_not_called()
 
 
-class TestStaffAuthoredBlocksAreScreenReduced:
-    """`Internal Bunk Notes` / `BunkingNotes Notes` need `bunking.manage`.
-
-    Both live in `original_bunk_requests`, whose PocketBase listRule is
-    `bunking.manage`, and every other API route that serves that table's raw
-    `content` requires an admin (`api/routers/debug.py`). `/lodging/roster`
-    takes only `get_current_user`, so emitting the two staff-authored blocks
-    unconditionally would hand internal staff commentary to 8 of the 13
-    production users who cannot read it anywhere else -- and
-    `api/routers/lodging.py` says in as many words that internal notes are
-    behind `bunking.manage`.
-
-    The family-authored blocks are NOT gated, exactly as `request_text` is
-    not: a household's own housing ask is a placement input any authenticated
-    user legitimately reads (kindred#2398).
+class TestPrivateNotesAreScreenReduced:
+    """What families and staff wrote needs `bunking.manage` (owner ruling,
+    2026-12-24), families' own words included: it replaces kindred#2398, which
+    left those open. Every field, and every reader, is covered end to end in
+    tests/unit/api/routers/test_lodging_private_notes.py; this is the service's
+    own half.
     """
 
     @staticmethod
@@ -10818,26 +10837,17 @@ class TestStaffAuthoredBlocksAreScreenReduced:
         )
 
     @pytest.mark.asyncio
-    async def test_a_caller_without_the_permission_gets_only_the_family_blocks(self) -> None:
+    async def test_the_default_withholds_families_words_and_staffs_alike(self) -> None:
+        """A caller that forgets to pass the keyword shows less than it could,
+        never more than it may."""
         roster = await LodgingRosterService(self._repo_with_both_lanes()).build_roster(2026, 1000001)
 
-        blocks = roster.parties[0].share.request_blocks
-        assert [block.source_field for block in blocks] == ["COVID-19 Bunking Requests"]
-
-    @pytest.mark.asyncio
-    async def test_the_default_is_screen_reduced_not_open(self) -> None:
-        """The keyword defaults to WITHHOLDING. A caller that forgets to pass
-        it shows less than it could, never more than it may."""
-        roster = await LodgingRosterService(self._repo_with_both_lanes()).build_roster(
-            2026, 1000001, include_staff_notes=False
-        )
-
-        assert all(block.authorship == "family" for block in roster.parties[0].share.request_blocks)
+        assert roster.parties[0].share.request_blocks == []
 
     @pytest.mark.asyncio
     async def test_a_caller_holding_bunking_manage_gets_both_lanes(self) -> None:
         roster = await LodgingRosterService(self._repo_with_both_lanes()).build_roster(
-            2026, 1000001, include_staff_notes=True
+            2026, 1000001, include_private_notes=True
         )
 
         blocks = roster.parties[0].share.request_blocks
@@ -11155,6 +11165,27 @@ def _write_in_jotform_rows(key: str, text: str, session_cm_id: int = 1000002) ->
     )
 
 
+def _two_peoples_rows(session_cm_id: int) -> JotformBunkingRows:
+    """Two people's filings linked to one write-in: one needs a room, one an outlet."""
+    rows = _write_in_jotform_rows("k1", "", session_cm_id)
+    rows.forms[0].field_map.update({"housing_accommodation": "22", "cpap": "29", "first_name": "4", "last_name": "5"})
+    first = rows.submissions[0]
+    rows.submissions.append(_rec(**{**vars(first), "id": "sub_x", "submitted_at": "2026-09-02 09:00:00"}))
+
+    def answer(submission: str, question_id: str, text: str) -> SimpleNamespace:
+        return _rec(submission=submission, question_id=question_id, answer_text=text, answer_json=None)
+
+    rows.answers.extend([answer("sub_w", "22", "Yes"), answer("sub_x", "29", "Yes")])
+    return rows._replace(
+        names=[
+            answer("sub_w", "4", "Naomi"),
+            answer("sub_w", "5", "Trujillo"),
+            answer("sub_x", "4", "Bruno"),
+            answer("sub_x", "5", "Rook"),
+        ]
+    )
+
+
 class TestWriteInBunkingRequest:
     """A board write-in linked to a Jotform filing carries that filing's
     bunking request, for a `bunking.manage` caller on an adult weekend only."""
@@ -11193,6 +11224,61 @@ class TestWriteInBunkingRequest:
         roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
 
         assert all(c.bunking_request is None for c in roster.units[0].write_ins)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("may_read", [True, False])
+    async def test_the_housing_answer_travels_with_the_request_and_only_with_it(self, may_read: bool) -> None:
+        """What a write-in's side panel shows of their need: a `bunking.manage`
+        caller gets the answer and every word, anyone else gets neither."""
+        words = "A ground-floor room, please"
+        rows = _write_in_jotform_rows("k1", "Emma Johnson")
+        rows.forms[0].field_map.update({"housing_accommodation": "22", "accommodation_details": "24"})
+        rows.answers.extend(
+            _rec(submission="sub_w", question_id=qid, answer_text=text, answer_json=None)
+            for qid, text in (("22", "Yes"), ("24", words))
+        )
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_units=[_unit("u1", "cedar-3", "Cedar 3", sleeps=4)],
+            fetch_write_ins=[_rec(unit="u1", occupant_name="Pat Doe", note="", party_size=0, write_in_key="k1")],
+            fetch_jotform_bunking_rows=rows,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002, include_bunking_request=may_read)
+
+        request = roster.units[0].write_ins[0].bunking_request
+        if may_read:
+            assert request is not None
+            assert request.accommodation is not None
+            assert (request.accommodation.answer, request.accommodation.details) == ("Yes", words)
+        else:
+            assert request is None
+            assert words not in roster.model_dump_json()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("may_read", [True, False])
+    async def test_a_write_in_for_several_people_carries_each_ones_answers_by_name(self, may_read: bool) -> None:
+        """Under the permission the rest of the filing has, and no other."""
+        rows = _two_peoples_rows(1000002)
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_units=[_unit("u1", "cedar-3", "Cedar 3", sleeps=4)],
+            fetch_write_ins=[_rec(unit="u1", occupant_name="Kitchen crew", note="", party_size=2, write_in_key="k1")],
+            fetch_jotform_bunking_rows=rows,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002, include_bunking_request=may_read)
+
+        request = roster.units[0].write_ins[0].bunking_request
+        if may_read:
+            assert request is not None
+            assert [(p.name, p.accommodation.answer, p.cpap) for p in request.people] == [
+                ("Naomi Trujillo", "Yes", ""),
+                ("Bruno Rook", "", "Yes"),
+            ]
+        else:
+            assert request is None
+            assert "Trujillo" not in roster.model_dump_json()
 
     @pytest.mark.asyncio
     async def test_a_family_weekend_write_in_never_carries_one(self) -> None:

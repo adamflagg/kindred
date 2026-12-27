@@ -10,7 +10,7 @@ import type {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../view/asOf'
-import { DataTable, type DataColumn } from '../../../kit/DataTable'
+import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import { KIT_BTN2, KIT_PMETA } from '../../../kit/tokens'
 import { FamilyLinkCell } from './FamilyLinkCell'
 import { formatShortDate } from '../../../kit/dates'
@@ -40,6 +40,20 @@ const sessionsOf = (l: ApiAidLedgerLine) => l.household_sessions ?? []
 const NO_CAMPER_TITLE = 'Posted to the household: no camper on the line'
 const LEVEL_HELP =
   "Level, where it isn't a request: why the money sits on the household, not on a request"
+
+/** The box says "Names or CM IDs": both households a line can be known by, and the line's own id. */
+const lineIds = (l: ApiAidLedgerLine) => [
+  l.household_cm_id,
+  l.family_household_cm_id,
+  l.transaction_cm_id,
+]
+/** The screen strikes a reversed line; the file says so, so its counted rows add up to the total. */
+const CSV_EXTRA: ReadonlyArray<TableCsvExtra<ApiAidLedgerLine>> = [
+  { header: 'Reversed on', value: (l) => l.reversed_on ?? '' },
+  { header: 'Counted', value: (l) => (l.is_reversed ? 'No' : 'Yes') },
+]
+const emptyWords = (searching: boolean) =>
+  searching ? 'No line matches the search.' : 'No lines make this total.'
 
 /**
  * The CampMinder lines behind one of the Ledger's totals (owner ruling F; ★13), read with the family
@@ -159,7 +173,7 @@ export function LedgerLines({
           l.is_reversed && l.reversed_on !== null ? (
             <ReversedAmount value={l.amount} reversedOn={l.reversed_on} />
           ) : (
-            <Money value={l.amount} />
+            <Money exact value={l.amount} />
           ),
         csv: (l) => moneyCsv(l.amount),
       },
@@ -201,10 +215,11 @@ export function LedgerLines({
       {lines.data === undefined && <Toolbar right={close} />}
       <QueryGuard
         isLoading={lines.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={lines.data ? null : lines.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={lines.error}
         data={lines.data}
         label="the lines behind the total"
+        onRetry={() => void lines.refetch()}
       >
         {(data) => {
           const heading = linesHeading(
@@ -218,6 +233,8 @@ export function LedgerLines({
               rows={data.lines}
               columns={columns}
               rowKey={lineKey}
+              searchExtra={lineIds}
+              csvExtra={CSV_EXTRA}
               urlPrefix="lines_"
               csvFilename={ledgerLinesCsvName(view.year, total, filters, asOf)}
               searchPlaceholder="Names or CM IDs"
@@ -235,7 +252,7 @@ export function LedgerLines({
                 </span>
               }
               toolbarEnd={close}
-              emptyText="No lines make this total."
+              emptyText={emptyWords}
             />
           )
         }}

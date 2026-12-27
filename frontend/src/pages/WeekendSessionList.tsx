@@ -15,7 +15,7 @@
  *
  * CANCELLATION IS READ-ONLY HERE (kindred#2092). This page BADGES a cancelled
  * weekend; it does not set the flag. The write surface is at
- * /manage/lodging/status, beside the registry and the season roll-forward and
+ * Weekend › Setup › Weekend status, beside the registry and the season roll-forward and
  * behind the same permission gate, because every other season-grain fact
  * already lives there. And it badges rather than hides: a cancelled weekend
  * still holds lodging rows the sync deliberately cannot clean up, and its deep
@@ -47,7 +47,7 @@ import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { keepSeason } from '../utils/programUrls'
-import { sessionName } from '../utils/sessionName'
+import { seasonNamer } from '../utils/sessionName'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 
@@ -96,7 +96,7 @@ const STATUS_STYLE: Record<
     iconBg: 'bg-stone-100 dark:bg-stone-700',
   },
   // Staff-owned, not derived — CampMinder has no field to read this from, so
-  // somebody ticked a box at /manage/lodging/status. Amber rather than red:
+  // somebody ticked a box under Weekend › Setup. Amber rather than red:
   // the weekend is off, which is information, not a system fault.
   cancelled: {
     label: 'Cancelled',
@@ -169,10 +169,10 @@ function WeekendRow({
   const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
   const dates = formatDayRange(session.start_date, session.end_date)
-  const short = sessionName(session.name, session.session_type, 'identity')
-  // The second line under the title — not a form of the name, so it is read
-  // off the same split the identity form uses.
-  const { qualifier } = splitWeekendName(session.name)
+  const short = seasonNamer(siblings, 'short')(session)
+  // The second line under the title — not a form of the name. Two weekends that
+  // would read the same print in full, which holds this line already.
+  const qualifier = short === session.name ? '' : splitWeekendName(session.name).qualifier
 
   return (
     <LanderRow
@@ -213,10 +213,7 @@ function WeekendRow({
 
             <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
-                <Chip
-                  shape="lg-2x1-xs-sb+f+gap-1"
-                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                >
+                <Chip shape="row" tone="amber">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
                 </Chip>
@@ -235,18 +232,11 @@ function WeekendRow({
           >
             {short}
           </h3>
-          <Chip
-            shape="full-2x0.5-xs-sb"
-            tone={
-              isAdult
-                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
-                : 'forest-100.forest-700.d-forest-900_50.forest-300'
-            }
-          >
+          <Chip shape="pill" tone={isAdult ? 'amber' : 'ok'}>
             {isAdult ? 'Adult' : 'Family'}
           </Chip>
           {status === 'in-progress' && (
-            <Chip shape="full-2x0.5-xs-sb" tone="green-100.green-700.d-green-900_50.green-300">
+            <Chip shape="pill" tone="ok">
               LIVE
             </Chip>
           )}
@@ -254,7 +244,7 @@ function WeekendRow({
                 deep-linked row read on its own must still say the weekend is
                 off, and the section header scrolls away on a long year. */}
           {isCancelled && (
-            <Chip shape="full-2x0.5-xs-sb" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+            <Chip shape="pill" tone="amber">
               CANCELLED
             </Chip>
           )}
@@ -331,7 +321,6 @@ export default function WeekendSessionList() {
                     <span className="hidden sm:inline">total </span>parties
                   </>
                 }
-                labelSize="xs"
               />
             )}
             {totalUnplaced > 0 && (
@@ -343,7 +332,6 @@ export default function WeekendSessionList() {
                   </>
                 }
                 ink="amber"
-                labelSize="xs"
               />
             )}
           </>
@@ -355,11 +343,11 @@ export default function WeekendSessionList() {
         error={summaryQuery.error}
         data={summaryQuery.data}
         label="weekend sessions"
+        onRetry={() => void summaryQuery.refetch()}
       >
         {() =>
           sessions.length === 0 ? (
             <EmptyPanel
-              variant="weekends"
               icon={Home}
               title="No weekends found"
               detail="Family and adult weekends appear here once sessions sync from CampMinder."

@@ -1,8 +1,16 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { EmptyPanel, ErrorPanel, Spinner } from '../../kit/States'
-import { ExternalLink, FileSpreadsheet, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
+import {
+  ExternalLink,
+  RefreshCw,
+  FileSpreadsheet,
+  CheckCircle,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react'
 import {
   useSheetsWorkbooks,
   useMultiWorkbookExport,
@@ -10,7 +18,7 @@ import {
 } from '../../hooks/useSheetsWorkbooks'
 import { useYear } from '../../hooks/useCurrentYear'
 import { TABLE_LOOK } from '../../kit/tableLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM } from '../../kit/tokens'
 
 const LOOK = TABLE_LOOK.sheets
 
@@ -37,25 +45,25 @@ function StatusBadge({
     ok: {
       icon: CheckCircle,
       label: 'OK',
-      tone: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
+      tone: 'ok',
     },
     syncing: {
       icon: Clock,
       label: 'Syncing',
-      tone: 'amber-100.amber-700.d-amber-900_30.amber-300',
+      tone: 'amber',
       iconClass: 'animate-pulse',
     },
     error: {
       icon: AlertTriangle,
       label: 'Error',
-      tone: 'red-100.red-700.d-red-900_30.red-300',
+      tone: 'red',
     },
   }
   const badge = config[status]
   const Icon = badge.icon
   return (
     <Chip
-      shape="full-2x0.5-xs-m+f+gap-1"
+      shape="pill"
       tone={badge.tone}
       title={status === 'error' && errorMessage ? errorMessage : undefined}
     >
@@ -109,7 +117,7 @@ function WorkbookMobileCard({ workbook }: { workbook: SheetsWorkbook }) {
 
 export function SheetsTab() {
   const currentYear = useYear()
-  const { data: workbooks, isLoading, error } = useSheetsWorkbooks()
+  const { data: workbooks, isLoading, error, refetch } = useSheetsWorkbooks()
   const multiExport = useMultiWorkbookExport()
 
   const handleFullExport = () => {
@@ -127,12 +135,18 @@ export function SheetsTab() {
     return b.year - a.year
   })
 
-  if (error) {
+  const errorText = error instanceof Error ? error.message : 'Unknown error'
+
+  // Only a first load that failed has nothing to show. The list refreshes every 30 seconds, and a
+  // failed refresh keeps the workbooks already loaded (below).
+  if (error && !workbooks) {
     return (
       <ErrorPanel
-        variant="sheets"
-        title={
-          <>Failed to load workbooks: {error instanceof Error ? error.message : 'Unknown error'}</>
+        title={<>Failed to load workbooks: {errorText}</>}
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+            Try again
+          </button>
         }
       />
     )
@@ -151,41 +165,30 @@ export function SheetsTab() {
             <button
               onClick={() => handleYearExport(currentYear)}
               disabled={multiExport.isPending}
-              className={BUTTON_LOOK.primaryTextXs}
+              className={KIT_LINK_SM}
             >
               Export {currentYear}
             </button>
           )}
-          <button
-            onClick={handleFullExport}
-            disabled={multiExport.isPending}
-            className={BUTTON_LOOK.solidXsIcon}
-          >
-            <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
+          <button onClick={handleFullExport} disabled={multiExport.isPending} className={KIT_BTN}>
+            {multiExport.isPending ? <Spinner size="3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
           </button>
         </div>
       </div>
 
+      {error && <FailedLine onRetry={() => void refetch()} />}
+
       {/* Loading State */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-12">
-          <Spinner icon="refresh" size="6" tone="primary" />
-        </div>
-      )}
+      {isLoading && <LoadingBlock />}
 
       {/* No Workbooks State */}
       {!isLoading && workbooks?.length === 0 && (
         <EmptyPanel
-          variant="sheets"
           icon={FileSpreadsheet}
           title="No workbooks yet"
           action={
-            <button
-              onClick={handleFullExport}
-              disabled={multiExport.isPending}
-              className={BUTTON_LOOK.solidXs}
-            >
+            <button onClick={handleFullExport} disabled={multiExport.isPending} className={KIT_BTN}>
               {multiExport.isPending ? 'Creating...' : 'Create Workbooks'}
             </button>
           }
@@ -255,8 +258,8 @@ export function SheetsTab() {
 
       {/* Help Text */}
       <p className="text-muted-foreground text-xs">
-        <span className="font-medium">Full Export</span> updates all workbooks. Click any row to
-        open in Google Sheets.
+        <span className="font-medium">Full Export</span> updates Globals and the current
+        season&apos;s workbook. Click any row to open in Google Sheets.
       </p>
     </div>
   )

@@ -4,6 +4,7 @@
 
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { GenderBasis, VelocityResponse } from '../types/velocity'
 
@@ -47,7 +48,7 @@ export function useVelocity(
       const response = await fetchWithAuth(`/api/metrics/velocity?${searchParams}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch velocity data')
+        throw new ApiError(error.detail ?? 'Failed to fetch velocity data', response.status)
       }
       return response.json()
     },

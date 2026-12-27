@@ -1,4 +1,5 @@
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 import { useState } from 'react'
 import { Check, Plus } from 'lucide-react'
@@ -77,11 +78,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
           admins create or edit roles.
         </ToolbarText>
         {isAdmin && (
-          <button
-            type="button"
-            className={BUTTON_LOOK.lodgePrimary13}
-            onClick={() => setDrawer(null)}
-          >
+          <button type="button" className={KIT_BTN} onClick={() => setDrawer(null)}>
             <Plus className="h-3.5 w-3.5" />
             New role
           </button>
@@ -105,7 +102,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                       type="button"
                       data-testid="admin-count"
                       disabled={adminCount === 0}
-                      className={BUTTON_LOOK.primaryLinkXxs}
+                      className={`${KIT_LINK_SM} tabular-nums disabled:cursor-not-allowed disabled:opacity-45`}
                       onClick={() => url.setBucket('admin')}
                     >
                       {adminCount} {adminCount === 1 ? 'person' : 'people'}
@@ -132,7 +129,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                           type="button"
                           data-testid={`role-count-${r.id}`}
                           disabled={n === 0}
-                          className={BUTTON_LOOK.primaryLinkXxs}
+                          className={`${KIT_LINK_SM} tabular-nums disabled:cursor-not-allowed disabled:opacity-45`}
                           onClick={() => url.setRole(r.id)}
                         >
                           {peopleLabel(n)}
@@ -214,11 +211,7 @@ function GroupRows({
               {row.short}
             </button>
             {row.unused && (
-              <Chip
-                shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                className="ml-1.5"
-              >
+              <Chip shape="pill" tone="red" className="ml-1.5">
                 not checked anywhere
               </Chip>
             )}

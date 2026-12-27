@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { AidApiError } from '../../services/camperships/aidApi'
 import type { ApiAidApprovedRules, ApiAidRulesDraft } from '../../types/api-types'
 import { CATALOG } from '../../components/camperships/season/rules/programsCostsFixtures'
@@ -84,6 +84,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => year }))
 let sessionNames: ReadonlyMap<number, string> | undefined
 vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => sessionNames,
+  useAidSessionRecords: () => undefined,
 }))
 
 // The Programs and costs card's two reads (RulesTab calls them beside useAidSessionNames).
@@ -155,7 +156,7 @@ describe('state capture: camperships rules and definitions', () => {
     expectFixture(
       'state',
       'rules-tab-none-in-effect',
-      normalisedOuterHtml(
+      stateOuterHtml(
         screen.getByText('No rules are in effect for 2027 yet.').parentElement as Element
       )
     )
@@ -170,9 +171,7 @@ describe('state capture: camperships rules and definitions', () => {
     expectFixture(
       'state',
       'rules-tab-version-missing',
-      normalisedOuterHtml(
-        screen.getByText("Rules v9 doesn't exist for 2027.").parentElement as Element
-      )
+      stateOuterHtml(screen.getByText("Rules v9 doesn't exist for 2027.").parentElement as Element)
     )
   })
   it('RulesTab no rules yet', () => {
@@ -182,7 +181,7 @@ describe('state capture: camperships rules and definitions', () => {
     expectFixture(
       'state',
       'rules-tab-no-rules-yet',
-      normalisedOuterHtml(screen.getByText('No rules for 2027 yet.').parentElement as Element)
+      stateOuterHtml(screen.getByText('No rules for 2027 yet.').parentElement as Element)
     )
   })
   it('AidDefinitionNotes failed', () => {
@@ -191,7 +190,7 @@ describe('state capture: camperships rules and definitions', () => {
     expectFixture(
       'state',
       'aid-definition-notes-failed',
-      normalisedOuterHtml(screen.getByText(/couldn.t load/))
+      stateOuterHtml(screen.getByText(/couldn.t load/))
     )
   })
 })

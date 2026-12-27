@@ -6,7 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
 import { MANAGE_TABS, canSeeTab, type ManageTabConfig } from '../config/manageTabs'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 function ManageLayoutInner() {
   const location = useLocation()
@@ -16,7 +16,7 @@ function ManageLayoutInner() {
   // layout hosts tabs with mixed access requirements (some permission-gated,
   // some admin-only), so each tab route guards itself in App.tsx instead
   // (RequirePermission or AdminRoute). A blanket isAdmin check here would
-  // lock every non-admin out of Geo/Sheets/Registration/Lodging too — the
+  // lock every non-admin out of Geo/Sheets/Registration too — the
   // exact regression #450 fixed. Do not add one back.
   const visibleTabs = MANAGE_TABS.filter((tab) => canSeeTab(tab.access, { hasPermission, isAdmin }))
 
@@ -30,7 +30,7 @@ function ManageLayoutInner() {
         variant="lander"
         icon={ClipboardList}
         title="Management"
-        subtitle="Staff tools, sync operations and configuration"
+        subtitle="Camp-wide: season setup, exports, sync and the audit log"
       />
 
       {/* Tabs — only shown if user has access to 2+ sections */}
@@ -59,11 +59,10 @@ export function ManageLayout() {
       fallback={(error, reset) => (
         <div className="mx-auto max-w-7xl p-4 sm:p-6">
           <ErrorPanel
-            variant="manage"
             title="Failed to load Management"
             detail={error.message}
             action={
-              <button onClick={reset} className={`${BUTTON_LOOK.redMd} mt-4`}>
+              <button onClick={reset} className={KIT_BTN}>
                 Try Again
               </button>
             }

@@ -36,7 +36,8 @@ def test_each_definition_cites_its_spec_section_and_rulings(definition: Definiti
     # are signed in §0 and written only in the spec's §8.1 (owner question 4). A citation must still be a section.
     assert re.fullmatch(r"§[5789]\.\d+", definition.spec)
     assert definition.rulings
-    assert all(re.fullmatch(r"D\d+", r) for r in definition.rulings)
+    # A page added after the spec was signed cites the issue that holds its ruling (kindred#3668).
+    assert all(re.fullmatch(r"D\d+|kindred#\d+", r) for r in definition.rulings)
 
 
 @pytest.mark.parametrize("definition", DEFINITIONS, ids=lambda d: d.key)
@@ -310,6 +311,14 @@ def test_today_notes_cite_the_main_specs_today_section_and_its_rulings() -> None
     for key, rulings in expected.items():
         assert BY_KEY[key].spec == "§7.4", key
         assert BY_KEY[key].rulings == rulings, key
+
+
+def test_the_to_dos_note_says_when_a_round_1_request_starts_to_wait() -> None:
+    """Owner ruling 2026-12-23: the later of the aid deadline and the day the request came in."""
+    assert (
+        "A Round 1 request starts to wait at the aid deadline, or the day it came in if that is later."
+        in BY_KEY["today_todos"].text
+    )
 
 
 def test_developments_today_note_explains_campers_helped_not_awards() -> None:

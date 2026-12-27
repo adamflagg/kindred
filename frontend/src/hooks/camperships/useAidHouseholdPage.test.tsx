@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { householdPage } from '../../components/camperships/household/householdFixtures'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidHouseholdPage, usePrefetchHousehold } from './useAidHouseholdPage'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -26,8 +27,8 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  // The app's own retry rule is replaced by the hook's, so no retry: false here.
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  // The app's own retry rule, so no retry: false here.
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() =>

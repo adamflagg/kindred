@@ -14,12 +14,14 @@ import type {
   ApiAidToPlaceLine,
   ApiAidToPlaceSuggestion,
 } from '../../../types/api-types'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { HouseholdLabel } from '../household/householdModel'
 import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { labelWords } from '../household/householdModel'
 import { familyLabel } from './familyLabel'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatExactMoney, moneyCsv, toCents } from '../../../kit/money'
+import { matchesSearch } from '../../../kit/table'
 import { aidSessionName } from '../sessions/sessionShort'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { grantLineWords } from '../grants/needsModel'
@@ -123,7 +125,7 @@ const noteWords = (line: ApiAidToPlaceLine): string[] =>
 /** "$3,620 · Camp aid · Summer · posted to the household · May 14", then `· note "…"` when the posting has one. */
 export function lineWords(line: ApiAidToPlaceLine): string {
   const parts = [
-    formatMoney(line.amount),
+    formatExactMoney(line.amount),
     line.description || 'no description',
     postedToWords(line),
   ]
@@ -143,7 +145,7 @@ export function lineWordsBare(line: ApiAidToPlaceLine): string {
 export function stillNotPlacedWords(line: ApiAidToPlaceLine): string | null {
   return toCents(line.unplaced) === toCents(line.amount)
     ? null
-    : `· ${formatMoney(line.unplaced)} still not placed`
+    : `· ${formatExactMoney(line.unplaced)} still not placed`
 }
 
 /** "Emma Johnson · Session 2"; a household's own request (person 0) is "Johnson household". */
@@ -157,13 +159,13 @@ export function candidateLabel(candidate: ApiAidToPlaceCandidate): string {
 
 /** "$2,200 not yet in CampMinder" (D151, owner ruling Group 3a Q1), and "cancelled" when it is. */
 export function candidateDetail(candidate: ApiAidToPlaceCandidate): string {
-  const due = `${formatMoney(candidate.not_yet_in_campminder)} not yet in CampMinder`
+  const due = `${formatExactMoney(candidate.not_yet_in_campminder)} not yet in CampMinder`
   return candidate.cancelled ? `${due} · cancelled` : due
 }
 
 /** A candidate's session in a one-line cell (§14): FC2 for a Family Camp weekend, the short form for the rest. */
 export const candidateSession = (candidate: ApiAidToPlaceCandidate): string =>
-  aidSessionName(candidate.session, candidate.session_type) || candidate.session
+  aidSessionName(candidate.session, candidate.session_type ?? '')
 
 /** A household-level candidate (a Family Camp request, person 0). */
 const isHouseholdCandidate = (candidate: ApiAidToPlaceCandidate) =>
@@ -218,7 +220,8 @@ export function candidateStatusWords(candidate: ApiAidToPlaceCandidate): string 
         : r.status === 'needs_offer'
           ? 'decided'
           : (ROUND_WORDS[r.status] ?? r.status)
-    const amount = r.amount === null || r.amount === undefined ? '' : ` ${formatMoney(r.amount)}`
+    const amount =
+      r.amount === null || r.amount === undefined ? '' : ` ${formatExactMoney(r.amount)}`
     return `R${String(r.round)} ${word}${amount}`
   })
   if (rounds.length === 0) return ''
@@ -229,7 +232,9 @@ export function candidateStatusWords(candidate: ApiAidToPlaceCandidate): string 
 export function historyWords(line: ApiAidToPlaceLine): string | null {
   const reversed = line.reposted_after ?? []
   if (reversed.length === 0) return null
-  const days = reversed.map((r) => `${formatMoney(r.amount)} (${formatShortDate(r.reversed_on)})`)
+  const days = reversed.map(
+    (r) => `${formatExactMoney(r.amount)} (${formatShortDate(r.reversed_on)})`
+  )
   return `Reposted after reversing ${joinWords(days)}`
 }
 
@@ -262,7 +267,7 @@ export function suggestionWords(line: ApiAidToPlaceLine): string {
     return `Place on ${labelOf(labels, only.request_id)}`
   }
   const parts = suggestion.parts.map(
-    (p) => `${formatMoney(p.amount)} on ${labelOf(labels, p.request_id)}`
+    (p) => `${formatExactMoney(p.amount)} on ${labelOf(labels, p.request_id)}`
   )
   return `Split: ${parts.join(' · ')}`
 }
@@ -282,7 +287,7 @@ export function suggestionShort(line: ApiAidToPlaceLine): string {
     const c = line.candidates.find((x) => x.request_id === only.request_id)
     return `Place on ${c === undefined ? 'another request' : candidateShort(c, line)}`
   }
-  return `Split ${suggestion.parts.map((p) => formatMoney(p.amount)).join(' / ')}`
+  return `Split ${suggestion.parts.map((p) => formatExactMoney(p.amount)).join(' / ')}`
 }
 
 const COUNT_WORDS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four' }
@@ -334,7 +339,7 @@ export function evidenceLines(line: ApiAidToPlaceLine): string[] {
       ? names.join(' and ')
       : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
   return [
-    `○ ${list} each need exactly ${formatMoney(line.unplaced)}`,
+    `○ ${list} each need exactly ${formatExactMoney(line.unplaced)}`,
     '○ the dashboard never chooses between equal matches',
   ]
 }
@@ -391,7 +396,7 @@ export function confirmEffects(
       .map((t): EffectLine => ({
         sym: 'ok',
         lead: 'Marks Posted',
-        text: ` · ${labelOf(id)} · ${round(t.round)} · ${formatMoney(t.amount)}`,
+        text: ` · ${labelOf(id)} · ${round(t.round)} · ${formatExactMoney(t.amount)}`,
       })),
     ...withheld
       .filter((n) => n.request_id === id)
@@ -436,7 +441,7 @@ export function confirmEffects(
           return {
             sym: 'hand',
             lead: `${round(l.round)} stays unchecked`,
-            text: `: CampMinder holds ${formatMoney(l.holds)} · ${round(l.round)} needs ${formatMoney(l.needs)}`,
+            text: `: CampMinder holds ${formatExactMoney(l.holds)} · ${round(l.round)} needs ${formatExactMoney(l.needs)}`,
             then: "→ Mark Posted by hand if that's right",
           }
         }
@@ -448,7 +453,7 @@ export function confirmEffects(
     if (!marks) {
       out.push({
         sym: 'info',
-        text: `Places ${formatMoney(part.amount)} on ${labelOf(part.request_id)}`,
+        text: `Places ${formatExactMoney(part.amount)} on ${labelOf(part.request_id)}`,
       })
     }
     out.push(...lines(part.request_id))
@@ -495,7 +500,7 @@ export function noSuggestionEffects(line: ApiAidToPlaceLine): EffectLine[] {
       {
         sym: 'hand',
         lead: "The dashboard doesn't choose",
-        text: `: ${joinWords(names)} each need ${formatMoney(line.unplaced)}`,
+        text: `: ${joinWords(names)} each need ${formatExactMoney(line.unplaced)}`,
         then: '→ Place on Another Request… and pick one',
       },
     ]
@@ -567,8 +572,8 @@ export function confirmCell(line: ApiAidToPlaceLine): ConfirmCell {
   const title = effectsPlain(confirmEffects(line, suggestion))
   const posted =
     marks.length === 1 && marks[0] !== undefined
-      ? `${round(marks[0].round)} Posted · ${formatMoney(suggestion.would_lock ?? 0)}`
-      : `${String(marks.length)} rounds Posted · ${formatMoney(suggestion.would_lock ?? 0)}`
+      ? `${round(marks[0].round)} Posted · ${formatExactMoney(suggestion.would_lock ?? 0)}`
+      : `${String(marks.length)} rounds Posted · ${formatExactMoney(suggestion.would_lock ?? 0)}`
   if (marks.length > 0) {
     return {
       sym: 'ok',
@@ -639,7 +644,7 @@ export function placedWords(
   const [first] = which
   const parts = [
     which.length === 1 && first !== undefined
-      ? `${familyOf(first)}: ${formatMoney(first.amount)} placed`
+      ? `${familyOf(first)}: ${formatExactMoney(first.amount)} placed`
       : `${plural(out.placed.length, 'line', 'lines')} placed`,
   ]
   if (out.ticked.length > 0) {
@@ -647,8 +652,8 @@ export function placedWords(
     const [only] = out.ticked
     parts.push(
       out.ticked.length === 1 && only !== undefined
-        ? `✓ ${round(only.round)} Posted · ${formatMoney(cents / 100)}`
-        : `✓ ${plural(out.ticked.length, 'round', 'rounds')} Posted · ${formatMoney(cents / 100)}`
+        ? `✓ ${round(only.round)} Posted · ${formatExactMoney(cents / 100)}`
+        : `✓ ${plural(out.ticked.length, 'round', 'rounds')} Posted · ${formatExactMoney(cents / 100)}`
     )
   } else {
     parts.push('nothing marked Posted')
@@ -678,12 +683,13 @@ export function placedTitle(
   const [first] = which
   const head =
     which.length === 1 && first !== undefined
-      ? `${familyOf(first)}: ${formatMoney(first.amount)} placed`
+      ? `${familyOf(first)}: ${formatExactMoney(first.amount)} placed`
       : `${plural(out.placed.length, 'line', 'lines')} placed`
   const parts = [head]
   if (out.ticked.length > 0) {
     const marked = out.ticked.map(
-      (t) => `${labelOf(labels, t.request_id)} Round ${String(t.round)} · ${formatMoney(t.amount)}`
+      (t) =>
+        `${labelOf(labels, t.request_id)} Round ${String(t.round)} · ${formatExactMoney(t.amount)}`
     )
     parts.push(`Marked Posted: ${marked.join(', ')}`)
   } else {
@@ -775,6 +781,26 @@ export function grantLinesFor<T extends { readonly grant: { readonly household_c
     : needs.filter((n) => n.grant.household_cm_id === householdCmId)
 }
 
+/** What the page's search reads on a grant line: its three worded cells, the ids and every candidate. */
+export const grantSearch = (
+  n: ApiAidNeedsCamper,
+  sessions: SessionRecords | undefined
+): ReadonlyArray<string | number> => [
+  familyLabel(n.grant, n.grant.family_name).text,
+  grantLineWords(n),
+  suggestionCell(n, sessions),
+  n.grant.household_cm_id,
+  n.grant.transaction_cm_id,
+  ...n.candidates.map((c) => c.name),
+]
+
+/** The grant lines the search leaves: the group's table, its heading and the CSV all show these. */
+export const grantLinesMatching = (
+  needs: readonly ApiAidNeedsCamper[],
+  sessions: SessionRecords | undefined,
+  query: string
+): ApiAidNeedsCamper[] => needs.filter((n) => matchesSearch(grantSearch(n, sessions), query))
+
 /**
  * "7 lines open · $6,920 camp aid · $2,000 outside grants", as the toolbar's lead and its muted rest
  * (§5: the count bold, the figures muted). N counts both kinds of line; the camp-aid figure is the
@@ -787,12 +813,12 @@ export function leadWords(
   grants: ReadonlyArray<{ readonly amount: number }>
 ): { readonly head: string; readonly rest: string } {
   const n = campCount + grants.length
-  const camp = `${formatMoney(campTotal)} camp aid`
+  const camp = `${formatExactMoney(campTotal)} camp aid`
   if (grants.length === 0) return { head: `${plural(n, 'line', 'lines')} open`, rest: camp }
   const cents = grants.reduce((sum, g) => sum + toCents(g.amount), 0)
   return {
     head: `${plural(n, 'line', 'lines')} open`,
-    rest: `${camp} · ${formatMoney(cents / 100)} outside grants`,
+    rest: `${camp} · ${formatExactMoney(cents / 100)} outside grants`,
   }
 }
 
@@ -833,7 +859,7 @@ export const campAidGroupWords = (heading: string) => `Camp aid: ${heading}`
  */
 export function grantCsvRows(
   needs: readonly ApiAidNeedsCamper[],
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): string[][] {
   return needs.map((n) => [
     labelWords(familyLabel(n.grant, n.grant.family_name)),

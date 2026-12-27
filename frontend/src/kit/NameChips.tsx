@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { House } from 'lucide-react'
 import { Link } from 'react-router'
 
-/** Design-language §6 "Next-up chips never truncate; they drop": a name that would be cut is not shown, and "+N"
- *  counts everyone not shown. */
+/** Design-language §6: a name that would be cut is not shown, and "+N" counts everyone not shown. The first name is
+ *  the exception (owner, 2026-12-23): it never drops, so the cell always says who is next. With no room it cuts, the
+ *  full name in its title. */
 export interface NameChip {
   readonly key: string
   readonly label: string
@@ -13,13 +14,17 @@ export interface NameChip {
   readonly title: string
 }
 
+/** The gap after a chip, and the room kept for "+N", in px. */
+const GAP = 4
+const MORE_RESERVE = 34
+
 // eslint-disable-next-line react-refresh/only-export-components -- pure fit function, exported for its unit tests
 export function fitChips(
   widths: readonly number[],
   room: number,
   total: number,
-  gap = 4,
-  reserve = 34
+  gap = GAP,
+  reserve = MORE_RESERVE
 ): number {
   let used = 0
   for (let i = 0; i < widths.length; i++) {
@@ -53,6 +58,7 @@ export function NameChips({
       const kids = [...el.querySelectorAll<HTMLElement>('[data-chip]')]
       kids.forEach((k) => {
         k.style.display = ''
+        k.style.maxWidth = ''
       })
       const n = fitChips(
         kids.map((k) => k.getBoundingClientRect().width),
@@ -60,7 +66,13 @@ export function NameChips({
         total
       )
       // jsdom reports 0 widths and 0 room: treat an unmeasured box as roomy so tests read every chip
-      const shownCount = el.clientWidth === 0 ? chips.length : n
+      const roomy = el.clientWidth === 0
+      const shownCount = roomy ? chips.length : Math.max(n, Math.min(1, chips.length))
+      const first = kids[0]
+      if (first && !roomy && n === 0) {
+        const room = el.clientWidth - GAP - (total > 1 ? MORE_RESERVE : 0)
+        first.style.maxWidth = `${String(Math.max(room, 0))}px`
+      }
       // visibility is owned here, not by a React style prop, so a re-measure that keeps the count still re-hides
       kids.forEach((k, i) => {
         k.style.display = i < shownCount ? '' : 'none'
@@ -84,13 +96,13 @@ export function NameChips({
       {chips.map((c) => {
         const inner = (
           <>
-            {c.label}
+            <span className="min-w-0 truncate">{c.label}</span>
             {c.days != null ? (
               <span
                 className={
                   c.late
-                    ? 'font-bold text-amber-700 dark:text-amber-300'
-                    : 'text-muted-foreground tabular-nums'
+                    ? 'flex-none font-bold text-amber-700 dark:text-amber-300'
+                    : 'text-muted-foreground flex-none tabular-nums'
                 }
               >
                 {String(c.days)}d

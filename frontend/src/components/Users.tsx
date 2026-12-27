@@ -14,9 +14,10 @@ export default function Users() {
   const url = useUsersPageUrl()
   const data = useUsersPageData()
   const registry = usePermissionRegistry()
+  const counted = data.loaded
   const tabs: Array<[UsersTab, typeof UsersIcon, string, number | undefined]> = [
-    ['users', UsersIcon, 'Users', data.isLoading ? undefined : data.users.length],
-    ['roles', ShieldCheck, 'Roles', data.isLoading ? undefined : data.roles.length],
+    ['users', UsersIcon, 'Users', counted ? data.users.length : undefined],
+    ['roles', ShieldCheck, 'Roles', counted ? data.roles.length : undefined],
     ['permissions', KeyRound, 'Permissions', registry.data?.total],
   ]
   return (
@@ -47,8 +48,9 @@ export default function Users() {
       <QueryGuard
         isLoading={data.isLoading}
         error={data.error}
-        data={data.isLoading ? undefined : data}
+        data={data.loaded ? data : undefined}
         label="access"
+        onRetry={data.refetch}
       >
         {(d) =>
           url.tab === 'roles' ? (

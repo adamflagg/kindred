@@ -1,16 +1,19 @@
 """The season's facts, read and written as config rows (#3236) and the season's camp_sessions prices (#3048).
 
 The aid application deadline is a `config` row beside the three registration dates: category `registration`,
-subcategory the year, value "YYYY-MM-DD". It is written as the superuser client; PocketBase's rules refuse every
-other writer, so the API is the only path. This repository never checks the lock (the service does), so a
-carry-over script can write a locked season on purpose.
+subcategory the year, value "YYYY-MM-DD". PocketBase's rules refuse every person's own write, so the API is the only
+path. This repository never checks the lock (the service does), so a carry-over script can write a locked season on
+purpose.
+
+A person's save goes through PocketBase's own route (`pocketbase/seasonfacts`), which writes it and its Audit Log row
+in one transaction. A script names no `Editor` and writes the records directly, logged as nobody's.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, Final
@@ -20,7 +23,7 @@ from api.services.financial_aid_decisions_repository import FinancialAidDecision
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
-from bunking.financial_aid.decisions.rounds import RoundState, fold_rounds
+from bunking.financial_aid.decisions.rounds import fold_rounds, only_a_match
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
 from bunking.session_fees import (
@@ -44,6 +47,10 @@ def _filter(year: int) -> str:
     )
 
 
+# PocketBase's routes for a person's save, open to Kindred's service account only.
+_DEADLINE_ROUTE: Final = "/api/custom/season-facts/aid-deadline"
+_PRICES_ROUTE: Final = "/api/custom/season-facts/session-prices"
+
 _PRICE_FIELDS: Final = ("price", "family_rate_standard", "family_rate_infant")
 
 
@@ -52,6 +59,10 @@ def _stored(value: object) -> Decimal | None:
     if not value:
         return None
     return Decimal(str(value))
+
+
+def dollars(value: Decimal | None) -> float | None:
+    return None if value is None else float(value)
 
 
 class SeasonFactsCorruptError(Exception):
@@ -130,16 +141,27 @@ def inherited_prices(
     ]
 
 
-def _only_a_match(state: RoundState) -> bool:
-    """A posted round recorded from CampMinder's match line alone: all of it is the camp's match, and nothing priced it.
-    A round staff offered keeps its pricing result, so it is the camp's own even when the match covers all of it."""
-    priced = (state.snapshot or {}).get("result") is not None
-    return not priced and state.match_in_lock > 0 and state.locked_amount == state.match_in_lock
+@dataclass(frozen=True)
+class Editor:
+    """The person saving a season fact, as the Audit Log names them. `email` is the account's own: an admin previewing
+    as another role is still the admin."""
+
+    email: str
+    ip: str
 
 
 class SeasonFactsRepository:
-    def __init__(self, pb: Any) -> None:
+    def __init__(self, pb: Any, editor: Editor | None = None) -> None:
         self.pb = pb
+        self._editor = editor
+
+    async def _save_as(self, editor: Editor, route: str, year: int, facts: dict[str, Any]) -> None:
+        request = {
+            "method": "POST",
+            "body": {"year": year, "by": editor.email} | facts,
+            "headers": {"X-Real-IP": editor.ip},  # what PocketBase logs as the address, as Caddy sends it
+        }
+        await asyncio.to_thread(self.pb.send, route, request)
 
     async def _rows(self, year: int) -> list[Any]:
         rows: list[Any] = await pb_read(
@@ -176,19 +198,25 @@ class SeasonFactsRepository:
         reach CampMinder months before the camp's aid does (owner, 2026-12-23)."""
         rounds = fold_rounds(await FinancialAidDecisionsRepository(self.pb).fetch_round_one_posting_events(year))
         return any(
-            first.posted and not _only_a_match(first)
+            first.posted and not only_a_match(first)
             for states in rounds.values()
             if (first := states.get(1)) is not None
         )
 
     async def write_deadline(self, year: int, day: date | None) -> None:
         """Set the deadline, or delete its row when `day` is None."""
+        if self._editor is not None:
+            await self._save_as(
+                self._editor, _DEADLINE_ROUTE, year, {"deadline": None if day is None else day.isoformat()}
+            )
+            return
         rows = await self._rows(year)
         collection = self.pb.collection("config")
         if day is None:
             for row in rows:
                 await asyncio.to_thread(collection.delete, row.id)
             return
+        # pocketbase/seasonfacts builds the same row for a person's first deadline; change both together.
         payload = {
             "category": _CATEGORY,
             "subcategory": str(year),
@@ -268,6 +296,10 @@ class SeasonFactsRepository:
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:
         """Write only the three price fields on each named row (blank is stored as 0). Never checks the lock or
         the rows: the service does."""
+        if self._editor is not None:
+            rows = [{"cm_id": p.cm_id} | {name: dollars(getattr(p, name)) for name in _PRICE_FIELDS} for p in prices]
+            await self._save_as(self._editor, _PRICES_ROUTE, year, {"prices": rows})
+            return
         by_cm_id = {int(r.cm_id): r for r in await self._session_rows(year)}
         collection = self.pb.collection("camp_sessions")
         for row in prices:

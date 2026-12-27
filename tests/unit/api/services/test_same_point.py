@@ -22,6 +22,7 @@ async def _live_point(repo: Any, year: int, today: date | None = None) -> Any:
 
 def _repo(dates_by_year: dict[int, dict[str, str]] | Exception) -> AsyncMock:
     repo = AsyncMock()
+    repo.fetch_sessions.return_value = {}  # none read: the season-weeks window decides
     if isinstance(dates_by_year, Exception):
         repo.fetch_registration_dates.side_effect = dates_by_year
     else:

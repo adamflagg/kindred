@@ -9,13 +9,12 @@ import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../../../utils/programUrls'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatShortDate } from '../../../kit/dates'
-import { KIT_SMALL } from '../../../kit/tokens'
+import { KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK } from '../../../utils/deltaTokens'
 import type { ApiRecentSignupLine, ApiRecentSignups } from '../../../types/api-types'
 import { Card, CardHead } from '../../../kit/CardSurface'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 function displayName(line: ApiRecentSignupLine): string {
   // An empty preferred name falls back to the first name, so `||`, not `??`
@@ -88,7 +87,7 @@ export function RecentSignupsCard({
                     <button
                       type="button"
                       data-app-chrome
-                      className={BUTTON_LOOK.linkSmPointer}
+                      className={`${KIT_LINK_SM} cursor-pointer`}
                       onClick={() => toggle(key)}
                     >
                       less
@@ -102,7 +101,7 @@ export function RecentSignupsCard({
                     {more > 0 && (
                       <button
                         type="button"
-                        className={`${BUTTON_LOOK.linkSmPointerNowrap} flex-none`}
+                        className={`${KIT_LINK_SM} flex-none cursor-pointer whitespace-nowrap`}
                         onClick={() => toggle(key)}
                       >
                         +{more} more
@@ -138,7 +137,7 @@ export function RecentSignupsCard({
         {data.enrollments > 0 && (
           <button
             type="button"
-            className={`${BUTTON_LOOK.linkSmPointerNowrap} ml-auto`}
+            className={`${KIT_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
             onClick={onViewAll}
           >
             View all {formatCount(data.enrollments)}{' '}

@@ -1,5 +1,6 @@
 /** Forecast's session rows: what each is called, how a column sorts them, and the file they export to. */
 import type { useTableSort } from '../../../hooks/useTableSort'
+import type { ApiProgramForecast } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import type { ForecastSection } from '../../../utils/forecastUtils'
 import { sessionName } from '../../../utils/sessionName'
@@ -9,6 +10,7 @@ import { vsPriorLabel, type PriorBasis } from './forecastFormat'
 export type ForecastField =
   | 'name'
   | 'goal'
+  | 'max'
   | 'enrolled'
   | 'waitlisted'
   | 'pctGoal'
@@ -32,9 +34,11 @@ export const PRIOR_FIELDS: ReadonlySet<string> = new Set(['prior', 'vsPrior', 't
 export function forecastSortValue(s: SessionForecast, field: ForecastField): SortValue {
   switch (field) {
     case 'name':
-      return sessionName(s.session_name, undefined, 'short')
+      return sessionName(s.session_name, s.session_type, 'short')
     case 'goal':
       return s.participant_goal
+    case 'max':
+      return s.max ?? null
     case 'enrolled':
       return s.enrolled
     case 'waitlisted':
@@ -64,8 +68,16 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
 export const countsLessThanEnrolled = (total: SessionForecast | null | undefined): boolean =>
   total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
 
+/** The same for its Max: only the sessions whose Max is set (#2942). */
+export const maxCountsLessThanEnrolled = (
+  total: Pick<SessionForecast, 'enrolled' | 'max_enrolled'> | null | undefined
+): boolean => total?.max_enrolled != null && total.max_enrolled !== total.enrolled
+
+/** The row that adds every summer section up. Weekend and Bay Area programs are never in it. */
+export const SUMMER_TOTAL = 'Summer total'
+
 export const cabinLabel = (cabin: SessionForecast) =>
-  `incl. ${sessionName(cabin.session_name, undefined, 'short')}`
+  `incl. ${sessionName(cabin.session_name, cabin.session_type, 'short')}`
 
 export const outsideLabel = (kind: ForecastOutsideRow['kind'], year: number) =>
   kind === 'not_offered' ? `Not offered in ${String(year)}` : 'Second place, same camper'
@@ -79,18 +91,96 @@ export const outsideChange = (row: ForecastOutsideRow) =>
     ? null
     : (row.enrolled ?? 0) - (row.prior_year_count ?? 0)
 
-export function forecastCsvHeaders(priorBasis: PriorBasis, withSection: boolean): string[] {
+/** One line of the file: a session's figures, or a program's: only it has infants, and it has no Max. */
+export type CsvFigures = Pick<
+  ApiProgramForecast,
+  | 'participant_goal'
+  | 'enrolled'
+  | 'enrolled_boys'
+  | 'enrolled_girls'
+  | 'infants'
+  | 'waitlisted'
+  | 'pct_of_goal'
+  | 'participants_vs_budget'
+  | 'prior_year_count'
+  | 'participants_vs_prior_year'
+  | 'two_year_prior_count'
+  | 'budget_revenue'
+  | 'actual_revenue'
+  | 'revenue_delta'
+  | 'revenue_pct'
+> &
+  Pick<SessionForecast, 'max'>
+export type CsvLine = Array<string | number | null>
+
+export interface CsvColumns {
+  readonly withSection: boolean
+  readonly showPrior: boolean
+  /** Set with the weekend programs in the file: only they have the column. */
+  readonly withInfants: boolean
+}
+
+export function csvLine(
+  { withSection, showPrior, withInfants }: CsvColumns,
+  section: string,
+  name: string,
+  /** Null: a line of prior figures alone. */
+  now: CsvFigures | null,
+  prior: Pick<
+    CsvFigures,
+    'prior_year_count' | 'participants_vs_prior_year' | 'two_year_prior_count'
+  > | null = now
+): CsvLine {
+  return [
+    ...(withSection ? [section] : []),
+    name,
+    now?.participant_goal ?? null,
+    now?.max ?? null,
+    now?.enrolled ?? null,
+    now?.enrolled_boys ?? null,
+    now?.enrolled_girls ?? null,
+    ...(withInfants ? [now?.infants ?? null] : []),
+    now?.waitlisted ?? null,
+    now?.pct_of_goal ?? null,
+    now?.participants_vs_budget ?? null,
+    ...(showPrior
+      ? [
+          prior?.prior_year_count ?? null,
+          prior?.participants_vs_prior_year ?? null,
+          prior?.two_year_prior_count ?? null,
+        ]
+      : []),
+    now?.budget_revenue ?? null,
+    now?.actual_revenue ?? null,
+    now?.revenue_delta ?? null,
+    now?.revenue_pct ?? null,
+  ]
+}
+
+export function forecastCsvHeaders(
+  priorBasis: PriorBasis | 'mixed',
+  withSection: boolean,
+  withInfants = false
+): string[] {
   return [
     ...(withSection ? ['Section'] : []),
     'Session',
     'Goal',
+    'Max',
     'Enrolled',
     'Boys',
     'Girls',
+    ...(withInfants ? ['Infants'] : []),
     'Waitlisted',
     '% Goal',
     'vs Budget',
-    ...(priorBasis === 'unavailable' ? [] : ['Prior Yr', vsPriorLabel(priorBasis), '2yr Prior']),
+    ...(priorBasis === 'unavailable'
+      ? []
+      : [
+          'Prior Yr',
+          priorBasis === 'mixed' ? 'vs Prior Yr' : vsPriorLabel(priorBasis),
+          '2yr Prior',
+        ]),
     'Budget Rev',
     'Actual Rev',
     'Delta $',
@@ -102,7 +192,7 @@ export interface SectionInView extends ForecastSection {
   readonly withTotal: boolean
 }
 
-/** Every section's rows in the order on screen, each section's Total after it, the grand total last. */
+/** Every section's rows in the order on screen, each section's Total after it, the summer total last. */
 export function forecastCsvRows(
   sections: readonly SectionInView[],
   options: {
@@ -110,46 +200,31 @@ export function forecastCsvRows(
     withSection: boolean
     grandTotal: SessionForecast | null
     showPrior: boolean
+    withInfants?: boolean
   }
-): Array<Array<string | number | null>> {
-  const { year, withSection, grandTotal, showPrior } = options
-  const line = (section: string, name: string, s: SessionForecast) => [
-    ...(withSection ? [section] : []),
-    name,
-    s.participant_goal,
-    s.enrolled,
-    s.enrolled_boys,
-    s.enrolled_girls,
-    s.waitlisted,
-    s.pct_of_goal,
-    s.participants_vs_budget,
-    ...(showPrior
-      ? [s.prior_year_count, s.participants_vs_prior_year, s.two_year_prior_count]
-      : []),
-    s.budget_revenue,
-    s.actual_revenue,
-    s.revenue_delta,
-    s.revenue_pct,
-  ]
-  const out: Array<Array<string | number | null>> = []
+): CsvLine[] {
+  const { year, grandTotal } = options
+  const columns: CsvColumns = { ...options, withInfants: options.withInfants ?? false }
+  const out: CsvLine[] = []
   for (const section of sections) {
     for (const { session, cabins } of section.groups) {
-      out.push(line(section.label, sessionName(session.session_name, undefined, 'short'), session))
-      for (const cabin of cabins) out.push(line(section.label, cabinLabel(cabin), cabin))
+      const name = sessionName(session.session_name, session.session_type, 'short')
+      out.push(csvLine(columns, section.label, name, session))
+      for (const cabin of cabins)
+        out.push(csvLine(columns, section.label, cabinLabel(cabin), cabin))
     }
     for (const row of section.outside) {
-      out.push([
-        ...(withSection ? [section.label] : []),
-        outsideLabel(row.kind, year),
-        ...Array.from({ length: 7 }, () => null),
-        row.prior_year_count ?? null,
-        outsideChange(row),
-        row.two_year_prior_count ?? null,
-        ...Array.from({ length: 4 }, () => null),
-      ])
+      out.push(
+        csvLine(columns, section.label, outsideLabel(row.kind, year), null, {
+          prior_year_count: row.prior_year_count ?? null,
+          participants_vs_prior_year: outsideChange(row),
+          two_year_prior_count: row.two_year_prior_count ?? null,
+        })
+      )
     }
-    if (section.withTotal && section.total) out.push(line(section.label, 'Total', section.total))
+    if (section.withTotal && section.total)
+      out.push(csvLine(columns, section.label, 'Total', section.total))
   }
-  if (grandTotal) out.push(line('', 'Grand total', grandTotal))
+  if (grandTotal) out.push(csvLine(columns, '', SUMMER_TOTAL, grandTotal))
   return out
 }

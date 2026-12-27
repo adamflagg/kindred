@@ -2,8 +2,10 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -134,11 +136,10 @@ func (m *MultiWorkbookExport) SetDryRun(dryRun bool) {
 // than refusing to run at all.
 //
 // Sync deliberately does NOT delegate to SyncForYears, even though the two look like near
-// duplicates. They have different error contracts on purpose: SyncForYears is a
-// fire-and-forget multi-year admin batch (RunSyncWithOptions's two epilogues, and the
-// individual multi-workbook-export POST route -- both off limits to this stage) where one
-// year failing must never abort the others, so every step there logs and continues, and it
-// always returns nil. Sync(), once queued (a later stage in this series), publishes a
+// duplicates. They have different error contracts on purpose: SyncForYears is the export
+// button's multi-year admin batch (the multi-workbook-export POST route), where one year
+// failing must never abort the others, so every step there logs and continues, and every
+// failure, a globals one included, is returned at the end. Sync(), once queued, publishes a
 // sync_runs row and a completion toast for THIS run alone -- a fully failed year-data export
 // has to surface as a failure, not report green. So Sync() keeps its own body and its own
 // asymmetry, matching what it has always done: a globals failure is soft (log, continue to
@@ -179,7 +180,12 @@ func (m *MultiWorkbookExport) Sync(ctx context.Context) error {
 	// 2. Export year-specific tables to this run's year workbook.
 	yearErr := m.SyncYearData(ctx, m.year, m.changed)
 
-	// 3. Update master index in globals workbook, after a failure too: it shows each workbook's
+	// 3. Older seasons' workbooks lose the retired tabs and columns too, once a night like the globals.
+	if m.year == currentSeason {
+		m.deleteRetiredFromOtherSeasons(ctx)
+	}
+
+	// 4. Update master index in globals workbook, after a failure too: it shows each workbook's
 	// status.
 	if err := m.workbookManager.UpdateMasterIndex(ctx); err != nil {
 		slog.Warn("Failed to update master index", "error", err)
@@ -300,6 +306,7 @@ func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, change
 
 	// Remove tabs this exporter no longer writes (it never deletes on its own)
 	deleteRetiredTabs(ctx, m.sheetsWriter, yearID)
+	deleteRetiredColumns(ctx, m.sheetsWriter, yearID)
 
 	// Reorder tabs alphabetically with colors
 	if err := ReorderYearWorkbookTabs(ctx, m.sheetsWriter, yearID); err != nil {
@@ -451,12 +458,17 @@ func (m *MultiWorkbookExport) storeExportResult(
 // SyncForYears exports year-specific tables for the specified years.
 // Each year goes to its own workbook.
 // If changedCollections is non-nil, only exports collections that had changes.
+// A failure does not stop the rest; each is counted in Stats.Errors, and all are returned at the end.
 func (m *MultiWorkbookExport) SyncForYears(
 	ctx context.Context,
 	years []int,
 	includeGlobals bool,
 	changedCollections ...map[string]bool,
 ) error {
+	// The run's own counts: this instance is long-lived, and the caller files them on its row.
+	m.Stats = Stats{}
+	m.SyncSuccessful = false
+
 	slog.Info("Starting historical export",
 		"years", years,
 		"includeGlobals", includeGlobals,
@@ -472,10 +484,13 @@ func (m *MultiWorkbookExport) SyncForYears(
 		changed = changedCollections[0]
 	}
 
+	var errs []error
+
 	// Export globals first if requested
 	if includeGlobals {
 		if err := m.SyncGlobalsOnly(ctx, changed); err != nil {
 			slog.Error("Failed to export globals", "error", err)
+			errs = append(errs, err)
 			// Continue with year data anyway
 		}
 	}
@@ -487,6 +502,7 @@ func (m *MultiWorkbookExport) SyncForYears(
 				"year", year,
 				"error", err,
 			)
+			errs = append(errs, err)
 			// Continue with other years
 		}
 	}
@@ -496,7 +512,7 @@ func (m *MultiWorkbookExport) SyncForYears(
 		slog.Warn("Failed to update master index", "error", err)
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // queryCollection queries records from a PocketBase collection.
@@ -658,13 +674,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 		resolver.SetCMIDLookupData("households", householdCMIDs)
 	}
 
-	// Load custom field definitions (names and CM IDs, global)
-	customFieldLookup, customFieldCMIDs, err := m.loadLookupWithCMID("custom_field_defs", "name", "")
-	if err == nil {
-		resolver.SetLookupData("custom_field_defs", customFieldLookup)
-		resolver.SetCMIDLookupData("custom_field_defs", customFieldCMIDs)
-	}
-
 	return nil
 }
 
@@ -808,8 +817,30 @@ func (m *MultiWorkbookExport) loadSimpleLookup(collection, field, filter string)
 // The exporter never deletes a tab it stopped writing, so each retired tab is
 // removed from existing workbooks by exact name (owner ruling 2026-12-10: the
 // raw ledger and the aid applications must not sit in the wider-audience
-// Exports folder). Exact names only, never a pattern.
-var retiredExportTabs = []string{"Financial Transactions", "FA Applications"}
+// Exports folder; 2026-12-23: nor every custom answer). Exact names only, never a pattern.
+var retiredExportTabs = []string{
+	"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+}
+
+// retiredExportColumn is one column of one tab, by exact name.
+type retiredExportColumn struct{ Tab, Header string }
+
+// retiredExportColumns are columns a season's tab once had and no longer may. An export drops one
+// only when it writes that tab again: a season whose rows did not change skips it, and an older
+// season is not exported at all. So each is deleted from existing workbooks too (owner ruling
+// 2026-12-23: what staff are paid goes, in every season).
+var retiredExportColumns = []retiredExportColumn{{Tab: "Staff", Header: "Salary"}}
+
+// deleteRetiredColumns deletes each retired column from a year workbook. DeleteColumn is
+// idempotent. Failures are logged, do not stop the export, and are tried again by the next run.
+func deleteRetiredColumns(ctx context.Context, w SheetsWriter, spreadsheetID string) {
+	for _, col := range retiredExportColumns {
+		if err := w.DeleteColumn(ctx, spreadsheetID, col.Tab, col.Header); err != nil {
+			slog.Warn("Failed to delete retired export column",
+				"tab", col.Tab, "column", col.Header, "spreadsheet", spreadsheetID, "error", err)
+		}
+	}
+}
 
 // deleteRetiredTabs deletes each retired tab from a year workbook. DeleteSheet is
 // idempotent, so a workbook without them is a no-op. Failures are logged and do
@@ -821,5 +852,45 @@ func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string
 			continue
 		}
 		slog.Info("Retired export tab delete requested (no-op if absent)", "tab", name, "spreadsheet", spreadsheetID)
+	}
+}
+
+// deleteRetiredFromOtherSeasons deletes the retired tabs and columns from every season workbook but
+// this run's, whose own export does it. A nightly run exports two seasons, so an older one would
+// keep them until somebody exported that season again. A workbook with none costs a few reads. A
+// failure is logged and tried again by the next run.
+func (m *MultiWorkbookExport) deleteRetiredFromOtherSeasons(ctx context.Context) {
+	wm, ok := m.workbookManager.(*WorkbookManager)
+	if !ok {
+		return
+	}
+	workbooks, err := wm.ListAllWorkbooks(ctx)
+	if err != nil {
+		slog.Warn("Failed to list workbooks for retired tabs", "error", err)
+		return
+	}
+	isRetired := func(tab SheetInfo) bool { return slices.Contains(retiredExportTabs, tab.Title) }
+	for i := range workbooks {
+		wb := &workbooks[i]
+		if wb.WorkbookType != workbookTypeYear || wb.Year == m.year {
+			continue
+		}
+		tabs, err := m.sheetsWriter.GetSheetMetadata(ctx, wb.SpreadsheetID)
+		if err != nil {
+			slog.Warn("Failed to look for retired tabs", "year", wb.Year, "error", err)
+			continue
+		}
+		deleteRetiredColumns(ctx, m.sheetsWriter, wb.SpreadsheetID)
+		if !slices.ContainsFunc(tabs, isRetired) {
+			continue
+		}
+		deleteRetiredTabs(ctx, m.sheetsWriter, wb.SpreadsheetID)
+
+		if tabs, err = m.sheetsWriter.GetSheetMetadata(ctx, wb.SpreadsheetID); err == nil {
+			err = wm.UpdateTabCount(ctx, wb.ID, len(tabs))
+		}
+		if err != nil {
+			slog.Warn("Failed to store the tab count", "year", wb.Year, "error", err)
+		}
 	}
 }

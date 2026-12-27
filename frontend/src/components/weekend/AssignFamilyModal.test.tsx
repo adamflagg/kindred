@@ -24,8 +24,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { AssignFamilyModal } from './AssignFamilyModal'
+import { unplacedFilterGroupsFor } from './unplacedFilters'
 
 function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
   return {
@@ -755,17 +757,16 @@ describe('AssignFamilyModal — the geometry the owner ruled on 2026-08-20', () 
 
   it('gives the two text inputs one set of numbers, because the artifact does', () => {
     // `.pinput` is a single class in the artifact and both the search box and
-    // the write-in Note are it. The Note kept `px-2 py-1.5` through the first
-    // pass and stood 4px taller than the box above it.
+    // the write-in Note are it. The Note kept its own padding through the first
+    // pass and stood 4px taller than the box above it. Both are the app's one
+    // field now (owner 2026-12-23, #3799): same height, same type.
     const { rerender, props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Nobody at all' } })
     void rerender
     void props
     const note = screen.getByPlaceholderText(/Optional/)
-    expect(searchBox().className).toContain('px-1.5')
-    expect(searchBox().className).toContain('py-1')
-    expect(note.className).toContain('px-1.5')
-    expect(note.className).toContain('py-1')
+    for (const box of [searchBox(), note])
+      expect(box).toHaveClass('h-[30px]', 'px-2', 'text-[13.5px]', 'font-normal')
   })
 })
 
@@ -969,7 +970,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     // of `#0c3125`: 1.08:1, so the verdict would still read as one of the
     // row's facts, which is the exact defect the ruling names. `green-700` is
     // 2.87:1 against the same text. It is also the ramp the other half of
-    // this verdict already comes from (`red-800`, `NeedGlyph.WARN_TONE`).
+    // this verdict already comes from (`red-700`, `NeedGlyph`'s `WARN_TONE`).
     // See `fitTone`.
     renderModal({ parties: [NGUYEN] })
     const verdict = screen.getByTestId('candidate-household-102-fit')
@@ -980,7 +981,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
   })
 
   it('states it in the SAME red the unmet glyph uses when it does not', () => {
-    // The warn ink `NeedGlyph` owns (`text-red-800 dark:text-red-300`), not a
+    // The warn ink `NeedGlyph` owns (`text-red-700 dark:text-red-300`), not a
     // second red. The artifact's `--warn-fg` IS those two Tailwind steps.
     //
     // `occupants: 0` isolates the dimension under test. The default fixture
@@ -997,7 +998,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-105-fit')
     expect(verdict).toHaveTextContent('does not fit')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
     expect(verdict.className).toContain('dark:text-red-300')
   })
 
@@ -1012,18 +1013,19 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-106-fit')
     expect(verdict).toHaveTextContent('Over capacity')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
   })
 
-  it('shades the rows like the box above them, on the card’s own ground', () => {
+  it('shades the rows on the page’s ground, under a white kit field', () => {
     // Owner ruling 2026-08-20 (§3.6): the artifact gives the search box AND
     // the rows the same `--s-bg`, which is the PAGE colour sitting on a
     // `--s-card` modal. In app terms that is `bg-background` on `bg-card` —
-    // the input already had it; the rows were transparent, so they read as
-    // outlines rather than as fields.
+    // the rows were transparent, so they read as outlines rather than as
+    // fields. The search box is the app's one field since the owner's later
+    // ruling (2026-12-23, #3799), which is card white everywhere.
     renderModal({ parties: [NGUYEN] })
     expect(screen.getByTestId('candidate-household-102').className).toContain('bg-background')
-    expect(searchBox().className).toContain('bg-background')
+    expect(searchBox()).toHaveClass('bg-card')
   })
 
   it('NEVER hides a family, however badly it fits', () => {
@@ -1517,6 +1519,82 @@ describe('AssignFamilyModal — Enter saves from a FIELD, never from the search 
     })
   })
 
+  /*
+   * The server addresses a write-in by cabin and exact name, so this box sending
+   * a name the cabin already holds EDITS that row: a blank Note and a blank
+   * People would wipe the ones staff recorded. Only that one name is stopped.
+   * A different name still goes in beside the first with no notice (above).
+   */
+  describe('a name this cabin already holds', () => {
+    const HELD = {
+      unit_id: 'u1',
+      unit_code: 'ridge-1',
+      unit_name: 'Ridge 1',
+      occupant_name: 'Pilar Birdsong',
+      note: 'arrives Saturday',
+      party_size: 2,
+      relation: 'own' as const,
+    }
+    const held = (overrides: Partial<typeof HELD> = {}) =>
+      renderModal({ parties: [], unit: unit({ write_ins: [{ ...HELD, ...overrides }] }) })
+
+    it('turns the commit off, says they are already here and points to the pencil', () => {
+      const { props } = held()
+      fireEvent.change(searchBox(), { target: { value: ' Pilar Birdsong ' } })
+      const region = screen.getByTestId('write-in-region')
+      expect(region).toHaveTextContent('“Pilar Birdsong” is already written in here')
+      expect(region).toHaveTextContent(/pencil on their card/i)
+      expect(screen.getByRole('button', { name: 'Write in' })).toBeDisabled()
+
+      // Every other way to save is off too, and the footer stops offering one.
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Enter' })
+      fireEvent.keyDown(searchBox(), { key: 'Enter', ctrlKey: true })
+      expect(props.onWriteIn).not.toHaveBeenCalled()
+      expect(props.onClose).not.toHaveBeenCalled()
+      expect(screen.queryByText(/in a field saves/)).not.toBeInTheDocument()
+    })
+
+    it.each(['Pilar Birdsong-Voss', 'pilar birdsong'])(
+      'still writes in “%s”, a different name to the server, with no notice',
+      (name) => {
+        const { props } = held()
+        fireEvent.change(searchBox(), { target: { value: name } })
+        expect(screen.getByTestId('write-in-region')).not.toHaveTextContent(/already/i)
+        fireEvent.click(screen.getByRole('button', { name: 'Write in' }))
+        expect(props.onWriteIn).toHaveBeenCalledWith({
+          occupantName: name,
+          note: '',
+          partySize: null,
+        })
+      }
+    )
+
+    it("does not match the building's own write-in of the same name: that is another row", () => {
+      const { props } = renderModal({
+        parties: [],
+        unit: unit({
+          write_ins: [
+            {
+              ...HELD,
+              unit_id: 'u9',
+              unit_code: 'ridge-house',
+              unit_name: 'Ridge House',
+              relation: 'ancestor',
+            },
+          ],
+        }),
+      })
+      fireEvent.change(searchBox(), { target: { value: 'Pilar Birdsong' } })
+      expect(screen.getByTestId('write-in-region')).not.toHaveTextContent(/already/i)
+      fireEvent.click(screen.getByRole('button', { name: 'Write in' }))
+      expect(props.onWriteIn).toHaveBeenCalledWith({
+        occupantName: 'Pilar Birdsong',
+        note: '',
+        partySize: null,
+      })
+    })
+  })
+
   it('writes in from the Write in button', () => {
     const { props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Burst pipe' } })
@@ -1612,6 +1690,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // actually renders.
     const labels = Array.from(row.querySelectorAll('label'))
     expect(labels).toHaveLength(2)
+    for (const label of labels) expect(label).toHaveClass(...KIT_FIELD_LABEL.split(' '))
     expect(row.className).toContain('flex')
     // `querySelectorAll` walks in document order, so this is a direct read of
     // which field the row draws first. Matched by the CONTROL each label owns,
@@ -1897,6 +1976,27 @@ describe('the staff-group chips (kindred#2480)', () => {
   it('disables a zero-count chip rather than hiding it', () => {
     renderModal({ parties: [party(), NGUYEN] })
     expect(chips().getByRole('button', { name: /child under 2/i })).toBeDisabled()
+  })
+
+  it.each([
+    ["Women's", false, ['Child under 2', 'Bathroom in unit', 'Power']],
+    ["Men's", true, ['Bathroom in unit', 'Power']],
+  ])(
+    'offers on %s Weekend the chips the Unplaced list beside it does',
+    (_weekend, maleOnly, expected) => {
+      const guest = party({ grain: 'person', household_cm_id: 0, person_cm_id: 7001 })
+      renderModal({ parties: [guest], sessionType: 'adult', maleOnly })
+      const names = chips()
+        .getAllByRole('button')
+        .map((chip) => chip.getAttribute('aria-label'))
+      expect(names).toEqual(expected)
+      expect(names).toEqual(unplacedFilterGroupsFor(true, maleOnly).map((group) => group.label))
+    }
+  )
+
+  it('keeps all four on a family weekend', () => {
+    renderModal({ parties: [party()], sessionType: 'family' })
+    expect(chips().getAllByRole('button')).toHaveLength(4)
   })
 
   it('leaves the footer count untouched — pinning is not filtering', async () => {

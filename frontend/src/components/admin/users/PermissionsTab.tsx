@@ -1,4 +1,5 @@
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
@@ -27,7 +28,7 @@ import { UserDrawer } from './UserDrawer'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_AREA } from '../../../kit/tokens'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
 const LOOK = TABLE_LOOK.permissionsGrid
@@ -45,6 +46,7 @@ export function PermissionsTab(props: UsersPageProps) {
       error={registry.error}
       data={registry.data}
       label="permissions"
+      onRetry={() => void registry.refetch()}
     >
       {(reg) => <PermissionsBody {...props} reg={reg} />}
     </QueryGuard>
@@ -188,11 +190,7 @@ function PermissionsBody({
                         {code}
                       </code>
                       {m.entry.screens.length === 0 && (
-                        <Chip
-                          shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                          tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                          className="mt-1"
-                        >
+                        <Chip shape="pill" tone="red" className="mt-1">
                           Not checked anywhere
                         </Chip>
                       )}
@@ -204,12 +202,12 @@ function PermissionsBody({
                             rows={3}
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
-                            className={`${KIT_FIELD_LOOKS.permissionNote} w-full`}
+                            className={`${KIT_FIELD_AREA} w-full`}
                           />
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              className={BUTTON_LOOK.solidSm}
+                              className={KIT_BTN}
                               disabled={save.isPending}
                               onClick={() => commit(m)}
                             >
@@ -218,7 +216,7 @@ function PermissionsBody({
                             </button>
                             <button
                               type="button"
-                              className={BUTTON_LOOK.quietSm}
+                              className={KIT_BTN2}
                               onClick={() => {
                                 setEditing(null)
                                 setRowError(null)
@@ -235,15 +233,12 @@ function PermissionsBody({
                         <div className="flex items-start gap-1.5 text-sm">
                           <span className="flex-1">{m.description}</span>
                           {canEdit && m.edited && (
-                            <Chip shape="full-1.5xpx-10.5-m" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               Edited
                             </Chip>
                           )}
                           {canEdit && m.defaultChanged && (
-                            <Chip
-                              shape="full-1.5xpx-10.5-m"
-                              tone="amber-100.amber-800.d-amber-900_40.amber-300"
-                            >
+                            <Chip shape="pill" tone="amber">
                               Default changed
                             </Chip>
                           )}
@@ -253,7 +248,7 @@ function PermissionsBody({
                               aria-label="Reset to default"
                               disabled={save.isPending}
                               title="Reset to default"
-                              className={BUTTON_LOOK.mutedText}
+                              className={KIT_GLYPH_BTN}
                               onClick={() => reset(m)}
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -264,7 +259,7 @@ function PermissionsBody({
                               type="button"
                               aria-label="Edit description"
                               title="Edit description"
-                              className={BUTTON_LOOK.mutedText}
+                              className={KIT_GLYPH_BTN}
                               onClick={() => startEdit(m)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -296,8 +291,8 @@ function PermissionsBody({
                       {roles.map((r) => (
                         <ChipButton
                           key={r.id}
-                          shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                          tone="primary_12.primary.nodark.hov"
+                          shape="role"
+                          tone="ok"
                           onClick={() => url.setTab('roles', r.id)}
                         >
                           {r.name}

@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import type { RosterPartyRow } from '../../types/lodging'
 
 interface Query {
@@ -62,7 +62,7 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 }))
 vi.mock('../../config/branding', () => ({ getCampNameShort: () => 'Camp' }))
 
-import { HouseholdJourneyCard } from '../../components/weekend/HouseholdJourneyCard'
+import { HouseholdHistorySection } from '../../components/weekend/HouseholdHistorySection'
 import { HouseholdRosterTable } from '../../components/weekend/HouseholdRosterTable'
 import { HouseholdYearMembersModal } from '../../components/weekend/HouseholdYearMembersModal'
 import { HousingNeedDetails } from '../../components/weekend/HousingNeedDetails'
@@ -118,7 +118,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'weekend-session-list-empty',
-      normalisedOuterHtml(screen.getByText('No weekends found').parentElement as Element)
+      stateOuterHtml(screen.getByText('No weekends found').parentElement as Element)
     )
   })
   it('HouseholdRosterTable empty', () => {
@@ -126,7 +126,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'household-roster-table-empty',
-      normalisedOuterHtml(
+      stateOuterHtml(
         screen.getByText('No one is enrolled for this weekend.').parentElement as Element
       )
     )
@@ -137,24 +137,22 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'household-roster-table-no-match',
-      normalisedOuterHtml(
+      stateOuterHtml(
         screen.getByText(/No one matches the selected housing needs/).parentElement as Element
       )
     )
   })
-  it('HouseholdJourneyCard no history', () => {
+  it('HouseholdHistorySection no history', () => {
     hooks.journey = {
       data: { household_cm_id: 2000001, family_name: '', years: [] },
       isLoading: false,
       error: null,
     }
-    render(<HouseholdJourneyCard householdCmId={2000001} currentYear={2026} />, { wrapper })
+    render(<HouseholdHistorySection householdCmId={2000001} currentYear={2026} />, { wrapper })
     expectFixture(
       'state',
-      'household-journey-card-none',
-      normalisedOuterHtml(
-        screen.getByText('No family camp history on file').parentElement as Element
-      )
+      'household-history-section-none',
+      stateOuterHtml(screen.getByText('No family camp history on file'))
     )
   })
   it('HousingNeedDetails loading', () => {
@@ -164,14 +162,20 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'housing-need-details-loading',
-      normalisedOuterHtml(screen.getByTestId('housing-need-loading'))
+      stateOuterHtml(screen.getByTestId('housing-need-loading'))
     )
   })
   it('WeekendFriendGroups no households', () => {
     hooks.groups = {
       data: {
         groups: [
-          { id: 'g1', name: 'Pine Group', color: '#ec4899', members: [], origin: 'staff_manual' },
+          {
+            group_id: 'g1',
+            name: 'Pine Group',
+            color: '#ec4899',
+            members: [],
+            origin: 'staff_manual',
+          },
         ],
       },
       isLoading: false,
@@ -191,7 +195,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'weekend-friend-groups-no-households',
-      normalisedOuterHtml(screen.getByText('No households in this group yet.'))
+      stateOuterHtml(screen.getByText('No households in this group yet.'))
     )
   })
   // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
@@ -209,7 +213,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'weekend-friend-groups-no-households-enrolled',
-      normalisedOuterHtml(screen.getByText(/No households are registered for this weekend yet/))
+      stateOuterHtml(screen.getByText(/No households are registered for this weekend yet/))
     )
     family.unmount()
     render(
@@ -225,7 +229,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'weekend-friend-groups-adult-weekend',
-      normalisedOuterHtml(screen.getByText(/Friend groups are authored at household grain/))
+      stateOuterHtml(screen.getByText(/Friend groups are authored at household grain/))
     )
   })
   it('WeekendFriendGroups no groups yet', () => {
@@ -242,9 +246,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'weekend-friend-groups-none-yet',
-      normalisedOuterHtml(
-        screen.getByText('None yet. Pick two or more families below to make one.')
-      )
+      stateOuterHtml(screen.getByText('None yet. Pick two or more families below to make one.'))
     )
   })
   it('HouseholdYearMembersModal no members', () => {
@@ -260,7 +262,7 @@ describe('state capture: weekend panels', () => {
     expectFixture(
       'state',
       'household-year-members-modal-none',
-      normalisedOuterHtml(screen.getByText('No members on file for this year.'))
+      stateOuterHtml(screen.getByText('No members on file for this year.'))
     )
     void fireEvent
   })

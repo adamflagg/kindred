@@ -43,6 +43,7 @@ export function useUsersPageData() {
       ),
     [users, userRoles, roleLikes]
   )
+  const reads = [usersQ, rolesQ, linksQ]
   return {
     users,
     roles,
@@ -50,7 +51,9 @@ export function useUsersPageData() {
     userRoles,
     held,
     isLoading: usersQ.isLoading || rolesQ.isLoading || linksQ.isLoading,
-    error: usersQ.error ?? rolesQ.error ?? linksQ.error,
+    /** All three reads are in. A later refresh that fails keeps them, with its `error` beside them. */
+    loaded: reads.every((q) => q.data !== undefined),
+    error: reads.find((q) => q.isError)?.error ?? null,
     refetch: () => {
       void usersQ.refetch()
       void rolesQ.refetch()

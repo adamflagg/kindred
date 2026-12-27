@@ -181,6 +181,11 @@ class Phase3DisambiguationService:
             if case.parse_result.parse_request is None:
                 continue
 
+            parse_request = case.parse_result.parse_request
+            # Set by OriginalRequestsLoader.build_row for this step
+            row = parse_request.row_data or {}
+            session_name = row.get("session_names", {}).get(parse_request.session_cm_id)
+
             for ambiguous_idx in case.disambiguation_indices:
                 parsed_req = case.parse_result.parsed_requests[ambiguous_idx]
                 resolution = case.resolution_results[ambiguous_idx]
@@ -192,14 +197,12 @@ class Phase3DisambiguationService:
                 context = self.context_builder.build_disambiguation_context(
                     target_name=parsed_req.target_name,
                     candidates=resolution.candidates[:10],  # Top 10 candidates
-                    requester_name=case.parse_result.parse_request.requester_name,
-                    requester_cm_id=case.parse_result.parse_request.requester_cm_id,
-                    requester_school=case.parse_result.parse_request.row_data.get("school")
-                    if case.parse_result.parse_request.row_data
-                    else None,
-                    session_cm_id=case.parse_result.parse_request.session_cm_id,
-                    session_name=case.parse_result.parse_request.session_name,
-                    year=case.parse_result.parse_request.year,
+                    requester_name=parse_request.requester_name,
+                    requester_cm_id=parse_request.requester_cm_id,
+                    requester_school=row.get("requester_school"),
+                    session_cm_id=parse_request.session_cm_id,
+                    session_name=session_name or parse_request.session_name,
+                    year=parse_request.year,
                     ambiguity_reason=resolution.metadata.get("ambiguity_reason", "multiple_matches")
                     if resolution.metadata
                     else "multiple_matches",

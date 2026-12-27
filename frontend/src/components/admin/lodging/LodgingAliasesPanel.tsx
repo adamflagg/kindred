@@ -10,12 +10,12 @@
  * member_units is multi-valued: one member is an atomic room, two or more
  * denote a merge.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, StateLine } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
@@ -134,7 +134,7 @@ export function LodgingAliasesPanel() {
           onClick={() => {
             setEditing('new')
           }}
-          className={`${BUTTON_LOOK.solidMd} flex-shrink-0`}
+          className={KIT_BTN}
         >
           <Plus className="h-4 w-4" />
           New alias
@@ -150,15 +150,15 @@ export function LodgingAliasesPanel() {
               list gets the same treatment: the duplicate check reads it, and
               an unloaded list would report no clash and leave Save enabled. */}
           {unitsQuery.isError ? (
-            <StateLine tone="red600SmPaired">
+            <StateLine tone="error">
               The units could not be loaded, so an alias cannot be edited right now.
             </StateLine>
           ) : aliasesQuery.isError ? (
-            <StateLine tone="red600SmPaired">
+            <StateLine tone="error">
               The cabin-name aliases could not be loaded, so an alias cannot be edited right now.
             </StateLine>
           ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
-            <StateLine tone="mutedSm">Loading units…</StateLine>
+            <StateLine loading>Loading units…</StateLine>
           ) : (
             /* Keyed on the record so React remounts rather than reusing the
                same instance — otherwise the form's useState initialisers
@@ -184,15 +184,14 @@ export function LodgingAliasesPanel() {
         error={aliasesQuery.error}
         data={aliasesQuery.data}
         label="cabin name aliases"
+        onRetry={() => void aliasesQuery.refetch()}
         emptyMessage="No aliases yet."
       >
         {(aliases) =>
           aliases.length === 0 ? (
             // See UnresolvedAliasQueue: QueryGuard's emptyMessage never fires for
             // an empty array, only for absent data.
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              No aliases yet.
-            </StateLine>
+            <EmptyPanel title="No aliases yet." />
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <ToolbarRow variant="aliasesFilter">
@@ -245,7 +244,7 @@ export function LodgingAliasesPanel() {
                               setEditing(alias)
                             }}
                             aria-label={`Edit ${alias.alias_string}`}
-                            className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
+                            className={`${KIT_LINK_SM} mr-3`}
                           >
                             Edit
                           </button>
@@ -253,7 +252,7 @@ export function LodgingAliasesPanel() {
                             type="button"
                             onClick={() => void handleDelete(alias)}
                             aria-label={`Delete ${alias.alias_string}`}
-                            className={BUTTON_LOOK.actionLinkMuted}
+                            className={KIT_LINK_SM_DANGER}
                           >
                             Delete
                           </button>

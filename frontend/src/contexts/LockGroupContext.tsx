@@ -13,6 +13,13 @@ import type {
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { resolveCamperName } from '../utils/camperName'
+import {
+  camperAsMate,
+  groupProblems,
+  MAX_GROUP_SIZE,
+  memberAsMate,
+  needsBed,
+} from '../utils/friendGroupRules'
 import { queryKeys } from '../utils/queryKeys'
 
 // Animation duration must match CSS keyframes
@@ -30,7 +37,9 @@ type ExpandedMember = LockedGroupMembersResponse & {
         }
         session?: {
           id: string
-          session_type?: string
+          cm_id: number
+          name: string
+          session_type: string
         }
       }
     }
@@ -59,9 +68,10 @@ interface LockGroupContextValue {
   getCamperLockState: (camperCmId: number) => 'none' | 'pending' | 'locked'
   getCamperLockGroupColor: (camperCmId: number) => string | undefined
   getGroupMembers: (groupId: string) => number[] // Returns person CM IDs
-  // Add camper directly to existing group. Returns true on success (PB write
-  // confirmed) and false on any failure path: not in draft mode, missing
-  // attendee id, conflict cancelled by staff, or PB error. Callers iterating
+  // Add camper directly to existing group. Returns true once the camper is in
+  // it (written now, or already there), and takes them off the picks. False on
+  // any failure path: not in draft mode, missing attendee id, a full group or
+  // one no cabin could hold, conflict cancelled by staff, or PB error. Callers iterating
   // over multiple campers should check the return value before clearing
   // pending state.
   addCamperToGroup: (camper: Camper, groupId: string) => Promise<boolean>
@@ -162,9 +172,9 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
     enabled: isDraftMode && !!sessionPbId && groups.length > 0,
   })
 
-  // Group members by group ID (using relation field 'group')
+  // Enrolled group members by group ID (using relation field 'group')
   const membersByGroup = useMemo(
-    () => Object.groupBy(allMembers, (member) => member.group),
+    () => Object.groupBy(allMembers.filter(needsBed), (member) => member.group),
     [allMembers]
   )
 
@@ -285,8 +295,8 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
     [membersByGroup]
   )
 
-  // Add camper directly to an existing lock group. Returns true iff the PB
-  // write succeeded; false for every "didn't happen" path (not draft, missing
+  // Add camper directly to an existing lock group. Returns true iff the camper
+  // is in it; false for every "didn't happen" path (not draft, missing
   // attendee id, conflict cancelled, PB error) so iterating callers can avoid
   // clearing pending state on partial failure.
   const addCamperToGroup = useCallback(
@@ -302,30 +312,25 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         return false
       }
 
-      // If camper is already in a different group in this scenario, confirm with staff
-      // before proceeding (the solver merges overlapping groups transitively).
-      const existingGroup = camperToGroup.get(camper.person_cm_id)
-      if (existingGroup && existingGroup.id !== groupId && scenarioId) {
-        const targetGroup = groups.find((g) => g.id === groupId)
-        const targetGroupName = targetGroup?.name ?? 'this group'
-        setConflictCamperName(resolveCamperName(camper))
-        const outcome = await conflictConfirm.checkConflict({
-          attendeePbId,
-          targetGroupId: groupId,
-          targetGroupName,
-          scenarioId,
+      // A group whose name was cleared has '' here
+      const targetGroup = groups.find((g) => g.id === groupId)
+      const groupName = (targetGroup?.name ?? '') || 'this group'
+      // Who is in the group is read as saved, not as loaded here: the board's copy is empty until its read lands,
+      // and after a failed one, and it is a step behind right after an add.
+      let members: ExpandedMember[]
+      try {
+        members = await pb.collection('locked_group_members').getFullList<ExpandedMember>({
+          filter: pb.filter('group = {:group}', { group: groupId }),
+          expand: 'attendee,attendee.person,attendee.session',
         })
-        if (outcome === 'cancelled') return false
+      } catch (error) {
+        console.error('Failed to read friend group members:', error)
+        toast.error('Failed to add camper to group')
+        return false
       }
 
-      try {
-        await pb.collection('locked_group_members').create({
-          group: groupId,
-          attendee: attendeePbId,
-          added_by: pb.authStore.record?.['email'] ?? 'unknown',
-        })
-
-        // Invalidate queries to refresh
+      const nowInGroup = () => {
+        removePendingCamper(camper.id)
         void queryClient.invalidateQueries({
           queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
         })
@@ -338,9 +343,48 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         void queryClient.invalidateQueries({
           queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
         })
+      }
+      // An earlier try may have saved this camper although its answer never came back.
+      if (members.some((member) => member.attendee === attendeePbId)) {
+        nowInGroup()
+        return true
+      }
 
-        const group = groups.find((g) => g.id === groupId)
-        const groupName = group?.name ?? 'friend group'
+      const enrolled = members.filter(needsBed)
+      if (enrolled.length >= MAX_GROUP_SIZE) {
+        toast.error(
+          `Can't add ${resolveCamperName(camper)} to ${groupName} (max ${MAX_GROUP_SIZE})`
+        )
+        return false
+      }
+      const [problem] = groupProblems([...enrolled.map(memberAsMate), camperAsMate(camper)])
+      if (problem) {
+        toast.error(`Can't add ${resolveCamperName(camper)} to ${groupName}. ${problem}`)
+        return false
+      }
+
+      // If camper is already in a different group in this scenario, confirm with staff
+      // before proceeding (the solver merges overlapping groups transitively).
+      const existingGroup = camperToGroup.get(camper.person_cm_id)
+      if (existingGroup && existingGroup.id !== groupId && scenarioId) {
+        setConflictCamperName(resolveCamperName(camper))
+        const outcome = await conflictConfirm.checkConflict({
+          attendeePbId,
+          targetGroupId: groupId,
+          targetGroupName: groupName,
+          scenarioId,
+        })
+        if (outcome === 'cancelled') return false
+      }
+
+      try {
+        await pb.collection('locked_group_members').create({
+          group: groupId,
+          attendee: attendeePbId,
+          added_by: pb.authStore.record?.['email'] ?? 'unknown',
+        })
+
+        nowInGroup()
         toast.success(`Added ${camper.name} to ${groupName}`)
         return true
       } catch (error) {
@@ -358,6 +402,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
       currentYear,
       groups,
       conflictConfirm,
+      removePendingCamper,
     ]
   )
 

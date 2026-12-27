@@ -74,7 +74,7 @@
  */
 import { ColorSwatchRadio } from '../../kit/Checkbox'
 import { Chip } from '../../kit/Chip'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel, StateLine } from '../../kit/States'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Fragment, useMemo, useRef, useState } from 'react'
@@ -100,8 +100,7 @@ import {
   withoutHousehold,
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_FIELD, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -229,17 +228,13 @@ function FriendGroupCard({
         {/* The seam, made visible. A group a machine proposed must never read
             as one a staff member authored. Nothing writes this today. */}
         {group.source === 'proposed' && (
-          <Chip shape="full-2x0.5-xs" tone="amber-100.amber-800.d-amber-900_50.amber-300">
+          <Chip shape="pill" tone="amber">
             Proposed
           </Chip>
         )}
         {canManage && !isEditing && (
           <span className="ml-auto flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={openEditor}
-              className={BUTTON_LOOK.plainOutlineXsWeekendFriendGroups}
-            >
+            <button type="button" onClick={openEditor} className={KIT_BTN2}>
               Rename
             </button>
             <button
@@ -248,7 +243,7 @@ function FriendGroupCard({
                 onDissolve(group.group_id)
               }}
               disabled={isPending}
-              className={BUTTON_LOOK.dangerOutlineXs}
+              className={KIT_BTN_DANGER2}
             >
               <Trash2 className="h-3 w-3" />
               Dissolve
@@ -263,7 +258,7 @@ function FriendGroupCard({
           only a bare label and no way to act on a member at all. */}
       <div className="mt-3 space-y-2">
         {(group.members ?? []).length === 0 ? (
-          <StateLine tone="mutedSm">No households in this group yet.</StateLine>
+          <StateLine>No households in this group yet.</StateLine>
         ) : (
           (group.members ?? []).map((member) => {
             const party = byHouseholdCmId.get(member.household_cm_id)
@@ -292,7 +287,7 @@ function FriendGroupCard({
                         onRemoveMember(group, member.household_cm_id)
                       }}
                       disabled={isPending}
-                      className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
+                      className={KIT_GLYPH_BTN}
                       title="Remove from group"
                       aria-label={`Remove household ${String(member.household_cm_id)} from group`}
                     >
@@ -319,7 +314,7 @@ function FriendGroupCard({
                       onRemoveMember(group, member.household_cm_id)
                     }}
                     disabled={isPending}
-                    className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
+                    className={KIT_GLYPH_BTN}
                     title="Remove from group"
                     aria-label={`Remove ${label} from group`}
                   >
@@ -357,7 +352,7 @@ function FriendGroupCard({
               setDraftName(event.target.value)
             }}
             placeholder="Group name"
-            className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+            className={`${KIT_FIELD} w-44`}
           />
           <fieldset className="flex items-center gap-1.5">
             {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note groups
@@ -378,7 +373,7 @@ function FriendGroupCard({
               />
             ))}
           </fieldset>
-          <button type="button" onClick={save} className={BUTTON_LOOK.solidSmPlain}>
+          <button type="button" onClick={save} className={KIT_BTN}>
             Save
           </button>
           <button
@@ -386,7 +381,7 @@ function FriendGroupCard({
             onClick={() => {
               setIsEditing(false)
             }}
-            className={BUTTON_LOOK.plainOutlineSmLockGroupAction}
+            className={KIT_BTN2}
           >
             Cancel
           </button>
@@ -448,12 +443,16 @@ export function WeekendFriendGroups({
    * Adjusted DURING render rather than in an effect — the "storing information
    * from previous renders" pattern the React docs give for exactly this shape,
    * and the same one `WeekendRosterPage`'s `openedViews` uses one level up. It
-   * is self-terminating: once `lastSessionCmId` matches, the branch is false
-   * on the very next render.
+   * is self-terminating: once `lastWeekend` matches, the branch is false on
+   * the very next render.
+   *
+   * THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons, so a
+   * season change can leave the id alone while every household under it moves.
    */
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (lastSessionCmId !== sessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (lastWeekend !== weekend) {
+    setLastWeekend(weekend)
     setSelectedIds(new Set())
     setName('')
     setColor(null)
@@ -679,6 +678,7 @@ export function WeekendFriendGroups({
         error={groupsQuery.error}
         data={groupsQuery.data}
         label="friend group"
+        onRetry={() => void groupsQuery.refetch()}
         // Reached only if the server ever answers with no body. Named rather
         // than left as the generic "No data available", which reads as a fault.
         emptyMessage="No friend groups for this weekend."
@@ -688,19 +688,17 @@ export function WeekendFriendGroups({
             return (
               <div className="space-y-3">
                 <h2 className="text-foreground text-base font-semibold">Friend groups</h2>
-                <StateLine tone="mutedSm">
-                  {sessionType === 'adult' ? (
-                    <>
-                      Friend groups are authored at household grain, and this weekend enrolls
-                      individual guests rather than households. There is nothing here to group.
-                    </>
-                  ) : (
-                    <>
-                      No households are registered for this weekend yet. Friend groups can be made
-                      once families enroll.
-                    </>
-                  )}
-                </StateLine>
+                {sessionType === 'adult' ? (
+                  <EmptyPanel
+                    title="There is nothing here to group."
+                    detail="Friend groups are authored at household grain, and this weekend enrolls individual guests rather than households."
+                  />
+                ) : (
+                  <EmptyPanel
+                    title="No households are registered for this weekend yet."
+                    detail="Friend groups can be made once families enroll."
+                  />
+                )}
               </div>
             )
           }
@@ -712,7 +710,7 @@ export function WeekendFriendGroups({
                   Friend groups ({groups.length})
                 </h2>
                 {groups.length === 0 ? (
-                  <StateLine tone="mutedSm">
+                  <StateLine>
                     {canManage
                       ? 'None yet. Pick two or more families below to make one.'
                       : 'None yet.'}

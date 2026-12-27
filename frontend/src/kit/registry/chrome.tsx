@@ -30,7 +30,15 @@ import {
 } from '../AppNav'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
-import { ModalHead, PanelHeadFrame, UnitHead } from '../PanelHead'
+import {
+  ModalHead,
+  PanelFact,
+  PanelFactStrip,
+  PanelFoot,
+  PanelHeadFrame,
+  PanelHeadSubject,
+  UnitHead,
+} from '../PanelHead'
 import { PageTitle, TitleTrees } from '../PageTitle'
 import { PrintFrame } from '../PrintFrame'
 import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
@@ -51,7 +59,13 @@ export const entries: KitEntry[] = [
     export: 'PageBand',
     variant: 'lander',
     status: 'provisional',
-    origin: [SESSION_LIST, WEEKEND_LIST, 'frontend/src/components/ManageLayout.tsx'],
+    origin: [
+      SESSION_LIST,
+      WEEKEND_LIST,
+      'frontend/src/components/ManageLayout.tsx',
+      'frontend/src/components/admin/lodging/WeekendSetupPage.tsx',
+      'frontend/src/components/admin/SummerSetupPage.tsx',
+    ],
     nearest: ['page-head.band-aid', 'page-head.band-bar', 'page-head.page-head'],
     note: 'Sessions/Weekends/Manage band; sm:py-5, p-1.5 sm:p-2 tile; no justify row without stats',
     specimen: () => (
@@ -159,7 +173,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
     nearest: ['page-head.band-bar'],
-    note: 'solid forest-800, sticky, rounded-2xl, back arrow; only band with a dark: partner',
+    note: 'solid forest-800, rounded-2xl, back arrow; only band with a dark: partner',
     specimen: () => (
       <BackBand
         backTo="/"
@@ -215,13 +229,13 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/metrics/registration/GeoAnalysis.tsx'],
     nearest: ['page-head.title-metrics', 'page-head.title-account'],
-    note: 'inline primary icon, text-2xl sans, no font-display',
+    note: 'inline primary icon, text-2xl; the page’s controls end the line (look review 4, 2026-12-26)',
     specimen: () => (
       <PageTitle
         variant="geo"
         icon={Globe}
-        title="Geographic Analysis"
-        subtitle="Explore where your campers come from"
+        title="Where campers come from"
+        action={<span>Cities · Schools</span>}
       />
     ),
   },
@@ -354,6 +368,61 @@ export const entries: KitEntry[] = [
         <span>Ada Fern</span>
       </PanelHeadFrame>
     ),
+  },
+  {
+    id: 'page-head.panel-head-subject',
+    family: 'page-head',
+    export: 'PanelHeadSubject',
+    status: 'final',
+    origin: ['frontend/src/components/camper/PersonPanelParts.tsx'],
+    nearest: ['page-head.panel-head-slide-in'],
+    note: 'who a slide-in panel is about: letter tile, name, facts with dots between, X',
+    specimen: () => (
+      <PanelHeadSubject
+        letter="J"
+        name="The Johnson Family"
+        facts={['2 adults', '1 child']}
+        onClose={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'page-head.panel-fact-strip',
+    family: 'page-head',
+    export: 'PanelFactStrip',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/GuestDetailsPanel.tsx'],
+    nearest: ['page-head.panel-head-subject'],
+    note: 'dark strip of quick facts under the head',
+    specimen: () => (
+      <PanelFactStrip>
+        <PanelFact icon={Home}>Cabin 1</PanelFact>
+      </PanelFactStrip>
+    ),
+  },
+  {
+    id: 'page-head.panel-fact',
+    family: 'page-head',
+    export: 'PanelFact',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/GuestDetailsPanel.tsx'],
+    nearest: ['page-head.panel-fact-strip', 'page-head.record-hero-fact'],
+    note: 'one quick fact; amber for something staff should notice',
+    specimen: () => (
+      <PanelFact icon={Home} amber>
+        No cabin yet
+      </PanelFact>
+    ),
+  },
+  {
+    id: 'page-head.panel-foot',
+    family: 'page-head',
+    export: 'PanelFoot',
+    status: 'final',
+    origin: ['frontend/src/components/camper/PersonPanelParts.tsx'],
+    nearest: ['page-head.panel-head-subject'],
+    note: 'the bar at the foot of a slide-in panel: its links, then Close',
+    specimen: () => <PanelFoot onClose={() => {}} />,
   },
   {
     id: 'page-head.modal-head',

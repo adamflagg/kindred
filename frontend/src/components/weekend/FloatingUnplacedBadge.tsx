@@ -5,8 +5,8 @@
  * 280px of permanent width for a list that is usually short and sometimes
  * empty. Summer has never had a rail; this is that divergence closing.
  *
- * `isExpanded` is local. Summer's board owns its badge's open state because
- * other board affordances read it; nothing on the weekend surfaces does.
+ * The page owns the open state where it passes `queueOpen`, so the amber words
+ * beside the tabs can open the list; the badge keeps it otherwise (`useQueueOpen`).
  */
 import { useDroppable } from '@dnd-kit/core'
 import { useCallback, useMemo, useState } from 'react'
@@ -16,7 +16,7 @@ import type { CardNoteSlots } from '../../types/noteSlots'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { FloatingQueueBadge } from '../../kit/FloatingQueueBadge'
 import { UNPLACED_DROPPABLE_ID } from './dragPlacement'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { FamilyCard } from './FamilyCard'
 import { partyIdentityLabel, partySearchText } from './householdIdentity'
 import { partyKey } from './partyKey'
@@ -25,9 +25,10 @@ import {
   unplacedFilterGroupsFor,
   type UnplacedFilterKey,
 } from './unplacedFilters'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
+import { useQueueOpen, type QueueOpenProps } from '../../kit/useQueueOpen'
 
-export interface FloatingUnplacedBadgeProps {
+export interface FloatingUnplacedBadgeProps extends QueueOpenProps {
   parties: RosterPartyRow[]
   onOpenParty: (party: RosterPartyRow) => void
   /** A FamilyDetailsPanel is open, so shift out from under it and stay up. */
@@ -109,8 +110,9 @@ export function FloatingUnplacedBadge({
   partyNoteSlots,
   maleOnly = false,
   hasAdultReg = false,
+  ...queue
 }: FloatingUnplacedBadgeProps) {
-  const [isExpanded, setIsExpanded] = useState(false)
+  const [isExpanded, setIsExpanded] = useQueueOpen(queue)
   const isAdultWeekend = isAdultSessionType(sessionType ?? '')
   // Oldest first by default (owner pick 2026-09-27). Local for `group`'s reason below.
   const [ageOrder, setAgeOrder] = useState<AgeOrder>('oldest')
@@ -119,7 +121,7 @@ export function FloatingUnplacedBadge({
     [isAdultWeekend, maleOnly, hasAdultReg]
   )
   // Single-select by ruling (kindred#2480): `null` or exactly one group, so a
-  // party in two groups never needs a tie-break. Local, like `isExpanded` --
+  // party in two groups never needs a tie-break. Local --
   // nothing outside this popout reads it, and the board's URL state is for
   // things worth linking to, not a scratch filter.
   const [pickedGroup, setGroup] = useState<UnplacedFilterKey | null>(null)
@@ -191,63 +193,43 @@ export function FloatingUnplacedBadge({
       )}
       filterRow={
         <div data-testid="unplaced-filters" className="flex flex-wrap items-center gap-1">
-          {filterGroups.map((spec) => {
-            const Icon = spec.Icon
-            const isActive = group === spec.key
-            const count = counts[spec.key]
-            return (
-              <SwitchButton
-                key={spec.key}
-                look="icon-count"
-                type="button"
-                on={isActive}
-                // Icon + count, no text label (owner pick 2026-08-24), so the
-                // label is the button's only name -- a test handle per
-                // frontend/CLAUDE.md, not an accessibility posture.
-                aria-label={spec.label}
-                aria-pressed={isActive}
-                title={spec.label}
-                // A zero-count chip is DIMMED, never hidden: a chip that
-                // vanished could not tell staff the group is empty, and empty
-                // groups are ordinary (2026's FC3 has no power parties). The
-                // active chip stays live at zero so it can be switched off.
-                disabled={count === 0 && !isActive}
-                onClick={() => {
-                  setGroup((current) => (current === spec.key ? null : spec.key))
-                }}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
-                />
-                {spec.worded === true && <span>{spec.label}</span>}
-                {count}
-              </SwitchButton>
-            )
-          })}
+          {/* A zero count is DIMMED, never hidden: a choice that vanished could not tell staff
+              the group is empty, and empty groups are ordinary (2026's FC3 has no power
+              parties). The picked one stays live at zero so it can be switched off. */}
+          <Segmented<UnplacedFilterKey>
+            label="Group"
+            wrap
+            value={group}
+            options={filterGroups.map((spec) => ({
+              value: spec.key,
+              label: spec.label,
+              title: spec.label,
+              icon: spec.Icon,
+              iconTone: spec.hueClassName,
+              // Icon + count, no text label (owner pick 2026-08-24), but for the worded one.
+              iconOnly: spec.worded !== true,
+              count: counts[spec.key],
+              disabled: counts[spec.key] === 0 && group !== spec.key,
+            }))}
+            onChange={(key) => {
+              setGroup((current) => (current === key ? null : key))
+            }}
+          />
           {isAdultWeekend && (
             // Segmented, worded, right-anchored (owner picks 2026-09-27 from
             // the kindred#2859 mock). Both states stay visible because there
             // are only two -- a flip button would hide the one you are not on.
-            <div className={SWITCH_WELL.mini}>
-              {AGE_ORDERS.map(({ key, label }) => {
-                const isActive = ageOrder === key
-                return (
-                  <SwitchButton
-                    key={key}
-                    look="mini"
-                    type="button"
-                    on={isActive}
-                    aria-pressed={isActive}
-                    title={`${label} first`}
-                    onClick={() => {
-                      setAgeOrder(key)
-                    }}
-                  >
-                    {label}
-                  </SwitchButton>
-                )
-              })}
-            </div>
+            <Segmented
+              label="Age order"
+              className="ml-auto"
+              value={ageOrder}
+              options={AGE_ORDERS.map(({ key, label }) => ({
+                value: key,
+                label,
+                title: `${label} first`,
+              }))}
+              onChange={setAgeOrder}
+            />
           )}
         </div>
       }
@@ -257,7 +239,7 @@ export function FloatingUnplacedBadge({
           {/* Built as ONE string, not an interleaved JSX sentence: the latter
               splits into several text nodes and stops matching as a sentence. */}
           <p className="text-muted-foreground text-sm">{emptyFilterSentence}</p>
-          <button type="button" onClick={clearFilter} className={BUTTON_LOOK.plainOutlineXs}>
+          <button type="button" onClick={clearFilter} className={KIT_BTN2}>
             Clear filter
           </button>
         </div>
@@ -272,7 +254,7 @@ export function FloatingUnplacedBadge({
       emptyState={EMPTY_STATE}
       isExpanded={isExpanded}
       onToggle={() => {
-        setIsExpanded((open) => !open)
+        setIsExpanded(!isExpanded)
       }}
       onClose={() => {
         setIsExpanded(false)

@@ -37,15 +37,15 @@ var (
 	// plausible and is wrong.
 	ErrRosterSessionNotFamily = errors.New("session is not a Family Camp weekend")
 	// ErrRosterNoEnrolledCampers guards the two of 2026's ten family weekends
-	// that are later in the season. An empty tab appended to a workbook staff
-	// hand-edit is worse than a clear error.
+	// that are later in the season: nobody enrolled, Adult Reg included. An empty
+	// tab appended to a workbook staff hand-edit is worse than a clear error.
 	ErrRosterNoEnrolledCampers = errors.New("session has no enrolled campers")
 )
 
 // RosterPerson is one rendered row: a camper or one accompanying adult.
 type RosterPerson struct {
 	Name  string
-	Role  string // "Camper", or "Adult 1", "Adult 2", ...
+	Role  string // "Camper", "Adult 1", "Adult 2", ..., or "Adult" for an Adult Reg adult
 	Age   string // campers only; adults carry no birthdate on the later slots
 	Email string // adults only
 }
@@ -54,7 +54,7 @@ type RosterPerson struct {
 // is the unit the sheet bands and borders -- that is what makes a family read as
 // one unit.
 type HouseholdBlock struct {
-	HouseholdID string // households PB record id
+	HouseholdID string // households PB record id (rosterHousehold.ID)
 	City        string
 	People      []RosterPerson
 	// LinkGroup is 0 for an ordinary household, or a 1-based group number when
@@ -117,6 +117,9 @@ func BuildFamilyCampRoster(app core.App, year, sessionCMID int, on time.Time) (*
 	if err != nil {
 		return nil, err
 	}
+	if err := addRosterAdultReg(app, year, sessionCMID, households); err != nil {
+		return nil, fmt.Errorf("loading Adult Reg adults for %d: %w", year, err)
+	}
 	if len(households) == 0 {
 		return nil, fmt.Errorf("%w: %s (cm_id %d, year %d)",
 			ErrRosterNoEnrolledCampers, session.GetString("name"), sessionCMID, year)
@@ -130,6 +133,7 @@ func BuildFamilyCampRoster(app core.App, year, sessionCMID int, on time.Time) (*
 	// which is what makes a re-export of unchanged data byte-identical.
 	for i := range ordered {
 		sortRosterCampers(ordered[i].Campers)
+		sortRosterAdultReg(ordered[i].AdultReg)
 	}
 	orderRosterHouseholds(ordered)
 
@@ -182,7 +186,7 @@ func buildRosterBlocks(households []rosterHousehold, on time.Time) []HouseholdBl
 		for _, adult := range household.Adults {
 			people = append(people, RosterPerson{
 				Name:  adult.Name,
-				Role:  fmt.Sprintf("Adult %d", adult.Number),
+				Role:  adult.role(),
 				Email: adult.Email,
 			})
 		}
@@ -257,6 +261,7 @@ func loadRosterHouseholds(app core.App, year int, sessionID string) (map[string]
 			households[householdID] = household
 		}
 		household.Campers = append(household.Campers, rosterCamper{
+			PersonID: person.Id,
 			Name: rosterCamperName(
 				person.GetString("preferred_name"),
 				person.GetString("first_name"),
@@ -333,13 +338,18 @@ func attachRosterCityFallback(app core.App, year int, households []rosterHouseho
 
 // attachRosterAdults loads each household's accompanying adults for the year.
 //
-// Adults are not enrolled -- they are scraped from the registration form into
-// family_camp_adults, which is keyed (household, year, adult_number). The year
-// filter is what keeps last season's adults off this season's roster.
+// Most adults are not enrolled -- they are scraped from the registration form
+// into family_camp_adults, which is keyed (household, year, adult_number). The year
+// filter is what keeps last season's adults off this season's roster. A household
+// with no camper here gets none of them: its form was for another weekend.
+//
+// The Adult Reg adults, who are enrolled, join them last.
 func attachRosterAdults(app core.App, year int, households []rosterHousehold) error {
 	ids := make([]string, 0, len(households))
 	for _, household := range households {
-		ids = append(ids, household.ID)
+		if len(household.Campers) > 0 {
+			ids = append(ids, household.ID)
+		}
 	}
 
 	byHousehold := make(map[string][]rosterAdult, len(ids))
@@ -385,7 +395,7 @@ func attachRosterAdults(app core.App, year int, households []rosterHousehold) er
 			}
 			return strings.Compare(a.Name, b.Name)
 		})
-		households[i].Adults = adults
+		households[i].Adults = joinRosterAdultReg(adults, households[i].AdultReg)
 	}
 	return nil
 }

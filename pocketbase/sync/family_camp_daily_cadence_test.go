@@ -495,8 +495,9 @@ func TestWeeklyCustomValuesCronRetained(t *testing.T) {
 // TestWeekendPersonIDsAnyStatus_IncludesFamilyAdultAttendees covers kindred#3213: an
 // "Adult Reg" (family_adult) attendee is an adult-only Family Camp guest whose cabin is a
 // person custom value like any weekend guest's, so the bounded daily PERSON pass covers
-// them. The HOUSEHOLD twin stays on family weekends: these adults are not linked into
-// households yet, and that linking is later work.
+// them. So does the HOUSEHOLD twin: since OD-52 (#3434, #3443) the assignment ingest
+// places an adults-only household from its household cabin value, so that value has to
+// arrive nightly too. Women's and Men's Weekend households stay out of it.
 func TestWeekendPersonIDsAnyStatus_IncludesFamilyAdultAttendees(t *testing.T) {
 	t.Parallel()
 	app := cadenceTestApp(t)
@@ -504,15 +505,19 @@ func TestWeekendPersonIDsAnyStatus_IncludesFamilyAdultAttendees(t *testing.T) {
 
 	fc := cadenceAddSession(t, app, 1001, sessionTypeFamily, year)
 	adultReg := cadenceAddSession(t, app, 1201, sessionTypeFamilyAdult, year)
+	ww := cadenceAddSession(t, app, 1101, sessionTypeAdult, year)
 
 	hhFC := cadenceAddHousehold(t, app, 701, year)
 	hhAdultOnly := cadenceAddHousehold(t, app, 707, year)
+	hhWeekendGuest := cadenceAddHousehold(t, app, 705, year)
 
 	pFC := cadenceAddPerson(t, app, 801, 701, year, hhFC)
 	pAdultOnly := cadenceAddPerson(t, app, 807, 707, year, hhAdultOnly)
+	pWeekendGuest := cadenceAddPerson(t, app, 805, 705, year, hhWeekendGuest)
 
 	cadenceAddAttendee(t, app, pFC, fc, "enrolled", 801, statusIDActiveEnrolled, year)
 	cadenceAddAttendee(t, app, pAdultOnly, adultReg, "enrolled", 807, statusIDActiveEnrolled, year)
+	cadenceAddAttendee(t, app, pWeekendGuest, ww, "enrolled", 805, statusIDActiveEnrolled, year)
 
 	resolver := NewSessionResolver(app)
 
@@ -520,8 +525,8 @@ func TestWeekendPersonIDsAnyStatus_IncludesFamilyAdultAttendees(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetWeekendPersonIDsAnyStatus: %v", err)
 	}
-	if !intsEqual(personIDs, []int{801, 807}) {
-		t.Errorf("GetWeekendPersonIDsAnyStatus = %v, want [801 807] "+
+	if !intsEqual(personIDs, []int{801, 805, 807}) {
+		t.Errorf("GetWeekendPersonIDsAnyStatus = %v, want [801 805 807] "+
 			"(the Adult Reg attendee is a Family Camp guest)", personIDs)
 	}
 
@@ -529,8 +534,87 @@ func TestWeekendPersonIDsAnyStatus_IncludesFamilyAdultAttendees(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetFamilyCampHouseholdIDsAnyStatus: %v", err)
 	}
-	if !intsEqual(householdIDs, []int{701}) {
-		t.Errorf("GetFamilyCampHouseholdIDsAnyStatus = %v, want [701] "+
-			"(the household pass stays on family weekends)", householdIDs)
+	if !intsEqual(householdIDs, []int{701, 707}) {
+		t.Errorf("GetFamilyCampHouseholdIDsAnyStatus = %v, want [701 707] "+
+			"(the adults-only household's cabin is read; the adult-weekend guest's is not)", householdIDs)
+	}
+
+	// The Refresh Housing guard reuses this list and must not start accepting an
+	// Adult Reg session as a weekend.
+	familyCMIDs, err := resolver.GetFamilyCampSessionCMIDs(year)
+	if err != nil {
+		t.Fatalf("GetFamilyCampSessionCMIDs: %v", err)
+	}
+	if !intsEqual(familyCMIDs, []int{1001}) {
+		t.Errorf("GetFamilyCampSessionCMIDs = %v, want [1001]", familyCMIDs)
+	}
+}
+
+// TestScopeFamilyCamp_OneWeekendCoversItsPairedAdultReg: Refresh Housing sends one
+// weekend's session, and that weekend's board carries the guests of its paired Adult Reg
+// session (OD-52). Both custom-values jobs must read them, at any status, or the press
+// says "refreshed" over a cabin it never fetched. Another weekend's Adult Reg guests are
+// not on this board and are not read.
+func TestScopeFamilyCamp_OneWeekendCoversItsPairedAdultReg(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	const year = 2027
+
+	fc1 := cadenceAddSession(t, app, 1001, sessionTypeFamily, year)
+	cadenceAddSession(t, app, 1002, sessionTypeFamily, year)
+	adultReg := func(cmID, parentCMID, sessionYear int) string {
+		return saveRecord(t, app, "camp_sessions", map[string]any{
+			"cm_id": cmID, "name": sessionTypeFamilyAdult, "session_type": sessionTypeFamilyAdult,
+			"parent_id": parentCMID, "year": sessionYear,
+		})
+	}
+	adultReg1 := adultReg(1201, 1001, year)
+	adultReg2 := adultReg(1202, 1002, year)
+	adultRegLastYear := adultReg(1203, 1001, year-1)
+
+	for i, a := range []struct {
+		session, status string
+		statusID, year  int
+	}{
+		{fc1, "enrolled", statusIDActiveEnrolled, year},                  // 801 / 701
+		{adultReg1, "enrolled", statusIDActiveEnrolled, year},            // 802 / 702
+		{adultReg1, "cancelled", 32, year},                               // 803 / 703
+		{adultReg2, "enrolled", statusIDActiveEnrolled, year},            // 804 / 704: the other weekend
+		{adultRegLastYear, "enrolled", statusIDActiveEnrolled, year - 1}, // 805 / 705: another season
+	} {
+		hh := cadenceAddHousehold(t, app, 701+i, a.year)
+		p := cadenceAddPerson(t, app, 801+i, 701+i, a.year, hh)
+		cadenceAddAttendee(t, app, p, a.session, a.status, 801+i, a.statusID, a.year)
+	}
+
+	persons := NewPersonCustomFieldValuesSync(app, nil)
+	persons.Scope = ScopeFamilyCamp
+	persons.Session = "1001"
+	personIDs, err := persons.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync: %v", err)
+	}
+	if !intsEqual(personIDs, []int{801, 802, 803}) {
+		t.Errorf("person cohort for one weekend = %v, want [801 802 803]", personIDs)
+	}
+
+	households := NewHouseholdCustomFieldValuesSync(app, nil)
+	households.Scope = ScopeFamilyCamp
+	households.Session = "1001"
+	householdIDs, err := households.getHouseholdIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getHouseholdIDsToSync: %v", err)
+	}
+	if !intsEqual(householdIDs, []int{701, 702, 703}) {
+		t.Errorf("household cohort for one weekend = %v, want [701 702 703]", householdIDs)
+	}
+
+	// A manual ?session= run stays the named session, enrolled only.
+	manual, err := NewSessionResolver(app).GetPersonIDsForSession("1001", year)
+	if err != nil {
+		t.Fatalf("GetPersonIDsForSession: %v", err)
+	}
+	if !intsEqual(manual, []int{801}) {
+		t.Errorf("GetPersonIDsForSession = %v, want [801] (unchanged)", manual)
 	}
 }

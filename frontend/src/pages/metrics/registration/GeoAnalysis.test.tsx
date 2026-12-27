@@ -42,7 +42,7 @@ vi.mock('../../../hooks/useSessionLineages', async () => {
   return { useSessionLineages: () => loadedLineages(map) }
 })
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
@@ -56,17 +56,11 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   })),
 }))
 
-const comparisonListProps = vi.hoisted(() => [] as Array<{ category: string; pending?: boolean }>)
-
 vi.mock('../../../components/metrics/geo', () => ({
   GeoMap: () => null,
-  GeoSummaryCards: () => null,
-  GeoDetailList: () => null,
+  GeoRanking: () => null,
   GeoLayerToggles: () => null,
-  GeoComparisonDetailList: (props: { category: string; pending?: boolean }) => {
-    comparisonListProps.push(props)
-    return null
-  },
+  GeoChanges: () => null,
 }))
 
 describe('GeoAnalysis — busy cue (D-UNCOVERED)', () => {
@@ -132,6 +126,21 @@ describe('GeoAnalysis with a session picked', () => {
       'allParts'
     )
     expect(vi.mocked(useDrilldown).mock.lastCall?.[0].allParts).toBeUndefined()
+  })
+})
+
+describe("GeoAnalysis when only the compare year's later refresh fails", () => {
+  it('keeps the page under one line, and Try again asks for that year', () => {
+    const refetch = vi.fn()
+    vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
+      primary: { data: emptyGeo, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: { data: { ...emptyGeo, year: 2025 }, error: new Error('timeout'), refetch },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<GeoAnalysis />)
+    expect(screen.getByText('No Geographic Data')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -204,8 +213,6 @@ describe('GeoAnalysis — no comparison when the season dates cannot be used (MG
     ).toBeInTheDocument()
     expect(screen.queryByText('vs final')).toBeNull()
     expect(screen.queryByText('vs same point')).toBeNull()
-    // With no comparison tables to show, the map stays: no "showing comparison tables below"
-    expect(screen.queryByText(/Map view is available in single-year mode/)).toBeNull()
   })
 })
 

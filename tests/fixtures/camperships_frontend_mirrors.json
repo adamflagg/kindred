@@ -11,6 +11,7 @@
   },
   "stage_closed_words": "Closed",
   "live_request_statuses": ["active", "unmatched_session"],
+  "loaded_lock_sources": ["reproduced", "campminder_only"],
   "strip_stages": [
     "pending_approval",
     "needs_offer",

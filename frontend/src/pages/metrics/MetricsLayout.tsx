@@ -18,12 +18,12 @@ import { usePriorityRegDate } from '../../hooks/useRegistrationDates'
 import { useViewSeason } from '../../hooks/useViewSeason'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { usePickedParts } from '../../hooks/usePickedParts'
-import { scopeLine, scopeWords, SUMMER_ONLY, type ScopeLine } from './scopeLine'
+import { outsideSummer, scopeLine, scopeWords, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
-import { LoadingBlock, StateLine } from '../../kit/States'
-import { KIT_BODY, KIT_LINK } from '../../kit/tokens'
+import { EmptyPanel, LoadingBlock } from '../../kit/States'
+import { KIT_LINK } from '../../kit/tokens'
 import { hasLength, isTeenProgram } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { noProgramIn } from '../../utils/noProgramIn'
@@ -62,13 +62,16 @@ const NEEDS_THE_LENGTH_THIS_SEASON = new Set([
  * The scope line for this page and session filter. Where a page counts every part of a split, the line names
  * them all: "other sessions not counted" must stay true.
  */
-function useScopeLine(): ScopeLine {
+function useScopeLine(): ScopeLine & { outside: string } {
   const { pathname } = useLocation()
   const { currentYear } = useCurrentYear()
   const words = scopeWords(useMetricsSession())
   const parts = usePickedParts()
   if (parts !== null && COUNTS_EVERY_PART.has(pathname)) words.label = parts
-  return scopeLine(pathname, currentYear, words)
+  return {
+    ...scopeLine(pathname, currentYear, words),
+    outside: outsideSummer(pathname, words),
+  }
 }
 
 /**
@@ -87,7 +90,7 @@ function MetricsHeader({ title }: { title: string }) {
         <>
           <span className="text-foreground font-medium">{line.head}</span>
           {line.left && ` — ${line.left}`}
-          {line.unit && ` · ${line.unit}`} · {SUMMER_ONLY}
+          {line.unit && ` · ${line.unit}`} · {line.outside}
         </>
       }
     />
@@ -112,7 +115,7 @@ function PrintableBody({
   const line = useScopeLine()
   const sub = subNavItems.find((item) => item.path === location.pathname) ?? subNavItems[0]
   const path = ['Analytics', title, ...(sub ? [sub.label] : [])].join(' › ')
-  const scope = [line.head.replace(/^[\d–-]+ · /, ''), line.left, SUMMER_ONLY]
+  const scope = [line.head.replace(/^[\d–-]+ · /, ''), line.left, line.outside]
     .filter(Boolean)
     .join(' — ')
   return (
@@ -164,11 +167,11 @@ function SeasonGatedOutlet() {
   teensLink.set('view', 'teens')
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
-  if (error) {
+  if (error && hasRows === undefined) {
     return <LoadError label="season" error={error} onRetry={refetch} />
   }
   if (hasRows === undefined) {
-    return <LoadingBlock variant="page" testId="season-rows-loading" />
+    return <LoadingBlock testId="season-rows-loading" />
   }
   if (!hasRows) {
     return (
@@ -183,21 +186,20 @@ function SeasonGatedOutlet() {
   }
   if (noProgram !== null) {
     return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {/* one inline run: the flex line would drop the space beside the link */}
-        <span className={KIT_BODY}>
-          {noProgramIn(noProgram, currentYear, teensOnly)}
-          {teensOnly && (
+      <EmptyPanel
+        title={`${noProgramIn(noProgram, currentYear, teensOnly)}${teensOnly ? '.' : ''}`}
+        detail={
+          teensOnly ? (
             <>
-              . Teen programs are under{' '}
+              Teen programs are under{' '}
               <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
                 Teens
               </Link>
               .
             </>
-          )}
-        </span>
-      </StateLine>
+          ) : undefined
+        }
+      />
     )
   }
   return <Outlet />

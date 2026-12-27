@@ -66,8 +66,13 @@ vi.mock('./BunkCard', () => ({
 }))
 vi.mock('./FloatingUnassignedBadge', () => ({ default: () => null }))
 vi.mock('./CamperDetailsPanel', () => ({
-  default: ({ notesSlot }: { notesSlot?: React.ReactNode }) => (
-    <div data-testid="camper-panel">{notesSlot}</div>
+  default: (props: { notesSlot?: React.ReactNode; assignedBunkCmId?: number | null }) => (
+    <div
+      data-testid="camper-panel"
+      data-cabin={'assignedBunkCmId' in props ? String(props.assignedBunkCmId) : 'left out'}
+    >
+      {props.notesSlot}
+    </div>
   ),
 }))
 vi.mock('./BunkSocialGraphModal', () => ({ default: () => null }))
@@ -215,5 +220,32 @@ describe('BunkingBoardByArea — board notes', () => {
     fireEvent.click(screen.getByTestId('camper-100'))
     const panel = screen.getByTestId('camper-panel')
     expect(within(panel).getByText('Mom called: lower bunk please.')).toBeInTheDocument()
+  })
+})
+
+describe('BunkingBoardByArea — the cabin it gives the camper panel', () => {
+  const board = (campers: Camper[]) => (
+    <SubjectNotesScope year={2025} sessionCmId={1001} scenarioId="" scenarioName="" canManage>
+      <BunkingBoardByArea {...makeBaseProps()} campers={campers} />
+    </SubjectNotesScope>
+  )
+  const [emma] = makeBaseProps().campers as [Camper]
+
+  it.each([
+    ['the cabin she is in', [emma], '9001'],
+    [
+      'none, for a camper unassigned in the scenario',
+      [{ ...emma, assigned_bunk_cm_id: null }],
+      'null',
+    ],
+    // The panel then goes by the live cabin, instead of reading "unassigned" into a camper it lost.
+    ['nothing, for a camper no longer on the board', [], 'left out'],
+  ])('passes %s', (_what, campers, cabin) => {
+    const { rerender } = render(board([emma]))
+    fireEvent.click(screen.getByTestId('camper-100'))
+
+    rerender(board(campers as Camper[]))
+
+    expect(screen.getByTestId('camper-panel')).toHaveAttribute('data-cabin', cabin)
   })
 })

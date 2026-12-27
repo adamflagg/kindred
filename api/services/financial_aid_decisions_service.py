@@ -106,6 +106,7 @@ from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.camp_calendar import CAMP_TZ
+from api.services.financial_aid_addition_view import additions_by_request_key, additions_on, origin_view
 from api.services.financial_aid_award_type import (
     FIRST_AWARD_TYPE_SEASON,
     SUMMER,
@@ -184,6 +185,7 @@ from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     FLAG_SESSION_DIFFERS,
     INTAKE_ACTOR,
+    ORIGIN_FORM,
     ORIGIN_MATCH,
     SHARE_SOURCE_INTAKE,
     STATUS_ACTIVE,
@@ -197,6 +199,7 @@ from api.services.financial_aid_intake_types import (
     CorrectionRecord,
     EquityAnswers,
     PayerShareRecord,
+    RequestKey,
     RequestRecord,
     SessionRow,
     request_origin,
@@ -215,6 +218,7 @@ from api.services.financial_aid_raised_holds import (
 )
 from api.services.financial_aid_reconciliation import (
     AWAITING_SYNC_TEXT,
+    NOTE_NOT_TICKED,
     CampLine,
     Confirmation,
     LedgerTick,
@@ -235,6 +239,8 @@ from api.services.financial_aid_reconciliation import (
     ledger_walk,
     live_net,
     locked_total,
+    lowered_on,
+    money_not_marked,
     override_placement,
     override_split,
     pending_text,
@@ -330,9 +336,9 @@ from bunking.financial_aid.decisions import (
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
-from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN
+from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN, only_a_match
 from bunking.financial_aid.errors import FinancialAidError
-from bunking.financial_aid.money import ZERO, dollars
+from bunking.financial_aid.money import ZERO, dollars, dollars_apart
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.rules import resolve_program
 from bunking.financial_aid.rules.schema import AidRules, SectionName
@@ -460,13 +466,15 @@ def grant_offers(
 ) -> list[Offer]:
     """What CS-30's hold reads of each request: its Round 1 as priced so far (without the hold), whether Round 1 is
     posted and when it locked, and whether the rules offset grants for its program. A match-only request carries no
-    calculator, so it is never held."""
+    calculator, so it is never held; and its Round 1, posted from CampMinder's match line alone, is no offer to the
+    family, so it is not the family's first post (`only_a_match`)."""
     offsets = frozenset(document.grants.offset_programs) if document is not None else frozenset()
     out: list[Offer] = []
     for request in requests:
         result = priced[request.id].result
         round1 = None if result is None or result.r1 is None else result.r1 + (result.r1_match or ZERO)
         state = rounds.get(request.id, {}).get(1)
+        offered = state if state is not None and state.posted and not only_a_match(state) else None
         session = sessions.get(request.session_cm_id)
         family = program_family_for_session_type(session.session_type) if session is not None else ""
         out.append(
@@ -478,8 +486,8 @@ def grant_offers(
                 live=request.status in _LIVE and request.id not in cancelled and not items[request.id].match_only,
                 offsets_grants=priced[request.id].program_key in offsets,
                 round1=round1,
-                posted=state is not None and state.posted,
-                posted_at=state.locked_at if state is not None else None,
+                posted=offered is not None,
+                posted_at=offered.locked_at if offered is not None else None,
             )
         )
     return out
@@ -748,6 +756,9 @@ class Season:
     gapped: Mapping[str, str] = field(default_factory=dict)
     grants_unplaced: bool = False
     deleted: frozenset[str] = frozenset()  # past read: requests deleted since, which can't be shown or priced
+    # Past read: each request's key as it is today. A camper's change of household moves an addition in place, so the
+    # one behind a request that then stood on the old household is found by this key (_additions).
+    keys_now: Mapping[str, RequestKey] = field(default_factory=dict)
     # Sub-project 10b-2: the cancelled live requests (D101); on a past read, as of the day (Decision 11).
     cancellations: Mapping[str, Cancellation] = field(default_factory=dict)
     # Owner ruling 2026-10-02 (⚠, via the lead): the requests whose registration CampMinder cancelled (by the day, on a
@@ -995,8 +1006,11 @@ def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None =
         asks = sorted({Decimal(str(a)) for a in raw if isinstance(a, int | float) and a > 0})
         if len(asks) < 2:
             continue
-        shown = [dollars(a) for a in asks]
-        used = dollars(using) if using is not None else shown[-1]
+        # Figures only cents apart (an ask staff corrected too) would read the same in whole dollars: then the note
+        # keeps their cents.
+        words = dollars_apart(asks if using is None else [*asks, using])
+        shown = [words(a) for a in asks]
+        used = words(using) if using is not None else shown[-1]
         message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {used}"
         return IssueOut(code="ask_conflict", severity="warn", message=message)
     return None
@@ -1189,7 +1203,7 @@ def _total_decided(priced: PricedRequest) -> float | None:
 # Owner ruling 2026-12-16: a posted award that a later grant takes past the cost is lowered by just the extra, by hand
 # in CampMinder. The row's to-do names the amount; Today lists the rows that carry it.
 TODO_LOWER_AWARD: Final = "lower_award"
-LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "A grant recorded after Round 1 was left out of it" note
+LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "Late grant: not taken off Round 1" note
 # Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the registrar lowered the award in CampMinder by the
 # amount the to-do named, and the ledger sync took CampMinder's amount as Posted (a `lower` event). The row says so.
 LOWERED_FOR_COST: Final = "lowered_for_cost"
@@ -1197,7 +1211,7 @@ LOWERED_FOR_COST: Final = "lowered_for_cost"
 
 def lowered_note(rounds: Mapping[int, RoundState]) -> IssueOut | None:
     """The note on a request whose posted award was lowered for the cost (RoundState.lowered), or None. It takes the
-    place of the calculator's late_grant note, which says the offer stands."""
+    place of the calculator's late_grant note, which says Round 1 was left as it is."""
     lowered = sum((state.lowered for state in rounds.values() if state.posted), ZERO)
     if lowered <= 0:
         return None
@@ -1502,6 +1516,7 @@ def grid_row(
             match_recorded_fund_name=_recorded_fund(v, rounds, names),
             match_fund_key=_recorded_fund_key(v, rounds),
             match_posted=money(_held_match(v)),
+            match_posted_on=rounds[v.round].match_lock_on if _held_match(v) > 0 and v.round in rounds else None,
             match_in_campminder=money(v.match_in_campminder if v.status != "posted" else ZERO),
         )
         for v in priced.rounds
@@ -1549,8 +1564,8 @@ def grid_row(
             if priced.live and code in hold.released_codes() and code not in NEVER_A_HOLD
         ],
         notes=[
-            # The late_grant note says the offer stands; the lower_award to-do says it does not, so it gives way (Q2),
-            # and so does a request already lowered for the cost, which says that instead.
+            # The late_grant note says Round 1 was left as it is; the lower_award to-do says to lower it, so the note
+            # gives way (Q2), and so it does on a request already lowered for the cost, which says that instead.
             *(_issue(i) for i in priced.notes if not ((lower or lowered) is not None and i.code == LATE_GRANT_NOTE)),
             *([lowered] if lowered is not None else []),
             # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
@@ -2222,14 +2237,15 @@ def undo_to(
 ) -> Decimal | None:
     """What posted round n works out to on `rules` once its Posted tick is undone (UB-3020-0): the request priced again
     with round n unposted. None when there is nothing to name: no inputs or rules, a round Undo Posted refuses (a
-    loaded read-only one, one with Accepted ticked, or a later round posted, or one CampMinder added and still holds
-    (`campminder_holds_it`)), or one that would not price to an amount (a hold)."""
+    loaded read-only one, one with Accepted ticked or its late match posted, or a later round posted, or one CampMinder
+    added and still holds (`campminder_holds_it`)), or one that would not price to an amount (a hold)."""
     state = rounds.get(n, RoundState(round=n))
     if (
         item is None
         or rules is None
         or not state.posted
         or state.accepted
+        or state.late_match_posted
         or _reproduced_refusal(rounds, n) is not None
         or campminder_holds_it
     ):
@@ -2269,15 +2285,33 @@ def _cancelled_refusal(cancellation: Cancellation | None) -> str | None:
     return CANCELLED_IN_KINDRED if cancellation.by == "kindred" else CANCELLED_IN_CAMPMINDER
 
 
+MATCH_ONLY_NO_ASK: Final = (
+    "This request holds only the camp's match from CampMinder, so there is no offer to appeal. The family needs an aid"
+    " form first: once it's in, it takes over this request overnight."
+)
+
+
+def _match_only_refusal(request: RequestRecord) -> str | None:
+    """Why a request made only for CampMinder's match takes no ask or Round 3 amount, or None. Its posted match
+    was never an offer (owner 2026-12-23), and a match-only request is in no work queue, so an ask there would be lost."""
+    return MATCH_ONLY_NO_ASK if request_origin(request.program_option_key) == ORIGIN_MATCH else None
+
+
 def appeal_refusal(
     request: RequestRecord, rounds: Mapping[int, RoundState], cancellation: Cancellation | None
 ) -> str | None:
     """Why the request's Round 2 ask (an appeal) can't be keyed now, in key_ask's own words, or None (read 3): the
-    grid's editor row says it instead of opening. key_ask refuses the same ways in the same order (_live, then
-    _ask_refusal), so the row and the write never disagree."""
+    grid's editor row says it instead of opening. key_ask refuses the same ways in the same order (_live, whose
+    last refusal is a loaded request's, then _match_only_refusal, then _ask_refusal), so the row and the write never
+    disagree."""
     if request.status not in _LIVE:
         return _not_live(request.status)
-    return _cancelled_refusal(cancellation) or _ask_refusal(rounds, 2)
+    return (
+        _cancelled_refusal(cancellation)
+        or _reproduced_refusal(rounds)
+        or _match_only_refusal(request)
+        or _ask_refusal(rounds, 2)
+    )
 
 
 def _round3_refusal(rounds: Mapping[int, RoundState]) -> str | None:
@@ -2740,11 +2774,12 @@ class FinancialAidDecisionsService:
         rule ledger_ticks runs, so the two can't disagree) says where it stopped, and a round it would tick is either
         held by D152 (`withheld`, the same check the overnight tick runs) or is pending tonight's tick (C1, owner
         10-03: `pending`, no reason). The rows these mark are those D81's Note marks, less an over-posting with nothing
-        asked for the next round (H1, direction a's). A round decided at $0 is a reason too (owner 10-03:
-        `decided_zero`, "Decided $0"), on any round, beside direction (a)'s "over" on a later one. The Requests grid,
-        Today and the household page read it (row_of), as do Rounds & budget's Needs an offer counts, the March file
-        and the Accepted tick; D16's load runs only when such a round sits on money a person placed. A reason offers
-        Mark posted only on the request's first unposted round, the only one tick_posted takes alone (H3)."""
+        asked for the next round (H1, direction a's); a row told "Money to place" loses the Note about that money. A
+        round decided at $0 is a reason too (owner 10-03: `decided_zero`, "Decided $0"), on any round, beside direction
+        (a)'s "over" on a later one. The Requests grid, Today and the household page read it (row_of), as do Rounds &
+        budget's Needs an offer counts, the March file and the Accepted tick; D16's load runs only when such a round
+        sits on money a person placed. A reason offers Mark posted only on the request's first unposted round, the only
+        one tick_posted takes alone (H3)."""
         if season.as_of is not None or not season.ledger.read or season.year < FIRST_TICKED_SEASON:
             return season
         ledger = season.ledger
@@ -2776,11 +2811,21 @@ class FinancialAidDecisionsService:
                 continue
             why = withheld_why(tick, reasons)
             found[tick.request_id].append(Unticked(tick.round, "withheld", why, first(tick.request_id, tick.round)))
+        priced = dict(season.priced)
         for stop in walk.stops:
             found[stop.request_id].append(
                 Unticked(stop.round, stop.code, stop_text(stop), first(stop.request_id, stop.round), match=stop.match)
             )
-        return replace(season, unticked={rid: tuple(items) for rid, items in found.items()}, pending=pending)
+            # Owner answer 138 (2026-12-24): "Money to place" and the Note say the same money once. Where the Note
+            # also counts money placed on the request (money_not_marked is then more), it stays.
+            item = priced[stop.request_id]
+            if stop.code == "family_level" and stop.held == money_not_marked(
+                item, ledger.lines(stop.request_id), stop.held
+            ):
+                priced[stop.request_id] = replace(item, notes=tuple(n for n in item.notes if n.code != NOTE_NOT_TICKED))
+        return replace(
+            season, priced=priced, unticked={rid: tuple(items) for rid, items in found.items()}, pending=pending
+        )
 
     async def _posting_day_locks(
         self, season: Season, keys: Collection[tuple[str, int]]
@@ -2911,7 +2956,9 @@ class FinancialAidDecisionsService:
         session_map = {s.cm_id: s for s in sessions}
         own: dict[str, list[CorrectionRecord]] = defaultdict(list)
         for correction in _dated_by(corrections, at):
-            own[correction.application_id].append(correction)
+            # A move re-points a request's own corrections to its new application; read them where the request was then.
+            held_by = requests.get(correction.request_id)
+            own[held_by.application_id if held_by is not None else correction.application_id].append(correction)
         document = rules.document if rules is not None else None
         rules_known = not any(gap.figure == "rules_history" for gap in gaps)
         # D165, as the requests then stood: an unrebuilt request carries TODAY's record (3c-2), so its form's answers
@@ -3082,6 +3129,7 @@ class FinancialAidDecisionsService:
             shares_unknown=bad_shares,
             grants_unplaced=grants_unplaced,
             deleted=deleted,
+            keys_now={r.id: r.key for r in today},
             cost_overrides=cost_overrides,
             cancelled_in_campminder=cancelled_now,
             past_ledger=past_ledger,
@@ -3287,8 +3335,9 @@ class FinancialAidDecisionsService:
         (season, families, campers), contacts, done = await asyncio.gather(
             load(), self._store.fetch_fa_contacts(year), self.is_done(year)
         )
+        additions = await self._additions(season)
         requesters = requester_names(contacts, season.requests.values())
-        rows = [self.row_of(season, (families, campers), rid, requesters) for rid in season.priced]
+        rows = [self.row_of(season, (families, campers), rid, requesters, additions) for rid in season.priced]
         rows = await self._with_household_labels(year, rows)
         if season.as_of is not None:
             # 3c-2: a row is exact unless a gap reaches its request; then it keeps 3c-1's figures. Every past
@@ -3347,6 +3396,23 @@ class FinancialAidDecisionsService:
             else [],
         )
 
+    async def _additions(self, season: Season) -> dict[RequestKey, AdditionRecord]:
+        """The additions behind the season's added requests, for each one's origin mark: one read, and only when a request
+        did not come from the aid form. A past read shows them as they stood that day (additions_on), and finds the
+        addition of a request whose camper has changed household since (Season.keys_now)."""
+        if all(request_origin(r.program_option_key) == ORIGIN_FORM for r in season.requests.values()):
+            return {}
+        added = await self._store.fetch_request_additions(season.year)
+        if season.as_of is None:
+            return additions_by_request_key(added)
+        by_key = additions_by_request_key(additions_on(added, season.as_of))
+        moved = {
+            request.key: by_key[now]
+            for rid, request in season.requests.items()
+            if (now := season.keys_now.get(rid, request.key)) != request.key and now in by_key
+        }
+        return by_key | moved
+
     async def _with_household_labels(self, year: int, rows: list[GridRowOut]) -> list[GridRowOut]:
         """A household-level row (no camper) reads the household's label as Money and Grants name it, the tie-break
         scoped to the grid's household-level rows; with no label read it falls back to its family name. A camper row
@@ -3375,6 +3441,7 @@ class FinancialAidDecisionsService:
         names: Names,
         request_id: str,
         requesters: Mapping[str, str | None] | None = None,
+        additions: Mapping[RequestKey, AdditionRecord] | None = None,
         *,
         with_undo_to: bool = False,
     ) -> GridRowOut:
@@ -3492,6 +3559,7 @@ class FinancialAidDecisionsService:
                 "payer_shares": grid_shares(row, paying, families),
                 "campminder_description": description,
                 "requested_by": (requesters or {}).get(request_id),
+                "came_from": origin_view(request, additions or {}),
                 "cost_override": (
                     CostOverrideOut(
                         amount=money(parsed.amount),
@@ -3696,6 +3764,7 @@ class FinancialAidDecisionsService:
         request, rounds = await self._live(request_id)
         n = body.round
         state = rounds.get(n, RoundState(round=n))
+        _refuse(_match_only_refusal(request))
         _refuse(_ask_refusal(rounds, n))
         if (state.ask, state.asked_on, state.statement_of_need) == (
             body.amount,
@@ -3740,6 +3809,7 @@ class FinancialAidDecisionsService:
     ) -> DecisionWriteOut:
         request, rounds = await self._live(request_id)
         state = rounds.get(3, RoundState(round=3))
+        _refuse(_match_only_refusal(request))
         _refuse(_round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
@@ -3806,6 +3876,7 @@ class FinancialAidDecisionsService:
         amount on the season's own inputs. The same refusals as the write; nothing is written or logged."""
         request, rounds = await self._live(request_id)
         n = body.round
+        _refuse(_match_only_refusal(request))
         _refuse(_ask_refusal(rounds, n) if n == 2 else _round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         if n == 3:
@@ -4143,7 +4214,8 @@ class FinancialAidDecisionsService:
         is posted, or while CampMinder still holds the money of a round Add a Request… recorded from it (G21-B2). The history
         keeps both rows. When no request in the season is left with this round posted, the
         rules sections its first tick locked (ROUND_SECTIONS) go back to approved, on every version holding them,
-        in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked."""
+        in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked, except
+        one whose Round 1 is only the camp's match (`only_a_match`): no rules priced it, so it never locked them."""
         request = await self._store.fetch_request(body.request_id)
         if request is None or request.year != year:
             raise DecisionNotFoundError(f"request {body.request_id} is not in {year}")
@@ -4183,10 +4255,13 @@ class FinancialAidDecisionsService:
         return DecisionWriteOut(year=year, written=1, unchanged=0, operation_id=result.operation_id)
 
     async def _posted_elsewhere(self, year: int, request_id: str, n: int) -> bool:
-        """Whether any OTHER request of the season has round `n` posted (the season's events folded as they stand)."""
+        """Whether any OTHER request of the season has round `n` posted (the season's events folded as they stand). A
+        Round 1 that is only the camp's match read no rules section, so it does not count (`only_a_match`)."""
         rounds = fold_rounds(await self._store.fetch_decision_events(year))
         return any(
-            states.get(n) is not None and states[n].posted for other, states in rounds.items() if other != request_id
+            (state := states.get(n)) is not None and state.posted and not only_a_match(state)
+            for other, states in rounds.items()
+            if other != request_id
         )
 
     async def tick_writes(
@@ -4377,8 +4452,9 @@ class FinancialAidDecisionsService:
         """Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the `lower` rows that take CampMinder's
         lowered award as Posted. A request qualifies when it is live, not cancelled and not match-only (the to-do's own
         exclusions), a sync has read it, and CampMinder holds its posted aid lower than its locks by the amount the
-        over-cost to-do names, within a dollar (cost_lowering). Any other drop stays in Not reconciled for a person, and
-        so does one while the family holds camp aid at family level that no request takes (D81).
+        over-cost to-do names, within a dollar (cost_lowering), and CampMinder once held those locks (lowered_on, which
+        also dates it). Any other drop stays in Not reconciled for a person, and so does one while the family holds camp
+        aid at family level that no request takes (D81).
         The lowering comes off the latest posted round first, never below a round's decision money or match
         (_lowered_rounds); one that does not fit is left for a person too. Idempotent: once lowered, the locks equal
         what CampMinder holds, so nothing is short and the next run finds nothing. The note is the change log's reason,
@@ -4416,11 +4492,14 @@ class FinancialAidDecisionsService:
             plan = _lowered_rounds(priced, drop) if drop is not None else None
             if drop is None or plan is None:
                 continue
+            came_down = lowered_on(season.ledger.lines(rid), held.locked - LOWER_TOLERANCE)
+            if came_down is None:  # CampMinder never held it (lowered_on): a hand-ticked late match not there yet
+                continue
             note = (
                 f"Lowered by {dollars(drop)} for the cost: CampMinder holds "
                 f"{dollars(held.in_campminder)} on this request"
             )
-            day = min(held.on or self._today(), self._today())
+            day = min(came_down, self._today())
             writes.extend(
                 replace(
                     self._write(request, n, "lower", LEDGER_ACTOR, amount=amount, effective_on=day, note=note),

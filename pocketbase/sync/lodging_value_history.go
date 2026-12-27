@@ -88,17 +88,20 @@ type lodgingValueObservation struct {
 	// SourceChangedAt is CampMinder's last_updated for the value, verbatim. It
 	// is stored as text rather than parsed: CampMinder free-text date handling
 	// elsewhere in this repo has produced 7+ formats, and a strict parse that
-	// fails would discard the change rather than the timestamp.
+	// fails would discard the change rather than the timestamp. The one entry
+	// that is not CampMinder's is a swept clear: an answer it stopped returning
+	// has no change time, so that is when the sync asked and found it gone.
 	SourceChangedAt string
 
 	// IsGenesis marks the first observation of a value rather than a transition.
 	//
 	// It means "the first observation THIS TABLE HOLDS for this key", NOT "no
-	// earlier value existed", and a reader must not collapse the two. If
-	// CampMinder stops returning the field entry for a household, the orphan
-	// sweep deletes the custom-values row and nothing is captured; a later
-	// re-entry then reaches the create branch and is stamped IsGenesis with an
-	// empty OldValue even though a different cabin really did precede it. A
+	// earlier value existed", and a reader must not collapse the two. When
+	// CampMinder stops returning the field entry for a party, the orphan sweep
+	// deletes the custom-values row and records the clear (cabinClears.deleteRow);
+	// a later re-entry then reaches the create branch and is stamped IsGenesis
+	// with an empty OldValue even though a different cabin really did precede
+	// it. Clears swept before that recording existed left no entry at all. A
 	// genesis row is a floor on what is known, in the same sense the whole
 	// table is a floor rather than a history.
 	IsGenesis bool

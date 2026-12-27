@@ -8,9 +8,10 @@ from typing import Any
 
 from pocketbase.errors import ClientResponseError
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
-from bunking.pocketbase_batch import NOT_UNIQUE
+from bunking.pocketbase_batch import NOT_UNIQUE, BatchRequest
 from pocketbase import PocketBase
 
 from ...core.models import (
@@ -19,6 +20,7 @@ from ...core.models import (
     RequestType,
 )
 from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
+from ...shared.constants import SourceField
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
@@ -180,6 +182,30 @@ class RequestRepository:
         except Exception as e:
             logger.error(f"Error clearing requests by source fields: {e}")
             return 0
+
+    def delete_from_answer(self, requester_cm_id: int, source_field: str, year: int) -> int:
+        """Delete every request made from one camper's answer to one question, in any session.
+
+        One staff made by hand stays, on its own or merged into another (isHandMadeBunkRequest in
+        pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
+
+        Returns:
+            Number of requests deleted
+        """
+        requests = self.pb.collection("bunk_requests")
+        rows = requests.get_full_list(
+            query_params={
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
+                f" && source_field = '{pb_escape(source_field)}'"
+            }
+        )
+        deleted = 0
+        for row in rows:
+            if SourceField.MANUAL in (getattr(row, "source_fields", None) or []):
+                continue
+            requests.delete(row.id)
+            deleted += 1
+        return deleted
 
     def clear_all_for_year(self, year: int, verify: bool = False, batch_size: int = 500) -> int | tuple[int, bool]:
         """Clear ALL bunk requests for a specific year (test/reset mode).
@@ -370,73 +396,50 @@ class RequestRepository:
             logger.warning(f"Error updating source_fields for {record_id}: {e}")
             return False
 
-    def update_merged_from(self, record_id: str, merged_from: list[str]) -> bool:
-        """Update the merged_from metadata for a request after split.
+    # The three below build one write each and send nothing. A merge or a split sends all of its writes together
+    # with `send_batch`, so it saves everything or nothing (api/routers/requests.py).
 
-        Updates the metadata.merged_from array to track which request IDs
-        are still merged into this request after a split operation.
+    @staticmethod
+    def absorb_write(record_id: str, merged_into_id: str) -> BatchRequest:
+        """Hide a request behind the one it was merged into. The row keeps all its data, so a split can bring it back."""
+        return BatchRequest.update("bunk_requests", record_id, {"merged_into": merged_into_id})
 
-        Args:
-            record_id: PocketBase record ID
-            merged_from: Updated list of merged request IDs
+    @staticmethod
+    def restore_write(record_id: str) -> BatchRequest:
+        """Bring a merged-away request back, as it was."""
+        return BatchRequest.update("bunk_requests", record_id, {"merged_into": ""})
 
-        Returns:
-            True if updated, False otherwise
-        """
-        try:
-            # Get current metadata to preserve other fields
-            existing = self.get_by_id(record_id)
-            if not existing:
-                logger.warning(f"Cannot update merged_from: request {record_id} not found")
-                return False
-
-            metadata = existing.metadata or {}
-            metadata["merged_from"] = merged_from
-
-            self.pb.collection("bunk_requests").update(record_id, {"metadata": json.dumps(metadata)})
-            return True
-        except Exception as e:
-            logger.warning(f"Error updating merged_from for {record_id}: {e}")
-            return False
-
-    def soft_delete_for_merge(self, record_id: str, merged_into_id: str) -> bool:
-        """Mark request as merged into another (soft delete).
-
-        Instead of deleting the absorbed request, sets merged_into field
-        to preserve all AI-generated data for potential restoration via split.
+    @staticmethod
+    def kept_request_write(
+        record_id: str,
+        *,
+        source_fields: list[str],
+        metadata: dict[str, Any] | None = None,
+        confidence_score: float | None = None,
+        source_field: str | None = None,
+        staff_changes: dict[str, str] | None = None,
+    ) -> BatchRequest:
+        """Update the request a merge or a split leaves in place. What is not given stays as it is.
 
         Args:
-            record_id: PocketBase record ID of the request being absorbed
-            merged_into_id: PocketBase record ID of the kept request
-
-        Returns:
-            True if updated, False on error
+            record_id: PocketBase record ID of the kept request
+            source_fields: Every source field that now contributes to it
+            metadata: The whole metadata dict to store
+            confidence_score: The highest score of the merged requests
+            source_field: The source that counts
+            staff_changes: What staff changed about the request itself (its type, its status). Marks the row
+                `staff_touched`, as an edit in the review table does.
         """
-        try:
-            self.pb.collection("bunk_requests").update(record_id, {"merged_into": merged_into_id})
-            return True
-        except Exception as e:
-            logger.warning(f"Error soft-deleting request {record_id} for merge: {e}")
-            return False
-
-    def restore_from_merge(self, record_id: str) -> bool:
-        """Restore a merged request by clearing merged_into.
-
-        Used by split operations to restore a soft-deleted request
-        with all its original data intact.
-
-        Args:
-            record_id: PocketBase record ID of the merged request
-
-        Returns:
-            True if restored, False on error
-        """
-        try:
-            self.pb.collection("bunk_requests").update(record_id, {"merged_into": ""})
-            return True
-        except Exception as e:
-            logger.warning(f"Error restoring merged request {record_id}: {e}")
-            return False
+        body: dict[str, Any] = {"source_fields": source_fields}
+        if metadata is not None:
+            body["metadata"] = metadata
+        if confidence_score is not None:
+            body["confidence_score"] = confidence_score
+        if source_field is not None:
+            body["source_field"] = source_field
+        if staff_changes:
+            body |= {**staff_changes, "staff_touched": True}
+        return BatchRequest.update("bunk_requests", record_id, body)
 
     def get_merged_requests(self, kept_request_id: str) -> list[BunkRequest]:
         """Get all requests that were merged into a given request.
@@ -451,10 +454,10 @@ class RequestRepository:
             List of BunkRequest objects that were merged into the kept request
         """
         try:
-            result = self.pb.collection("bunk_requests").get_list(
-                query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"', "perPage": 100}
+            rows = self.pb.collection("bunk_requests").get_full_list(
+                batch=PB_PAGE_SIZE, query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"'}
             )
-            return [self._map_from_db(item) for item in result.items]
+            return [self._map_from_db(row) for row in rows]
         except Exception as e:
             logger.warning(f"Error getting merged requests for {kept_request_id}: {e}")
             return []
@@ -496,46 +499,15 @@ class RequestRepository:
             logger.warning(f"Error flagging request {record_id} for review: {e}")
             return False
 
-    def update_for_merge(
-        self,
-        record_id: str,
-        source_fields: list[str],
-        confidence_score: float,
-        metadata: dict[str, Any],
-        source_field: str | None = None,
-    ) -> bool:
-        """Update an existing request during merge operation.
-
-        Updates the source_fields array, confidence score, metadata, and
-        (optionally) the winning source_field when merging a new source into
-        an existing request.
-
-        Args:
-            record_id: PocketBase record ID of the request to update
-            source_fields: Combined list of all contributing source fields
-            confidence_score: New confidence score (should be max of old and new)
-            metadata: Merged metadata dict
-            source_field: Winning source field (highest-priority source wins).
-                          When supplied the stored source_field column is updated
-                          so the surviving row always reflects the most-authoritative
-                          origin regardless of save order.
-
-        Returns:
-            True if update succeeded, False otherwise
-        """
-        try:
-            data: dict[str, Any] = {
-                "source_fields": json.dumps(source_fields),
-                "confidence_score": confidence_score,
-                "metadata": json.dumps(metadata),
-            }
-            if source_field is not None:
-                data["source_field"] = source_field
-            self.pb.collection("bunk_requests").update(record_id, data)
-            return True
-        except Exception as e:
-            logger.warning(f"Error updating request for merge {record_id}: {e}")
-            return False
+    @staticmethod
+    def _string_list(value: Any) -> list[str] | None:
+        """A JSON column holding a list of strings: PocketBase hands it back decoded, older rows as text."""
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError:
+                return [value] if value else None
+        return [str(item) for item in value] if isinstance(value, list) else None
 
     def _map_from_db(self, db_record: Any) -> BunkRequest:
         """Map database record to BunkRequest model
@@ -577,6 +549,8 @@ class RequestRepository:
             status=RequestStatus(get_field(db_record, "status")),
             metadata=metadata,
             id=get_field(db_record, "id"),  # PocketBase record ID for updates
+            source_fields=self._string_list(get_field(db_record, "source_fields")),
+            merged_into=get_field(db_record, "merged_into") or None,
         )
 
         return request

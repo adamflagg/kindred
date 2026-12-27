@@ -137,9 +137,12 @@ export function HouseholdRosterTable({
   // add a paint the way an Effect would — React discards this render's
   // output and re-renders synchronously with the corrected state before
   // anything commits, so nobody ever sees the stale mid-render frame.
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (sessionCmId !== lastSessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  //
+  // THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons.
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (weekend !== lastWeekend) {
+    setLastWeekend(weekend)
     closePanel()
   }
 
@@ -148,7 +151,6 @@ export function HouseholdRosterTable({
   if (parties.length === 0) {
     return (
       <EmptyPanel
-        variant="roster"
         title="No one is enrolled for this weekend."
         detail="Parties appear here once registrations sync from CampMinder."
       />
@@ -223,7 +225,6 @@ export function HouseholdRosterTable({
 
       {filteredParties.length === 0 ? (
         <EmptyPanel
-          variant="roster"
           title={
             pickedFilters.some((filter) => filter.key === 'open_to_share')
               ? 'No one matches the selected filters.'

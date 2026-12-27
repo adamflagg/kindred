@@ -84,7 +84,7 @@ describe('WriteInCard', () => {
     expect(nameSpan.className).not.toMatch(/\btruncate\b/)
     // `min-w-0` STAYS: it is what lets the flex child shrink below its
     // content width, which is what makes it wrap rather than overflow the
-    // card (same reasoning `HouseholdJourneyCard` records for its own span).
+    // card (same reasoning `HouseholdHistorySection` records for its own span).
     expect(nameSpan.className).toMatch(/\bmin-w-0\b/)
   })
 
@@ -600,9 +600,9 @@ describe('the "Written in at …" footer', () => {
    * and the argument against is that the identity claim is true of FAMILIES in
    * that well too, and this line said nothing about them. A merged card that
    * explains its write-ins' rooms while staying silent about its families' is
-   * worse than one that explains neither. The room dimension belongs to one
-   * shorthand covering every occupant — kindred#2458 — and this footer was a
-   * half-built version of it.
+   * worse than one that explains neither. The room is one line on EVERY
+   * occupant now (kindred#2458, `LodgingUnitCard.rooms.test.tsx`), and this
+   * footer was a half-built version of it.
    */
   it('is not printed, on an inherited row or any other', () => {
     render(

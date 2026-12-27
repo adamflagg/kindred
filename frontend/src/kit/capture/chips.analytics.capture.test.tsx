@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
 import { OutlierSection } from '../../components/metrics/RetentionNotableOutliers'
 import { SessionDetailsTable } from '../../components/metrics/SessionDetailsTable'
 import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
@@ -38,26 +37,6 @@ describe('chip capture 03b: analytics', () => {
     expectFixture('chip', 'comparison-summary-table-new-gone', normalisedHtml(container))
   })
 
-  it('components/metrics/geo/GeoComparisonDetailList.tsx:201 NEW and GONE', () => {
-    const { container } = render(
-      <GeoComparisonDetailList
-        category="city"
-        isOpen
-        primaryYear={2025}
-        compareYear={2024}
-        primaryData={[
-          { name: 'Oakland', count: 30, percentage: 25 },
-          { name: 'Berkeley', count: 10, percentage: 8.3 },
-        ]}
-        compareData={[
-          { name: 'Oakland', count: 25, percentage: 22.7 },
-          { name: 'Los Angeles', count: 5, percentage: 4.5 },
-        ]}
-      />
-    )
-    expectFixture('chip', 'geo-comparison-detail-list-new-gone', normalisedHtml(container))
-  })
-
   it('pages/metrics/trends/PhaseBadge.tsx:15 every phase', () => {
     const { container } = render(
       <div>
@@ -70,10 +49,11 @@ describe('chip capture 03b: analytics', () => {
   })
 
   it('components/velocity/VelocityPaceCard.tsx:89 pace chips', () => {
+    let nextCmId = 1000001
     function row(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
       const change = now - prior
       return {
-        cmId: name.length,
+        cmId: nextCmId++,
         name,
         now,
         prior,

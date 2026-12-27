@@ -9,19 +9,20 @@
  *
  * Both panels title the needs section "Housing needs" (owner ruling
  * 2026-10-07): a guest's rows carry their own Registration / Jotform tags now
- * that both sources sit there. `HousingNeedDetails` draws the heading itself,
- * so a section with no rows shows no empty heading. The guest's two fold, in the
- * guest panel's look (kindred#2754); the family's are plain headings.
+ * that both sources sit there. `HousingNeedDetails` draws the section itself,
+ * so one with no rows shows no empty heading.
  */
 import { BedDouble, MessageSquareQuote } from 'lucide-react'
+import type { ReactNode } from 'react'
 
-import type { RosterPartyRow } from '../../types/lodging'
+import type { BunkingRequest, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { AllergiesAndDiet } from './AllergiesAndDiet'
+import { filerName } from './bunkingRequest'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
 import { namedAdults } from './householdIdentity'
 import { PanelFold } from './PanelFold'
-import { Section } from './PanelSection'
 import { ShareRequestPanel } from './ShareRequestPanel'
 
 export interface PartyRequestSectionsProps {
@@ -46,6 +47,55 @@ function adultRegSources(party: RosterPartyRow): AdultRegWordsSource[] {
   )
 }
 
+/** The needs section's band, for every weekend panel that has needs to show. */
+export function HousingNeedsFold({ children }: { children: ReactNode }) {
+  return (
+    <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
+      {children}
+    </PanelFold>
+  )
+}
+
+const needsFold = (rows: ReactNode) => <HousingNeedsFold>{rows}</HousingNeedsFold>
+
+/**
+ * What someone wrote on their Jotform, for a guest or for a write-in linked to a filing. A write-in can
+ * stand for several people with a form each: then each one's request is under their own name (owner,
+ * 2026-12-26), as a guest's is, instead of read as one person changing their mind.
+ */
+export function BunkingRequestFold({
+  subject,
+  request,
+}: {
+  /** Whose it is: the request opens expanded for each. */
+  subject: string
+  request: BunkingRequest
+}) {
+  const people = request.people ?? []
+  return (
+    <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
+      {people.length > 0 ? (
+        <div className="divide-border flex flex-col gap-3 divide-y">
+          {people.map((person, index) => (
+            <div
+              key={`${subject}:${String(index)}`}
+              data-testid="bunking-request-person"
+              className="flex flex-col gap-2 not-last:pb-3"
+            >
+              <span className="text-foreground text-sm font-semibold break-words">
+                {filerName(person.name)}
+              </span>{' '}
+              <BunkingRequestPanel request={person.request} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <BunkingRequestPanel key={subject} request={request} />
+      )}
+    </PanelFold>
+  )
+}
+
 export function PartyRequestSections({
   party,
   year,
@@ -58,9 +108,7 @@ export function PartyRequestSections({
       <>
         {/* Absent when the payload withholds it (no bunking.manage): no empty heading. */}
         {request !== null && (
-          <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
-            <BunkingRequestPanel key={party.person_cm_id ?? 0} request={request} />
-          </PanelFold>
+          <BunkingRequestFold subject={String(party.person_cm_id ?? 0)} request={request} />
         )}
         <HousingNeedDetails
           party={party}
@@ -70,11 +118,7 @@ export function PartyRequestSections({
           jotformSays={request?.jotform_says ?? []}
           jotformAccommodation={request?.accommodation ?? null}
           sourceTag="Registration"
-          frame={(rows) => (
-            <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
-              {rows}
-            </PanelFold>
-          )}
+          frame={needsFold}
         />
       </>
     )
@@ -95,20 +139,20 @@ export function PartyRequestSections({
         personCmId={isPerson && (party.person_cm_id ?? 0) > 0 ? (party.person_cm_id ?? null) : null}
         adultRegWords={isPerson ? undefined : adultRegSources(party)}
         year={year}
-        title="Housing needs"
+        frame={needsFold}
       />
     )
   }
 
   return (
     <>
-      <Section title="Share request">
+      <PanelFold title="Share request" icon={MessageSquareQuote} tone="amber">
         <ShareRequestPanel
           party={party}
           anythingElse={party.share?.anything_else}
           additionalAdults={party.share?.additional_adults}
         />
-      </Section>
+      </PanelFold>
 
       {/* ONE component now, not two. `HouseholdRosterRow` draws icons, because
           62 rows must not fetch medical; this panel shows one household, so
@@ -122,8 +166,9 @@ export function PartyRequestSections({
         householdCmId={householdCmId > 0 ? householdCmId : null}
         adultRegWords={adultRegSources(party)}
         year={year}
-        title="Housing needs"
+        frame={needsFold}
       />
+      {householdCmId > 0 && <AllergiesAndDiet householdCmId={householdCmId} year={year} />}
     </>
   )
 }

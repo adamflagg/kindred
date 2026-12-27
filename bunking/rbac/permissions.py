@@ -35,7 +35,8 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(getattr(Permission, attr) for attr i
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.BUNKING_MANAGE: (
         "Place campers and families: edit bunk requests, run scenarios and the solver, edit the summer "
-        "and weekend boards and manage lodging. Both boards are open to every signed-in user; this adds the editing."
+        "and weekend boards and manage lodging. Both boards are open to every signed-in user; this adds the editing, "
+        "and the notes families and staff wrote."
     ),
     Permission.FINANCIAL_AID_CASEWORK: (
         "Work a family's aid on the Requests and household pages: move stages, record cancellations, "
@@ -107,7 +108,7 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         (
             Screen("Summer board", "/summer/sessions"),
             Screen("Weekend board", "/weekend/sessions"),
-            Screen("Manage › Family Camp Lodging", "/manage/lodging"),
+            Screen("Weekend › Setup", "/weekend/setup"),
         ),
     ),
     Permission.FINANCIAL_AID_VIEW: PermissionInfo(
@@ -173,8 +174,8 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
 
 ADMIN_ONLY_AREAS: tuple[str, ...] = (
     "Manage › Sync",
-    "Manage › Config",
     "Manage › Audit log",
+    "Summer › Setup",
     "Summer › Debug",
     "Camperships › Kit",
     "Role editing",

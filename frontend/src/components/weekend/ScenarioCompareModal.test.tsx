@@ -1,8 +1,9 @@
 /**
  * The scenario-vs-CampMinder compare modal (kindred#2478 §5).
  *
- * What is pinned here is what the ruling actually decided: the count split
- * (§5.4), the differing-families list with matches behind a disclosure, the
+ * What is pinned here is what the rulings actually decided: the families in
+ * groups whose headings count them, both sides named over their columns
+ * (owner, 2026-12-26), the count split (§5.4), the matches folded away, the
  * write-in section arriving verbatim from `preview_push`, the footer naming
  * the mirror and its age, and — the one that is easiest to lose later —
  * that the screen carries NO action of any kind (§5.6).
@@ -196,8 +197,23 @@ async function differenceRows(): Promise<string[]> {
   return rows.map((row) => row.textContent)
 }
 
-function renderModal(compare: ScenarioCompare = COMPARE, sessionType?: string) {
-  mockFetchWithAuth.mockResolvedValue(ok(compare))
+/** The words over the columns, and a group's heading. */
+const heading = async (testId: string) =>
+  within(await screen.findByTestId(testId)).getByRole('heading').textContent
+const openTheSame = async (group = 'compare-group-match') =>
+  userEvent.click(within(await screen.findByTestId(group)).getByRole('button'))
+/** A row, cell by cell: who, in this plan, in CampMinder. */
+const cellsOf = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent)
+const matchRows = async () => {
+  await openTheSame()
+  return (await screen.findAllByTestId('compare-match-row')).map(cellsOf)
+}
+const differenceCells = async () =>
+  (await screen.findAllByTestId('compare-difference-row')).map(cellsOf)
+
+function renderModal(compare: ScenarioCompare | Error = COMPARE, sessionType?: string) {
+  if (compare instanceof Error) mockFetchWithAuth.mockRejectedValue(compare)
+  else mockFetchWithAuth.mockResolvedValue(ok(compare))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -221,49 +237,70 @@ describe('ScenarioCompareModal', () => {
     })
   })
 
+  it('says a failed read inside the dialog, with no second box', async () => {
+    renderModal(new Error('timeout'))
+    const failed = await screen.findByText(/Failed to load comparison data/)
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
+  })
+
   it('counts both-unassigned apart from a placed match', async () => {
     // §5.4. 54 matches that are 37 placed-identically plus 17 both-unassigned
-    // are two different kinds of agreement, and one green number over the
-    // pair hides a scenario nobody has worked.
+    // are two different kinds of agreement, and one number over the pair hides
+    // a scenario nobody has worked.
     renderModal()
-    const same = await screen.findByTestId('compare-tile-match')
-    expect(within(same).getByText('2')).toBeInTheDocument()
-    const unassigned = screen.getByTestId('compare-tile-both_unassigned')
-    expect(within(unassigned).getByText('1')).toBeInTheDocument()
-    expect(within(same).queryByText('3')).not.toBeInTheDocument()
+    expect(await heading('compare-group-match')).toBe(
+      '3The same in both2 in the same cabin, 1 with no cabin in either'
+    )
   })
 
-  it('shows the four remaining verdict counts', async () => {
-    renderModal()
-    for (const [cls, value] of [
-      ['conflict', '1'],
-      ['add', '1'],
-      ['remove', '1'],
-    ] as const) {
-      const tile = await screen.findByTestId(`compare-tile-${cls}`)
-      expect(within(tile).getByText(value)).toBeInTheDocument()
-    }
+  it('says no more than the count when everybody who matches has a cabin', async () => {
+    renderModal({
+      ...COMPARE,
+      parties: (COMPARE.parties ?? []).filter((p) => p.both_unassigned !== true),
+    })
+    expect(await heading('compare-group-match')).toBe('2The same in both')
   })
 
-  it('lists one row per differing family, scenario first then CampMinder', async () => {
-    // Three differing families out of six enrolled, and each row reads
-    // scenario -> CampMinder in that order (§5.4).
+  it('counts each kind of difference in its own heading, in one order', async () => {
     renderModal()
-    const rows = await differenceRows()
-    expect(rows).toHaveLength(3)
-    // Named by its children, as the board names it — the mailing title is the
-    // fallback, not the label. This assertion is about ORDER; the naming rule
-    // has its own describe block below.
-    expect(rows[0]).toMatch(/^Wren \(6\) · Rowan \(9\) OkaforBeta 1 \+ Beta 2.*Beta 1/)
+    await screen.findAllByTestId('compare-difference-row')
+    const groups = screen.getAllByTestId(/^compare-group-/).map((g) => g.dataset['testid'])
+    expect(groups).toEqual([
+      'compare-group-conflict',
+      'compare-group-add',
+      'compare-group-remove',
+      'compare-group-match',
+    ])
+    expect(await heading('compare-group-conflict')).toBe('1Different cabin')
+    expect(await heading('compare-group-add')).toBe('1Only in this plan')
+    expect(await heading('compare-group-remove')).toBe('1Only in CampMinder')
+  })
+
+  it('leaves out a kind nobody is in', async () => {
+    renderModal({ ...COMPARE, parties: (COMPARE.parties ?? []).filter((p) => p.cls !== 'add') })
+    await screen.findAllByTestId('compare-difference-row')
+    expect(screen.queryByTestId('compare-group-add')).toBeNull()
+  })
+
+  it('names both sides over their columns, and lists each family under its kind', async () => {
+    renderModal()
+    const conflict = await screen.findByTestId('compare-group-conflict')
+    const head = screen.getAllByText('In this plan')[0]?.parentElement as HTMLElement
+    expect(cellsOf(head)).toEqual(['', 'In this plan', 'In CampMinder'])
+    // Named by its children, as the board names it: the mailing title is the
+    // fallback, not the label. The naming rule has its own describe block below.
+    expect(within(conflict).getAllByTestId('compare-difference-row').map(cellsOf)).toEqual([
+      ['Wren (6) · Rowan (9) Okafor', 'Beta 1 + Beta 2', 'Beta 1'],
+    ])
+    expect(await differenceCells()).toHaveLength(3)
   })
 
   it('renders a multi-room difference as a difference, not a match', async () => {
     // Owner ruling §5.2: the comparison is on the exact unit set. `Beta 1 +
-    // Beta 2` against `Beta 1` is a conflict, and the row must say so.
+    // Beta 2` against `Beta 1` is a conflict, and its group must say so.
     renderModal()
-    const rows = await differenceRows()
-    const okafor = rows.find((text) => text.includes('Rowan (9) Okafor'))
-    expect(okafor).toMatch(/different cabin/i)
+    const conflict = await screen.findByTestId('compare-group-conflict')
+    expect(within(conflict).getByText('Wren (6) · Rowan (9) Okafor')).toBeInTheDocument()
   })
 
   it('keeps the matching families behind a disclosure', async () => {
@@ -271,7 +308,7 @@ describe('ScenarioCompareModal', () => {
     await screen.findAllByTestId('compare-difference-row')
     expect(screen.queryByText('The Johnson Family')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /3 matching famil/i }))
+    await openTheSame()
     expect(screen.getByText('The Johnson Family')).toBeInTheDocument()
     expect(screen.getByText('The Chen Family')).toBeInTheDocument()
   })
@@ -283,9 +320,7 @@ describe('ScenarioCompareModal', () => {
     renderModal()
     const writeIns = await screen.findByTestId('compare-write-ins')
     expect(within(writeIns).getByText('Gamma 1')).toBeInTheDocument()
-    expect(
-      within(writeIns).getByRole('button', { name: /1 matching write-in/i })
-    ).toBeInTheDocument()
+    expect(await heading('compare-write-in-group-match')).toBe('1The same in both')
   })
 
   it('names the mirror and its age in the footer', async () => {
@@ -474,7 +509,7 @@ describe('ScenarioCompareModal — a family is named by its children, as the boa
     expect(rows.some((row) => row.includes('The Novak Family'))).toBe(true)
   })
 
-  it('scrolls the family list inside the dialog, leaving the tiles and footer put', async () => {
+  it('scrolls the family list inside the dialog, leaving the footer put', async () => {
     // A real weekend ran to a list taller than the viewport, so the OVERLAY
     // scrolled -- taking the blurred backdrop with it (`ui/Modal` fixes its
     // half). Here the body owns its overflow, which also keeps the footer's
@@ -486,8 +521,7 @@ describe('ScenarioCompareModal — a family is named by its children, as the boa
     const region = screen.getByTestId('compare-scroll')
     expect(region.className).toMatch(/overflow-y-auto/)
     expect(region.className).toMatch(/max-h-/)
-    // The tiles and the footer sit OUTSIDE it, or they scroll away too.
-    expect(region.querySelector('[data-testid="compare-tile-match"]')).toBeNull()
+    // The footer sits OUTSIDE it, or it scrolls away too.
     expect(region.querySelector('[data-testid="compare-footer"]')).toBeNull()
   })
 })
@@ -524,51 +558,81 @@ describe('ScenarioCompareModal — the protected query waits for auth', () => {
 })
 
 describe('ScenarioCompareModal — the write-in half mirrors the family half', () => {
-  it('names the occupants, not just the cabin', async () => {
-    // A cabin name on its own says nothing: "Gamma 1 — Only in this plan"
-    // does not tell you WHO the scenario put there. The push screen already
-    // pairs the two (`occupant_name — label`), so this one does too, with the
-    // occupant on the left where a family row carries the family.
+  const writeInRows = async () =>
+    (await screen.findAllByTestId('compare-write-in-row')).map(cellsOf)
+
+  it('says who each side has in the cabin, under its own two columns', async () => {
+    // A cabin name on its own says nothing: "Gamma 1, only in this plan" does
+    // not tell you WHO the scenario put there.
     renderModal()
-    const rows = await screen.findAllByTestId('compare-write-in-row')
-    const texts = rows.map((r) => r.textContent)
-    expect(texts.some((t) => t?.includes('Abara') && t.includes('Gamma 1'))).toBe(true)
+    const writeIns = await screen.findByTestId('compare-write-ins')
+    const head = within(writeIns).getByText('In this plan').parentElement as HTMLElement
+    expect(cellsOf(head)).toEqual(['Write-ins, by cabin', 'In this plan', 'In CampMinder'])
+    expect(await writeInRows()).toEqual([['Gamma 1', 'Abara (4)', 'nobody']])
+    expect(await heading('compare-write-in-group-add')).toBe('1Only in this plan')
   })
 
-  it('shows a recorded party size and stays quiet about one nobody typed', async () => {
-    // `party_size: null` is "occupies wholesale, never zero" (kindred#2540), so
-    // the name renders BARE — no parenthetical at all. Asserted on the absence
-    // of "(" rather than of "0": the first version of this test looked for a
-    // literal 0 and stayed green while the code rendered "Delacroix (null)".
-    renderModal()
-    const shown = await screen.findAllByTestId('compare-write-in-row')
-    expect(shown.map((r) => r.textContent ?? '').some((t) => t.includes('Abara (4)'))).toBe(true)
-
-    // Delacroix is a MATCH, so it lives behind the disclosure — checking it
-    // without opening that was the second reason the first version was inert.
-    await userEvent.click(screen.getByRole('button', { name: /matching write-in/i }))
-    const rows = await screen.findAllByTestId('compare-write-in-row')
-    const delacroix = rows.map((r) => r.textContent ?? '').find((t) => t.includes('Delacroix'))
-    expect(delacroix).toBeDefined()
-    expect(delacroix).not.toContain('(')
+  it('puts two different write-ins in one cabin side by side', async () => {
+    const [abara, delacroix] = COMPARE.write_ins ?? []
+    renderModal({
+      ...COMPARE,
+      write_ins: [
+        { ...abara!, cls: 'conflict', live: delacroix!.live! },
+        { ...delacroix!, key: 'gamma-3', label: 'Gamma 3', cls: 'remove', draft: [] },
+      ],
+    })
+    expect(await writeInRows()).toEqual([
+      ['Gamma 1', 'Abara (4)', 'Delacroix'],
+      ['Gamma 3', 'nobody', 'Delacroix'],
+    ])
+    expect(await heading('compare-write-in-group-conflict')).toBe('1Different write-in')
+    expect(await heading('compare-write-in-group-remove')).toBe('1Only in CampMinder')
   })
 
-  it('collapses MATCHING write-ins behind a disclosure, as matching families are', async () => {
-    // Gamma 2 matches; Gamma 1 does not. Only the differing one is on screen
-    // at rest — a matched write-in is agreement, and agreement is what the
-    // family half already tucks away.
-    renderModal()
-    const rows = await screen.findAllByTestId('compare-write-in-row')
-    expect(rows.map((r) => r.textContent).some((t) => t?.includes('Gamma 1'))).toBe(true)
-    expect(rows.map((r) => r.textContent).some((t) => t?.includes('Gamma 2'))).toBe(false)
+  it('says what differs when both sides have the same name in the cabin', async () => {
+    const [abara] = COMPARE.write_ins ?? []
+    const guest = abara!.draft![0]!
+    renderModal({
+      ...COMPARE,
+      write_ins: [
+        {
+          ...abara!,
+          cls: 'conflict',
+          draft: [{ ...guest, note: 'Arrives Saturday' }],
+          live: [{ ...guest, write_in_key: 'jot-1' }],
+        },
+        // The size is always in the line, so it is not said twice.
+        {
+          ...abara!,
+          key: 'gamma-3',
+          label: 'Gamma 3',
+          cls: 'conflict',
+          draft: [guest],
+          live: [{ ...guest, party_size: 2 }],
+        },
+      ],
+    })
+    expect(await writeInRows()).toEqual([
+      [
+        'Gamma 1',
+        'Abara (4) note: Arrives Saturday, no Jotform',
+        'Abara (4) no note, Jotform linked',
+      ],
+      ['Gamma 3', 'Abara (4)', 'Abara (2)'],
+    ])
+  })
 
-    await userEvent.click(screen.getByRole('button', { name: /matching write-in/i }))
-    const after = await screen.findAllByTestId('compare-write-in-row')
-    expect(after.map((r) => r.textContent).some((t) => t?.includes('Gamma 2'))).toBe(true)
+  it('folds MATCHING write-ins away, and stays quiet about a size nobody typed', async () => {
+    // Gamma 2 matches; Gamma 1 does not. `party_size: null` is "occupies
+    // wholesale, never zero" (kindred#2540), so the name renders BARE.
+    renderModal()
+    expect((await writeInRows()).flat()).not.toContain('Gamma 2')
+    await openTheSame('compare-write-in-group-match')
+    expect(await writeInRows()).toContainEqual(['Gamma 2', 'Delacroix', 'Delacroix'])
   })
 })
 
-describe('ScenarioCompareModal — an arrow means the two sides differ', () => {
+describe('ScenarioCompareModal — a side with nobody says so', () => {
   // This block stands on its own rather than borrowing the first describe's
   // beforeEach: a sibling block that leans on a neighbour's mock setup passes
   // in a full run and dies under `vitest -t`, which is exactly how a mutation
@@ -580,74 +644,24 @@ describe('ScenarioCompareModal — an arrow means the two sides differ', () => {
     })
   })
 
-  /** `&rarr;` and `&mdash;` as the DOM actually holds them. */
-  const ARROW = '→'
-  const DASH = '—'
-
-  async function matchRowSaying(fragment: string): Promise<string> {
-    await screen.findAllByTestId('compare-difference-row')
-    await userEvent.click(screen.getByRole('button', { name: /matching famil/i }))
-    const rows = await screen.findAllByTestId('compare-match-row')
-    const row = rows.map((r) => r.textContent).find((t) => t.includes(fragment))
-    expect(row).toBeDefined()
-    return row ?? ''
-  }
-
-  it('names a matched cabin once instead of pointing an arrow at itself', async () => {
-    // Owner report: a match rendered `Alpha 1 -> Alpha 1 · Same cabin`, which
-    // spends a row's width restating agreement. The two sides ARE the same
-    // unit on a match -- that is what the verdict means -- so the row states
-    // it once and lets the pill carry the rest.
+  it('says "no cabin" on the side that placed nobody', async () => {
     renderModal()
-    const johnson = await matchRowSaying('The Johnson Family')
-    expect((johnson.match(/Alpha 1/g) ?? []).length).toBe(1)
-    expect(johnson).not.toContain(ARROW)
-    expect(johnson).toContain('Same cabin')
+    expect(await differenceCells()).toEqual([
+      ['Wren (6) · Rowan (9) Okafor', 'Beta 1 + Beta 2', 'Beta 1'],
+      ['The Novak Family', 'Beta 3', 'no cabin'],
+      ['The Ferraro Family', 'no cabin', 'Alpha 3'],
+    ])
   })
 
-  it('still reads as Both unassigned when neither side placed the family', async () => {
-    // The other half of `match` (§5.4), and the one an over-eager collapse
-    // would break: there is no unit on either side, so there is nothing to
-    // state once -- but the row must still SAY that agreement, not go blank.
+  it('says it on both sides of a family neither side placed', async () => {
+    // The other half of `match` (§5.4): the row must SAY that agreement, not
+    // go blank.
     renderModal()
-    const chen = await matchRowSaying('The Chen Family')
-    expect(chen).toContain('Both unassigned')
-    expect(chen).not.toContain(ARROW)
-    expect(chen).toContain(DASH)
-  })
-
-  it('keeps the arrow where the two boards genuinely disagree', async () => {
-    // A `conflict` is the only family verdict with two answers, so it is the
-    // only one that spells `scenario -> CampMinder`.
-    renderModal()
-    const rows = await differenceRows()
-    const okafor = rows.find((text) => text.includes('Rowan (9) Okafor')) ?? ''
-    expect(okafor).toContain(ARROW)
-    expect(okafor).toContain('Beta 1 + Beta 2')
-  })
-
-  it('keeps the one-sided arrow on add and remove, where the dash is the point', async () => {
-    // `Beta 3 -> —` and `— -> Alpha 3` are not restatements: the dash is the
-    // half of the comparison that holds nobody, and it only reads as an
-    // absence next to the side that does.
-    renderModal()
-    const rows = await differenceRows()
-    const novak = rows.find((text) => text.includes('The Novak Family')) ?? ''
-    const ferraro = rows.find((text) => text.includes('The Ferraro Family')) ?? ''
-    expect(novak).toContain(`Beta 3${ARROW}${DASH}`)
-    expect(ferraro).toContain(`${DASH}${ARROW}Alpha 3`)
-  })
-
-  it('names a matching write-in once too, keeping the halves in step', async () => {
-    // The write-in row carries the same `draft -> live` shape, so a matched
-    // building must not restate its occupants either.
-    renderModal()
-    await screen.findAllByTestId('compare-write-in-row')
-    await userEvent.click(screen.getByRole('button', { name: /matching write-in/i }))
-    const rows = await screen.findAllByTestId('compare-write-in-row')
-    const delacroix = rows.map((r) => r.textContent).find((t) => t.includes('Delacroix')) ?? ''
-    expect((delacroix.match(/Delacroix/g) ?? []).length).toBe(1)
-    expect(delacroix).not.toContain(ARROW)
+    expect(await matchRows()).toEqual([
+      ['The Johnson Family', 'Alpha 1', 'Alpha 1'],
+      ['The Garcia Family', 'Alpha 2', 'Alpha 2'],
+      ['The Chen Family', 'no cabin', 'no cabin'],
+    ])
   })
 })
 
@@ -738,15 +752,12 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
     expect(rows.some((t) => t.includes('Delta 1 + Delta 2'))).toBe(true)
   })
 
-  it('still says nothing for the side that holds nobody', async () => {
+  it('still says no cabin for the side that holds nobody', async () => {
     // An `add` has an empty mirror side, and "" there means UNPLACED -- it must
-    // keep reading as the em-dash, never as a name the board failed to supply.
+    // say so, never read as a name the board failed to supply.
     mockRosterUnits = deltaHouse(true)
     renderModal(WHOLE_HOUSE)
-    const rows = await differenceRows()
-    // The whole `add` row, exactly: the house the board draws, the arrow, and
-    // the em-dash for the side CampMinder never placed.
-    expect(rows.some((t) => t.includes('Delta House\u2192\u2014'))).toBe(true)
+    expect(await differenceCells()).toEqual([['The Adeyemi Family', 'Delta House', 'no cabin']])
   })
 
   /**
@@ -799,8 +810,9 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
   it('spells out the rooms when both sides roll up to the same card', async () => {
     mockRosterUnits = deltaHouse(true)
     renderModal(COLLIDING)
-    const rows = await differenceRows()
-    expect(rows.some((t) => t.includes('Delta House→Delta House (Delta 1)'))).toBe(true)
+    expect(await differenceCells()).toEqual([
+      ['The Okafor Family', 'Delta House', 'Delta House (Delta 1)'],
+    ])
   })
 
   it('leaves the side that named the house alone', async () => {
@@ -831,8 +843,9 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
         },
       ],
     })
-    const rows = await differenceRows()
-    expect(rows.some((t) => t.includes('Delta House (Delta 1)→Delta House (Delta 2)'))).toBe(true)
+    expect(await differenceCells()).toEqual([
+      ['The Okafor Family', 'Delta House (Delta 1)', 'Delta House (Delta 2)'],
+    ])
   })
 
   it('adds nothing to a conflict whose two labels already differ', async () => {
@@ -860,32 +873,22 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
         },
       ],
     })
-    const rows = await differenceRows()
-    const okafor = rows.find((t) => t.includes('The Okafor Family')) ?? ''
-    expect(okafor).toContain('Delta House→Echo House')
-    expect(okafor).not.toContain('(')
+    expect(await differenceCells()).toEqual([['The Okafor Family', 'Delta House', 'Echo House']])
   })
 
-  it('adds nothing to a match, whose one label is the agreement', async () => {
-    // A match states its unit ONCE and the pill carries the rest. Its roster
-    // label differs from the board's here -- rooms against the house -- and
+  it('adds nothing to a match, whose label is the agreement', async () => {
+    // A match says the same place on both sides. Its roster label differs from the board's here -- rooms against the house -- and
     // that difference is not a disagreement to explain.
     mockRosterUnits = deltaHouse(true)
     renderModal(COLLIDING)
-    await screen.findAllByTestId('compare-difference-row')
-    await userEvent.click(screen.getByRole('button', { name: /matching famil/i }))
-    const rows = await screen.findAllByTestId('compare-match-row')
-    const adeyemi =
-      rows.map((r) => r.textContent).find((t) => t.includes('The Adeyemi Family')) ?? ''
-    expect(adeyemi).toContain('Delta House')
-    expect(adeyemi).not.toContain('(')
+    expect(await matchRows()).toEqual([['The Adeyemi Family', 'Delta House', 'Delta House']])
   })
 
-  it('keeps the em-dash when the board can draw neither side', async () => {
+  it('never says "no cabin" of a placement the board cannot name', async () => {
     // A container whose rooms have fallen out of the payload is placed but
-    // undrawable (`boardLayout`'s invariant 2), so the board has no name for it
-    // -- and "" there means UNPLACED to `UnitLabel`. The footnote must not turn
-    // that em-dash into a stray ` (Delta House)`.
+    // undrawable (`boardLayout`'s invariant 2), so the board has no name for it.
+    // The family HAS a cabin on both sides, so the words for nobody would be
+    // false: a dash, and no stray ` (Delta House)` footnote.
     mockRosterUnits = [
       unitRow({ code: 'delta-house', name: 'Delta House', is_container: true, is_combined: false }),
     ]
@@ -902,10 +905,7 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
         },
       ],
     })
-    const rows = await differenceRows()
-    const okafor = rows.find((t) => t.includes('The Okafor Family')) ?? ''
-    expect(okafor).toContain('—→—')
-    expect(okafor).not.toContain('(')
+    expect(await differenceCells()).toEqual([['The Okafor Family', '—', '—']])
   })
 
   it('writes no empty parenthetical when the registry cannot name the units', async () => {
@@ -922,10 +922,7 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
       counts: { match: 0, both_unassigned: 0, conflict: 1, add: 0, remove: 0 },
       parties: [{ ...OKAFOR_CONFLICT, mirror_unit_label: '' }],
     })
-    const rows = await differenceRows()
-    const okafor = rows.find((t) => t.includes('The Okafor Family')) ?? ''
-    expect(okafor).toContain('Delta House→Delta House')
-    expect(okafor).not.toContain('(')
+    expect(await differenceCells()).toEqual([['The Okafor Family', 'Delta House', 'Delta House']])
   })
 
   it("says nothing extra when the board's registry is not loaded", async () => {
@@ -933,10 +930,7 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
     // and they already differ. Nothing collides, nothing is spelled out.
     mockRosterUnits = undefined
     renderModal(COLLIDING)
-    const rows = await differenceRows()
-    const okafor = rows.find((t) => t.includes('The Okafor Family')) ?? ''
-    expect(okafor).toContain('Delta House→Delta 1')
-    expect(okafor).not.toContain('(')
+    expect(await differenceCells()).toEqual([['The Okafor Family', 'Delta House', 'Delta 1']])
   })
 
   /**
@@ -944,9 +938,8 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
    * `compare_placements` compares the rooms each side occupies (2026-09-01), the
    * server can emit a `match` whose two sides name DIFFERENT codes -- CampMinder
    * in the complete room set, the plan on the house above them. Every other
-   * match fixture in this file names identical codes on both sides, so the
-   * single-label render `scenarioText || mirrorText` was never exercised on the
-   * shape where the two labels can disagree.
+   * match fixture in this file names identical codes on both sides, so a match
+   * whose two labels can disagree was never exercised.
    */
   const CROSS_GRAIN_MATCH: ScenarioCompare = {
     ...COMPARE,
@@ -968,45 +961,24 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
     write_ins: [],
   }
 
-  async function matchRowSaying(fragment: string): Promise<string> {
-    // `findByRole`, not `getByRole`: this fixture has no difference rows to
-    // await, so the toggle itself is the first thing that proves the query
-    // resolved. The sibling helper in the arrow block waits on a difference row
-    // instead, which its own fixture happens to have.
-    const toggle = await screen.findByRole('button', { name: /matching famil/i })
-    await userEvent.click(toggle)
-    const rows = await screen.findAllByTestId('compare-match-row')
-    return rows.map((r) => r.textContent).find((t) => t.includes(fragment)) ?? ''
-  }
-
-  it('names a house-against-its-rooms match once, by the card the board draws', async () => {
+  it('names a house-against-its-rooms match by the card the board draws, on both sides', async () => {
     // The registry is loaded, so the roll-up resolves BOTH sides to the one
     // card -- the container from above and its complete room set from below.
-    // The labels coincide, and the row states the card once with no arrow.
-    mockRosterUnits = deltaHouse(true)
-    renderModal(CROSS_GRAIN_MATCH)
-    const adeyemi = await matchRowSaying('The Adeyemi Family')
-    expect(adeyemi).toContain('Same cabin')
-    expect(adeyemi).not.toContain('→')
-    expect((adeyemi.match(/Delta House/g) ?? []).length).toBe(1)
     // The rooms are the mirror's spelling of the SAME space; naming them here
     // would read as a second, different placement.
-    expect(adeyemi).not.toContain('Delta 1 + Delta 2')
+    mockRosterUnits = deltaHouse(true)
+    renderModal(CROSS_GRAIN_MATCH)
+    expect(await matchRows()).toEqual([['The Adeyemi Family', 'Delta House', 'Delta House']])
   })
 
-  it('states the plan’s side when a cold open leaves the two labels spelled differently', async () => {
+  it('says the plan’s name on both sides when a cold open spells them differently', async () => {
     // No registry, so `sideLabel` falls back to each side's roster label and
     // they genuinely differ -- `Delta House` against `Delta 1 + Delta 2`, two
-    // spellings of one space. `scenarioText || mirrorText` keeps the plan's,
-    // which is the half staff are working in, and the pill still says the two
-    // agree. Pinned because the alternative -- rendering both, or the mirror's
-    // -- would read as a disagreement under a `Same cabin` verdict.
+    // spellings of one space. The plan's is the half staff are working in, and
+    // two names under "The same in both" would read as a disagreement.
     mockRosterUnits = undefined
     renderModal(CROSS_GRAIN_MATCH)
-    const adeyemi = await matchRowSaying('The Adeyemi Family')
-    expect(adeyemi).toContain('Same cabin')
-    expect(adeyemi).not.toContain('→')
-    expect(adeyemi).toContain('Delta House')
+    expect(await matchRows()).toEqual([['The Adeyemi Family', 'Delta House', 'Delta House']])
   })
 })
 
@@ -1031,18 +1003,16 @@ describe('ScenarioCompareModal — the noun is the weekend’s', () => {
   })
 
   it.each([
-    ['adult', 1, 'guest', 'guest'],
-    ['adult', 2, 'guest', 'guests'],
+    ['adult', 1, 'guest'],
+    ['adult', 2, 'guest'],
     // Person grain on a family weekend is an Adult Reg card: still "family".
-    ['family', 1, 'family', 'family'],
-    ['family', 2, 'family', 'families'],
-  ])('on an %s session with %i matching', async (sessionType, count, one, noun) => {
+    ['family', 1, 'family'],
+    ['family', 2, 'family'],
+  ])('on an %s session with %i matching', async (sessionType, count, one) => {
     renderModal(agreeing(count), sessionType)
     expect(
       await screen.findByText(`Every ${one} is in the same place in this plan and in CampMinder.`)
     ).toBeInTheDocument()
-    const label = `${String(count)} matching ${noun}`
-    await userEvent.click(screen.getByRole('button', { name: `Show ${label}` }))
-    expect(screen.getByRole('button', { name: `Hide ${label}` })).toBeInTheDocument()
+    expect(await heading('compare-group-match')).toBe(`${String(count)}The same in both`)
   })
 })

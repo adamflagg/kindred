@@ -183,14 +183,9 @@ save, because the season's data changed after the run (enrolment, the cabin, or 
 ---
 
 #### POST /api/solver/pre-validate
-Check a solver request for impossible requests and capacity problems before running it. Takes the same body as `POST /api/solver/run`. Uses the same impossibility check as `DirectBunkingSolver._validate_requests`, so the two cannot drift.
+Check a solver request for impossible requests, and for planned cabins with fewer beds than enrolled campers, before running it. Takes the same body as `POST /api/solver/run`. Uses the same impossibility check as `DirectBunkingSolver._validate_requests`, so the two cannot drift.
 
-**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass.
-
----
-
-#### POST /api/solver/run-multi-session
-Run the solver for each child session of a parent session. Body: `parent_session_cm_id`, `year`, `scenario` (required, as above), `apply_results`, `time_limit_per_session`, `solve_by_sex` (default true), `respect_locks`.
+**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass. Too few beds (boys, girls or all-gender) is one entry in `warnings` and leaves `valid` true: staff adjust the cabins after a plan exists. The entry adds that Optimize will stop, for whom and why, when the solver can't seat an area: more campers than 13 to a cabin holds (for all-gender, also in one group's own cabins), no unlocked cabin of that kind, or too few girls or boys to put 8 in each cabin they need. That sentence is the whole entry when the beds add up. When every camper is in a locked cabin, the entry says instead that Optimize has nobody to place. For that it reads the `scenario`'s placements in the `locked_bunk_cm_ids` cabins, as a run would. No cabins at all is an error.
 
 ---
 
@@ -202,18 +197,8 @@ Cancel an in-flight sweep (204; an unknown id is a no-op).
 
 ---
 
-#### POST /api/sessions/{session_cm_id}/clear-assignments
-Delete the draft assignments of a session and its related sessions in one scenario. Body: `session_cm_id`, `year`, `scenario` (required, 422 without it).
-
----
-
 #### GET /api/solver/logs and GET /api/solver/logs/{session_id}
 List the persisted solver run logs under `logs/solver/`, or fetch the logs of one session (optional `run_id` query parameter). Logs older than 30 days are pruned as new ones are written.
-
----
-
-#### POST /api/solver/run/{run_id}/analyze
-Returns 501: "Analysis functionality is being reimplemented".
 
 ---
 
@@ -365,13 +350,6 @@ Move several campers in one save: everyone moves or nobody does. The board's cab
 
 ---
 
-#### POST /api/scenarios/{scenario_id}/solve
-Run the solver on a scenario. No request body. Reads the scenario's draft assignments (not production) and produces optimized assignments for it.
-
-**Response:** `{"run_id": ..., "status": "started", "message": ...}`; poll `GET /api/solver/run/{run_id}`.
-
----
-
 #### POST /api/scenarios/{scenario_id}/clear
 Clear all assignments from a scenario.
 
@@ -391,9 +369,6 @@ Clear all assignments from a scenario.
 
 #### GET /api/scenarios/score
 Evaluate the solver objective score of a scenario or of production. Query: `session_id`, `year` (both required), `scenario_id` (omit for production). Returns the same score the optimizer would compute, so scenarios can be compared.
-
-#### POST /api/scenarios/{scenario_id}/analyze
-Returns 501: "Analysis functionality is being reimplemented".
 
 ---
 
@@ -460,7 +435,7 @@ Validate current bunking assignments for a session, checking for constraint viol
         "bunk_id": "101",
         "bunk_name": "Cabin A"
       },
-      "affected_ids": ["4261"]
+      "affected_ids": ["101"]
     }
   ],
   "validated_at": "2025-01-28T10:30:00Z",
@@ -469,7 +444,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 }
 ```
 
-`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, per-field request stats (`field_stats`) and the material-parent counters. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
+`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, `placed_by_area` (enrolled campers who have a cabin: girls, boys, all-gender), per-field request stats (`field_stats`) and the material-parent counters. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
 
 **Validation Checks Performed:**
 - **Capacity Validation**: over-capacity bunks (`capacity_violation`)
@@ -478,6 +453,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 - **Flow and level**: `age_flow_inversion`, `level_regression`
 - **Isolation**: `isolation_risk`
 - **Assignment Coverage**: `unassigned_campers`, `stale_assignments`, `no_requests`
+- **Data to fix in CampMinder**: `missing_birthdate`, one per enrolled camper with no birthdate. The age checks leave them out.
 
 **Severity Levels:**
 - `error`: Critical issues that must be resolved (e.g., negative request violations)
@@ -494,10 +470,22 @@ Per-camper request satisfaction for a session and scenario. Query: `session` (Ca
 ### Request Merge and Split
 
 #### POST /api/requests/merge
-Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_target_from` (must be one of them), `final_type`. Returns `merged_request_id`, `merged_request_ids` (the soft-deleted ones), `source_fields`, `confidence_score`.
+Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_target_from` (must be one of them), `final_type`, and optionally `status` (only `resolved`). Returns `merged_request_id`, `merged_request_ids` (the soft-deleted ones), `source_fields`, `confidence_score`.
+
+The result has the target of `keep_target_from` and the type `final_type`. It is one transaction: everything is saved or nothing is. If another of the merged requests already is that result (same target, type and source), that one stays and `merged_request_id` is its id.
+
+The result keeps the status of `keep_target_from`, except that a staff "do not bunk with" in force stays in force. With `status: "resolved"` it is approved: the Requests tab sends that when picking a camper led to the merge, because a pick approves a request.
+
+- **400**: the merge would weaken a staff "do not bunk with" (another type, a source the solver treats as a wish, or another camper), or `final_type` can't come from that source, or it would turn an age preference into a request about a camper or the reverse
+- **409**: one of them was already merged away, a request outside the merge already says exactly this, or someone else changed one of them first
+- **504**: the save may or may not have gone through
 
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge. The request that stays then names only the sources it still has: its own, and those of the requests still merged into it. If the source that counted leaves, the strongest one left counts.
+
+- **400**: the request that stays has a type its remaining source can't have (staff changed the type after the merge)
+- **409**: it would become the same as another request of this camper (same target, type and source), or someone else changed one of them first
+- **504**: the save may or may not have gone through
 
 ---
 
@@ -517,7 +505,6 @@ The API uses standard HTTP status codes:
 - **404 Not Found**: Resource not found
 - **409 Conflict**: A solver run for this session is already in progress
 - **422 Unprocessable Entity**: Validation error, or a missing scenario
-- **501 Not Implemented**: The `analyze` endpoints
 - **500 Internal Server Error**: Server error
 - **503 Service Unavailable**: PocketBase could not be reached to check the session token. The token is still good, so retry; only a 401 means sign in again
 
@@ -617,8 +604,14 @@ PUT /api/scenarios/{id}/assignments
   "locked": true
 }
 
-# 3. Run solver with adjustments
-POST /api/scenarios/{id}/solve
+# 3. Run the solver on the scenario, then apply the result to it
+POST /api/solver/run
+{
+  "session_cm_id": 1000001,
+  "year": 2025,
+  "scenario": "{id}"
+}
+POST /api/solver/apply/{run_id}
 
 # 4. Review and compare results
 GET /api/scenarios/score?session_id=1000001&year=2025&scenario_id={id}

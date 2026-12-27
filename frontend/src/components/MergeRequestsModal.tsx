@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitMerge, AlertCircle, User, HelpCircle } from 'lucide-react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { REQUEST_TYPE_OPTIONS, requestTypeLabel } from '../utils/requestTypeLabel'
 import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
@@ -12,22 +13,31 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL } from '../kit/tokens'
+
+export interface MergeOffer {
+  /** The request whose camper to keep. */
+  targetId: string
+  type: BunkRequestsRequestTypeOptions
+  /** Staff just picked that camper. A pick approves a request, so the merged one is approved. */
+  approve: boolean
+}
 
 interface MergeRequestsModalProps {
   isOpen: boolean
   onClose: () => void
   requests: BunkRequestsResponse[]
+  /** What an edit that led here asked for, offered first. The requests are still as they were before it. */
+  offer?: MergeOffer | undefined
   onMergeComplete: () => void
   /**
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538).
    *
    * Load-bearing for CORRECTNESS here, not just for tidiness. Always-mounted,
-   * `selectedTargetId` and `finalType` below are `useState(requests[0]…)`
-   * initializers that run ONCE at mount and never re-derive -- so a second
-   * open on a different pair would keep the first pair's target and Merge
-   * would POST a `keep_target_from` that is no longer on screen.
+   * `selectedTargetId` below is a `useState(requests[0]…)` initializer that
+   * runs ONCE at mount and never re-derives -- so a second open on a different
+   * pair would keep the first pair's target and Merge would POST a
+   * `keep_target_from` that is no longer on screen.
    */
   nonce?: number
   /** Modal's afterLeave, so the parent can release its retained snapshot. */
@@ -70,13 +80,30 @@ export default function MergeRequestsModal({
 
 type MergeRequestsFormProps = Omit<MergeRequestsModalProps, 'nonce' | 'afterLeave'>
 
-function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: MergeRequestsFormProps) {
+function MergeRequestsForm({
+  isOpen,
+  onClose,
+  requests,
+  offer,
+  onMergeComplete,
+}: MergeRequestsFormProps) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  const [selectedTargetId, setSelectedTargetId] = useState<string>(requests[0]?.id ?? '')
-  const [finalType, setFinalType] = useState<BunkRequestsRequestTypeOptions>(
-    requests[0]?.request_type ?? BunkRequestsRequestTypeOptions.bunk_with
+  const [selectedTargetId, setSelectedTargetId] = useState<string>(
+    offer?.targetId ?? requests[0]?.id ?? ''
   )
+  // The type of the request being kept, until staff pick one. The merge saves it, so it must not stay on the
+  // first request's type when they keep the other.
+  const [pickedType, setPickedType] = useState<BunkRequestsRequestTypeOptions | null>(
+    offer?.type ?? null
+  )
+  const finalType =
+    pickedType ??
+    requests.find((r) => r.id === selectedTargetId)?.request_type ??
+    BunkRequestsRequestTypeOptions.bunk_with
+  // The approval is for the camper just picked, so it goes if staff keep the other request's camper instead.
+  const approves = offer?.approve === true && selectedTargetId === offer.targetId
+  const selectedStatus = requests.find((r) => r.id === selectedTargetId)?.status
   const [error, setError] = useState<string | null>(null)
 
   // Compute combined source fields preview
@@ -186,6 +213,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           request_ids: requests.map((r) => r.id),
           keep_target_from: selectedTargetId,
           final_type: finalType,
+          ...(approves && { status: 'resolved' }),
         }),
       })
 
@@ -260,7 +288,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                       Request {index + 1}
                     </span>
                     {selectedTargetId === request.id && (
-                      <Chip shape="r-2x0.5-xs" tone="primary.primary-foreground.nodark">
+                      <Chip shape="pill" tone="solid">
                         Selected
                       </Chip>
                     )}
@@ -271,7 +299,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                   <div className="text-sm">
                     <span className="font-medium">Type:</span>{' '}
                     <span className="text-muted-foreground">
-                      {request.request_type.replace('_', ' ')}
+                      {requestTypeLabel(request.request_type)}
                     </span>
                   </div>
                   <div className="text-sm">
@@ -302,20 +330,22 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
 
         {/* Final type selection */}
         <div>
-          <label htmlFor="final-type" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <label htmlFor="final-type" className={`${KIT_FIELD_LABEL} mb-2`}>
             Final Request Type:
           </label>
           <NativeSelect
-            look="requestType"
+            look="field"
             id="final-type"
             aria-label="Final request type"
             value={finalType}
-            onChange={(e) => setFinalType(e.target.value as BunkRequestsRequestTypeOptions)}
+            onChange={(e) => setPickedType(e.target.value as BunkRequestsRequestTypeOptions)}
             className="w-full"
           >
-            <option value={BunkRequestsRequestTypeOptions.bunk_with}>Bunk With</option>
-            <option value={BunkRequestsRequestTypeOptions.not_bunk_with}>Not Bunk With</option>
-            <option value={BunkRequestsRequestTypeOptions.age_preference}>Age Preference</option>
+            {REQUEST_TYPE_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </NativeSelect>
         </div>
 
@@ -326,8 +356,8 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             {combinedSourceFields.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {combinedSourceFields.map((field) => (
-                  <Chip key={field} shape="r-2x1-xs" tone="primary_10.primary.nodark">
-                    {field}
+                  <Chip key={field} shape="pill" tone="ok">
+                    {formatSourceField(field)}
                   </Chip>
                 ))}
               </div>
@@ -337,20 +367,25 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           </div>
         </div>
 
+        {/* Only after a camper pick: any other merge keeps the selected request's status, as it always has. */}
+        {offer?.approve && (
+          <p className="text-sm">
+            {approves
+              ? 'The merged request will be approved, because you just picked this camper.'
+              : `The merged request will be ${selectedStatus === 'resolved' ? 'approved' : selectedStatus}, as the request you selected is now.`}
+          </p>
+        )}
+
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-          >
+          <button type="button" onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
           <button
             type="button"
             onClick={handleMerge}
             disabled={mergeMutation.isPending}
-            className={BUTTON_LOOK.solidMdIconDim}
+            className={KIT_BTN}
           >
             {mergeMutation.isPending ? (
               <>

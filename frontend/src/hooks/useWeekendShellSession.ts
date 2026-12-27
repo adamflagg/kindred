@@ -31,12 +31,12 @@ import { useWeekendSessions } from './useWeekendRoster'
 /**
  * The `/weekend` children that are NOT a weekend reference.
  *
- * `sessions` is the lander; `user` and `users` are the shared-route redirects
+ * `sessions` is the lander and `setup` the settings; `user` and `users` are the shared-route redirects
  * registered under this layout. Mirrors the route table in `App.tsx` — a new
  * static child added there must be added here, or the shell will try to
  * resolve its name as a weekend slug.
  */
-const NON_WEEKEND_SEGMENTS = new Set(['sessions', 'user', 'users'])
+const NON_WEEKEND_SEGMENTS = new Set(['sessions', 'setup', 'user', 'users'])
 
 /**
  * The `:sessionRef` segment of a weekend URL, or undefined when the path does

@@ -7,6 +7,8 @@ Covers BOTH repositories (METRICS_SQL_ENABLED defaults to true → SQL repo is l
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -52,7 +54,8 @@ async def test_pb_repo_ignores_malformed_keys():
     assert await repo.fetch_budget_config(2026) == {}
 
 
-def _sql_conn_with_budget(rows: list[tuple[str, dict[str, Any]]]) -> sqlite3.Connection:
+@contextmanager
+def _sql_conn_with_budget(rows: list[tuple[str, dict[str, Any]]]) -> Iterator[sqlite3.Connection]:
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     conn.execute("CREATE TABLE config (config_key TEXT, value TEXT, category TEXT, subcategory TEXT)")
@@ -62,33 +65,36 @@ def _sql_conn_with_budget(rows: list[tuple[str, dict[str, Any]]]) -> sqlite3.Con
             (key, json.dumps(val), "budget", "2026"),
         )
     conn.commit()
-    return conn
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 @pytest.mark.asyncio
 async def test_sql_repo_parses_session_and_type_keys():
-    conn = _sql_conn_with_budget(
+    with _sql_conn_with_budget(
         [
             ("session_9235404", {"participant_goal": 200, "session_fee": 5000}),
             ("type_scit", {"participant_goal": 50, "session_fee": 1500}),
             ("type_tli", {"participant_goal": 40, "session_fee": 2000}),
         ]
-    )
-    repo = MetricsSQLRepository(conn)
-    result = await repo.fetch_budget_config(2026)
+    ) as conn:
+        repo = MetricsSQLRepository(conn)
+        result = await repo.fetch_budget_config(2026)
 
-    assert result[9235404]["participant_goal"] == 200
-    # The stored row may still carry a stale session_fee; it is never handed on (#3048).
-    assert result["type:scit"] == {"participant_goal": 50}
-    assert "session_fee" not in result["type:tli"]
-    assert "session_fee" not in result[9235404]
+        assert result[9235404]["participant_goal"] == 200
+        # The stored row may still carry a stale session_fee; it is never handed on (#3048).
+        assert result["type:scit"] == {"participant_goal": 50}
+        assert "session_fee" not in result["type:tli"]
+        assert "session_fee" not in result[9235404]
 
 
 @pytest.mark.asyncio
 async def test_sql_repo_ignores_malformed_keys():
-    conn = _sql_conn_with_budget([("bogus_key", {"x": 1}), ("type_", {"x": 2}), ("session_NaN", {"x": 3})])
-    repo = MetricsSQLRepository(conn)
-    assert await repo.fetch_budget_config(2026) == {}
+    with _sql_conn_with_budget([("bogus_key", {"x": 1}), ("type_", {"x": 2}), ("session_NaN", {"x": 3})]) as conn:
+        repo = MetricsSQLRepository(conn)
+        assert await repo.fetch_budget_config(2026) == {}
 
 
 @pytest.mark.asyncio

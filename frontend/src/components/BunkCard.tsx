@@ -8,8 +8,8 @@ import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
 import { useBunkRequestsFromContext } from '../hooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
-import { getDisplayAgeForYear } from '../utils/displayAge'
-import { displayCampMinderAge } from '../utils/age'
+import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
+import { ageToMonths, displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { BunkUtilizationBar } from './BunkUtilizationBar'
@@ -17,7 +17,7 @@ import { BunkWarnings } from './BunkWarnings'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN } from '../kit/tokens'
 import { CsvButton } from '../kit/CsvButton'
 
 interface BunkCardProps {
@@ -110,15 +110,16 @@ function BunkCard({
           ? 'text-yellow-600 dark:text-yellow-400'
           : 'text-green-600 dark:text-green-400'
 
+  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range and the gap
+  // warning (these two through `shownAge`) and the CSV all read it, so none of them can disagree with
+  // the ages printed. Never the stored snapshot, which drifts with each row's sync date.
+  const displayAgeOf = (c: Camper) =>
+    getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date)
+
   // Calculate grade distribution, age range, and capacity warnings
   // React Compiler will automatically optimize these calculations
   const calculateBunkStats = () => {
-    // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the
-    // order, the range and the gap warning all read it, so none of them can
-    // disagree with the ages printed. Never the stored snapshot, which drifts
-    // with each row's sync date.
-    const ageOf = (c: Camper) =>
-      getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date) ?? 0
+    const ageOf = (c: Camper) => displayAgeOf(c) ?? 0
     const byAge = (a: Camper, b: Camper) => ageOf(a) - ageOf(b)
 
     // Quick path when dragging - just sort campers
@@ -203,21 +204,18 @@ function BunkCard({
       gradeRatioWarning = gradesWithPercentages.some((g) => g.percentage > 67)
     }
 
-    // Calculate age range (24 months = 2 years)
+    // Calculate age range (24 months = 2 years). A camper with no birthdate has no age, so it leaves them out;
+    // Check Bunking lists them (owner ruling 2026-12-23).
     let ageRange = null
     let ageGapWarning = false
-    if (sorted.length > 0) {
-      const youngestCamper = sorted[0]
-      const oldestCamper = sorted.at(-1)
-      if (!youngestCamper || !oldestCamper) {
-        ageRange = null
-        ageGapWarning = false
-      } else {
-        const youngest = ageOf(youngestCamper)
-        const oldest = ageOf(oldestCamper)
-        ageRange = { youngest, oldest }
-        ageGapWarning = oldest - youngest > 2.0 // 24 months
-      }
+    const ages = sorted
+      .map((c) => shownAge(c, viewingYear, c.expand?.session?.start_date))
+      .filter((age) => age !== null)
+    const youngest = ages[0]
+    const oldest = ages.at(-1)
+    if (youngest !== undefined && oldest !== undefined) {
+      ageRange = { youngest, oldest }
+      ageGapWarning = ageToMonths(oldest) - ageToMonths(youngest) > 24
     }
 
     return {
@@ -345,7 +343,7 @@ function BunkCard({
                   .filter((c) => c.expand?.session)
                   .map((c) => c.expand!.session!)
                   .filter((s, idx, arr) => arr.findIndex((x) => x.cm_id === s.cm_id) === idx)
-                const rows = buildCamperRows(bunk.campers, sessions)
+                const rows = buildCamperRows(bunk.campers, sessions, { ageOf: displayAgeOf })
                 const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                 const sessionName = sessions[0]?.name ?? ''
                 const sessionPart = sessionName ? `-${slugify(sessionName)}` : ''
@@ -356,7 +354,7 @@ function BunkCard({
           {onSwapClick && (
             <button
               onClick={onSwapClick}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title="Swap this bunk's roster with another bunk"
               aria-label="Swap bunk"
             >
@@ -366,7 +364,7 @@ function BunkCard({
           {onShowSocialGraph && bunk.campers.length > 0 && (
             <button
               onClick={onShowSocialGraph}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title="View social network"
             >
               <Network className="h-5 w-5" />
@@ -375,7 +373,7 @@ function BunkCard({
           {onToggleLock && (
             <button
               onClick={onToggleLock}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-label={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-pressed={!!isLocked}

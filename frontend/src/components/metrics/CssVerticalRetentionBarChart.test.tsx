@@ -22,15 +22,18 @@ describe('CssVerticalRetentionBarChart number format', () => {
   })
 })
 
-describe('CssVerticalRetentionBarChart shortenLabel (P-20 option B)', () => {
+describe('CssVerticalRetentionBarChart axisNames (P-20 option B)', () => {
   const schools: RetentionRateBarItem[] = [
     { name: 'Harbor School', retentionRate: 0.61, baseCount: 22, returnedCount: 13 },
     { name: 'Riverbend Community School', retentionRate: 0.58, baseCount: 31, returnedCount: 18 },
   ]
-  const shorten = (n: string) => n.replace(/\s+School$/, '').replace(/\bCommunity\b/, 'Comm.')
+  const axisNames = ({ name }: RetentionRateBarItem) => [
+    name.replace(/\s+School$/, '').replace(/\bCommunity\b/, 'Comm.'),
+    name,
+  ]
 
   it('writes the shortened names on the axis', () => {
-    render(<CssVerticalRetentionBarChart data={schools} title="By school" shortenLabel={shorten} />)
+    render(<CssVerticalRetentionBarChart data={schools} title="By school" axisNames={axisNames} />)
     expect(screen.getByText('Harbor')).toBeInTheDocument()
     expect(screen.getByText('Riverbend Comm.')).toBeInTheDocument()
     expect(screen.queryByText('Harbor School')).not.toBeInTheDocument()
@@ -41,14 +44,14 @@ describe('CssVerticalRetentionBarChart shortenLabel (P-20 option B)', () => {
       { name: 'Harbor School', retentionRate: 0.61, baseCount: 22, returnedCount: 13 },
       { name: 'Harbor', retentionRate: 0.5, baseCount: 20, returnedCount: 10 },
     ]
-    render(<CssVerticalRetentionBarChart data={twins} title="By school" shortenLabel={shorten} />)
+    render(<CssVerticalRetentionBarChart data={twins} title="By school" axisNames={axisNames} />)
     expect(screen.getByText('Harbor School')).toBeInTheDocument()
     expect(screen.getByText('Harbor')).toBeInTheDocument()
   })
 
   it('names the full name in the tooltip', () => {
     const { container } = render(
-      <CssVerticalRetentionBarChart data={schools} title="By school" shortenLabel={shorten} />
+      <CssVerticalRetentionBarChart data={schools} title="By school" axisNames={axisNames} />
     )
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const column = barsArea.querySelector(':scope > [style*="max-width"]') as HTMLElement
@@ -63,7 +66,7 @@ describe('CssVerticalRetentionBarChart shortenLabel (P-20 option B)', () => {
       <CssVerticalRetentionBarChart
         data={schools}
         title="By school"
-        shortenLabel={shorten}
+        axisNames={axisNames}
         onBarClick={onClick}
       />
     )
@@ -82,7 +85,7 @@ describe('CssVerticalRetentionBarChart shortenLabel (P-20 option B)', () => {
         title="By school"
         topN={1}
         sortBy="count"
-        shortenLabel={shorten}
+        axisNames={axisNames}
       />
     )
     // The tiny "Harbor" is cut by topN, so nothing on the chart collides.

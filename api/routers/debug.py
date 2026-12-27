@@ -1,9 +1,7 @@
 """Debug Router - Debug tools for pipeline analysis, Phase 1 AI parse iteration, and on-demand phase execution."""
 
-import json
 import os
 import re
-from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -44,7 +42,6 @@ from bunking.sync.bunk_request_processor.services.phase1_parse_service import Ph
 
 from ..constants.collections import (
     ATTENDEES,
-    BUNK_REQUESTS,
     DEBUG_PIPELINE_RUNS,
     DEBUG_PIPELINE_SUMMARY,
     DEBUG_PIPELINE_TRACES,
@@ -70,8 +67,6 @@ from ..schemas.debug import (
     ParseResultWithSource,
     Phase1OnlyRequest,
     Phase1OnlyResponse,
-    ProductionRequestItem,
-    ProductionRequestsResponse,
     PromptContentResponse,
     PromptListItem,
     PromptListResponse,
@@ -97,7 +92,7 @@ from ..schemas.pipeline_debug import (
     RunPhase2Request,
     RunPhase3Request,
 )
-from ..settings import get_settings
+from ..services.camp_calendar import default_season_year
 from ..utils.pb_error import pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.retired import LIVE_FILTER
@@ -150,109 +145,11 @@ def get_session_repository() -> SessionRepository:
     return SessionRepository(pb)
 
 
-class BunkRequestsRepository:
-    """Simple repository for fetching bunk_requests for debug display."""
-
-    def __init__(self, pb_client: Any) -> None:
-        """Initialize with PocketBase client."""
-        self.pb = pb_client
-
-    def find_by_requester(
-        self,
-        camper_cm_id: int,
-        *,
-        year: int,
-        session_cm_id: int | None = None,
-    ) -> list[dict[str, Any]]:
-        """Find all bunk_requests for a camper.
-
-        Args:
-            camper_cm_id: CampMinder ID of the requester
-            year: Year to filter by
-            session_cm_id: Optional session filter
-
-        Returns:
-            List of bunk_request records as dicts
-        """
-        filter_parts = [
-            f"requester_id = {camper_cm_id}",
-            f"year = {year}",
-            'merged_into = ""',  # Exclude soft-deleted/merged requests
-        ]
-
-        if session_cm_id is not None:
-            filter_parts.append(f"session_id = {session_cm_id}")
-
-        filter_str = " && ".join(filter_parts)
-
-        try:
-            result = self.pb.collection(BUNK_REQUESTS).get_full_list(
-                query_params={"filter": filter_str, "sort": "source_field,created"}
-            )
-
-            # Convert PocketBase records to dicts
-            records = []
-            for item in result:
-                # Parse JSON fields
-                keywords = []
-                if hasattr(item, "keywords_found") and item.keywords_found:
-                    if isinstance(item.keywords_found, list):
-                        keywords = item.keywords_found
-                    elif isinstance(item.keywords_found, str):
-                        try:
-                            keywords = json.loads(item.keywords_found)
-                        except json.JSONDecodeError:
-                            pass
-
-                ai_p1 = None
-                if hasattr(item, "ai_p1_reasoning") and item.ai_p1_reasoning:
-                    if isinstance(item.ai_p1_reasoning, dict):
-                        ai_p1 = item.ai_p1_reasoning
-                    elif isinstance(item.ai_p1_reasoning, str):
-                        try:
-                            ai_p1 = json.loads(item.ai_p1_reasoning)
-                        except json.JSONDecodeError:
-                            pass
-
-                records.append(
-                    {
-                        "id": item.id,
-                        "requester_id": getattr(item, "requester_id", None),
-                        "requestee_id": getattr(item, "requestee_id", None),
-                        "requested_person_name": getattr(item, "requested_person_name", None),
-                        "request_type": getattr(item, "request_type", None),
-                        "source_field": getattr(item, "source_field", None),
-                        "confidence_score": getattr(item, "confidence_score", None),
-                        "confidence_level": getattr(item, "confidence_level", None),
-                        "keywords_found": keywords,
-                        "parse_notes": getattr(item, "parse_notes", None),
-                        "ai_p1_reasoning": ai_p1,
-                        "status": getattr(item, "status", None),
-                        "is_active": getattr(item, "is_active", None),
-                        "original_text": getattr(item, "original_text", None),
-                    }
-                )
-
-            return records
-
-        except Exception as e:
-            logger.warning(f"Error finding bunk_requests for requester {camper_cm_id}: {e}")
-            return []
-
-
-def get_bunk_requests_repository() -> BunkRequestsRepository:
-    """Get a BunkRequestsRepository instance."""
-    return BunkRequestsRepository(pb)
-
-
 def get_original_requests_loader() -> OriginalRequestsLoader:
-    """Get an OriginalRequestsLoader instance."""
-    settings = get_settings()
-    # Use current year from settings or default to 2025
-    year = getattr(settings, "current_year", 2025)
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
-    return loader
+    """A loader for reading answers by ID, which needs no season. Its enrollments are not loaded: call
+    for_year(answer.year) for those.
+    """
+    return OriginalRequestsLoader(pb, default_season_year())
 
 
 async def get_phase1_debug_service() -> Phase1DebugService:
@@ -1075,69 +972,6 @@ async def update_prompt(
 
 
 # =============================================================================
-# Production Requests Endpoint (3-Column Layout)
-# =============================================================================
-
-
-@router.get("/production-requests/{camper_cm_id}", response_model=ProductionRequestsResponse)
-async def get_production_requests(
-    camper_cm_id: int,
-    year: int = Query(description="Year to filter by (required)", ge=2000, le=2100),
-    session_cm_id: int | None = Query(default=None, description="Filter by session CM ID"),
-    user: AuthUser = Depends(require_admin),
-) -> ProductionRequestsResponse:
-    """Get all production bunk_requests for a camper, grouped by source_field.
-
-    This endpoint is used by the 3-column debug layout to show production
-    data in the right column, allowing side-by-side comparison with debug
-    parse results in the center column.
-
-    Args:
-        camper_cm_id: CampMinder ID of the camper
-        year: Year to filter by (required)
-        session_cm_id: Optional session filter
-
-    Returns:
-        Production requests grouped by source_field (bunk_request_form, staff_not_bunk_with, etc.)
-    """
-    bunk_repo = get_bunk_requests_repository()
-
-    # Fetch all bunk_requests for this camper
-    records = bunk_repo.find_by_requester(
-        camper_cm_id,
-        year=year,
-        session_cm_id=session_cm_id,
-    )
-
-    # Group by source_field
-    groups: dict[str, list[ProductionRequestItem]] = defaultdict(list)
-
-    for record in records:
-        source_field = record.get("source_field") or "unknown"
-        groups[source_field].append(
-            ProductionRequestItem(
-                id=record.get("id", ""),
-                requestee_id=record.get("requestee_id"),
-                requested_person_name=record.get("requested_person_name"),
-                request_type=record.get("request_type", ""),
-                confidence_score=record.get("confidence_score"),
-                confidence_level=record.get("confidence_level"),
-                keywords_found=record.get("keywords_found", []),
-                parse_notes=record.get("parse_notes"),
-                ai_p1_reasoning=record.get("ai_p1_reasoning"),
-                status=record.get("status"),
-                is_active=record.get("is_active"),
-                original_text=record.get("original_text"),
-            )
-        )
-
-    return ProductionRequestsResponse(
-        groups=dict(groups),
-        total=len(records),
-    )
-
-
-# =============================================================================
 # Pipeline Debug Endpoints — Runs, Traces, Summaries
 # =============================================================================
 
@@ -1460,6 +1294,14 @@ def _create_phase_runner(
     return PhaseRunner(orchestrator)
 
 
+def _load_original_row(trace_record: Any, year: int) -> dict[str, Any]:
+    """The row the nightly run would build for a trace's answer, for the session the trace was run for."""
+    loader = OriginalRequestsLoader(pb, year)
+    loader.load_persons_cache()
+    originals = loader.load_by_ids([trace_record.original_request])
+    return loader.build_row(originals, trace_record.session_cm_id) if originals else {}
+
+
 def _load_trace_record(trace_id: str) -> Any:
     """Load a full PB trace record by ID.
 
@@ -1496,6 +1338,7 @@ def _load_trace_data(trace_id: str) -> dict[str, Any]:
     return getattr(record, "trace_data", {}) or {}
 
 
+# No screen calls run-phase1, 2 or 3: they are run by hand.
 @router.post("/run-phase1", response_model=PhaseRunResponse)
 async def run_phase1(
     body: RunPhase1Request,
@@ -1660,6 +1503,7 @@ async def run_from_phase(
             trace_data=trace_data,
             dry_run=body.dry_run,
             stop_at_phase=body.stop_at_phase,
+            original_row=_load_original_row(trace_record, body.year) if phase == "phase2" else None,
         )
 
         # Flush traces and get trace_id
@@ -1743,7 +1587,6 @@ async def run_full_trace(
             first = orig.preferred_name or orig.first_name
             requester_name = f"{first} {orig.last_name}".strip()
             session_cm_id = loader.get_session_for_person(orig.requester_cm_id) or 0
-            session_name = f"Session {session_cm_id}" if session_cm_id else "Unknown"
 
             parse_req = ParseRequest(
                 request_text=orig.content,
@@ -1752,9 +1595,9 @@ async def run_full_trace(
                 requester_cm_id=orig.requester_cm_id,
                 requester_grade=str(orig.grade) if orig.grade else "",
                 session_cm_id=session_cm_id,
-                session_name=session_name,
+                session_name="",  # as in the nightly run: the matching step finds the name in the row
                 year=orig.year,
-                row_data={"_original_request_ids": {orig.field: orig.id}},
+                row_data=loader.build_row([orig], session_cm_id),
             )
             parse_requests.append(parse_req)
 

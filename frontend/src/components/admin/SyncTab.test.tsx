@@ -8,9 +8,12 @@
  * double-click on one of those cards could submit a second request before status polling
  * flipped the card to "running".
  */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import toast from '../../kit/toast'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_SOFT, KIT_POPEN_META } from '../../kit/tokens'
+import { aidOptions, aidPicked, chooseAid } from '../../test/aidPicker'
 import { SyncTab } from './SyncTab'
 import { hasManualTrigger, YEAR_SYNC_TYPES } from './syncTypes'
 
@@ -181,8 +184,7 @@ function renderSyncTab() {
 }
 
 function getCard(cardName: string) {
-  // The sync-year <select> also has an <option> with the same text as some card names
-  // (e.g. "Lodging Assignments"), so scope to the card's title <div> specifically.
+  // The service picker lists the same names while it is open, so scope to the card's title <div>.
   const heading = screen.getByText(cardName, { selector: 'div' })
   const card = heading.closest('.flex.flex-col')
   if (!card) throw new Error(`could not find card for ${cardName}`)
@@ -193,13 +195,10 @@ function getCardRunButton(cardName: string) {
   return within(getCard(cardName)).getByRole('button', { name: /run/i })
 }
 
-// The Full-mode service <select>; identified by its own "All Services" option so it is never
-// confused with the sync-year <select> beside it.
-function getServiceSelect() {
-  const select = screen.getByRole('option', { name: 'All Services' }).closest('select')
-  if (!select) throw new Error('could not find the service select')
-  return select
-}
+// The header's two pickers.
+const pickSeason = (year: string) => chooseAid('Season', year)
+const pickService = (name: string) => chooseAid('Service', name)
+const nameOfJob = (id: string) => YEAR_SYNC_TYPES.find((t) => t.id === id)?.name ?? id
 
 describe('SyncTab generic card pending guard (#1881)', () => {
   it('disables a card whose own type-specific mutation is pending', () => {
@@ -731,25 +730,25 @@ describe('SyncTab Export phase now has a card (kindred#2593)', () => {
 // rather than the only defence -- and still worth asserting, because offering a user an option
 // that can only fail is its own bug.
 describe('SyncTab service dropdown offers only triggerable jobs (kindred#2593)', () => {
-  it('omits every job whose card has no Run button', () => {
+  it('omits every job whose card has no Run button', async () => {
     renderSyncTab()
 
-    const optionValues = [...getServiceSelect().options].map((o) => o.value)
-    const noManualTrigger = YEAR_SYNC_TYPES.filter((t) => !hasManualTrigger(t)).map((t) => t.id)
+    const offered = await aidOptions('Service')
+    const noManualTrigger = YEAR_SYNC_TYPES.filter((t) => !hasManualTrigger(t)).map((t) => t.name)
 
     expect(noManualTrigger.length).toBeGreaterThan(0)
-    for (const id of noManualTrigger) {
-      expect(optionValues).not.toContain(id)
+    for (const name of noManualTrigger) {
+      expect(offered).not.toContain(name)
     }
   })
 
-  it('still offers the jobs that do have a route, including the newly carded export', () => {
+  it('still offers the jobs that do have a route, including the newly carded export', async () => {
     renderSyncTab()
 
-    const optionValues = [...getServiceSelect().options].map((o) => o.value)
-    expect(optionValues).toContain('all')
-    expect(optionValues).toContain('multi_workbook_export')
-    expect(optionValues).toContain('persons')
+    const offered = await aidOptions('Service')
+    expect(offered).toContain('All Services')
+    expect(offered).toContain('Sheets Export')
+    expect(offered).toContain('Persons')
   })
 })
 
@@ -759,17 +758,14 @@ describe('SyncTab service dropdown offers only triggerable jobs (kindred#2593)',
 // it, so Run Sync POSTs a current-year-only service against a historical year.
 describe('SyncTab clears a current-year-only service on year change (kindred#2593)', () => {
   // 2025 is outside the synced seasons [2027, 2026]; 2026 is the prior synced season and keeps its cards.
-  function selectHistoricalYear() {
-    const yearSelect = screen.getByRole('option', { name: '2025' }).closest('select')
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2025' } })
-  }
+  const selectHistoricalYear = () => pickSeason('2025')
 
-  it('submits All Services when the selected service was current-year-only', () => {
+  it('submits All Services when the selected service was current-year-only', async () => {
     unifiedSyncMutate.mockClear()
     renderSyncTab()
 
-    fireEvent.change(getServiceSelect(), { target: { value: 'bunk_requests' } })
-    selectHistoricalYear()
+    await pickService(nameOfJob('bunk_requests'))
+    await selectHistoricalYear()
     fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
 
     expect(unifiedSyncMutate).toHaveBeenCalledWith(
@@ -777,12 +773,65 @@ describe('SyncTab clears a current-year-only service on year change (kindred#259
     )
   })
 
-  it('keeps a service that is valid for historical years', () => {
+  // The nav bar's own season picker moves the tab too, without passing through the header's.
+  it('falls back to All Services when the season changes from outside the tab', async () => {
+    unifiedSyncMutate.mockClear()
+    seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
+    const { rerenderSyncTab } = renderSyncTab()
+    await pickService(nameOfJob('bunk_requests'))
+
+    try {
+      currentYearMock = 2025
+      rerenderSyncTab()
+
+      expect(aidPicked('Service')).toBe('All Services')
+      fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
+      expect(unifiedSyncMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ year: 2025, service: 'all' })
+      )
+    } finally {
+      currentYearMock = 2027
+      seasonStatusFields = {}
+    }
+  })
+
+  // The nav bar already hid the pick, so the header read All Services; a later season change must not bring it back.
+  it.each([
+    ['the header picks another past season on the way back', ['2024', '2027']],
+    ['the header goes straight back to a season that offers it', ['2027']],
+    ['the nav bar goes back itself', []],
+  ])('forgets a pick the nav bar had hidden when %s', async (_how, picks) => {
+    unifiedSyncMutate.mockClear()
+    seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
+    const { rerenderSyncTab } = renderSyncTab()
+    await pickService(nameOfJob('bunk_requests'))
+
+    try {
+      currentYearMock = 2025
+      rerenderSyncTab()
+      for (const year of picks) await pickSeason(year)
+      if (picks.length === 0) {
+        currentYearMock = 2027
+        rerenderSyncTab()
+      }
+
+      expect(aidPicked('Service')).toBe('All Services')
+      fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
+      expect(unifiedSyncMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ year: 2027, service: 'all' })
+      )
+    } finally {
+      currentYearMock = 2027
+      seasonStatusFields = {}
+    }
+  })
+
+  it('keeps a service that is valid for historical years', async () => {
     unifiedSyncMutate.mockClear()
     renderSyncTab()
 
-    fireEvent.change(getServiceSelect(), { target: { value: 'persons' } })
-    selectHistoricalYear()
+    await pickService(nameOfJob('persons'))
+    await selectHistoricalYear()
     fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
 
     expect(unifiedSyncMutate).toHaveBeenCalledWith(
@@ -919,28 +968,26 @@ describe('SyncTab still hides current-year-only types when a user manually picks
     currentYearMock = 2027
   })
 
-  it('hides the Process phase after selecting a year outside the synced seasons', () => {
+  it('hides the Process phase after selecting a year outside the synced seasons', async () => {
     renderSyncTab()
 
     expect(screen.getByText('Process')).toBeInTheDocument()
 
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2026' } })
+    await pickSeason('2026')
 
     // 2026 is the prior synced season at currentYear 2027, so it keeps its cards; 2025 is not.
     expect(screen.getByText('Process')).toBeInTheDocument()
 
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2025' } })
+    await pickSeason('2025')
 
     expect(screen.queryByText('Process')).not.toBeInTheDocument()
   })
 
-  it('goes back to tracking the live year when the user re-selects the current year', () => {
+  it('goes back to tracking the live year when the user re-selects the current year', async () => {
     const { rerenderSyncTab } = renderSyncTab()
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
 
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2026' } })
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2027' } })
+    await pickSeason('2026')
+    await pickSeason('2027')
 
     // The season rolls over while the tab is open: a re-selected current year must follow it,
     // not stay pinned as a historical override that hides the current-year-only cards.
@@ -965,15 +1012,9 @@ describe('SyncTab season line and prior-season cards', () => {
     }
     renderSyncTab()
     expect(await screen.findByText(/Season 2027 · rolls over each Oct 15/)).toBeInTheDocument()
-    // Shares a row with Refresh Cache rather than taking one of its own.
-    const line = screen.getByText(/Season 2027 · rolls over each Oct 15/)
-    const button = screen.getByRole('button', { name: /Refresh Cache/ })
-    const row = line.parentElement as HTMLElement
-    expect(row).toContainElement(button)
-    expect(row.className).toContain('justify-between')
-    // Season text leads the row (left), Refresh Cache group ends it (right).
-    expect(row.firstElementChild).toBe(line)
-    expect(row.lastElementChild).toContainElement(button)
+    // The line under the header is the season's and the running jobs': Refresh Cache moved up beside Run Sync.
+    const row = screen.getByText(/Season 2027 · rolls over each Oct 15/).parentElement
+    expect(row).not.toContainElement(screen.getByRole('button', { name: 'Refresh Cache' }))
   })
 
   it('says when the season is pinned by the env var', async () => {
@@ -1001,8 +1042,7 @@ describe('SyncTab season line and prior-season cards', () => {
       _season_source: 'rule',
     }
     renderSyncTab()
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2026' } })
+    await pickSeason('2026')
     expect(await screen.findByText('Jotform Submissions', { selector: 'div' })).toBeInTheDocument()
   })
 })
@@ -1016,21 +1056,20 @@ describe('SyncTab card runs carry the season being viewed', () => {
     seasonStatusFields = {}
   })
 
-  function showPriorSeason() {
+  async function showPriorSeason() {
     seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
     renderSyncTab()
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2026' } })
+    await pickSeason('2026')
   }
 
-  it('runs an individual sync for the season on screen', () => {
-    showPriorSeason()
+  it('runs an individual sync for the season on screen', async () => {
+    await showPriorSeason()
     fireEvent.click(getCardRunButton('Jotform Submissions'))
     expect(notPending.mutate).toHaveBeenCalledWith({ syncType: 'jotform_submissions', year: 2026 })
   })
 
-  it('runs an on-demand custom-values sync for the season on screen', () => {
-    showPriorSeason()
+  it('runs an on-demand custom-values sync for the season on screen', async () => {
+    await showPriorSeason()
     fireEvent.click(getCardRunButton('Person CV'))
     expect(notPending.mutate).toHaveBeenCalledWith({
       syncType: 'person_custom_values',
@@ -1051,13 +1090,12 @@ describe('SyncTab asks for the status of the season it is viewing', () => {
     currentYearMock = 2027
   })
 
-  it('passes the viewed year, and follows the year selector', () => {
+  it('passes the viewed year, and follows the year selector', async () => {
     seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
     renderSyncTab()
     expect(toastsViewedYears.at(-1)).toBe(2027)
 
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2026' } })
+    await pickSeason('2026')
     expect(toastsViewedYears.at(-1)).toBe(2026)
   })
 })
@@ -1071,19 +1109,18 @@ describe('SyncTab year selector reaches the current season', () => {
     currentYearMock = 2027
   })
 
-  it('lists the primary when the tab opens on the prior season', () => {
+  it('lists the primary when the tab opens on the prior season', async () => {
     currentYearMock = 2026 // remembered on 2026
     seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
     renderSyncTab()
 
-    const yearSelect = screen.getByRole('option', { name: '2026' }).closest('select')
-    const options = Array.from((yearSelect as HTMLSelectElement).options).map((o) => o.value)
+    const options = await aidOptions('Season')
     expect(options[0]).toBe('2027')
     expect(options.filter((v) => v === '2026')).toHaveLength(1)
-    expect((yearSelect as HTMLSelectElement).value).toBe('2026')
+    expect(aidPicked('Season')).toBe('2026')
 
-    fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2027' } })
-    expect((yearSelect as HTMLSelectElement).value).toBe('2027')
+    await pickSeason('2027')
+    expect(aidPicked('Season')).toBe('2027')
   })
 })
 
@@ -1095,5 +1132,435 @@ describe('SyncTab Sessions card lineage audit', () => {
     const card = getCard('Sessions')
     expect(within(card).getByText('Not run yet')).toBeInTheDocument()
     expect(within(card).getByText('lineage audit lines')).toBeInTheDocument()
+  })
+})
+
+// Owner, 2026-12-23 (#3805): the header is one line with no card, at the small size, and a button's colour says what
+// it does: solid green runs what is picked, soft green runs one phase, blue only reloads, red stops.
+describe('SyncTab header', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  const header = () => screen.getByTestId('sync-header')
+  const namesIn = (scope: HTMLElement) =>
+    within(scope)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent.trim())
+  const solidGreen = () =>
+    screen.getAllByRole('button').filter((b) => b.classList.contains('bg-forest-700'))
+  const running = {
+    _daily_sync_running: true,
+    _historical_sync_running: false,
+    _cancelable: true,
+  }
+
+  it('holds every control on one line, on the page itself', () => {
+    renderSyncTab()
+
+    expect(namesIn(header())).toEqual([
+      'Full',
+      'Phase',
+      'Season: 2027',
+      'Service: All Services',
+      'Refresh Cache',
+      'Run Sync',
+    ])
+    expect(within(header()).getAllByRole('checkbox')).toHaveLength(2)
+    expect(header().closest('.bg-card')).toBeNull()
+    expect(header().querySelector('select')).toBeNull()
+  })
+
+  // Measured at 375px: the longest job name put the three controls 72px past the header's right edge.
+  it('lets the switch and the pickers wrap on a phone', () => {
+    renderSyncTab()
+
+    const pickers = screen.getByRole('group', { name: 'Mode' }).parentElement
+    expect(pickers).toContainElement(screen.getByRole('button', { name: 'Season: 2027' }))
+    expect(pickers).toHaveClass('flex-wrap')
+  })
+
+  it('makes the one main button the only solid green one', () => {
+    renderSyncTab()
+
+    expect(solidGreen()).toEqual([screen.getByRole('button', { name: 'Run Sync' })])
+    expect(screen.getByRole('button', { name: 'Run Sync' })).toHaveClass(KIT_BTN)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phase' }))
+    expect(solidGreen()).toEqual([within(header()).getByRole('button', { name: 'Run Phase' })])
+  })
+
+  it('draws every Run Phase button down the page in soft green', () => {
+    renderSyncTab()
+
+    const phases = screen.getAllByRole('button', { name: 'Run Phase' })
+    expect(phases.length).toBeGreaterThan(3)
+    for (const button of phases) expect(button).toHaveClass(KIT_BTN_SOFT)
+  })
+
+  it('gives Refresh Cache the white button with a blue icon', () => {
+    renderSyncTab()
+
+    const refresh = screen.getByRole('button', { name: 'Refresh Cache' })
+    expect(refresh).toHaveClass(KIT_BTN2)
+    // The icon takes the colour around it, so it stays blue while it spins.
+    expect(refresh.querySelector('svg')?.closest('.text-sky-700')).toHaveClass('dark:text-sky-300')
+  })
+
+  // On the left of the group, so the other two never move from under the pointer when a sync starts.
+  it('adds Cancel with a red cross in front of the others while a sync runs', () => {
+    seasonStatusFields = running
+    renderSyncTab()
+
+    expect(namesIn(header()).slice(-3)).toEqual(['Cancel', 'Refresh Cache', 'Run Sync'])
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveClass(KIT_BTN2)
+    expect(cancel.querySelector('svg')).toHaveClass('text-red-600', 'dark:text-red-400')
+  })
+})
+
+// Cancel is offered for a full run the server can cancel: tonight's, this season's, last season's
+// or an older one's. The status payload always sends both running flags as true or false.
+describe('SyncTab Cancel button', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  const cancelButton = () => screen.queryByRole('button', { name: 'Cancel' })
+
+  it('shows while an older season syncs', () => {
+    seasonStatusFields = {
+      _daily_sync_running: false,
+      _historical_sync_running: true,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).toBeInTheDocument()
+  })
+
+  it('shows during the nightly', () => {
+    seasonStatusFields = {
+      _daily_sync_running: true,
+      _historical_sync_running: false,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).toBeInTheDocument()
+  })
+
+  it('goes away once the run was canceled, while its last job finishes', () => {
+    seasonStatusFields = {
+      _daily_sync_running: true,
+      _historical_sync_running: false,
+      _cancelable: false,
+    }
+    renderSyncTab()
+    expect(cancelButton()).not.toBeInTheDocument()
+  })
+
+  it('does not show for a phase or a single card', () => {
+    seasonStatusFields = {
+      _daily_sync_running: false,
+      _historical_sync_running: false,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).not.toBeInTheDocument()
+  })
+})
+
+// The import refuses a file older than the notes it would delete, and only a log line said so.
+describe('SyncTab says when the import kept newer notes over an older file', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  const run = (csv?: Record<string, unknown>) => ({
+    status: 'success',
+    end_time: '2026-12-24T11:05:00Z',
+    summary: {
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      duration: 0,
+      ...(csv && { sub_stats: { csv: { created: 0, updated: 0, skipped: 0, errors: 0, ...csv } } }),
+    },
+  })
+  const refused = {
+    refused: { file_uploaded_at: '2026-12-12T17:02:00Z', kept_uploaded_at: '2026-12-20T23:15:00Z' },
+  }
+
+  it('on the Intake Requests card only, with both upload times at camp', () => {
+    seasonStatusFields = { bunk_requests: run(refused) }
+    renderSyncTab()
+    const line = screen.getByText(/^Kept the notes from/)
+    expect(line).toHaveTextContent(
+      /^Kept the notes from the Dec 20, 3:15 PM upload\. The file on this server is older \(Dec 12, 9:02 AM\)\.$/
+    )
+    expect(line.closest('.flex.flex-col')).toHaveTextContent('Intake Requests')
+  })
+
+  it.each([
+    ['imported a file', { upload: { uploaded_at: '2026-12-24T11:00:00Z', content_hash: 'new' } }],
+    ['found no file', undefined],
+  ])('says nothing once a run %s', (_, csv) => {
+    seasonStatusFields = { bunk_requests: run(csv) }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('Kept the notes')
+  })
+
+  // After a restart the entry is the last run that SUCCEEDED, so a newer file whose import failed
+  // partway comes back as the refusal before it.
+  it('says nothing once a later run failed', () => {
+    seasonStatusFields = { bunk_requests: { ...run(refused), last_run_failed: true } }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('Kept the notes')
+  })
+})
+
+// Every season's stopped run shares ONE row, closed to start: it counts the jobs and never names them.
+describe('SyncTab row for runs that stopped early', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  const row = () => screen.getByRole('button', { name: /never ran/ })
+  // 11:09 UTC is 3:09 AM at camp.
+  const canceled = {
+    year: 2027,
+    reason: 'cancelled',
+    never_ran: ['camper_dietary', 'multi_workbook_export', 'some_new_job'],
+    stopped_at: '2026-12-23T11:09:00Z',
+  }
+  const canceledLastSeason = {
+    ...canceled,
+    year: 2026,
+    never_ran: ['staff_skills', 'camper_dietary'],
+    stopped_at: '2026-12-23T11:09:20Z',
+  }
+
+  it('says one canceled nightly in one closed row, both seasons together', () => {
+    seasonStatusFields = { _stopped_runs: [canceled, canceledLastSeason] }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent(
+      'The 2026 and 2027 syncs were canceled Dec 23, 3:09 AM. 5 jobs never ran.'
+    )
+    expect(row()).toHaveAttribute('aria-expanded', 'false')
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  // The button takes its line height from the row around it, so the size belongs there, not only on the words.
+  it('sets the whole row at the header size, not only its words', () => {
+    seasonStatusFields = { _stopped_runs: [canceled] }
+    renderSyncTab()
+
+    expect(row().parentElement).toHaveClass(KIT_POPEN_META)
+  })
+
+  it('opens to the names, grouped by season, and closes again', () => {
+    seasonStatusFields = { _stopped_runs: [canceled, canceledLastSeason] }
+    const { container } = renderSyncTab()
+
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026: Staff Skills, Dietary')
+    expect(container).toHaveTextContent('2027: Dietary, Sheets Export, some new job')
+
+    fireEvent.click(row())
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  it('names no job in the closed row, however short the list', () => {
+    seasonStatusFields = { _stopped_runs: [{ ...canceled, never_ran: ['some_new_job'] }] }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent('The 2027 sync was canceled Dec 23, 3:09 AM. 1 job never ran.')
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  it('stays one row when the seasons stopped at different times, each time inside the fold', () => {
+    seasonStatusFields = {
+      _stopped_runs: [canceled, { ...canceledLastSeason, stopped_at: '2026-12-22T23:05:00Z' }],
+    }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent('The 2026 and 2027 syncs were canceled. 5 jobs never ran.')
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026, canceled Dec 22, 3:05 PM: Staff Skills, Dietary')
+    expect(container).toHaveTextContent('2027, canceled Dec 23, 3:09 AM: Dietary, Sheets Export')
+  })
+
+  it('stays one row when the seasons stopped for different reasons, each reason inside the fold', () => {
+    seasonStatusFields = {
+      _stopped_runs: [
+        { ...canceled, reason: 'time_limit', stopped_at: '2026-12-23T12:30:00Z' },
+        canceledLastSeason,
+        { ...canceledLastSeason, year: 2024 },
+      ],
+    }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent(
+      'The 2024, 2026 and 2027 syncs stopped early. 7 jobs never ran.'
+    )
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026, canceled Dec 23, 3:09 AM: Staff Skills')
+    expect(container).toHaveTextContent('2027, ran out of time Dec 23, 4:30 AM: Dietary')
+  })
+
+  it('shows nothing when no run stopped early', () => {
+    seasonStatusFields = { _stopped_runs: [] }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('never ran')
+  })
+})
+
+// One bad record a day keeps these jobs waiting all season, and only a log line said so.
+describe('SyncTab says when jobs keep waiting for a complete enrollment sync', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  const card = (name: string) => {
+    const found = screen.getByText(name, { selector: 'div' }).closest('.flex.flex-col')
+    if (!found) throw new Error(`no ${name} card`)
+    return found
+  }
+
+  it('names the cause and what is waiting, on each card it holds', () => {
+    seasonStatusFields = { _enrollment_hold: { nights: 4, reason: 'rejected' } }
+    renderSyncTab()
+    const cause = 'On hold 4 nights in a row. The Attendees sync keeps rejecting records, so '
+    expect(card('Process Requests')).toHaveTextContent(
+      `${cause}requests for campers who left are not being declined.`
+    )
+    expect(card('Intake Requests')).toHaveTextContent(
+      `${cause}requests from campers who left are not being removed.`
+    )
+    expect(card('Stranded Assignment Cleanup')).toHaveTextContent(
+      `${cause}drafts for campers who left are not being removed.`
+    )
+    expect(card('Attendees')).not.toHaveTextContent('On hold')
+  })
+
+  it.each([
+    ['failed', 'keeps failing'],
+    ['errors', 'keeps hitting errors'],
+    ['removed', 'keeps losing campers'],
+  ])('reads a hold for %s as "%s"', (reason, words) => {
+    seasonStatusFields = { _enrollment_hold: { nights: 3, reason } }
+    renderSyncTab()
+    expect(card('Process Requests')).toHaveTextContent(`The Attendees sync ${words}, so`)
+  })
+
+  it('says nothing without a hold', () => {
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('On hold')
+  })
+})
+
+describe('SyncTab names a queued CSV upload', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  it('as an upload, not as the job it starts with', () => {
+    seasonStatusFields = {
+      _queue: [
+        {
+          id: 'q1',
+          year: 2026,
+          type: 'csv_upload',
+          service: 'bunk_requests',
+          position: 1,
+          queued_at: '2026-12-24T10:00:00Z',
+        },
+      ],
+      _queue_length: 1,
+    }
+    renderSyncTab()
+    expect(screen.getByText('CSV upload', { exact: false })).toHaveTextContent('2026·CSV upload')
+  })
+})
+
+// Owner, 2026-12-26: it showed only while the pointer was on the queued sync.
+describe('SyncTab cancels a queued sync', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  it('with a small x on each one that always shows', () => {
+    const queued = { type: 'unified', service: 'all', queued_at: '2026-12-26T10:00:00Z' }
+    seasonStatusFields = {
+      _queue: [
+        { ...queued, id: 'q1', year: 2026, position: 1 },
+        { ...queued, id: 'q2', year: 2025, position: 2 },
+      ],
+      _queue_length: 2,
+    }
+    renderSyncTab()
+
+    const crosses = screen.getAllByRole('button', { name: 'Cancel' })
+    expect(crosses).toHaveLength(2)
+    for (const cross of crosses) expect(cross.className).not.toMatch(/opacity-0|group-hover/)
+  })
+})
+
+describe('SyncTab Refresh Cache', () => {
+  const press = (answer: Promise<unknown>) => {
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(answer))
+    const success = vi.spyOn(toast, 'success').mockReturnValue('')
+    const error = vi.spyOn(toast, 'error').mockReturnValue('')
+    renderSyncTab()
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Cache/ }))
+    return { success, error }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('says the cache is cleared once the server has cleared it, not before', async () => {
+    let answer: (response: unknown) => void = () => undefined
+    const { success, error } = press(new Promise((resolve) => (answer = resolve)))
+    expect(success).not.toHaveBeenCalled()
+
+    answer({ ok: true })
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith('Cache cleared - data will refresh', { duration: 3000 })
+    )
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  // Owner, 2026-12-24: between the press and the answer, nothing said it was working.
+  it.each([
+    ['cleared', { ok: true }],
+    ['could not clear', { ok: false, status: 503 }],
+  ])(
+    'is off, with its icon spinning, until the server has answered that it %s',
+    async (_what, response) => {
+      let answer: (response: unknown) => void = () => undefined
+      press(new Promise((resolve) => (answer = resolve)))
+      const refresh = screen.getByRole('button', { name: 'Refresh Cache' })
+      expect(refresh).toBeDisabled()
+      expect(refresh.querySelector('svg')).toHaveClass('animate-spin')
+      expect(screen.getByRole('button', { name: 'Run Sync' })).toBeEnabled()
+
+      fireEvent.click(refresh)
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      answer(response)
+      await waitFor(() => expect(refresh).toBeEnabled())
+      expect(refresh.querySelector('svg')).not.toHaveClass('animate-spin')
+    }
+  )
+
+  it('says so when the server could not clear it', async () => {
+    const { success, error } = press(Promise.resolve({ ok: false, status: 503 }))
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledWith(
+        'Could not clear the cache, so nothing was refreshed. Try again.'
+      )
+    )
+    expect(success).not.toHaveBeenCalled()
   })
 })

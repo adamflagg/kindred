@@ -4,11 +4,12 @@ import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
 import { returnPath, safeReturnPath } from '../utils/loginRedirect'
 import { LogIn, Trees, Mountain } from 'lucide-react'
-import { ErrorPanel, Spinner, StateLine } from '../kit/States'
+import { EmptyPanel, ErrorPanel, Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 import { Card } from '../kit/CardSurface'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 interface OAuth2Provider {
   name: string
@@ -159,7 +160,7 @@ const LoginPage = () => {
           <div className="space-y-6">
             {error ? (
               <ErrorPanel
-                variant="login"
+                frame={false}
                 title="Authentication Error"
                 detail={error}
                 action={
@@ -168,7 +169,7 @@ const LoginPage = () => {
                       setError(null)
                       autoLoginAttemptedRef.current = false
                     }}
-                    className={BUTTON_LOOK.lodgePrimarySm}
+                    className={KIT_BTN}
                   >
                     Try Again
                   </button>
@@ -192,12 +193,11 @@ const LoginPage = () => {
             ) : (
               <div className="space-y-4">
                 {providers.length === 0 ? (
-                  <div className="py-4 text-center">
-                    <StateLine tone="muted" className="mb-2">
-                      No authentication providers configured.
-                    </StateLine>
-                    <StateLine tone="mutedSm">Contact your administrator.</StateLine>
-                  </div>
+                  <EmptyPanel
+                    frame={false}
+                    title="No authentication providers configured."
+                    detail="Contact your administrator."
+                  />
                 ) : (
                   <div className="space-y-3">
                     {providers.map((provider) => (

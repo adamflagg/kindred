@@ -26,18 +26,6 @@ class SolverRequest(BaseModel):
     )
 
 
-class MultiSessionSolverRequest(BaseModel):
-    """Request to run the solver for multiple sessions."""
-
-    parent_session_cm_id: int
-    year: int
-    apply_results: bool = False
-    time_limit_per_session: int | None = Field(default=None, ge=1, le=600, description="Override config time limit")
-    scenario: str | None = None  # PocketBase ID of saved_scenario (relation)
-    solve_by_sex: bool = True
-    respect_locks: bool = Field(default=True, description="Whether to respect locked bunk assignments")
-
-
 class SolverResponse(BaseModel):
     """Response from solver run."""
 
@@ -60,14 +48,6 @@ class ApplySolverResponse(BaseModel):
     message: str
     applied: int
     skipped: list[SkippedCamper]
-
-
-class ClearAssignmentsRequest(BaseModel):
-    """Request model for clearing assignments."""
-
-    session_cm_id: int
-    year: int
-    scenario: str | None = None  # PocketBase ID of saved_scenario (relation)
 
 
 # One sweep runs its budgets back to back and holds the session's solver for the whole time.

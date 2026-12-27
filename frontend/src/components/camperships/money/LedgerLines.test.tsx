@@ -15,6 +15,11 @@ import { LedgerFamilies } from './LedgerFamilies'
 import { LEDGER, LEDGER_LINES, RULES_2027 } from './ledgerFixtures'
 import { SOURCES_2027 } from './registryFixtures'
 
+const downloadSpy = vi.fn()
+vi.mock('../../../utils/csvExport', async (importActual) => ({
+  ...(await importActual<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: (...args: unknown[]) => downloadSpy(...args),
+}))
 vi.mock('../../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
 }))
@@ -357,6 +362,63 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
     expect(link).not.toHaveClass('flex-none')
     expect(link).not.toHaveClass('max-w-full')
     expect(within(household).getByText('Riverside, CA')).toHaveClass('shrink-[999]', 'truncate')
+  })
+
+  it('marks a reversed line in the CSV, so the counted rows add up to the total above', async () => {
+    lines = { ...LEDGER_LINES, amount: 3620 }
+    renderAt(OPEN, LIVE_VIEW)
+    const panel = await screen.findByTestId('ledger-lines')
+    expect(await within(panel).findByText('In CampMinder (net) $3,620')).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: 'Download CSV' }))
+    const [content] = downloadSpy.mock.calls.at(-1) as [string, string]
+    const [header = '', live = '', reversed = ''] = content.split('\n')
+    // A quoted cell keeps its commas.
+    const cells = (row: string): string[] => row.match(/("[^"]*"|[^,]+|(?<=^|,)(?=,|$))/g) ?? []
+    const at = (name: string) => cells(header).indexOf(name)
+    const cell = (row: string, name: string) => cells(row).at(at(name))
+    expect(at('Reversed on')).toBeGreaterThan(0)
+    expect(at('Counted')).toBeGreaterThan(0)
+    expect([cell(live, 'Amount'), cell(live, 'Reversed on'), cell(live, 'Counted')]).toEqual([
+      '3620',
+      '',
+      'Yes',
+    ])
+    expect([
+      cell(reversed, 'Amount'),
+      cell(reversed, 'Reversed on'),
+      cell(reversed, 'Counted'),
+    ]).toEqual(['1420', '2027-03-09', 'No'])
+  })
+
+  it.each([
+    ['the posting household', '1000002'],
+    ['the family household', '1000001'],
+    ['the line', '3000002'],
+  ])('finds a line by the CampMinder id of %s', async (_, id) => {
+    const [first, second] = LEDGER_LINES.lines
+    if (first === undefined || second === undefined) throw new Error('fixture')
+    lines = {
+      ...LEDGER_LINES,
+      lines: [
+        { ...first, household_cm_id: 1000009, family_household_cm_id: 1000009 },
+        { ...second, household_cm_id: 1000002 },
+      ],
+    }
+    renderAt(OPEN, LIVE_VIEW)
+    const panel = await screen.findByTestId('ledger-lines')
+    await within(panel).findByText('reversed Mar 9')
+    await userEvent.type(within(panel).getByPlaceholderText('Names or CM IDs'), id)
+    expect(within(panel).getByText('reversed Mar 9')).toBeInTheDocument()
+    expect(within(panel).queryByText('$3,620')).toBeNull()
+  })
+
+  it('says no line matches the search, not that no lines make the total', async () => {
+    renderAt(OPEN, LIVE_VIEW)
+    const panel = await screen.findByTestId('ledger-lines')
+    await within(panel).findByText('reversed Mar 9')
+    await userEvent.type(within(panel).getByPlaceholderText('Names or CM IDs'), 'Nobody')
+    expect(within(panel).getByText('No line matches the search.')).toBeInTheDocument()
+    expect(within(panel).queryByText('No lines make this total.')).toBeNull()
   })
 
   it('searches the lines from the heading row', async () => {

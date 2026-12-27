@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { gridRow, roundOut, ROW_EMMA, ROW_OLIVIA } from '../requests/gridFixtures'
-import { cardEdits } from './cardEdits'
+import { cardEdits, LOADED_LOCKS } from './cardEdits'
+
+// The shared contract: the pytest holds the server's LOADED to it.
+const MIRRORS = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../../../../tests/fixtures/camperships_frontend_mirrors.json'),
+    'utf-8'
+  )
+) as { loaded_lock_sources: string[] }
 
 describe('cardEdits (§4.6; Decisions 13, 23)', () => {
   it('offers nothing before Round 1 is posted', () => {
@@ -63,5 +73,16 @@ describe('cardEdits (§4.6; Decisions 13, 23)', () => {
       appeal_refusal: null,
     })
     expect(cardEdits(matchOnly)).toEqual([])
+  })
+
+  it('offers no Round 3 on a loaded request, whose saves are all refused', () => {
+    expect([...LOADED_LOCKS].sort()).toEqual([...MIRRORS.loaded_lock_sources].sort())
+    for (const lock_source of LOADED_LOCKS) {
+      const loaded = gridRow({
+        rounds: [roundOut(1, 'posted', { lock_source }), roundOut(3, 'not_decided', { ask: 450 })],
+        appeal_refusal: "2026's decisions are read-only",
+      })
+      expect(cardEdits(loaded)).toEqual([])
+    }
   })
 })

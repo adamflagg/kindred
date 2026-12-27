@@ -98,7 +98,7 @@ import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
@@ -122,7 +122,7 @@ const COUNTS: Record<
     weekly: 'New applications',
     note: {
       n: 1,
-      text: "Applications: everyone who applied, each camper once, from the day they applied. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By Session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
+      text: "Applications: everyone who applied, each camper once, from the day the family sent the application in. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By Session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
     },
   },
   enrolled: {
@@ -249,18 +249,19 @@ export default function VelocityPage() {
   }, [data, comparisonYear, controls.selectedPriorYears, count])
 
   if (isLoading) {
-    return <LoadingBlock variant="page">Loading velocity data...</LoadingBlock>
+    return <LoadingBlock>Loading velocity data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="velocity" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data || data.combined.weekly.length === 0) {
     return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No velocity data available. Nobody has applied yet, or this season has no registration date.
-      </StateLine>
+      <EmptyPanel
+        title="No velocity data available."
+        detail="Nobody has applied yet, or this season has no registration date."
+      />
     )
   }
 
@@ -485,11 +486,7 @@ export default function VelocityPage() {
               // A session the comparison year has no match for is new, not missing data
               if (!priorSession && comparisonYear != null) {
                 return (
-                  <Chip
-                    shape="full-2x0.5-xs-m"
-                    tone="muted.muted-foreground.nodark"
-                    className="ml-1.5"
-                  >
+                  <Chip shape="pill" tone="stone" className="ml-1.5">
                     new
                   </Chip>
                 )
@@ -608,7 +605,12 @@ export default function VelocityPage() {
   ]
 
   return (
-    <Busy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData}
+      what={String(currentYear)}
+      refreshFailed={error !== null}
+      onRetry={() => void refetch()}
+    >
       <div className="space-y-6">
         {/* Controls */}
         <div data-tour="velocity-controls" data-app-chrome>

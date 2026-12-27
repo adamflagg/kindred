@@ -393,7 +393,7 @@ class JotformAdminService:
     ) -> JotformQueueResponse:
         """Read-only: suggestions are labels for staff, and nothing here links.
 
-        With no weekend this is the year's queue: the Manage tab's counts and
+        With no weekend this is the year's queue: Setup's Jotform counts and
         the board's "From Jotform" picker read it. With `session_cm_id` it is
         that adult weekend's Requests tab (kindred#2828 ruling 2026-09-25), read
         in `scenario` ("" = the live board): who a filing belongs to reads the

@@ -3,15 +3,24 @@ import { Download } from 'lucide-react'
 import { useLastUploadSummary } from '../../hooks/session/useLastUploadSummary'
 import SessionUploadChangesModal from './SessionUploadChangesModal'
 import { ChipButton } from '../../kit/Chip'
+import type { Bunk, Camper } from '../../types/app-types'
 
 interface Props {
   sessionCmId: number | undefined
   agSessionCmIds: number[]
   sessionName: string
+  campers: Camper[]
+  bunks: Bunk[]
 }
 
-export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, sessionName }: Props) {
-  const { runId, session } = useLastUploadSummary(sessionCmId, agSessionCmIds)
+export default function SessionLastUploadChip({
+  sessionCmId,
+  agSessionCmIds,
+  sessionName,
+  campers,
+  bunks,
+}: Props) {
+  const { runId, uploadedAt, changes, session } = useLastUploadSummary(sessionCmId, agSessionCmIds)
   const [open, setOpen] = useState(false)
 
   // Render-time correction, same pattern as usePanelParty's render-time
@@ -24,21 +33,19 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
     return null
   }
 
-  const cmIds = [sessionCmId, ...agSessionCmIds].filter((k): k is number => typeof k === 'number')
-
   return (
     <>
       <ChipButton
         onClick={() => setOpen(true)}
-        shape="lg-2.5x1-sm+border+flex+gap-1.5"
-        tone="emerald-50.emerald-800.b-emerald-200.d-emerald-950_40.emerald-300.hov"
+        shape="pill"
+        tone="ok"
         className="ml-auto"
         aria-label="View last upload changes for this session"
       >
-        <Download className="h-3.5 w-3.5" />
-        <span className="font-semibold">{session.total} new</span>
+        <Download className="h-3.5 w-3.5 max-xl:hidden" />
+        <span>{session.total} new</span>
         {session.needReview > 0 && (
-          <span className="font-semibold text-amber-700 dark:text-amber-400">
+          <span className="text-amber-700 dark:text-amber-400">
             · ⚠ {session.needReview} review
           </span>
         )}
@@ -49,9 +56,12 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
           on isOpen, so mounted-closed it fetches nothing. */}
       <SessionUploadChangesModal
         isOpen={open}
-        runId={runId}
-        sessionCmIds={cmIds}
+        sessionCmId={sessionCmId ?? 0}
         sessionName={sessionName}
+        uploadedAt={uploadedAt}
+        changes={changes}
+        campers={campers}
+        bunks={bunks}
         onClose={() => setOpen(false)}
       />
     </>

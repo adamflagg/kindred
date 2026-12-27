@@ -11,6 +11,7 @@ The original_bunk_requests table structure (from Go import):
 - field: select (bunk_with, not_bunk_with, bunking_notes, internal_notes, socialize_with)
 - content: raw text from CSV
 - content_hash: MD5 hash of content for change detection
+- content_changed: the text changed since the requests made from it were written, so they are replaced
 - processed: timestamp of last processing (empty if needs processing)
 - created: auto timestamp
 - updated: auto timestamp"""
@@ -20,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
+
+from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -58,6 +61,9 @@ class OriginalRequest:
     processed: datetime | None  # Last processed timestamp
     created: datetime
     updated: datetime
+    school: str | None = None
+    content_hash: str = ""
+    content_changed: bool = False  # replace the requests made from the old text
 
     @property
     def source_field(self) -> str:
@@ -117,12 +123,18 @@ class OriginalRequestsLoader:
         self.session_cm_ids = session_cm_ids  # Target sessions to process
         self._person_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (current year)
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (previous year)
+        self._loaded_hashes: dict[str, str] = {}  # answer ID -> hash of the text this loader read
+        self._answer_campers: dict[str, str] = {}  # answer ID -> the camper whose answer it is (relation ref)
+        self._session_names: dict[int, str] = {}  # session CM ID -> name (current year: CampMinder reuses IDs)
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(pb)
-        # Cache valid bunking session IDs to avoid repeated DB calls. A failed read raises, as a failed
-        # attendee read below does: an empty set would drop every requester as not enrolled.
-        self._valid_session_ids = self._session_repo.get_valid_bunking_session_ids(year, raise_on_error=True)
+
+    def for_year(self, year: int) -> OriginalRequestsLoader:
+        """A loader for another season, with that season's enrollments loaded."""
+        loader = OriginalRequestsLoader(self.pb, year)
+        loader.load_persons_cache()
+        return loader
 
     def load_persons_cache(self) -> None:
         """Pre-load session data for the year.
@@ -135,6 +147,9 @@ class OriginalRequestsLoader:
         session year after year.
         """
         logger.info(f"Loading session data for year {self.year} (with previous year sessions)")
+        # A failed read raises, as a failed attendee read below does: an empty set would drop every
+        # requester as not enrolled.
+        valid_session_ids = self._session_repo.get_valid_bunking_session_ids(self.year, raise_on_error=True)
 
         try:
             # Get attendees for current AND previous year
@@ -159,9 +174,10 @@ class OriginalRequestsLoader:
                     # Track sessions per person - only valid bunking sessions (from DB)
                     if session:
                         session_cm_id = session.cm_id
-                        if session_cm_id in self._valid_session_ids:
+                        if session_cm_id in valid_session_ids:
                             if attendee_year == self.year:
                                 # Current year sessions
+                                self._session_names[session_cm_id] = getattr(session, "name", "")
                                 if cm_id not in self._person_sessions:
                                     self._person_sessions[cm_id] = []
                                 if session_cm_id not in self._person_sessions[cm_id]:
@@ -349,6 +365,7 @@ class OriginalRequestsLoader:
                     "last_name": person.last_name,
                     "preferred_name": getattr(person, "preferred_name", None),
                     "grade": getattr(person, "grade", None),
+                    "school": getattr(person, "school", None),
                 }
             else:
                 # expand: requester is always included - if missing, something is wrong
@@ -385,6 +402,10 @@ class OriginalRequestsLoader:
             if isinstance(year, str):
                 year = int(year)
 
+            content_hash = getattr(record, "content_hash", None) or ""
+            self._loaded_hashes[record.id] = content_hash
+            self._answer_campers[record.id] = requester_ref
+
             return OriginalRequest(
                 id=record.id,
                 _requester_ref=requester_ref,
@@ -399,6 +420,9 @@ class OriginalRequestsLoader:
                 processed=processed,
                 created=created,
                 updated=updated,
+                school=person_data["school"] or None,
+                content_hash=content_hash,
+                content_changed=getattr(record, "content_changed", False) is True,
             )
 
         except Exception as e:
@@ -467,26 +491,7 @@ class OriginalRequestsLoader:
             else:
                 session_cm_id = person_sessions[0]
 
-            # Build base row from first request
-            first_req = person_requests[0]
-            row: dict[str, Any] = {
-                "requester_cm_id": cm_id,
-                "first_name": first_req.first_name,
-                "last_name": first_req.last_name,
-                "preferred_name": first_req.preferred_name,
-                "Grade": first_req.grade or 0,
-                "year": first_req.year,
-                "session_cm_id": session_cm_id,
-                # Track original request IDs for marking processed
-                "_original_request_ids": {},
-            }
-
-            # Add each field's content
-            for req in person_requests:
-                row[req.field] = req.content
-                row["_original_request_ids"][req.field] = req.id
-
-            result.append(row)
+            result.append(self.build_row(person_requests, session_cm_id))
 
         if skipped_wrong_session > 0:
             logger.info(f"Skipped {skipped_wrong_session} persons not in target sessions {self.session_cm_ids}")
@@ -498,8 +503,42 @@ class OriginalRequestsLoader:
         )
         return result
 
+    def build_row(self, person_requests: list[OriginalRequest], session_cm_id: int) -> dict[str, Any]:
+        """One camper's orchestrator row. The debug screens build theirs here too, so both send the AI the same."""
+        first_req = person_requests[0]
+        row: dict[str, Any] = {
+            "requester_cm_id": first_req.requester_cm_id,
+            "first_name": first_req.first_name,
+            "last_name": first_req.last_name,
+            "preferred_name": first_req.preferred_name,
+            "Grade": first_req.grade or 0,
+            "year": first_req.year,
+            "session_cm_id": session_cm_id,
+            # For the matching step (Phase 3) alone. "school" and "Session" are not used for these: Phase 1
+            # reads those keys, and its prompt would change with them. By id, because the orchestrator picks
+            # its own session for a camper in two.
+            "requester_school": first_req.school,
+            "session_names": self._session_names,
+            # Track original request IDs for marking processed
+            "_original_request_ids": {},
+            # Fields whose old requests go before the new ones are saved, and which the trace calls changed
+            "_changed_fields": [r.field for r in person_requests if r.content_changed],
+        }
+
+        # Add each field's content
+        for req in person_requests:
+            row[req.field] = req.content
+            row["_original_request_ids"][req.field] = req.id
+
+        return row
+
     def mark_as_processed(self, request_ids: list[str]) -> int:
         """Mark original_bunk_requests as processed.
+
+        A run takes minutes, and an upload can store a new text meanwhile. An answer whose text is no longer
+        the one this loader read stays unprocessed, so the next run reads the new one. So do the camper's other
+        answers: one that asked for the same thing shares the request this run saved, which goes when the next
+        run (or import) replaces the changed answer's requests. Read again, they keep what is already theirs.
 
         Args:
             request_ids: List of PocketBase record IDs to mark
@@ -513,9 +552,31 @@ class OriginalRequestsLoader:
         success_count = 0
         now = datetime.now(tz=UTC).isoformat()
 
+        answers = self.pb.collection("original_bunk_requests")
+        unread: set[str] = set()  # campers with an answer whose new text this run did not read
+        settled: list[str] = []
         for req_id in request_ids:
+            read = self._loaded_hashes.get(req_id)
             try:
-                self.pb.collection("original_bunk_requests").update(req_id, {"processed": now})
+                if read is None or (getattr(answers.get_one(req_id), "content_hash", None) or "") == read:
+                    settled.append(req_id)
+                    continue
+                logger.info(f"Answer {req_id} changed while it was being read; leaving it for the next run")
+            except ClientResponseError as e:
+                if e.status != 404:
+                    logger.error(f"Failed to mark {req_id} as processed: {e}")
+                    continue
+                logger.info(f"Answer {req_id} was removed while it was being read")
+            except Exception as e:
+                logger.error(f"Failed to mark {req_id} as processed: {e}")
+                continue
+            unread.add(self._answer_campers[req_id])
+
+        for req_id in settled:
+            if self._answer_campers.get(req_id) in unread:
+                continue
+            try:
+                answers.update(req_id, {"processed": now, "content_changed": False})
                 success_count += 1
             except Exception as e:
                 logger.error(f"Failed to mark {req_id} as processed: {e}")

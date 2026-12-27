@@ -13,7 +13,7 @@ from typing import Any
 
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -140,7 +140,7 @@ async def fetch_session_data_v2(
                 batch_requests = await asyncio.to_thread(
                     client.collection("bunk_requests").get_full_list,
                     query_params={
-                        "filter": f'({filter_str}) && ({session_id_filter}) && year = {ctx.year} && status = "resolved"',
+                        "filter": f'({filter_str}) && ({session_id_filter}) && year = {ctx.year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}',
                     },
                 )
                 requests.extend(batch_requests)
@@ -317,12 +317,13 @@ async def fetch_lock_groups(
         group_ids = [g.id for g in groups]
         logger.info(f"Found {len(group_ids)} lock groups for scenario {scenario}")
 
-        # Fetch all members for these groups, expanding attendee to get person_id
+        # Fetch the enrolled members of these groups, expanding attendee to get person_id. A camper who moved to another
+        # session of this board is still in the solve, but no longer in the group they were in here.
         group_filter = " || ".join([f'group = "{pb_escape(gid)}"' for gid in group_ids])
         members = await asyncio.to_thread(
             client.collection("locked_group_members").get_full_list,
             query_params={
-                "filter": group_filter,
+                "filter": f"({group_filter}) && attendee.{ACTIVE_ENROLLED_FILTER} && attendee.{LIVE_FILTER}",
                 "expand": "attendee",
             },
         )

@@ -6,6 +6,7 @@ and seeded fictional test data per CLAUDE.md conventions.
 
 import json
 import sqlite3
+from collections.abc import Iterator
 
 import pytest
 
@@ -430,11 +431,12 @@ def _add_retired_columns(conn: sqlite3.Connection) -> None:
 
 
 @pytest.fixture
-def sql_db() -> sqlite3.Connection:
+def sql_db() -> Iterator[sqlite3.Connection]:
     """Create an in-memory SQLite DB with PocketBase schema and test data."""
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     _create_schema(conn)
     _seed_data(conn)
     _add_retired_columns(conn)
-    return conn
+    yield conn
+    conn.close()

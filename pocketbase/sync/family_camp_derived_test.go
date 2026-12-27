@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -888,7 +889,6 @@ func TestMedicalNeedsUpdateSeesAGateOnlyChange(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "additional_info"})
 	col.Fields.Add(&core.TextField{Name: "bathroom_explain"})
 	col.Fields.Add(&core.TextField{Name: "accommodation_explain"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "allergy_gate"})
 	col.Fields.Add(&core.TextField{Name: "dietary_gate"})
 	col.Fields.Add(&core.TextField{Name: "special_needs_gate"})
@@ -952,7 +952,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "additional_info"})
 	col.Fields.Add(&core.TextField{Name: "bathroom_explain"})
 	col.Fields.Add(&core.TextField{Name: "accommodation_explain"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "allergy_gate"})
 	col.Fields.Add(&core.TextField{Name: "dietary_gate"})
 	col.Fields.Add(&core.TextField{Name: "special_needs_gate"})
@@ -969,7 +968,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		additionalInfo:       "Family requested a ground-floor cabin if one is available.",
 		bathroomExplain:      "Camper needs a private bathroom for a mobility aid.",
 		accommodationExplain: "Camper needs a step-free path to the cabin door.",
-		enrollmentStatus:     enrollmentStatusEnrolled,
 		allergyGate:          gateYes,
 		dietaryGate:          gateYes,
 		specialNeedsGate:     gateYes,
@@ -992,7 +990,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	updated.Set("additional_info", "stale")
 	updated.Set("bathroom_explain", "stale")
 	updated.Set("accommodation_explain", "stale")
-	updated.Set(enrollmentStatusColumn, "waitlisted")
 	updated.Set("allergy_gate", gateNo)
 	updated.Set("dietary_gate", gateNo)
 	updated.Set("special_needs_gate", gateNo)
@@ -1012,7 +1009,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		{"additional_info", med.additionalInfo},
 		{"bathroom_explain", med.bathroomExplain},
 		{"accommodation_explain", med.accommodationExplain},
-		{enrollmentStatusColumn, med.enrollmentStatus},
 		{"allergy_gate", med.allergyGate},
 		{"dietary_gate", med.dietaryGate},
 		{"special_needs_gate", med.specialNeedsGate},
@@ -1060,7 +1056,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "notes"})
 	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
 	col.Fields.Add(&core.BoolField{Name: "wants_near"})
 	col.Fields.Add(&core.BoolField{Name: "wants_with_named"})
@@ -1089,7 +1084,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		notes:                    "Prefers ground floor",
 		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
-		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
 		wantsNear:                true,
 		wantsWithNamed:           true,
@@ -1118,8 +1112,8 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	// own contract: every one of the eight columns is written, on a fresh record
 	// and over a stale one alike.
 	//
-	// The branch-level coverage lives in TestFamilyCampEnrollmentStatusReachesAllThreeTables
-	// (family_camp_enrollment_status_test.go), which drives upsertRegistrations
+	// The branch-level coverage lives in TestAdditionalAdultsSyncWritesUpdatesAndForecasts
+	// (family_camp_additional_adults_test.go), which drives upsertRegistrations
 	// for real and DOES fail under that mutation. If that test is ever narrowed
 	// or deleted, this file stops being enough -- drive upsertRegistrations here
 	// instead of standing in for it.
@@ -1138,7 +1132,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	updated.Set("notes", "stale")
 	updated.Set("additional_adults", "stale")
 	updated.Set("needs_accommodation", false)
-	updated.Set(enrollmentStatusColumn, "waitlisted")
 	updated.Set("share_cabin_gate", gateNo)
 	updated.Set("wants_near", false)
 	updated.Set("wants_with_named", false)
@@ -1168,7 +1161,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		{"goals", reg.goals},
 		{"notes", reg.notes},
 		{"additional_adults", reg.additionalAdults},
-		{enrollmentStatusColumn, reg.enrollmentStatus},
 		{"share_cabin_gate", reg.shareCabinGate},
 		{"request_text", reg.requestText},
 		{"request_source_field", reg.requestSourceField},
@@ -1246,7 +1238,6 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "notes"})
 	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
 	col.Fields.Add(&core.BoolField{Name: "wants_near"})
 	col.Fields.Add(&core.BoolField{Name: "wants_with_named"})
@@ -1275,7 +1266,6 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 		notes:                    "Prefers ground floor",
 		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
-		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
 		wantsNear:                true,
 		wantsWithNamed:           true,
@@ -1294,8 +1284,8 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	}
 
 	values := registrationColumnValues(reg)
-	if len(values) != 25 {
-		t.Fatalf("registrationColumnValues returned %d columns, want 25 -- "+
+	if len(values) != 24 {
+		t.Fatalf("registrationColumnValues returned %d columns, want 24 -- "+
 			"a shorter list would make every check below vacuous for the "+
 			"missing columns", len(values))
 	}
@@ -4297,6 +4287,454 @@ func TestProcessAdultsDedupesHandlesThreeRowGroup(t *testing.T) {
 	}
 }
 
+// adultForm is one child's Family Camp form: the four P1/P2 name and detail
+// answers one parent typed, for the crossed-parents tests below.
+func adultForm(personPBID string, cmID int, answers map[string]string) []customValueEntry {
+	values := make([]customValueEntry, 0, len(answers))
+	for fieldName, value := range answers {
+		values = append(values, customValueEntry{
+			householdPBID: "hh_1", personPBID: personPBID, personCMID: cmID, fieldName: fieldName, value: value,
+		})
+	}
+	return values
+}
+
+// adultsBySlot runs processAdults and keys its rows by adult_number.
+func adultsBySlot(t *testing.T, householdValues, personValues []customValueEntry) map[int]*adultData {
+	t.Helper()
+	bySlot := make(map[int]*adultData)
+	for _, adult := range (&FamilyCampDerivedSync{}).processAdults(householdValues, personValues) {
+		bySlot[adult.adultNumber] = adult
+	}
+	return bySlot
+}
+
+const (
+	crossedAdultA = "Pilar Birdsong"
+	crossedAdultB = "Tariq Castellanos"
+)
+
+func crossedHouseholdNames() []customValueEntry {
+	return []customValueEntry{
+		{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: crossedAdultA},
+		{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: crossedAdultB},
+	}
+}
+
+// TestProcessAdultsSwapsAWholeCrossedForm: camp staff list the parents A, B
+// and the family's form lists them B, A. Every answer on that form follows the
+// parent it was typed for, the name columns included.
+func TestProcessAdultsSwapsAWholeCrossedForm(t *testing.T) {
+	t.Parallel()
+
+	adults := adultsBySlot(t, crossedHouseholdNames(), adultForm("p_child", 1, map[string]string{
+		// Typed differently from the staff list: only the first word has to
+		// match, whatever its case.
+		"Family Camp-P1 First Name":     " tariq R. Castellanos",
+		"Family Camp-P2 First Name":     "PILAR",
+		"Family Camp-P1 Last Name":      "Castellanos",
+		"Family Camp-P2 Last Name":      "Birdsong",
+		"Family Camp Adult 1 Email":     "tariq@example.com",
+		"Family Camp Adult 2 Email":     "pilar@example.com",
+		"Family Camp Adult 1-Pronouns":  "he/him",
+		"Family Camp Adult 2-Pronouns":  "she/her",
+		"Family Camp Gender 1":          "Male",
+		"Family Camp Gender 2":          "Female",
+		"Family Camp DOB 1":             "3/4/1980",
+		"Family Camp DOB 2":             "9/2/1979",
+		"Family Camp-Relationship to 1": "Father",
+		"Family Camp-Relationship to 2": "Mother",
+	}))
+
+	if len(adults) != 2 {
+		t.Fatalf("got %d adults, want 2", len(adults))
+	}
+	for slot, want := range map[int]adultData{
+		1: {name: crossedAdultA, firstName: "PILAR", lastName: "Birdsong", email: "pilar@example.com",
+			pronouns: "she/her", gender: "Female", dateOfBirth: "1979-09-02", relationship: "Mother"},
+		2: {name: crossedAdultB, firstName: " tariq R. Castellanos", lastName: "Castellanos", email: "tariq@example.com",
+			pronouns: "he/him", gender: "Male", dateOfBirth: "1980-03-04", relationship: "Father"},
+	} {
+		want.householdPBID, want.adultNumber = "hh_1", slot
+		if got := fmt.Sprintf("%+v", *adults[slot]); got != fmt.Sprintf("%+v", want) {
+			t.Errorf("slot %d:\n got %s\nwant %+v", slot, got, want)
+		}
+	}
+}
+
+// TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm: the choice is made per
+// form, before the siblings are merged. Swapping the merged row instead would
+// be wrong for whichever sibling's form was in the staff list's order.
+func TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm(t *testing.T) {
+	t.Parallel()
+
+	aligned := map[string]string{
+		"Family Camp-P1 First Name": crossedAdultA,
+		"Family Camp-P2 First Name": crossedAdultB,
+		"Family Camp Adult 1 Email": "pilar@example.com",
+	}
+	crossed := map[string]string{
+		"Family Camp-P1 First Name":     crossedAdultB,
+		"Family Camp-P2 First Name":     crossedAdultA,
+		"Family Camp Adult 1 Email":     "tariq@example.com",
+		"Family Camp Adult 2 Email":     "pilar@example.com",
+		"Family Camp-Relationship to 1": "Father",
+		"Family Camp-Relationship to 2": "Mother",
+	}
+
+	for _, tc := range []struct {
+		name                     string
+		alignedCMID, crossedCMID int
+	}{
+		{"aligned form merges first", 1, 2},
+		{"crossed form merges first", 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			adults := adultsBySlot(t, crossedHouseholdNames(), append(
+				adultForm("p_aligned", tc.alignedCMID, aligned),
+				adultForm("p_crossed", tc.crossedCMID, crossed)...))
+
+			for slot, want := range map[int][4]string{
+				1: {crossedAdultA, crossedAdultA, "pilar@example.com", "Mother"},
+				2: {crossedAdultB, crossedAdultB, "tariq@example.com", "Father"},
+			} {
+				got := adults[slot]
+				if got == nil {
+					t.Fatalf("slot %d is missing", slot)
+				}
+				if row := [4]string{got.name, got.firstName, got.email, got.relationship}; row != want {
+					t.Errorf("slot %d = %q, want %q", slot, row, want)
+				}
+				if len(got.conflicts) != 0 {
+					t.Errorf("slot %d conflicts = %v, want none: both forms say the same", slot, got.conflicts)
+				}
+			}
+		})
+	}
+}
+
+// TestProcessAdultsLeavesUnclearFormsAlone: a form is swapped only when both
+// names say so. Anything less keeps the slots as typed, and a form whose two
+// names could not be told apart or matched is counted.
+func TestProcessAdultsLeavesUnclearFormsAlone(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name           string
+		adult1, adult2 string // the staff list
+		p1, p2         string // the family's form
+		wantUnclear    int
+	}{
+		{"already in order", crossedAdultA, crossedAdultB, crossedAdultA, crossedAdultB, 0},
+		{"equal first names", "Quiana Voss", "Quiana Castellanos", "Quiana Castellanos", "Quiana Voss", 1},
+		{"only one name crosses", crossedAdultA, crossedAdultB, crossedAdultB, "Jasper Delacroix", 1},
+		{"neither name matches", crossedAdultA, crossedAdultB, "Jasper Delacroix", "Bianca Quesada", 1},
+		{"no staff list yet", "", "", crossedAdultB, crossedAdultA, 0},
+		{"one name on the form", crossedAdultA, crossedAdultB, crossedAdultB, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var household []customValueEntry
+			if tc.adult1 != "" {
+				household = []customValueEntry{
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: tc.adult1},
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: tc.adult2},
+				}
+			}
+			form := adultForm("p_child", 1, map[string]string{
+				"Family Camp-P1 First Name": tc.p1,
+				"Family Camp-P2 First Name": tc.p2,
+				"Family Camp Adult 1 Email": "one@example.com",
+				"Family Camp Adult 2 Email": "two@example.com",
+			})
+			adults := adultsBySlot(t, household, form)
+			if adults[1] == nil || adults[1].email != "one@example.com" || adults[1].firstName != tc.p1 {
+				t.Errorf("slot 1 = %+v, want the form's first parent", adults[1])
+			}
+			if _, unclear := crossedAdultForms(household, form); unclear != tc.wantUnclear {
+				t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+			}
+		})
+	}
+}
+
+// TestProcessAdultsMatchesANamelessFormToItsSibling: many families type the two
+// parents' names on one child's form and only the details on the next. Such a
+// form cannot be judged by name, so it follows the sibling whose answers it
+// repeats. Left alone, it put the other parent's details back on the row its
+// swapped sibling had just corrected.
+func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
+	t.Parallel()
+
+	tariqFirst := map[string]string{
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
+		"Family Camp-Relationship to 1": "Father", "Family Camp-Relationship to 2": "Mother",
+	}
+	pilarFirst := map[string]string{
+		"Family Camp Adult 1 Email": "pilar@example.com", "Family Camp Adult 2 Email": "tariq@example.com",
+		"Family Camp-Relationship to 1": "Mother", "Family Camp-Relationship to 2": "Father",
+	}
+	named := func(p1, p2 string, details map[string]string) map[string]string {
+		form := maps.Clone(details)
+		form["Family Camp-P1 First Name"], form["Family Camp-P2 First Name"] = p1, p2
+		return form
+	}
+	oneName := maps.Clone(tariqFirst)
+	oneName["Family Camp-P1 First Name"] = crossedAdultB
+
+	for _, tc := range []struct {
+		name             string
+		named, unnamed   map[string]string
+		wantCrossedForms int
+	}{
+		{"both crossed", named(crossedAdultB, crossedAdultA, tariqFirst), tariqFirst, 2},
+		{"both crossed, one name typed", named(crossedAdultB, crossedAdultA, tariqFirst), oneName, 2},
+		{"only the named form crossed", named(crossedAdultB, crossedAdultA, tariqFirst), pilarFirst, 1},
+		{"only the nameless form crossed", named(crossedAdultA, crossedAdultB, pilarFirst), tariqFirst, 1},
+		{"both in order", named(crossedAdultA, crossedAdultB, pilarFirst), pilarFirst, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// The nameless form merges first, so its answers win the row.
+			forms := append(adultForm("p_unnamed", 1, tc.unnamed), adultForm("p_named", 2, tc.named)...)
+			adults := adultsBySlot(t, crossedHouseholdNames(), forms)
+			for slot, want := range map[int][3]string{
+				1: {crossedAdultA, "pilar@example.com", "Mother"},
+				2: {crossedAdultB, "tariq@example.com", "Father"},
+			} {
+				got := adults[slot]
+				if row := [3]string{got.name, got.email, got.relationship}; row != want {
+					t.Errorf("slot %d = %q, want %q", slot, row, want)
+				}
+				if len(got.conflicts) != 0 {
+					t.Errorf("slot %d conflicts = %v, want none: both forms say the same", slot, got.conflicts)
+				}
+			}
+			if crossed, _ := crossedAdultForms(crossedHouseholdNames(), forms); len(crossed) != tc.wantCrossedForms {
+				t.Errorf("crossed forms = %d, want %d", len(crossed), tc.wantCrossedForms)
+			}
+		})
+	}
+}
+
+// TestCrossedAdultFormsOutvotesOneMistypedAnswer: the nameless form says "Male"
+// for both parents, so one answer points the other way. The rest still agree.
+func TestCrossedAdultFormsOutvotesOneMistypedAnswer(t *testing.T) {
+	t.Parallel()
+
+	details := map[string]string{
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
+		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
+	}
+	named := maps.Clone(details)
+	named["Family Camp-P1 First Name"], named["Family Camp-P2 First Name"] = crossedAdultB, crossedAdultA
+	details["Family Camp Gender 2"] = "Male"
+
+	crossed, unclear := crossedAdultForms(crossedHouseholdNames(),
+		append(adultForm("p_unnamed", 1, details), adultForm("p_named", 2, named)...))
+	if !crossed[adultFormKey{"hh_1", "p_unnamed"}] || unclear != 0 {
+		t.Errorf("crossed = %v, unclear = %d; want both forms swapped, none unclear", crossed, unclear)
+	}
+}
+
+// TestProcessAdultsLeavesANamelessFormItCannotMatch: no sibling repeats its
+// answers, or they point both ways equally. The form stays as typed.
+func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
+	t.Parallel()
+
+	namedForm := adultForm("p_named", 2, map[string]string{
+		"Family Camp-P1 First Name": crossedAdultB, "Family Camp-P2 First Name": crossedAdultA,
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
+		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
+		"Family Camp-Relationship to 1": "Parent", "Family Camp-Relationship to 2": "Parent",
+	})
+
+	for _, tc := range []struct {
+		name        string
+		unnamed     map[string]string
+		wantUnclear int
+	}{
+		{"nothing in common", map[string]string{"Family Camp Adult 1 Email": "jasper@example.com"}, 0},
+		{"only an answer both parents share", map[string]string{"Family Camp-Relationship to 1": "Parent"}, 0},
+		{"answers point both ways equally", map[string]string{
+			"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Gender 1": "Female"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			forms := append(adultForm("p_unnamed", 1, tc.unnamed), namedForm...)
+			crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+			if crossed[adultFormKey{"hh_1", "p_unnamed"}] {
+				t.Error("the nameless form was swapped, want it as typed")
+			}
+			if unclear != tc.wantUnclear {
+				t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+			}
+		})
+	}
+}
+
+// parentsForm is a Family Camp form naming p1 then p2, with first's details in
+// slot 1 and second's in slot 2. Each details map is keyed by question, "#"
+// standing for the slot.
+func parentsForm(p1, p2 string, first, second map[string]string) map[string]string {
+	form := map[string]string{"Family Camp-P1 First Name": p1, "Family Camp-P2 First Name": p2}
+	for slot, details := range map[string]map[string]string{"1": first, "2": second} {
+		for question, answer := range details {
+			form[strings.Replace(question, "#", slot, 1)] = answer
+		}
+	}
+	return form
+}
+
+func parentDetails(email, born, gender, relationship string) map[string]string {
+	return map[string]string{
+		"Family Camp Adult # Email":     email,
+		"Family Camp DOB #":             born,
+		"Family Camp Gender #":          gender,
+		"Family Camp-Relationship to #": relationship,
+	}
+}
+
+// TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder: a family can type
+// only the two NAMES the other way round. When a sibling's form is in the staff
+// list's order and this form has the same details in the same places, its
+// details are already right, so turning it would break them. A form whose
+// details cross too is still turned.
+func TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder(t *testing.T) {
+	t.Parallel()
+
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	quiana := parentDetails("quiana@example.com", "5/6/1981", "Female", "Mother")
+
+	for _, tc := range []struct {
+		name           string
+		adult1, adult2 string // the staff list, and the sibling's form
+		first, second  map[string]string
+		detailsCross   bool // the form's details are the other way round too
+		wantTurned     bool
+		wantUnclear    int
+	}{
+		{"only the names cross", crossedAdultA, crossedAdultB, pilar, tariq, false, false, 1},
+		{"names and details cross", crossedAdultA, crossedAdultB, pilar, tariq, true, true, 0},
+		{"same-sex couple, only the names cross", "Pilar Birdsong", "Quiana Voss", pilar, quiana, false, false, 1},
+		{"same-sex couple, names and details cross", "Pilar Birdsong", "Quiana Voss", pilar, quiana, true, true, 0},
+		{"Sam and Samantha, only the names cross", "Samantha Birdsong", "Sam Castellanos", pilar, tariq, false, false, 1},
+		{"Sam and Samantha, names and details cross", "Samantha Birdsong", "Sam Castellanos", pilar, tariq, true, true, 0},
+		// Neither form can be judged by name, so both are counted, as before.
+		{"one first name for both parents", "Quiana Birdsong", "Quiana Voss", pilar, quiana, false, false, 2},
+	} {
+		for order, cmIDs := range map[string][2]int{"sibling merges first": {1, 2}, "sibling merges last": {2, 1}} {
+			t.Run(tc.name+", "+order, func(t *testing.T) {
+				t.Parallel()
+				household := []customValueEntry{
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: tc.adult1},
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: tc.adult2},
+				}
+				form := parentsForm(tc.adult2, tc.adult1, tc.first, tc.second)
+				if tc.detailsCross {
+					form = parentsForm(tc.adult2, tc.adult1, tc.second, tc.first)
+				}
+				forms := append(
+					adultForm("p_sibling", cmIDs[0], parentsForm(tc.adult1, tc.adult2, tc.first, tc.second)),
+					adultForm("p_form", cmIDs[1], form)...)
+
+				crossed, unclear := crossedAdultForms(household, forms)
+				if got := crossed[adultFormKey{"hh_1", "p_form"}]; got != tc.wantTurned {
+					t.Errorf("turned = %v, want %v", got, tc.wantTurned)
+				}
+				if crossed[adultFormKey{"hh_1", "p_sibling"}] {
+					t.Error("the sibling's form was turned, want it as typed")
+				}
+				if unclear != tc.wantUnclear {
+					t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+				}
+
+				adults := adultsBySlot(t, household, forms)
+				for slot, want := range map[int]map[string]string{1: tc.first, 2: tc.second} {
+					if got := adults[slot].email; got != want["Family Camp Adult # Email"] {
+						t.Errorf("slot %d (%s) email = %q, want %q", slot, adults[slot].name, got, want["Family Camp Adult # Email"])
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts: the sibling check
+// needs a sibling in order whose details mostly sit in the same places.
+// Without one the two names decide, as they do for an only child.
+func TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts(t *testing.T) {
+	t.Parallel()
+
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	form := parentsForm(crossedAdultB, crossedAdultA, pilar, tariq)
+
+	for _, tc := range []struct {
+		name    string
+		sibling map[string]string // nil: an only child
+		want    int
+	}{
+		{"an only child", nil, 1},
+		{"the sibling's form is crossed as well", form, 2},
+		{"a sibling in order with no details", parentsForm(crossedAdultA, crossedAdultB, nil, nil), 1},
+		{"a sibling in order, answers point both ways equally", parentsForm(crossedAdultA, crossedAdultB,
+			map[string]string{"Family Camp Adult # Email": "pilar@example.com", "Family Camp Gender #": "Male"},
+			map[string]string{"Family Camp Adult # Email": "tariq@example.com", "Family Camp Gender #": "Female"}), 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			forms := append(adultForm("p_form", 1, form), adultForm("p_sibling", 2, tc.sibling)...)
+			crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+			if !crossed[adultFormKey{"hh_1", "p_form"}] || len(crossed) != tc.want || unclear != 0 {
+				t.Errorf("crossed = %v, unclear = %d; want %d turned, none unclear", crossed, unclear, tc.want)
+			}
+		})
+	}
+}
+
+// TestCrossedAdultFormsDoesNotFollowAFormLeftAlone: a form whose names turned
+// out to be the wrong way round no longer speaks for a third child's nameless
+// one, which would otherwise be turned by the answers it repeats.
+func TestCrossedAdultFormsDoesNotFollowAFormLeftAlone(t *testing.T) {
+	t.Parallel()
+
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	nameless := parentsForm("", "", pilar, tariq)
+	// The sibling in order gives one answer each, so on its own it would be
+	// outvoted by the form left alone.
+	inOrder := parentsForm(crossedAdultA, crossedAdultB,
+		map[string]string{"Family Camp Adult # Email": "pilar@example.com"},
+		map[string]string{"Family Camp Adult # Email": "tariq@example.com"})
+
+	forms := append(adultForm("p_in_order", 1, inOrder),
+		adultForm("p_names_only", 2, parentsForm(crossedAdultB, crossedAdultA, pilar, tariq))...)
+	forms = append(forms, adultForm("p_nameless", 3, nameless)...)
+
+	crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+	if len(crossed) != 0 || unclear != 1 {
+		t.Errorf("crossed = %v, unclear = %d; want none turned, one unclear", crossed, unclear)
+	}
+}
+
+// TestProcessAdultsLogsHowManyFormsItSwapped: counts only, never a name.
+func TestProcessAdultsLogsHowManyFormsItSwapped(t *testing.T) {
+	logs := captureLogs(t)
+	adultsBySlot(t, crossedHouseholdNames(), adultForm("p_child", 1, map[string]string{
+		"Family Camp-P1 First Name": crossedAdultB,
+		"Family Camp-P2 First Name": crossedAdultA,
+	}))
+	if !strings.Contains(logs.String(), "swapped=1 left_as_typed=0") {
+		t.Errorf("log = %q, want swapped=1 left_as_typed=0", logs)
+	}
+	if strings.Contains(logs.String(), "Castellanos") || strings.Contains(logs.String(), "Birdsong") {
+		t.Errorf("the log names a parent: %s", logs)
+	}
+}
+
 // -------------------------------------------------------------- needs_step_free
 //
 // kindred#2438. The third graded need dimension, mirroring needs_fridge
@@ -4956,10 +5394,6 @@ func TestMedicalColumnValuesAreSchemaBacked(t *testing.T) {
 // family_camp_medical but absent from guardedColumns() is a column that
 // reaches an export unguarded; one on guardedColumns() but never written is a
 // dead entry that makes the export ban look wider than it is.
-//
-// enrollment_status is the deliberate exception and the only one: it is
-// written here (stamped in Step 7b) but is NOT medical content, so it is
-// correctly outside the export ban.
 func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 	t.Parallel()
 
@@ -4968,7 +5402,7 @@ func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 		written[cv.column] = true
 	}
 
-	expected := append(guardedColumns(), enrollmentStatusColumn)
+	expected := guardedColumns()
 	for _, column := range expected {
 		if !written[column] {
 			t.Errorf("%s is in the guarded vocabulary but setMedicalFields never "+
@@ -4982,9 +5416,9 @@ func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 	}
 	for column := range written {
 		if !allowed[column] {
-			t.Errorf("setMedicalFields writes family_camp_medical.%s but it is on "+
-				"neither guardedColumns() nor the enrollment_status exception -- a "+
-				"medical column outside the export ban reaches Google Sheets", column)
+			t.Errorf("setMedicalFields writes family_camp_medical.%s but it is "+
+				"not in guardedColumns() -- a medical column outside the export ban "+
+				"reaches Google Sheets", column)
 		}
 	}
 }

@@ -66,14 +66,17 @@ def widened(monkeypatch: pytest.MonkeyPatch) -> None:
             fixture.AID_FILTER_FIELDS, name, frozenset({"year", "discarded", "field_cm_id", "old_status"})
         )
     monkeypatch.setitem(fixture._AID_SORTS, "aid_rules", frozenset({"version"}))
+    # Round 1's received days (owner 2026-12-23): the season's request log.
+    monkeypatch.setitem(fixture.AID_FILTER_FIELDS, "aid_change_log", frozenset({"year", "entity"}))
     aid_inputs_cache.invalidate_all()
 
 
 def _today_pb() -> SeasonPb:
     """A fresh season (season_pb), with the tables and columns Today's reads beyond a season build name: empty
-    dispositions and Form intake tables, the funder directory's upkeep columns, and the attendees' date columns."""
+    dispositions, change log and Form intake tables, the funder directory's upkeep columns, and the attendees' date
+    columns."""
     pb = season_pb()
-    for name in ("aid_flag_dispositions", *_FORM_INTAKE_TABLES):
+    for name in ("aid_flag_dispositions", "aid_change_log", *_FORM_INTAKE_TABLES):
         pb.tables[name] = []
     for grantor in pb.tables["aid_grantors"]:
         for column, empty in (("full_coverage", False), ("covers_canteen", "unknown"), ("eligibility", "")):

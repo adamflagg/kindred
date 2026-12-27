@@ -10,12 +10,13 @@ import {
   pointerWithin,
   rectIntersection,
 } from '@dnd-kit/core'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { toast } from '../kit/toast'
 import type { Bunk, Camper, BunkWithCampers, DragItem } from '../types/app-types'
 import BunkCard from './BunkCard'
 import BunkSwapModal from './BunkSwapModal'
 import FloatingUnassignedBadge from './FloatingUnassignedBadge'
+import { useQueueOpen, type QueueOpenProps } from '../kit/useQueueOpen'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { swapMoves } from '../utils/bunkSwap'
 import { camperSubject } from './notes/subjectNoteModel'
@@ -44,7 +45,7 @@ import { getBoardBottomPaddingClass } from '../utils/bunkBoardLayout'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
 import { EmptyPanel } from '../kit/States'
 
-interface BunkingBoardByAreaProps {
+interface BunkingBoardByAreaProps extends QueueOpenProps {
   sessionId: string
   sessionCmId: number
   bunks: Bunk[]
@@ -96,7 +97,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
   } | null>(null)
   const [selectedBunkForSwap, setSelectedBunkForSwap] = useState<BunkWithCampers | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [isUnassignedExpanded, setIsUnassignedExpanded] = useState(false)
+  const [isUnassignedExpanded, setIsUnassignedExpanded] = useQueueOpen(props)
   const [draggedGroupMembers, setDraggedGroupMembers] = useState<Camper[]>([])
   const [, startTransition] = useTransition()
   const currentYear = useYear()
@@ -620,23 +621,19 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               <div className="mb-3 flex items-center gap-2">
                 <button
                   type="button"
-                  className={BUTTON_LOOK.mutedOutlineSm}
+                  className={KIT_BTN2}
                   onClick={() => onLockAll(displayedBunks.map((b) => b.cm_id))}
                 >
                   Lock all
                 </button>
-                <button
-                  type="button"
-                  className={BUTTON_LOOK.mutedOutlineSm}
-                  onClick={() => onUnlockAll()}
-                >
+                <button type="button" className={KIT_BTN2} onClick={() => onUnlockAll()}>
                   Unlock all
                 </button>
               </div>
             )}
             {/* Bunks Grid - 4 columns, full width */}
             {displayedBunks.length === 0 ? (
-              <EmptyPanel variant="bunks" icon={Home} title="No bunks in this area" />
+              <EmptyPanel icon={Home} title="No bunks in this area" />
             ) : (
               <div
                 data-bunk-grid
@@ -756,12 +753,13 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               onClose={handleCloseDetails}
               requestClose={requestCloseDetails}
               bunkCampers={bunkmates}
-              assignedBunkCmId={selected?.assigned_bunk_cm_id ?? null}
+              // Left out for a camper no longer on the board: null would say "unassigned".
+              {...(selected && { assignedBunkCmId: selected.assigned_bunk_cm_id ?? null })}
               getBunkForPerson={getBunkForPerson}
               openedFromSessionCmId={sessionCmId}
               notesSlot={
                 notesSubject && selected ? (
-                  <SubjectNotesSection subject={notesSubject} label={selected.name} look="camper" />
+                  <SubjectNotesSection subject={notesSubject} label={selected.name} />
                 ) : undefined
               }
             />

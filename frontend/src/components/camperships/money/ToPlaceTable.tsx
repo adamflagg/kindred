@@ -8,7 +8,7 @@ import { labelWords } from '../household/householdModel'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
-import { formatMoney, moneyCsv } from '../../../kit/money'
+import { formatExactMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
   candidateDetail,
@@ -109,7 +109,7 @@ function columnsFor(
           <span className={KIT_SMALL}>No application this season</span>
         ) : (
           line.candidates.map((c, i) => {
-            const money = formatMoney(c.not_yet_in_campminder)
+            const money = formatExactMoney(c.not_yet_in_campminder)
             return (
               <Fragment key={c.request_id}>
                 {i > 0 && ', '}
@@ -171,11 +171,16 @@ function columnsFor(
       width: WIDTH.amount,
       align: 'right',
       value: (line) => line.amount,
-      render: (line) => <Money value={line.amount} />,
+      render: (line) => <Money exact value={line.amount} />,
       csv: (line) => moneyCsv(line.amount),
     },
   ]
 }
+
+const emptyWords = (searching: boolean) =>
+  searching
+    ? 'No camp-aid line matches the search.'
+    : 'Nothing to place: every camp-aid line sits on a request.'
 
 /**
  * To place's open lines (§8.1; final UX ★14): six short columns, grouped by the server's reasons,
@@ -196,10 +201,14 @@ export function ToPlaceTable({
   onMatchingChange,
   query,
   onQueryChange,
+  highlighted,
+  onHighlight,
+  arrowKeysAfter,
   toolbarLead,
   toolbarAfterGrouping,
   toolbarStatus,
   toolbarActions,
+  belowToolbar,
 }: {
   data: ApiAidToPlace
   view: AidView
@@ -214,10 +223,16 @@ export function ToPlaceTable({
   /** The page-held search, so the grant lines answer the same box. */
   query: string
   onQueryChange: (query: string) => void
+  /** The page's one opened row, a camp line's key or a grant line's; ↑/↓ go on into the grant lines. */
+  highlighted: string | null
+  onHighlight: (key: string | null) => void
+  arrowKeysAfter: readonly string[]
   toolbarLead: ReactNode
   toolbarAfterGrouping?: ReactNode
   toolbarStatus?: ReactNode
   toolbarActions?: ReactNode
+  /** A line between the toolbar and the table: a refusal's words, in full. */
+  belowToolbar?: ReactNode
 }) {
   const rows = useMemo(() => data.groups.flatMap((g) => g.lines), [data.groups])
   const columns = useMemo(() => columnsFor(view, marks), [view, marks])
@@ -233,7 +248,10 @@ export function ToPlaceTable({
       defaultGrouping="reason"
       csvFilename={csvFilename}
       renderDetail={(line) => renderRow(line)}
+      highlighted={highlighted}
+      onHighlight={onHighlight}
       arrowKeys
+      arrowKeysAfter={arrowKeysAfter}
       nowrapHeaders
       searchPlaceholder="Names or CM IDs"
       searchWidth={170}
@@ -243,6 +261,7 @@ export function ToPlaceTable({
       toolbarAfterGrouping={toolbarAfterGrouping}
       toolbarStatus={toolbarStatus}
       toolbarActions={toolbarActions}
+      belowToolbar={belowToolbar}
       groupSections={(g) =>
         g.grouped ? (
           <>
@@ -265,7 +284,7 @@ export function ToPlaceTable({
       onMatchingChange={onMatchingChange}
       csvExtra={csvExtra}
       csvAppend={csvAppend}
-      emptyText="Nothing to place: every camp-aid line sits on a request."
+      emptyText={emptyWords}
     />
   )
 }

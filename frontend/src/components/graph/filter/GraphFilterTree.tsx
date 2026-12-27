@@ -21,9 +21,9 @@ import { UNIT_NAMES, getUnitForBunk } from '../../../utils/unitMapping'
 import { bunkToCode, type BunkSummary } from '../graphFilter'
 import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD } from '../../../kit/tokens'
 import { StateLine } from '../../../kit/States'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -140,7 +140,7 @@ export default function GraphFilterTree({
       {(selectedUnits.length > 0 || selectedBunks.length > 0) && (
         <div className="border-border flex flex-wrap gap-1 border-b p-2">
           {selectedUnits.map((unit) => (
-            <Chip key={`u-${unit}`} shape="full-2x1-xs-m+f+gap-1" tone="primary_10.primary.nodark">
+            <Chip key={`u-${unit}`} shape="pill" tone="ok">
               <span className="bg-primary inline-block h-1.5 w-1.5 rounded-full" />
               {unit}
               <button
@@ -158,19 +158,15 @@ export default function GraphFilterTree({
             const parentUnit = bunk ? getUnitForBunk(bunk.name) : null
             const display = bunk?.name ?? code
             return (
-              <Chip
-                key={`b-${code}`}
-                shape="full-2x1-xs-m+f+gap-1"
-                tone="emerald-50.emerald-700.nodark"
-              >
+              <Chip key={`b-${code}`} shape="pill" tone="ok">
                 <span className="inline-block h-1.5 w-1.5 rounded-sm bg-emerald-500" />
                 {display}
-                {parentUnit && <span className="text-[10px] text-emerald-400">· {parentUnit}</span>}
+                {parentUnit && <span className="text-[10px] opacity-75">· {parentUnit}</span>}
                 <button
                   type="button"
                   aria-label={`Remove ${display}`}
                   onClick={() => onRemoveBunk(code.toLowerCase())}
-                  className="ml-0.5 rounded p-0.5 hover:bg-emerald-100"
+                  className="hover:bg-primary/20 ml-0.5 rounded p-0.5"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -188,7 +184,7 @@ export default function GraphFilterTree({
           placeholder="Search units or bunks..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className={`${KIT_FIELD_LOOKS.graphSearch} w-full`}
+          className={`${KIT_FIELD} w-full`}
         />
       </div>
 
@@ -229,7 +225,7 @@ export default function GraphFilterTree({
                     />
                     <span className="text-foreground flex-1 font-medium">{group.name}</span>
                     {isUnitSelected ? (
-                      <Chip shape="r-1.5x0.5-xs-m" tone="primary_20.primary.nodark">
+                      <Chip shape="pill" tone="ok">
                         Selected
                       </Chip>
                     ) : (
@@ -289,14 +285,11 @@ export default function GraphFilterTree({
                               {bunk.name}
                             </span>
                             {isIncluded ? (
-                              <Chip shape="r-1.5x0.5-xs" tone="muted.muted-foreground.nodark">
+                              <Chip shape="pill" tone="stone">
                                 Included
                               </Chip>
                             ) : isBunkSelected ? (
-                              <Chip
-                                shape="r-1.5x0.5-xs"
-                                tone="emerald-100.emerald-700.d-emerald-900.emerald-200"
-                              >
+                              <Chip shape="pill" tone="ok">
                                 Selected
                               </Chip>
                             ) : null}
@@ -311,7 +304,7 @@ export default function GraphFilterTree({
           )
         })}
         {visibleGroups.length === 0 && (
-          <StateLine tone="mutedSm" as="li" className="px-3 py-3">
+          <StateLine as="li" className="px-3 py-3">
             No matching units or bunks.
           </StateLine>
         )}
@@ -323,7 +316,7 @@ export default function GraphFilterTree({
           <button
             type="button"
             onClick={onClear}
-            className={BUTTON_LOOK.primaryTextXsGraphFilterTree}
+            className={`${KIT_LINK_SM} inline-flex items-center gap-1`}
           >
             <X className="h-3 w-3" />
             Clear filter

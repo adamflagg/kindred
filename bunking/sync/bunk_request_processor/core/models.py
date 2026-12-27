@@ -100,7 +100,7 @@ class EnrollmentInfo:
     """Enrollment data for a person in a specific year.
 
     Captures both the bunking session and the CampMinder enrollment status,
-    enabling disposition decisions (decline cancelled, keep waitlisted pending).
+    enabling disposition decisions (decline cancelled and waitlisted).
     """
 
     session_cm_id: int
@@ -344,6 +344,9 @@ class BunkRequest:
     # Tracks all source fields that contributed to this request (set during merge or DB load)
     # During initial parsing this is None; after save/merge it contains all contributing fields
     source_fields: list[str] | None = None
+
+    # The request this one was merged into, when staff merged it away (set on DB load)
+    merged_into: str | None = None
 
 
 # Three-Phase Processing Models

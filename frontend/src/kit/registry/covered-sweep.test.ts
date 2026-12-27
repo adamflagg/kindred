@@ -19,15 +19,14 @@ const DATE_LOOKS: Record<DateLook, true> = {
   usMonthDay: true,
   usWeekdayMonthDay: true,
   usWeekdayYearMonthDay: true,
-  usClock24: true,
-  usClock24Seconds: true,
+  usClockSeconds: true,
   usWeekdayLongMonthDay: true,
   usMonthDayYear: true,
   usLongMonthDayYear: true,
   fnsAgo: true,
 }
 /** The whole formatters 12c moved into kit/dateFormats.ts: each is one entry with no variant. */
-const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp', 'formatCampMoment'] as const
+const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp'] as const
 const DEF_REF_LOOKS: Record<Exclude<DefRefLook, 'kit'>, true> = {
   em80: true,
   chartTitle: true,
@@ -153,7 +152,7 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     }
   })
 
-  it('registers every DateLook key and the three moved formatters', () => {
+  it('registers every DateLook key and the two moved formatters', () => {
     expect(variantsOf('formatDateLook')).toEqual(new Set(Object.keys(DATE_LOOKS)))
     for (const e of entries.filter((x) => x.export === 'formatDateLook')) {
       expect(e.family, e.id).toBe('date')
@@ -165,7 +164,6 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     expect(moved.map((e) => [e.id, e.export])).toEqual([
       ['date.day-range', 'formatDayRange'],
       ['date.print-stamp', 'formatPrintStamp'],
-      ['date.camp-moment', 'formatCampMoment'],
     ])
     for (const e of moved) {
       expect(e.family, e.id).toBe('date')
@@ -197,9 +195,19 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     const finals = entries.filter((e) => e.status === 'final' && !SETTLED.includes(e.id))
     expect(finals.map((e) => [e.id, e.export])).toEqual([
       ['button.kit-btn', 'KIT_BTN'],
+      ['button.kit-btn-soft', 'KIT_BTN_SOFT'],
       ['button.kit-btn2', 'KIT_BTN2'],
       ['button.kit-btn-sm', 'KIT_BTN_SM'],
       ['button.kit-row-btn', 'KIT_ROW_BTN'],
+      ['button.kit-btn-danger', 'KIT_BTN_DANGER'],
+      ['button.kit-btn-danger2', 'KIT_BTN_DANGER2'],
+      ['button.kit-row-btn-main', 'KIT_ROW_BTN_MAIN'],
+      ['button.kit-glyph-btn', 'KIT_GLYPH_BTN'],
+      ['button.kit-glyph-btn-on', 'KIT_GLYPH_BTN_ON'],
+      ['button.kit-glyph-btn-danger', 'KIT_GLYPH_BTN_DANGER'],
+      ['button.kit-glyph-btn-on-green', 'KIT_GLYPH_BTN_ON_GREEN'],
+      ['button.kit-link-sm', 'KIT_LINK_SM'],
+      ['button.kit-quiet-link-sm', 'KIT_QUIET_LINK_SM'],
       ['type.kit-ok-ink', 'KIT_OK_INK'],
       ['type.kit-amber-note', 'KIT_AMBER_NOTE'],
       ['type.kit-phead', 'KIT_PHEAD'],
@@ -208,6 +216,7 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
       ['date.short-date', 'formatShortDate'],
       ['date.long-date', 'formatLongDate'],
       ['date.camp-date-time', 'formatCampDateTime'],
+      ['date.camp-time', 'formatCampTime'],
     ])
     for (const e of finals) {
       expect(e.origin, e.id).toEqual([])

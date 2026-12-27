@@ -2,7 +2,7 @@
  * `Refresh Jotform` — the adult weekend's twin of `RefreshHousingButton`, in
  * the header slot family weekends give that one (kindred#3666): a short
  * dialog, a running state in place, then a toast. The run is
- * `useJotformPull`'s, the same one Manage > Lodging > Jotform's Pull now uses.
+ * `useJotformPull`'s, the same one Weekend › Setup › Jotform's Pull now uses.
  *
  * ⚠️ The pull covers EVERY enabled adult-weekend form of the season, so no
  * words here may promise one weekend. No progress bar, unlike housing: the
@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useYear } from '../../hooks/useCurrentYear'
 import { useJotformPull } from '../../hooks/useJotformAdmin'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 import { Modal } from '../../kit/Modal'
 import { Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
@@ -48,6 +49,7 @@ export function RefreshJotformButton() {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
+        // The season bar's button until the owner picks the board header's look (#3596).
         className={BUTTON_LOOK.lodgePrimaryNav}
         title="Pull the latest adult weekend submissions from Jotform"
       >
@@ -63,7 +65,7 @@ export function RefreshJotformButton() {
         size="sm"
         footer={
           <div className="flex justify-end gap-2 pt-4">
-            <button onClick={() => setIsModalOpen(false)} className={BUTTON_LOOK.lodgeSecondaryMd}>
+            <button onClick={() => setIsModalOpen(false)} className={KIT_BTN2}>
               Not now
             </button>
             <button
@@ -71,7 +73,7 @@ export function RefreshJotformButton() {
                 setIsModalOpen(false)
                 void pull()
               }}
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
             >
               Start refresh
             </button>

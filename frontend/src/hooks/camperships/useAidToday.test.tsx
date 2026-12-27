@@ -53,6 +53,13 @@ describe('useAidToday', () => {
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer test-jwt')
   })
 
+  it('reads nothing while it is not wanted (a queue walk that did not start from Today)', async () => {
+    granted = ['financial_aid.view']
+    renderHook(() => useAidToday({ enabled: false }), { wrapper })
+    await settle()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('reads nothing without a Camperships permission', async () => {
     granted = []
     renderHook(() => useAidToday(), { wrapper })

@@ -15,7 +15,8 @@ Permission.LODGING_PHI, and kindred#2398 stopped calling that a PHI boundary
 -- there is one permission here, not two). Not every endpoint on that router
 is gated: `/sessions`, `/summary`, `/roster` and the household journey are
 open to any authenticated user, which is the point -- a thing here is either
-behind `bunking.manage` or it is not. Every other model exposes booleans
+behind `bunking.manage` or it is not. On `/roster` the notes families and
+staff wrote are behind it, and the rest is not. Every other model exposes booleans
 derived from PRESENCE of a value, never its content (spec §5).
 
 Vocabularies below mirror the Go ingest's, not a second set invented here. The
@@ -1013,11 +1014,9 @@ class ShareRequestSummary(BaseModel):
     # renders if these blocks ever come back empty against a non-empty join:
     # losing a family's ask is worse than losing its provenance.
     #
-    # The two STAFF-authored blocks (`BunkingNotes Notes`, `Internal Bunk
-    # Notes`) are present only for a caller holding `bunking.manage` -- they
-    # are `original_bunk_requests` rows, and that table is gated. The
-    # family-authored blocks and `request_text` are not gated. See
-    # `_may_read_staff_notes` in api/routers/lodging.py.
+    # Every note here is present only for a caller holding `bunking.manage`,
+    # families' and staff's alike: `request_text`, these blocks and the three
+    # answers below. See `_may_read_private_notes` in api/routers/lodging.py.
     #
     # Ordered by `REQUEST_TEXT_SOURCES` -- a staff-specified order (kindred#2476,
     # owner ruling 2026-08-21), NOT derived from authorship or volume. `Share
@@ -1028,7 +1027,7 @@ class ShareRequestSummary(BaseModel):
     # The Family Camp registration's "Anything else" answer (kindred#2857), ""
     # when nobody said anything (`anything_else_text`). A panel row and nothing
     # more: not a request block, so no card mark or requests column reads it,
-    # and it sets no need. Ungated, as the family's other words are.
+    # and it sets no need. Needs `bunking.manage`, as the family's other words do.
     anything_else: str = ""
     # The registration's "Additional Adults" answer (kindred#2624): adults the
     # family says are coming who have not registered. Same rules as
@@ -1233,6 +1232,20 @@ class JotformAccommodationAnswer(BaseModel):
     submitted_at: str = ""
 
 
+class JotformWriteInPerson(BaseModel):
+    """One of the several people a board write-in stands for, from their own
+    linked filings; the housing answers are their latest one's."""
+
+    # First and last name as they typed them; "" when the form carries neither.
+    name: str = ""
+    submitted_at: str = ""
+    accommodation: JotformAccommodationAnswer
+    cpap: str = ""  # "Yes" | "No" | "" (unanswered)
+    # Their own bunking request, read from their filings alone, so only a
+    # person who filed twice has a change (owner, 2026-12-26).
+    request: BunkingRequestSummary
+
+
 class BunkingRequestSummary(BaseModel):
     """`state`: `request` (a non-empty current filing), `none` (filed, no
     request), `no_form` (enrolled, nothing filed or matched yet)."""
@@ -1254,11 +1267,19 @@ class BunkingRequestSummary(BaseModel):
     submitted: list[str] = Field(default_factory=list)
     staff_linked: bool = False
     jotform_says: list[JotformNeedAnswer] = Field(default_factory=list)
-    # The latest filing's (owner ruling 2026-09-24), `None` with no filing.
+    # The latest filing's (owner ruling 2026-09-24), `None` with no filing or
+    # with `people`.
     accommodation: JotformAccommodationAnswer | None = None
     # Q48, "anything else you would like to share with the directors", from
     # the latest filing, verbatim and trimmed.
     director_notes: str = ""
+    # A board write-in whose filings come from MORE THAN ONE person: each one's
+    # request and housing answers, in the order they first filed. Empty for a
+    # guest and for a write-in with one filer, whose answers are the fields
+    # above. With people, `state`, `changed` and `coming_with` stand for all of
+    # them together, and the text, versions, change, director's note and housing
+    # answers are empty: each is somebody's, and is read from theirs.
+    people: list[JotformWriteInPerson] = Field(default_factory=list)
 
 
 class GuestIdentity(BaseModel):
@@ -1449,8 +1470,9 @@ class RosterParty(BaseModel):
     # party; a household never carries one. None is "not visible to you", not
     # "nothing filed" -- that is `state="no_form"`.
     bunking_request: BunkingRequestSummary | None = None
-    # kindred#2754: an adult-weekend guest's own details. None on every Family
-    # Camp party, a lone Adult Reg adult's included: that panel prints none.
+    # kindred#2754: an adult-weekend guest's own details, and a lone Adult Reg
+    # adult's (kindred#2756: their panel links to CampMinder too, so it needs
+    # `retired_at`). None on every household party.
     guest: GuestIdentity | None = None
 
 

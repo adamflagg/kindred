@@ -87,13 +87,12 @@ The bunking intelligence system processes natural language requests from multipl
 
 ### 3. `age_preference` - Age/Grade Preferences (Unified)
 
-**Definition**: Request for camper to be placed with older, younger, or same-age peers.
+**Definition**: Request for camper to be placed with older or younger kids. A wish for the camper's own age or grade makes no request; any other grade is compared with the camper's own ("7th graders" for a 6th grader is older).
 
 **Sources & Priorities**:
 - **High Priority (8-10)**: Explicit text in `share_bunk_with`
-  - "Please place with kids his own age"
   - "Prefers to be with older campers"
-  - "Same grade only please"
+  - "Same age or older please"
 - **High Priority (8-10)**: Explicit text in `do_not_share_with`
   - "Not with younger kids"
   - "No one more than a grade below"
@@ -107,7 +106,7 @@ The bunking intelligence system processes natural language requests from multipl
   - "Counselors note: socially young, place with younger group"
 
 **Processing Rules**:
-- Extract preference direction: "older", "younger", "same"
+- Extract preference direction: "older" or "younger" (rules: `config/prompts/_partials/age_preference_rules.txt`)
 - Track source in `source_detail` field for priority differentiation
 - No name resolution needed
 - Pure AI parsing confidence

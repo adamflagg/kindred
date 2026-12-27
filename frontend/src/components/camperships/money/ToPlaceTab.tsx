@@ -3,22 +3,23 @@ import { useNavigate } from 'react-router'
 
 import { Permission } from '../../../constants/permissions'
 import { useAidGrants } from '../../../hooks/camperships/useAidGrants'
-import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import type { AidView } from '../view/asOf'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FilterChip, Toolbar, ToolbarLead, ToolbarStatus } from '../../../kit/Toolbar'
 import { ToolbarText } from '../../../kit/ToolbarParts'
+import { KIT_AMBER_NOTE } from '../../../kit/tokens'
 import { hiddenTicks } from '../requests/ticks'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { BulkPlaceBar } from './BulkPlaceBar'
 import { BulkPlaceDialog } from './BulkPlaceDialog'
 import { bulkEligible, bulkPlan, MAX_BULK_LINES } from './bulkPlaceModel'
-import { GrantLinesGroup } from './GrantLinesGroup'
+import { GrantLinesGroup, type GrantWalk } from './GrantLinesGroup'
 import { LeftLines } from './LeftLines'
 import { toPlaceHref } from './moneyTabs'
 import { ReclassifiedLines } from './ReclassifiedLines'
@@ -29,6 +30,7 @@ import {
   allLines,
   grantCsvRows,
   grantLinesFor,
+  grantLinesMatching,
   leadWords,
   lineFamily,
   openLineWords,
@@ -45,6 +47,9 @@ interface WriteNote {
   readonly title?: string | undefined
   readonly year: number
 }
+
+/** A grant line's key in the page's one opened row, so it never reads as the camp line of the same id. */
+const GRANT_ROW = 'grant:'
 
 /** What the family chip says in its title, the old sentence (§6; answers 1a). */
 const oneFamilyTitle = (family: string) =>
@@ -85,11 +90,29 @@ function ToPlaceBody({
     () => grantLinesFor(grants.data?.needs_camper ?? [], householdCmId),
     [grants.data, householdCmId]
   )
-  const sessions = useAidSessionNames(data.year)
-  const grantCsv = useMemo(() => grantCsvRows(grantLines, sessions), [grantLines, sessions])
+  const sessions = useAidSessionRecords(data.year)
   const every = useMemo(() => allLines(data), [data])
   // The one search box, held here so the grant lines answer it too (the mock's `matches`).
   const [query, setQuery] = useState('')
+  const grantCsv = useMemo(
+    () => grantCsvRows(grantLinesMatching(grantLines, sessions, query), sessions),
+    [grantLines, sessions, query]
+  )
+  // One opened row for both tables: ↑/↓ walk the camp lines, then the grant lines, as one list.
+  const [openRow, setOpenRow] = useState<string | null>(null)
+  const [grantRows, setGrantRows] = useState<readonly string[]>([])
+  const onGrantRows = useCallback(
+    (keys: readonly string[]) => setGrantRows(keys.map((key) => GRANT_ROW + key)),
+    []
+  )
+  const walk = useMemo(
+    (): GrantWalk => ({
+      highlighted: openRow?.startsWith(GRANT_ROW) ? openRow.slice(GRANT_ROW.length) : null,
+      onHighlight: (key) => setOpenRow(key === null ? null : GRANT_ROW + key),
+      onRowOrderChange: onGrantRows,
+    }),
+    [openRow, onGrantRows]
+  )
   // Bulk (§4.10; P-6): checks persist across a search (owner ruling 2026-10-02); they are line ids,
   // and a line the read no longer holds open (placed elsewhere) drops out of the plan.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
@@ -148,22 +171,18 @@ function ToPlaceBody({
 
   const grantAmounts = grantLines.map((n) => n.grant)
   const lead = leadWords(data.open_count, data.open_total, grantAmounts)
-  // The one status slot (§5–6): the checked count while anything is checked, else the last write's
-  // result or refusal. It truncates; the full words are its title.
+  // The one status slot (§5–6): the checked count while anything is checked, else the last write's result. It
+  // truncates, with the full words in its title, so a refusal, which staff must read, gets a line of its own instead.
   const status =
     checked.length > 0
       ? {
           text: `${String(checked.length)} checked${hidden.size > 0 ? ` · ${String(hidden.size)} hidden` : ''}`,
           title: `${String(checked.length)} checked${hidden.size > 0 ? `, ${String(hidden.size)} of them hidden by the search` : ''}. Checks stay when you search; the dialog lists the hidden ones.`,
-          refused: false,
         }
-      : shown !== null
-        ? {
-            text: shown.tone === 'done' ? `✓ ${shown.words}` : shown.words,
-            title: shown.tone === 'done' ? `✓ ${shown.title ?? shown.words}` : shown.words,
-            refused: shown.tone === 'refused',
-          }
+      : shown?.tone === 'done'
+        ? { text: `✓ ${shown.words}`, title: `✓ ${shown.title ?? shown.words}` }
         : null
+  const refusal = checked.length === 0 && shown?.tone === 'refused' ? shown.words : null
   const scoped = every.find((l) => l.household_cm_id === householdCmId)
   const family = scoped === undefined ? 'This family' : lineFamily(scoped).text
 
@@ -181,6 +200,9 @@ function ToPlaceBody({
         onMatchingChange={access.casework ? onMatchingChange : undefined}
         query={query}
         onQueryChange={setQuery}
+        highlighted={openRow}
+        onHighlight={setOpenRow}
+        arrowKeysAfter={grantRows}
         toolbarLead={
           <ToolbarLead title={openLineWords(data.open_count, data.open_total, grantAmounts)}>
             {lead.head}
@@ -199,9 +221,14 @@ function ToPlaceBody({
         }
         toolbarStatus={
           status === null ? undefined : (
-            <ToolbarStatus title={status.title} tone={status.refused ? 'warn' : 'muted'}>
-              {status.text}
-            </ToolbarStatus>
+            <ToolbarStatus title={status.title}>{status.text}</ToolbarStatus>
+          )
+        }
+        belowToolbar={
+          refusal === null ? undefined : (
+            <p data-testid="to-place-refusal" className={KIT_AMBER_NOTE}>
+              {refusal}
+            </p>
           )
         }
         toolbarActions={
@@ -234,7 +261,9 @@ function ToPlaceBody({
         householdCmId={householdCmId}
         canWork={access.casework}
         query={query}
+        walk={walk}
         onDone={onDone}
+        onRefused={onRefused}
       />
       <LeftLines
         view={view}
@@ -256,8 +285,8 @@ function ToPlaceBody({
 
 /**
  * A season that predates To place (ux3 to-place-11; the mock's empty answer): the one-row toolbar stays, saying
- * "0 lines open" with Download CSV (nothing to download, so it is off), and the reason is the kit's plain
- * under-line, not a shadowed card.
+ * "0 lines open" with Download CSV (nothing to download, so it is off), and the reason is the kit's empty
+ * panel (#3801).
  */
 function ToPlaceSkipped({ words }: { words: string }) {
   return (
@@ -266,9 +295,7 @@ function ToPlaceSkipped({ words }: { words: string }) {
         lead={<span className="text-muted-foreground font-normal">0 lines open</span>}
         right={<CsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
       />
-      <StateLine tone="mutedXs" className="mt-1.5 ml-0.5">
-        Nothing to place: {words}.
-      </StateLine>
+      <EmptyPanel title={`Nothing to place: ${words}.`} />
     </>
   )
 }
@@ -316,10 +343,11 @@ export function ToPlaceTab({
     <div className="space-y-3">
       <QueryGuard
         isLoading={toPlace.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={toPlace.data ? null : toPlace.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={toPlace.error}
         data={toPlace.data}
         label="To place"
+        onRetry={() => void toPlace.refetch()}
       >
         {(data) =>
           data.skipped ? (

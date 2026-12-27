@@ -3,8 +3,9 @@ import { Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import CamperLink from './CamperLink'
 import { Chip } from '../kit/Chip'
-import { formatReason } from '../utils/dispositionColors'
+import { reasonInStatus } from '../utils/dispositionColors'
 import { hasMatchedRequestTarget } from '../utils/bunkRequest'
+import { sentenceCase } from '../kit/words'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
 export interface BunkRequestRowProps {
@@ -72,8 +73,8 @@ function ClickableRow({
 }
 
 // Type-keyed dot: green for bunk_with (and age_preference fallback), red for
-// not_bunk_with. We only render resolved rows here, so there is no pending /
-// declined branching — the dot color reflects the request's intent.
+// not_bunk_with. The dot color reflects the request's intent, never its status:
+// StatusNote says when a request is waiting or declined.
 function typeDot(requestType: string) {
   const isNotWith = requestType === 'not_bunk_with'
   return (
@@ -87,6 +88,19 @@ function typeDot(requestType: string) {
   )
 }
 
+// What became of a request that isn't approved, and why. A reason left over from
+// before staff decided ("Matched" on a declined row) is not shown.
+function StatusNote({ request }: { request: BunkRequestsResponse }) {
+  if (request.status === 'resolved') return null
+  const reason = reasonInStatus(request)
+  return (
+    <span className="text-muted-foreground truncate text-[11px]">
+      · {sentenceCase(request.status)}
+      {reason && ` · ${reason}`}
+    </span>
+  )
+}
+
 function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: string | null }) {
   if (satisfied === null) return null
 
@@ -94,7 +108,7 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
   if (satisfied) {
     return (
       <span className="ml-auto" title={tooltip}>
-        <Chip shape="full-2x0.5-xs-m" tone="green-100.green-700.d-green-900_30.green-400">
+        <Chip shape="pill" tone="ok">
           Met
         </Chip>
       </span>
@@ -102,7 +116,7 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
   }
   return (
     <span className="ml-auto" title={tooltip}>
-      <Chip shape="full-2x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+      <Chip shape="pill" tone="red">
         Unmet
       </Chip>
     </span>
@@ -135,7 +149,7 @@ export function BunkRequestRow({
 
   // Age preference variant
   if (request.request_type === 'age_preference') {
-    const prefersOlder = request.age_preference_target === 'older'
+    const direction = request.age_preference_target
     const ageChildren = (
       <>
         {/* Wrap the SVG in a span so the animation has a reliable inline-flex
@@ -155,23 +169,24 @@ export function BunkRequestRow({
           />
         </span>
         {isMaterialAgePreference && (
-          <Chip shape="r-1.5x0-10-b+leading-4" tone="amber-100.amber-800.d-amber-900_40.amber-300">
+          <Chip shape="mark" tone="amber">
             P
           </Chip>
         )}
         {staffAgeBadge && (
-          <Chip
-            shape="r-1.5x0-10-b+leading-4"
-            tone="indigo-100.indigo-800.d-indigo-900_40.indigo-300"
-          >
+          <Chip shape="mark" tone="indigo">
             S
           </Chip>
         )}
-        <span>
-          Prefers bunking with{' '}
-          <span className="text-foreground font-medium">{prefersOlder ? 'older' : 'younger'}</span>{' '}
-          campers
-        </span>
+        {direction ? (
+          <span>
+            Prefers bunking with <span className="text-foreground font-medium">{direction}</span>{' '}
+            campers
+          </span>
+        ) : (
+          <span className="text-foreground font-medium">Older or younger not chosen</span>
+        )}
+        <StatusNote request={request} />
         {badge}
         {showSatisfaction && <MetPill satisfied={satisfied} detail={detail} />}
       </>
@@ -232,22 +247,11 @@ export function BunkRequestRow({
         showUnresolved={!hasMatchedTarget && !!request.requested_person_name}
       />
 
-      {/* Decline/disposition reason, when present — appended in the same inline
-          style as AllCamperRequestsModal. Skipped for resolved rows where the
-          reason isn't user-meaningful here. */}
-      {request.disposition_reason && request.status !== 'resolved' && (
-        <span className="text-muted-foreground truncate text-[11px]">
-          · {formatReason(request.disposition_reason)}
-        </span>
-      )}
+      <StatusNote request={request} />
 
       {/* Reciprocal badge - only if reciprocal */}
       {request.is_reciprocal && (
-        <Chip
-          shape="full-1.5x0.5-10-m"
-          tone="forest-100.forest-700.d-forest-900_50.forest-300"
-          className="flex-shrink-0"
-        >
+        <Chip shape="pill" tone="ok">
           mutual
         </Chip>
       )}

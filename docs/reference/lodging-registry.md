@@ -68,7 +68,7 @@ existing rows completely alone** — for whichever season it seeds. See the
 next section for when it seeds at all.
 
 This is not a full upsert, deliberately. The registry is staff-editable in
-`/manage/lodging`: coordinates get corrected, capacities get adjusted, cabins
+Weekend › Setup (`/weekend/setup`): coordinates get corrected, capacities get adjusted, cabins
 get confirmed. A loader that rewrote every field on boot would silently undo all
 of that on the next restart.
 
@@ -121,7 +121,7 @@ rolls over on Oct 15, and it must happen before the new season's first Family Ca
 
 Two paths exist for a season that already has rows:
 
-- **A new season with no registry of its own yet** — Manage → Lodging →
+- **A new season with no registry of its own yet** — Weekend → Setup →
   Season, or `POST /api/custom/lodging/roll-forward` directly. Roll-forward
   copies the _prior_ season's confirmed state forward instead of re-guessing
   it from the file; see `pocketbase/lodging/rollforward.go`.
@@ -235,12 +235,16 @@ Everything references everything else by **code**, never by PocketBase id. That
 is what lets the file survive a database rebuild, and it matches the
 CampMinder-id discipline used across the rest of the schema.
 
+`has_space_heater` is recorded but not shown on the board, on purpose (owner
+ruling, 2026-08-31, kindred#2649): a portable heater moves between cabins, so it
+is not a fact about the cabin the way built-in `has_heat` is.
+
 ### Fields the loader sets itself
 
 - `is_active` — always `true` on create.
 - `is_confirmed` — always `false` on create. Every seeded value is a guess until
   staff verify it against the actual cabin, so nothing the loader writes may
-  claim otherwise. Staff confirm through `/manage/lodging`.
+  claim otherwise. Staff confirm through Weekend › Setup.
 
 ### `shareability` is CURATED, not derived
 

@@ -122,6 +122,11 @@ pre-push:
     # parallel with the checks below. CI runs the same suite under xdist
     # worksteal too (owner ruling 2026-12-10): the speed is worth the rare
     # intermittent red that order-dependence between tests can produce.
+    #
+    # It runs only when Python changed. The suite also reads Go, TypeScript,
+    # prompts, migrations and scripts, and a push touching only those is left to
+    # CI, whose `python` filter lists every one (a guard in
+    # tests/unit/scripts/test_ci_path_filters.py keeps it complete).
     pytest:
       glob:
         - "**/*.py"
@@ -257,6 +262,9 @@ post-merge:
         MAIN_REPO="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
         WORKTREES_DIR="$MAIN_REPO/.worktrees"
         [ -d "$WORKTREES_DIR" ] || exit 0
+        # Git exports GIT_DIR to a hook fired in a linked worktree, and it beats
+        # the `git -C` below: every worktree would answer with that one's branch.
+        unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
         MERGED=""
         COUNT=0
         for dir in "$WORKTREES_DIR"/*/; do
@@ -270,11 +278,19 @@ post-merge:
           # Empty means a detached HEAD: no branch, so no PR to look up.
           branch=$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
           [ -n "$branch" ] || continue
-          state=$(gh pr list --head "$branch" --state merged --json state --jq '.[0].state' 2>/dev/null)
-          if [ "$state" = "MERGED" ]; then
-            MERGED="$MERGED $name"
-            COUNT=$((COUNT + 1))
-          fi
+          # A merged PR on this NAME is not enough: names get reused. Offer the
+          # worktree only when its HEAD is in one of those PRs, the same check as
+          # cleanup.sh's unmerged_reason().
+          for pr in $(gh pr list --head "$branch" --state merged --limit 100 --json number,headRefOid --jq '.[] | "\(.number):\(.headRefOid)"' 2>/dev/null); do
+            oid=${pr#*:}
+            git -C "$dir" cat-file -e "$oid^{commit}" 2>/dev/null ||
+              git -C "$dir" fetch -q origin "refs/pull/${pr%%:*}/head" >/dev/null 2>&1 || true
+            if git -C "$dir" merge-base --is-ancestor HEAD "$oid" 2>/dev/null; then
+              MERGED="$MERGED $name"
+              COUNT=$((COUNT + 1))
+              break
+            fi
+          done
         done
         if [ "$COUNT" -gt 0 ]; then
           echo ""

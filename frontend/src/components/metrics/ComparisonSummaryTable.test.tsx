@@ -389,6 +389,45 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
     warned.mockRestore()
   })
 
+  // NEW and GONE on a table whose rows carry a pair key come from whether the row has a match, never from a 0.
+  describe('rows paired by a key', () => {
+    const paired = (primary: number | null, compare: number | null) =>
+      render(
+        <ComparisonSummaryTable
+          title="Cancellations by Session Comparison"
+          primaryYear={2027}
+          compareYear={2026}
+          matchKey="pairKey"
+          primaryData={
+            primary === null ? [] : [{ name: 'Session 2', value: primary, pairKey: 'a' }]
+          }
+          compareData={
+            compare === null ? [] : [{ name: 'Session 2', value: compare, pairKey: 'a' }]
+          }
+        />
+      )
+
+    it('a pair with 0 this season reads its drop, not GONE', () => {
+      paired(0, 6)
+      expect(screen.queryByText('GONE')).not.toBeInTheDocument()
+      expect(screen.getByText('\u22126')).toBeInTheDocument()
+    })
+
+    it('a pair with 0 last season reads its rise, not NEW', () => {
+      paired(4, 0)
+      expect(screen.queryByText('NEW')).not.toBeInTheDocument()
+      expect(screen.getByText('+4')).toBeInTheDocument()
+    })
+
+    it('a session only one season ran is still NEW or GONE', () => {
+      const { unmount } = paired(4, null)
+      expect(screen.getByText('NEW')).toBeInTheDocument()
+      unmount()
+      paired(null, 6)
+      expect(screen.getByText('GONE')).toBeInTheDocument()
+    })
+  })
+
   describe('a split carried on one row', () => {
     const renderSplit = () =>
       render(

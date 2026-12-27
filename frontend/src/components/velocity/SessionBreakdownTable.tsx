@@ -42,7 +42,7 @@ export function SessionBreakdownTable({
   const sort = useTableSort<string>(lead, [lead])
   const hasTotal = columns.some((col) => col.total)
   if (sortedBySession.length === 0 && !hasTotal) {
-    return <EmptyPanel variant="velocity" title="No session data available" />
+    return <EmptyPanel frame={false} title="No session data available" />
   }
 
   const priorOf = (session: VelocityCurve) => sessionPriorOf(session, priorSessionMap)

@@ -23,9 +23,17 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
-from .metrics_repository import APPLICATION_FORM_FIELDS, PERSON_FIELDS, DrilldownHousehold
+from .metrics_repository import (
+    ADDITIONAL_ADULTS_FIELD,
+    APPLICATION_FORM_FIELDS,
+    PERSON_FIELDS,
+    TOTAL_ADULTS_FIELD,
+    DrilldownHousehold,
+    FamilyRate,
+    adult_name,
+    family_rate,
+)
 from .metrics_sql_connection import get_connection
 
 logger = get_logger(__name__)
@@ -240,9 +248,11 @@ class MetricsSQLRepository:
         year: int,
         session_types: list[str] | None = None,
     ) -> dict[int, Any]:
-        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'."""
+        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'.
+
+        `retired_at` is '' while live: a session CampMinder no longer returns, with nobody in it, did not run."""
         sql = """SELECT id, cm_id, name, session_type, parent_id,
-                        start_date, end_date
+                        start_date, end_date, retired_at
                  FROM camp_sessions WHERE year = ?"""
         params: list[Any] = [year]
 
@@ -261,6 +271,7 @@ class MetricsSQLRepository:
                 parent_id=r["parent_id"],
                 start_date=r["start_date"],
                 end_date=r["end_date"],
+                retired_at=r["retired_at"] or "",
             )
             for r in rows
         }
@@ -426,57 +437,6 @@ class MetricsSQLRepository:
             )
 
         return all_results
-
-    # ------------------------------------------------------------------
-    # 6. fetch_bunk_plans
-    # ------------------------------------------------------------------
-
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk plans with bunk expansion."""
-        sql = """SELECT bp.session, bp.year,
-                        b.name AS _bunk_name, b.gender AS _bunk_gender
-                 FROM bunk_plans bp
-                 JOIN bunks b ON bp.bunk = b.id
-                 WHERE bp.year = ?"""
-        params: list[Any] = [year]
-
-        if session_pb_ids:
-            placeholders = ",".join("?" for _ in session_pb_ids)
-            sql += f" AND bp.session IN ({placeholders})"
-            params.extend(session_pb_ids)
-
-        rows = self._query(sql, params)
-        return [
-            SimpleNamespace(
-                session=r["session"],
-                year=r["year"],
-                expand={
-                    "bunk": SimpleNamespace(
-                        name=r["_bunk_name"],
-                        gender=r["_bunk_gender"],
-                    ),
-                },
-            )
-            for r in rows
-        ]
-
-    # ------------------------------------------------------------------
-    # 7. fetch_capacity_config
-    # ------------------------------------------------------------------
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried a
-        ``config_key="default"`` row that was never seeded, so this always
-        silently fell back to 12. Now returns ``DEFAULT_BUNK_CAPACITY``
-        directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
 
     # ------------------------------------------------------------------
     # 9. fetch_attendees_with_persons
@@ -694,6 +654,38 @@ class MetricsSQLRepository:
             times.setdefault(int(r["cm_id"]), []).append(r["last_updated"])
         return times
 
+    async def fetch_sent_in_times(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when the sync first saw an application it had seen unfinished sent in
+        (``applications.py``). One already sent in when first seen has no entry; one only seen cleared has that time."""
+        # One cleared first can be sent in later, straight from none
+        rows = self._query(
+            """SELECT h.person_id, cs.cm_id AS session_cm_id,
+                      COALESCE(MIN(CASE WHEN h.new_status != 'none' THEN h.detected_at END), MIN(h.detected_at)) AS sent_in
+               FROM attendee_status_history h
+               JOIN camp_sessions cs ON h.session = cs.id
+               WHERE h.year = ? AND h.detected_at != ''
+                 AND (h.old_status = 'incomplete' OR (h.old_status = 'none' AND h.new_status != 'incomplete'))
+               GROUP BY h.person_id, cs.cm_id
+               HAVING SUM(h.old_status = 'incomplete') > 0""",
+            (year,),
+        )
+        return {(int(r["person_id"]), int(r["session_cm_id"])): r["sent_in"] for r in rows}
+
+    async def fetch_cleared_forms(self, year: int) -> set[tuple[int, int]]:
+        """(person, session) CampMinder ids of the forms the sync saw go from unfinished straight to none
+        (``applications.py``). One with any other status on record was sent in at some point, so it isn't here."""
+        rows = self._query(
+            """SELECT h.person_id, cs.cm_id AS session_cm_id
+               FROM attendee_status_history h
+               JOIN camp_sessions cs ON h.session = cs.id
+               WHERE h.year = ?
+               GROUP BY h.person_id, cs.cm_id
+               HAVING SUM(h.old_status = 'incomplete' AND h.new_status = 'none') > 0
+                  AND SUM(h.old_status NOT IN ('incomplete', 'none') OR h.new_status NOT IN ('incomplete', 'none')) = 0""",
+            (year,),
+        )
+        return {(int(r["person_id"]), int(r["session_cm_id"])) for r in rows}
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = self._query(
@@ -704,6 +696,52 @@ class MetricsSQLRepository:
             (year,),
         )
         return {(int(r["person_cm_id"]), int(r["session_cm_id"])): r["posted"] for r in rows}
+
+    async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
+        holds it (``family_camp_people.py``)."""
+        return self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    def _form_answers(self, year: int, field: str) -> dict[int, str]:
+        rows = self._query(
+            """SELECT p.cm_id, v.value
+               FROM person_custom_values v
+               JOIN persons p ON p.id = v.person
+               WHERE v.year = ? AND v.value != ''
+                 AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name = ?)""",
+            (year, field),
+        )
+        return {int(r["cm_id"]): r["value"] for r in rows}
+
+    async def fetch_family_camp_adult_names(self, year: int) -> dict[int, list[str]]:
+        """Household CampMinder id → the names in its Family Camp adult slots, blank ones and placeholders included
+        (``family_camp_people.py`` counts the real ones)."""
+        rows = self._query(
+            """SELECT h.cm_id, a.name, a.first_name, a.last_name
+               FROM family_camp_adults a
+               JOIN households h ON h.id = a.household
+               WHERE a.year = ?""",
+            (year,),
+        )
+        names: dict[int, list[str]] = {}
+        for r in rows:
+            names.setdefault(int(r["cm_id"]), []).append(adult_name(r["name"], r["first_name"], r["last_name"]))
+        return names
+
+    async def fetch_billed_infants(self, year: int) -> set[int]:
+        """The CampMinder ids of everyone CampMinder billed a Family Camp infant's fee and has not reversed."""
+        rows = self._query(
+            """SELECT DISTINCT person_cm_id
+               FROM financial_transactions
+               WHERE year = ? AND amount > 0 AND NOT is_reversed AND person_cm_id > 0
+                 AND description LIKE '%- Infant'""",
+            (year,),
+        )
+        return {int(r["person_cm_id"]) for r in rows}
 
     # ------------------------------------------------------------------
     # 14. fetch_budget_config
@@ -758,6 +796,16 @@ class MetricsSQLRepository:
         ]
         inherited = inherit_ag_fees(prices, ag_fee_parents(s[:3] for s in sessions))
         return inherit_weekend_fees(inherited, adult_reg_weekends(sessions), per_adult)
+
+    async def fetch_family_rates(self, year: int) -> dict[int, FamilyRate]:
+        """Each priced Family Camp weekend's two fees, keyed by cm_id."""
+        rows = self._query(
+            """SELECT cm_id, family_rate_standard, family_rate_infant
+               FROM camp_sessions WHERE year = ? AND session_type = 'family'""",
+            (year,),
+        )
+        found = {int(r["cm_id"]): family_rate(r["family_rate_standard"], r["family_rate_infant"]) for r in rows}
+        return {cm_id: rate for cm_id, rate in found.items() if rate is not None}
 
     # ------------------------------------------------------------------
     # 16. fetch_registration_dates

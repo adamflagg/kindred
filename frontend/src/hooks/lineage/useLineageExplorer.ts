@@ -5,6 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import type { SessionLineageExplorerResponse } from '../../types/api-generated'
+import { ApiError } from '../../services/apiError'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 
@@ -17,7 +18,7 @@ export function useLineageExplorer() {
       const response = await fetchWithAuth('/api/session-lineages/explorer')
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to load the session lineages')
+        throw new ApiError(error.detail ?? 'Failed to load the session lineages', response.status)
       }
       return response.json()
     },

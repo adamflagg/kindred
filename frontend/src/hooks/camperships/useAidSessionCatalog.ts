@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useAuth } from '../../contexts/AuthContext'
 import { pb } from '../../lib/pocketbase'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { isRetired } from '../../utils/retired'
 
@@ -54,9 +53,6 @@ function useCatalogQuery(year: number) {
         ...(isRetired(r.retired_at) ? { retired: true as const } : {}),
       }))
     },
-    // Keyed under a prefix other surfaces share, so it misses the financial-aid retry default
-    // (utils/queryClient.ts) and names Camperships' rule itself.
-    retry: aidRetry,
     enabled: year > 0 && !isLoading,
   })
 }

@@ -43,7 +43,7 @@ func newWorkbookTestApp(t *testing.T) core.App {
 		Name: "status", MaxSelect: 1, Values: []string{"ok", "error", "syncing"},
 	})
 	workbooks.Fields.Add(&core.TextField{Name: "error_message"})
-	workbooks.Fields.Add(&core.TextField{Name: "last_sync"})
+	workbooks.Fields.Add(&core.AutodateField{Name: "last_sync", OnCreate: true, OnUpdate: true})
 	// The re-keyed index from 1500000165. Without it this file would only prove
 	// the ORM lookup agrees with itself, and a divergence between the existence
 	// check and the real constraint would pass here and fail in production.

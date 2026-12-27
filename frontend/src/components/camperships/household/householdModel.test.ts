@@ -13,6 +13,7 @@ import {
   answerValue,
   answerWords,
   appliedBy,
+  bandPeople,
   bandSubtitle,
   bandTitle,
   camperOf,
@@ -50,8 +51,25 @@ describe('the band (§6.3 item 1; D32, D77; Decision 18)', () => {
     expect(bandTitle(SPLIT_PAGE)).toBe('The Johnson Family / The Garcia Family')
   })
 
-  it("folds one household's details into the subtitle, and counts several", () => {
-    expect(bandSubtitle(PAGE)).toBe('Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA')
+  it('gives one household its people on a line and how to reach them on the next, with no household number (owner 2026-12-26)', () => {
+    expect(bandPeople(PAGE)).toBe('Samuel Johnson')
+    expect(bandSubtitle(PAGE)).toBe('555-0100 · Riverside, CA')
+    const two = householdPage({
+      households: [householdCard({ adults: ['Samuel Johnson', 'Emma Johnson'] })],
+    })
+    expect(bandPeople(two)).toBe('Samuel Johnson · Emma Johnson')
+  })
+
+  it('leaves out a line with nothing to say', () => {
+    const bare = householdPage({
+      households: [householdCard({ adults: [], phone: '', city: '', county: null })],
+    })
+    expect(bandPeople(bare)).toBeUndefined()
+    expect(bandSubtitle(bare)).toBeUndefined()
+  })
+
+  it('counts several households on one line: each has its own card below', () => {
+    expect(bandPeople(SPLIT_PAGE)).toBeUndefined()
     expect(bandSubtitle(SPLIT_PAGE)).toBe(
       '2 households with a financial stake · opened from The Johnson Family'
     )
@@ -295,6 +313,31 @@ describe('per-share confirmation (D81)', () => {
   })
 })
 
+describe("a share's short or over amount is the server's", () => {
+  // Round 2 is in CampMinder and waits for tonight's tick: it is expected there, and not in Posted yet.
+  const share = {
+    household_cm_id: 1000001,
+    chip: 1,
+    share_pct: 60,
+    decided: 1080,
+    posted: 900,
+    in_campminder: 1100,
+    status: 'over' as const,
+  }
+
+  it('reads it against what the server expected of the share, never against Posted', () => {
+    expect(shareConfirmation({ ...share, expected: 1080 })).toMatchObject({
+      locked: 1080,
+      in_campminder: 1100,
+      gap: 20,
+    })
+  })
+
+  it('still draws nothing for a share with no posted figure', () => {
+    expect(shareConfirmation({ ...share, posted: null, expected: 1080 })).toBeNull()
+  })
+})
+
 describe('fix round 1 model (review of Task 20)', () => {
   it('carries a clawed-back round, and no round line carries a would-change figure (I1; D54; owner Decision 1)', () => {
     const row = gridRow({
@@ -506,9 +549,7 @@ describe('a household card, trued to the mock (D14, D15)', () => {
 
   it('shows the county in the band when one household has no card of its own', () => {
     const page = { ...PAGE, households: [householdCard({ county: 'Riverside County' })] }
-    expect(bandSubtitle(page)).toBe(
-      'Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA · Riverside County'
-    )
+    expect(bandSubtitle(page)).toBe('555-0100 · Riverside, CA · Riverside County')
   })
 
   it('drops a missing field with its separator', () => {
@@ -542,6 +583,22 @@ describe('a household card, trued to the mock (D14, D15)', () => {
       shows: 'CampMinder shows $290',
       pills: [{ tone: 'amber', text: 'short $210' }],
     })
+  })
+
+  it('keeps the cents: a 28 cent gap is a gap, never a "short $0" (D74)', () => {
+    const cents = householdCard({
+      money: {
+        decided: 865,
+        posted: 865,
+        in_campminder: 864.72,
+        states: [{ status: 'short', count: 1, gap: -0.28 }],
+      },
+    })
+    expect(cardConfirmation(cents)).toEqual({
+      shows: 'CampMinder shows $864.72',
+      pills: [{ tone: 'amber', text: 'short $0.28' }],
+    })
+    expect(postedLabel(cents.money.states)).toBe('posted · 1 short $0.28')
   })
 
   it('counts the requests once a household has several', () => {

@@ -38,79 +38,8 @@ export type StatTileProps =
       readonly valueInk?: string
       readonly sub?: ReactNode
     }
-  | {
-      readonly variant: 'caps'
-      readonly toneClass: string
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly testId?: string
-    }
-  | {
-      readonly variant: 'caps-row'
-      readonly toneClass: string
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly summary?: ReactNode
-    }
-
-export type IconTint = 'blue' | 'emerald' | 'amber' | 'primary'
-export type IconTileProps =
-  | {
-      readonly variant: 'side'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly value: ReactNode
-      readonly label: ReactNode
-    }
-  | {
-      readonly variant: 'side-name'
-      readonly icon: TileIcon
-      readonly tint: IconTint
-      readonly name: string
-      readonly label: ReactNode
-    }
-  | {
-      readonly variant: 'toggle'
-      readonly icon: TileIcon
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly alert: 'red' | 'amber' | null
-      readonly onClick: () => void
-      readonly testId?: string
-    }
-
-const ICON_TINT = {
-  blue: { chip: 'rounded-lg bg-blue-500/10 p-2', icon: 'h-5 w-5 text-blue-500' },
-  emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
-  amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
-  primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
-} as const
-
-const TOGGLE_ALERT = {
-  red: {
-    box: 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800',
-    chip: 'bg-red-100 dark:bg-red-900/50',
-    icon: 'text-red-600 dark:text-red-400',
-    value: 'text-red-700 dark:text-red-300',
-  },
-  amber: {
-    box: 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800',
-    chip: 'bg-amber-100 dark:bg-amber-900/50',
-    icon: 'text-amber-600 dark:text-amber-400',
-    value: 'text-amber-700 dark:text-amber-300',
-  },
-} as const
-const TOGGLE_CALM = {
-  box: 'bg-muted/50',
-  chip: 'bg-background',
-  icon: 'text-muted-foreground',
-  value: '',
-} as const
 
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
-
-const CAPS_LABEL = 'text-xs font-bold tracking-wider uppercase opacity-80'
-const CAPS_VALUE = 'text-xl font-bold tabular-nums'
 
 function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
   const {
@@ -199,228 +128,12 @@ export function StatTile(props: StatTileProps) {
         </div>
       )
     }
-    case 'caps': {
-      const { toneClass, label, value, testId } = props
-      return (
-        <div
-          data-testid={testId}
-          className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${toneClass}`}
-        >
-          <span className={CAPS_LABEL}>{label}</span>
-          <span className={CAPS_VALUE}>{value}</span>
-        </div>
-      )
-    }
-    case 'caps-row': {
-      const { toneClass, label, value, summary } = props
-      return (
-        <div className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${toneClass}`}>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className={CAPS_LABEL}>{label}</span>
-            <span className={CAPS_VALUE}>{value}</span>
-          </div>
-          {summary !== undefined && <p className="truncate text-xs opacity-80">{summary}</p>}
-        </div>
-      )
-    }
   }
-}
-
-export function IconTile(props: IconTileProps) {
-  switch (props.variant) {
-    case 'side': {
-      const { icon: Icon, tint, value, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div>
-              <div className="text-foreground text-2xl font-bold">{value}</div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
-        </div>
-      )
-    }
-    case 'side-name': {
-      const { icon: Icon, tint, name, label } = props
-      return (
-        <div className="card-lodge p-4">
-          <div className="flex items-center gap-3">
-            <div className={ICON_TINT[tint].chip}>
-              <Icon className={ICON_TINT[tint].icon} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-foreground truncate text-lg font-bold" title={name}>
-                {name}
-              </div>
-              <div className="text-muted-foreground text-sm">{label}</div>
-            </div>
-          </div>
-        </div>
-      )
-    }
-    case 'toggle': {
-      const { icon: Icon, label, value, alert, onClick, testId } = props
-      const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
-      return (
-        <button
-          data-testid={testId}
-          onClick={onClick}
-          className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${tone.box}`}
-        >
-          <div
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${tone.chip}`}
-          >
-            <Icon className={`h-5 w-5 ${tone.icon}`} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
-            <p
-              className={
-                tone.value ? `text-lg font-semibold ${tone.value}` : 'text-lg font-semibold'
-              }
-            >
-              {value}
-            </p>
-          </div>
-        </button>
-      )
-    }
-  }
-}
-
-const SCORE_PANEL_TONE = {
-  production: 'border-dashed border-amber-400 bg-amber-50/40 dark:bg-amber-900/20',
-  bark: 'border-bark-200 bg-bark-50 dark:border-bark-700 dark:bg-bark-900/20',
-  forest: 'border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/20',
-} as const
-
-const SCORE_INK = {
-  good: 'text-forest-600 dark:text-forest-400',
-  warn: 'text-amber-600 dark:text-amber-400',
-  bad: 'text-red-600 dark:text-red-400',
-} as const
-
-/**
- * Validation score panel: a border-2 tinted box holding a two-column grid of `ScoreFigure`s.
- * `production` is the dashed-amber live snapshot; `missing` is the dashed placeholder whose
- * children are its words.
- */
-export function ScorePanel({
-  title,
-  tone,
-  children,
-}: {
-  readonly title: string
-  readonly tone: 'production' | 'bark' | 'forest' | 'missing'
-  readonly children: ReactNode
-}) {
-  if (tone === 'missing') {
-    return (
-      <div className="border-muted rounded-xl border-2 border-dashed p-4">
-        <div className="text-muted-foreground mb-2 truncate text-sm font-medium">{title}</div>
-        <div className="text-muted-foreground/60 text-sm">{children}</div>
-      </div>
-    )
-  }
-  return (
-    <div className={`rounded-xl border-2 p-4 ${SCORE_PANEL_TONE[tone]}`}>
-      <div className="mb-3 truncate text-sm font-semibold">{title}</div>
-      <div className="grid grid-cols-2 gap-3 text-sm">{children}</div>
-    </div>
-  )
-}
-
-/** One uppercase-labelled 20px figure; the caller maps its threshold to `ink`. */
-export function ScoreFigure({
-  label,
-  value,
-  ink,
-  aside,
-}: {
-  readonly label: ReactNode
-  readonly value: ReactNode
-  readonly ink: 'good' | 'warn' | 'bad'
-  readonly aside?: ReactNode
-}) {
-  return (
-    <div>
-      <div className="text-muted-foreground text-xs tracking-wider uppercase">{label}</div>
-      {aside !== undefined ? (
-        <div className="flex items-baseline gap-1">
-          <span className={`text-xl font-bold ${SCORE_INK[ink]}`}>{value}</span>
-          <span className="text-muted-foreground text-xs">{aside}</span>
-        </div>
-      ) : (
-        <div className={`text-xl font-bold ${SCORE_INK[ink]}`}>{value}</div>
-      )}
-    </div>
-  )
 }
 
 /**
- * One-line figure strip (board header). `ruled` is the weekend variant: the same row under a
- * bottom rule with a 40px minimum height.
- */
-export function StatStrip({
-  ruled,
-  children,
-}: {
-  readonly ruled?: boolean
-  readonly children: ReactNode
-}) {
-  if (ruled === true) {
-    return (
-      <div className="border-border/50 border-b py-2.5">
-        <div className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          {children}
-        </div>
-      </div>
-    )
-  }
-  return <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">{children}</div>
-}
-
-const STAT_ITEM_GAP = {
-  1: 'flex items-center gap-1',
-  2: 'flex items-center gap-2',
-  3: 'flex items-center gap-3',
-} as const
-
-/** One group inside a `StatStrip`; amber is the "needs attention" tone (gap 2 only). */
-export function StatItem({
-  gap = 2,
-  tone,
-  children,
-}: {
-  readonly gap?: 1 | 2 | 3
-  readonly tone?: 'amber'
-  readonly children: ReactNode
-}) {
-  return (
-    <div
-      className={
-        tone === 'amber'
-          ? 'flex items-center gap-2 text-amber-600 dark:text-amber-400'
-          : STAT_ITEM_GAP[gap]
-      }
-    >
-      {children}
-    </div>
-  )
-}
-
-/** The `|` between groups of a `StatStrip`, hidden below sm. */
-export function StatDivider() {
-  return <span className="text-border hidden sm:inline">|</span>
-}
-
-/**
- * A figure on the forest page band: right-aligned display number over a forest-300 label.
- * `responsive` is the summer 10px-below-sm label; `xs` is the weekend 12px label.
+ * A figure on the forest page band: a right-aligned 20px display number over a small forest-300 label. The Sessions
+ * and Weekends lists took the household band's size (owner, 2026-12-23, #3695).
  */
 export type BandFigureProps =
   | {
@@ -428,7 +141,6 @@ export type BandFigureProps =
       readonly value: ReactNode
       readonly label: ReactNode
       readonly ink?: 'white' | 'amber'
-      readonly labelSize?: 'xs' | 'responsive'
     }
   | {
       /** Camperships' household band: a Money figure (white unless the module inks it), an 11px label. */
@@ -436,6 +148,8 @@ export type BandFigureProps =
       readonly amount: number | null
       readonly label: ReactNode
       readonly ink?: string | undefined
+      /** Keep the cents, as `Money exact` does. */
+      readonly exact?: boolean | undefined
     }
 
 export function BandFigure(props: BandFigureProps) {
@@ -444,33 +158,22 @@ export function BandFigure(props: BandFigureProps) {
       <div className="text-right">
         <Money
           value={props.amount}
+          exact={props.exact}
           className={`font-display block text-lg font-bold sm:text-xl ${props.ink ?? 'text-white'}`}
         />
         <span className="text-forest-300 text-[11px] whitespace-nowrap">{props.label}</span>
       </div>
     )
   }
-  const { value, label, ink = 'white', labelSize = 'xs' } = props
+  const { value, label, ink = 'white' } = props
   return (
     <div className="text-right">
       <div
-        className={
-          ink === 'amber'
-            ? 'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
-            : 'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
-        }
+        className={`font-display text-xl font-bold tabular-nums ${ink === 'amber' ? 'text-amber-400' : 'text-white'}`}
       >
         {value}
       </div>
-      <div
-        className={
-          labelSize === 'responsive'
-            ? 'text-forest-300 text-[10px] sm:text-xs'
-            : 'text-forest-300 text-xs'
-        }
-      >
-        {label}
-      </div>
+      <div className="text-forest-300 text-xs whitespace-nowrap">{label}</div>
     </div>
   )
 }
@@ -531,7 +234,7 @@ export function LoudCard({
           <h3 className="text-lg font-bold">{title}</h3>
           <p className={`text-sm ${accent}`}>{date}</p>
         </div>
-        <Chip shape="full-2.5x0.5-xs-m" tone="white_20.noink.nodark">
+        <Chip shape="pill" tone="on-dark">
           {chip}
         </Chip>
       </div>

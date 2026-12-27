@@ -308,7 +308,7 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="12345" onClose={mockOnClose} />)
 
       // Should show spinner during loading
-      expect(document.querySelector('.spinner-lodge')).toBeInTheDocument()
+      expect(document.querySelector('[data-kit-state="loading"]')).toBeInTheDocument()
     })
 
     it('shows "Camper not found" when camper data is missing', async () => {
@@ -317,6 +317,39 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByText('Camper not found')).toBeInTheDocument()
       })
+    })
+
+    it('says a failed read failed, not "Camper not found", and shows the camper once Try again works', async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(
+        await screen.findByText('Failed to load camper data: read timed out')
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Camper not found')).not.toBeInTheDocument()
+
+      mockGetFullListAttendees.mockResolvedValue([EMMA_ATTENDEE])
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText('Bunking Preferences')).toBeInTheDocument()
+    })
+
+    it("says the camper's bunk requests could not be read, instead of leaving the section out", async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListBunkRequests.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(
+        await screen.findByText("Couldn't load bunk requests. Try refreshing.")
+      ).toBeInTheDocument()
+    })
+
+    it("says the camper's siblings could not be read, instead of leaving the section out", async () => {
+      setupDeclinedRequestMocks()
+      mockGetListPersons.mockRejectedValue(new Error('read timed out'))
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      expect(await screen.findByText("Couldn't load siblings. Try refreshing.")).toBeInTheDocument()
     })
 
     it('surfaces loading state for the parent-input fetch (#1558)', async () => {
@@ -1005,7 +1038,8 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
       await screen.findByRole('heading', { name: /Emma/i })
-      expect(screen.getByText('Loading...')).toBeInTheDocument()
+      // One line in the fold, as its empty note is: a large note would push the sections below down and back.
+      expect(screen.getByText('Loading...').closest('[data-kit-state]')).toBeNull()
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
 
@@ -1046,7 +1080,8 @@ describe('CamperDetailsPanel', () => {
 
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
-      expect(await screen.findByText("Couldn't load past years")).toBeInTheDocument()
+      const note = await screen.findByText("Couldn't load past years")
+      expect(note.closest('[data-kit-state]')).toBeNull() // one line in the fold, not the large note
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
   })
@@ -1233,6 +1268,26 @@ describe('CamperDetailsPanel', () => {
       expect(await screen.findByText('Sam Johnson')).toBeInTheDocument()
       expect(screen.getByText('Siblings')).toBeInTheDocument()
     })
+
+    // The camper has no birthdate either: both say so, and neither reads as 0 years old.
+    it.each([true, false])(
+      'says No birthdate for camper and sibling (embedded: %s)',
+      async (embedded) => {
+        const none = { age: 0, birthdate: '' }
+        mockGetListPersons.mockResolvedValue({ items: [{ ...EMMA_H, ...none }], totalItems: 1 })
+        mockGetFullListPersons.mockImplementation((opts: { filter?: string } = {}) =>
+          Promise.resolve(
+            (opts.filter ?? '').includes(`household_id = ${String(HOUSEHOLD)}`)
+              ? [{ ...SAM, ...none }]
+              : [{ ...EMMA_H, ...none }]
+          )
+        )
+        render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+        await screen.findByText('Sam Johnson')
+        expect(screen.getAllByText('No birthdate')).toHaveLength(2)
+        expect(screen.queryByText('0 years')).toBeNull()
+      }
+    )
 
     it('leaves out a waitlisted sibling and a parent', async () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
@@ -1477,7 +1532,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 4', 'main', 'title')
+      const sessionLabel = sessionName('Session 4', 'main', 'short')
       const sessionEl = within(row).getByText(sessionLabel)
       const cabinEl = within(row).getByText('Bunk 12')
       expect(sessionEl).toBeInTheDocument()
@@ -1513,8 +1568,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 3a', 'main', 'title')
-      const familyLabel = sessionName('Family Camp 1', 'family', 'title')
+      const sessionLabel = sessionName('Session 3a', 'main', 'short')
+      const familyLabel = sessionName('Family Camp 1', 'family', 'short')
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1542,8 +1597,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 5', 'main', 'title')
-      const tliLabel = sessionName('TLI', 'tli', 'title')
+      const sessionLabel = sessionName('Session 5', 'main', 'short')
+      const tliLabel = sessionName('TLI', 'tli', 'short')
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1582,7 +1637,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const familyLabel = sessionName('Family Camp 2', 'family', 'title')
+      const familyLabel = sessionName('Family Camp 2', 'family', 'short')
       expect(within(row).queryByText(familyLabel)).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-calendar')).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-home')).not.toBeInTheDocument()
@@ -1685,6 +1740,8 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByText('Camper not found')).toBeInTheDocument()
       })
+      // The popout has no card round it, so the note is a box like the popout's other notes.
+      expect(screen.getByText('Camper not found').closest('[data-kit-state]')).toHaveClass('border')
 
       // Escape should not trigger close in embedded mode
       fireEvent.keyDown(document, { key: 'Escape' })
@@ -1939,6 +1996,46 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByText('1 parent request, none satisfied')).toBeInTheDocument()
       })
+    })
+
+    // Emma has a cabin in live CampMinder in all of these; only what the caller passes differs.
+    it.each([
+      ['a caller with no scenario', {}, true],
+      ['a board that has her in a cabin', { assignedBunkCmId: 7777 }, true],
+      ['a scenario that has her unassigned', { assignedBunkCmId: null }, false],
+    ])('alerts by the cabin on screen: %s', async (_caller, props, alerts) => {
+      mockGetSatisfiedRequestInfo.mockImplementation((personCmId: number) => ({
+        person_cm_id: personCmId,
+        per_request: [],
+        counted_totals: {
+          material_parent: { total: 1, satisfied: 0 },
+          staff: { satisfied: 0, total: 0 },
+        },
+        immaterial: { satisfied: 0, total: 0 },
+        flags: {
+          parent_min_one_violation: true,
+          staff_unsatisfied_alert: false,
+          has_any_counted_request: true,
+        },
+      }))
+      setupGraphPanelMocks()
+
+      render(<CamperDetailsPanel camperId="1001" onClose={mockOnClose} {...props} />)
+
+      await screen.findByRole('heading', { name: /Emma/ })
+      await waitFor(() => expect(mockGetFullListBunkRequests).toHaveBeenCalled())
+      expect(screen.queryAllByText('1 parent request, none satisfied')).toHaveLength(alerts ? 1 : 0)
+    })
+
+    it('reads no request that staff merged into another', async () => {
+      setupGraphPanelMocks()
+
+      render(<CamperDetailsPanel camperId="1001" onClose={mockOnClose} />)
+
+      await waitFor(() => expect(mockGetFullListBunkRequests).toHaveBeenCalled())
+      for (const [{ filter }] of mockGetFullListBunkRequests.mock.calls) {
+        expect(filter).toContain('&& (merged_into = "" || merged_into = null)')
+      }
     })
 
     it('calls getSatisfiedRequestInfo with the camper person_cm_id', async () => {

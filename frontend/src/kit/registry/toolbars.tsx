@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { ToolbarLabel, ToolbarLead, ToolbarStatus } from '../Toolbar'
 import {
   FilterPill,
@@ -8,10 +9,11 @@ import {
   type ToolbarTextVariant,
 } from '../ToolbarParts'
 import { ToolbarSearch, type ToolbarSearchVariant } from '../ToolbarSearch'
+import { KIT_TOOLBAR_PAGE } from '../tokens'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
-// Toolbar family (C1). Final: the split-out status and lead and the plain label. Provisional: the rest.
+// Toolbar family (C1). Final: the split-out status and lead, a page's own header row and the plain label. Provisional: the rest.
 // Specimens pass no className and use fictional words.
 
 const STATUS_SLOT = 'frontend/src/components/camperships/requests/StatusSlot.tsx'
@@ -59,7 +61,7 @@ const ROWS: ReadonlyArray<
   [
     'requestsFilters',
     ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.row-area-band'],
+    ['toolbar.row-roster'],
     'Requests panel filter band: px-4 py-2, wrapping row',
   ],
   [
@@ -73,12 +75,6 @@ const ROWS: ReadonlyArray<
     ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
     ['page-head.band-frame'],
     'Campers hero band row inside PageBandFrame: search and filters in a column then a row',
-  ],
-  [
-    'areaBand',
-    ['frontend/src/components/session/AreaFilterBar.tsx'],
-    ['toolbar.row-requests-filters'],
-    'session Area filter band: hairline border, justify-between',
   ],
   [
     'graphHead',
@@ -103,18 +99,6 @@ const ROWS: ReadonlyArray<
     ['frontend/src/components/LockGroupActionBar.tsx'],
     ['toolbar.row-bulk-friend', 'toolbar.row-bulk-requests'],
     'Lock-group bulk bar: fixed, container-wide, no wrap',
-  ],
-  [
-    'solverFilters',
-    ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    [],
-    'Solver debug filter row, text-sm',
-  ],
-  [
-    'pipelineFilters',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['card.tint-parchment', 'toolbar.row-users'],
-    'Pipeline batch filter row, wrapping gap-3; the parchment card around it is Card (tint parchment, pad 3)',
   ],
   [
     'roster',
@@ -156,30 +140,6 @@ const ROWS: ReadonlyArray<
     'Drill-down modal toolbar: border-b, px-6 py-3',
   ],
   [
-    'syncControls',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['card.kit'],
-    'Sync controls row: padded, a column then a row from lg; the card around it is Card (surface kit)',
-  ],
-  [
-    'syncWell',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    [],
-    'Sync mode/select well: muted rounded-xl, p-1.5',
-  ],
-  [
-    'syncChecks',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    [],
-    'Sync checks group: border-l from lg up',
-  ],
-  [
-    'syncPipeline',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['toolbar.row-roles-head'],
-    'Sync pipeline row: season line and actions',
-  ],
-  [
     'auditCountLine',
     ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     [],
@@ -194,12 +154,12 @@ const ROWS: ReadonlyArray<
   [
     'rolesHead',
     ['frontend/src/components/admin/users/RolesMatrix.tsx'],
-    ['toolbar.row-sync-pipeline'],
+    [],
     'Roles matrix head row: mb-3',
   ],
   [
     'floatingSave',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
     ['toolbar.row-floating-bulk'],
     'Config floating Save/Discard: fixed bottom-right, slides in',
   ],
@@ -223,12 +183,6 @@ const ROWS: ReadonlyArray<
     ['frontend/src/components/admin/lodging/UnitBulkBar.tsx'],
     ['toolbar.row-floating-save'],
     'Lodging units floating bulk bar: forest card, fixed bottom-right',
-  ],
-  [
-    'geoFooter',
-    ['frontend/src/components/admin/geo/GeoManagementPage.tsx'],
-    [],
-    'Geo management footer bar: muted band, border-t',
   ],
   [
     'kitBare',
@@ -292,9 +246,7 @@ const TEXTS: ReadonlyArray<
     [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
-      'frontend/src/components/admin/SyncTab.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',
-      'frontend/src/components/admin/geo/GeoManagementPage.tsx',
     ],
     ['toolbar.text-count-sm', 'toolbar.text-muted-xs'],
     'muted small words',
@@ -314,24 +266,11 @@ const TEXTS: ReadonlyArray<
   [
     'controlLabelXs',
     [
-      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
       'frontend/src/pages/metrics/trends/VelocityPage.tsx',
       'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ],
     ['toolbar.text-chip-group-label'],
     'xs medium control label, a real label element',
-  ],
-  [
-    'filtersHead',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'Parse filters heading: forest ink',
-  ],
-  [
-    'semiboldSm',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'semibold small words',
   ],
   [
     'countSm',
@@ -369,7 +308,6 @@ const TEXTS: ReadonlyArray<
     ['toolbar.toolbar-label'],
     'the KIT_FLABEL label as a span',
   ],
-  ['seasonLine', ['frontend/src/components/admin/SyncTab.tsx'], [], 'Sync season line, no wrap'],
   [
     'auditHint',
     ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
@@ -448,29 +386,9 @@ const DIVIDER_ENTRIES: KitEntry[] = [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
     ],
-    ['toolbar.divider-well', 'toolbar.divider-geo'],
+    [],
     'a 24px rule between bulk-bar groups',
     () => <ToolbarDivider variant="bar" />
-  ),
-  make(
-    'toolbar.divider-well',
-    'ToolbarDivider',
-    'well',
-    'provisional',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['toolbar.divider-bar', 'toolbar.divider-geo'],
-    'a softer rule inside the Sync well',
-    () => <ToolbarDivider variant="well" />
-  ),
-  make(
-    'toolbar.divider-geo',
-    'ToolbarDivider',
-    'geo',
-    'provisional',
-    ['frontend/src/components/metrics/geo/GeoLayerToggles.tsx'],
-    ['toolbar.divider-bar', 'toolbar.divider-well'],
-    'a 20px rule, hidden below sm',
-    () => <ToolbarDivider variant="geo" />
   ),
 ]
 
@@ -531,21 +449,9 @@ const SEARCHES: ReadonlyArray<
     'Drill-down modal search',
   ],
   [
-    'parse',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['toolbar.search-pipeline', 'toolbar.search-config'],
-    'Parse analysis search: bark border, rounded-xl, with clear button',
-  ],
-  [
-    'pipeline',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['toolbar.search-parse', 'toolbar.search-kit-fixed'],
-    'Pipeline batch search: compact xs box',
-  ],
-  [
     'config',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
-    ['toolbar.search-hero', 'toolbar.search-parse'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
+    ['toolbar.search-hero'],
     'Config tab search: large muted box with clear button',
   ],
   [
@@ -558,18 +464,18 @@ const SEARCHES: ReadonlyArray<
     'aliases',
     ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
     ['toolbar.search-canonical', 'toolbar.search-drill-down'],
-    'Lodging aliases filter: FIELD_INLINE restated, narrower',
+    'Lodging aliases filter: the old lodging field, narrower',
   ],
   [
     'kitForm',
     ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
-    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline', 'table.data-table'],
+    ['toolbar.search-kit-fixed', 'table.data-table'],
     'Camperships history search: a form carrying the grid search look',
   ],
   [
     'kitFixed',
     ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
-    ['toolbar.search-kit-form', 'toolbar.search-pipeline', 'table.data-table'],
+    ['toolbar.search-kit-form', 'table.data-table'],
     'Camperships find-unlisted search: 220px box with the grid search look',
   ],
 ]
@@ -635,6 +541,26 @@ export const entries: KitEntry[] = [
     () => <ToolbarStatus tone="warnStrong">Could not mark 2 requests</ToolbarStatus>
   ),
   make(
+    'toolbar.status-hold',
+    'ToolbarStatus',
+    'hold',
+    'final',
+    ['frontend/src/components/camperships/season/rules/LeadLine.tsx'],
+    ['toolbar.status-warn'],
+    'why the page is held: amber, two short lines, never cut (owner, 2026-12-24)',
+    () => <ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>
+  ),
+  make(
+    'toolbar.page',
+    'KIT_TOOLBAR_PAGE',
+    undefined,
+    'final',
+    [],
+    ['toolbar.row-kit-bare'],
+    "a page's own header row on the page itself, no card, wrapping (Sync; owner, 2026-12-23)",
+    () => createElement('div', { className: KIT_TOOLBAR_PAGE }, 'Season 2027 · All Services')
+  ),
+  make(
     'toolbar.lead',
     'ToolbarLead',
     undefined,
@@ -665,6 +591,20 @@ export const entries: KitEntry[] = [
     () => (
       <ToolbarLabel text="Round" plain>
         <span>R1</span>
+      </ToolbarLabel>
+    )
+  ),
+  make(
+    'toolbar.label-field',
+    'ToolbarLabel',
+    'field',
+    'final',
+    [],
+    ['toolbar.label-split'],
+    'the dark field label beside a filter (Pipeline Debug)',
+    () => (
+      <ToolbarLabel text="Status" variant="field">
+        <span>All</span>
       </ToolbarLabel>
     )
   ),

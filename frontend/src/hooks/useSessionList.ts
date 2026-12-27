@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { pb } from '../lib/pocketbase'
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth, type FetchOptions } from './useApiWithAuth'
 import { useYear } from './useCurrentYear'
@@ -26,7 +27,7 @@ async function fetchEnrolledCounts(
   year: number
 ): Promise<EnrolledCounts> {
   const res = await fetchWithAuth(`/api/custom/attendees/enrolled-counts?year=${year}`)
-  if (!res.ok) throw new Error(`enrolled counts: ${res.status}`)
+  if (!res.ok) throw new ApiError(`enrolled counts: ${res.status}`, res.status)
   const body = (await res.json()) as { counts: EnrolledCounts }
   return body.counts
 }

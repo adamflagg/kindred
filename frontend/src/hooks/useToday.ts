@@ -4,6 +4,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { MetricsFilterOptions } from './useMetrics'
 import type { ApiRecentSignups, ApiTodaySessions } from '../types/api-types'
@@ -19,7 +20,7 @@ function scopeParams(year: number, filter: MetricsFilterOptions): URLSearchParam
 async function readJson<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { detail?: string }
-    throw new Error(body.detail ?? `Failed to fetch ${what}`)
+    throw new ApiError(body.detail ?? `Failed to fetch ${what}`, response.status)
   }
   return (await response.json()) as T
 }

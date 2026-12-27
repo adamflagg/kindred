@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { CHIP_TONES } from '../kit/chipLooks'
+import { KIT_OK_BG, KIT_OK_INK } from '../kit/kitStyles'
 import {
   dispositionTone,
   statusTone,
@@ -12,6 +13,7 @@ import {
   getDispositionSortRank,
   formatDispositionReason,
   formatReason,
+  reasonInStatus,
   shouldShowReasonInStatus,
   RESOLVED_REASONS,
   PENDING_REASONS,
@@ -23,54 +25,54 @@ import {
 
 describe('dispositionTone', () => {
   it.each([
-    ['exact_match', 'emerald-100.emerald-700.d-emerald-900_40.emerald-400'],
-    ['reciprocal_match', 'emerald-100.emerald-700.d-emerald-900_40.emerald-400'],
-    ['needs_review', 'amber-100.amber-700.d-amber-900_40.amber-400'],
-    ['target_waitlisted', 'amber-100.amber-700.d-amber-900_40.amber-400'],
-    ['session_mismatch', 'rose-100.rose-700.d-rose-900_40.rose-400'],
-    ['target_not_attending', 'rose-100.rose-700.d-rose-900_40.rose-400'],
-    ['requester_not_attending', 'rose-100.rose-700.d-rose-900_40.rose-400'],
+    ['exact_match', 'ok'],
+    ['reciprocal_match', 'ok'],
+    ['needs_review', 'amber'],
+    ['target_waitlisted', 'amber'],
+    ['session_mismatch', 'red'],
+    ['target_not_attending', 'red'],
+    ['requester_not_attending', 'red'],
   ])('returns correct classes for %s', (reason, expected) => {
     expect(dispositionTone(reason)).toBe(expected)
   })
 
   it('returns neutral classes for unknown reasons', () => {
-    expect(dispositionTone('some_unknown_reason')).toBe('bark-100.bark-600.d-bark-700.bark-300')
+    expect(dispositionTone('some_unknown_reason')).toBe('stone')
   })
 })
 
 describe('statusTone', () => {
   it.each([
-    ['RESOLVED', 'emerald-100.emerald-700.d-emerald-900_40.emerald-400'],
-    ['PENDING', 'amber-100.amber-700.d-amber-900_40.amber-400'],
-    ['DECLINED', 'rose-100.rose-700.d-rose-900_40.rose-400'],
+    ['RESOLVED', 'ok'],
+    ['PENDING', 'amber'],
+    ['DECLINED', 'red'],
   ])('returns correct classes for %s', (status, expected) => {
     expect(statusTone(status)).toBe(expected)
   })
 
   it('handles lowercase input', () => {
-    expect(statusTone('resolved')).toBe('emerald-100.emerald-700.d-emerald-900_40.emerald-400')
+    expect(statusTone('resolved')).toBe('ok')
   })
 
   it('returns neutral classes for unknown status', () => {
-    expect(statusTone('unknown')).toBe('bark-100.bark-600.d-bark-700.bark-300')
+    expect(statusTone('unknown')).toBe('stone')
   })
 })
 
 describe('confidenceTone', () => {
   it('returns success for >= 0.85', () => {
-    expect(confidenceTone(0.85)).toBe('emerald-100.emerald-700.d-emerald-900_40.emerald-400')
-    expect(confidenceTone(0.99)).toBe('emerald-100.emerald-700.d-emerald-900_40.emerald-400')
+    expect(confidenceTone(0.85)).toBe('ok')
+    expect(confidenceTone(0.99)).toBe('ok')
   })
 
   it('returns warning for >= 0.7 and < 0.85', () => {
-    expect(confidenceTone(0.7)).toBe('amber-100.amber-700.d-amber-900_40.amber-400')
-    expect(confidenceTone(0.84)).toBe('amber-100.amber-700.d-amber-900_40.amber-400')
+    expect(confidenceTone(0.7)).toBe('amber')
+    expect(confidenceTone(0.84)).toBe('amber')
   })
 
   it('returns danger for < 0.7', () => {
-    expect(confidenceTone(0.69)).toBe('rose-100.rose-700.d-rose-900_40.rose-400')
-    expect(confidenceTone(0)).toBe('rose-100.rose-700.d-rose-900_40.rose-400')
+    expect(confidenceTone(0.69)).toBe('red')
+    expect(confidenceTone(0)).toBe('red')
   })
 })
 
@@ -315,9 +317,7 @@ describe('enrollment_change disposition reason', () => {
   })
 
   it('uses amber/warning badge classes for enrollment_change', () => {
-    expect(dispositionTone('enrollment_change')).toBe(
-      'amber-100.amber-700.d-amber-900_40.amber-400'
-    )
+    expect(dispositionTone('enrollment_change')).toBe('amber')
   })
 
   it('has a friendly display name (not a raw underscore-replaced fallback)', () => {
@@ -344,7 +344,7 @@ describe('self_referential disposition reason (issue #941)', () => {
   })
 
   it('uses amber/warning badge classes for self_referential', () => {
-    expect(dispositionTone('self_referential')).toBe('amber-100.amber-700.d-amber-900_40.amber-400')
+    expect(dispositionTone('self_referential')).toBe('amber')
   })
 
   it('has a friendly display name (not a raw underscore-replaced fallback)', () => {
@@ -363,9 +363,54 @@ describe('self_referential disposition reason (issue #941)', () => {
   })
 })
 
+describe('reasonInStatus', () => {
+  const request = (over = {}) => ({
+    status: 'pending',
+    disposition_reason: 'undirected_preference',
+    request_type: 'age_preference',
+    age_preference_target: '',
+    ...over,
+  })
+
+  it('gives the words for a reason that still holds', () => {
+    expect(reasonInStatus(request())).toBe('Unclear age preference')
+    expect(
+      reasonInStatus(request({ status: 'declined', disposition_reason: 'session_mismatch' }))
+    ).toBe('Different sessions')
+  })
+
+  it.each(['older', 'younger'])(
+    'drops "Unclear age preference" once staff have picked %s',
+    (age_preference_target) => {
+      expect(reasonInStatus(request({ age_preference_target }))).toBeNull()
+    }
+  )
+
+  it.each(['bunk_with', 'not_bunk_with'])(
+    'drops "Unclear age preference" once the request is a %s',
+    (request_type) => {
+      expect(reasonInStatus(request({ request_type }))).toBeNull()
+    }
+  )
+
+  it('keeps every other reason when a direction is picked or the type is another one', () => {
+    const waitlisted = { disposition_reason: 'target_waitlisted' }
+    expect(reasonInStatus(request({ ...waitlisted, request_type: 'bunk_with' }))).toBe('Waitlisted')
+    expect(reasonInStatus(request({ ...waitlisted, age_preference_target: 'older' }))).toBe(
+      'Waitlisted'
+    )
+  })
+
+  it('gives nothing where the Status column shows no reason', () => {
+    expect(reasonInStatus(request({ status: 'resolved' }))).toBeNull()
+    expect(reasonInStatus(request({ status: 'declined' }))).toBeNull()
+    expect(reasonInStatus(request({ disposition_reason: '' }))).toBeNull()
+  })
+})
+
 describe('stale_dated_note disposition (#1801)', () => {
   it('renders as a declined-family badge', () => {
-    expect(dispositionTone('stale_dated_note')).toContain('rose')
+    expect(dispositionTone('stale_dated_note')).toBe('red')
   })
 
   it('has a friendly display name', () => {
@@ -381,13 +426,13 @@ describe('stale_dated_note disposition (#1801)', () => {
   })
 })
 
-describe("tone keys keep today's colours", () => {
+describe("tone keys draw the kit's one shade per colour", () => {
   it.each([
-    ['exact_match', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'],
-    ['needs_review', 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400'],
-    ['session_mismatch', 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400'],
-    ['no_such_reason', 'bg-bark-100 text-bark-600 dark:bg-bark-700 dark:text-bark-300'],
-  ])('%s draws the colour it always drew', (reason, classes) => {
+    ['exact_match', `${KIT_OK_BG} ${KIT_OK_INK}`],
+    ['needs_review', 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'],
+    ['session_mismatch', 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'],
+    ['no_such_reason', 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300'],
+  ])('%s draws its colour', (reason, classes) => {
     expect(CHIP_TONES[dispositionTone(reason)]).toBe(classes)
   })
 })

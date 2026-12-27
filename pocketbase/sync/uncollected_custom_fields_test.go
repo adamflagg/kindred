@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -252,11 +253,23 @@ func TestTheDefinitionSweepKeepsAnUncollectedQuestion(t *testing.T) {
 	}
 }
 
-// TestOnlyTheRaceQuestionIsUncollected holds the list to its ruling. Several
-// other demographic questions are stored too, and none of them has one.
-func TestOnlyTheRaceQuestionIsUncollected(t *testing.T) {
+// TestOnlyTheRuledQuestionsAreUncollected holds the list to its rulings, id by id. The two questions
+// Camperships reads (165525 and 209079) must never join it.
+func TestOnlyTheRuledQuestionsAreUncollected(t *testing.T) {
 	t.Parallel()
-	if len(uncollectedFieldCMIDs) != 1 || !uncollectedFieldCMIDs[raceFieldCMID] {
-		t.Errorf("uncollectedFieldCMIDs = %v, want %d alone", uncollectedFieldCMIDs, raceFieldCMID)
+	want := map[int]bool{
+		raceFieldCMID: true, // owner, 2026-08-30
+		// "2001 History" to "2012 History", old staff pay: owner, 2026-12-23
+		34183: true, 34184: true, 34141: true, 34142: true, 34143: true, 34144: true,
+		34145: true, 34146: true, 34147: true, 34148: true, 34149: true, 34150: true,
+		// Nine demographic questions nothing reads: owner, 2026-12-23
+		209082: true, 181973: true, 168951: true, 248675: true, 234636: true,
+		168949: true, 209061: true, 209062: true, 165532: true,
+		// Eleven more gender, pronoun and race questions nothing reads: owner, 2026-12-23
+		168950: true, 181974: true, 199877: true, 199878: true, 234637: true, 209067: true,
+		209069: true, 165531: true, 166247: true, 201143: true, 165528: true,
+	}
+	if !maps.Equal(uncollectedFieldCMIDs, want) {
+		t.Errorf("uncollectedFieldCMIDs = %v, want %v", uncollectedFieldCMIDs, want)
 	}
 }

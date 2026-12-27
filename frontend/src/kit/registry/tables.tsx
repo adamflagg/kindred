@@ -74,13 +74,19 @@ function tableSpecimen(look: TableLook): () => ReactNode {
   }
 }
 
-function look(key: TableLook, nearest: string[], note: string, origin: string[]): KitEntry {
+function look(
+  key: TableLook,
+  nearest: string[],
+  note: string,
+  origin: string[],
+  status: KitEntry['status'] = 'provisional'
+): KitEntry {
   return {
     id: idOf(key),
     family: 'table',
     export: 'TABLE_LOOK',
     variant: key,
-    status: 'provisional',
+    status,
     origin,
     nearest,
     note,
@@ -91,7 +97,7 @@ function look(key: TableLook, nearest: string[], note: string, origin: string[])
 export const entries: KitEntry[] = [
   look(
     'report',
-    ['table.report-tight', 'table.report-compact', 'table.report-sticky'],
+    ['table.report-tight', 'table.report-compact'],
     'Analytics report table with a hover row and a muted total; the ruled title bar above it in its card is the head bar',
     [
       'frontend/src/components/metrics/SessionDetailsTable.tsx',
@@ -109,17 +115,8 @@ export const entries: KitEntry[] = [
     ['frontend/src/components/metrics/YearByYearTable.tsx']
   ),
   look(
-    'reportSticky',
-    ['table.drill-down', 'table.retention-gender'],
-    'Geo detail: solid sticky head, shorter rows, top-ruled rows',
-    [
-      'frontend/src/components/metrics/geo/GeoDetailList.tsx',
-      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
-    ]
-  ),
-  look(
     'drillDown',
-    ['table.report-sticky', 'table.analytics-report'],
+    ['table.analytics-report'],
     'drill-down: header buttons darken on hover, cells never wrap',
     ['frontend/src/components/metrics/DrillDownModal.tsx']
   ),
@@ -134,8 +131,8 @@ export const entries: KitEntry[] = [
   ),
   look(
     'retentionGender',
-    ['table.report-compact', 'table.report-sticky'],
-    'same header as Geo detail; plain total row',
+    ['table.report-compact'],
+    'report with shorter header and rows; plain total row',
     ['frontend/src/components/metrics/RetentionGenderTable.tsx']
   ),
   look(
@@ -177,41 +174,38 @@ export const entries: KitEntry[] = [
   look(
     'scenarioChanges',
     ['table.sheets', 'table.analytics-report'],
-    'uppercase tracked header, divided body',
+    'uppercase tracked header, divided 34px rows, no box round it (look review 4, 2026-12-26)',
     ['frontend/src/pages/ScenarioComparisonPage.tsx']
   ),
-  look('solverRuns', ['table.solver-pinned'], 'debug runs table in the raw gray palette', [
-    'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
-  ]),
-  look('solverPinned', ['table.solver-runs'], 'pinned comparison in the raw gray palette', [
-    'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
-  ]),
-  look('diagnostics', ['table.disposition'], 'solver diagnostics in the raw stone palette', [
-    'frontend/src/components/SolverDiagnosticsModal.tsx',
-    'frontend/src/components/SolverDebugImpossibilityModal.tsx',
-  ]),
   look(
-    'trace',
-    ['table.pipeline-grid', 'table.disposition'],
-    'pipeline trace candidates, parchment and bark palette',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx']
+    'grid',
+    ['table.data-table', 'table.ruled'],
+    "the kit grid's cells for a table DataTable can't draw: group rows, pinned rows, virtual rows",
+    [
+      'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
+      'frontend/src/components/SolverDebugImpossibilityModal.tsx',
+      'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
+      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+      'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
+    ],
+    'final'
   ),
-  look('disposition', ['table.trace', 'table.lodging'], 'list table with no left padding', [
-    'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
-  ]),
-  look('requestGrid', ['table.pipeline-grid'], 'request review div grid under a forest head band', [
-    'frontend/src/components/RequestReviewPanel.tsx',
-    'frontend/src/components/RequestRowDesktop.tsx',
+  look('diagnostics', ['table.lodging'], 'solver diagnostics in the raw stone palette', [
+    'frontend/src/components/SolverDiagnosticsModal.tsx',
   ]),
   look(
-    'pipelineGrid',
-    ['table.request-grid', 'table.trace'],
-    'pipeline batch div grid with focus-ring rows',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx']
+    'requestGrid',
+    ['table.permissions-grid'],
+    'request review div grid under a forest head band',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/RequestRowDesktop.tsx',
+    ]
   ),
   look(
     'permissionsGrid',
-    ['table.users', 'table.pipeline-grid'],
+    ['table.users', 'table.request-grid'],
     'permissions div grid: small uppercase bold header over carded rows',
     ['frontend/src/components/admin/users/PermissionsTab.tsx']
   ),

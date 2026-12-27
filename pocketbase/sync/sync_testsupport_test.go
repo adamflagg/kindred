@@ -87,6 +87,7 @@ func buildSyncTestAppSchema(t *testing.T, app core.App) {
 	persons.Fields.Add(&core.TextField{Name: "birthdate"})
 	persons.Fields.Add(&core.TextField{Name: "address_city"})
 	persons.Fields.Add(&core.TextField{Name: "normalized_city"})
+	persons.Fields.Add(&core.TextField{Name: "primary_email"})
 	saveCollection(t, app, persons)
 
 	attendees := core.NewBaseCollection("attendees")

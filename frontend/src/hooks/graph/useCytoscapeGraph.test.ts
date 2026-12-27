@@ -42,14 +42,12 @@ describe('useCytoscapeGraph', () => {
   describe('GraphInitConfig type', () => {
     it('accepts valid config', () => {
       const config: GraphInitConfig = {
-        showLabels: true,
         showEdges: {
           request: true,
         },
         showBubbles: false,
       }
 
-      expect(config.showLabels).toBe(true)
       expect(config.showEdges.request).toBe(true)
       expect(config.showBubbles).toBe(false)
     })

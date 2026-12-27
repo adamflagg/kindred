@@ -38,6 +38,7 @@
  */
 import { normaliseBeds, type BedInventory } from '../../types/beds'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import type { CamperAlert } from '../CamperAlertSection'
 import { partyHeadcount } from './householdIdentity'
 import { askedNeedGlyphs, resolveNeedGlyphs, type NeedKey } from './needGlyphs'
 import { coveredCodes, drawnUnits, indexUnitsByCode, representingCodes } from './unitLevel'
@@ -394,6 +395,31 @@ export function partyAttention(
   const outstanding = asked.map((glyph) => NEED_WORDING[glyph.key].asked)
   if (genericAccommodation) outstanding.push('Accommodation')
   return { level: 'unverified', reason: outstanding.join(' · ') }
+}
+
+/**
+ * The row a side panel prints when the cabin is wrong for the party, or `[]`.
+ *
+ * `unverified` STAYS OUT, and it still exists: it guards kindred#1982, a
+ * resolved `private` with no cabin behind it reading as `settled`. Only its
+ * display went, on the owner's ruling of 2026-08-27 that "Fit not verified"
+ * adds nothing here: the reader has the cabin's name and the asks in front of
+ * them. `unplaced` is already in the panel's strip as "No cabin yet".
+ */
+export function cabinFitAlerts(
+  party: RosterPartyRow,
+  unit: LodgingUnitRow | undefined
+): CamperAlert[] {
+  const { level, reason } = partyAttention(party, unit)
+  if (level !== 'required' && level !== 'unmet') return []
+  return [
+    {
+      id: 'cabin-fit',
+      severity: 'orange',
+      label: `${ATTENTION_LABEL[level]}: ${reason.toLowerCase()}`,
+      requestRelated: false,
+    },
+  ]
 }
 
 export interface AttentionSection {

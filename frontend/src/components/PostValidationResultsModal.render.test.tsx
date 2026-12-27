@@ -818,27 +818,43 @@ describe('PostValidationResultsModal — Details by request source order', () =>
   })
 })
 
-describe('PostValidationResultsModal — Capacity by gender section', () => {
-  it('renders female and male capacity bars from statistics.capacity_by_gender', () => {
+describe('PostValidationResultsModal — Placed by gender section', () => {
+  const placedRows = (all_gender: { placed: number; enrolled: number }) => {
     render(
       <PostValidationResultsModal
         sessionCmId={1000001}
         isOpen={true}
         onClose={() => {}}
         results={makeResults({
-          capacity_by_gender: {
-            female: { capacity: 65, assigned: 62 },
-            male: { capacity: 85, assigned: 66 },
+          placed_by_area: {
+            girls: { placed: 62, enrolled: 65 },
+            boys: { placed: 66, enrolled: 66 },
+            all_gender,
           },
         })}
       />
     )
-    expect(screen.getByText(/capacity by gender/i)).toBeInTheDocument()
-    expect(screen.getByText(/62.*\/.*65/)).toBeInTheDocument()
-    expect(screen.getByText(/66.*\/.*85/)).toBeInTheDocument()
+    return screen.getAllByTestId('placed-by-area').map((row) => row.textContent)
+  }
+
+  it('shows how many enrolled girls, boys and all-gender campers have a cabin, not beds', () => {
+    expect(placedRows({ placed: 9, enrolled: 10 })).toEqual([
+      'Girls62 of 65 placed',
+      'Boys66 of 66 placed',
+      'All-gender9 of 10 placed',
+    ])
+    expect(screen.getByText('Placed by gender')).toBeInTheDocument()
+    expect(screen.queryByText(/capacity by gender/i)).not.toBeInTheDocument()
   })
 
-  it('hides Capacity by gender when field is absent', () => {
+  it('leaves the all-gender row out when nobody is enrolled in an all-gender session', () => {
+    expect(placedRows({ placed: 0, enrolled: 0 })).toEqual([
+      'Girls62 of 65 placed',
+      'Boys66 of 66 placed',
+    ])
+  })
+
+  it('hides the section when the field is absent', () => {
     render(
       <PostValidationResultsModal
         sessionCmId={1000001}
@@ -847,7 +863,7 @@ describe('PostValidationResultsModal — Capacity by gender section', () => {
         results={makeResults()}
       />
     )
-    expect(screen.queryByText(/capacity by gender/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Placed by gender')).not.toBeInTheDocument()
   })
 })
 
@@ -937,6 +953,37 @@ describe('PostValidationResultsModal — Other issues residual', () => {
     expect(screen.queryByText(/valid negative request violated/i)).not.toBeInTheDocument()
     // no_requests → "No Requests"
     expect(screen.queryByText(/^no requests$/i)).not.toBeInTheDocument()
+  })
+
+  // Owner, 2026-12-23: a camper with no birthdate is a data problem, listed apart from the age checks.
+  it('lists campers with no birthdate by name and cabin, with one line on what to do', () => {
+    const noBirthdate = (name: string, bunkName: string | null) => ({
+      type: 'missing_birthdate',
+      severity: 'warning',
+      message: `${name} (${bunkName ?? 'not in a cabin'}) has no birthdate in CampMinder, so the age checks leave them out`,
+      details: { person_cm_id: '1000101', person_name: name, bunk_name: bunkName },
+    })
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={{
+          ...makeResults(),
+          issues: [noBirthdate('Cedric Lomax', 'B-3'), noBirthdate('Vikram Igwe', null)],
+        }}
+      />
+    )
+
+    expect(screen.getByText('No Birthdate')).toBeInTheDocument()
+    expect(
+      screen.getAllByText('Add it in CampMinder. Until then, the age checks leave them out.')
+    ).toHaveLength(1)
+    expect(screen.getByText('Cedric Lomax').parentElement).toHaveTextContent('Cedric Lomax→B-3')
+    expect(screen.getByText('Vikram Igwe').parentElement).toHaveTextContent(
+      'Vikram Igwe→not in a cabin'
+    )
+    expect(screen.queryByText('Cabins to review')).not.toBeInTheDocument()
   })
 
   it('hides Other issues entirely when no residual issues', () => {
@@ -2198,6 +2245,36 @@ describe('PostValidationResultsModal — Cabins to review section (Task 6)', () 
     const dot = row.querySelector('span.h-2.w-2.rounded-full')
     expect(dot).not.toBeNull()
     expect(dot?.className).toContain('bg-red-600')
+  })
+
+  it("keeps a cabin row's labels readable in dark mode: the row stays white", () => {
+    const issues = [
+      {
+        type: 'capacity_violation',
+        severity: 'error',
+        message: 'Bunk Pine 3 is over capacity (9/8)',
+        details: { bunk_name: 'Pine 3', assigned: 9, max_size: 8 },
+      },
+      {
+        type: 'age_spread_warning',
+        severity: 'warning',
+        message: 'Bunk Pine 3 has excessive age spread (26.0 months)',
+        details: { bunk_name: 'Pine 3', spread_months: 26, max_spread: 24 },
+      },
+    ]
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={{ statistics: makeStats(), issues, validated_at: '2025-06-01T12:00:00Z' }}
+      />
+    )
+    const row = screen.getByTestId('cabin-review-row')
+    expect(row).toHaveClass('bg-white')
+    const chips = row.querySelectorAll('span.rounded-full.truncate')
+    expect(chips).toHaveLength(2)
+    for (const chip of chips) expect(chip.className).not.toMatch(/dark:/)
   })
 
   it('sorts cabin rows red-bunks-first (Fix 2)', () => {

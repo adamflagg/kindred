@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { ChartSideTable } from '../../components/metrics/ChartSideTable'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
 import { SessionBunkHeatmap } from '../../components/metrics/SessionBunkHeatmap'
 import { SessionDetailsTable } from '../../components/metrics/SessionDetailsTable'
@@ -207,7 +205,15 @@ describe('Analytics components', () => {
   it('weekly-delta-table', () => {
     const { container } = render(
       <WeeklyDeltaTable
-        weeks={[week(), week({ week_number: 2, week_label: 'Jan 12 - Jan 18', is_partial: true })]}
+        weeks={[
+          week(),
+          week({
+            week_start: '2026-01-12',
+            week_number: 2,
+            week_label: 'Jan 12 - Jan 18',
+            is_partial: true,
+          }),
+        ]}
         priorWeekMap={null}
         exportFile="weekly.csv"
         columns={[
@@ -238,45 +244,6 @@ describe('Analytics components', () => {
       />
     )
     expectFixture('table', 'year-by-year-table', tablesOf(container, 'table', 2))
-  })
-
-  it('geo-detail-list', () => {
-    const { container } = render(
-      <GeoDetailList
-        data={[
-          { name: 'San Francisco, CA', count: 25, percentage: 30 },
-          { name: 'Portland, OR', count: 10, percentage: 12 },
-          { name: 'Denver, CO', count: 5, percentage: 6 },
-        ]}
-        category="city"
-        isOpen
-        selectedItem="Portland, OR"
-        onItemClick={() => {}}
-      />
-    )
-    expectFixture('table', 'geo-detail-list', tablesOf(container))
-  })
-
-  it('geo-comparison-detail-list', () => {
-    const { container } = render(
-      <GeoComparisonDetailList
-        category="city"
-        primaryData={[
-          { name: 'Oakland', count: 30, percentage: 25.0 },
-          { name: 'San Francisco', count: 20, percentage: 16.7 },
-          { name: 'Berkeley', count: 10, percentage: 8.3 },
-        ]}
-        compareData={[
-          { name: 'Oakland', count: 25, percentage: 22.7 },
-          { name: 'San Francisco', count: 22, percentage: 20.0 },
-          { name: 'Los Angeles', count: 5, percentage: 4.5 },
-        ]}
-        primaryYear={2025}
-        compareYear={2024}
-        isOpen
-      />
-    )
-    expectFixture('table', 'geo-comparison-detail-list', tablesOf(container))
   })
 
   it('retention-gender-table', () => {

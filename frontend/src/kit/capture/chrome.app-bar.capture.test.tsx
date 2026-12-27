@@ -36,7 +36,7 @@ vi.mock('../../contexts/ProgramContext', () => ({
 const STATUS = {
   _configured_year: 2026,
   bunk_assignments: { status: 'success', end_time: '2026-10-15T20:00:00Z' },
-  _bunk_requests_upload: { uploaded_at: '2026-10-14T18:00:00Z' },
+  _bunk_requests_uploads: { 2026: { uploaded_at: '2026-10-14T18:00:00Z' } },
 } as unknown as SyncStatusResponse
 vi.mock('../../hooks/useSyncStatusAPI', async (importActual) => ({
   ...(await importActual<typeof import('../../hooks/useSyncStatusAPI')>()),

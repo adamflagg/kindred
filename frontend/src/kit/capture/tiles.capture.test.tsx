@@ -4,15 +4,12 @@ import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { ChartCard } from '../../components/metrics/ChartCard'
-import { GeoSummaryCards } from '../../components/metrics/geo/GeoSummaryCards'
 import { MetricCard } from '../../components/metrics/MetricCard'
 import { SessionFlowSankey } from '../../components/metrics/SessionFlowSankey'
-import SessionStatsCompact from '../../components/SessionStatsCompact'
+import AreaFilterBar from '../../components/session/AreaFilterBar'
 import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
 import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { WeekendStatsBar } from '../../components/weekend/WeekendStatsBar'
-import { ValidationScoreCard } from '../../pages/ScenarioComparisonPage'
-import type { ValidationResult, ValidationStatistics } from '../../pages/ScenarioComparisonPage'
 import type { Bunk, Camper } from '../../types/app-types'
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import type { SankeyData } from '../../utils/retentionTransforms'
@@ -94,92 +91,7 @@ describe('tile capture: MetricCard', () => {
   })
 })
 
-describe('tile capture: Geo summary', () => {
-  it('geo-summary', () => {
-    const { container } = render(
-      <GeoSummaryCards
-        cityCount={42}
-        schoolCount={17}
-        synagogueCount={9}
-        topLocation={{
-          name: 'Riverside Elementary',
-          count: 21,
-          percentage: 12.5,
-          category: 'school',
-        }}
-      />
-    )
-    expectFixture('tile', 'geo-summary', normalisedHtml(container))
-  })
-
-  it('geo-summary-no-top', () => {
-    const { container } = render(
-      <GeoSummaryCards cityCount={42} schoolCount={17} synagogueCount={9} />
-    )
-    expectFixture('tile', 'geo-summary-no-top', normalisedHtml(container))
-  })
-})
-
-describe('tile capture: validation score panels', () => {
-  function stats(over: Partial<ValidationStatistics>): ValidationResult {
-    return {
-      statistics: {
-        mp_campers_total: 50,
-        mp_campers_with_at_least_one_satisfied: 45,
-        mp_campers_with_all_satisfied: 32,
-        staff_requests: 10,
-        satisfied_staff_requests: 4,
-        staff_request_satisfaction_rate: 0.4,
-        negative_request_violations: 0,
-        isolation_risks: 2,
-        ...over,
-      } as ValidationStatistics,
-      issues: [],
-    }
-  }
-
-  it('score-missing', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Draft B" validation={null} side="right" />
-    )
-    expectFixture('tile', 'score-missing', normalisedHtml(container))
-  })
-
-  it('score-production', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Live" validation={stats({})} side="left" isProduction />
-    )
-    expectFixture('tile', 'score-production', normalisedHtml(container))
-  })
-
-  it('score-left', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Draft A" validation={stats({})} side="left" />
-    )
-    expectFixture('tile', 'score-left', normalisedHtml(container))
-  })
-
-  it('score-right', () => {
-    const { container } = render(
-      <ValidationScoreCard
-        label="Draft B"
-        validation={stats({
-          mp_campers_with_at_least_one_satisfied: 31,
-          mp_campers_with_all_satisfied: 12,
-          staff_requests: 10,
-          satisfied_staff_requests: 9,
-          staff_request_satisfaction_rate: 0.9,
-          negative_request_violations: 3,
-          isolation_risks: 0,
-        })}
-        side="right"
-      />
-    )
-    expectFixture('tile', 'score-right', normalisedHtml(container))
-  })
-})
-
-describe('tile capture: figure strips', () => {
+describe('tile capture: the figures beside a board’s tabs', () => {
   const bunks = [
     { id: 'b1', gender: 'M' },
     { id: 'b2', gender: 'F' },
@@ -190,9 +102,19 @@ describe('tile capture: figure strips', () => {
     { id: 'c3', gender: 'F', session_cm_id: 1 },
   ] as unknown as Camper[]
 
-  it('strip-summer', () => {
-    const { container } = render(<SessionStatsCompact bunks={bunks} campers={campers} />)
-    expectFixture('tile', 'strip-summer', normalisedHtml(container))
+  it('tab-row-summer', () => {
+    const { container } = render(
+      <AreaFilterBar
+        selectedArea="all"
+        onAreaChange={vi.fn()}
+        showAgArea={false}
+        bunks={bunks}
+        campers={campers}
+        agSessionCmIds={[]}
+        onShowUnassigned={vi.fn()}
+      />
+    )
+    expectFixture('tile', 'tab-row-summer', normalisedHtml(container))
   })
 
   function counts(over: Partial<RosterCountSummary> = {}): RosterCountSummary {
@@ -211,7 +133,7 @@ describe('tile capture: figure strips', () => {
     }
   }
 
-  it('strip-weekend-family', () => {
+  it('tab-row-weekend-family', () => {
     const { container } = render(
       <WeekendStatsBar
         counts={counts()}
@@ -220,7 +142,7 @@ describe('tile capture: figure strips', () => {
         attributionChip={<span>Cabin weekend 2</span>}
       />
     )
-    expectFixture('tile', 'strip-weekend-family', normalisedHtml(container))
+    expectFixture('tile', 'tab-row-weekend-family', normalisedHtml(container))
   })
 
   function cabin(code: string, over: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
@@ -267,7 +189,7 @@ describe('tile capture: figure strips', () => {
     }
   }
 
-  it('strip-weekend-adult', () => {
+  it('tab-row-weekend-adult', () => {
     const { container } = render(
       <WeekendStatsBar
         counts={counts({
@@ -286,7 +208,7 @@ describe('tile capture: figure strips', () => {
         units={[cabin('ridge-d'), cabin('pine-1', { shareability: 'single_party', sleeps: 2 })]}
       />
     )
-    expectFixture('tile', 'strip-weekend-adult', normalisedHtml(container))
+    expectFixture('tile', 'tab-row-weekend-adult', normalisedHtml(container))
   })
 })
 

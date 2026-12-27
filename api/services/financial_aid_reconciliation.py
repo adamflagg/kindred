@@ -785,17 +785,26 @@ def _status(awaiting: bool, held: Decimal, due: Decimal) -> ConfirmationStatus:
 FROM_THE_LEDGER: Final = frozenset({"ledger", "placement", ADDED_AT_CAMPMINDER})
 
 
-def _awaiting(state: RoundState | None, synced_at: datetime | None) -> bool:
-    """The tick was made after the last successful ledger sync ("awaiting tonight's sync", D59).
-    A tick made from money already in CampMinder never waits for it (FROM_THE_LEDGER)."""
-    if state is None or state.lock_source in FROM_THE_LEDGER:
+def _tick_awaits(lock_source: str, ticked_at: datetime | None, synced_at: datetime | None) -> bool:
+    if lock_source in FROM_THE_LEDGER:
         return False
-    return synced_at is None or state.locked_at is None or state.locked_at > synced_at
+    return synced_at is None or ticked_at is None or ticked_at > synced_at
+
+
+def _awaiting(state: RoundState | None, synced_at: datetime | None) -> bool:
+    """The tick was made after the last successful ledger sync ("awaiting tonight's sync", D59): the round's own, or
+    its late match's, which has its own tick whatever ticked Round 1.
+    A tick made from money already in CampMinder never waits for it (FROM_THE_LEDGER)."""
+    if state is None:
+        return False
+    if state.late_match_posted and _tick_awaits(state.late_match_lock_source, state.late_match_locked_at, synced_at):
+        return True
+    return _tick_awaits(state.lock_source, state.locked_at, synced_at)
 
 
 def awaits_sync(state: RoundState | None, synced_at: datetime | None) -> bool:
-    """A posted round's own tick awaits tonight's sync (`_awaiting`): a person's tick made after the last successful
-    sync. V1 marks such a round CM ✓ "pending" (AWAITING_SYNC_TEXT)."""
+    """A posted round's own tick, or its late match's, awaits tonight's sync (`_awaiting`): a person's tick made after
+    the last successful sync. V1 marks such a round CM ✓ "pending" (AWAITING_SYNC_TEXT)."""
     return _awaiting(state, synced_at)
 
 
@@ -806,6 +815,23 @@ def _live_net(lines: Iterable[CampLine], at: datetime | None = None) -> Decimal:
 def live_net(lines: Iterable[CampLine]) -> Decimal:
     """The net of the live lines: what CampMinder holds now (main spec §11)."""
     return _live_net(lines)
+
+
+def lowered_on(lines: Sequence[CampLine], at_least: Decimal) -> date | None:
+    """The camp day CampMinder came down to what it holds now, or None when it never held `at_least` on the request, so
+    nothing was lowered: a hand-ticked late match whose line isn't there yet reads short by its amount too. `lines` are
+    all the request's lines, reversed ones included. What CampMinder held is read at each line's post date, so an
+    unrelated reverse-and-repost proves nothing. The day is the latest live line's post day or reversed line's reversal
+    day; a reversed line with no reversal date dates nothing.
+
+    Known limits: a request lowered once already held the higher amount before, so a hand-ticked late match on it after
+    that lowering still passes. And a round ticked Posted by hand that CampMinder posts at the lowered amount from the
+    start, or lowers before its late match is posted, was never held whole there: it stays short, for a person."""
+    held = (_live_net(lines, line.post_date) for line in lines if line.post_date is not None)
+    if max(held, default=ZERO) < at_least:
+        return None
+    moved = (line.reversal_date if line.is_reversed else line.post_date for line in lines)
+    return max((camp_date(at) for at in moved if at is not None), default=None)
 
 
 def locked_total(priced: PricedRequest) -> Decimal:
@@ -952,6 +978,25 @@ def round_ledger(
     }
 
 
+def money_not_marked(
+    priced: PricedRequest, lines: Sequence[CampLine], family_unplaced: Decimal, *, at: datetime | None = None
+) -> Decimal:
+    """What D81's Note counts: the money CampMinder holds for the family beyond what the request's ticks lock, placed
+    on the request or at family level (`family_unplaced`). It is never under `family_unplaced`, and equals it exactly
+    when nothing placed on the request is left over: then the Note's money is the family's own, all of it. 0 where the
+    request takes no Note."""
+    if not priced.live or all(view.status == "posted" for view in priced.rounds):
+        return ZERO
+    # A converted Round 1's match lock (N10) holds CampMinder's match line as a lock does: that money is marked posted.
+    # A match CampMinder posted before Round 1's offer (`match_in_campminder`) is shown on the card as posted in
+    # CampMinder and is never offered again, so it is no money to mark either.
+    held = sum(
+        (v.match_posted + v.match_in_campminder for v in priced.rounds if v.status != "posted" and not v.clawed_back),
+        ZERO,
+    )
+    return max(ZERO, _live_net(lines, at) - _locked(priced) - held) + family_unplaced
+
+
 def ledger_note(
     priced: PricedRequest, lines: Sequence[CampLine], family_unplaced: Decimal, *, at: datetime | None = None
 ) -> CalcIssue | None:
@@ -960,16 +1005,7 @@ def ledger_note(
     Note never stops anything (§4.4); it is there so the registrar doesn't post the family twice.
     The season gate (no Note before the first ticked season) is the caller's. `at`: a past instant
     (3c-2), when only the lines live then count, as `family_unplaced` was built."""
-    if not priced.live or all(view.status == "posted" for view in priced.rounds):
-        return None
-    # A converted Round 1's match lock (N10) holds CampMinder's match line as a lock does: that money is marked posted.
-    # A match CampMinder posted before Round 1's offer (`match_in_campminder`) is shown on the card as posted in
-    # CampMinder and is never offered again, so it is no money to mark either.
-    held = sum(
-        (v.match_posted + v.match_in_campminder for v in priced.rounds if v.status != "posted" and not v.clawed_back),
-        ZERO,
-    )
-    extra = max(ZERO, _live_net(lines, at) - _locked(priced) - held) + family_unplaced
+    extra = money_not_marked(priced, lines, family_unplaced, at=at)
     if extra <= 0:
         return None
     return CalcIssue(
@@ -1133,8 +1169,9 @@ def ledger_walk(
     """ledger_ticks' walk (its rule is there), reporting where it stopped while CampMinder holds money beyond the
     request's locks (D162). `family_unplaced`: each request's D81 family-level money (SeasonLedger.family_unplaced
     over its request_scope); a request with none placed beyond its locks stops at its first unticked round as
-    `family_level`, exactly the rows D81's Note marks (ledger_note). `split`: requests two or more households pay,
-    whose short round waits for the payer shares (D81). Neither changes what ticks.
+    `family_level`, among the rows D81's Note marks (ledger_note; with_unticked drops the Note about that same money).
+    `split`: requests two or more households pay, whose short round waits for the payer shares (D81). Neither changes
+    what ticks.
 
     The camp's match (spec A v2). A match recorded after Round 1 posted (`late_match_due`) is walked right after
     Round 1, and ticks on its own (`LedgerTick.match`) when CampMinder holds it; the walk goes on with it locked
@@ -1259,8 +1296,8 @@ _UNDECIDED_TEXT: Final[Mapping[UntickedCode, str]] = {
 
 
 def stop_text(stop: TickStop) -> str:
-    """The reason in whole sentences (§6.2): the household page shows it without a pill, so it reads alone. The
-    owner's words (10-03), verbatim: `held` is what CampMinder holds, `decided` the round's decided amount."""
+    """The reason beside its pill (UNTICKED_LABELS), on the household page and in the grid (§6.2). The owner's words
+    (10-03, `family_level` 12-24), verbatim: `held` is what CampMinder holds, `decided` the round's decided amount."""
     n, held = stop.round, dollars(stop.held)
     decided = dollars(stop.decided) if stop.decided is not None else ""
     if stop.match and stop.code == "short_posting":
@@ -1285,10 +1322,9 @@ def stop_text(stop: TickStop) -> str:
                 "This clears on its own once the rest is posted."
             )
         case "family_level":
-            return (
-                f"CampMinder has {held} for this family that isn't attached to a request yet. "
-                "Attach it in Money › To place, and this round clears."
-            )
+            # Owner answer 138 (2026-12-24, 12-26): read after its pill, "Money to place: $500 in CampMinder for this
+            # family, ..."; every waiting request's card carries it. The link beside it says where to place it.
+            return f"{held} in CampMinder for this family, not on a request yet"
         case "on_hold" | "awaiting_approval" | "finance_declined" | "not_decided":
             return (
                 f"CampMinder already has {held} for this request, but Round {n} {_UNDECIDED_TEXT[stop.code]}. "

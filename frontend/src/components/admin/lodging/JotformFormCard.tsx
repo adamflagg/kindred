@@ -16,7 +16,7 @@
  * mapping and never show it.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN } from '../../../kit/tokens'
 import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
@@ -62,14 +62,14 @@ function RoleBadge({ meta }: { meta: RoleMeta | undefined }) {
   const flag = FLAG_LABELS[meta?.flag ?? '']
   if (flag !== undefined)
     return (
-      <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+      <Chip shape="pill" tone="amber">
         {flag}
       </Chip>
     )
   // A staff role with no question is "staff chose none": nothing to badge.
   const source = (meta?.question_id ?? '') !== '' ? SOURCE_LABELS[meta?.source ?? ''] : undefined
   return source !== undefined ? (
-    <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+    <Chip shape="pill" tone="stone">
       {source}
     </Chip>
   ) : null
@@ -153,7 +153,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-foreground font-semibold">{row.session_name}</h3>
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+        <Chip shape="pill" tone="stone">
           {`${String(row.submission_count ?? 0)} submissions`}
         </Chip>
       </div>
@@ -213,7 +213,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
                   {!edited && <RoleBadge meta={meta[role]} />}
                 </span>
                 <NativeSelect
-                  look="lodgingField"
+                  look="field"
                   className="w-full"
                   aria-label={`${label} question for ${row.session_name}`}
                   value={fieldMap[role] ?? ''}
@@ -241,7 +241,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
         </span>
         <button
           type="button"
-          className={BUTTON_LOOK.solidMd}
+          className={KIT_BTN}
           disabled={busy || formRef.trim() === ''}
           onClick={() => {
             void saveAndPull()

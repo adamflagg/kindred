@@ -11,10 +11,11 @@
  *   Lat/lng input fields for adding coordinates to an existing canonical.
  */
 
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL } from '../../../kit/tokens'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { LoadError } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
@@ -22,8 +23,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_GLYPH, KIT_FIELD_LABEL, KIT_FIELD_SEARCH } from '../../../kit/tokens'
 
 interface ResolveDialogProps {
   open: boolean
@@ -32,6 +32,8 @@ interface ResolveDialogProps {
   gapType: string
   category: GeoCategory
   year: number
+  /** "Active enrollees only": the names are listed by how many of those campers have them. */
+  activeOnly?: boolean
 }
 
 export function ResolveDialog({
@@ -41,6 +43,7 @@ export function ResolveDialog({
   gapType,
   category,
   year,
+  activeOnly = true,
 }: ResolveDialogProps) {
   const isCoordMode = gapType === 'canonical_no_coords'
 
@@ -75,8 +78,14 @@ export function ResolveDialog({
   const [lat, setLat] = useState('')
   const [lng, setLng] = useState('')
 
-  const { data: allCanonicals } = useAllCanonicals(category, year, !searchAll)
-  const createOverride = useCreateOverride(category, year)
+  const {
+    data: allCanonicals,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = useAllCanonicals(category, year, !searchAll, activeOnly)
+  const createOverride = useCreateOverride()
 
   // Client-side filtering of prefetched canonicals
   const filteredResults = useMemo(() => {
@@ -116,6 +125,19 @@ export function ResolveDialog({
     setSelectedEntry(entry)
   }, [])
 
+  /** The box closes only on a save. A refused one was reported by `useCreateOverride`, and keeps what was typed. */
+  const save = useCallback(
+    async (data: OverrideCreateData) => {
+      try {
+        await createOverride.mutateAsync(data)
+      } catch {
+        return
+      }
+      handleClose()
+    },
+    [createOverride, handleClose]
+  )
+
   const handleSaveMapping = useCallback(async () => {
     if (!selectedEntry) return
     const data: OverrideCreateData = {
@@ -125,9 +147,8 @@ export function ResolveDialog({
       canonical_name: selectedEntry.canonical_name,
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, selectedEntry, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, selectedEntry, save])
 
   const handleCreateNew = useCallback(async () => {
     if (!newCanonicalName.trim()) return
@@ -140,9 +161,8 @@ export function ResolveDialog({
       ...(newState.trim() ? { state: newState.trim() } : {}),
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, newCanonicalName, newCity, newState, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, newCanonicalName, newCity, newState, save])
 
   const handleSaveCoords = useCallback(async () => {
     const latNum = parseFloat(lat)
@@ -156,9 +176,8 @@ export function ResolveDialog({
       lng: lngNum,
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, lat, lng, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, lat, lng, save])
 
   const title = isCoordMode ? `Add Coordinates: ${gapName}` : `Resolve: ${gapName}`
 
@@ -176,7 +195,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="latitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="latitude" className={`${KIT_FIELD_LABEL} mb-1`}>
                 Latitude
               </label>
               <input
@@ -186,11 +205,11 @@ export function ResolveDialog({
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
                 placeholder="e.g. 37.7749"
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
             <div>
-              <label htmlFor="longitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="longitude" className={`${KIT_FIELD_LABEL} mb-1`}>
                 Longitude
               </label>
               <input
@@ -200,14 +219,14 @@ export function ResolveDialog({
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
                 placeholder="e.g. -122.4194"
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
           </div>
 
           <div className="flex justify-end pt-2">
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveCoords()}
               disabled={coordsSaveDisabled}
             >
@@ -220,7 +239,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           {/* Search input */}
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+            <Search className={KIT_FIELD_GLYPH} />
             <input
               ref={searchInputRef}
               type="text"
@@ -230,7 +249,7 @@ export function ResolveDialog({
                 setSelectedEntry(null)
               }}
               placeholder="Search existing entries..."
-              className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
+              className={`${KIT_FIELD_SEARCH} w-full`}
               // Open-time focus lands here via ui/Modal (first focusable in the
               // body); the "Back" return path lands here via the branch-switch
               // effect above.
@@ -276,11 +295,7 @@ export function ResolveDialog({
                         </div>
                       )}
                     </div>
-                    <Chip
-                      shape="r-1.5x0.5-xs-m"
-                      tone={geoSourceTone(entry.source)}
-                      className="shrink-0"
-                    >
+                    <Chip shape="pill" tone={geoSourceTone(entry.source)}>
                       {sourceLabel(entry.source)}
                     </Chip>
                   </SearchPickRow>
@@ -289,27 +304,30 @@ export function ResolveDialog({
             </SearchPickList>
           )}
 
-          {filteredResults.length === 0 &&
+          {isLoading && <StateLine className="px-2">Loading entries...</StateLine>}
+          {isLoadingError && (
+            <LoadError label="entry" error={error} onRetry={() => void refetch()} frame={false} />
+          )}
+
+          {allCanonicals &&
+            filteredResults.length === 0 &&
             searchAll &&
             searchQuery.trim().length > 0 &&
             searchQuery.trim().length < 3 && (
-              <StateLine tone="mutedSm" className="px-2">
-                Type 3+ characters to search all entries.
-              </StateLine>
+              <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
             )}
 
-          {filteredResults.length === 0 &&
+          {allCanonicals &&
+            filteredResults.length === 0 &&
             (!searchAll || searchQuery.trim().length >= 3) &&
             searchQuery.trim() && (
-              <StateLine tone="mutedSm" className="px-2">
-                No matching entries found.
-              </StateLine>
+              <StateLine className="px-2">No matching entries found.</StateLine>
             )}
 
           {/* Save selected + Create new */}
           <div className="border-border flex items-center justify-between border-t pt-3">
             <button
-              className={BUTTON_LOOK.forestTextSm}
+              className={`${KIT_LINK_CELL} inline-flex items-center gap-2`}
               onClick={() => {
                 setShowCreateForm(true)
                 setNewCanonicalName(gapName)
@@ -320,7 +338,7 @@ export function ResolveDialog({
             </button>
 
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveMapping()}
               disabled={!selectedEntry || createOverride.isPending}
             >
@@ -332,7 +350,7 @@ export function ResolveDialog({
         /* Mode A: Create new canonical form */
         <div className="space-y-4">
           <div>
-            <label htmlFor="canonical-name" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+            <label htmlFor="canonical-name" className={`${KIT_FIELD_LABEL} mb-1`}>
               Name
             </label>
             <input
@@ -341,7 +359,7 @@ export function ResolveDialog({
               type="text"
               value={newCanonicalName}
               onChange={(e) => setNewCanonicalName(e.target.value)}
-              className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+              className={`${KIT_FIELD} w-full`}
               // This form only appears once the user has chosen "Create new";
               // the branch-switch effect above puts the caret here so they can
               // start typing immediately instead of re-clicking into it.
@@ -350,7 +368,7 @@ export function ResolveDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="city" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="city" className={`${KIT_FIELD_LABEL} mb-1`}>
                 City
               </label>
               <input
@@ -358,11 +376,11 @@ export function ResolveDialog({
                 type="text"
                 value={newCity}
                 onChange={(e) => setNewCity(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
             <div>
-              <label htmlFor="state" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="state" className={`${KIT_FIELD_LABEL} mb-1`}>
                 State
               </label>
               <input
@@ -370,17 +388,17 @@ export function ResolveDialog({
                 type="text"
                 value={newState}
                 onChange={(e) => setNewState(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button className={BUTTON_LOOK.lodgeGhostMd} onClick={() => setShowCreateForm(false)}>
+            <button className={KIT_BTN2} onClick={() => setShowCreateForm(false)}>
               Back
             </button>
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleCreateNew()}
               disabled={!newCanonicalName.trim() || createOverride.isPending}
             >

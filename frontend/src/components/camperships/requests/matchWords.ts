@@ -4,7 +4,7 @@
  * amount yet (the server sends `match` 0), so nothing is drawn; once ticked Posted it joins Round 1's lock and is
  * inside the amount again.
  */
-import type { ApiAidRound } from '../../../types/api-types'
+import type { ApiAidGridRow, ApiAidRound } from '../../../types/api-types'
 import { formatMoney, toCents } from '../../../kit/money'
 
 /** The fund's name as staff read it: the server's, else "match". */
@@ -31,6 +31,28 @@ export function matchPartGridWords(
     text: `incl. match ${formatMoney(round.match ?? 0)}`,
     title: matchFundWords(round.match_fund_name),
   }
+}
+
+/**
+ * The posted Round 1 whose match came after its lock and still needs its own offer, with the match's amount: the
+ * server's row_late_match_to_offer (financial_aid_queues.py), which puts the request in Needs an offer. Null when none
+ * is owed: no late match, one ticked Posted, one CampMinder covers and tonight's tick posts (`cm_pending`), a round
+ * clawed back, or one in Not reconciled (`unticked`).
+ */
+export function lateMatchOwed(
+  row: Pick<ApiAidGridRow, 'rounds' | 'unticked'>
+): { readonly round: ApiAidRound; readonly amount: number } | null {
+  const round = row.rounds.find((r) => r.round === 1)
+  const late = round?.late_match
+  if (
+    round?.status !== 'posted' ||
+    round.clawed_back === true ||
+    late?.status !== 'needs_offer' ||
+    late.cm_pending === true ||
+    (row.unticked ?? []).some((u) => u.round === 1)
+  )
+    return null
+  return { round, amount: late.amount }
 }
 
 /**

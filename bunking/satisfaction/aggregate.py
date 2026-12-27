@@ -22,6 +22,7 @@ from api.constants.collections import (
     BUNK_REQUESTS,
     PERSONS,
 )
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_bunk_from_expand, get_person_from_expand
@@ -303,9 +304,7 @@ def session_satisfaction(
         assignments_collection = BUNK_ASSIGNMENTS
         assignments_filter = f"year = {year} && ({session_relation_filter})"
 
-    requests_filter = (
-        f"({session_id_filter}) && year = {year} && status = 'resolved' && (merged_into = '' || merged_into = null)"
-    )
+    requests_filter = f"({session_id_filter}) && year = {year} && status = 'resolved' && {NOT_MERGED_AWAY_FILTER}"
 
     # Task 36: fetch assignments + requests in parallel — they are independent queries.
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:

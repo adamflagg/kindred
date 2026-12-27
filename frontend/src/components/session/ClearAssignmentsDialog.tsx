@@ -1,5 +1,5 @@
 import { DialogFrame } from '../../kit/DialogFrame'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2, KIT_BTN_DANGER } from '../../kit/tokens'
 
 interface ClearAssignmentsDialogProps {
   isOpen: boolean
@@ -23,10 +23,10 @@ export default function ClearAssignmentsDialog({
       </p>
 
       <div className="flex justify-end gap-3">
-        <button onClick={onClose} className={BUTTON_LOOK.lodgeGhostPad}>
+        <button onClick={onClose} className={KIT_BTN2}>
           Cancel
         </button>
-        <button onClick={onConfirm} className={BUTTON_LOOK.dangerFillSm}>
+        <button onClick={onConfirm} className={KIT_BTN_DANGER}>
           Clear Assignments
         </button>
       </div>

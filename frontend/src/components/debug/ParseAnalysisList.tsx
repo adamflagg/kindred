@@ -14,14 +14,14 @@ import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
 
 /** Tone per source field; a field with no entry draws no colour (as before). */
 const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
-  [SourceField.BUNK_REQUEST_FORM]: 'forest-100.forest-700.d-forest-900_40.forest-400',
-  [SourceField.STAFF_NOT_BUNK_WITH]: 'rose-100.rose-700.d-rose-900_40.rose-400',
-  [SourceField.BUNKING_NOTES]: 'amber-100.amber-700.d-amber-900_40.amber-400',
-  [SourceField.INTERNAL_NOTES]: 'violet-100.violet-700.d-violet-900_40.violet-400',
+  [SourceField.BUNK_REQUEST_FORM]: 'ok',
+  [SourceField.STAFF_NOT_BUNK_WITH]: 'red',
+  [SourceField.BUNKING_NOTES]: 'amber',
+  [SourceField.INTERNAL_NOTES]: 'purple',
 }
 
 interface ParseAnalysisListProps {
@@ -42,18 +42,11 @@ export function ParseAnalysisList({
   isLoading,
 }: ParseAnalysisListProps) {
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
+    return <LoadingBlock>Loading requests...</LoadingBlock>
   }
 
   if (items.length === 0) {
-    return (
-      <EmptyPanel
-        variant="debug"
-        icon={User}
-        title="No results found"
-        detail="Try adjusting your filters"
-      />
-    )
+    return <EmptyPanel icon={User} title="No results found" detail="Try adjusting your filters" />
   }
 
   return (
@@ -101,25 +94,17 @@ export function ParseAnalysisList({
                     </span>
                     {/* Parse status badge */}
                     {item.has_debug_result ? (
-                      <Chip
-                        shape="r-1.5x0.5-10-sb+f+gap-1"
-                        tone="amber-100.amber-700.d-amber-900_40.amber-400"
-                        title="Debug result available"
-                      >
+                      <Chip shape="mark" tone="amber" title="Debug result available">
                         <FlaskConical className="h-2.5 w-2.5" />
                       </Chip>
                     ) : item.has_production_result ? (
-                      <Chip
-                        shape="r-1.5x0.5-10-sb+f+gap-1"
-                        tone="forest-100.forest-700.d-forest-900_40.forest-400"
-                        title="Production result available"
-                      >
+                      <Chip shape="mark" tone="ok" title="Production result available">
                         <Database className="h-2.5 w-2.5" />
                       </Chip>
                     ) : null}
                   </div>
                   <div className="mt-1 flex items-center gap-2">
-                    <Chip shape="md-2x0.5-10-sb+f" tone={LIST_SOURCE_TONE[item.source_field]}>
+                    <Chip shape="mark" tone={LIST_SOURCE_TONE[item.source_field]}>
                       {sourceLabel}
                     </Chip>
                     {!hasAnyResult && (
@@ -133,11 +118,15 @@ export function ParseAnalysisList({
               <button
                 onClick={() => onReparse(item)}
                 disabled={isReparsing}
-                className={`${isReparsing ? BUTTON_LOOK.reparseBusy : BUTTON_LOOK.reparseIdle} flex-shrink-0`}
+                className={
+                  isReparsing
+                    ? KIT_GLYPH_BTN_ON
+                    : `${KIT_GLYPH_BTN} opacity-0 group-hover:opacity-100`
+                }
                 title="Reparse this request"
               >
                 {isReparsing ? (
-                  <Spinner size="4" tone="forest" />
+                  <Spinner size="4" />
                 ) : (
                   <RefreshCw className="text-forest-600 h-4 w-4" />
                 )}

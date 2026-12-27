@@ -1,16 +1,30 @@
-import { sessionName } from '../../../utils/sessionName'
+import {
+  namerBy,
+  sessionName,
+  sessionNameLadder,
+  type SessionNameForm,
+  type SessionNamer,
+  type TypedSessionName,
+} from '../../../utils/sessionName'
 
 /**
  * A session's name in a one-line cell (design-language §14, ruled 10-09): the tiny form for Family
  * Camp (FC1, WFC, RSC), "SCIT" for an SCIT session (owner 2026-10-10), the short form for everything
- * else (Session 2, AG 2 (7-8), a Quest whole). The full name always goes in the cell's title. `sessionType` is the record's `camp_sessions.session_type`;
- * a read that carries none ("" or undefined) is told apart by the name.
+ * else (Session 2, AG 2 (7-8), a Quest whole). The full name always goes in the cell's title.
+ * `sessionType` is the record's `camp_sessions.session_type`, never guessed from the name (#2790).
  */
-export function aidSessionName(name: string, sessionType: string | undefined): string {
+export function aidSessionName(name: string, sessionType: string): string {
   if (name === '') return ''
-  if (sessionType === 'scit') return SCIT
-  const family = sessionType === 'family' || /^Family Camp \d/.test(name)
-  return sessionName(name, family ? 'family' : sessionType, family ? 'tiny' : 'short')
+  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, cellForm(sessionType))
+}
+
+const cellForm = (sessionType: string): SessionNameForm =>
+  sessionType === 'family' ? 'tiny' : 'short'
+
+/** `aidSessionName` and the longer names after it, for a list where two sessions must read apart (`namesApart`). */
+export function aidSessionLadder(session: TypedSessionName): string[] {
+  const names = sessionNameLadder(session, cellForm(session.session_type))
+  return session.session_type === 'scit' ? [SCIT, ...names] : names
 }
 
 /**
@@ -28,7 +42,7 @@ const NAMED_WEEKENDS = ['Winter Family Camp', 'Ready, Set, Camp'] as const
  * short form, except that an SCIT session (or the shared SCIT row) is "SCIT", and that a family name
  * ENDING in a named weekend ("JFAM Winter Family Camp") is that weekend, as the final mock's sessForm
  * draws it, so it fits a one-line cell. Camperships only (coordinator 10-10): the app-wide `short`
- * keeps #2790's rule that an un-numbered family name stays whole.
+ * drops the words in front of a weekend only for the names in `weekendNames.ts`.
  */
 export function aidCellShortName(name: string, sessionType: string): string {
   if (sessionType === 'scit') return SCIT
@@ -44,3 +58,23 @@ export function aidCellShortName(name: string, sessionType: string): string {
 export function aidTinyName(name: string, sessionType: string): string {
   return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, 'tiny')
 }
+
+/**
+ * The season's Camperships names, two that would print the same each a step longer (owner, 2026-12-23, #2790). `season`
+ * is EVERY session of the season (`useAidSessionRecords`), not the ones a list holds: else a session reads short on
+ * that list and longer on every other page. Both in-training sessions stay the one "SCIT".
+ */
+const aidNamer =
+  (ladder: (session: TypedSessionName) => string[]) =>
+  (season: readonly TypedSessionName[]): SessionNamer =>
+    namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : ladder(s)))
+
+/** `aidTinyName` by the season. */
+export const aidTinyNamer = aidNamer((s) => sessionNameLadder(s, 'tiny'))
+/** `aidSessionName` by the season. */
+export const aidSessionNamer = aidNamer(aidSessionLadder)
+/** `aidCellShortName` by the season. */
+export const aidCellShortNamer = aidNamer((s) => [
+  aidCellShortName(s.name, s.session_type),
+  ...sessionNameLadder(s, 'short'),
+])

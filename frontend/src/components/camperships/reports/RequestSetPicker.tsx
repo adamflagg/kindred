@@ -9,8 +9,9 @@ import {
   PopPickerPanel,
   PopPickerRow,
 } from '../../../kit/PopPicker'
-import { KIT_DATE, KIT_PICKER_CHECK } from '../../../kit/tokens'
+import { KIT_PICKER_CHECK } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
+import { DayInput } from '../view/DayInput'
 
 /** What the button reads: short, so the controls row keeps its room for Copy and Download CSV. */
 function shortWords(value: AidRequestSet): string {
@@ -42,7 +43,8 @@ function leftOutWords(note: ApiAidRequestSetNote | null): string {
  * form"): the white 26px picker whose popover lists All requests, Through the R1 deadline and, last,
  * the product's date field (no preset dates). The two real choices and the date are one value (the URL's
  * `through`), so they can never both be on. Typing a day keeps the popover open; clearing it returns to
- * all requests; Escape and a press outside close it.
+ * all requests; Escape and a click outside close it (a click, not a press: a typed day is saved on leaving the box,
+ * which comes with the press, before the popover goes).
  */
 export function RequestSetPicker({
   value,
@@ -61,14 +63,14 @@ export function RequestSetPicker({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false)
     }
-    const onPress = (event: MouseEvent) => {
+    const onClick = (event: MouseEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false)
     }
     document.addEventListener('keydown', onKey)
-    document.addEventListener('mousedown', onPress)
+    document.addEventListener('click', onClick)
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.removeEventListener('mousedown', onPress)
+      document.removeEventListener('click', onClick)
     }
   }, [open])
 
@@ -103,16 +105,12 @@ export function RequestSetPicker({
           <PopPickerFieldRow>
             {value.kind === 'date' && <span className={KIT_PICKER_CHECK}>✓</span>}
             Received through
-            <input
-              type="date"
+            <DayInput
               aria-label="Received through"
               title="Type or pick any day"
-              className={KIT_DATE}
               value={value.kind === 'date' ? value.date : ''}
-              onChange={(event) => {
-                const next = event.target.value
-                onChange(next === '' ? { kind: 'all' } : { kind: 'date', date: next })
-              }}
+              onDay={(date) => onChange({ kind: 'date', date })}
+              onEmpty={() => onChange({ kind: 'all' })}
             />
           </PopPickerFieldRow>
         </PopPickerPanel>

@@ -29,10 +29,15 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
-import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/lengthComparisonData'
+import {
+  buildLengthComparisonData,
+  camperSessionsLine,
+  lengthTotalNotes,
+} from '../../../utils/lengthComparisonData'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
+import { sessionsAtZero } from '../../../components/metrics/sessionDetailRows'
 import { BreakdownChart } from '../../../components/metrics/BreakdownChart'
 import { HorizontalBarChart } from '../../../kit/charts/HorizontalBarChart'
 import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
@@ -85,8 +90,9 @@ import type {
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
+import { failedReads } from '../../../utils/failedReads'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 /** One season's charts, two to a row; an odd one out at the end fills its row. */
@@ -177,6 +183,10 @@ export default function RegistrationOverview() {
     filterOptions,
     viewMode,
     selectedTeenType,
+    sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
 
   // Always use enrolled status only
@@ -199,7 +209,7 @@ export default function RegistrationOverview() {
       : undefined
 
   // Drilldown state management
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -243,7 +253,7 @@ export default function RegistrationOverview() {
     },
     { samePoint: true }
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, error, isPlaceholderData } = primary
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   // A length a season did not run is no program there (Today's words), never 120 against 0
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
@@ -260,37 +270,52 @@ export default function RegistrationOverview() {
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
   // The session lineage map pairs this season's sessions with the compare year's; a comparison
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
-  const lineagesNeeded = compareYear !== null
+  const failed = failedReads({
+    main: primary,
+    compare: comparison,
+    compareName: compareYear,
+    pairing:
+      compareYear !== null
+        ? [lineages, { data: sessionsRun, error: sessionsRunError, refetch: retrySessionsRun }]
+        : [],
+  })
+  const lineagesNeeded = compareYear !== null && !failed.compareUnread
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
-    return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
+    return <LoadingBlock>Loading registration data...</LoadingBlock>
   }
 
-  if (error) {
-    return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
+  if (error && !data) {
+    return <LoadError label="registration" error={error} onRetry={failed.retry} />
   }
 
-  if (lineagesNeeded && lineages.error) {
+  if (pairingError) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No data available
-      </StateLine>
-    )
+    return <EmptyPanel title="No data available" />
   }
 
   // Transform data for charts using utility functions
@@ -311,19 +336,29 @@ export default function RegistrationOverview() {
   const gradeRows = transformGenderByGrade(data.by_gender_grade)
   const compGradeRows = compData ? transformGenderByGrade(compData.by_gender_grade) : []
 
-  // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
-  // scope with a single length) only repeats the cards, so the table waits for two.
+  const seasons =
+    compareYear !== null && lineages.data
+      ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
+      : null
+  // Sessions both seasons ran, with nobody enrolled in one of them: rows at 0 for the two session tables alone
+  const atZero =
+    seasons && compData
+      ? sessionsAtZero(data.by_session, compData.by_session, seasons, sessionsRun, samePairs?.pairs)
+      : { current: [], prior: [] }
+  const priorSessions = compData && [...compData.by_session, ...atZero.prior]
   const sessionTable =
-    compareYear !== null && compData && lineages.data
+    seasons && priorSessions
       ? buildSessionComparisonData(
-          data.by_session,
-          compData.by_session,
-          { lineages: lineages.data, year: currentYear, priorYear: compareYear },
+          [...data.by_session, ...atZero.current],
+          priorSessions,
+          seasons,
           sessionDateLookup,
           sessionTypeLookup,
           samePairs?.pairs
         )
       : null
+  // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
+  // scope with a single length) only repeats the cards, so the table waits for two.
   const lengthTable = (() => {
     // Camp sessions only (owner's rule, #3663): the Quests and Teens views, and a picked teen program, have no table
     if (compareYear === null || !compData || !sessionTable) return null
@@ -408,10 +443,18 @@ export default function RegistrationOverview() {
   const groupLine = (rows: ReadonlyArray<{ by_gender: Record<string, number> }> | undefined) => (
     <AnotherIdentityLine counts={(rows ?? []).map((r) => r.by_gender)} />
   )
+  const everyLength = activeSessionTypes.every((t) => hasLength(t))
   // Under each length chart while the page also counts programs that have no length
-  const lengthScopeLine = activeSessionTypes.some((t) => !hasLength(t)) && (
+  const lengthScopeLine = !everyLength && (
     <p className={CHART_LINE}>At Camp sessions only: Quests and Teens have no length here.</p>
   )
+  // Under the length bar, which counts a camper once per session on purpose (owner, 2026-12-23), as the table does. It
+  // compares with Total Enrolled only where that counts the same sessions: At Camp, or a picked length in any view
+  const lengthBarFooter = (bars: ReadonlyArray<{ total: number }>, campers: number) => {
+    if (!everyLength) return lengthScopeLine
+    const line = camperSessionsLine([{ places: bars.reduce((n, b) => n + b.total, 0), campers }])
+    return line && <p className={CHART_LINE}>{line}</p>
+  }
   const pageNotes = [
     ...OVERVIEW_NOTES,
     ...(genderNoteN !== undefined
@@ -432,7 +475,13 @@ export default function RegistrationOverview() {
   )
 
   return (
-    <Busy busy={busy} what={String(busyYear)}>
+    <Busy
+      busy={busy || failed.askingAgain}
+      what={String(busyYear)}
+      refreshFailed={failed.error !== null}
+      failedWords={failed.words}
+      onRetry={failed.retry}
+    >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <CompareBasisLine
           basis={compareBasis}
@@ -739,7 +788,7 @@ export default function RegistrationOverview() {
                       title="Enrollment by Session Length"
                       showTotalLabel
                       rotateLabels={result.chartData.length > 3}
-                      footer={lengthScopeLine}
+                      footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                       height={300}
                       onBarClick={(item) =>
                         setFilter({
@@ -852,7 +901,7 @@ export default function RegistrationOverview() {
                     title={`${currentYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                     height={300}
                     onBarClick={(item) =>
                       setFilter({
@@ -878,7 +927,7 @@ export default function RegistrationOverview() {
                     title={`${compareYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, compData.total_enrolled)}
                     height={300}
                   />
                 )
@@ -1036,14 +1085,14 @@ export default function RegistrationOverview() {
         {/* Session Details Table */}
         <Card className="overflow-hidden" tour="reg-overview-session-table">
           <SessionDetailsTable
-            current={sortedBySession}
-            prior={compData?.by_session}
+            current={[...sortedBySession, ...atZero.current]}
+            prior={priorSessions}
             isComparing={isComparing}
             currentYear={currentYear}
             compareYear={compareYear}
             lineages={lineages.data}
-            fullNames={pickedParts !== null}
             pairs={samePairs?.pairs}
+            run={sessionsRun}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }
@@ -1055,7 +1104,7 @@ export default function RegistrationOverview() {
         <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />
 
         {/* Drill-down Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </WaitingScope>
     </Busy>
   )

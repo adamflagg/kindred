@@ -5,7 +5,7 @@
  * that was previously repeated across RegistrationTab and RegistrationOverview.
  *
  * Usage:
- * const { setFilter, DrilldownModal } = useDrilldown({
+ * const { setFilter, drilldownModal } = useDrilldown({
  *   year,
  *   sessionCmId,
  *   sessionTypes,
@@ -16,13 +16,14 @@
  * <BreakdownChart onSegmentClick={setFilter} />
  *
  * // Render modal at end of JSX
- * <DrilldownModal />
+ * {drilldownModal}
  */
 
 import type { ReactElement } from 'react'
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback } from 'react'
 import { DrillDownModal } from '../components/metrics/DrillDownModal'
 import type { DrilldownFilter } from '../types/metrics'
+import type { OtherSeason } from './useDrilldownAttendees'
 
 interface UseDrilldownOptions {
   /** The year for drilldown data */
@@ -39,6 +40,8 @@ interface UseDrilldownOptions {
   allParts?: boolean | undefined
   /** Those parts' names, said under the list's title; absent for any other scope */
   countedTogether?: string | undefined
+  /** This year is listed as another season's comparison (Geographic) */
+  otherSeason?: OtherSeason | undefined
 }
 
 interface UseDrilldownReturn {
@@ -48,8 +51,9 @@ interface UseDrilldownReturn {
   setFilter: (filter: DrilldownFilter) => void
   /** Clear filter to close modal */
   clearFilter: () => void
-  /** Modal component to render - returns null when filter is null */
-  DrilldownModal: () => ReactElement | null
+  /** The open list, or null while it is closed. An element, never a component made here: a new component each time the
+   * page draws would start the open list over, losing its search, sort and grouping. */
+  drilldownModal: ReactElement | null
 }
 
 export function useDrilldown({
@@ -60,6 +64,7 @@ export function useDrilldown({
   duration,
   allParts,
   countedTogether,
+  otherSeason,
 }: UseDrilldownOptions): UseDrilldownReturn {
   const [filter, setFilterState] = useState<DrilldownFilter | null>(null)
 
@@ -71,42 +76,23 @@ export function useDrilldown({
     setFilterState(null)
   }, [])
 
-  // Memoize the modal component to prevent unnecessary re-renders
-  const DrilldownModalComponent = useMemo(() => {
-    return function DrilldownModalWrapper(): ReactElement | null {
-      if (!filter) {
-        return null
-      }
-      return (
-        <DrillDownModal
-          year={year}
-          filter={filter}
-          sessionCmId={sessionCmId}
-          sessionTypes={sessionTypes}
-          statusFilter={statusFilter}
-          duration={duration}
-          allParts={allParts}
-          countedTogether={countedTogether}
-          onClose={clearFilter}
-        />
-      )
-    }
-  }, [
-    filter,
-    year,
-    sessionCmId,
-    sessionTypes,
-    statusFilter,
-    duration,
-    allParts,
-    countedTogether,
-    clearFilter,
-  ])
-
   return {
     filter,
     setFilter,
     clearFilter,
-    DrilldownModal: DrilldownModalComponent,
+    drilldownModal: filter && (
+      <DrillDownModal
+        year={year}
+        filter={filter}
+        sessionCmId={sessionCmId}
+        sessionTypes={sessionTypes}
+        statusFilter={statusFilter}
+        duration={duration}
+        allParts={allParts}
+        countedTogether={countedTogether}
+        otherSeason={otherSeason}
+        onClose={clearFilter}
+      />
+    ),
   }
 }

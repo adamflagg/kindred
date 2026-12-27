@@ -44,7 +44,14 @@ import { Tooltip } from '../../kit/Tooltip'
 import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { capAmenityMarks, type AmenityMark, type AmenityMarkKey } from './amenityCap'
 import { startAmenityCapCueBreath, type AmenityCapCueBreath } from './amenityCapCue'
-import { overlappingPartyKeys, partySize, slotOccupancy, type BoardSlot } from './boardLayout'
+import {
+  occupiedCodes,
+  overlappingPartyKeys,
+  partySize,
+  roomNamerFor,
+  slotOccupancy,
+  type BoardSlot,
+} from './boardLayout'
 import { AssignFamilyModal, type JotformFilingChoice } from './AssignFamilyModal'
 import { isValidMergeTarget, mergeDragId, unitDroppableId } from './dragPlacement'
 import { FamilyCard } from './FamilyCard'
@@ -70,7 +77,7 @@ import {
   type WriteInRemoval,
 } from './writeIn'
 import { WriteInCard } from './WriteInCard'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_ROW_BTN } from '../../kit/tokens'
 
 /**
  * The card's border/ring treatment, keyed off an ordered, MUTUALLY EXCLUSIVE
@@ -386,6 +393,8 @@ export interface LodgingUnitCardProps {
    * `''` (the default) is a family weekend, unchanged.
    */
   sessionType?: string
+  /** The session is male-only (Men's): the Assign dialog's chips drop "Child under 2". */
+  maleOnly?: boolean
   /**
    * kindred#2759 follow-up, ADULT WEEKENDS ONLY. The weekend's unlinked
    * Jotform filings, offered by the write-in box so a write-in can be made
@@ -456,6 +465,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   onPlaceParty,
   onOpenParty,
   sessionType = '',
+  maleOnly = false,
   jotformFilings,
   onOpenWriteIn,
   partyNoteSlots,
@@ -682,6 +692,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   // room" — the em-dash occupancy figure and the open-space to-do tint — and
   // none of them is a refusal.
   const writtenInto = writeIns.length > 0
+  // Who is in which room, once a building drawn as one card holds more than
+  // one occupant (kindred#2458). Families and write-ins alike, or neither.
+  const roomNames = writeIns.length + parties.length > 1 ? roomNamerFor(unit, units) : () => ''
 
   // Whether THIS card's Assign modal is open. Per-card state rather than
   // board-level: the modal names one cabin and writes to one cabin, and
@@ -1640,7 +1653,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
         >
           {needsReconfirm && (
-            <Chip shape="full-1.5x0.5-xs-m+border" tone="nobg.muted-foreground.b-border.nodark">
+            <Chip shape="pill" tone="line">
               Reconfirm space
             </Chip>
           )}
@@ -1648,7 +1661,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               in it — hiding it would drop them. Kept for that unlikely case,
               and parked for staff input along with the sharing chips. */}
           {unit.is_active === false && (
-            <Chip shape="full-1.5x0.5-xs-m" tone="slate-200.slate-800.d-slate-800.slate-200">
+            <Chip shape="pill" tone="stone">
               Inactive
             </Chip>
           )}
@@ -1726,12 +1739,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             // cover -- see `WriteInEntry.key` -- so nothing moves today.
             key={entry.key}
             occupant={entry.occupant}
-            // WHOSE row it is, and undefined whenever it is this card's own —
-            // so the common case says nothing extra. Restored during review of
-            // kindred#2381: a merged container's well can hold four occupants
-            // sleeping in four DIFFERENT rooms, and a split building's rooms
-            // each draw a card for the one row the building holds, so without
-            // this a name in the well names no space at all.
+            rooms={roomNames([entry.source.unitCode])}
             // BOUND TO THIS ROW, which is the whole point of the per-card X:
             // the strip's single "Clear Write-in" named whichever row the
             // server resolved first, so on a merged building a click removed
@@ -1912,6 +1920,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             party={party}
             unit={unit}
             sharedSlot={overlappingKeys.has(partyKey(party))}
+            rooms={roomNames(occupiedCodes(party))}
             isDraggable={canPlace}
             sessionType={sessionType}
             noteSlots={partyNoteSlots?.(party)}
@@ -1965,7 +1974,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 setAssignOpen(true)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <Plus className="h-3 w-3" />
               {/* kindred#2804. This word used to be hardcoded "Assign" even
@@ -1985,7 +1994,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 onSwap(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <ArrowLeftRight className="h-3 w-3" />
               Swap
@@ -2011,7 +2020,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 onMerge?.(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit2}
+              className={`${KIT_ROW_BTN} cursor-grab! active:cursor-grabbing!`}
             >
               <Merge className="h-3 w-3" />
               Merge
@@ -2027,7 +2036,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
                 // it, and TypeScript narrows through that `const`.
                 onSplit(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <Split className="h-3 w-3" />
               Split
@@ -2071,6 +2080,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           // The weekend's type (kindred#2765), so the header and the candidate
           // rows grade an adult weekend by the same rule this card does.
           sessionType={sessionType}
+          maleOnly={maleOnly}
           jotformFilings={isAdult ? jotformFilings : undefined}
           isSaving={savingAvailability}
           onSelect={(party) => {

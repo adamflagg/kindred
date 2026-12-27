@@ -9,7 +9,6 @@ import {
   type AidRequestSet,
 } from '../../services/camperships/aidApi'
 import type { ApiAidRulesDocumentIn } from '../../types/api-types'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -74,7 +73,6 @@ export function useAidScenarioPricing(
       document !== null &&
       document !== undefined &&
       snapshotId !== null,
-    retry: aidRetry,
     placeholderData: keepPreviousData,
   })
 }

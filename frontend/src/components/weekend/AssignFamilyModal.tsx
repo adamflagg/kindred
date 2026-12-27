@@ -100,8 +100,8 @@ import { resolveNeedGlyphs } from './needGlyphs'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
 import {
-  UNPLACED_FILTER_GROUPS,
   unplacedFilterGroup,
+  unplacedFilterGroupsFor,
   type UnplacedFilterKey,
 } from './unplacedFilters'
 import {
@@ -110,12 +110,10 @@ import {
   type PlacementCandidate,
 } from './placementCandidates'
 import { NativeSelect } from '../../kit/NativeSelect'
-import { SwitchButton } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { effectiveBeds, partySpots } from './rosterAttention'
-import { PARTY_SIZE_CHOICES } from './writeIn'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
+import { KIT_BTN, KIT_FIELD, KIT_FIELD_LABEL, KIT_LINK_SM } from '../../kit/tokens'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
 export interface JotformFilingChoice {
@@ -213,6 +211,8 @@ export interface AssignFamilyModalProps {
    * is a family weekend, unchanged.
    */
   sessionType?: string
+  /** The session is male-only (Men's): the chips drop "Child under 2", as the board's do (kindred#2859). */
+  maleOnly?: boolean
 }
 
 /**
@@ -398,7 +398,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
  *    — no step of a palette built to sit UNDER dark-green text can carry a
  *    signal ON it.
  * 2. THE PAIR IT BELONGS TO IS ALREADY SEMANTIC. The other half of this
- *    verdict is `red-800 dark:red-300`, the warn ink `NeedGlyph` owns, and
+ *    verdict is `red-700 dark:red-300`, the warn ink `NeedGlyph` owns, and
  *    the card's First-time mark is `amber-700`. Status on this board is
  *    Tailwind's semantic ramps; `forest` is the lodge's chrome — buttons,
  *    headers, borders, the primary. Pairing a semantic red with a brand green
@@ -424,7 +424,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
 function fitTone(candidate: PlacementCandidate): string {
   return candidate.fit === 'fits'
     ? 'text-green-700 dark:text-green-300'
-    : 'text-red-800 dark:text-red-300'
+    : 'text-red-700 dark:text-red-300'
 }
 
 export function AssignFamilyModal({
@@ -440,6 +440,7 @@ export function AssignFamilyModal({
   onWriteIn,
   isSaving = false,
   sessionType = '',
+  maleOnly = false,
   jotformFilings,
 }: AssignFamilyModalProps) {
   const isAdult = isAdultSessionType(sessionType)
@@ -568,17 +569,20 @@ export function AssignFamilyModal({
    * two groups never needs a tie-break — is the same one here.
    */
   const [group, setGroup] = useState<UnplacedFilterKey | null>(null)
+  // The Unplaced popout's own list, so this dialog never offers a chip for a
+  // question the weekend's guests are not asked.
+  const groups = useMemo(() => unplacedFilterGroupsFor(isAdult, maleOnly), [isAdult, maleOnly])
 
   // Over every party the card offered, never the typed subset: the number
   // answers "is this group worth pinning" before the click, and one that moved
   // while you typed would stop answering it. Same rule as the popout's chips.
   const groupCounts = useMemo(() => {
     const tally = {} as Record<UnplacedFilterKey, number>
-    for (const spec of UNPLACED_FILTER_GROUPS) {
+    for (const spec of groups) {
       tally[spec.key] = parties.filter((party) => spec.matches(party)).length
     }
     return tally
-  }, [parties])
+  }, [groups, parties])
 
   /**
    * PINNED, NOT FILTERED. Both halves render, one after the other — see
@@ -643,6 +647,20 @@ export function AssignFamilyModal({
    * `!writtenInto` refusal gate kindred#2432 struck stays struck.
    */
 
+  /**
+   * THE SAME NAME AGAIN is the one write that still lands on a sitting row: the
+   * server addresses a write-in by cabin and exact occupant name, and an update
+   * always carries the note and the headcount. This form opens blank, so sending
+   * it would wipe both. Only that row is matched: this cabin's OWN, by the exact
+   * trimmed name. A building's write-in of the same name is another row, and any
+   * other name goes in beside this one with no notice, per the ruling above.
+   */
+  const heldOccupant = writeInEntries(unit).find(
+    ({ occupant, source }) => source.isOwn && trimmed !== '' && occupant.name === trimmed
+  )?.occupant
+  // With a filing there is something to save: the server links it to that row.
+  const alreadyHere = heldOccupant !== undefined && chosenFiling === ''
+
   const choose = (party: RosterPartyRow) => {
     onSelect(party)
     setQuery('')
@@ -658,13 +676,15 @@ export function AssignFamilyModal({
     // typed, and no family still matches. The two count guards that stood
     // beside it (`peopleCountValid` and a live `validity.badInput` re-read)
     // are gone with the number input -- see the `people` state's doc.
-    if (!offersWriteIn) return
+    if (!offersWriteIn || alreadyHere) return
     // The TRIMMED text, which is what the offer shows. Staff type into a search
     // box and a trailing space is a typing artefact, not a name.
+    // On a held row, a field left blank keeps what that row already says.
+    const typedNote = note.trim()
     onWriteIn({
       occupantName: trimmed,
-      note: note.trim(),
-      partySize,
+      note: typedNote === '' ? (heldOccupant?.note ?? '') : typedNote,
+      partySize: partySize ?? heldOccupant?.partySize ?? null,
       ...(chosenFiling !== '' ? { jotformSubmissionId: chosenFiling } : {}),
     })
     setQuery('')
@@ -767,11 +787,13 @@ export function AssignFamilyModal({
           to the field it commits; this line is all the footer ever holds, so
           there is nothing left that can change its height. */}
       <span className="flex-1">
-        {offersWriteIn
-          ? '↵ in a field saves · backspace to a match to go back'
-          : parties.length === 0
-            ? ''
-            : `${String(candidates.length)} of ${String(parties.length)} · click a ${noun}, or keep typing`}
+        {offersWriteIn && alreadyHere
+          ? 'keep typing to write in somebody else'
+          : offersWriteIn
+            ? '↵ in a field saves · backspace to a match to go back'
+            : parties.length === 0
+              ? ''
+              : `${String(candidates.length)} of ${String(parties.length)} · click a ${noun}, or keep typing`}
       </span>
     </div>
   )
@@ -919,61 +941,39 @@ export function AssignFamilyModal({
                inside a form; the swallow is the feature. */
             if (event.key === 'Enter') event.preventDefault()
           }}
-          // `px-1.5 py-1` is the artifact's `.pinput{padding:4px 6px}`; it
-          // was `px-2 py-1.5` (8px/6px). `rounded-md` is its 6px radius and
-          // `bg-background` its `--s-bg` — the PAGE colour on a `bg-card`
-          // dialog, which is the same ground the rows take (§3.6).
-          className={`${KIT_FIELD_LOOKS.weekendInline} w-full`}
+          className={`${KIT_FIELD} w-full`}
         />
         {parties.length > 0 && (
           <div
             data-testid="assign-group-chips"
-            // No padding and NO negative margin: this row lives INSIDE the
-            // search box's `flex flex-col gap-[9px] … pb-[9px]` container, so
-            // that container's gap is the single vertical rhythm, its padding
-            // the single bottom gap, and its `px-3.5` the left edge the chip
-            // BOX shares with the typeahead above and the candidate rows below.
-            //
-            // A `-ml-2` was tried here to flush the ICON rather than the box and
-            // it reads as overhanging — the Unplaced popout, which is the
-            // reference for this row, aligns the box and not the glyph.
-            className="flex flex-wrap items-center gap-1"
+            // No padding and NO negative margin: this row lives INSIDE the search box's
+            // `flex flex-col gap-[9px] … pb-[9px]` container, so that container's gap is the
+            // single vertical rhythm, its padding the single bottom gap, and its `px-3.5` the
+            // left edge the strip shares with the typeahead above and the rows below. A block
+            // of its own, because a flex column would stretch the strip across the dialog.
+            className="flex"
           >
-            {UNPLACED_FILTER_GROUPS.map((spec) => {
-              const Icon = spec.Icon
-              const isActive = group === spec.key
-              const count = groupCounts[spec.key]
-              return (
-                <SwitchButton
-                  key={spec.key}
-                  look="icon-count"
-                  type="button"
-                  on={isActive}
-                  // Icon + count, no text label — the popout's locked style.
-                  // The label is the button's only name, a test handle per
-                  // frontend/CLAUDE.md rather than an accessibility posture.
-                  aria-label={spec.label}
-                  aria-pressed={isActive}
-                  title={spec.label}
-                  // Dimmed at zero, never hidden — a chip that vanished could
-                  // not say the group is empty. The active chip stays live at
-                  // zero so a pin can always be undone.
-                  disabled={(count === 0 && !isActive) || isSaving}
-                  // Geometry is the Unplaced popout's, verbatim — same radius,
-                  // padding, icon size and active treatment. One chip row means
-                  // one chip, and the popout is the reference (owner ruling,
-                  // 2026-08-24). Do not re-tune it on this side alone.
-                  onClick={() => {
-                    setGroup((current) => (current === spec.key ? null : spec.key))
-                  }}
-                >
-                  <Icon
-                    className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
-                  />
-                  {count}
-                </SwitchButton>
-              )
-            })}
+            {/* The Unplaced popout's own row of filters, drawn the same (owner ruling, 2026-08-24):
+                icon and count, dimmed at zero but never hidden, the picked one live at zero so a
+                pin can always be undone. */}
+            <Segmented<UnplacedFilterKey>
+              label="Group"
+              wrap
+              value={group}
+              options={groups.map((spec) => ({
+                value: spec.key,
+                label: spec.label,
+                title: spec.label,
+                icon: spec.Icon,
+                iconTone: spec.hueClassName,
+                iconOnly: true,
+                count: groupCounts[spec.key],
+                disabled: (groupCounts[spec.key] === 0 && group !== spec.key) || isSaving,
+              }))}
+              onChange={(key) => {
+                setGroup((current) => (current === key ? null : key))
+              }}
+            />
           </div>
         )}
 
@@ -1006,10 +1006,10 @@ export function AssignFamilyModal({
             until they had typed a non-matching name, and a filed name that
             also matched a family made it vanish (scan of kindred#2837). */}
         {filings.length > 0 && (
-          <label className={KIT_CAPTION_LOOKS.column}>
+          <label className={`${KIT_FIELD_LABEL} flex flex-col gap-[3px]`}>
             From Jotform
             <NativeSelect
-              look="assignField"
+              look="field"
               aria-label="Jotform filing"
               value={chosenFiling}
               disabled={isSaving}
@@ -1042,7 +1042,7 @@ export function AssignFamilyModal({
                 <span>{`Looks like ${similarFiling.name}'s form`}</span>
                 <button
                   type="button"
-                  className={BUTTON_LOOK.primaryLinkAssignFamily}
+                  className={`${KIT_LINK_SM} disabled:cursor-not-allowed disabled:opacity-45`}
                   disabled={isSaving}
                   onClick={() => {
                     setFiling(similarFiling.submissionId)
@@ -1075,9 +1075,13 @@ export function AssignFamilyModal({
                   on the flip; inside a region whose height is fixed it costs
                   nothing, and all three measure 0px of travel. */}
               <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
-                {chosenFiling !== ''
-                  ? `“${trimmed}” from Jotform will be written in.`
-                  : `No ${noun} matches “${trimmed}” — this will be written in.`}
+                {heldOccupant !== undefined
+                  ? alreadyHere
+                    ? `“${trimmed}” is already written in here. Use the pencil on their card to change the note or people.`
+                    : `“${trimmed}” is already written in here. The form will be linked to them; blanks below keep their note and people.`
+                  : chosenFiling !== ''
+                    ? `“${trimmed}” from Jotform will be written in.`
+                    : `No ${noun} matches “${trimmed}” — this will be written in.`}
               </p>
               {/* ONE ROW, People then Note (owner ruling 2026-08-23). They
                   were stacked; a select needs ~5.5rem and the note wants the
@@ -1091,10 +1095,10 @@ export function AssignFamilyModal({
                   artifact's field rhythm. */}
               <div data-testid="write-in-fields" className="flex items-end gap-2">
                 {/* `gap-[3px]` is the artifact's `.mfield`, matching `Note`. */}
-                <label className={`${KIT_CAPTION_LOOKS.column} w-[5.5rem] shrink-0`}>
+                <label className={`${KIT_FIELD_LABEL} flex w-[5.5rem] shrink-0 flex-col gap-[3px]`}>
                   People
                   <NativeSelect
-                    look="assignField"
+                    look="field"
                     value={people}
                     disabled={isSaving}
                     onChange={(event) => {
@@ -1121,8 +1125,6 @@ export function AssignFamilyModal({
                       event.preventDefault()
                       writeIn()
                     }}
-                    // The SAME `.pinput` as `Note` and the search box above,
-                    // minus the placeholder colour a select has no use for.
                   >
                     {/* BLANK FIRST AND DEFAULT -- wholesale, the common case
                         (owner ruling 2026-08-21). The em dash is the same
@@ -1136,7 +1138,7 @@ export function AssignFamilyModal({
                     ))}
                   </NativeSelect>
                 </label>
-                <label className={`${KIT_CAPTION_LOOKS.column} min-w-0 flex-1`}>
+                <label className={`${KIT_FIELD_LABEL} flex min-w-0 flex-1 flex-col gap-[3px]`}>
                   Note
                   <input
                     type="text"
@@ -1158,12 +1160,7 @@ export function AssignFamilyModal({
                       event.preventDefault()
                       writeIn()
                     }}
-                    // The SAME `.pinput` as the search box above — one class in
-                    // the artifact, so one set of numbers here. It kept the
-                    // pre-ruling `px-2 py-1.5` when §3.3 was applied, which left
-                    // the two inputs 4px different in height with both on screen
-                    // at once.
-                    className={KIT_FIELD_LOOKS.weekendInlineNormal}
+                    className={KIT_FIELD}
                   />
                 </label>
               </div>
@@ -1186,10 +1183,12 @@ export function AssignFamilyModal({
                 <button
                   type="button"
                   onClick={writeIn}
-                  disabled={isSaving}
-                  className={BUTTON_LOOK.solidSmDim40}
+                  disabled={isSaving || alreadyHere}
+                  className={`${KIT_BTN} max-w-full`}
                 >
-                  Write in
+                  <span className="truncate">
+                    {heldOccupant !== undefined && !alreadyHere ? `Link to ${trimmed}` : 'Write in'}
+                  </span>
                 </button>
               </div>
             </div>

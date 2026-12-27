@@ -200,7 +200,7 @@ describe('Lander', () => {
       'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex'
     )
     expect(kids[2]!.textContent).toBe('4')
-    expectClasses(kids[3]!, 'hidden w-[140px] items-center justify-end gap-2 sm:flex')
+    expectClasses(kids[3]!, 'hidden w-[160px] items-center justify-end gap-2 sm:flex')
     expect(kids[3]!.childNodes).toHaveLength(0)
     expect(kids[4]!.tagName.toLowerCase()).toBe('svg')
   })
@@ -218,13 +218,13 @@ describe('Lander', () => {
     ],
     ['pending', 'hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex'],
     ['blank', 'hidden w-[500px] flex-shrink-0 sm:block'],
-    ['badges', 'hidden w-[140px] items-center justify-end gap-2 sm:flex'],
+    ['badges', 'hidden w-[160px] items-center justify-end gap-2 sm:flex'],
     ['placed', 'hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex'],
     [
       'spaces',
       'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
     ],
-    ['needCabin', 'hidden w-[110px] items-center justify-end sm:flex'],
+    ['needCabin', 'hidden w-[150px] items-center justify-end sm:flex'],
   ]
   it.each(COLUMNS)('figure column %s keeps its class string', (column, classes) => {
     const { container } = render(<LanderFigure column={column} />)

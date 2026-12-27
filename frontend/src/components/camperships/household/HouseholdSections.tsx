@@ -60,7 +60,7 @@ import {
   type FieldConflict,
 } from './incomeModel'
 import { TEXT_LOOK } from '../../../kit/textLooks'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_INLINE } from '../../../kit/tokens'
 
 /**
  * The household page's lower card's panels (§6.3 items 5–7; household-v2.html tabsE). HouseholdTabs
@@ -394,7 +394,11 @@ function Exceptions({
           ))}
         </div>
       )}
-      <button type="button" className={`${BUTTON_LOOK.hhToggle} mt-1`} onClick={() => setAll(!all)}>
+      <button
+        type="button"
+        className={`${KIT_LINK_INLINE} mt-1 cursor-pointer`}
+        onClick={() => setAll(!all)}
+      >
         {moreWords(income.answers.length, exceptions.length, all)}
       </button>
     </div>
@@ -494,7 +498,7 @@ function OwnAnswerSetTable({
       {rest > 0 && (
         <button
           type="button"
-          className={`${BUTTON_LOOK.hhToggle} mt-1`}
+          className={`${KIT_LINK_INLINE} mt-1 cursor-pointer`}
           onClick={() => setAll(!all)}
         >
           {all
@@ -727,7 +731,7 @@ export function GrantsPostingsPanel({
                     {grant.is_reversed ? (
                       <ReversedAmount value={grant.amount} reversedOn={grant.reversal_date} />
                     ) : (
-                      <Money value={grant.amount} />
+                      <Money exact value={grant.amount} />
                     )}
                   </td>
                   <td className={H.td}>
@@ -785,7 +789,7 @@ export function GrantsPostingsPanel({
                   {posting.is_reversed ? (
                     <ReversedAmount value={posting.amount} reversedOn={posting.reversal_date} />
                   ) : (
-                    <Money value={posting.amount} />
+                    <Money exact value={posting.amount} />
                   )}
                 </td>
               </tr>

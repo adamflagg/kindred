@@ -23,7 +23,7 @@ import { useJotformForms, useJotformQueue } from '../../../hooks/useJotformAdmin
 import { sessionName } from '../../../utils/sessionName'
 import { isFamilyAdultSessionType } from '../../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { JotformFormCard } from './JotformFormCard'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 
@@ -66,6 +66,7 @@ export function JotformPanel() {
   // The year's queue, for each weekend's needs-a-guest count only.
   const queue = useJotformQueue(currentYear, yearReady)
   const [searchParams] = useSearchParams()
+  const { search } = useLocation()
   const requested = Number(searchParams.get(SESSION_PARAM))
 
   return (
@@ -83,6 +84,7 @@ export function JotformPanel() {
         error={forms.error}
         data={forms.data}
         label="Jotform forms"
+        onRetry={() => void forms.refetch()}
       >
         {(data) => {
           const rows = data.rows ?? []
@@ -91,9 +93,9 @@ export function JotformPanel() {
           const row = rows.find((entry) => entry.session_cm_id === requested) ?? rows[0]
           if (row === undefined) {
             return (
-              <StateLine tone="mutedSm">
-                No adult weekends or Adult Reg sessions in {currentYear}.
-              </StateLine>
+              <EmptyPanel
+                title={`No adult weekends or Adult Reg sessions in ${String(currentYear)}.`}
+              />
             )
           }
           return (
@@ -106,14 +108,19 @@ export function JotformPanel() {
                       <PageTab
                         key={entry.session_cm_id}
                         look="sub"
-                        to={{ search: `?${SESSION_PARAM}=${String(entry.session_cm_id)}` }}
+                        to={{
+                          search: keepSeason(
+                            `?${SESSION_PARAM}=${String(entry.session_cm_id)}`,
+                            search
+                          ),
+                        }}
                         active={isActive}
                         aria-current={isActive ? 'page' : undefined}
                       >
                         {/* An Adult Reg tab reads short ("FC4 Adults"); the form card below
                             keeps CampMinder's full name as its heading. */}
                         {isFamilyAdultSessionType(entry.session_type)
-                          ? sessionName(entry.session_name, entry.session_type, 'tiny')
+                          ? sessionName(entry.session_name, 'family_adult', 'tiny')
                           : entry.session_name}
                       </PageTab>
                     )
@@ -132,7 +139,7 @@ export function JotformPanel() {
               {isFamilyAdultSessionType(row.session_type) ? (
                 // No board to link to: the live queue (scenario '') sits here,
                 // without a Write-ins card, as nothing can be written in.
-                <Suspense fallback={<StateLine tone="mutedSm">Loading filings…</StateLine>}>
+                <Suspense fallback={<LoadingBlock>Loading filings…</LoadingBlock>}>
                   <JotformQueue
                     year={currentYear}
                     sessionCmId={row.session_cm_id}

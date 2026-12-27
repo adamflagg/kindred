@@ -14,7 +14,7 @@ import type {
 } from '../../types/lodging'
 import type { MapUnit } from '../../components/weekend/mapModel'
 import { MapUnitPopover } from '../../components/weekend/MapUnitPopover'
-import { HouseholdJourneyCard } from '../../components/weekend/HouseholdJourneyCard'
+import { HouseholdHistorySection } from '../../components/weekend/HouseholdHistorySection'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 
@@ -122,7 +122,7 @@ describe('plan 13 capture: weekend', () => {
     expectFixture('card', 'weekend-session-list-375', normalisedOuterHtml(box))
   })
 
-  it('timeline: the household journey rail and dots', () => {
+  it('timeline: the household history, one line a season', () => {
     const journeyRow = (overrides: Partial<HouseholdJourneyRow>): HouseholdJourneyRow => ({
       year: 2025,
       housing: 'placed',
@@ -147,6 +147,7 @@ describe('plan 13 capture: weekend', () => {
           journeyRow({ year: 2026 }),
           journeyRow({ year: 2025 }),
           journeyRow({ year: 2024, cabin_name: 'Birch Lodge - Room 1' }),
+          journeyRow({ year: 2023, housing: 'not_placed', cabin_name: '' }),
         ],
       },
       isLoading: false,
@@ -154,16 +155,10 @@ describe('plan 13 capture: weekend', () => {
     }
     const view = render(
       <MemoryRouter>
-        <HouseholdJourneyCard householdCmId={2000001} currentYear={2026} />
+        <HouseholdHistorySection householdCmId={2000001} currentYear={2026} />
       </MemoryRouter>
     )
     expectFixture('timeline', 'household-journey', normalisedHtml(view.container))
-    // Kit capture 02b: the card surface and its band, as drawn at the root.
-    expectFixture(
-      'card',
-      'household-journey-card-426',
-      normalisedOuterHtml(view.container.firstElementChild as Element)
-    )
   })
 
   it('keyvalue: the map popover unit and building lists', () => {

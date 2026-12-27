@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/react'
 import { Globe } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from './Disclosure'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
@@ -57,10 +58,7 @@ describe('Disclosure', () => {
     )
     const badge = container.querySelector('span.rounded-full')!
     expect(badge.textContent).toBe('0')
-    expectClasses(
-      badge,
-      'rounded-full bg-white/60 px-1.5 py-0.5 text-[10px] font-bold dark:bg-black/20'
-    )
+    expectClasses(badge, `${CHIP_SHAPES.pill} ${CHIP_TONES['on-tint']}`)
     const caret = container.querySelector('svg:last-child')!
     expectClasses(caret, 'lucide lucide-chevron-down h-4 w-4 transition-transform duration-200')
     rerender(
@@ -71,28 +69,6 @@ describe('Disclosure', () => {
   })
 
   const base = { onToggle: () => {}, title: 'Cedar', icon: Globe, note: '3 jobs' }
-
-  it('band: caret first, muted band, prints (note)', () => {
-    const { container, rerender } = render(
-      <DisclosureButton variant="band" open={false} {...base} />
-    )
-    const button = container.querySelector('button')!
-    expectClasses(
-      button,
-      'bg-muted/40 hover:bg-muted/60 flex w-full items-center justify-between px-4 py-3 transition-colors'
-    )
-    expect(container.querySelector('.lucide-chevron-right')).not.toBeNull()
-    expectClasses(
-      container.querySelector('svg')!,
-      'lucide lucide-chevron-right text-muted-foreground h-4 w-4'
-    )
-    const spans = container.querySelectorAll('span')
-    expectClasses(spans[0]!, 'text-foreground font-semibold')
-    expectClasses(spans[1]!, 'text-muted-foreground text-sm')
-    expect(spans[1]!.textContent).toBe('(3 jobs)')
-    rerender(<DisclosureButton variant="band" open {...base} />)
-    expect(container.querySelector('.lucide-chevron-down')).not.toBeNull()
-  })
 
   it('phase: caret first, -rotate-90 when closed', () => {
     const { container, rerender } = render(
@@ -136,7 +112,11 @@ describe('Disclosure', () => {
       <DisclosureButton variant="iconOnly" open={false} onToggle={onToggle} />
     )
     const button = container.querySelector('button')!
-    expectClasses(button, 'text-gray-500 hover:text-gray-700')
+    // The sweep panel's card turns dark (#3799), so the arrow has dark partners.
+    expectClasses(
+      button,
+      'text-gray-500 hover:text-gray-700 dark:text-muted-foreground dark:hover:text-foreground'
+    )
     expect(button.getAttribute('type')).toBe('button')
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(button.getAttribute('aria-label')).toBe('Expand')
@@ -149,7 +129,7 @@ describe('Disclosure', () => {
   })
 
   it('other variants carry no type attribute', () => {
-    for (const variant of ['accent', 'band', 'phase', 'rowEnd'] as const) {
+    for (const variant of ['accent', 'phase', 'rowEnd'] as const) {
       const { container, unmount } = render(
         <DisclosureButton variant={variant} open={false} {...base} />
       )
@@ -161,15 +141,15 @@ describe('Disclosure', () => {
   it.each([
     [
       'danger',
-      'rounded-lg border border-red-200 bg-red-50 p-3',
+      'rounded-lg border border-red-200 bg-red-50 p-3 dark:text-forest-900',
       'flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden',
-      'rounded-full bg-red-400 px-2 py-0.5 text-xs font-bold text-white',
+      `${CHIP_SHAPES.pill} ${CHIP_TONES['red-on-light']}`,
     ],
     [
       'warn',
-      'rounded-lg border border-amber-200 bg-amber-50 p-3',
+      'rounded-lg border border-amber-200 bg-amber-50 p-3 dark:text-forest-900',
       'flex items-center justify-between font-semibold text-amber-900 cursor-pointer list-none [&::-webkit-details-marker]:hidden',
-      'rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-white',
+      `${CHIP_SHAPES.pill} ${CHIP_TONES['amber-on-light']}`,
     ],
   ] as const)(
     '%s details: open, bare span summary, count pill',

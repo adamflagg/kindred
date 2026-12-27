@@ -68,7 +68,10 @@ def scratch_pocketbase(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Scr
             _wait_until_healthy(server, f"http://{address}/api/health", home / "serve.log")
             pb = PocketBase(f"http://{address}")
             pb.collection("_superusers").auth_with_password(*_LOGIN)
-            yield ScratchPocketBase(pb, data / "data.db")
+            try:
+                yield ScratchPocketBase(pb, data / "data.db")
+            finally:
+                pb.http_client.close()
         finally:
             server.terminate()
             server.wait(timeout=30)

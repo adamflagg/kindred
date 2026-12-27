@@ -40,11 +40,7 @@ export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]
                   {formatCount(o.returnedCount)} of {formatCount(o.baseCount)} returned
                 </p>
               </div>
-              <Chip
-                shape="full-2x0.5-xs-m+f+gap-0.5"
-                tone={isAbove ? DELTA_CHIP_TONE.good : DELTA_CHIP_TONE.bad}
-                className="shrink-0"
-              >
+              <Chip shape="pill" tone={isAbove ? DELTA_CHIP_TONE.good : DELTA_CHIP_TONE.bad}>
                 <Icon className="h-3 w-3" />
                 {formatSignedPercent(o.deviation)}
               </Chip>

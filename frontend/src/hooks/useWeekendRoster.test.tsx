@@ -98,8 +98,7 @@ describe('year gating', () => {
   // an `isYearReady` flag for consumers to gate on. Neither weekend page
   // reads that flag, so without an `enabled` guard every one of these hooks
   // fires `?year=0` on cold load. The routers declare `ge=2000`
-  // (`api/routers/lodging.py:64,77,99`), so that is a guaranteed 422 — and
-  // `queryClient.ts` only skips retry on 401, so it is retried with backoff.
+  // (`api/routers/lodging.py:64,77,99`), so that is a guaranteed 422.
   // `enabled: year > 0` is the established convention at 14+ other hooks.
   it('does not fetch the session list before the year resolves', () => {
     renderHook(() => useWeekendSessions(0), { wrapper })

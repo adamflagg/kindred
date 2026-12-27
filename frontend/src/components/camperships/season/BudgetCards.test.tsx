@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AidView } from '../view/asOf'
 import { BudgetHead, SeasonCard } from './BudgetCard'
-import { BUDGET, overBudget, poolOverShare } from './budgetFixtures'
+import { BUDGET, overBudget, pastBudget, poolOverShare } from './budgetFixtures'
 import { poolCards } from './budgetCards'
 import { PoolCard } from './PoolCard'
 
@@ -240,5 +240,68 @@ describe('a pool card (compact; spec §5.2 C; §8.3)', () => {
         'Pool A: no allocation yet, so nothing to measure against'
       )
     ).toBeInTheDocument()
+  })
+})
+
+describe('the cards on a past date the server could not rebuild', () => {
+  const PAST: AidView = {
+    year: 2027,
+    asOf: { kind: 'past', date: '2027-03-15', axis: 'campminder' },
+  }
+  /** pastBudget() keeps Committed; the server empties it too (`_past_cell`), on every round and total. */
+  const committedUnknown = () => {
+    const past = pastBudget()
+    const empty = (p: (typeof past)['pools'][number]) => ({
+      ...p,
+      rounds: p.rounds.map((r) => ({ ...r, committed: null })),
+      total: { ...p.total, committed: null },
+    })
+    return { ...past, pools: past.pools.map(empty), total: empty(past.total) }
+  }
+  const pool = (budget: ReturnType<typeof pastBudget>) => {
+    const card = poolCards(budget, null)[0]
+    if (card === undefined) throw new Error('the fixture has a pool')
+    render(
+      <MemoryRouter>
+        <PoolCard card={card} budget={budget} view={PAST} numberOf={N} preview={null} />
+      </MemoryRouter>
+    )
+    return within(screen.getByTestId('pool-card-pool_a'))
+  }
+
+  it("says a pool's Committed isn't known, instead of 0% and nothing committed yet", () => {
+    const card = pool(committedUnknown())
+    expect(card.getByTitle("Pool A: committed isn't known for that date")).toBeInTheDocument()
+    expect(card.queryByTitle(/nothing committed yet|% of its allocation/)).toBeNull()
+  })
+
+  it('keeps the measured meter title where Committed is known', () => {
+    expect(pool(pastBudget()).getByTitle(/^Pool A: 88% of its allocation committed/)).toBeVisible()
+  })
+
+  it("says Remaining isn't rebuilt while rules are approved, on a pool's card and the season's", () => {
+    pool(committedUnknown())
+    season({ budget: committedUnknown(), view: PAST })
+    for (const id of ['pool-remaining', 'budget-remaining']) {
+      const remaining = screen.getByTestId(id)
+      expect(remaining).toHaveTextContent('—')
+      expect(remaining.closest('[title]')).toHaveAttribute('title', 'Not rebuilt for that date')
+    }
+  })
+
+  it('keeps "No approved rules" where nothing is allocated', () => {
+    const none = pastBudget()
+    season({
+      budget: {
+        ...none,
+        rules_version: null,
+        total: { ...none.total, total: { ...none.total.total, allocated: null } },
+      },
+      view: PAST,
+    })
+    expect(screen.getByTestId('budget-remaining').closest('[title]')).toHaveAttribute(
+      'title',
+      'No approved rules: nothing is allocated until a budget section is approved'
+    )
   })
 })

@@ -250,9 +250,10 @@ form_intake_cache = AidSeasonCache(ttl_seconds=300, max_size=10)
 # group and its age lines, never the rows it read (financial_aid_development_service.PastSeason). A build reads that
 # whole season, about a second or two each and up to five a report, so its result is kept as long as layer 1's. The
 # rules a report groups by are part of the key. Cleared wherever aid_season_cache is, by the same scopes. Its own
-# singleton so a past season never evicts a live one. Entries are a few numbers each: the seven seasons from 2019,
-# under the rules of the two or three report years staff open.
-aid_past_seasons_cache = AidSeasonCache(ttl_seconds=AID_INPUTS_BACKSTOP_SECONDS, max_size=24)
+# singleton so a past season never evicts a live one. Entries are small: the seven seasons from 2019, under the rules of
+# the two or three report years staff open, and the billed prices of the four from 2022 that Year over year shows
+# (financial_aid_prices_service).
+aid_past_seasons_cache = AidSeasonCache(ttl_seconds=AID_INPUTS_BACKSTOP_SECONDS, max_size=28)
 
 
 # ========================================

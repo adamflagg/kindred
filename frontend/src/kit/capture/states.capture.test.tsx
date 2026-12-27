@@ -10,19 +10,17 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { MemoryRouter } from 'react-router'
 import CacheStatus from '../../components/CacheStatus'
-import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
 import { SiblingsPanel } from '../../components/camper/SiblingsPanel'
 import CsvPipelineIndicator from '../../components/CsvPipelineIndicator'
-import SessionUploadChangesModal from '../../components/session/SessionUploadChangesModal'
 import YearSelector from '../../components/YearSelector'
 import { Busy, LoadError, QueryGuard } from '../QueryGuard'
 import { FullPageSpinner } from '../States'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { CardState } from '../../pages/metrics/today/todayParts'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { makeClient, pendingClient, renderCapture } from '../../test/captureStateHarness'
+import { normalisedHtml } from './renderSnapshot'
+import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 
 interface WorkbooksState {
   data: unknown
@@ -38,9 +36,6 @@ vi.mock('../../hooks/useSheetsWorkbooks', () => ({
 }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn(), isAuthLoading: false }),
-}))
-vi.mock('../../services/sessionUploadChanges', () => ({
-  fetchSessionUploadChanges: vi.fn(() => new Promise(() => {})),
 }))
 const csvStatus = vi.hoisted((): { data: unknown } => ({ data: undefined }))
 vi.mock('../../hooks/useCsvPipelineStatus', () => ({
@@ -228,21 +223,6 @@ describe('state capture: components with props', () => {
     )
     expectFixture('state', 'camp-journey-timeline-loading', normalisedHtml(container))
   })
-  it('AddCoordsPanel batch resolving', () => {
-    const { container } = render(
-      <AddCoordsPanel
-        gaps={[
-          { name: 'Rivertown', count: 3, percentage: 1.5, source_count: 1, state_distribution: {} },
-        ]}
-        onAdd={noop}
-        onBatchResolve={noop}
-        isBatchResolving
-        isOpen={false}
-        onToggle={noop}
-      />
-    )
-    expectFixture('state', 'add-coords-panel-resolving', normalisedHtml(container))
-  })
   it('CsvPipelineIndicator importing', () => {
     csvStatus.data = { phase: 'importing', runId: 'run-1' }
     const { container } = render(<CsvPipelineIndicator />)
@@ -252,20 +232,6 @@ describe('state capture: components with props', () => {
     csvStatus.data = { phase: 'matching', runId: 'run-1' }
     const { container } = render(<CsvPipelineIndicator />)
     expectFixture('state', 'csv-pipeline-indicator-matching', normalisedHtml(container))
-  })
-  it('SessionUploadChangesModal loading', async () => {
-    renderCapture(
-      <SessionUploadChangesModal
-        isOpen
-        runId="run-1"
-        sessionCmIds={[1000001]}
-        sessionName="Session 2"
-        onClose={noop}
-      />,
-      { client: makeClient() }
-    )
-    const el = await screen.findByText('Loading…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'session-upload-changes-modal-loading', normalisedOuterHtml(el))
   })
 })
 

@@ -16,7 +16,7 @@ import { SearchPanel, SearchPanelList, SearchPanelRow } from '../../kit/SearchPa
 
 import type { FriendGroupRow } from '../../types/friendGroups'
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 export interface AddToGroupPickerProps {
   groups: FriendGroupRow[]
@@ -83,7 +83,7 @@ export function AddToGroupPicker({ groups, onSelect, disabled }: AddToGroupPicke
           setOpen((o) => !o)
         }}
         disabled={disabled}
-        className={BUTTON_LOOK.plainOutlineSmAddToGroupPicker}
+        className={KIT_BTN2}
         aria-haspopup="listbox"
         aria-expanded={open}
       >

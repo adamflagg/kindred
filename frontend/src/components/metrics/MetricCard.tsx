@@ -32,8 +32,8 @@ interface MetricCardProps {
   /**
    * Color semantics for trend direction, in the app-wide delta tokens (`utils/deltaTokens`). 'default':
    * up is good (forest). 'inverse': up is bad (red). 'neutral' and 'muted': either way is grey, for a
-   * change that is neither good nor bad news (New Campers, ruling #17; the waitlist, decision 16); the
-   * arrow still shows the direction.
+   * change that is neither good nor bad news (New Campers, ruling #17; the waitlist, decision 16). Colour
+   * only: the arrow always points the way the number moved.
    */
   sentiment?: 'default' | 'inverse' | 'neutral' | 'muted' | undefined
   /** Click handler for drilldown functionality */
@@ -67,7 +67,9 @@ export function MetricCard({
   const trendColors =
     sentiment === 'muted' || sentiment === 'neutral' || (waiting && sentiment !== 'inverse')
       ? { up: DELTA_INK.neutral, down: DELTA_INK.neutral, neutral: DELTA_INK.neutral }
-      : { up: DELTA_INK.good, down: DELTA_INK.bad, neutral: DELTA_INK.neutral }
+      : sentiment === 'inverse'
+        ? { up: DELTA_INK.bad, down: DELTA_INK.good, neutral: DELTA_INK.neutral }
+        : { up: DELTA_INK.good, down: DELTA_INK.bad, neutral: DELTA_INK.neutral }
 
   // Calculate auto delta if compareValue is provided
   let autoTrend: 'up' | 'down' | 'neutral' | undefined
@@ -82,18 +84,8 @@ export function MetricCard({
     }
   }
 
-  // Apply sentiment inversion
-  const resolvedTrend =
-    sentiment === 'inverse' && autoTrend
-      ? autoTrend === 'up'
-        ? 'down'
-        : autoTrend === 'down'
-          ? 'up'
-          : 'neutral'
-      : autoTrend
-
   // Use manual values if provided, otherwise use auto-calculated
-  const displayTrend = trend ?? resolvedTrend
+  const displayTrend = trend ?? autoTrend
   const displayTrendValue = trendValue ?? autoTrendValue
 
   return (

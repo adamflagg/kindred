@@ -60,6 +60,33 @@ describe('resolveWeekOffset', () => {
   })
 })
 
+describe('a week that is the one today is in', () => {
+  // A past season lists the whole week, so its last day is what coming from today lands on there
+  const lastDay = makeOption(19).day_offset
+
+  it('goes back to Today in the live season, mid-week', () => {
+    const live = [makeOption(19, true), makeOption(18), makeOption(17)]
+    expect(resolveWeekOffset(lastDay, live, 19)).toBeNull()
+  })
+
+  it("goes back to Today on the week's last day, when the two days are the same", () => {
+    const live = [{ ...makeOption(19, true), day_offset: lastDay }, makeOption(18)]
+    expect(resolveWeekOffset(lastDay, live, 19)).toBeNull()
+  })
+
+  it('goes to Today from a week the live season has not reached', () => {
+    const live = [makeOption(19, true), makeOption(18)]
+    expect(resolveWeekOffset(makeOption(40).day_offset, live, 19)).toBeNull()
+  })
+})
+
+describe('a season with nothing to pick from', () => {
+  it('drops a week or an opening picked in another season', () => {
+    expect(resolveWeekOffset(34, [], null)).toBeNull()
+    expect(resolveWeekOffset('early', [], null)).toBeNull()
+  })
+})
+
 function makeWeek0Option(): WeekOption {
   return {
     week_number: 0,

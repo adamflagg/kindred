@@ -6,7 +6,7 @@ import type { AidView } from '../view/asOf'
 import { removeBlock } from '../intake/intakeModel'
 import { CancelForm } from './CancelForm'
 import { CardEditor, type CardEditorHandle } from './CardEditor'
-import { CARD_EDIT_LABEL, cardEdits, type CardEditKind } from './cardEdits'
+import { CARD_EDIT_LABEL, cardEdits, isLoadedRequest, type CardEditKind } from './cardEdits'
 import { usePrefetchCardPreviews } from './cardPreviews'
 import { caseworkOffers, recordedMatchFundKey } from './caseworkModel'
 import { DuplicateForm, HeadcountForm, KeepThisForm, SessionForm, ShareForm } from './CaseworkForms'
@@ -20,8 +20,8 @@ import type { EditorExits } from './editorExits'
 import { ReleasedHolds } from './HoldActions'
 import { PairKeepForm } from './PairKeepForm'
 import { staffNames } from './historyWords'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
-import { HH_DETAILS_BUTTON } from '../../../kit/kitStyles'
+import { KIT_BTN2, KIT_LINK_INLINE } from '../../../kit/tokens'
+import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import { OtherRequestLink } from './OtherRequestLink'
 import { ReasonForm } from './ReasonForm'
 import { RemoveAddedForm } from './RemoveAddedForm'
@@ -167,11 +167,9 @@ export function WorkingRequestCard({
   // The server's `_live`: a withdrawn or duplicate request takes no cancellation or hold.
   const live = isLiveRequest(row)
   const manualHeld = row.holds.some((hold) => hold.code === 'manual_hold')
-  // PR 3: Remove… undoes Add a Request… on a live staff addition. PR 4b (owner 8a): a rule-made one that is wrong is
-  // Removed too, never re-made (the rule skips a slot any addition has held); Cancel is for a family that declined.
+  // PR 3: Remove… undoes Add a Request… on a live addition; Cancel is for a family that declined.
   const addition = request.addition ?? null
   const removable = addition !== null && addition.origin !== 'form' && addition.live !== false
-  const ruleMade = addition?.origin === 'registration_ask'
   const removeRefusal = addition === null ? null : removeBlock(addition)
   const switchTo = (next: Open) => {
     // Re-clicking the open editor's own button would save it and leave it open on the same draft.
@@ -187,12 +185,7 @@ export function WorkingRequestCard({
   // A form that saved closes itself only if it is still the one open: an exit in between is not undone.
   const closeIfStill = (mine: Open) => () => setOpen((now) => (now === mine ? null : now))
   const button = (label: string, next: Open) => (
-    <button
-      key={label}
-      type="button"
-      className={BUTTON_LOOK.hhButton}
-      onClick={() => switchTo(next)}
-    >
+    <button key={label} type="button" className={KIT_BTN2} onClick={() => switchTo(next)}>
       {label}
     </button>
   )
@@ -225,13 +218,10 @@ export function WorkingRequestCard({
         // Kindred (scan row 3): say so before the save.
         <button
           type="button"
-          className={BUTTON_LOOK.hhButton}
+          className={KIT_BTN2}
           disabled={removeRefusal !== null}
           title={
-            removeRefusal ??
-            (ruleMade
-              ? 'The dashboard made this from a registration ask. Remove it if that was wrong: it is withdrawn, its decisions kept, and never made again'
-              : 'Undo Add a Request…: the request is withdrawn, its decisions kept')
+            removeRefusal ?? 'Undo Add a Request…: the request is withdrawn, its decisions kept'
           }
           onClick={() => switchTo({ kind: 'remove' })}
         >
@@ -248,7 +238,7 @@ export function WorkingRequestCard({
       {row.cost_override != null && (
         <button
           type="button"
-          className={BUTTON_LOOK.hhClear}
+          className={`${KIT_LINK_INLINE} cursor-pointer`}
           onClick={() => switchTo({ kind: 'clear_cost' })}
         >
           Clear
@@ -271,8 +261,7 @@ export function WorkingRequestCard({
   const awardTypeAction = offersAwardType ? (
     <button
       type="button"
-      // The kit's own disabled look (kit/tokens.ts buttons): dimmed, not-allowed cursor, no hover tint.
-      className={BUTTON_LOOK.hhDetailsDim}
+      className={HH_DETAILS_BUTTON}
       disabled={awardTypeLocked}
       title={
         awardTypeLocked ? 'Round 1 is posted: undo its Posted to change the award type' : undefined
@@ -293,6 +282,10 @@ export function WorkingRequestCard({
         {awardTypeAction}
       </>
     )
+  // `caseworkOffers` offers neither on a loaded request: this says why, where they would be.
+  const loadedNote = isLoadedRequest(row) ? (
+    <span className={HH_NOTE}>· Loaded from past records: amounts are read-only</span>
+  ) : undefined
 
   const close = closeIfStill(open)
   // Like the casework forms: shown only while the pair still lets this card keep itself (or the other).
@@ -374,14 +367,7 @@ export function WorkingRequestCard({
       />
     )
   } else if (open?.kind === 'remove' && removable && removeRefusal === null) {
-    editor = (
-      <RemoveAddedForm
-        year={year}
-        additionId={addition.addition_id}
-        ruleMade={ruleMade}
-        onDone={close}
-      />
-    )
+    editor = <RemoveAddedForm year={year} additionId={addition.addition_id} onDone={close} />
   } else if (open?.kind === 'hold') {
     editor = (
       <ReasonForm
@@ -403,7 +389,7 @@ export function WorkingRequestCard({
       page={page}
       view={view}
       actions={actions}
-      costAction={costAndMatch}
+      costAction={loadedNote ?? costAndMatch}
       editor={editor}
       checklist={(line) => (
         <RoundChecklist

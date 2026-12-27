@@ -10,8 +10,17 @@
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
 import type { DurationCategory } from '../../utils/sessionUtils'
 
-export const SUMMER_ONLY =
-  "Summer only: Family Camp, B*Mitzvah and winter programs aren't in Analytics"
+/**
+ * The end of the line: where the programs outside summer are. Only Forecast shows them (kindred#3696), below its summer
+ * total, and only with all of summer picked.
+ */
+export function outsideSummer(pathname: string, scope: ScopeWords): string {
+  if (pathname !== '/analytics/registration/forecast')
+    return 'Summer only: Family Camp, B*Mitzvah and winter programs are only on Forecast'
+  return scope.label === VIEW_MODE_LABELS.all
+    ? 'Weekend and Bay Area programs are below the summer total, never in it'
+    : 'Summer only: All Summer also shows the weekend and Bay Area programs'
+}
 
 export const DURATION_LABELS: Record<DurationCategory, string> = {
   '1-week': '1 Week',

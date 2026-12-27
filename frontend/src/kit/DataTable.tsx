@@ -50,7 +50,7 @@ import {
 } from './kitStyles'
 import { csvCell, withLinkLine } from './csv'
 import { isPageKey } from './keyboard'
-import { formatMoney, moneyCsv } from './money'
+import { formatExactMoney, formatMoney, moneyCsv } from './money'
 import { formatCount, formatPct } from './report'
 import { Money } from './MoneyText'
 import {
@@ -93,7 +93,7 @@ export interface TableRowNav {
 }
 
 /** What a total column's figures are (`DataColumn.totalFormat`). */
-export type TotalFormat = 'money' | 'count' | 'percent'
+export type TotalFormat = 'money' | 'exact-money' | 'count' | 'percent'
 
 export interface DataColumn<Row> {
   readonly key: string
@@ -136,8 +136,8 @@ export interface DataColumn<Row> {
   readonly csv?: ((row: Row) => string) | undefined
   readonly total?: ((rows: readonly Row[]) => number | null) | undefined
   /**
-   * What a `total` column's figures are: money (the default), a count ("1,293") or a percentage of
-   * 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
+   * What a `total` column's figures are: money in whole dollars (the default), money to the cent
+   * (`exact-money`, the Money tabs), a count ("1,293") or a percentage of 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
    */
   readonly totalFormat?: TotalFormat | undefined
   /** The total's ink, when its money means something apart (Form intake's amber "shown, never counted"). */
@@ -194,7 +194,8 @@ export interface TableGroupSection<Row> {
 /**
  * Stability: `columns`, `groupings`, `rowKey` and `searchExtra` feed memos and effects, so pass
  * module-level constants or memoised values, never fresh literals each render. Only one table per
- * page may set `arrowKeys` (it adds a `window` ↑/↓ listener).
+ * page may set `arrowKeys` (it adds a `window` ↑/↓ listener); a page whose two tables read as one
+ * list walks both from the first (`arrowKeysAfter`).
  */
 export interface DataTableProps<Row> {
   readonly rows: readonly Row[]
@@ -227,6 +228,16 @@ export interface DataTableProps<Row> {
    */
   readonly renderDetail?: ((row: Row, nav: TableRowNav) => ReactNode) | undefined
   readonly arrowKeys?: boolean | undefined
+  /**
+   * Row keys of a second table under this one: ↑/↓ go on into them past this table's last row, as one
+   * list. Hold the one highlight on the page and pass it to both tables (`highlighted`, `onHighlight`);
+   * the second reports its rows through `onRowOrderChange` and sets no `arrowKeys`. A key must name one
+   * row across both tables: prefix the second's if both use the same kind of id. Memoised or state. When
+   * an action takes the open row off the list, the next ↑/↓ goes on from its place.
+   */
+  readonly arrowKeysAfter?: readonly string[] | undefined
+  /** The keys of the rows on screen, in screen order, fired when they change and as [] when the table goes. Stable. */
+  readonly onRowOrderChange?: ((keys: readonly string[]) => void) | undefined
   /** Controls the page puts at the head of the toolbar line (the Requests filters). */
   readonly toolbarLead?: ReactNode
   /**
@@ -383,7 +394,13 @@ const moneyValue = (value: CellValue): number | null => (typeof value === 'numbe
 function TotalFigure<Row>({ column, value }: { column: DataColumn<Row>; value: number | null }) {
   if (column.totalFormat === 'count' || column.totalFormat === 'percent')
     return <span className={column.totalClassName}>{totalText(column.totalFormat, value)}</span>
-  return <Money value={value} className={column.totalClassName} />
+  return (
+    <Money
+      exact={column.totalFormat === 'exact-money'}
+      value={value}
+      className={column.totalClassName}
+    />
+  )
 }
 
 /** How a total column's figure reads on screen and in its title. */
@@ -392,7 +409,9 @@ const totalText = (format: TotalFormat | undefined, value: number | null): strin
     ? formatCount(value)
     : format === 'percent'
       ? formatPct(value)
-      : formatMoney(value)
+      : format === 'exact-money'
+        ? formatExactMoney(value)
+        : formatMoney(value)
 
 /** How a total column's figure is written to the CSV: plain numbers, as the report tables write them. */
 const totalCsv = (format: TotalFormat | undefined, value: number | null): string =>
@@ -449,6 +468,8 @@ export function DataTable<Row>({
   renderBelowHighlighted,
   renderDetail,
   arrowKeys = false,
+  arrowKeysAfter,
+  onRowOrderChange,
   toolbarLead,
   toolbarAfterGrouping,
   toolbarActions,
@@ -609,6 +630,12 @@ export function DataTable<Row>({
     [groups, isFolded]
   )
   const order = useMemo(() => unfolded.map(rowKey), [unfolded, rowKey])
+  // Joined, so only a change of the rows themselves fires it, never a new array of the same ones.
+  const orderKeys = order.join('\u0000')
+  useEffect(() => {
+    onRowOrderChange?.(orderKeys === '' ? [] : orderKeys.split('\u0000'))
+    return () => onRowOrderChange?.([])
+  }, [orderKeys, onRowOrderChange])
   // Without the kept rows: a group's count and the CSV are of matching rows only.
   const isKept = (key: string) => key === kept || keptKeys.has(key)
   const counted = (list: readonly Row[]) => list.filter((row) => !isKept(rowKey(row)))
@@ -679,6 +706,19 @@ export function DataTable<Row>({
     selection.onChange(next)
   }
 
+  // What ↑/↓ walk: this table's rows, then the second's.
+  const walk = useMemo(
+    () => (arrowKeysAfter === undefined ? order : [...order, ...arrowKeysAfter]),
+    [order, arrowKeysAfter]
+  )
+  // The joined walk as it last held the open row, so when an action takes that row off the list ↑/↓ go
+  // on from its place, not from the top of the other table.
+  const lastWalk = useRef<readonly string[]>([])
+  useEffect(() => {
+    if (arrowKeysAfter !== undefined && highlighted !== null && walk.includes(highlighted))
+      lastWalk.current = walk
+  }, [arrowKeysAfter, walk, highlighted])
+
   useEffect(() => {
     if (!arrowKeys) return
     const onKey = (event: KeyboardEvent) => {
@@ -700,13 +740,14 @@ export function DataTable<Row>({
         if (highlighted !== null) setHighlight(null)
         return
       }
-      if (order.length === 0) return
+      if (walk.length === 0) return
       event.preventDefault()
-      setHighlight(stepHighlight(order, highlighted, event.key === 'ArrowDown' ? 1 : -1))
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setHighlight(stepHighlight(walk, highlighted, step, lastWalk.current))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [arrowKeys, order, highlighted, setHighlight])
+  }, [arrowKeys, walk, highlighted, setHighlight])
 
   // The screen box: its height is what the screen leaves under its own top, measured on mount, on
   // resize and when anything above it changes height; the held header and totals' heights become
@@ -731,12 +772,14 @@ export function DataTable<Row>({
     }
     setMargins((was) => (was.top === next.top && was.bottom === next.bottom ? was : next))
   }, [held, scrollBox])
+  const panelOpen = Boolean(belowToolbar)
   useLayoutEffect(() => {
     const element = boxRef.current
     if (!scrollBox || element === null) return
     window.addEventListener('resize', measure)
     // Whatever sits above the box (the views row, the filters, this table's own toolbar) moves it
-    // when it changes height.
+    // when it changes height. Looked up again as the panel below the toolbar opens or closes
+    // (`panelOpen`): it grows on its own, without this table rendering.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     if (observer) {
       for (let node: HTMLElement | null = element; node; node = node.parentElement) {
@@ -747,9 +790,17 @@ export function DataTable<Row>({
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
+    }
+  }, [scrollBox, measure, panelOpen])
+  // The height goes only with the screen box itself: cleared as a panel opens, a scrolled list would
+  // jump to its top.
+  useLayoutEffect(() => {
+    const element = boxRef.current
+    if (!scrollBox || element === null) return
+    return () => {
       element.style.maxHeight = ''
     }
-  }, [scrollBox, measure])
+  }, [scrollBox])
   // Every render measures too: a note inserted above the box (a view change re-renders this table)
   // resizes no element the observer was handed, and the setState above is a no-op when unchanged.
   useLayoutEffect(measure)
@@ -1110,7 +1161,7 @@ export function DataTable<Row>({
                 c.totalFormat === 'count' || c.totalFormat === 'percent' ? (
                   totalText(c.totalFormat, value)
                 ) : (
-                  <Money value={moneyValue(value)} />
+                  <Money exact={c.totalFormat === 'exact-money'} value={moneyValue(value)} />
                 )
               ) : (
                 value

@@ -1,6 +1,7 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { Day1Response } from '../types/day1'
 
@@ -24,7 +25,7 @@ export function useDay1(year: number, sessionTypes?: string, scope?: Day1Scope) 
       const response = await fetchWithAuth(`/api/metrics/registration/day1?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch Day 1 data')
+        throw new ApiError(error.detail ?? 'Failed to fetch Day 1 data', response.status)
       }
       return response.json()
     },

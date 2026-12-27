@@ -5,8 +5,8 @@ import { Chip } from './Chip'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
- * CollapsibleSection (section), the camper details panel (accent), the geo detail lists (band),
- * the sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
+ * CollapsibleSection (section), the camper details panel (accent), the
+ * sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
  * pre-validation modal and the drill-down drawer (danger, warn, plain). Tones and titles come in
  * as props; no module is imported.
  */
@@ -40,7 +40,7 @@ export function DisclosureSection({
   )
 }
 
-export type DisclosureButtonVariant = 'accent' | 'band' | 'phase' | 'rowEnd' | 'iconOnly'
+export type DisclosureButtonVariant = 'accent' | 'phase' | 'rowEnd' | 'iconOnly'
 
 export function DisclosureButton({
   variant,
@@ -58,7 +58,7 @@ export function DisclosureButton({
   readonly title?: ReactNode
   /** 'accent', 'phase', 'rowEnd'. */
   readonly icon?: LucideIcon
-  /** 'accent': the badge, drawn whenever defined (0 shows). 'band', 'phase', 'rowEnd': printed as "(note)". */
+  /** 'accent': the badge, drawn whenever defined (0 shows). 'phase', 'rowEnd': printed as "(note)". */
   readonly note?: ReactNode
   /** 'accent' only. */
   readonly toneClass?: string
@@ -73,7 +73,7 @@ export function DisclosureButton({
           {Icon ? <Icon className="h-4 w-4" /> : null}
           <span className="text-xs font-bold tracking-wider uppercase">{title}</span>
           {note !== undefined && (
-            <Chip shape="full-1.5x0.5-10-b" tone="white_60.noink.d-black_20.noink">
+            <Chip shape="pill" tone="on-tint">
               {note}
             </Chip>
           )}
@@ -81,24 +81,6 @@ export function DisclosureButton({
         <ChevronDown
           className={`h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
         />
-      </button>
-    )
-  }
-  if (variant === 'band') {
-    return (
-      <button
-        onClick={onToggle}
-        className="bg-muted/40 hover:bg-muted/60 flex w-full items-center justify-between px-4 py-3 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          {open ? (
-            <ChevronDown className="text-muted-foreground h-4 w-4" />
-          ) : (
-            <ChevronRight className="text-muted-foreground h-4 w-4" />
-          )}
-          <span className="text-foreground font-semibold">{title}</span>
-          <span className="text-muted-foreground text-sm">({note})</span>
-        </div>
       </button>
     )
   }
@@ -134,7 +116,7 @@ export function DisclosureButton({
     <button
       type="button"
       onClick={onToggle}
-      className="text-gray-500 hover:text-gray-700"
+      className="dark:text-muted-foreground dark:hover:text-foreground text-gray-500 hover:text-gray-700"
       aria-expanded={open}
       aria-label={open ? 'Collapse' : 'Expand'}
     >
@@ -170,12 +152,16 @@ export function DisclosureDetails({
       </details>
     )
   }
+  // The red and amber cards stay pale in dark mode, so their text keeps the light theme's dark ink there.
   if (variant === 'danger') {
     return (
-      <details open={open} className="rounded-lg border border-red-200 bg-red-50 p-3">
+      <details
+        open={open}
+        className="dark:text-forest-900 rounded-lg border border-red-200 bg-red-50 p-3"
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
           <span>{summary}</span>
-          <Chip shape="full-2x0.5-xs-b" tone="red-400.white.nodark">
+          <Chip shape="pill" tone="red-on-light">
             {count}
           </Chip>
         </summary>
@@ -184,10 +170,13 @@ export function DisclosureDetails({
     )
   }
   return (
-    <details open={open} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+    <details
+      open={open}
+      className="dark:text-forest-900 rounded-lg border border-amber-200 bg-amber-50 p-3"
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
         <span>{summary}</span>
-        <Chip shape="full-2x0.5-xs-b" tone="amber-400.white.nodark">
+        <Chip shape="pill" tone="amber-on-light">
           {count}
         </Chip>
       </summary>

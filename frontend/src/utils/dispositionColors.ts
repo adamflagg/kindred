@@ -12,10 +12,10 @@ export const CONFIDENCE_RESOLVED = 0.85
 export const CONFIDENCE_WARNING = 0.7
 
 export const BADGE_TONE = {
-  success: 'emerald-100.emerald-700.d-emerald-900_40.emerald-400',
-  warning: 'amber-100.amber-700.d-amber-900_40.amber-400',
-  danger: 'rose-100.rose-700.d-rose-900_40.rose-400',
-  neutral: 'bark-100.bark-600.d-bark-700.bark-300',
+  success: 'ok',
+  warning: 'amber',
+  danger: 'red',
+  neutral: 'stone',
 } as const satisfies Record<'success' | 'warning' | 'danger' | 'neutral', ChipTone>
 
 export const RESOLVED_REASONS = new Set([
@@ -151,4 +151,28 @@ export function shouldShowReasonInStatus(
   if (normalized === 'declined') return DECLINED_REASONS.has(reason)
   if (normalized === 'pending') return PENDING_REASONS.has(reason)
   return false
+}
+
+/**
+ * The words that say why a request is waiting or declined, or null when there is nothing to say.
+ *
+ * Staff edits leave the stored reason as it was, so "Unclear age preference" is dropped once it is
+ * no longer true: they picked older or younger, or the request is not an age preference any more.
+ * The all-camper window keeps the stored reason, as `shouldShowReasonInStatus` explains.
+ */
+export function reasonInStatus(request: {
+  status: string
+  disposition_reason: string
+  request_type: string
+  age_preference_target?: string
+}): string | null {
+  const { status, disposition_reason: reason } = request
+  if (!shouldShowReasonInStatus(status, reason)) return null
+  if (
+    reason === 'undirected_preference' &&
+    (request.request_type !== 'age_preference' || request.age_preference_target)
+  ) {
+    return null
+  }
+  return formatReason(reason)
 }

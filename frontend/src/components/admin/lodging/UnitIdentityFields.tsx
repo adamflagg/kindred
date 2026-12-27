@@ -17,7 +17,7 @@ import { NativeSelect } from '../../../kit/NativeSelect'
 import { FIELD, LABEL } from './lodgingStyles'
 import { slugify } from './unitCode'
 import { parentCandidates } from './unitTree'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface UnitIdentity {
   name: string
@@ -114,7 +114,7 @@ export function UnitIdentityFields({
               onClick={() => {
                 setShowCode(true)
               }}
-              className={BUTTON_LOOK.actionLinkMuted}
+              className={KIT_LINK_SM}
             >
               Code will be “{derived || '…'}” — set it manually
             </button>
@@ -124,7 +124,7 @@ export function UnitIdentityFields({
       <label className="text-sm">
         <span className={LABEL}>Area</span>
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={value.area}
           onChange={(e) => {
@@ -153,7 +153,7 @@ export function UnitIdentityFields({
             `value.parent_unit`, the LIVE selection below, not a lookup of the
             stored record (#2065). */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={value.parent_unit}
           onChange={(e) => {
@@ -176,7 +176,7 @@ export function UnitIdentityFields({
         {/* No blank option: an empty inventory_class matches neither
             branch of the family-availability rules. */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={inventoryClass}
           onChange={(e) => {

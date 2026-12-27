@@ -5,15 +5,14 @@ DataAccessContext pattern while maintaining backward compatibility with
 direct PocketBase client usage.
 """
 
-import warnings
 from unittest.mock import MagicMock, patch
 
 
 class TestOrchestratorDataContextIntegration:
     """Test orchestrator accepts DataAccessContext."""
 
-    def test_init_with_data_context_no_deprecation_warning(self):
-        """Orchestrator should accept data_context without deprecation warning."""
+    def test_init_with_a_data_context_is_not_warned_about(self):
+        """The way production builds it raises no warning, which would fail the run, and takes the context's client."""
         from bunking.sync.bunk_request_processor.data.data_access_context import (
             DataAccessContext,
         )
@@ -32,50 +31,22 @@ class TestOrchestratorDataContextIntegration:
 
         # Mock the initialization to avoid actual DB calls
         with patch.object(RequestOrchestrator, "_initialize_components"):
-            with warnings.catch_warnings(record=True) as w:
-                warnings.simplefilter("always")
+            orchestrator = RequestOrchestrator(year=2025, data_context=mock_context)
 
-                _orchestrator = RequestOrchestrator(
-                    year=2025,
-                    data_context=mock_context,
-                )
+        assert orchestrator.pb is mock_context.pb_client
 
-                # Should not emit deprecation warning for data_context usage
-                assert _orchestrator is not None  # Verify instantiation
-                deprecation_warnings = [
-                    warning
-                    for warning in w
-                    if issubclass(warning.category, DeprecationWarning) and "pb" in str(warning.message).lower()
-                ]
-                assert len(deprecation_warnings) == 0
-
-    def test_init_with_pb_emits_deprecation_warning(self):
-        """Using pb parameter should emit deprecation warning."""
+    def test_init_with_a_pocketbase_client_is_not_warned_about(self):
+        """A bare client is a supported way in (tests use it), so it raises no warning, which would fail the run."""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
             RequestOrchestrator,
         )
 
         mock_pb = MagicMock()
 
-        # Mock the initialization to avoid actual DB calls
         with patch.object(RequestOrchestrator, "_initialize_components"):
-            with warnings.catch_warnings(record=True) as w:
-                warnings.simplefilter("always")
+            orchestrator = RequestOrchestrator(pb=mock_pb, year=2025)
 
-                _orchestrator = RequestOrchestrator(
-                    pb=mock_pb,
-                    year=2025,
-                )
-
-                # Should emit deprecation warning for pb usage
-                assert _orchestrator is not None  # Verify instantiation
-                deprecation_warnings = [
-                    warning
-                    for warning in w
-                    if issubclass(warning.category, DeprecationWarning) and "pb" in str(warning.message).lower()
-                ]
-                assert len(deprecation_warnings) == 1
-                assert "data_context" in str(deprecation_warnings[0].message).lower()
+        assert orchestrator.pb is mock_pb
 
     def test_data_context_provides_repositories(self):
         """DataAccessContext should provide repository access."""
@@ -105,25 +76,6 @@ class TestOrchestratorDataContextIntegration:
             # Verify context is stored
             assert orchestrator._data_context is mock_context
 
-    def test_backwards_compatible_with_pb_only(self):
-        """Should still work with just pb parameter (backwards compat)."""
-        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
-            RequestOrchestrator,
-        )
-
-        mock_pb = MagicMock()
-
-        with patch.object(RequestOrchestrator, "_initialize_components"), warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-
-            orchestrator = RequestOrchestrator(
-                pb=mock_pb,
-                year=2025,
-            )
-
-            # Should have pb stored for backwards compat
-            assert orchestrator.pb is mock_pb
-
 
 class TestOrchestratorConfigLoader:
     """Test orchestrator uses ConfigLoader."""
@@ -148,17 +100,14 @@ class TestOrchestratorConfigLoader:
             }
             MockConfigLoader.get_instance.return_value = mock_loader
 
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
+            _orchestrator = RequestOrchestrator(
+                pb=mock_pb,
+                year=2025,
+            )
 
-                _orchestrator = RequestOrchestrator(
-                    pb=mock_pb,
-                    year=2025,
-                )
-
-                assert _orchestrator is not None  # Verify instantiation
-                # Verify ConfigLoader was used
-                MockConfigLoader.get_instance.assert_called()
+            assert _orchestrator is not None  # Verify instantiation
+            # Verify ConfigLoader was used
+            MockConfigLoader.get_instance.assert_called()
 
     def test_uses_provided_ai_config_over_config_loader(self):
         """Should use provided ai_config instead of ConfigLoader."""
@@ -169,9 +118,7 @@ class TestOrchestratorConfigLoader:
         mock_pb = MagicMock()
         custom_config = {"provider": "anthropic", "model": "claude-3-haiku", "api_key": "test-key"}
 
-        with patch.object(RequestOrchestrator, "_initialize_components"), warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-
+        with patch.object(RequestOrchestrator, "_initialize_components"):
             orchestrator = RequestOrchestrator(
                 pb=mock_pb,
                 year=2025,
@@ -181,3 +128,14 @@ class TestOrchestratorConfigLoader:
             # Should use the provided config
             assert orchestrator.ai_config["provider"] == "anthropic"
             assert orchestrator.ai_config["model"] == "claude-3-haiku"
+
+
+def test_building_a_person_repository_is_not_warned_about():
+    """The orchestrator builds its own, with its name cache, on every run."""
+    from bunking.sync.bunk_request_processor.data.repositories.person_repository import (
+        PersonRepository,
+    )
+
+    pb = MagicMock()
+
+    assert PersonRepository(pb).pb is pb

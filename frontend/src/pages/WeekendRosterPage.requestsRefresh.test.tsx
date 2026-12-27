@@ -359,9 +359,13 @@ beforeEach(() => {
 // with a 5s wait and vitest's 5s default test budget, one slow render under
 // load used up the whole test.
 const defaultAsyncTimeout = getConfig().asyncUtilTimeout
-beforeAll(() => {
+beforeAll(async () => {
   configure({ asyncUtilTimeout: 5000 })
-})
+  // The two views the page loads lazily. Which file of a CI shard compiles them first depends on the shard; when it is
+  // this one, that takes seconds, and they belong here, not in the first test's wait for a row.
+  await import('../components/admin/lodging/JotformQueue')
+  await import('../components/weekend/LodgingBoard')
+}, 60_000)
 afterAll(() => {
   configure({ asyncUtilTimeout: defaultAsyncTimeout })
 })

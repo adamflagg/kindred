@@ -1,8 +1,16 @@
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
+import { notSet, maxWaits } from '../../utils/sessionMax'
 import { sameSessionIn } from '../../utils/sessionLineage'
-import { pairSessions, type PairingSeasons } from '../../utils/sessionPairing'
+import {
+  otherLengthTest,
+  pairSessions,
+  sessionsWithNobody,
+  type PairingSeasons,
+  type RunSession,
+  type SessionsRun,
+} from '../../utils/sessionPairing'
 import { rollUpTliSessions } from '../../utils/tliRollup'
 
 /** One row of the Overview's Session Details table. */
@@ -16,14 +24,22 @@ export interface SessionDetailRow {
   enrolled: number | null
   capacity: number | null
   utilization: number | null
+  /** Why there is no Max, in words; null when it has one or nobody is in it. */
+  noMax: string | null
+  /** The teen program's other sessions its Max and percent count. */
+  maxWith: string | null
+  /** Its campers count in the Max of a row that has one: its own, or its teen program's. */
+  inMax: boolean
   /** The prior year's name when one prior session matched under another name ("was: …"). */
   priorName: string | null
   /** Prior-year count; null outside compare mode or with no prior match. */
   priorEnrolled: number | null
   /** Current minus prior; a retired row's is minus its prior count. */
   delta: number | null
-  /** A prior-year session with no current match: it was not offered this year. */
+  /** A prior-year session with no current match: it was not offered this year, or not at the picked length. */
   retired: boolean
+  /** `retired`, but only because it runs at another length than the one picked. */
+  otherLength: boolean
   /** A picked split: who this row's comparison counts, or whose row counts this one (Today's words). */
   together: string | null
   /** The campers `delta` compares when that is not `enrolled`: a split's parts together, each camper once. */
@@ -40,6 +56,17 @@ export interface SessionDetailRow {
 export interface PickedCampers {
   enrolled: number
   prior: number
+}
+
+function maxWords(row: SessionBreakdown) {
+  const { count, capacity, max_with } = row
+  const others = max_with?.join(', ') ?? null
+  const none = capacity === null && count > 0
+  return {
+    noMax: none ? (others === null ? notSet(maxWaits(row)) : `counted with ${others}`) : null,
+    maxWith: capacity === null ? null : others,
+    inMax: capacity !== null || others !== null,
+  }
 }
 
 /** The first of `rows` by CampMinder id, as an index. */
@@ -143,6 +170,9 @@ function applyServerPairs(
  *
  * With one session picked (`picked`) that is several sessions in either year (a split or a merge), the rows are
  * all one program: they compare together, each camper once, on one row, as the cards and Today do (`pairSplit`).
+ *
+ * `run`, the sessions each season ran in the page's scope, tells a retired row that runs at another length than the
+ * picked one from a session not offered.
  */
 export function buildSessionDetailRows(
   currentRows: readonly SessionBreakdown[],
@@ -150,7 +180,8 @@ export function buildSessionDetailRows(
   isComparing: boolean,
   seasons: PairingSeasons | null,
   picked?: PickedCampers,
-  serverPairs?: readonly ApiOverviewPair[]
+  serverPairs?: readonly ApiOverviewPair[],
+  run?: SessionsRun
 ): SessionDetailRow[] {
   const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
@@ -173,10 +204,12 @@ export function buildSessionDetailRows(
       enrolled: session.count,
       capacity: session.capacity,
       utilization: session.utilization,
+      ...maxWords(session),
       priorName: only && only.session_name !== session.session_name ? only.session_name : null,
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
       retired: false,
+      otherLength: false,
       together: null,
       compared: null,
       partOfLead: false,
@@ -217,6 +250,7 @@ export function buildSessionDetailRows(
     }
     return rows
   }
+  const atOtherLength = otherLengthTest(currentRows, seasons, run)
   for (const p of retired) {
     if (addedIn.has(p.session_cm_id)) continue
     rows.push({
@@ -226,10 +260,14 @@ export function buildSessionDetailRows(
       enrolled: null,
       capacity: null,
       utilization: null,
+      noMax: null,
+      maxWith: null,
+      inMax: false,
       priorName: null,
       priorEnrolled: p.count,
       delta: -p.count,
       retired: true,
+      otherLength: atOtherLength(p),
       together: null,
       compared: null,
       partOfLead: false,
@@ -241,7 +279,50 @@ export function buildSessionDetailRows(
 }
 
 /**
- * The Total row: sums of the column; utilization is over the sessions that have a capacity. Delta is
+ * The rows to add, at 0, for sessions that run with nobody enrolled: this season's that match a row Session Details
+ * would call "not offered", and last season's that match a row it would compare with nothing. For Session Details and
+ * the Session Enrollment Comparison only: the charts and the length table show the sessions somebody is in. Rows that
+ * already pair, last year's embedded sessions added to a row, and a split's other parts need none. An added row has
+ * no Max, so the Total row's Max and percent stay the same.
+ */
+export function sessionsAtZero(
+  currentRows: readonly SessionBreakdown[],
+  priorRows: readonly SessionBreakdown[],
+  seasons: PairingSeasons,
+  run: SessionsRun | undefined,
+  serverPairs?: readonly ApiOverviewPair[]
+): { current: SessionBreakdown[]; prior: SessionBreakdown[] } {
+  if (!run) return { current: [], prior: [] }
+  const rows = buildSessionDetailRows(currentRows, priorRows, true, seasons, undefined, serverPairs)
+  const notOffered = new Set(rows.filter((r) => r.retired).map((r) => r.priorCmId))
+  const comparedWithNothing = new Set(
+    rows.filter((r) => !r.retired && !r.partOfLead && r.priorEnrolled === null).map((r) => r.cmId)
+  )
+  const added = sessionsWithNobody(
+    { current: currentRows, prior: priorRows },
+    {
+      current: rollUpTliSessions(currentRows).filter((r) =>
+        comparedWithNothing.has(r.session_cm_id)
+      ),
+      prior: rollUpTliSessions(priorRows).filter((r) => notOffered.has(r.session_cm_id)),
+    },
+    seasons,
+    run
+  )
+  const atZero = (s: RunSession): SessionBreakdown => ({
+    session_cm_id: s.cm_id,
+    session_name: s.name,
+    session_type: s.session_type,
+    count: 0,
+    capacity: null,
+    utilization: null,
+  })
+  return { current: added.current.map(atZero), prior: added.prior.map(atZero) }
+}
+
+/**
+ * The Total row: sums of the column; the Max's percent is over the sessions that have one, and
+ * `inMax` says how many campers that is when it is not Total Enrolled. Delta is
  * Total Enrolled minus the prior total, so a session new this year (no prior, "—" in its own Delta)
  * still counts toward the change, as the PR 10 mock's total does. A picked split's delta is its campers together,
  * and `compared` says how many when that is not Total Enrolled.
@@ -250,14 +331,15 @@ export function sessionDetailTotals(rows: readonly SessionDetailRow[]) {
   const sum = (pick: (r: SessionDetailRow) => number | null) =>
     rows.reduce((acc, r) => acc + (pick(r) ?? 0), 0)
   const capacity = sum((r) => r.capacity)
-  const enrolledWithCapacity = sum((r) => (r.capacity ? r.enrolled : null))
+  const inMax = sum((r) => (r.inMax ? r.enrolled : null))
   const enrolled = sum((r) => r.enrolled)
   const priorEnrolled = sum((r) => r.priorEnrolled)
   const compared = sum((r) => (r.partOfLead ? null : (r.compared ?? r.enrolled)))
   return {
     enrolled,
-    capacity,
-    utilization: capacity > 0 ? (enrolledWithCapacity / capacity) * 100 : null,
+    capacity: capacity || null,
+    utilization: capacity > 0 ? (inMax / capacity) * 100 : null,
+    inMax: capacity > 0 && inMax !== enrolled ? inMax : null,
     priorEnrolled,
     delta: compared - priorEnrolled,
     compared: compared === enrolled ? null : compared,

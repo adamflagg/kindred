@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  KIT_AMBER_NOTE,
-  KIT_FLABEL,
-  KIT_FIELD,
-  KIT_LINK_SM,
-  KIT_SMALL,
-} from '../../../../kit/tokens'
+import { KIT_AMBER_NOTE, KIT_FIELD, KIT_FIELD_LABEL, KIT_LINK_SM } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 
 const WHOLE = /^\d+$/
+
+interface Tiers {
+  bands: Band[]
+  income_ceiling: string | null
+  floor_tier?: number
+}
 
 /**
  * The tiers editor (spec §6.2 E.2; owner Q6): start, band width, number of tiers and the income ceiling; the bands
@@ -19,20 +19,24 @@ const WHOLE = /^\d+$/
  */
 export function TiersEditor({
   tiers,
+  seed = tiers,
   onContent,
   problem,
 }: {
-  tiers: { bands: Band[]; income_ceiling: string | null; floor_tier?: number }
+  /** The section as opened: what "was" and the saved section's other settings read. */
+  tiers: Tiers
+  /** What the boxes start from, when that is not the section as opened: my edit put on someone else's draft. */
+  seed?: Tiers | undefined
   onContent: (content: Record<string, unknown> | null) => void
   problem: string | null
 }) {
-  const even = evenOf(tiers.bands)
-  const [start, setStart] = useState(String(even?.start ?? Number(tiers.bands[0]?.lower ?? 0)))
+  const even = evenOf(seed.bands)
+  const [start, setStart] = useState(String(even?.start ?? Number(seed.bands[0]?.lower ?? 0)))
   const [width, setWidth] = useState(even === null ? '' : String(even.width))
-  const [count, setCount] = useState(String(tiers.bands.length))
-  const [ceiling, setCeiling] = useState(tiers.income_ceiling ?? '')
+  const [count, setCount] = useState(String(seed.bands.length))
+  const [ceiling, setCeiling] = useState(seed.income_ceiling ?? '')
   const [byHand, setByHand] = useState(even === null)
-  const [tops, setTops] = useState<string[]>(tiers.bands.map((b) => b.upper ?? ''))
+  const [tops, setTops] = useState<string[]>(seed.bands.map((b) => b.upper ?? ''))
   const was = tiers.bands.length
 
   const bands = useMemo((): Band[] | null => {
@@ -77,7 +81,7 @@ export function TiersEditor({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Start $
           <input
             aria-label="Start"
@@ -86,7 +90,7 @@ export function TiersEditor({
             onChange={(e) => setStart(e.target.value)}
           />
         </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Band width $
           <input
             aria-label="Band width"
@@ -97,19 +101,20 @@ export function TiersEditor({
             onChange={(e) => setWidth(e.target.value)}
           />
         </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
-          Tiers
-          <input
-            aria-label="Tiers"
-            className={`${KIT_FIELD} w-14 text-right`}
-            value={count}
-            onChange={(e) => setCount(e.target.value)}
-          />
-          {count !== String(was) && (
-            <span className="text-amber-700 dark:text-amber-400">{`was ${String(was)}`}</span>
-          )}
-        </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        {/* The "was" sits beside the label, not in it, so it does not turn bold with it. */}
+        <span className="inline-flex items-center gap-1.5">
+          <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
+            Tiers
+            <input
+              aria-label="Tiers"
+              className={`${KIT_FIELD} w-14 text-right`}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+            />
+          </label>
+          {count !== String(was) && <span className={KIT_AMBER_NOTE}>{`was ${String(was)}`}</span>}
+        </span>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Income ceiling
           <DefRef n={3} /> $
           <input
@@ -125,7 +130,7 @@ export function TiersEditor({
       {byHand && (
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: Math.max(0, Number(count) - 1) }, (_, i) => (
-            <label key={i} className={`${KIT_SMALL} inline-flex items-center gap-1`}>
+            <label key={i} className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1`}>
               {`Tier ${String(i + 1)} top $`}
               <input
                 aria-label={`Tier ${String(i + 1)} top`}

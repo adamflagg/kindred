@@ -120,11 +120,11 @@ class DebugParseRepository:
         """
         try:
             result = self.pb.collection(self.COLLECTION_NAME).get_list(
+                per_page=1,
                 query_params={
                     "filter": f'original_request = "{pb_escape(original_request_id)}"',
                     "sort": "-created",
-                    "perPage": 1,
-                }
+                },
             )
 
             if not result.items:
@@ -189,13 +189,13 @@ class DebugParseRepository:
             page = (offset // limit) + 1 if limit > 0 else 1
 
             result = self.pb.collection(self.COLLECTION_NAME).get_list(
+                page=page,
+                per_page=limit,
                 query_params={
                     "filter": filter_str,
                     "sort": "-created",
-                    "perPage": limit,
-                    "page": page,
                     "expand": "original_request,original_request.requester",
-                }
+                },
             )
 
             items = [self._format_record_with_expand(record) for record in result.items]
@@ -215,10 +215,10 @@ class DebugParseRepository:
         """
         try:
             result = self.pb.collection(self.COLLECTION_NAME).get_list(
+                per_page=100,
                 query_params={
                     "filter": f'original_request = "{pb_escape(original_request_id)}"',
-                    "perPage": 100,
-                }
+                },
             )
 
             if not result.items:
@@ -241,7 +241,7 @@ class DebugParseRepository:
         try:
             deleted_count = 0
             while True:
-                result = self.pb.collection(self.COLLECTION_NAME).get_list(query_params={"perPage": 100})
+                result = self.pb.collection(self.COLLECTION_NAME).get_list(per_page=100)
 
                 if not result.items:
                     break
@@ -352,10 +352,10 @@ class DebugParseRepository:
             filter_str = f'requester_id = {requester_cm_id} && original_text = "{pb_escape(text_to_match)}"'
 
             bunk_results = self.pb.collection("bunk_requests").get_list(
+                per_page=100,
                 query_params={
                     "filter": filter_str,
-                    "perPage": 100,
-                }
+                },
             )
 
             if not bunk_results.items:
@@ -408,10 +408,10 @@ class DebugParseRepository:
         try:
             # Check debug_parse_results
             debug_result = self.pb.collection(self.COLLECTION_NAME).get_list(
+                per_page=1,
                 query_params={
                     "filter": f'original_request = "{pb_escape(original_request_id)}"',
-                    "perPage": 1,
-                }
+                },
             )
             has_debug = len(debug_result.items) > 0
 
@@ -439,7 +439,7 @@ class DebugParseRepository:
                         filter_str = f'requester_id = {requester_cm_id} && original_text = "{pb_escape(text_to_match)}"'
 
                         prod_result = self.pb.collection("bunk_requests").get_list(
-                            query_params={"filter": filter_str, "perPage": 1}
+                            per_page=1, query_params={"filter": filter_str}
                         )
                         has_production = len(prod_result.items) > 0
 

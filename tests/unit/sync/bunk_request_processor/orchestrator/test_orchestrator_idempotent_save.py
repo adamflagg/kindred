@@ -235,9 +235,8 @@ class TestPhase1ApiFailuresHoldBackTheirSource:
     @pytest.mark.asyncio
     async def test_a_model_that_answered_with_nothing_does_not_hold_its_answer_back(self, orchestrator: Any) -> None:
         empty = ParseResult(
-            is_valid=False,
+            is_valid=True,
             parse_request=_parse_request(1000003),
-            metadata={"failure_reason": "AI returned no valid parsed requests"},
         )
 
         await self._run_phase1(orchestrator, [empty])

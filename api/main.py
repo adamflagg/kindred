@@ -267,11 +267,6 @@ def create_app() -> FastAPI:
             "load_user_info": False,
         }
 
-    @app.get("/api/user/me")
-    async def get_current_user_info(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
-        """Get current user information including permissions."""
-        return user.to_dict()
-
     @app.get("/api/version", response_model=ApiVersionResponse)
     async def get_api_version(user: AuthUser = Depends(get_current_user)) -> ApiVersionResponse:
         """The version this image was built at (KINDRED_VERSION), or "dev".

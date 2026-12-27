@@ -6,10 +6,11 @@ import { useAuth } from '../contexts/AuthContext'
 import { BunkRequestRow } from './BunkRequestRow'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { StateLine } from '../kit/States'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -20,8 +21,8 @@ interface CamperRequestSummaryProps {
 
 /**
  * Renders the full set of bunk requests submitted by a given requester
- * (other than age_preference rows), used in the expanded request row so
- * reviewers can see all asks from a single camper at a glance. The
+ * (age preferences last), used in the expanded request row so reviewers
+ * can see all asks from a single camper at a glance. The
  * `currentRequestId` row gets a "you are here" ring highlight.
  */
 export function CamperRequestSummary({
@@ -44,7 +45,7 @@ export function CamperRequestSummary({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () => {
       return pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && (merged_into = "" || merged_into = null)`,
+        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
         sort: '-is_first_requested,request_type',
       })
     },
@@ -87,9 +88,9 @@ export function CamperRequestSummary({
 
   const isLoading = isAuthLoading || isLoadingRequests || isLoadingPersons
   const nonAgeRequests = requests.filter((r) => r.request_type !== 'age_preference')
-  const agePreferenceRequest = requests.find((r) => r.request_type === 'age_preference')
-  const isEmpty =
-    !isLoading && !isErrorRequests && nonAgeRequests.length === 0 && !agePreferenceRequest
+  // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
+  const agePreferenceRequests = requests.filter((r) => r.request_type === 'age_preference')
+  const isEmpty = !isLoading && !isErrorRequests && requests.length === 0
 
   // Modal is rendered outside the branched body so that a transient loading
   // state — e.g. when the user updates a request's target from inside the
@@ -109,7 +110,9 @@ export function CamperRequestSummary({
   if (isLoading) {
     return (
       <>
-        <LoadingBlock variant="summary">Loading requests...</LoadingBlock>
+        <StateLine loading as="div" className="py-2">
+          Loading requests...
+        </StateLine>
         {modalNode}
       </>
     )
@@ -118,7 +121,9 @@ export function CamperRequestSummary({
   if (isErrorRequests) {
     return (
       <>
-        <ErrorPanel variant="summary" title="Failed to load requests" />
+        <StateLine tone="error" as="div" className="py-2">
+          Failed to load requests
+        </StateLine>
         {modalNode}
       </>
     )
@@ -127,13 +132,19 @@ export function CamperRequestSummary({
   if (isEmpty) {
     return (
       <>
-        <StateLine tone="mutedSmItalic" as="div" className="py-2">
+        <StateLine as="div" className="py-2">
           No other requests
         </StateLine>
         {modalNode}
       </>
     )
   }
+
+  const currentBadge = (
+    <Chip shape="pill" tone="ok">
+      Current request
+    </Chip>
+  )
 
   return (
     <div className="space-y-1">
@@ -144,7 +155,7 @@ export function CamperRequestSummary({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className={BUTTON_LOOK.forestOutlineXs}
+          className={KIT_BTN2}
           aria-label="Manage this camper's requests"
         >
           Manage this camper's requests
@@ -163,30 +174,30 @@ export function CamperRequestSummary({
               request={request}
               targetPerson={targetPerson}
               isCurrent={isCurrent}
-              badge={
-                isCurrent ? (
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="primary_15.primary.nodark"
-                    className="flex-shrink-0"
-                  >
-                    Current request
-                  </Chip>
-                ) : undefined
-              }
+              badge={isCurrent ? currentBadge : undefined}
             />
           </div>
         )
       })}
 
-      {agePreferenceRequest?.age_preference_target && (
-        <div
-          className={nonAgeRequests.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''}
-          data-testid={`request-row-${agePreferenceRequest.id}`}
-        >
-          <BunkRequestRow request={agePreferenceRequest} />
-        </div>
-      )}
+      {agePreferenceRequests.map((request, index) => {
+        const isCurrent = request.id === currentRequestId
+        return (
+          <div
+            key={request.id}
+            className={
+              index === 0 && nonAgeRequests.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''
+            }
+            data-testid={`request-row-${request.id}`}
+          >
+            <BunkRequestRow
+              request={request}
+              isCurrent={isCurrent}
+              badge={isCurrent ? currentBadge : undefined}
+            />
+          </div>
+        )
+      })}
 
       {modalNode}
     </div>

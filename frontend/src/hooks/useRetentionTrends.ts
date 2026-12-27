@@ -6,6 +6,7 @@
 
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { RetentionTrendsResponse } from '../types/metrics'
 import type { MetricsFilterOptions } from './useMetrics'
@@ -69,7 +70,7 @@ export function useRetentionTrends(currentYear: number, options: UseRetentionTre
       const response = await fetchWithAuth(`/api/metrics/retention-trends?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch retention trends')
+        throw new ApiError(error.detail ?? 'Failed to fetch retention trends', response.status)
       }
       return response.json()
     },

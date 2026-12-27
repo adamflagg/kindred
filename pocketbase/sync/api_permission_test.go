@@ -2,10 +2,17 @@ package sync
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestPermissionCheckExactMatch(t *testing.T) {
@@ -98,5 +105,91 @@ func TestSuperuserDoorIsOnlyOnThePullRoute(t *testing.T) {
 				t.Fatalf("ran=%v err=%v, want run=%v", ran, err, tc.wantRun)
 			}
 		})
+	}
+}
+
+// Naming the export in Run Sync or Run Phase starts the run its own route starts, so it takes the
+// same permission on top of the route's (kindred#2836). Sent through the routes
+// InitializeSyncService really registers.
+//
+// Not parallel: t.Setenv.
+func TestNamingTheExportTakesTheExportPermission(t *testing.T) {
+	// A dev checkout answers 400 to an export that got past the permission, so none starts here.
+	pinSheetsEnv(t, "", "")
+	t.Setenv("CAMPMINDER_SEASON_ID", "2026")
+
+	app, err := testapp.NewTestApp()
+	if err != nil {
+		t.Fatalf("NewTestApp: %v", err)
+	}
+	t.Cleanup(app.Cleanup)
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	users.Fields.Add(&core.JSONField{Name: "cached_permissions"}, &core.BoolField{Name: "is_admin"})
+	if err = app.Save(users); err != nil {
+		t.Fatal(err)
+	}
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb := pocketbase.NewWithConfig(pocketbase.Config{DefaultDataDir: t.TempDir(), HideStartBanner: true})
+	if err = InitializeSyncService(pb, &core.ServeEvent{App: app, Router: router}); err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tokens := map[string]string{}
+	for name, perms := range map[string][]string{
+		"bunking": {"bunking.manage"}, "exporter": {"sheets.export"}, "both": {"bunking.manage", "sheets.export"},
+		"admin": nil,
+	} {
+		user := core.NewRecord(users)
+		user.SetEmail(name + "@example.com")
+		user.SetRandomPassword()
+		user.Set("is_admin", name == "admin")
+		user.Set("cached_permissions", perms)
+		if err = app.Save(user); err != nil {
+			t.Fatalf("save %s: %v", name, err)
+		}
+		if tokens[name], err = user.NewAuthToken(); err != nil {
+			t.Fatalf("token for %s: %v", name, err)
+		}
+	}
+
+	const (
+		runExport   = "/api/custom/sync/run?year=2026&service=multi_workbook_export"
+		phaseExport = "/api/custom/sync/run-phase?year=2026&phase=export"
+	)
+	for _, c := range []struct {
+		who, target string
+		want        int
+		says        string
+	}{
+		{"bunking", runExport, http.StatusForbidden, "sheets.export"},
+		{"bunking", phaseExport, http.StatusForbidden, "sheets.export"},
+		{"exporter", runExport, http.StatusForbidden, "bunking.manage"},
+		{"exporter", phaseExport, http.StatusForbidden, "bunking.manage"},
+		{"both", runExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
+		{"both", phaseExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
+		{"admin", runExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
+		{"admin", phaseExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
+		// Any other job or phase takes the route's permission alone. No year, so none starts.
+		{"bunking", "/api/custom/sync/run?service=sessions", http.StatusBadRequest, errMissingYearParam},
+		{"bunking", "/api/custom/sync/run", http.StatusBadRequest, errMissingYearParam},
+		{"bunking", "/api/custom/sync/run-phase?phase=transform", http.StatusBadRequest, errMissingYearParam},
+	} {
+		req := httptest.NewRequest(http.MethodPost, c.target, http.NoBody)
+		req.Header.Set("Authorization", tokens[c.who])
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != c.want || !strings.Contains(rec.Body.String(), c.says) {
+			t.Errorf("%s POST %s = %d %s, want %d naming %q", c.who, c.target, rec.Code, rec.Body, c.want, c.says)
+		}
 	}
 }

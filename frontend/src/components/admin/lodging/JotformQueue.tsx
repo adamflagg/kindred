@@ -1,7 +1,7 @@
 /**
  * The unmatched queue, duplicates, and staff links (kindred#2759) — the adult
  * weekend's Requests tab since the kindred#2828 ruling of 2026-09-25, which
- * moved it off the Manage Jotform tab (that tab keeps setup and links here).
+ * moved it off the Setup page's Jotform tab (that tab keeps the form and links here).
  * Kindred never picks between candidates: every suggestion is a labelled
  * button, and any enrolled guest of the weekend can be chosen by hand.
  *
@@ -16,7 +16,7 @@
  * whose name matches is pre-selected, never linked on its own. Filers who
  * match a registration that is not enrolled are listed apart, needing nothing.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_LINK_SM } from '../../../kit/tokens'
 import { FilterListPicker } from '../../../kit/ListPicker'
 import { FileCheck2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -189,7 +189,7 @@ function UnmatchedItem({
                   {personCmId > 0 && enrolled.has(personCmId) && (
                     <button
                       type="button"
-                      className={BUTTON_LOOK.actionLinkPrimary}
+                      className={KIT_LINK_SM}
                       disabled={busy}
                       aria-label={`Link to ${suggestion.guest_name ?? ''}`}
                       onClick={() => {
@@ -218,7 +218,7 @@ function UnmatchedItem({
                 <span>{writeInSuggestionLabel(suggestion)}</span>
                 <button
                   type="button"
-                  className={BUTTON_LOOK.actionLinkPrimary}
+                  className={KIT_LINK_SM}
                   disabled={busy}
                   aria-label={`Link write-in ${suggestion.occupant_name}`}
                   onClick={() => {
@@ -258,7 +258,7 @@ function UnmatchedItem({
         />
         <button
           type="button"
-          className={BUTTON_LOOK.outlineMd}
+          className={KIT_BTN2}
           disabled={chosen === '' || busy}
           aria-label="Link chosen guest"
           onClick={() => {
@@ -273,7 +273,7 @@ function UnmatchedItem({
         </button>
         <button
           type="button"
-          className={BUTTON_LOOK.outlineMd}
+          className={KIT_BTN2}
           disabled={busy}
           onClick={() => {
             action.mutate({ kind: 'ignore', submissionId: item.submission_id })
@@ -315,7 +315,7 @@ function UnmatchedItem({
                 />
                 <button
                   type="button"
-                  className={BUTTON_LOOK.outlineMd}
+                  className={KIT_BTN2}
                   disabled={writeIn === undefined || busy}
                   aria-label="Link chosen write-in"
                   onClick={() => {
@@ -329,7 +329,7 @@ function UnmatchedItem({
             {offersNew && (
               <button
                 type="button"
-                className={BUTTON_LOOK.actionLinkPrimary}
+                className={KIT_LINK_SM}
                 disabled={busy}
                 onClick={() => {
                   setNewWriteIn('open')
@@ -365,9 +365,9 @@ function UnmatchedItem({
 // A repeat filer whose request changed is the one staff need to read, so it
 // carries the amber pill and sorts first; an identical re-filing is muted.
 const CHANGE_PILL: Readonly<Record<string, { label: string; tone: ChipTone }>> = {
-  identical: { label: 'Identical', tone: 'muted.muted-foreground.nodark' },
-  list: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
-  prose: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
+  identical: { label: 'Identical', tone: 'stone' },
+  list: { label: 'Changed', tone: 'amber' },
+  prose: { label: 'Changed', tone: 'amber' },
 }
 
 const changedFirst = (kind: string | null | undefined) =>
@@ -385,7 +385,7 @@ function DuplicateGroup({ group }: { group: JotformDuplicateGroupRow }) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-foreground truncate font-semibold">{group.guest_name}</span>
         {pill !== undefined && (
-          <Chip shape="full-2x0.5-xs-m" tone={pill.tone} className="shrink-0">
+          <Chip shape="pill" tone={pill.tone}>
             {pill.label}
           </Chip>
         )}
@@ -438,9 +438,7 @@ function ResolvedList({
     <Card as="section" pad="4" testId={testId}>
       <h3 className={TEXT_LOOK.groupHeading}>{`${title} (${String(rows.length)})`}</h3>
       {rows.length === 0 ? (
-        <StateLine tone="mutedSm" className="mt-2">
-          None yet
-        </StateLine>
+        <StateLine className="mt-2">None yet</StateLine>
       ) : (
         <ul className="divide-border/60 mt-1 divide-y">
           {rows.map((item) => {
@@ -461,7 +459,7 @@ function ResolvedList({
                 {undoable && (
                   <button
                     type="button"
-                    className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
+                    className={`${KIT_LINK_SM} ml-auto shrink-0`}
                     disabled={action.isPending}
                     aria-label={`${verb} ${item.submitted_name}`}
                     onClick={() => {
@@ -511,7 +509,7 @@ function SuggestedLinks({
             </span>
             <button
               type="button"
-              className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
+              className={`${KIT_LINK_SM} ml-auto shrink-0`}
               disabled={action.isPending}
               aria-label={`Link ${row.occupant_name} to ${row.filer_name}'s filing`}
               onClick={() => {
@@ -602,6 +600,7 @@ export function JotformQueue({
       error={queue.error}
       data={queue.data}
       label="Jotform queue"
+      onRetry={() => void queue.refetch()}
     >
       {(data) => {
         const mine = <T extends { session_cm_id: number }>(rows: readonly T[] | undefined) =>
@@ -666,9 +665,7 @@ export function JotformQueue({
                   </ul>
                 )}
                 {unmatched.length === 0 && unmapped.length === 0 && (
-                  <StateLine tone="mutedSm" className="mt-2">
-                    Every submission is matched to a guest.
-                  </StateLine>
+                  <StateLine className="mt-2">Every submission is matched to a guest.</StateLine>
                 )}
               </Card>
               <div className="flex flex-col gap-4">
@@ -715,9 +712,7 @@ export function JotformQueue({
                 {`Filed more than once (${String(duplicates.length)})`}
               </h3>
               {duplicates.length === 0 ? (
-                <StateLine tone="mutedSm" className="mt-2">
-                  Nobody has filed twice.
-                </StateLine>
+                <StateLine className="mt-2">Nobody has filed twice.</StateLine>
               ) : (
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {duplicates.map((group) => (

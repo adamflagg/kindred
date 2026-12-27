@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../utils/programUrls'
@@ -15,7 +15,7 @@ import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
 import { useSessionFilter } from '../hooks/useSessionFilter'
-import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { formatGradeName } from '../utils/gradeUtils'
 import { getSessionDisplayName, getParentSessionId } from '../utils/sessionDisplay'
@@ -41,14 +41,16 @@ import {
   FILTER_QUESTS,
   FILTER_TEENS,
 } from '../utils/allCampersUtils'
+import { queryKeys } from '../utils/queryKeys'
 import { liveOnly } from '../utils/retired'
-import { mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
-import type { MergedCamper } from '../utils/mergeMultiSessionCampers'
+import { enrollmentsOf, mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
+import type { Enrollment, MergedCamper } from '../utils/mergeMultiSessionCampers'
 import type { Camper, Session } from '../types/app-types'
 import type { BunksResponse } from '../types/pocketbase-types'
 import {
   SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
+  isAtCampSession,
   isTeenProgram,
 } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
@@ -57,12 +59,13 @@ import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
-import { EmptyPanel, LoadingBlock, SpinnerRing } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -94,14 +97,14 @@ function getPreferredName(camper: Camper): string | null {
 // Session colors - hash-based for stability across renames/additions
 // 8 visually distinct colors (no red/pink overlap) with dark mode support
 const SESSION_CHIP_TONES: readonly ChipTone[] = [
-  'emerald-100.emerald-800.b-emerald-200.d-emerald-900_40.emerald-300', // Green
-  'sky-100.sky-800.b-sky-200.d-sky-900_40.sky-300', // Blue
-  'violet-100.violet-800.b-violet-200.d-violet-900_40.violet-300', // Purple
-  'amber-100.amber-800.b-amber-200.d-amber-900_40.amber-300', // Orange
-  'rose-100.rose-800.b-rose-200.d-rose-900_40.rose-300', // Pink
-  'teal-100.teal-800.b-teal-200.d-teal-900_40.teal-300', // Teal
-  'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300', // Gray
-  'indigo-100.indigo-800.b-indigo-200.d-indigo-900_40.indigo-300', // Deep blue
+  'ok', // Green
+  'sky', // Blue
+  'purple', // Purple
+  'amber', // Orange
+  'pink', // Pink
+  'teal', // Teal
+  'stone', // Gray
+  'indigo', // Deep blue
 ]
 
 function sessionChipTone(sessionName: string): ChipTone {
@@ -112,17 +115,32 @@ function sessionChipTone(sessionName: string): ChipTone {
     hash = hash & hash // Convert to 32-bit integer
   }
   const index = Math.abs(hash) % SESSION_CHIP_TONES.length
-  return SESSION_CHIP_TONES[index] ?? 'stone-100.stone-700.b-stone-200.nodark'
+  return SESSION_CHIP_TONES[index] ?? 'stone'
 }
 
 // Bunk area color with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
-  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
-  if (bunkName.startsWith('AG-'))
-    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
-  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+  if (bunkName.startsWith('B-')) return 'sky'
+  if (bunkName.startsWith('G-')) return 'pink'
+  if (bunkName.startsWith('AG-')) return 'purple'
+  return 'stone'
+}
+
+/**
+ * A camper with no cabin at all is unassigned, and so is one with no cabin in a session that has cabins this season
+ * (owner ruling 2026-12-23). `counts` limits the second half to a picked session.
+ */
+function isUnassigned(
+  camper: MergedCamper,
+  cabinSessionCmIds: ReadonlySet<number>,
+  counts: (enrollment: Enrollment) => boolean = () => true
+): boolean {
+  const withoutCabin = enrollmentsOf(camper).filter((e) => e.bunk_pb_id === undefined)
+  return (
+    withoutCabin.length === enrollmentsOf(camper).length ||
+    withoutCabin.some((e) => cabinSessionCmIds.has(e.session_cm_id) && counts(e))
+  )
 }
 
 export default function AllCampersView() {
@@ -160,7 +178,13 @@ export default function AllCampersView() {
   }, [])
 
   // Fetch all valid sessions (summer camp types + teen programs for window-gated teen picker)
-  const { data: allSessions = [], isPending: sessionsPending } = useQuery({
+  const {
+    data: allSessions = [],
+    isPending: sessionsPending,
+    error: sessionsError,
+    isLoadingError: sessionsFailed,
+    refetch: refetchSessions,
+  } = useQuery({
     queryKey: ['all-sessions', currentYear],
     queryFn: async () => {
       const sessionTypeFilter = createInclusionFilter('session_type', [
@@ -179,8 +203,14 @@ export default function AllCampersView() {
 
   // Fetch all campers (summer camp types + teen programs; off-season teen
   // sessions are filtered out downstream via the window-gated dropdownSessions)
-  const { data: allCampers = [], isLoading } = useQuery({
-    queryKey: ['all-campers', currentYear],
+  const {
+    data: allCampers = [],
+    isLoading,
+    error: campersError,
+    isLoadingError: campersFailed,
+    refetch: refetchCampers,
+  } = useQuery({
+    queryKey: queryKeys.allCampersForYear(currentYear),
     queryFn: async () => {
       const sessionTypeFilter = createInclusionFilter('session_type', [
         ...SUMMER_CAMP_TYPES,
@@ -214,9 +244,22 @@ export default function AllCampersView() {
         bunks: bunksFromAssignments,
       })
 
-      return buildCampersFromData(attendees, maps.assignments, maps.bunks)
+      return buildCampersFromData(
+        attendees,
+        maps.assignments,
+        maps.bunks,
+        maps.assignmentsByEnrollment
+      )
     },
   })
+
+  // Nothing to list because a read failed: without the sessions every camper is filtered out. A later refresh that
+  // fails keeps the list it had, under one line.
+  const listError = (campersFailed ? campersError : null) ?? (sessionsFailed ? sessionsError : null)
+  const retryList = () => {
+    if (campersError) void refetchCampers()
+    if (sessionsError) void refetchSessions()
+  }
 
   // Fetch bunks for filtering
   const { data: bunksData } = useQuery({
@@ -228,6 +271,17 @@ export default function AllCampersView() {
   const allBunks = useMemo(() => {
     if (!bunksData) return []
     return filterSummerCampBunks(bunksData.bunks, bunksData.bunkPlans, allSessions)
+  }, [bunksData, allSessions])
+
+  // By type as well as by plan: CampMinder also plans a Quest's trips and a teen program's group, which are not cabins.
+  // Until the plans load, or if they fail to, every camp session counts, so nobody who needs a cabin is left out.
+  const cabinSessionCmIds = useMemo(() => {
+    const planned = bunksData && new Set(bunksData.bunkPlans.map((plan) => plan.session))
+    return new Set(
+      allSessions
+        .filter((s) => isAtCampSession(s) && (planned?.has(s.id) ?? true))
+        .map((s) => s.cm_id)
+    )
   }, [bunksData, allSessions])
 
   const filterBunk =
@@ -285,16 +339,10 @@ export default function AllCampersView() {
   // A merged row has no single session in context, so a past year's age is
   // read at the camper's earliest session start that year (owner ruling
   // 2026-09-24) — see utils/displayAge.ts.
-  const ageSessionStart = useCallback(
-    (camper: MergedCamper): string | undefined => {
-      const cmIds = [
-        camper.session_cm_id,
-        ...(camper.additionalSessions ?? []).map((s) => s.session_cm_id),
-      ]
-      return earliestSessionStart(cmIds.map((cmId) => allSessions.find((s) => s.cm_id === cmId)))
-    },
-    [allSessions]
-  )
+  const ageDayOf = (camper: MergedCamper) =>
+    earliestSessionStart(
+      enrollmentsOf(camper).map((e) => allSessions.find((s) => s.cm_id === e.session_cm_id))
+    )
 
   // Drop per-attendee camper records tied to off-season (non-window-gated)
   // sessions — e.g. year-round teen interns — before merge, so they never leak
@@ -311,8 +359,9 @@ export default function AllCampersView() {
 
   // Merge multi-session campers into single entries
   const mergedCampers: MergedCamper[] = useMemo(
-    () => mergeMultiSessionCampers(summerCampers, allSessions),
-    [summerCampers, allSessions]
+    () =>
+      mergeMultiSessionCampers(summerCampers, allSessions, (cmId) => cabinSessionCmIds.has(cmId)),
+    [summerCampers, allSessions, cabinSessionCmIds]
   )
 
   const scopedSessions = useMemo(
@@ -323,6 +372,7 @@ export default function AllCampersView() {
   // Filter and sort campers
   const filteredCampers = useMemo(() => {
     let filtered: MergedCamper[] = mergedCampers
+    let inPickedSession = (_: Enrollment) => true
 
     if (searchTerm) {
       const term = searchTerm.toLowerCase()
@@ -354,28 +404,24 @@ export default function AllCampersView() {
         const ids = sessionRelationships.get(filterSession) ?? [filterSession]
         ids.forEach((id) => relatedSessionIds.add(id))
       }
-      filtered = filtered.filter((camper) => {
-        const primary = allSessions.find((s) => s.cm_id === camper.session_cm_id)
-        if (primary && relatedSessionIds.has(primary.id)) return true
-        return (
-          camper.additionalSessions?.some((as) => {
-            const session = allSessions.find((s) => s.cm_id === as.session_cm_id)
-            return session ? relatedSessionIds.has(session.id) : false
-          }) ?? false
-        )
-      })
+      inPickedSession = (e) => relatedSessionIds.has(sessionPbIdByCmId.get(e.session_cm_id) ?? '')
+      filtered = filtered.filter((camper) => enrollmentsOf(camper).some(inPickedSession))
     }
 
     if (filterSex !== 'all') {
       filtered = filtered.filter((camper) => camper.gender === filterSex)
     }
 
-    if (filterBunk !== 'all') {
-      if (filterBunk === 'unassigned') {
-        filtered = filtered.filter((camper) => !camper.assigned_bunk)
-      } else {
-        filtered = filtered.filter((camper) => camper.assigned_bunk === filterBunk)
-      }
+    // Any of a camper's sessions can match, but only the picked session's when one is picked: a camper
+    // with a cabin in Session 2 and none in Session 3 is not unassigned in Session 2.
+    if (filterBunk === 'unassigned') {
+      filtered = filtered.filter((camper) =>
+        isUnassigned(camper, cabinSessionCmIds, inPickedSession)
+      )
+    } else if (filterBunk !== 'all') {
+      filtered = filtered.filter((camper) =>
+        enrollmentsOf(camper).some((e) => inPickedSession(e) && e.bunk_pb_id === filterBunk)
+      )
     }
 
     // Sort by name
@@ -388,12 +434,18 @@ export default function AllCampersView() {
     filterSession,
     filterSex,
     filterBunk,
+    cabinSessionCmIds,
     sessionRelationships,
-    allSessions,
+    sessionPbIdByCmId,
     campSessions,
     questSessions,
     teenSessions,
   ])
+
+  // The same rule as the Unassigned pick, so the count and the list agree
+  const unassignedCount = mergedCampers.filter((camper) =>
+    isUnassigned(camper, cabinSessionCmIds)
+  ).length
 
   // Check if any filters are active
   const hasActiveFilters =
@@ -540,227 +592,229 @@ export default function AllCampersView() {
             {hasActiveFilters && (
               <button
                 onClick={clearAllFilters}
-                className={BUTTON_LOOK.redIcon}
+                className={KIT_GLYPH_BTN_ON_GREEN}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
 
-            <Link to="/manage" className={BUTTON_LOOK.onForestIconMd} title="Admin Settings">
+            <Link to="/manage" className={KIT_GLYPH_BTN_ON_GREEN} title="Admin Settings">
               <Settings className="h-4 w-4" />
             </Link>
           </div>
         </ToolbarRow>
       </PageBandFrame>
 
+      {!listError && (campersError ?? sessionsError) && <FailedLine onRetry={retryList} />}
+
       {/* Results Section */}
-      <Card surface="stone" className="overflow-hidden">
-        {/* Results Header */}
-        <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
-              {filteredCampers.length}
-            </span>
-            <span className="text-stone-500 dark:text-stone-400">
-              {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
-              {filteredCampers.length !== mergedCampers.length && (
-                <span className="text-stone-400 dark:text-stone-500">
-                  {' '}
-                  of {mergedCampers.length}
-                </span>
+      {listError ? (
+        <LoadError label="camper" error={listError} onRetry={retryList} />
+      ) : (
+        <Card surface="stone" className="overflow-hidden">
+          {/* Results Header */}
+          <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
+            <div className="flex items-center gap-3">
+              <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
+                {filteredCampers.length}
+              </span>
+              <span className="text-stone-500 dark:text-stone-400">
+                {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
+                {filteredCampers.length !== mergedCampers.length && (
+                  <span className="text-stone-400 dark:text-stone-500">
+                    {' '}
+                    of {mergedCampers.length}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {/* Quick stats */}
+              {!hasActiveFilters && !searchTerm && (
+                <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
+                  <span>{mergedCampers.length - unassignedCount} assigned</span>
+                  <span className="text-stone-300 dark:text-stone-600">|</span>
+                  <span>{unassignedCount} unassigned</span>
+                </div>
               )}
-            </span>
+              {/* CSV export — respects active filters */}
+              {filteredCampers.length > 0 && (
+                <CsvButton
+                  onDownload={() => {
+                    const rows = buildCamperRows(filteredCampers, allSessions, {
+                      ageOf: (camper) =>
+                        getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                    })
+                    const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
+                    const genderPart = filterSexCsvSegment(filterSex)
+                    downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
+                  }}
+                />
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Quick stats */}
-            {!hasActiveFilters && !searchTerm && (
-              <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
-                <span>{mergedCampers.filter((c) => c.assigned_bunk).length} assigned</span>
-                <span className="text-stone-300 dark:text-stone-600">|</span>
-                <span>{mergedCampers.filter((c) => !c.assigned_bunk).length} unassigned</span>
-              </div>
-            )}
-            {/* CSV export — respects active filters */}
-            {filteredCampers.length > 0 && (
-              <CsvButton
-                onDownload={() => {
-                  const rows = buildCamperRows(filteredCampers, allSessions)
-                  const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
-                  const genderPart = filterSexCsvSegment(filterSex)
-                  downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
+          {/* Results List */}
+          {isLoading || sessionsPending || waitingFor !== null || !isTableVisible ? (
+            <LoadingBlock>Loading campers...</LoadingBlock>
+          ) : filteredCampers.length === 0 ? (
+            <EmptyPanel
+              frame={false}
+              icon={Search}
+              title="No campers found"
+              detail="Try adjusting your search or filters"
+              action={
+                (hasActiveFilters || searchTerm) && (
+                  <button onClick={clearAllFilters} className={KIT_LINK_CELL}>
+                    Clear all filters
+                  </button>
+                )
+              }
+            />
+          ) : (
+            <div ref={parentRef} className="overflow-auto" style={{ height: '600px' }}>
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  position: 'relative',
                 }}
-              />
-            )}
-          </div>
-        </div>
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+                  const camper = filteredCampers[virtualItem.index]
+                  if (!camper) return null
 
-        {/* Results List */}
-        {isLoading || waitingFor !== null ? (
-          <LoadingBlock variant="campers">Loading campers...</LoadingBlock>
-        ) : !isTableVisible ? (
-          <div className="flex h-64 items-center justify-center">
-            <SpinnerRing variant="stoneLight" size="6" />
-          </div>
-        ) : filteredCampers.length === 0 ? (
-          <EmptyPanel
-            variant="campers"
-            icon={Search}
-            title="No campers found"
-            detail="Try adjusting your search or filters"
-            action={
-              (hasActiveFilters || searchTerm) && (
-                <button onClick={clearAllFilters} className={BUTTON_LOOK.forestText}>
-                  Clear all filters
-                </button>
-              )
-            }
-          />
-        ) : (
-          <div ref={parentRef} className="overflow-auto" style={{ height: '600px' }}>
-            <div
-              style={{
-                height: `${rowVirtualizer.getTotalSize()}px`,
-                position: 'relative',
-              }}
-            >
-              {rowVirtualizer.getVirtualItems().map((virtualItem) => {
-                const camper = filteredCampers[virtualItem.index]
-                if (!camper) return null
+                  const session = allSessions.find((s) => s.cm_id === camper.session_cm_id)
+                  const sessionDisplayName = getSessionDisplayName(session, allSessions)
+                  const bunk = camper.expand?.assigned_bunk
+                  const bunkName = bunk && 'name' in bunk ? bunk.name : null
+                  const preferredName = getPreferredName(camper)
+                  const genderIdentity = getGenderIdentityDisplay(camper)
+                  const gradeLabel = formatGradeName(camper.grade_name, 'long')
 
-                const session = allSessions.find((s) => s.cm_id === camper.session_cm_id)
-                const sessionDisplayName = getSessionDisplayName(session, allSessions)
-                const bunk = camper.expand?.assigned_bunk
-                const bunkName = bunk && 'name' in bunk ? bunk.name : null
-                const preferredName = getPreferredName(camper)
-                const genderIdentity = getGenderIdentityDisplay(camper)
-                const gradeLabel = formatGradeName(camper.grade_name, 'long')
+                  // Get session URL for bunk link
+                  const parentSessionId = session ? getParentSessionId(session, allSessions) : null
+                  const parentSession = parentSessionId
+                    ? allSessions.find(
+                        (s) =>
+                          s.cm_id ===
+                          (typeof parentSessionId === 'string'
+                            ? parseInt(parentSessionId)
+                            : parentSessionId)
+                      )
+                    : session
+                  const sessionUrl = parentSession ? sessionNameToUrl(parentSession.name) : ''
 
-                // Get session URL for bunk link
-                const parentSessionId = session ? getParentSessionId(session, allSessions) : null
-                const parentSession = parentSessionId
-                  ? allSessions.find(
-                      (s) =>
-                        s.cm_id ===
-                        (typeof parentSessionId === 'string'
-                          ? parseInt(parentSessionId)
-                          : parentSessionId)
-                    )
-                  : session
-                const sessionUrl = parentSession ? sessionNameToUrl(parentSession.name) : ''
+                  return (
+                    <div
+                      key={camper.id}
+                      className="group absolute top-0 left-0 w-full"
+                      style={{
+                        height: `${virtualItem.size}px`,
+                        transform: `translateY(${virtualItem.start}px)`,
+                      }}
+                    >
+                      <div className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 flex h-full items-center gap-4 border-b border-stone-100 px-4 py-3 transition-colors duration-150 sm:px-6 dark:border-stone-800">
+                        {/* Name & Details */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors dark:text-stone-100"
+                            >
+                              {formatCamperName(camper)}
+                            </Link>
+                            {preferredName && (
+                              <span className="truncate text-sm text-stone-400 dark:text-stone-500">
+                                "{preferredName}"
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <span className="text-sm text-stone-500 dark:text-stone-400">
+                              {gradeLabel && `${gradeLabel} · `}
+                              {ageText(
+                                camper,
+                                currentYear,
+                                ageDayOf(camper),
+                                (age) => `${displayCampMinderAge(age)} yrs`
+                              )}
+                            </span>
+                            {genderIdentity && genderIdentity !== 'Unknown' && (
+                              <Chip
+                                shape="soft"
+                                tone={genderChipTone(getGenderCategory(genderIdentity))}
+                              >
+                                {genderIdentity}
+                              </Chip>
+                            )}
+                            <StatusBadge status={camper.attendee_status} />
+                          </div>
+                        </div>
 
-                return (
-                  <div
-                    key={camper.id}
-                    className="group absolute top-0 left-0 w-full"
-                    style={{
-                      height: `${virtualItem.size}px`,
-                      transform: `translateY(${virtualItem.start}px)`,
-                    }}
-                  >
-                    <div className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 flex h-full items-center gap-4 border-b border-stone-100 px-4 py-3 transition-colors duration-150 sm:px-6 dark:border-stone-800">
-                      {/* Name & Details */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors dark:text-stone-100"
-                          >
-                            {formatCamperName(camper)}
-                          </Link>
-                          {preferredName && (
-                            <span className="truncate text-sm text-stone-400 dark:text-stone-500">
-                              "{preferredName}"
+                        {/* Session Badge(s) */}
+                        <div className="hidden flex-shrink-0 items-center gap-1 sm:flex">
+                          <Chip as="div" shape="list" tone={sessionChipTone(sessionDisplayName)}>
+                            {sessionDisplayName}
+                          </Chip>
+                          {camper.additionalSessions?.map((as) => {
+                            const addSessionName =
+                              allSessions.find((s) => s.cm_id === as.session_cm_id)?.name ??
+                              as.session_name
+                            return (
+                              <Chip
+                                as="div"
+                                key={as.session_cm_id}
+                                shape="list"
+                                tone={sessionChipTone(addSessionName)}
+                              >
+                                {addSessionName}
+                              </Chip>
+                            )
+                          })}
+                        </div>
+
+                        {/* Bunk Badge / Unassigned */}
+                        <div className="w-28 flex-shrink-0 text-center">
+                          {bunkName ? (
+                            <ChipLink
+                              to={keepSeason(`/summer/session/${sessionUrl}/board`, search)}
+                              shape="list"
+                              tone={bunkAreaTone(bunkName)}
+                              title="View on bunk board"
+                            >
+                              <Home className="h-3.5 w-3.5" />
+                              {bunkName}
+                            </ChipLink>
+                          ) : (
+                            <span className="text-sm text-stone-400 italic dark:text-stone-500">
+                              Unassigned
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                          <span className="text-sm text-stone-500 dark:text-stone-400">
-                            {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(
-                              getDisplayAgeForYear(camper, currentYear, ageSessionStart(camper)) ??
-                                0
-                            )}{' '}
-                            yrs
-                          </span>
-                          {genderIdentity && genderIdentity !== 'Unknown' && (
-                            <Chip
-                              shape="full-1.5x0.5-xs"
-                              tone={genderChipTone(getGenderCategory(genderIdentity))}
-                            >
-                              {genderIdentity}
-                            </Chip>
-                          )}
-                          <StatusBadge status={camper.attendee_status} />
-                        </div>
-                      </div>
 
-                      {/* Session Badge(s) */}
-                      <div className="hidden flex-shrink-0 items-center gap-1 sm:flex">
-                        <Chip
-                          as="div"
-                          shape="lg-3x1.5-sm-m+border"
-                          tone={sessionChipTone(sessionDisplayName)}
+                        {/* CampMinder Link */}
+                        <a
+                          href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={KIT_GLYPH_BTN}
+                          title="Open in CampMinder"
                         >
-                          {sessionDisplayName}
-                        </Chip>
-                        {camper.additionalSessions?.map((as) => {
-                          const addSessionName =
-                            allSessions.find((s) => s.cm_id === as.session_cm_id)?.name ??
-                            as.session_name
-                          return (
-                            <Chip
-                              as="div"
-                              key={as.session_cm_id}
-                              shape="lg-3x1.5-sm-m+border"
-                              tone={sessionChipTone(addSessionName)}
-                            >
-                              {addSessionName}
-                            </Chip>
-                          )
-                        })}
+                          <CampMinderIcon className="size-6!" />
+                        </a>
                       </div>
-
-                      {/* Bunk Badge / Unassigned */}
-                      <div className="w-28 flex-shrink-0 text-center">
-                        {bunkName ? (
-                          <ChipLink
-                            to={keepSeason(`/summer/session/${sessionUrl}/board`, search)}
-                            shape="lg-3x1.5-sm-sb+f+border+duration-150+gap-1.5+hover-shadow-md+transition-all"
-                            tone={bunkAreaTone(bunkName)}
-                            title="View on bunk board"
-                          >
-                            <Home className="h-3.5 w-3.5" />
-                            {bunkName}
-                          </ChipLink>
-                        ) : (
-                          <span className="text-sm text-stone-400 italic dark:text-stone-500">
-                            Unassigned
-                          </span>
-                        )}
-                      </div>
-
-                      {/* CampMinder Link */}
-                      <a
-                        href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${BUTTON_LOOK.campMinderIcon} flex-shrink-0`}
-                        title="Open in CampMinder"
-                      >
-                        <CampMinderIcon className="h-6 w-6" />
-                      </a>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
+      )}
     </div>
   )
 }

@@ -7,7 +7,7 @@
  * the structured entry (auditSentences.ts). No expandable rows: hovering the
  * time shows the full date, seconds and IP.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -27,10 +27,10 @@ import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { Card } from '../../../kit/CardSurface'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { TYPE_TONE } from './auditStyles'
 import {
   TYPE_LABEL,
@@ -66,7 +66,7 @@ function Sentence({ parts }: { parts: SentencePart[] }) {
             return <b key={key}>{part.text}</b>
           case 'chip':
             return (
-              <Chip key={key} shape="md-1.5xpx-xs-m" tone="primary_12.primary.nodark">
+              <Chip key={key} shape="pill" tone="ok">
                 {part.text}
               </Chip>
             )
@@ -102,7 +102,7 @@ function Value({
   if (value === null) return <span className="text-muted-foreground">—</span>
   if (!isLongValue(value))
     return (
-      <Chip shape="r-1.5xpx-inherit" tone={tone} className={TEXT_LOOK.valueWrap}>
+      <Chip shape="value" tone={tone} className={TEXT_LOOK.valueWrap}>
         {value}
       </Chip>
     )
@@ -110,14 +110,10 @@ function Value({
     <div>
       {/* No `block` here: it overrides the display: -webkit-box that line-clamp needs, and the value
           then renders at full height. */}
-      <Chip
-        shape="r-1.5xpx-inherit"
-        tone={tone}
-        className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}
-      >
+      <Chip shape="value" tone={tone} className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}>
         {value}
       </Chip>
-      <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
+      <button type="button" onClick={onShowFull} className={KIT_LINK_SM}>
         full value
       </button>
     </div>
@@ -157,11 +153,7 @@ function BeforeAfterCells({
         {labelled && <span className={`${TEXT_LOOK.monoNote} mr-1`}>{change.field}</span>}
         <Value
           value={change[which]}
-          tone={
-            which === 'before'
-              ? 'red-100.noink.d-red-900_35.noink'
-              : 'emerald-100.noink.d-emerald-900_35.noink'
-          }
+          tone={which === 'before' ? 'value-before' : 'value-after'}
           onShowFull={() => onShowFull(change.field)}
         />
       </div>
@@ -171,7 +163,7 @@ function BeforeAfterCells({
       <td className={`${LOOK.td} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
-          <button type="button" onClick={onExpand} className={BUTTON_LOOK.linkXs}>
+          <button type="button" onClick={onExpand} className={KIT_LINK_SM}>
             show all {changes.length}
           </button>
         )}
@@ -204,7 +196,7 @@ function AuditRow({
         </span>
       </td>
       <td className={LOOK.td}>
-        <Chip shape="full-2x0.5-xs-m+f+nowrap" tone={TYPE_TONE[entry.type]}>
+        <Chip shape="pill" tone={TYPE_TONE[entry.type]}>
           {TYPE_LABEL[entry.type]}
         </Chip>
       </td>
@@ -300,8 +292,8 @@ export function AuditLogTab() {
   const log = useAuditLog(query)
   const actors = useAuditLogActors()
   const typeButtons: Array<AuditFilterType | 'all'> = ['all', ...AUDIT_FILTER_TYPES]
-  const activeType =
-    query.types.length === 1 ? query.types[0] : query.types.length === 0 ? 'all' : null
+  // Nothing is picked while an address asks for several types at once.
+  const activeType = query.types.length > 1 ? null : (query.types[0] ?? 'all')
 
   // One full-value dialog shared by every row (kindred#2880), rather than one
   // Modal instance per row. `openView` drives `isOpen`; `displayView` is
@@ -325,19 +317,16 @@ export function AuditLogTab() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search a person, role, collection, record id or field…"
         />
-        <div className={SWITCH_WELL['well-55']}>
-          {typeButtons.map((type) => (
-            <SwitchButton
-              key={type}
-              look="compact"
-              type="button"
-              on={activeType === type}
-              onClick={() => apply({ types: selectType(type) })}
-            >
-              {type === 'all' ? 'All' : TYPE_LABEL[type]}
-            </SwitchButton>
-          ))}
-        </div>
+        <Segmented<AuditFilterType | 'all'>
+          label="Type"
+          wrap
+          value={activeType}
+          options={typeButtons.map((type) => ({
+            value: type,
+            label: type === 'all' ? 'All' : TYPE_LABEL[type],
+          }))}
+          onChange={(type) => apply({ types: selectType(type) })}
+        />
         <NativeSelect
           aria-label="Person"
           value={query.actor}
@@ -351,17 +340,13 @@ export function AuditLogTab() {
             </option>
           ))}
         </NativeSelect>
-        <div className={SWITCH_WELL['well-55']}>
-          <SwitchButton
-            look="compact"
-            type="button"
-            title="Include sign-ins"
-            on={query.signIns}
-            onClick={() => apply({ signIns: !query.signIns })}
-          >
-            Sign-ins
-          </SwitchButton>
-        </div>
+        {/* One choice, on or off: picked is on. */}
+        <Segmented
+          label="Sign-ins"
+          value={query.signIns ? 'signIns' : null}
+          options={[{ value: 'signIns', label: 'Sign-ins', title: 'Include sign-ins' }]}
+          onChange={() => apply({ signIns: !query.signIns })}
+        />
       </Card>
       <ToolbarText variant="auditHint">
         Search matches who did it, who or what it was done to (name or email), role names,
@@ -369,7 +354,13 @@ export function AuditLogTab() {
         values.
       </ToolbarText>
 
-      <QueryGuard isLoading={log.isLoading} error={log.error} data={log.data} label="audit log">
+      <QueryGuard
+        isLoading={log.isLoading}
+        error={log.error}
+        data={log.data}
+        label="audit log"
+        onRetry={() => void log.refetch()}
+      >
         {(page) => (
           <>
             <ToolbarRow variant="auditCountLine">
@@ -380,9 +371,7 @@ export function AuditLogTab() {
             </ToolbarRow>
             <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
-                <StateLine tone="muted" as="div" className="p-10 text-center">
-                  No events match.
-                </StateLine>
+                <EmptyPanel frame={false} title="No events match." />
               ) : (
                 <div className="overflow-x-auto">
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After
@@ -391,7 +380,7 @@ export function AuditLogTab() {
                   <table className={LOOK.table}>
                     <thead className={LOOK.thead}>
                       <tr>
-                        <th className={`${LOOK.th} w-[130px]`}>When</th>
+                        <th className={`${LOOK.th} w-[166px]`}>When</th>
                         <th className={`${LOOK.th} w-[140px]`}>Who</th>
                         <th className={`${LOOK.th} w-[100px]`}>Type</th>
                         <th className={LOOK.th}>What happened</th>

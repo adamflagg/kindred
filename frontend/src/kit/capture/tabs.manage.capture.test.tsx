@@ -1,5 +1,5 @@
 // Commit A for plan 01, Manage group: the Manage tab well and the two lodging pill rows, pinned on the unmigrated
-// code. Mocks follow ManageLayout.test.tsx, LodgingSettingsTab.test.tsx and JotformPanel.test.tsx.
+// code. Mocks follow ManageLayout.test.tsx, WeekendSetupPage.test.tsx and JotformPanel.test.tsx.
 import { render } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -44,7 +44,7 @@ vi.mock('../../components/admin/lodging/JotformPanel', () => ({
 }))
 
 const { ManageLayout } = await import('../../components/ManageLayout')
-const { LodgingSettingsTab } = await import('../../components/admin/lodging/LodgingSettingsTab')
+const { WeekendSetupPage } = await import('../../components/admin/lodging/WeekendSetupPage')
 const { JotformPanel } = await vi.importActual<
   typeof import('../../components/admin/lodging/JotformPanel')
 >('../../components/admin/lodging/JotformPanel')
@@ -102,22 +102,22 @@ describe('plan 01 capture: Manage and lodging tabs', () => {
     expectFixture('page-tabs', 'manage-layout', normalisedOuterHtml(first!.parentElement!))
   })
 
-  it('page-tabs: the lodging settings sections', () => {
+  it('page-tabs: the Weekend Setup sections', () => {
     const view = render(
-      <MemoryRouter initialEntries={['/manage/lodging/aliases']}>
+      <MemoryRouter initialEntries={['/weekend/setup/aliases']}>
         <Routes>
-          <Route path="/manage/lodging/:section" element={<LodgingSettingsTab />} />
+          <Route path="/weekend/setup/:section" element={<WeekendSetupPage />} />
         </Routes>
       </MemoryRouter>
     )
-    const nav = view.container.querySelector('nav[aria-label="Lodging settings sections"]')
+    const nav = view.container.querySelector('nav[aria-label="Weekend setup sections"]')
     expect(nav).not.toBeNull()
-    expectFixture('page-tabs', 'lodging-settings', normalisedOuterHtml(nav!))
+    expectFixture('page-tabs', 'weekend-setup', normalisedOuterHtml(nav!))
   })
 
   it('page-tabs: the Jotform weekend tabs', () => {
     const view = render(
-      <MemoryRouter initialEntries={['/manage/lodging/jotform']}>
+      <MemoryRouter initialEntries={['/weekend/setup/jotform']}>
         <JotformPanel />
       </MemoryRouter>
     )

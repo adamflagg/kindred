@@ -29,8 +29,8 @@ import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
+import { placedByAreaRows } from '../utils/placedByArea'
 import { TrackBar } from '../kit/charts/Bars'
-import type { TrackTone } from '../kit/charts/chartLook'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
 import { formatSourceField } from '../utils/formatSourceField'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
@@ -42,10 +42,11 @@ import type { ImpossibilityReport, ValidationStatistics } from '../services/solv
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { getLogoPath } from '../config/branding'
-import { EmptyPanel, ErrorPanel, LoadingBlock } from '../kit/States'
+import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from '../kit/tokens'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -108,8 +109,9 @@ export interface PostCheckContentsProps {
   sessionCmId: number
   impossibilityReport?: ImpossibilityReport | undefined
   preCheckError?: boolean | undefined
-  sessionName?: string | undefined
-  year?: number | undefined
+  /** Required, so the separate window can't leave them out again: they name the PDF and pick the season it reads. */
+  sessionName: string
+  year: number
   /** See PostValidationResultsModalProps.isRefreshing. */
   isRefreshing?: boolean | undefined
   /**
@@ -144,6 +146,12 @@ export function parseIssueMessage(issue: PostCheckIssue): ParsedIssue {
     const requester = unsatMatch[1].replace(/\s*\(\d+\)$/, '').trim()
     const requested = unsatMatch[2].replace(/\s*\(\d+\)$/, '').trim()
     return { primary: requester, secondary: requested }
+  }
+
+  // No birthdate: the camper and their cabin (ISSUE_TYPE_NOTES says what to do)
+  if (issue.type === 'missing_birthdate' && issue.details) {
+    const d = issue.details as { person_name: string; bunk_name: string | null }
+    return { primary: d.person_name, secondary: d.bunk_name ?? 'not in a cabin' }
   }
 
   // Handle capacity exceeded
@@ -312,6 +320,7 @@ export function getIssueTypeLabel(type: string): string {
     unassigned_camper: 'Unassigned Campers',
     conflicting_request: 'Conflicting Requests',
     level_regression: 'Level Regression',
+    missing_birthdate: 'No Birthdate',
     age_flow_inversion: 'Age Flow Issues',
     isolation_risk: 'Isolation Risk',
     no_requests_satisfied: 'No Requests Met',
@@ -319,6 +328,11 @@ export function getIssueTypeLabel(type: string): string {
     campers_with_unsatisfied_valid_requests: 'Unsatisfied Requests',
   }
   return labels[type] ?? type.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
+}
+
+// One line under a group's heading, for a type whose rows can't say what to do about it
+const ISSUE_TYPE_NOTES: Record<string, string> = {
+  missing_birthdate: 'Add it in CampMinder. Until then, the age checks leave them out.',
 }
 
 // Satisfaction ring component - the visual centerpiece
@@ -454,11 +468,11 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
   const badgeTone = (): ChipTone => {
     switch (parsed.badgeColor) {
       case 'red':
-        return 'red-500_15.red-600.nodark'
+        return 'red-on-light'
       case 'amber':
-        return 'amber-500_15.amber-600.nodark'
+        return 'amber-on-light'
       default:
-        return 'muted.muted-foreground.nodark'
+        return 'stone'
     }
   }
 
@@ -484,7 +498,7 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
         )}
       </div>
       {parsed.badge && (
-        <Chip shape="r-1.5x0.5-10-m+nowrap" tone={badgeTone()}>
+        <Chip shape="mark" tone={badgeTone()}>
           {parsed.badge}
         </Chip>
       )}
@@ -511,21 +525,21 @@ function IssueGroup({
           bg: 'bg-red-500/8',
           border: 'border-red-500/20',
           icon: 'text-red-500',
-          badgeTone: 'red-500_15.red-600.nodark' as ChipTone,
+          badgeTone: 'red-on-light' as ChipTone,
         }
       case 'warning':
         return {
           bg: 'bg-amber-500/8',
           border: 'border-amber-500/20',
           icon: 'text-amber-500',
-          badgeTone: 'amber-500_15.amber-600.nodark' as ChipTone,
+          badgeTone: 'amber-on-light' as ChipTone,
         }
       default:
         return {
           bg: 'bg-forest-500/8',
           border: 'border-forest-500/20',
           icon: 'text-forest-500',
-          badgeTone: 'forest-500_15.forest-600.nodark' as ChipTone,
+          badgeTone: 'ok' as ChipTone,
         }
     }
   }
@@ -547,7 +561,7 @@ function IssueGroup({
         <div className="flex items-center gap-2">
           <Icon className={`h-4 w-4 ${styles.icon}`} />
           <span className="text-foreground text-sm font-medium">{getIssueTypeLabel(type)}</span>
-          <Chip shape="full-1.5x0.5-xs" tone={styles.badgeTone}>
+          <Chip shape="pill" tone={styles.badgeTone}>
             {issues.length}
           </Chip>
         </div>
@@ -560,6 +574,9 @@ function IssueGroup({
 
       {isExpanded && (
         <div className={`${styles.bg} border-t ${styles.border} max-h-40 overflow-y-auto`}>
+          {ISSUE_TYPE_NOTES[type] && (
+            <p className="text-muted-foreground px-3 pt-2 text-xs">{ISSUE_TYPE_NOTES[type]}</p>
+          )}
           <div className="divide-border/30 divide-y">
             {issues.map((issue, idx) => (
               <IssueItem key={idx} issue={issue} />
@@ -572,11 +589,11 @@ function IssueGroup({
 }
 
 const COHORT_TONE = {
-  got_nothing: 'red-100.red-800.nodark',
-  violated: 'amber-100.amber-800.nodark',
-  priority_unmet: 'pink-100.pink-800.nodark',
-  sacrificed_mp: 'orange-100.orange-800.nodark',
-  impossible_request: 'purple-100.purple-800.nodark',
+  got_nothing: 'red',
+  violated: 'amber',
+  priority_unmet: 'pink',
+  sacrificed_mp: 'orange',
+  impossible_request: 'purple',
 } as const satisfies Record<string, ChipTone>
 
 const COHORT_LABELS = {
@@ -589,7 +606,7 @@ const COHORT_LABELS = {
 
 function CohortPill({ cohort }: { cohort: FamilyCohort }) {
   return (
-    <Chip shape="full-2x0.5-xs-m" tone={COHORT_TONE[cohort]} className="shrink-0">
+    <Chip shape="pill" tone={COHORT_TONE[cohort]}>
       {COHORT_LABELS[cohort]}
     </Chip>
   )
@@ -636,7 +653,7 @@ export function PostCheckContents({
   const isPopoutRoute = location.pathname.endsWith('/post-check')
 
   const handlePopout = useCallback(() => {
-    const seg = sessionName ? sessionNameToUrl(sessionName) : String(sessionCmId)
+    const seg = sessionNameToUrl(sessionName)
     const path = scenarioId
       ? `/session/${seg}/post-check?scenario=${scenarioId}`
       : `/session/${seg}/post-check`
@@ -648,7 +665,7 @@ export function PostCheckContents({
       )
       void navigate(url)
     }
-  }, [sessionCmId, sessionName, scenarioId, location.search, navigate])
+  }, [sessionName, scenarioId, location.search, navigate])
 
   const [showDetails, setShowDetails] = useState(false)
   const [selectedCamperId, setSelectedCamperId] = useState<string | null>(null)
@@ -681,6 +698,7 @@ export function PostCheckContents({
   )
   // Need to compute these even when modal is closed since Modal might render conditionally
   const statistics = results.statistics
+  const placedRows = placedByAreaRows(statistics)
   // Memoize issues to prevent dependency array changes on every render
   const issues = useMemo(() => results.issues, [results.issues])
   const parentTotal = statistics.material_parent_requests ?? 0
@@ -957,9 +975,9 @@ export function PostCheckContents({
               {scenarioId && <span className="ml-1 opacity-70">(Draft)</span>}
             </p>
             {isRefreshing && (
-              <LoadingBlock variant="xs" testId="postcheck-refreshing">
+              <StateLine loading small as="div" testId="postcheck-refreshing">
                 Updating…
-              </LoadingBlock>
+              </StateLine>
             )}
           </div>
           {!isPopoutRoute && (
@@ -968,7 +986,7 @@ export function PostCheckContents({
               onClick={handlePopout}
               aria-label="Open in popout"
               title="Open this view in a separate window"
-              className={`${BUTTON_LOOK.mutedIconMd} absolute top-4 right-14`}
+              className={`${KIT_GLYPH_BTN} absolute top-[21px] right-14`}
             >
               <ExternalLink className="h-5 w-5" />
             </button>
@@ -1042,7 +1060,7 @@ export function PostCheckContents({
                       {familyCount} follow-up call{familyCount === 1 ? '' : 's'} recommended
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="red-200_80.red-900.nodark">
+                  <Chip shape="pill" tone="red">
                     {familyCount}
                   </Chip>
                 </div>
@@ -1133,36 +1151,30 @@ export function PostCheckContents({
               </div>
             )}
 
-          {/* Capacity by gender */}
-          {statistics.capacity_by_gender && (
+          {/* Placed by gender */}
+          {placedRows.length > 0 && (
             <div className="px-5 pt-3">
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-stone-900">Capacity by gender</h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
-                      Bunk fill compared to enrolled camper count
-                    </p>
-                  </div>
-                </div>
+                <h3 className="text-sm font-semibold text-stone-900">Placed by gender</h3>
+                <p className="mt-0.5 text-xs text-stone-500">Enrolled campers who have a cabin</p>
                 <div className="mt-2">
-                  {Object.entries(statistics.capacity_by_gender ?? {}).map(([g, cap]) => {
-                    const pct =
-                      cap.capacity > 0 ? Math.round((cap.assigned / cap.capacity) * 100) : 0
-                    const tone: TrackTone =
-                      cap.assigned > cap.capacity ? 'red' : pct >= 90 ? 'amber' : 'emerald'
-                    return (
-                      <div key={g} className="flex items-center gap-2 py-1.5">
-                        <span className="w-14 text-xs font-medium text-stone-700 capitalize">
-                          {g}
-                        </span>
-                        <TrackBar variant="capacity" pct={Math.min(pct, 100)} tone={tone} />
-                        <span className="min-w-[80px] text-right text-xs text-stone-600">
-                          {cap.assigned} / {cap.capacity}
-                        </span>
-                      </div>
-                    )
-                  })}
+                  {placedRows.map(({ label, placed, enrolled }) => (
+                    <div
+                      key={label}
+                      data-testid="placed-by-area"
+                      className="flex items-center gap-2 py-1.5"
+                    >
+                      <span className="w-16 text-xs font-medium text-stone-700">{label}</span>
+                      <TrackBar
+                        variant="capacity"
+                        pct={enrolled > 0 ? (placed / enrolled) * 100 : 0}
+                        tone={placed < enrolled ? 'amber' : 'emerald'}
+                      />
+                      <span className="min-w-[104px] text-right text-xs text-stone-600">
+                        {placed} of {enrolled} placed
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1181,7 +1193,7 @@ export function PostCheckContents({
                       {cabinCount} {cabinCount === 1 ? 'cabin' : 'cabins'} with warnings
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="orange-200_80.orange-900.nodark">
+                  <Chip shape="pill" tone="orange">
                     {cabinCount}
                   </Chip>
                 </div>
@@ -1202,12 +1214,8 @@ export function PostCheckContents({
                           return (
                             <Chip
                               key={idx}
-                              shape="full-2x0.5-xs"
-                              tone={
-                                issueSev === 'red'
-                                  ? 'red-200.red-900.nodark'
-                                  : 'amber-200.amber-900.nodark'
-                              }
+                              shape="pill"
+                              tone={issueSev === 'red' ? 'red-on-light' : 'amber-on-light'}
                             >
                               {getIssueTypeLabel(iss.type)}
                             </Chip>
@@ -1255,7 +1263,7 @@ export function PostCheckContents({
                       Items not covered by Families to contact or Cabins to review
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="stone-200.stone-700.nodark">
+                  <Chip shape="pill" tone="stone">
                     {groupedOtherIssues.reduce((sum, [, g]) => sum + g.issues.length, 0)}
                   </Chip>
                 </div>
@@ -1276,7 +1284,7 @@ export function PostCheckContents({
           {/* Success state message */}
           {issues.length === 0 && (
             <EmptyPanel
-              variant="allClear"
+              frame={false}
               icon={Sparkles}
               title="No issues detected. All bunking assignments look great!"
             />
@@ -1319,13 +1327,13 @@ export function PostCheckContents({
                           </span>
                         </div>
                         <Chip
-                          shape="full-2.5x1-xs-m"
+                          shape="pill"
                           tone={
                             stats.satisfaction_rate >= 0.8
-                              ? 'forest-500_15.forest-600.nodark'
+                              ? 'ok'
                               : stats.satisfaction_rate >= 0.5
-                                ? 'amber-500_15.amber-600.nodark'
-                                : 'red-500_15.red-600.nodark'
+                                ? 'amber'
+                                : 'red'
                           }
                         >
                           {Math.round(stats.satisfaction_rate * 100)}%
@@ -1364,31 +1372,21 @@ export function PostCheckContents({
               {formatDateLook(new Date(results.validated_at), 'usMonthDayYearTime')}
             </span>
             <LazyPdfExportButton
-              sessionName={sessionName ?? String(sessionCmId)}
-              year={year ?? new Date().getFullYear()}
+              sessionCmId={sessionCmId}
+              scenarioId={scenarioId}
+              sessionName={sessionName}
+              year={year}
               plannerName={plannerName}
               statistics={statistics}
-              impossibilityReport={
-                impossibilityReport ?? {
-                  total_impossible: 0,
-                  affected_campers: 0,
-                  by_reason: {},
-                  flat: [],
-                  mp_campers_entirely_impossible: [],
-                }
-              }
               issues={results.issues}
+              checkedAt={results.validated_at}
               {...(getLogoPath('large') ? { logoUrl: getLogoPath('large')! } : {})}
             />
           </div>
           {!hideCloseButton && onClose && (
             <button
               onClick={onClose}
-              className={
-                satisfactionRate >= 0.7 && errorCount === 0
-                  ? BUTTON_LOOK.outcomeGoodMd
-                  : BUTTON_LOOK.outcomeNeutralMd
-              }
+              className={satisfactionRate >= 0.7 && errorCount === 0 ? KIT_BTN : KIT_BTN2}
             >
               {satisfactionRate >= 0.7 && errorCount === 0 ? 'Looks Great!' : 'Close'}
             </button>
@@ -1413,7 +1411,7 @@ export function PostCheckContents({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -1422,7 +1420,7 @@ export function PostCheckContents({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>
@@ -1472,8 +1470,8 @@ export default function PostValidationResultsModal({
         sessionCmId={sessionCmId}
         impossibilityReport={impossibilityReport}
         preCheckError={preCheckError}
-        sessionName={sessionName}
-        year={year}
+        sessionName={sessionName ?? String(sessionCmId)}
+        year={year ?? new Date().getFullYear()}
         isRefreshing={isRefreshing}
         onClose={onClose}
       />

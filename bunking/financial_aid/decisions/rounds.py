@@ -126,6 +126,7 @@ class RoundState:
     late_match_locked: Decimal = Decimal(0)
     late_match_posted_on: date | None = None
     late_match_lock_source: str = ""
+    late_match_locked_at: datetime | None = None  # when its tick was recorded, as `locked_at` is the round's
     # Owner answer to Q1 (2026-12-16): how much the standing lock was lowered for the cost (`lower` events since its
     # post): CampMinder held the award lower by the amount the over-cost to-do named, so Posted follows it. 0 when none.
     lowered: Decimal = Decimal(0)
@@ -137,6 +138,7 @@ _NO_LATE_MATCH: Final[dict[str, Any]] = {
     "late_match_locked": Decimal(0),
     "late_match_posted_on": None,
     "late_match_lock_source": "",
+    "late_match_locked_at": None,
 }
 
 
@@ -159,6 +161,25 @@ REGULAR_OPEN: Final = "regular_open"
 
 def _converted_lock(state: RoundState, event: DecisionEvent) -> bool:
     return state.round == 1 and bool((event.snapshot or {}).get(REGULAR_OPEN))
+
+
+def offers_nothing(event: DecisionEvent) -> bool:
+    """A Round 1 `post` that offers the family nothing: the camp's match CampMinder posted on its own, on a match-only
+    request (nothing priced it and all of it is the match, as `only_a_match` reads the round) or moved to the form's
+    request that took it over (REGULAR_OPEN). It is money the family has, and no offer staff made. A priced Round 1
+    the match covers whole is an offer, and so is a late match's own tick (`match_post`)."""
+    if event.kind != "post" or event.round != 1:
+        return False
+    snapshot, match = event.snapshot or {}, _lock_match(event.snapshot)
+    return bool(snapshot.get(REGULAR_OPEN)) or (snapshot.get("result") is None and match > 0 and event.amount == match)
+
+
+def only_a_match(state: RoundState) -> bool:
+    """A posted Round 1 recorded from CampMinder's match line alone: all of it is the camp's match, and nothing priced
+    it, so it is no offer to the family (owner, 2026-12-23). A round staff offered keeps its pricing result, so it is
+    the camp's own even when the match covers all of it."""
+    priced = (state.snapshot or {}).get("result") is not None
+    return not priced and state.match_in_lock > 0 and state.locked_amount == state.match_in_lock
 
 
 def late_match_due(state: RoundState) -> Decimal:
@@ -192,6 +213,7 @@ def _apply_match_event(state: RoundState, event: DecisionEvent) -> RoundState:
             late_match_locked=amount,
             late_match_posted_on=event.effective_on,
             late_match_lock_source=event.lock_source,
+            late_match_locked_at=event.created,
         )
     return replace(state, locked_amount=(state.locked_amount or Decimal(0)) - state.late_match_locked, **_NO_LATE_MATCH)
 

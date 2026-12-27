@@ -1,6 +1,6 @@
 /**
  * The Rules tab's two reads (spec §7.5; D39, D76). `useApiWithAuth` is NOT mocked: the header
- * assertion reads what reaches the network. The hook's own retry rule (aidRetry) applies, so the test
+ * assertion reads what reaches the network. The app's retry rule (utils/queryRetry.ts) applies, so the test
  * proves a server answer (a 404 "no rules yet", a 500) is read once and a dropped connection twice.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { APPROVED_RULES, rulesDraft } from '../../components/camperships/season/rules/rulesFixtures'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidApprovedRules, useAidRulesDraft } from './useAidRules'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -34,8 +35,8 @@ const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body),
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(() => {
-  // retryDelay 0 so a retried call shows up within the test; the retry count is the hook's own.
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  // retryDelay 0 so a retried call shows up within the test; the retry count is the app's own rule.
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   granted = ['financial_aid.view']
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => ok(APPROVED_RULES))
 })

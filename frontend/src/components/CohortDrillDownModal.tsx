@@ -18,7 +18,7 @@ import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gr
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
 import type { CohortRelationsMap } from '../hooks/useCohortRequestRelations'
 import { Chip } from '../kit/Chip'
-import { StateLine } from '../kit/States'
+import { EmptyPanel } from '../kit/States'
 
 export type CohortKind = 'school' | 'congregation' | 'city'
 
@@ -74,13 +74,13 @@ function getRelationBadge(
   if (relationType === 'bunk_with') {
     return {
       text: `Requested to bunk with ${selfDisplayName}`,
-      tone: 'emerald-100.emerald-700.d-emerald-900_40.emerald-300',
+      tone: 'ok',
     }
   }
   if (relationType === 'not_bunk_with') {
     return {
       text: `Not to bunk with ${selfDisplayName}`,
-      tone: 'rose-100.rose-700.d-rose-900_40.rose-300',
+      tone: 'red',
     }
   }
   return null
@@ -174,9 +174,7 @@ export function CohortDrillDownModal({
       {...(reserveSidePanel ? { backdropInsetRight: '28rem' } : {})}
     >
       {count === 0 ? (
-        <StateLine tone="mutedSm" className="p-6">
-          No other campers in this session match.
-        </StateLine>
+        <EmptyPanel frame={false} title="No other campers in this session match." />
       ) : (
         <ul className="divide-border divide-y">
           {attendees.map((a) => {
@@ -218,7 +216,7 @@ export function CohortDrillDownModal({
                 <div className="flex items-center gap-2">
                   {relationBadge && (
                     <Chip
-                      shape="r-1.5x0.5-xs-m+f+gap-1"
+                      shape="pill"
                       tone={relationBadge.tone}
                       data-testid="cohort-modal-relation"
                       data-relation={relation?.type}
@@ -228,8 +226,8 @@ export function CohortDrillDownModal({
                   )}
                   {relation?.mutual && (
                     <Chip
-                      shape="r-1.5x0.5-xs-m+f"
-                      tone="emerald-100.emerald-700.d-emerald-900_40.emerald-300"
+                      shape="pill"
+                      tone="ok"
                       data-testid="cohort-modal-mutual"
                       title="Mutual — both campers requested each other"
                     >

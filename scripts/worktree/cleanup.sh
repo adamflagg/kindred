@@ -5,7 +5,10 @@
 #   ./scripts/worktree/cleanup.sh <feature-name> [--force|--keep-branch]
 #   ./scripts/worktree/cleanup.sh --all-merged
 #   ./scripts/worktree/cleanup.sh fix-auth-bug
-#   ./scripts/worktree/cleanup.sh fix-auth-bug --force  # Force cleanup even if PR not merged
+#   ./scripts/worktree/cleanup.sh fix-auth-bug --force  # Delete it even if its work is not merged
+#
+# Without --force a worktree is removed only when it is clean and its HEAD is in a
+# merged PR of its branch. --all-merged leaves the others in place and carries on.
 #
 # If KINDRED_GUIDE_DIR names a staff-guide checkout holding a paired worktree
 # (made by `new.sh <name> --guide`) at $KINDRED_GUIDE_DIR/.worktrees/<name>, it
@@ -46,12 +49,46 @@ resolve_branch() {
     git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null || true
 }
 
-# Check if a PR for this branch was merged (the only safe heuristic)
-is_pr_merged() {
-    local branch="$1"
-    local state
-    state=$(gh pr list --head "$branch" --state merged --json state --jq '.[0].state' 2>/dev/null)
-    [ "$state" = "MERGED" ]
+# "<number> <head commit>" for every merged PR that used this branch name.
+merged_prs() {
+    gh pr list --head "$1" --state merged --limit 100 --json number,headRefOid \
+        --jq '.[] | "\(.number) \(.headRefOid)"' 2>/dev/null || true
+}
+
+# Why this worktree must not be removed without --force; prints nothing when
+# everything in it is merged.
+#
+# A merged PR on the same branch NAME is not enough. Names get reused, and a
+# second round of work on an old name used to be deleted as merged, uncommitted
+# edits included. So the worktree has to be clean, and its HEAD has to be inside
+# the head of a merged PR -- any of them, not only the newest.
+#
+# .lefthook.yml's post-merge notifier makes the same HEAD check.
+unmerged_reason() {
+    local dir="$1" branch="$2" prs number oid changes unknown=""
+    prs="$(merged_prs "$branch")"
+    if [ -z "$prs" ]; then
+        echo "PR for $branch is not merged"
+        return
+    fi
+    while read -r number oid; do
+        # Not always here: "Update branch" on GitHub moves the head without us.
+        git -C "$dir" cat-file -e "$oid^{commit}" 2>/dev/null ||
+            git -C "$dir" fetch -q origin "refs/pull/$number/head" >/dev/null 2>&1 </dev/null || true
+        if ! git -C "$dir" cat-file -e "$oid^{commit}" 2>/dev/null; then
+            unknown="$unknown #$number"
+        elif git -C "$dir" merge-base --is-ancestor HEAD "$oid" 2>/dev/null; then
+            # Read after the merged check, so an unmerged branch is named as that.
+            changes="$(git -C "$dir" status --porcelain 2>&1)" || changes="unreadable"
+            [ -z "$changes" ] || echo "it has uncommitted changes"
+            return
+        fi
+    done <<< "$prs"
+    if [ -n "$unknown" ]; then
+        echo "could not fetch the head of merged PR$unknown to compare with"
+    else
+        echo "$branch has commits that are not in any merged PR of that name"
+    fi
 }
 
 # Remove the paired guide worktree new.sh --guide made, if there is one.
@@ -102,11 +139,14 @@ if [ "$1" = "--all-merged" ]; then
             continue
         fi
 
-        # Only clean if a merged PR exists for the branch it is REALLY on
-        if is_pr_merged "$branch"; then
-            echo -e "${GREEN}Cleaning up merged worktree: $name${NC}"
-            "$0" "$name"
+        # Only consider it if a merged PR exists for the branch it is REALLY on.
+        # The single-name run below decides whether what it holds is merged, and
+        # a refusal there must not stop the sweep.
+        [ -n "$(merged_prs "$branch")" ] || continue
+        if "$0" "$name"; then
             ((MERGED_COUNT++)) || true
+        else
+            echo -e "${YELLOW}Left in place: $name${NC}"
         fi
     done
 
@@ -127,7 +167,7 @@ if [ -z "$FEATURE_NAME" ]; then
     echo -e "${RED}Usage: $0 <feature-name> [--force|--keep-branch]${NC}"
     echo -e "       $0 --all-merged"
     echo -e ""
-    echo -e "Cleanup only works after the PR is merged (use --force to override)"
+    echo -e "Cleanup only works once everything in it is merged (use --force to override)"
     echo -e ""
     echo -e "Active worktrees:"
     if [ -d "$WORKTREES_DIR" ]; then
@@ -173,11 +213,14 @@ elif [ "$BRANCH_NAME" != "feature/$FEATURE_NAME" ]; then
     echo -e "${BLUE}Directory $FEATURE_NAME is on branch $BRANCH_NAME${NC}"
 fi
 
-# Only allow cleanup if PR is merged (protects work-in-progress)
-if [ -n "$BRANCH_NAME" ] && ! is_pr_merged "$BRANCH_NAME"; then
-    echo -e "${RED}Cannot clean up: PR for $BRANCH_NAME is not merged${NC}"
-    echo -e "Push your branch and merge the PR first, or use --force to override"
-    [ "$2" = "--force" ] || exit 1
+# Only allow cleanup if everything in it is merged (protects work-in-progress)
+if [ -n "$BRANCH_NAME" ]; then
+    REASON="$(unmerged_reason "$WORKTREE_DIR" "$BRANCH_NAME")"
+    if [ -n "$REASON" ]; then
+        echo -e "${RED}Cannot clean up $FEATURE_NAME: $REASON${NC}"
+        echo -e "Commit, push and merge the work first, or use --force to delete it"
+        [ "$2" = "--force" ] || exit 1
+    fi
 fi
 
 echo -e "${YELLOW}Cleaning up worktree: $FEATURE_NAME${NC}"

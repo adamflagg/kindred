@@ -1,5 +1,6 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 
 export interface WaitlistedPerson {
@@ -11,52 +12,45 @@ export interface WaitlistedPerson {
   position: number
 }
 
-interface GenderAvailability {
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
+/** How full a session's enrolled campers make its Max; `not_set` while staff have typed none. Never the bunk plan's. */
+export type MaxStatus = 'not_set' | 'open' | 'limited' | 'full'
+
+interface Waiting {
   waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
   waitlisted_by_grade: Record<number, number>
   waitlisted_persons: WaitlistedPerson[]
 }
 
-export interface SessionAvailabilityData {
+/** One gender's campers: its session has one Max and one status, so a gender has neither. */
+interface GenderAvailability extends Waiting {
+  enrolled: number
+}
+
+/** One group judged whole against its typed Max. */
+interface JudgedByMax {
   session_cm_id: number
   session_name: string
+  min_grade: number | null
+  max_grade: number | null
+  enrolled: number
+  max: number | null
+  status: MaxStatus
+}
+
+/** A session: `enrolled` counts its all-gender cabins, whose waitlists have rows of their own. */
+export interface SessionAvailabilityData extends JudgedByMax {
   session_type: string
   sort_order: number
   girls: GenderAvailability
   boys: GenderAvailability
 }
 
-export interface AGSessionAvailabilityData {
-  session_cm_id: number
-  session_name: string
+export interface AGSessionAvailabilityData extends JudgedByMax, Waiting {
   parent_session_name: string | null
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
-  waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
-  waitlisted_by_grade: Record<number, number>
-  waitlisted_persons: WaitlistedPerson[]
 }
 
-export interface TeenSessionAvailabilityData {
-  session_cm_id: number
-  session_name: string
+export interface TeenSessionAvailabilityData extends JudgedByMax, Waiting {
   session_type: string
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
-  waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
-  waitlisted_by_grade: Record<number, number>
-  waitlisted_persons: WaitlistedPerson[]
 }
 
 export interface SessionAvailabilityResponse {
@@ -85,7 +79,7 @@ export function useSessionAvailability(
       const response = await fetchWithAuth(`/api/metrics/session-availability?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch session availability')
+        throw new ApiError(error.detail ?? 'Failed to fetch session availability', response.status)
       }
       return response.json()
     },

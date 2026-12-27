@@ -32,8 +32,8 @@ import {
   type PipelinePhase,
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
-import { EmptyPanel, LoadingBlock } from '../../kit/States'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { EmptyPanel, StateLine } from '../../kit/States'
+import { KIT_BTN2, KIT_QUIET_LINK_CELL } from '../../kit/tokens'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
@@ -201,10 +201,7 @@ export default function PipelineDebugPage() {
           }
           action={
             <>
-              <button
-                onClick={() => setIsNewTraceOpen(true)}
-                className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
-              >
+              <button onClick={() => setIsNewTraceOpen(true)} className={KIT_BTN2}>
                 <Plus className="h-4 w-4" />
                 New Trace
               </button>
@@ -214,7 +211,7 @@ export default function PipelineDebugPage() {
                   setStalePhases(new Set())
                   void navigate('/summer/debug/pipeline')
                 }}
-                className={BUTTON_LOOK.mutedTextSmPipelineDebug}
+                className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-1.5 px-3`}
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to batch view
@@ -231,6 +228,7 @@ export default function PipelineDebugPage() {
           error={traceQuery.error}
           data={traceQuery.data}
           label="pipeline trace"
+          onRetry={() => void traceQuery.refetch()}
           emptyMessage="Trace not found."
         >
           {(trace) => (
@@ -275,7 +273,9 @@ export default function PipelineDebugPage() {
 
         {/* Running indicator */}
         {runFromPhase.isPending && (
-          <LoadingBlock variant="amberPaired">Running phase...</LoadingBlock>
+          <StateLine loading as="div">
+            Running phase...
+          </StateLine>
         )}
 
         <NewTraceModal
@@ -301,10 +301,7 @@ export default function PipelineDebugPage() {
         title="Pipeline Debug"
         subtitle="Trace and debug the full bunk request processing pipeline"
         action={
-          <button
-            onClick={() => setIsNewTraceOpen(true)}
-            className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
-          >
+          <button onClick={() => setIsNewTraceOpen(true)} className={KIT_BTN2}>
             <Plus className="h-4 w-4" />
             New Trace
           </button>
@@ -319,6 +316,7 @@ export default function PipelineDebugPage() {
         error={runsQuery.error}
         data={runsQuery.data}
         label="pipeline runs"
+        onRetry={() => void runsQuery.refetch()}
         emptyMessage="No pipeline runs found. Process requests with trace collection enabled to generate runs."
       >
         {(runsData) => (
@@ -344,6 +342,7 @@ export default function PipelineDebugPage() {
           error={summaryQuery.error}
           data={summaryQuery.data}
           label="pipeline summary"
+          onRetry={() => void summaryQuery.refetch()}
           emptyMessage="No summary data for this run."
         >
           {(summaryData) => (
@@ -353,7 +352,7 @@ export default function PipelineDebugPage() {
               onFiltersChange={setFilters}
               onRowClick={handleRowClick}
               isLoading={false}
-              error={summaryQuery.error}
+              error={null}
             />
           )}
         </QueryGuard>
@@ -362,7 +361,6 @@ export default function PipelineDebugPage() {
       {/* Prompt to select a run */}
       {!selectedRunId && runsQuery.data && runsQuery.data.items.length > 0 && (
         <EmptyPanel
-          variant="pipeline"
           icon={GitGraph}
           title="Select a pipeline run above to view the batch summary."
         />

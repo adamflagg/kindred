@@ -5,21 +5,30 @@ Fictional names only (tests/CLAUDE.md).
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from api.schemas.lodging import BunkingRequestVersion, JotformAccommodationAnswer, JotformNeedAnswer
+from api.schemas.lodging import (
+    BunkingRequestSummary,
+    BunkingRequestVersion,
+    JotformAccommodationAnswer,
+    JotformNeedAnswer,
+    JotformWriteInPerson,
+)
 from api.services.adult_need_answers import ADULT_CPAP_FIELD_CM_ID, HOUSING_ACCOMODATION_FIELD_CM_ID
 from api.services.jotform_bunking import (
     ROSTER_ROLES,
     JotformBunkingRows,
     JotformFiling,
     build_bunking_request,
+    build_write_in_request,
     coming_with_tokens,
     diff_items,
     filings_by_person,
+    filings_by_write_in,
     is_name_shaped,
     jotform_need_disagreements,
     normalize_request,
@@ -745,16 +754,218 @@ class TestOversizedRequestsStayCheap:
     """A filing with more items than any real request is not name-shaped, so it is
     never diffed item by item (the diff is quadratic in the item count)."""
 
-    def test_two_huge_disjoint_lists_read_as_prose_quickly(self) -> None:
-        import time
+    @staticmethod
+    def _disjoint_filings(items: int) -> list[BunkingRequestVersion]:
+        return [
+            _v(date, ", ".join(f"{word}{i}" for i in range(items)))
+            for date, word in (("08-03", "alpha"), ("08-04", "bravo"))
+        ]
 
-        first = ", ".join(f"alpha{i}" for i in range(400))
-        second = ", ".join(f"bravo{i}" for i in range(400))
-        started = time.perf_counter()
-        change = resolve_change([_v("08-03", first), _v("08-04", second)])
-        assert time.perf_counter() - started < 0.1
+    def _calls_to_resolve(self, items: int) -> int:
+        """The function calls made resolving two disjoint lists of `items` each:
+        the work done, whatever else the machine is doing."""
+        versions = self._disjoint_filings(items)
+        calls = 0
+
+        def count(_frame: object, event: str, _arg: object) -> None:
+            nonlocal calls
+            calls += event in ("call", "c_call")
+
+        before = sys.getprofile()
+        sys.setprofile(count)
+        try:
+            resolve_change(versions)
+        finally:
+            sys.setprofile(before)
+        return calls
+
+    def test_twice_the_items_is_about_twice_the_work(self) -> None:
+        # Linear work doubles; diffing item by item at least quadruples it. Both sizes are over
+        # MAX_NAME_ITEMS, and small enough that a lost guard fails in seconds.
+        assert self._calls_to_resolve(100) < 3 * self._calls_to_resolve(50)
+
+    def test_two_oversized_disjoint_lists_read_as_prose(self) -> None:
+        change = resolve_change(self._disjoint_filings(100))
         assert change is not None
         assert change.kind == "prose"
 
     def test_a_real_sized_list_is_still_name_shaped(self) -> None:
         assert is_name_shaped(", ".join(["Emma Johnson", "Liam Smith", "Olivia Chen"]))
+
+
+NAMED_FIELD_MAP = FIELD_MAP | {"first_name": "4", "last_name": "5"}
+# record id, date, first, last, {question id: answer}
+type Filed = tuple[str, str, str, str, dict[str, str]]
+
+
+class TestWriteInPeople:
+    """A write-in can stand for several people with a form each. Each one's request and
+    housing answers travel with their name, instead of only the newest form's."""
+
+    def _people(self, *filed: Filed, field_map: dict[str, str] | None = None) -> list[JotformWriteInPerson]:
+        return self._summary(*filed, field_map=field_map).people
+
+    def _summary(self, *filed: Filed, field_map: dict[str, str] | None = None) -> BunkingRequestSummary:
+        subs, answers, names = [], [], []
+        for record_id, date, first, last, given in filed:
+            sub = _sub(record_id, f"66{record_id}", 0, date, match_status="write_in")
+            sub.write_in_key = "k1"
+            subs.append(sub)
+            answers += [_ans(record_id, qid, text) for qid, text in given.items()]
+            names += [_ans(record_id, "4", first), _ans(record_id, "5", last)]
+        rows = JotformBunkingRows(
+            forms=[SimpleNamespace(id="form_ww", session_cm_id=SESSION, field_map=field_map or NAMED_FIELD_MAP)],
+            submissions=subs,
+            answers=answers,
+            names=names,
+        )
+        return build_write_in_request(filings_by_write_in(rows, session_cm_id=SESSION)["k1"])
+
+    def test_each_person_has_their_own_answers_and_name_in_the_order_they_first_filed(self) -> None:
+        people = self._people(
+            ("r3", "09-02", "Bruno", "Rook", {"22": "No", "29": "No"}),
+            ("r1", "08-03", "Naomi", "Trujillo", {"22": "Yes", "23": " A ground-floor room, please ", "29": "Yes"}),
+            ("r2", "08-20", "Odette", "Ivanchuk", {"29": "Yes, I use a CPAP machine"}),
+        )
+        assert [(p.name, p.accommodation.answer, p.accommodation.details, p.cpap, p.submitted_at) for p in people] == [
+            ("Naomi Trujillo", "Yes", "A ground-floor room, please", "Yes", "2026-08-03 09:00:00"),
+            ("Odette Ivanchuk", "", "", "Yes", "2026-08-20 09:00:00"),
+            ("Bruno Rook", "No", "", "No", "2026-09-02 09:00:00"),
+        ]
+
+    def test_one_form_lists_nobody_so_it_reads_as_before(self) -> None:
+        assert self._people(("r1", "08-03", "Naomi", "Trujillo", {"22": "Yes"})) == []
+
+    def test_one_person_who_filed_twice_is_one_person(self) -> None:
+        # Folded as the admin queue folds a repeat filer: case, accents and spacing.
+        assert (
+            self._people(
+                ("r1", "08-03", "Zoé", "Trujillo", {"22": "Yes"}),
+                ("r2", "08-20", "zoe ", "TRUJILLO", {"22": "No"}),
+            )
+            == []
+        )
+
+    def test_a_repeat_filer_beside_another_person_is_read_from_their_latest_form(self) -> None:
+        people = self._people(
+            ("r1", "08-03", "Naomi", "Trujillo", {"22": "No"}),
+            ("r2", "08-10", "Bruno", "Rook", {"22": "Yes"}),
+            ("r3", "08-20", "Naomi", "Trujillo", {"22": "Yes", "23": "Bottom bunk please"}),
+        )
+        assert [(p.name, p.accommodation.details, p.submitted_at) for p in people] == [
+            ("Naomi Trujillo", "Bottom bunk please", "2026-08-20 09:00:00"),
+            ("Bruno Rook", "", "2026-08-10 09:00:00"),
+        ]
+
+    def test_forms_with_no_name_are_each_their_own_person(self) -> None:
+        # Nobody's need is dropped because the form has no name question, or it was left blank.
+        people = self._people(
+            ("r1", "08-03", "", "", {"22": "Yes"}),
+            ("r2", "08-20", "", "", {"29": "Yes"}),
+        )
+        assert [(p.name, p.accommodation.answer, p.cpap) for p in people] == [("", "Yes", ""), ("", "", "Yes")]
+
+    def test_a_full_name_question_is_split_into_its_two_parts(self) -> None:
+        def full(record_id: str, first: str, last: str) -> SimpleNamespace:
+            name = _ans(record_id, "3", f"{first} {last}", {"first": first, "last": last})
+            name.question_type = "control_fullname"
+            return name
+
+        subs = [_sub(r, f"66{r}", 0, d, match_status="write_in") for r, d in (("r1", "08-03"), ("r2", "08-20"))]
+        for sub in subs:
+            sub.write_in_key = "k1"
+        rows = JotformBunkingRows(
+            forms=[
+                SimpleNamespace(
+                    id="form_ww", session_cm_id=SESSION, field_map=FIELD_MAP | {"first_name": "3", "last_name": "3"}
+                )
+            ],
+            submissions=subs,
+            answers=[],
+            names=[full("r1", "Naomi", "Trujillo"), full("r2", "Bruno", "Rook")],
+        )
+        summary = build_write_in_request(filings_by_write_in(rows, session_cm_id=SESSION)["k1"])
+        assert [p.name for p in summary.people] == ["Naomi Trujillo", "Bruno Rook"]
+
+    def test_forms_from_different_people_are_separate_requests_not_a_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "Odette", "Ivanchuk", {"21": "no preference"}),
+            ("r3", "09-02", "Bruno", "Rook", {"21": "Tobias Lindqvist"}),
+        )
+        assert [
+            (p.name, p.request.state, p.request.current_text, p.request.changed, p.request.submitted)
+            for p in summary.people
+        ] == [
+            ("Naomi Trujillo", "request", "Pilar Birdsong", False, ["2026-08-03 09:00:00"]),
+            ("Odette Ivanchuk", "none", "", False, ["2026-08-20 09:00:00"]),
+            ("Bruno Rook", "request", "Tobias Lindqvist", False, ["2026-09-02 09:00:00"]),
+        ]
+        assert all(p.request.change is None and p.request.people == [] for p in summary.people)
+        # Nobody changed their mind, so the write-in as a whole has not changed either.
+        assert (summary.state, summary.changed, summary.change, summary.versions) == ("request", False, None, [])
+        assert summary.submitted == ["2026-08-03 09:00:00", "2026-08-20 09:00:00", "2026-09-02 09:00:00"]
+
+    def test_the_write_in_asks_when_only_an_earlier_filer_did(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "Bruno", "Rook", {"21": ""}),
+        )
+        assert summary.state == "request"
+
+    def test_nobody_asking_is_no_request(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "none"}),
+            ("r2", "08-20", "Bruno", "Rook", {}),
+        )
+        assert (summary.state, summary.changed) == ("none", False)
+
+    def test_a_repeat_filer_beside_another_person_has_their_own_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-10", "Bruno", "Rook", {"21": "Tobias Lindqvist"}),
+            ("r3", "08-20", "Naomi", "Trujillo", {"21": "Pilar Birdsong, Odette Ivanchuk"}),
+        )
+        naomi, bruno = (p.request for p in summary.people)
+        assert naomi.change is not None
+        assert [(i.text, i.op) for i in naomi.change.items] == [("Pilar Birdsong", "keep"), ("Odette Ivanchuk", "add")]
+        assert (naomi.changed, len(naomi.versions)) == (True, 2)
+        assert (bruno.changed, bruno.change) == (False, None)
+        assert summary.changed is True
+
+    def test_one_person_who_filed_twice_still_reads_as_a_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "naomi", "Trujillo", {"21": "Odette Ivanchuk"}),
+        )
+        assert summary.people == []
+        assert (summary.current_text, summary.changed, len(summary.versions)) == ("Odette Ivanchuk", True, 2)
+        assert summary.change is not None
+
+    def test_each_person_keeps_who_they_come_with_and_their_note_to_the_directors(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"16": "With friends", "48": "First time back"}),
+            ("r2", "08-20", "Bruno", "Rook", {"16": "Solo"}),
+        )
+        assert [(p.request.coming_with, p.request.director_notes) for p in summary.people] == [
+            (["friends"], "First time back"),
+            (["solo"], ""),
+        ]
+        # The card's one capsule stands for everybody, in the usual order; the note is one person's.
+        assert summary.coming_with == ["solo", "friends"]
+        assert summary.director_notes == ""
+
+    def test_nobodys_housing_answers_stand_for_the_whole_write_in(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"22": "No", "29": "No"}),
+            ("r2", "08-20", "Bruno", "Rook", {"22": "Yes", "29": "Yes"}),
+        )
+        assert [(p.accommodation.answer, p.cpap) for p in summary.people] == [("No", "No"), ("Yes", "Yes")]
+        assert (summary.accommodation, summary.jotform_says) == (None, [])
+
+    def test_a_guests_own_forms_never_list_people(self) -> None:
+        filings = [
+            JotformFiling(submission_id="1", submitted_at="2026-08-03 09:00:00", first_name="Naomi", last_name="Rook"),
+            JotformFiling(submission_id="2", submitted_at="2026-08-20 09:00:00", first_name="Bruno", last_name="Rook"),
+        ]
+        assert build_bunking_request(filings).people == []

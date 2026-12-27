@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { CHIP_TONES } from '../../kit/chipLooks'
-import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
+import { expect, it } from 'vitest'
 
-describe('VERDICT_CHIP_TONE', () => {
-  it.each(['add', 'match', 'conflict', 'remove'] as Verdict[])(
-    'draws %s in the same colour as its tile',
-    (verdict) => {
-      expect(CHIP_TONES[VERDICT_CHIP_TONE[verdict]]).toBe(VERDICT_TONE[verdict])
-    }
-  )
+import { VERDICT_ORDER, VERDICT_TONE } from './verdictTone'
+
+it('gives each verdict one colour, what differs first and what agrees last', () => {
+  expect(VERDICT_ORDER.map((verdict) => [verdict, VERDICT_TONE[verdict]])).toEqual([
+    ['conflict', 'amber'],
+    ['add', 'ok'],
+    ['remove', 'red'],
+    ['match', 'stone'],
+  ])
 })

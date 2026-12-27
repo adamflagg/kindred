@@ -1,6 +1,6 @@
 import { ToolbarStatus } from '../../../kit/Toolbar'
 import type { RequestsStatus } from './requestsStatus'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
 // A tone REPLACES the slot's muted ink: with both on the element, the muted one won and a result read grey.
 const TONE = { muted: 'muted', ok: 'okStrong', warn: 'warnStrong' } as const
@@ -29,7 +29,7 @@ export function StatusSlot({
           type="button"
           aria-label="Dismiss"
           title="Dismiss"
-          className={`${BUTTON_LOOK.mutedTextXsStatusSlot} flex-none`}
+          className={`${KIT_QUIET_LINK_SM} flex-none`}
           onClick={() => onDismiss(dismiss)}
         >
           ✕

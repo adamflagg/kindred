@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
@@ -22,9 +22,11 @@ import { StatusPill } from '../../../kit/Pills'
 import { RegStatusMark } from '../../../kit/RegStatusMark'
 import { actionColumn, type RowActionSpec } from '../../../kit/RowAction'
 import { SessionChip } from '../../../kit/SessionChip'
-import { formatMoney } from '../../../kit/money'
-import { AdultFormPanels } from './AdultFormPanels'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
+import { AdultFormPanels, type OnFormFix } from './AdultFormPanels'
 import {
+  andList,
+  askedWeekend,
   becameFlag,
   formChangeToReview,
   gridAmberAid,
@@ -34,6 +36,7 @@ import {
   responseCamper,
   responseNoRequestLine,
   type IntakeGridRow,
+  type RowForm,
 } from './adultFormModel'
 import {
   amberAid,
@@ -70,6 +73,9 @@ const rowKey = (r: IntakeGridRow) => r.key
 const ADULT_FORM_TITLE =
   "The adult aid form: the Google form adults fill in for Family Camp and Adult Weekends. It prices that adult's own request."
 
+/** What a linked form's own two buttons open (casework): Link to Someone Else… or Ignore…, on that row's form. */
+export type FormFixOf = (row: IntakeGridRow, ...fix: Parameters<OnFormFix>) => void
+
 /** The footnote marks on On the aid form, Sessions and CampMinder aid (the registry's surface `requests-form-intake`). */
 export interface IntakeMarks {
   readonly asked?: { readonly n: number; readonly title?: string | undefined } | undefined
@@ -78,9 +84,9 @@ export interface IntakeMarks {
 }
 
 /**
- * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Check Request…,
- * Update Amount…, Add a Request…, Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a
- * response no person holds, Link… · Ignore… (Link… alone on an ignored one).
+ * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Add a Request…,
+ * Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a response no person holds,
+ * Link… · Ignore… (Link… alone on an ignored one).
  */
 export type RowActionOf = (row: IntakeGridRow) => RowActionSpec | readonly RowActionSpec[] | null
 
@@ -184,9 +190,6 @@ function SessionsCell({
               >
                 <span className="mr-[6px] font-semibold">{l.name}</span>
                 <span className={`font-semibold ${word.ink}`}>{word.words}</span>
-                {l.amount !== null && (
-                  <span className={MUTED}>{`\u00A0${formatMoney(l.amount)}`}</span>
-                )}
               </SessionChip>
               {l.note !== null && (
                 <>
@@ -240,8 +243,7 @@ function TodoCell({
 const sessionsText = (row: FormIntakeRowOut, names: SessionIndex): string =>
   sessionLines(row, names)
     .map(
-      (l) =>
-        `${l.name} ${REQUEST_WORD[l.request].words}${l.amount === null ? '' : ` ${formatMoney(l.amount)}`}${l.note === null ? '' : ` · ${l.note}`}`
+      (l) => `${l.name} ${REQUEST_WORD[l.request].words}${l.note === null ? '' : ` · ${l.note}`}`
     )
     .join(' · ')
 
@@ -255,8 +257,8 @@ function campminderTitle(row: FormIntakeRowOut, names: SessionIndex): string {
           ? fullName(a.session_cm_id, names)
           : 'a session the dashboard cannot tell'
       return a.on_request
-        ? `${formatMoney(a.amount)} of camp aid posted on the ${where} request`
-        : `CampMinder posted ${formatMoney(a.amount)} of camp aid on this family's ${where}${a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, and no request holds it. Shown, never counted, as Season's "CampMinder aid on no request".`
+        ? `${formatExactMoney(a.amount)} of camp aid posted on the ${where} request`
+        : `CampMinder posted ${formatExactMoney(a.amount)} of camp aid on this family's ${where}${a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, and no request holds it. Shown, never counted, as Season's "CampMinder aid on no request".`
     })
     .join(' · ')
 }
@@ -264,25 +266,40 @@ function campminderTitle(row: FormIntakeRowOut, names: SessionIndex): string {
 const allAid = (row: FormIntakeRowOut) =>
   (row.campminder_aid ?? []).reduce((sum, a) => sum + Math.round(a.amount * 100), 0) / 100
 
+/** "Adult aid form filed Nov 5", or every day one came: "Adult aid forms filed Nov 4 and Nov 12". A deleted one's
+ * day only when no live one is left, as its answer is off the row. */
+function filedWords(responses: readonly FormResponseOut[]): string {
+  const live = responses.filter((r) => r.form_status !== 'deleted')
+  const said = live.length > 0 ? live : responses
+  const days = said
+    .map((r) => r.submitted_at ?? '')
+    .filter((at) => at !== '')
+    .sort()
+    .map(campDayOf)
+  return `Adult aid ${said.length > 1 ? 'forms' : 'form'} filed${days.length === 0 ? '' : ` ${andList([...new Set(days)])}`}`
+}
+
 /** The opened row: its evidence on two lines (as Requests' detail line), then the editor open on it, if any. */
 function IntakeDetail({
   row,
-  response,
-  flagged,
+  forms,
   names,
   programs,
   view,
   editor,
+  onFormFix,
+  editedForm,
 }: {
   row: FormIntakeRowOut
-  /** The row's live adult aid form response: its three panels follow the evidence. */
-  response: FormResponseOut | null
-  /** A second response after a decision, flagged and not applied. */
-  flagged: FormResponseOut | null
+  /** The adult's aid forms: each one's three panels follow the evidence. */
+  forms: readonly RowForm[]
   names: SessionIndex
   programs: Readonly<Record<string, string>>
   view: AidView
   editor: ReactNode
+  onFormFix: OnFormFix | null
+  /** The form the open editor is for: it opens under that form's panels, not under the last ones. */
+  editedForm: string | null
 }) {
   const reg = row.registration_ask ?? null
   const evidence: ReactNode[] = []
@@ -292,21 +309,19 @@ function IntakeDetail({
   const campminder = (row.answers ?? []).filter((a) => a.form_source !== 'google_form')
   // A decided request whose response is gone (deleted in Google, or unlinked) has no answers left, yet its row still
   // reads as the adult aid form it was decided on, with the flag (mock v2 step 3), never "no aid form".
-  const gone = adult.length === 0 && (response !== null || formChangeToReview(row) !== undefined)
+  const gone = adult.length === 0 && (forms.length > 0 || formChangeToReview(row) !== undefined)
   if (shown.noForm !== null && !gone) evidence.push(shown.noForm)
   if (gone) {
     const flag = (row.became ?? []).map(becameFlag).find((f) => f !== null) ?? null
     evidence.push(
       <>
-        {response === null
-          ? 'Adult aid form'
-          : `Adult aid form filed${response.submitted_at ? ` ${campDayOf(response.submitted_at)}` : ''}`}
-        {response !== null && (
-          <span>
-            {` · ${programLabel(programs, response.program_key ?? '')} “${response.program_choice ?? ''}” `}
+        {forms.length === 0 && 'Adult aid form'}
+        {forms.map(({ response }, i) => (
+          <span key={response.response_id}>
+            {`${i > 0 ? ' · ' : ''}${filedWords([response])} · ${programLabel(programs, response.program_key ?? '')} “${response.program_choice ?? ''}” `}
             <b>{response.ask == null ? 'ask unknown' : formatMoney(response.ask)}</b>
           </span>
-        )}
+        ))}
         {flag !== null && <span className={AMBER} title={flag.title}>{` · ⚠ ${flag.words}`}</span>}
       </>
     )
@@ -315,7 +330,7 @@ function IntakeDetail({
     const flag = (row.became ?? []).map(becameFlag).find((f) => f !== null) ?? null
     evidence.push(
       <>
-        {`Adult aid form filed${response?.submitted_at ? ` ${campDayOf(response.submitted_at)}` : ''}`}
+        {filedWords(forms.map((f) => f.response))}
         {adult.map((a) => (
           <span key={`${a.program_key}:${a.option_text}`}>
             {` · ${answerProgram(a, names, programs)} “${a.option_text}” `}
@@ -356,7 +371,7 @@ function IntakeDetail({
     if (!a.on_request)
       evidence.push(
         <span className={AMBER}>
-          CampMinder aid <b>{formatMoney(a.amount)}</b>
+          CampMinder aid <b>{formatExactMoney(a.amount)}</b>
           {a.session_cm_id > 0 ? ` on ${tinyName(a.session_cm_id, names)}` : ''}
           {a.posted_on ? ` (${formatShortDate(a.posted_on)})` : ''}, no request holds it
         </span>
@@ -378,22 +393,34 @@ function IntakeDetail({
   const requests = (row.became ?? []).map((b) => {
     const source =
       b.origin === 'added'
-        ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatMoney(b.round1_posted)} posted` : ''}`
+        ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatExactMoney(b.round1_posted)} posted` : ''}`
         : b.origin === 'match'
           ? "from CampMinder's match"
-          : b.origin === 'registration_ask'
-            ? 'from the registration ask'
-            : b.status === 'withdrawn'
-              ? 'withdrawn'
-              : b.status === 'cancelled'
-                ? 'cancelled'
-                : b.form_source === 'google_form'
-                  ? 'from the adult aid form'
-                  : 'from the form'
+          : b.status === 'withdrawn'
+            ? 'withdrawn'
+            : b.status === 'cancelled'
+              ? 'cancelled'
+              : b.form_source === 'google_form'
+                ? 'from the adult aid form'
+                : 'from the form'
     return `${becameSession(b, names)} (${source})`
   })
+  // A form taken off its person (Link to Someone Else…, Ignore…) leaves the row far shorter, and the list was often
+  // scrolled down to the editor: the row's own line comes back, so what it says now is in sight.
+  const detail = useRef<HTMLDivElement>(null)
+  const heldForms = useRef(forms.length)
+  useLayoutEffect(() => {
+    if (forms.length < heldForms.current)
+      detail.current
+        ?.closest('[data-aid-detail]')
+        ?.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+    heldForms.current = forms.length
+  }, [forms.length])
+  const editing = (form: RowForm) =>
+    editedForm !== null &&
+    [form.response.response_id, form.flagged?.response_id].includes(editedForm)
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={detail} className="flex flex-col gap-1">
       <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${KIT_PANEL}`}>
         <span>
           {evidence.map((e, i) => (
@@ -418,16 +445,21 @@ function IntakeDetail({
           </>
         )}
       </div>
-      {response !== null && (
-        <AdultFormPanels
-          response={response}
-          year={view.year}
-          names={names}
-          change={formChangeToReview(row)?.form_change ?? null}
-          flagged={flagged}
-        />
-      )}
-      {editor}
+      {forms.map((form) => (
+        <Fragment key={form.response.response_id}>
+          <AdultFormPanels
+            response={form.response}
+            year={view.year}
+            names={names}
+            change={form.change}
+            flagged={form.flagged}
+            weekend={forms.length > 1 ? askedWeekend(form.response, names) : ''}
+            onFix={onFormFix}
+          />
+          {editing(form) && editor}
+        </Fragment>
+      ))}
+      {!forms.some(editing) && editor}
     </div>
   )
 }
@@ -461,7 +493,7 @@ function ResponseDetail({
           {ignored ? 'Link… on the row undoes it' : 'Link… or Ignore… on the row'}
         </span>
       </div>
-      <div className={KIT_POPEN_META}>{responseNoRequestLine(response)}</div>
+      <div className={KIT_POPEN_META}>{responseNoRequestLine(response, year)}</div>
       <AdultFormPanels response={response} year={year} names={names} />
       {editor}
     </div>
@@ -476,11 +508,26 @@ const CSV_EXTRA: ReadonlyArray<TableCsvExtra<IntakeGridRow>> = [
   },
 ]
 
+/** On the aid form, as text: the adult responses' asks, else the row's own answers. */
+function askedText(
+  g: IntakeGridRow,
+  names: SessionIndex,
+  programs: Readonly<Record<string, string>>,
+  money: typeof formatMoney = formatMoney
+): string {
+  const asked = askedByResponses(g)
+  return g.kind === 'response' || asked.length > 0
+    ? asked.map((r) => responseAsked(r, names, programs, money).main).join('; ')
+    : onFormLines(g.row, names, programs, money)
+        .map((l) => l.text)
+        .join('; ')
+}
+
 const DASH = <span className={MUTED}>—</span>
 
 /** The Camper cell of a response no person holds: the typed name in quotes, a dashed "not linked" chip. */
-function ResponseCamperCell({ response }: { response: FormResponseOut }) {
-  const c = responseCamper(response)
+function ResponseCamperCell({ response, year }: { response: FormResponseOut; year: number }) {
+  const c = responseCamper(response, year)
   return (
     <NameWithChip
       name={<span>{c.name}</span>}
@@ -508,9 +555,12 @@ function ResponseAskedCell({
   )
 }
 
-/** A row whose answers are gone (its response deleted in Google or unlinked) still reads as what its response asked. */
-const askedByResponse = (r: IntakeGridRow): FormResponseOut | null =>
-  r.kind === 'row' && (r.row.answers ?? []).length === 0 ? r.response : null
+/** What a response asked for: one no person holds, or those of a row whose answers are gone (deleted in Google or
+ * unlinked), which still reads as what its forms asked. Empty on a row that has its answers. */
+const askedByResponses = (r: IntakeGridRow): readonly FormResponseOut[] => {
+  if (r.kind === 'response') return [r.response]
+  return (r.row.answers ?? []).length === 0 ? r.forms.map((f) => f.response) : []
+}
 
 /** Each column's reading of a grid row: a Form intake row as ever, or a response no person holds. */
 const onRow =
@@ -535,6 +585,8 @@ export function IntakeTable({
   highlighted,
   onHighlight,
   editorOf,
+  onFormFix = null,
+  editedForm = null,
   csvFilename,
   emptyText,
   toolbarLead,
@@ -558,6 +610,10 @@ export function IntakeTable({
   onHighlight: (key: string | null) => void
   /** The editor a row's action or session chip opened, drawn in its detail line; null for none. */
   editorOf: (row: IntakeGridRow) => ReactNode
+  /** A linked form's own two buttons (casework only); null draws neither. */
+  onFormFix?: FormFixOf | null
+  /** The linked form (its response id) the open editor is for. */
+  editedForm?: string | null
   csvFilename: string
   emptyText: (searching: boolean) => string
   toolbarLead: ReactNode
@@ -581,11 +637,11 @@ export function IntakeTable({
         width: 240,
         // The search finds a camper by their own name (and, through searchExtra, their household's).
         searchable: true,
-        value: onRow(camperLabel, (r) => responseCamper(r).name),
-        title: onRow(camperTitle, (r) => responseCamper(r).title),
+        value: onRow(camperLabel, (r) => responseCamper(r, view.year).name),
+        title: onRow(camperTitle, (r) => responseCamper(r, view.year).title),
         render: onRow(
           (r) => <CamperCell row={r} view={view} />,
-          (r) => <ResponseCamperCell response={r} />
+          (r) => <ResponseCamperCell response={r} year={view.year} />
         ),
       },
       {
@@ -594,48 +650,42 @@ export function IntakeTable({
         width: 170,
         wrap: true,
         mark: marks.asked,
-        value: (g) => {
-          const held = askedByResponse(g)
-          if (held !== null) return responseAsked(held, names, programs).main
-          return onRow(
-            (r) =>
-              onFormLines(r, names, programs)
-                .map((l) => l.text)
-                .join('; '),
-            (r) => responseAsked(r, names, programs).main
-          )(g)
-        },
+        value: (g) => askedText(g, names, programs),
+        // The amounts are only in these words, so the file's keep their cents (D74: Download CSV stays exact).
+        csv: (g) => askedText(g, names, programs, formatExactMoney),
         title: (g) => {
-          const held = askedByResponse(g)
-          if (held !== null) return responseAsked(held, names, programs).title
-          return onRow(
-            (r) => askedTitle(r, names, programs),
-            (r) => responseAsked(r, names, programs).title
-          )(g)
+          const asked = askedByResponses(g)
+          return g.kind === 'response' || asked.length > 0
+            ? asked.map((r) => responseAsked(r, names, programs).title).join('; ')
+            : askedTitle(g.row, names, programs)
         },
         render: (g) => {
-          const held = askedByResponse(g)
-          return onRow(
-            (r) => {
-              const adult = (r.answers ?? []).some((a) => a.form_source === 'google_form')
-              return (
-                <span className="flex flex-col">
-                  {onFormLines(r, names, programs).map((l, i) => (
-                    <span key={i} className={l.muted ? MUTED : undefined}>
-                      {/* The adult aid form's mark sits before its words (design-language §6). */}
-                      {adult && i === 0 && (
-                        <span className="mr-[5px] align-[1px]">
-                          <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
-                        </span>
-                      )}
-                      <span>{l.text}</span>
+          const asked = askedByResponses(g)
+          if (g.kind === 'response' || asked.length > 0)
+            return asked.map((r) => (
+              <ResponseAskedCell
+                key={r.response_id}
+                response={r}
+                names={names}
+                programs={programs}
+              />
+            ))
+          const adult = (g.row.answers ?? []).some((a) => a.form_source === 'google_form')
+          return (
+            <span className="flex flex-col">
+              {onFormLines(g.row, names, programs).map((l, i) => (
+                <span key={i} className={l.muted ? MUTED : undefined}>
+                  {/* The adult aid form's mark sits before its words (design-language §6). */}
+                  {adult && i === 0 && (
+                    <span className="mr-[5px] align-[1px]">
+                      <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
                     </span>
-                  ))}
+                  )}
+                  <span>{l.text}</span>
                 </span>
-              )
-            },
-            (r) => <ResponseAskedCell response={r} names={names} programs={programs} />
-          )(held === null ? g : { kind: 'response', key: g.key, response: held })
+              ))}
+            </span>
+          )
         },
       },
       {
@@ -647,7 +697,7 @@ export function IntakeTable({
         value: onRow(
           (r) => sessionsText(r, names),
           (r) => {
-            const b = responseBecame(r, names)
+            const b = responseBecame(r, names, view.year)
             return `${b.words} · ${b.why}`
           }
         ),
@@ -656,12 +706,12 @@ export function IntakeTable({
             sessionLines(r, names)
               .map((l) => l.title)
               .join(' '),
-          (r) => responseBecame(r, names).title
+          (r) => responseBecame(r, names, view.year).title
         ),
         render: onRow(
           (r) => <SessionsCell row={r} names={names} programs={programs} onChip={onChip} />,
           (r) => {
-            const b = responseBecame(r, names)
+            const b = responseBecame(r, names, view.year)
             return (
               <span>
                 <StatusPill tone={b.tone} title={b.title}>
@@ -680,6 +730,10 @@ export function IntakeTable({
         wrap: true,
         value: onRow(
           (r) => todoText(r, names, programs, closed),
+          (r) => responseTodo(r, names)
+        ),
+        csv: onRow(
+          (r) => todoText(r, names, programs, closed, formatExactMoney),
           (r) => responseTodo(r, names)
         ),
         render: onRow(
@@ -748,12 +802,13 @@ export function IntakeTable({
       r.kind === 'row' ? (
         <IntakeDetail
           row={r.row}
-          response={r.response}
-          flagged={r.flagged ?? null}
+          forms={r.forms}
           names={names}
           programs={programs}
           view={view}
           editor={editorOf(r)}
+          onFormFix={onFormFix === null ? null : (...fix) => onFormFix(r, ...fix)}
+          editedForm={editedForm}
         />
       ) : (
         <ResponseDetail
@@ -764,7 +819,7 @@ export function IntakeTable({
           editor={editorOf(r)}
         />
       ),
-    [names, programs, view, editorOf]
+    [names, programs, view, editorOf, onFormFix, editedForm]
   )
 
   return (
@@ -781,7 +836,9 @@ export function IntakeTable({
       renderDetail={renderDetail}
       arrowKeys
       nowrapHeaders
-      bounded={rows.length > 14}
+      // A long list sits in the Requests grid's window (§23), as tall as the screen leaves room for (owner 2026-12-23).
+      // A short one has none: an opened row makes the page longer, where a window would cut it off.
+      scrollBox={rows.length > 14}
       footerSpan={4}
       footerLabel={gridFooterWords}
       footerTitle={gridFooterWords}

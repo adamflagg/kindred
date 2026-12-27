@@ -2,6 +2,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import PreValidationResultsModal from './PreValidationResultsModal'
+import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
 import { makeImpossibilityReport } from '../test/impossibilityReport'
 
 vi.mock('./CamperDetailsPanel', () => ({
@@ -81,6 +82,23 @@ const resultsWithImpossibility = {
     flat: [oneImpossibleItem],
   }),
 }
+
+describe('PreValidationResultsModal: the note when no request is impossible', () => {
+  it("wears the kit's good colours, which have a dark side", () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={baseResults}
+        sessionLookup={noopSessionLookup}
+      />
+    )
+    const note = screen.getByText('No impossible requests found for this scenario.')
+    expect(note).toHaveClass(...`${KIT_OK_BG} ${KIT_OK_INK}`.split(' '))
+    expect(note.className).not.toMatch(/bg-green-50|text-green-800/)
+  })
+})
 
 describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
   it('header renders amber "Heads Up" when impossibility_report.total_impossible > 0 even if valid=true', () => {
@@ -1061,5 +1079,47 @@ describe('PreValidationResultsModal — off-roster requester (kindred#2689)', ()
     // The unknown grade says so, using the app-wide convention from
     // utils/gradeUtils.ts (19 non-test consumers), not a silent blank.
     expect(text).toMatch(/#999\s*·\s*\?/)
+  })
+})
+
+// Owner, 2026-12-23 (#2942): staff adjust the cabins after a plan exists, so too few beds is one quiet warning.
+describe('PreValidationResultsModal: too few beds', () => {
+  const SHORT = "The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds."
+
+  it('is one amber line, with the beds still in the details and nothing red', () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          valid: true,
+          errors: [],
+          warnings: [SHORT],
+          statistics: {
+            total_campers: 107,
+            total_bunks: 9,
+            total_capacity: 108,
+            total_requests: 5,
+            campers_with_requests: 5,
+            campers_without_requests: 102,
+            capacity_breakdown: {
+              boys: { campers: 97, beds: 96, sufficient: false },
+              girls: { campers: 10, beds: 12, sufficient: true },
+            },
+          },
+          impossibility_report: makeImpossibilityReport({ total_impossible: 0 }),
+        }}
+        sessionLookup={() => 'Session'}
+      />
+    )
+    expect(screen.getByText('1 thing to review')).toBeInTheDocument()
+    expect(screen.getByText(SHORT).parentElement?.className).toContain('amber')
+    expect(screen.queryByText('Capacity Issues')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Details for nerds'))
+    expect(screen.getByText('1 over').className).toContain('amber')
+    expect(screen.getByText('97 / 96')).toBeInTheDocument()
+    expect(screen.queryByText(/must be resolved/)).not.toBeInTheDocument()
   })
 })

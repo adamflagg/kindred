@@ -27,7 +27,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider. Grain-blind, like
 // `FamilyDetailsPanel.test.tsx`'s own mock: this file's tests are not about
@@ -228,6 +228,11 @@ describe('LodgingBoard — layout', () => {
     )
     expect(screen.getByRole('heading', { name: /Cedar Grove/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /North Ridge/ })).toBeInTheDocument()
+  })
+
+  it("says an area heading's small size on the heading itself, so it takes the plain type (#2954)", () => {
+    render(<LodgingBoard parties={[]} units={[unit()]} year={2026} />, { wrapper })
+    expect(screen.getByRole('heading', { name: /Cedar Grove/ })).toHaveClass('text-[11px]')
   })
 
   it('shows the building count alongside rooms and families in the area header — #2009', () => {
@@ -560,8 +565,8 @@ describe('LodgingBoard — the consent flag', () => {
 
 describe('LodgingBoard — nobody disappears', () => {
   it('lists a party placed on something the board cannot draw', () => {
-    // A merge has no unit code, so there is no card for it. Dropping the
-    // party would make the board quietly disagree with the roster.
+    // A merge none of whose rooms the board has, so there is no card for it.
+    // Dropping the party would make the board quietly disagree with the roster.
     render(
       <LodgingBoard
         parties={[party({ unit_code: '', unit_name: 'Cedar 3 + Cedar 4', is_merged_slot: true })]}
@@ -571,9 +576,29 @@ describe('LodgingBoard — nobody disappears', () => {
       { wrapper }
     )
     expect(screen.getByText(/Placed outside the board/i)).toBeInTheDocument()
+    expect(
+      screen.getByText('Assigned to a room the board does not draw a card for.')
+    ).toBeInTheDocument()
     // kindred#2074 removed the household salutation from the card -- it
     // leads with the children instead, so the identity check moves there.
     expect(screen.getByText(/Noah Johnson/)).toBeInTheDocument()
+  })
+
+  it('draws a merge on each room it has, not outside the board', () => {
+    const merged = party({
+      unit_code: '',
+      unit_codes: ['cedar-1', 'cedar-2'],
+      unit_name: 'Cedar 1 + Cedar 2',
+      is_merged_slot: true,
+    })
+    const units = [
+      unit({ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' }),
+      unit({ unit_id: 'u2', code: 'cedar-2', name: 'Cedar 2' }),
+    ]
+    render(<LodgingBoard parties={[merged]} units={units} year={2026} />, { wrapper })
+
+    expect(screen.queryByText(/Placed outside the board/i)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Noah Johnson/)).toHaveLength(2)
   })
 
   it('grades the need glyphs of an off-board party against its real cabin', () => {
@@ -703,7 +728,8 @@ describe('LodgingBoard — the card gets the registry its sharing chip needs', (
 describe('LodgingBoard — an empty registry', () => {
   it('explains an empty board instead of rendering nothing', () => {
     render(<LodgingBoard parties={[]} units={[]} year={2026} />, { wrapper })
-    expect(screen.getByText(/No lodging units in the registry yet/i)).toBeInTheDocument()
+    expect(screen.getByText('No lodging units in the registry yet.')).toBeInTheDocument()
+    expect(screen.getByText('Add them in Weekend → Setup.')).toBeInTheDocument()
   })
 })
 
@@ -929,6 +955,22 @@ describe('LodgingBoard — clears the selection on a SESSION change (kindred#213
         sessionCmId={202}
       />
     )
+    expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
+  })
+
+  // CampMinder reuses a weekend's id from one season to the next, so the id
+  // alone does not say the weekend changed. The other season's roster is
+  // already cached here: nothing loads in between, so nothing remounts.
+  it('closes the panel when the season changes under the same weekend id', async () => {
+    const parties = [party({ unit_code: 'cedar-1', unit_name: 'Cedar 1' })]
+    const { rerender } = render(
+      <LodgingBoard parties={parties} units={[unit()]} year={2026} sessionCmId={101} />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Johnson/ }))
+    expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+    rerender(<LodgingBoard parties={parties} units={[unit()]} year={2025} sessionCmId={101} />)
     expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
   })
 
@@ -1167,7 +1209,7 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
     expect(chip).toBeDisabled()
   })
 
-  it('hands the weekend name to the panel, which subtitles an own card by its form', async () => {
+  it('hands the weekend name to the panel, whose head names an own card by its form', async () => {
     const ownCard = party({
       grain: 'person',
       household_cm_id: 0,
@@ -1191,9 +1233,8 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
       { wrapper }
     )
     await userEvent.click(screen.getByRole('button', { name: /Riley Johnson/ }))
-    // The subtitle and the Party row's session tag both carry the form's label
-    // (owner ruling 2026-12-08: the panel explains nothing more).
-    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(2)
+    // Said once, in the head (owner ruling 2026-12-08: the panel explains nothing more).
+    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(1)
   })
 })
 

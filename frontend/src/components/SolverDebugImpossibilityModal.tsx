@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { SortableColumnHeader } from '../kit/SortableColumnHeader'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
@@ -10,7 +10,8 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
+import type { ChipTone } from '../kit/chipLooks'
 import { ErrorPanel } from '../kit/States'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
@@ -32,25 +33,21 @@ const BUCKET_ROW_LABEL: Record<Bucket, string> = {
   staff: 'STAFF',
 }
 
-const BUCKET_CHIP_STYLE: Record<Bucket, { bg: string; text: string }> = {
-  material_parent: { bg: '#dbeafe', text: '#1e3a8a' },
-  immaterial_parent: { bg: '#ede9fe', text: '#5b21b6' },
-  staff: { bg: '#f1f5f9', text: '#475569' },
+const BUCKET_TONE: Record<Bucket, ChipTone> = {
+  material_parent: 'sky',
+  immaterial_parent: 'purple',
+  staff: 'stone',
 }
 
 const FILTER_STORAGE_KEY = 'solver-debug.impossibility-modal-filter'
 
-const REASON_CHIP_STYLES: Record<string, { bg: string; text: string }> = {
-  grade_compatibility: { bg: '#fef3c7', text: '#92400e' },
-  age_pref_no_eligible_grade: { bg: '#fef3c7', text: '#92400e' },
-  malformed: { bg: '#fef3c7', text: '#92400e' },
-  cross_session: { bg: '#fee2e2', text: '#991b1b' },
-  pair_no_shared_bunk: { bg: '#fee2e2', text: '#991b1b' },
-  target_not_in_solver: { bg: '#fee2e2', text: '#991b1b' },
-}
-
-function reasonChipStyle(code: string) {
-  return REASON_CHIP_STYLES[code] ?? { bg: '#f5f5f4', text: '#57534e' }
+const REASON_TONE: Record<string, ChipTone> = {
+  grade_compatibility: 'amber',
+  age_pref_no_eligible_grade: 'amber',
+  malformed: 'amber',
+  cross_session: 'red',
+  pair_no_shared_bunk: 'red',
+  target_not_in_solver: 'red',
 }
 
 function compactDetail(detail: Record<string, unknown> | null | undefined): string {
@@ -89,7 +86,7 @@ function persistFilter(filter: BucketFilter): void {
 type SortColumn = 'reason' | 'name' | 'type'
 type SortDir = 'asc' | 'desc'
 
-const LOOK = TABLE_LOOK.diagnostics
+const LOOK = TABLE_LOOK.grid
 
 interface Props {
   isOpen: boolean
@@ -100,36 +97,10 @@ interface Props {
 }
 
 function BucketChip({ bucket }: { bucket: Bucket }) {
-  const style = BUCKET_CHIP_STYLE[bucket]
   return (
-    <Chip shape="full-2x0.5-10-sb" style={{ background: style.bg, color: style.text }}>
+    <Chip shape="pill" tone={BUCKET_TONE[bucket]}>
       {BUCKET_ROW_LABEL[bucket]}
     </Chip>
-  )
-}
-
-function FilterChip({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string
-  count: number
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <SwitchButton
-      look="stone"
-      on={active}
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      count={count}
-    >
-      {label}
-    </SwitchButton>
   )
 }
 
@@ -170,7 +141,7 @@ export default function SolverDebugImpossibilityModal({
     persistFilter(bucketFilter)
   }, [bucketFilter])
 
-  const handleBucketChipClick = (bucket: Bucket) => {
+  const handleBucketClick = (bucket: BucketFilter) => {
     // Click an inactive bucket → isolate to it. Click the already-isolated
     // bucket → toggle back to all. Click "All" while isolated → reset to all.
     setBucketFilter((prev) => (prev === bucket ? 'all' : bucket))
@@ -265,7 +236,7 @@ export default function SolverDebugImpossibilityModal({
         </div>
       </div>
       <div className="mr-12 flex items-center gap-2">
-        <button type="button" onClick={handleCopyJson} className={BUTTON_LOOK.grayOutlineXs}>
+        <button type="button" onClick={handleCopyJson} className={KIT_BTN2}>
           {copyStatus === 'copied'
             ? '✓ Copied'
             : copyStatus === 'failed'
@@ -291,14 +262,14 @@ export default function SolverDebugImpossibilityModal({
       <div className="px-5 py-4 font-mono">
         {report.mp_campers_entirely_impossible &&
           report.mp_campers_entirely_impossible.length > 0 && (
-            <div className="mb-4 rounded-md border border-red-300 bg-red-50 p-3">
-              <div className="text-xs font-bold text-red-900">
+            <div className="mb-4 rounded-md border border-red-300 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
+              <div className="text-xs font-bold text-red-900 dark:text-red-200">
                 {`${report.mp_campers_entirely_impossible.length} entirely-impossible MP campers — zero parent requests honored`}
               </div>
               <div className="mt-2 space-y-1">
                 {report.mp_campers_entirely_impossible.map((c) => (
                   <div key={c.cm_id} className="flex items-center gap-2 text-xs">
-                    <span className="text-stone-700">
+                    <span className="text-foreground">
                       <CamperNameButton
                         cmId={c.cm_id}
                         name={c.name}
@@ -307,165 +278,148 @@ export default function SolverDebugImpossibilityModal({
                       />{' '}
                       ({c.cm_id}/g{c.grade}/{c.gender})
                     </span>
-                    {c.reason_codes.map((code) => {
-                      const chip = reasonChipStyle(code)
-                      return (
-                        <Chip
-                          key={code}
-                          shape="full-2x0.5-10-sb"
-                          style={{ background: chip.bg, color: chip.text }}
-                        >
-                          {code}
-                        </Chip>
-                      )
-                    })}
+                    {c.reason_codes.map((code) => (
+                      <Chip key={code} shape="pill" tone={REASON_TONE[code] ?? 'stone'}>
+                        {code}
+                      </Chip>
+                    ))}
                   </div>
                 ))}
               </div>
             </div>
           )}
         {empty ? (
-          <div className="rounded-md bg-green-50 p-3 text-xs text-green-800">
+          <div className="rounded-md bg-green-50 p-3 text-xs text-green-800 dark:bg-green-950/40 dark:text-green-200">
             // impossibility_report empty — no issues detected
           </div>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              <FilterChip
-                label="All"
-                count={report.total_impossible}
-                active={bucketFilter === 'all'}
-                onClick={() => setBucketFilter('all')}
+            <div className="mb-3 font-sans">
+              <Segmented<BucketFilter>
+                label="Bucket"
+                wrap
+                value={bucketFilter}
+                options={[
+                  { value: 'all', label: 'All', count: report.total_impossible },
+                  ...BUCKET_ORDER.map((b) => ({
+                    value: b,
+                    label: BUCKET_CHIP_LABEL[b],
+                    count: report.by_bucket_count?.[b] ?? 0,
+                  })),
+                ]}
+                onChange={handleBucketClick}
               />
-              {BUCKET_ORDER.map((b) => (
-                <FilterChip
-                  key={b}
-                  label={BUCKET_CHIP_LABEL[b]}
-                  count={report.by_bucket_count?.[b] ?? 0}
-                  active={bucketFilter === b}
-                  onClick={() => handleBucketChipClick(b)}
-                />
-              ))}
             </div>
-            <table className={LOOK.table}>
-              {/* Column widths: Detail is the long column (k=v lists) so cap
-                  Bucket/Reason/Camper A/Camper B/Type and let Detail breathe.
-                  whitespace-nowrap on Detail keeps "k=v, k=v, k=v" on one
-                  line so admins can scan without word wraps mid-key. */}
-              <colgroup>
-                <col style={{ width: '4rem' }} />
-                <col style={{ width: '11.5rem' }} />
-                <col style={{ width: '12.5rem' }} />
-                <col style={{ width: '12.5rem' }} />
-                <col style={{ width: '7.5rem' }} />
-                <col />
-              </colgroup>
-              <thead className={LOOK.thead}>
-                <tr>
-                  <th className={LOOK.th}>Bucket</th>
-                  <SortableColumnHeader
-                    label="Reason"
-                    direction={
-                      sortCol === 'reason' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null
-                    }
-                    onSort={() => {
-                      handleSort('reason')
-                    }}
-                    className={LOOK.th}
-                    buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
-                  />
-                  <SortableColumnHeader
-                    label="Camper A"
-                    direction={
-                      sortCol === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null
-                    }
-                    onSort={() => {
-                      handleSort('name')
-                    }}
-                    className={LOOK.th}
-                    buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
-                  />
-                  <th className={LOOK.th}>Camper B</th>
-                  <SortableColumnHeader
-                    label="Type"
-                    direction={
-                      sortCol === 'type' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null
-                    }
-                    onSort={() => {
-                      handleSort('type')
-                    }}
-                    className={LOOK.th}
-                    buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
-                  />
-                  <th className={LOOK.th}>Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((item: ImpossibilityReportItem) => {
-                  const chip = reasonChipStyle(item.reason_code)
-                  // Composite key — multi-reason recording in validate_impossibility
-                  // can produce multiple flat items per request_id (one per matching
-                  // predicate). request_id + reason_code is unique per item.
-                  return (
-                    <tr key={`${item.request_id}-${item.reason_code}`} className={LOOK.row}>
-                      <td className={LOOK.td}>
-                        {isBucket(item.bucket) ? (
-                          <BucketChip bucket={item.bucket} />
-                        ) : (
-                          <span className="text-stone-400">—</span>
-                        )}
-                      </td>
-                      <td className={LOOK.td}>
-                        <Chip
-                          shape="full-2x0.5-10-sb"
-                          style={{ background: chip.bg, color: chip.text }}
-                        >
-                          {item.reason_code}
-                        </Chip>
-                      </td>
-                      <td className={LOOK.td}>
-                        <CamperNameButton
-                          cmId={item.requester.cm_id}
-                          // Off-roster requester (kindred#2689): name is absent.
-                          name={item.requester.name ?? `#${item.requester.cm_id}`}
-                          onSelect={setSelectedCamperId}
-                          disabled={sessionCmId === null}
-                        />{' '}
-                        {/* Positional debug triple: cm_id/gGRADE/GENDER. An
+            <div className={LOOK.frame}>
+              {/* 12px, and the two camper columns wrap: Detail's "k=v, k=v" stays on one line and in view. */}
+              <table className={`${LOOK.table} !text-xs`}>
+                <thead>
+                  <tr>
+                    <th className={LOOK.th}>Bucket</th>
+                    <SortableColumnHeader
+                      label="Reason"
+                      direction={
+                        sortCol === 'reason'
+                          ? sortDir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : null
+                      }
+                      onSort={() => {
+                        handleSort('reason')
+                      }}
+                      className={LOOK.th}
+                      buttonClassName="hover:text-foreground text-left select-none"
+                    />
+                    <SortableColumnHeader
+                      label="Camper A"
+                      direction={
+                        sortCol === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null
+                      }
+                      onSort={() => {
+                        handleSort('name')
+                      }}
+                      className={LOOK.th}
+                      buttonClassName="hover:text-foreground text-left select-none"
+                    />
+                    <th className={LOOK.th}>Camper B</th>
+                    <SortableColumnHeader
+                      label="Type"
+                      direction={
+                        sortCol === 'type' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null
+                      }
+                      onSort={() => {
+                        handleSort('type')
+                      }}
+                      className={LOOK.th}
+                      buttonClassName="hover:text-foreground text-left select-none"
+                    />
+                    <th className={LOOK.th}>Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((item: ImpossibilityReportItem) => {
+                    // Composite key — multi-reason recording in validate_impossibility
+                    // can produce multiple flat items per request_id (one per matching
+                    // predicate). request_id + reason_code is unique per item.
+                    return (
+                      <tr key={`${item.request_id}-${item.reason_code}`}>
+                        <td className={LOOK.td}>
+                          {isBucket(item.bucket) ? (
+                            <BucketChip bucket={item.bucket} />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className={LOOK.td}>
+                          <Chip shape="pill" tone={REASON_TONE[item.reason_code] ?? 'stone'}>
+                            {item.reason_code}
+                          </Chip>
+                        </td>
+                        <td className={`${LOOK.td} !whitespace-normal`}>
+                          <CamperNameButton
+                            cmId={item.requester.cm_id}
+                            // Off-roster requester (kindred#2689): name is absent.
+                            name={item.requester.name ?? `#${item.requester.cm_id}`}
+                            onSelect={setSelectedCamperId}
+                            disabled={sessionCmId === null}
+                          />{' '}
+                          {/* Positional debug triple: cm_id/gGRADE/GENDER. An
                             off-roster requester carries neither grade nor
                             gender (kindred#2689), and rendering them blank gave
                             "(999/g/)" — keep the shape, say "?" for what is
                             absent. kindred#2692 scan. */}
-                        <span className="text-stone-500">
-                          ({item.requester.cm_id}/g{item.requester.grade ?? '?'}/
-                          {item.requester.gender ?? '?'})
-                        </span>
-                      </td>
-                      <td className={LOOK.td}>
-                        {item.requestee ? (
-                          <>
-                            <CamperNameButton
-                              cmId={item.requestee.cm_id}
-                              name={item.requestee.name}
-                              onSelect={setSelectedCamperId}
-                              disabled={sessionCmId === null}
-                            />{' '}
-                            <span className="text-stone-500">
-                              ({item.requestee.cm_id}/g{item.requestee.grade}/
-                              {item.requestee.gender})
-                            </span>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className={LOOK.tdMuted}>{item.request_type}</td>
-                      <td className={LOOK.tdMutedNowrap}>{compactDetail(item.detail)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                          <span className="text-muted-foreground">
+                            ({item.requester.cm_id}/g{item.requester.grade ?? '?'}/
+                            {item.requester.gender ?? '?'})
+                          </span>
+                        </td>
+                        <td className={`${LOOK.td} !whitespace-normal`}>
+                          {item.requestee ? (
+                            <>
+                              <CamperNameButton
+                                cmId={item.requestee.cm_id}
+                                name={item.requestee.name}
+                                onSelect={setSelectedCamperId}
+                                disabled={sessionCmId === null}
+                              />{' '}
+                              <span className="text-muted-foreground">
+                                ({item.requestee.cm_id}/g{item.requestee.grade}/
+                                {item.requestee.gender})
+                              </span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className={LOOK.tdMuted}>{item.request_type}</td>
+                        <td className={LOOK.tdMuted}>{compactDetail(item.detail)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
@@ -479,7 +433,7 @@ export default function SolverDebugImpossibilityModal({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -488,7 +442,7 @@ export default function SolverDebugImpossibilityModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>

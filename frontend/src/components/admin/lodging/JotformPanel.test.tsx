@@ -17,7 +17,7 @@ import { JotformPanel } from './JotformPanel'
 function renderPanel(search = '') {
   return render(<JotformPanel />, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <MemoryRouter initialEntries={[`/manage/lodging/jotform${search}`]}>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={[`/weekend/setup/jotform${search}`]}>{children}</MemoryRouter>
     ),
   })
 }
@@ -558,10 +558,19 @@ describe('JotformPanel — one tab per weekend', () => {
     )
     expect(within(tabs).getByRole('link', { name: "Women's Weekend" })).toHaveAttribute(
       'href',
-      '/manage/lodging/jotform?session=1000002'
+      '/weekend/setup/jotform?session=1000002'
     )
     expect(screen.getByTestId('jotform-form-1000003')).toBeInTheDocument()
     expect(screen.queryByTestId('jotform-form-1000002')).not.toBeInTheDocument()
+  })
+
+  it('keeps the season on each weekend tab', () => {
+    renderPanel('?session=1000003&year=2025')
+    const tabs = screen.getByRole('navigation', { name: 'Adult weekends' })
+    expect(within(tabs).getByRole('link', { name: "Women's Weekend" })).toHaveAttribute(
+      'href',
+      '/weekend/setup/jotform?session=1000002&year=2025'
+    )
   })
 
   it('switches weekends when a tab is clicked', () => {

@@ -126,6 +126,7 @@ describe('MetricCard onClick functionality', () => {
         compareValue: 15,
         pattern: /\+5/,
         expectedClass: 'text-red-700',
+        arrow: 'lucide-trending-up',
         desc: 'inverse up=red',
       },
       {
@@ -134,6 +135,7 @@ describe('MetricCard onClick functionality', () => {
         compareValue: 15,
         pattern: /\u22125/,
         expectedClass: 'text-forest-700',
+        arrow: 'lucide-trending-down',
         desc: 'inverse down=forest',
       },
       {
@@ -152,7 +154,7 @@ describe('MetricCard onClick functionality', () => {
         expectedClass: 'text-muted-foreground',
         desc: 'neutral down=grey',
       },
-    ])('$desc', ({ sentiment, value, compareValue, pattern, expectedClass }) => {
+    ])('$desc', ({ sentiment, value, compareValue, pattern, expectedClass, arrow }) => {
       render(
         <MetricCard
           title="Test"
@@ -165,6 +167,8 @@ describe('MetricCard onClick functionality', () => {
 
       const trendSpan = screen.getByText(pattern).closest('span')
       expect(trendSpan).toHaveClass(expectedClass)
+      // The arrow always points the way the number moved; only the colour says whether that is good news
+      if (arrow) expect(trendSpan?.querySelector('svg')).toHaveClass(arrow)
     })
 
     // Decision 16 (2026-10-14): a waitlist change is neither good nor bad news, so it reads

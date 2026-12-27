@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,12 +8,15 @@ import type { DrilldownAttendee, DrilldownFilter } from '../../types/metrics'
 // Default mock returns empty data
 let mockAttendees: DrilldownAttendee[] = []
 
+const mockRefresh = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }))
 // Mock the auth-dependent hook
 vi.mock('../../hooks/useDrilldownAttendees', () => ({
   useDrilldownAttendees: () => ({
     data: mockAttendees,
     isLoading: false,
-    error: null,
+    error: mockRefresh.error,
+    isRefetchError: mockRefresh.error !== null,
+    refetch: mockRefresh.refetch,
   }),
 }))
 
@@ -63,6 +66,54 @@ describe('DrillDownModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAttendees = []
+  })
+
+  it('says the day another season is listed at, as the page over it does', () => {
+    const { unmount } = renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: '2024-12-27' }} />
+    )
+    expect(screen.getByText('2025 as it stood on Dec 27, 2024')).toBeInTheDocument()
+    expect(screen.queryByText(/enrollment data/)).toBeNull()
+    unmount()
+    renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: null }} />
+    )
+    expect(screen.getByText('2025 enrollment data')).toBeInTheDocument()
+  })
+
+  it("opens a camper of another season's list in that season, where they were enrolled", () => {
+    mockAttendees = [
+      {
+        person_id: 1000001,
+        first_name: 'Emma',
+        last_name: 'Johnson',
+        session_name: 'Session 1',
+        session_type: 'main',
+        session_cm_id: 1,
+        status: 'enrolled',
+      } as DrilldownAttendee,
+    ]
+    renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: '2024-12-27' }} />
+    )
+    expect(screen.getByRole('link', { name: /Emma/ })).toHaveAttribute(
+      'href',
+      '/camper/1000001?year=2025'
+    )
+  })
+
+  it('keeps the list under one line when a later refresh fails', () => {
+    mockRefresh.error = new Error('offline')
+    try {
+      renderWithClient(<DrillDownModal {...defaultProps} />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load data/)).toBeNull()
+      expect(screen.getByRole('table')).toHaveTextContent('No campers found')
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(mockRefresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      mockRefresh.error = null
+    }
   })
 
   describe('keyboard accessibility', () => {
@@ -168,6 +219,7 @@ describe('DrillDownModal', () => {
           grade: 5,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1,
           status: 'enrolled',
         } as DrilldownAttendee,
@@ -178,6 +230,7 @@ describe('DrillDownModal', () => {
           grade: 5,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1,
           status: 'enrolled',
         } as DrilldownAttendee,
@@ -282,6 +335,7 @@ describe('DrillDownModal', () => {
           grade: 5,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1001,
           status: 'enrolled',
           is_returning: true,
@@ -293,6 +347,7 @@ describe('DrillDownModal', () => {
           grade: 6,
           gender: 'F',
           session_name: 'Session 2',
+          session_type: 'main',
           session_cm_id: 1002,
           status: 'enrolled',
           is_returning: false,
@@ -367,11 +422,12 @@ describe('DrillDownModal', () => {
           grade: 5,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1001,
           status: 'enrolled',
           is_returning: false,
           enrolled_sessions: [],
-          sessions: [{ session_name: 'Session 1', session_cm_id: 1001 }],
+          sessions: [{ session_name: 'Session 1', session_type: 'main', session_cm_id: 1001 }],
         },
       ]
 
@@ -390,11 +446,14 @@ describe('DrillDownModal', () => {
           grade: 5,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1001,
           status: 'enrolled',
           is_returning: true,
-          enrolled_sessions: [{ session_name: 'Session 2', session_cm_id: 2001 }],
-          sessions: [{ session_name: 'Session 1', session_cm_id: 1001 }],
+          enrolled_sessions: [
+            { session_name: 'Session 2', session_type: 'main', session_cm_id: 2001 },
+          ],
+          sessions: [{ session_name: 'Session 1', session_type: 'main', session_cm_id: 1001 }],
         },
       ]
 
@@ -408,6 +467,70 @@ describe('DrillDownModal', () => {
   // (downloadCsv unit tests cover the appendChild-before-click contract).
   // Here we verify that clicking Download CSV calls through to the shared utility
   // (i.e. the button is enabled and clickable when attendees are present).
+  describe('search', () => {
+    const camper = (over: Partial<DrilldownAttendee>): DrilldownAttendee => ({
+      person_id: 1000001,
+      first_name: 'Pilar',
+      last_name: 'Birdsong',
+      status: 'enrolled',
+      is_returning: false,
+      school: 'Ambergrove Elementary',
+      city: 'Ferncastle',
+      session_name: 'Session 2',
+      session_type: 'main',
+      session_cm_id: 1000200,
+      ...over,
+    })
+    const open = (filter: DrilldownFilter) => {
+      mockAttendees = [
+        camper({}),
+        camper({
+          person_id: 1000002,
+          first_name: 'Margaret',
+          preferred_name: 'Maggie',
+          last_name: 'Béranger',
+          school: 'Bluestem Elementary',
+          enrolled_sessions: [
+            { session_name: 'Session 4', session_type: 'main', session_cm_id: 1000400 },
+          ],
+        }),
+      ]
+      renderWithClient(<DrillDownModal {...defaultProps} filter={filter} />)
+    }
+    const found = (query: string) => {
+      fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: query } })
+      return ['Pilar Birdsong', 'Maggie Béranger'].filter((name) => screen.queryByText(name))
+    }
+
+    it('finds a camper by the full name the list shows', () => {
+      open(defaultProps.filter)
+      expect(found('Pilar Birdsong')).toEqual(['Pilar Birdsong'])
+      expect(found('maggie beranger')).toEqual(['Maggie Béranger'])
+      // The first name on file still finds a camper shown by another
+      expect(found('margaret beranger')).toEqual(['Maggie Béranger'])
+      expect(found('Pilar Béranger')).toEqual([])
+    })
+
+    it('searches the school and the other sessions only on the lists that show them', () => {
+      open(defaultProps.filter)
+      expect(found('ambergrove')).toEqual(['Pilar Birdsong'])
+      expect(found('session 4')).toEqual([])
+      cleanup()
+
+      const LISTS: DrilldownFilter[] = [
+        { type: 'waitlist_total', value: '', label: 'Waitlist' },
+        { type: 'cancellation_total', value: '', label: 'Cancelled' },
+        { ...defaultProps.filter, retentionContext: { baseYear: 2024, compareYear: 2025 } },
+      ]
+      for (const list of LISTS) {
+        open(list)
+        expect(found('ambergrove')).toEqual([])
+        expect(found('session 4')).toEqual(['Maggie Béranger'])
+        cleanup()
+      }
+    })
+  })
+
   describe('CSV download button', () => {
     it('Download CSV button is enabled when attendees are present', () => {
       mockAttendees = [
@@ -418,6 +541,7 @@ describe('DrillDownModal', () => {
           grade: 6,
           gender: 'F',
           session_name: 'Session 1',
+          session_type: 'main',
           session_cm_id: 1001,
           status: 'enrolled',
         } as DrilldownAttendee,
@@ -451,6 +575,7 @@ describe('DrillDownModal', () => {
         grade: 6,
         gender: 'F',
         session_name: 'Session 1',
+        session_type: 'main',
         session_cm_id: 1001,
         status: 'enrolled',
         ...overrides,
@@ -533,6 +658,7 @@ describe('DrillDownModal', () => {
         grade: 5,
         gender: 'F',
         session_name: 'Session 1',
+        session_type: 'main',
         session_cm_id: 1001,
         status: 'enrolled',
         is_returning: true,

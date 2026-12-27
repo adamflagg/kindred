@@ -385,22 +385,6 @@ class TestGraphCacheClearsWhenASyncWritesAGraphTable:
         assert primed_graph_cache.get_session_graph(1000001, 2026) is None
 
 
-class TestCacheStatsEndpoint:
-    """Test the GET /api/metrics/cache/stats endpoint."""
-
-    def test_stats_endpoint_returns_cache_stats(self, test_client, fresh_cache):
-        fresh_cache.set("retention", {"data": True}, year=2026)
-        fresh_cache.get("retention", year=2026)  # hit
-        fresh_cache.get("missing", year=2026)  # miss
-
-        resp = test_client.get("/api/metrics/cache/stats")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["cache_size"] == 1
-        assert data["hit_count"] == 1
-        assert data["miss_count"] == 1
-
-
 class TestRetentionTrendsEndpointCaching:
     """Test that the /retention-trends endpoint caches per include_teen_pipeline flag."""
 
@@ -461,11 +445,12 @@ class TestRetentionTrendsEndpointCaching:
             )
 
 
-class TestDrilldownEndpointTeenFlag:
-    """Test that /drilldown already forwards include_teen_pipeline (no caching — not cached)."""
+class TestDrilldownEndpointFlags:
+    """Test that /drilldown forwards include_teen_pipeline and returned_only (no caching — not cached)."""
 
-    def test_drilldown_forwards_teen_flag(self, test_client, fresh_cache):
-        """GET /drilldown?...&include_teen_pipeline=true must call DrilldownService with True."""
+    @pytest.mark.parametrize("flag", ["include_teen_pipeline", "returned_only"])
+    def test_drilldown_forwards_the_flag(self, test_client, fresh_cache, flag):
+        """GET /drilldown?...&<flag>=true must call DrilldownService with True, and the other flag stays off."""
         mock_service = AsyncMock()
         mock_service.get_attendees_for_breakdown = AsyncMock(return_value=[])
 
@@ -480,16 +465,15 @@ class TestDrilldownEndpointTeenFlag:
                     "breakdown_type": "grade",
                     "breakdown_value": "10",
                     "compare_year": 2026,
-                    "include_teen_pipeline": "true",
+                    flag: "true",
                 },
             )
             assert resp.status_code == 200, resp.text
 
             mock_service.get_attendees_for_breakdown.assert_called_once()
             call_kwargs = mock_service.get_attendees_for_breakdown.call_args.kwargs
-            assert call_kwargs.get("include_teen_pipeline") is True, (
-                f"Expected include_teen_pipeline=True in drilldown service call, got: {call_kwargs}"
-            )
+            flags = {name: call_kwargs.get(name) for name in ("include_teen_pipeline", "returned_only")}
+            assert flags == {"include_teen_pipeline": False, "returned_only": False} | {flag: True}
 
 
 # ============================================================================

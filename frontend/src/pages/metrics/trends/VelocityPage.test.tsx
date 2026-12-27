@@ -110,11 +110,13 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
 
 const mockState = { data: mockVelocityData }
 
+const refresh = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }))
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({
     data: mockState.data,
     isLoading: false,
-    error: null,
+    error: refresh.error,
+    refetch: refresh.refetch,
   }),
 }))
 
@@ -1227,7 +1229,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     it('names every compared year that ran none of it', () => {
       showLength({
         prior_years: [
-          ...comparedData.prior_years,
+          ...comparedData.prior_years.filter((py) => py.year !== 2024),
           { year: 2024, daily: [], weekly: [], length_not_run: true },
         ],
       })
@@ -1258,5 +1260,21 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
       expect(cardValue('vs 2025')).toBe('—')
       expect(document.querySelector('[data-pace-row]')).toBeNull()
     })
+  })
+})
+
+describe('VelocityPage: a refresh that fails after the page is up', () => {
+  it('keeps the charts under one line, and Try again refetches', () => {
+    refresh.error = new Error('boom')
+    try {
+      render(<VelocityPage />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByTestId('responsive-container').length).toBeGreaterThan(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      refresh.error = null
+    }
   })
 })

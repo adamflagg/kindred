@@ -5,25 +5,36 @@ vi.mock('../../hooks/session/useLastUploadSummary', () => ({ useLastUploadSummar
 vi.mock('./SessionUploadChangesModal', () => ({
   // Exposes isOpen so the always-mounted pin below can see the chip's wiring
   // without rendering the real dialog (which would need a QueryClient).
-  default: ({ isOpen }: { isOpen: boolean }) => (
-    <div data-testid="changes-modal" data-open={String(isOpen)} />
+  default: ({ isOpen, changes }: { isOpen: boolean; changes: UploadChange[] }) => (
+    <div
+      data-testid="changes-modal"
+      data-open={String(isOpen)}
+      data-requests={(changes ?? []).flatMap((c) => c.requests).length}
+    />
   ),
 }))
 import { useLastUploadSummary } from '../../hooks/session/useLastUploadSummary'
+import type { UploadChange } from '../../services/sessionUploadChanges'
 import SessionLastUploadChip from './SessionLastUploadChip'
 
-const set = (v: unknown) => (useLastUploadSummary as ReturnType<typeof vi.fn>).mockReturnValue(v)
+const set = (v: object) =>
+  (useLastUploadSummary as ReturnType<typeof vi.fn>).mockReturnValue({ changes: [], ...v })
 
 describe('SessionLastUploadChip', () => {
   it('renders nothing when session slice is null', () => {
     set({
       runId: 'r1',
-      finishedAt: 't',
-      global: { total: 5, autoMatched: 5, needReview: 0 },
+      uploadedAt: 't',
       session: null,
     })
     const { container } = render(
-      <SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
     )
     expect(container).toBeEmptyDOMElement()
   })
@@ -31,12 +42,17 @@ describe('SessionLastUploadChip', () => {
   it('renders nothing when runId is null', () => {
     set({
       runId: null,
-      finishedAt: null,
-      global: null,
-      session: { total: 3, autoMatched: 3, needReview: 0 },
+      uploadedAt: null,
+      session: { total: 3, needReview: 0 },
     })
     const { container } = render(
-      <SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
     )
     expect(container).toBeEmptyDOMElement()
   })
@@ -44,13 +60,41 @@ describe('SessionLastUploadChip', () => {
   it('shows count; omits review segment when needReview=0', () => {
     set({
       runId: 'r1',
-      finishedAt: 't',
-      global: null,
-      session: { total: 14, autoMatched: 14, needReview: 0 },
+      uploadedAt: 't',
+      session: { total: 14, needReview: 0 },
     })
-    render(<SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />)
+    render(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
     expect(screen.getByText(/14 new/)).toBeInTheDocument()
     expect(screen.queryByText(/review/i)).not.toBeInTheDocument()
+  })
+
+  it('hands the window the very rows it counted', () => {
+    const requests = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    set({
+      runId: 'r1',
+      uploadedAt: 't',
+      changes: [{ camperCmId: 1, camperName: 'Emma Johnson', changedAnswer: false, requests }],
+      session: { total: 3, needReview: 0 },
+    })
+    render(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
+    expect(screen.getByText('3 new')).toBeInTheDocument()
+    expect(screen.getByTestId('changes-modal')).toHaveAttribute('data-requests', '3')
   })
 
   it('mounts the modal closed and drives isOpen from the chip (kindred#2529)', () => {
@@ -60,11 +104,18 @@ describe('SessionLastUploadChip', () => {
     // chip drives its isOpen prop.
     set({
       runId: 'r1',
-      finishedAt: 't',
-      global: null,
-      session: { total: 14, autoMatched: 14, needReview: 0 },
+      uploadedAt: 't',
+      session: { total: 14, needReview: 0 },
     })
-    render(<SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />)
+    render(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
 
     const stub = screen.getByTestId('changes-modal')
     expect(stub).toHaveAttribute('data-open', 'false')
@@ -81,34 +132,62 @@ describe('SessionLastUploadChip', () => {
     // time on that branch.
     const good = {
       runId: 'r1',
-      finishedAt: 't',
-      global: null,
-      session: { total: 14, autoMatched: 14, needReview: 0 },
+      uploadedAt: 't',
+      session: { total: 14, needReview: 0 },
     }
     set(good)
     const { rerender, container } = render(
-      <SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
     )
     fireEvent.click(screen.getByRole('button', { name: /view last upload changes/i }))
     expect(screen.getByTestId('changes-modal')).toHaveAttribute('data-open', 'true')
 
     set({ ...good, session: null })
-    rerender(<SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />)
+    rerender(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
     expect(container).toBeEmptyDOMElement()
 
     set(good)
-    rerender(<SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />)
+    rerender(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
     expect(screen.getByTestId('changes-modal')).toHaveAttribute('data-open', 'false')
   })
 
   it('shows review segment when needReview>0', () => {
     set({
       runId: 'r1',
-      finishedAt: 't',
-      global: null,
-      session: { total: 14, autoMatched: 11, needReview: 3 },
+      uploadedAt: 't',
+      session: { total: 14, needReview: 3 },
     })
-    render(<SessionLastUploadChip sessionCmId={1} agSessionCmIds={[]} sessionName="Session 2" />)
+    render(
+      <SessionLastUploadChip
+        sessionCmId={1}
+        agSessionCmIds={[]}
+        sessionName="Session 2"
+        campers={[]}
+        bunks={[]}
+      />
+    )
     expect(screen.getByText(/3 review/)).toBeInTheDocument()
   })
 })

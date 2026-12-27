@@ -4,7 +4,7 @@
  * six notes, and the on-demand as-of column (not saved, component state only). Only `fetch` is faked.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
@@ -132,6 +132,23 @@ describe('DevelopmentReport (spec §9.4)', () => {
     expect(within(bar).getByRole('button', { name: /Download CSV/ })).toBeInTheDocument()
     expect(screen.queryByTestId('report-heading-row')).toBeNull()
     expect(screen.getAllByRole('button', { name: /Download CSV/ })).toHaveLength(1)
+  })
+
+  it('notes under the table that a total can look $1 off, once a figure has cents', async () => {
+    const note = /Shown in whole dollars, added up with the cents/
+    renderReport()
+    await screen.findByRole('table')
+    expect(screen.queryByText(note)).toBeNull()
+    cleanup()
+    liveAnswer = () =>
+      json({
+        ...DEVELOPMENT_LIVE,
+        rows: DEVELOPMENT_LIVE.rows.map((r) =>
+          r.unit === 'dollars' ? { ...r, values: r.values.map((v) => v && v + 0.4) } : r
+        ),
+      })
+    renderReport()
+    expect(await screen.findByText(note)).toBeInTheDocument()
   })
 
   it('has no rebuild switch, and no amber sentence above the table', async () => {
@@ -372,6 +389,22 @@ describe('the groups-from line (#53)', () => {
     expect(section.querySelectorAll('p')).toHaveLength(2)
     expect(groups.className).toBe(capped.className)
     expect(groups.compareDocumentPosition(capped) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('sits with the line for awards a past column leaves out, in the same muted style', async () => {
+    liveAnswer = () =>
+      json({
+        ...DEVELOPMENT_LIVE,
+        columns: DEVELOPMENT_LIVE.columns.map((c, i, all) =>
+          i === all.length - 1 ? { ...c, awards_not_placed: 2 } : c
+        ),
+      })
+    renderReport()
+    const left = await screen.findByText(
+      /leaves out what CampMinder had posted by then on 2 requests/
+    )
+    const capped = await screen.findByText(/Total Requests and % of need met: 1 request above/)
+    expect(left.className).toBe(capped.className)
   })
 
   it('is absent once the report year has its own groups', async () => {

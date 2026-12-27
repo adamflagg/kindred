@@ -44,6 +44,7 @@ READS = {
     "/api/metrics/velocity": "year=2026",
     "/api/metrics/forecast/week-options": "year=2026",
     "/api/metrics/forecast": "year=2026",
+    "/api/metrics/forecast/programs": "year=2026",
     "/api/metrics/today/sessions": "year=2026",
     "/api/metrics/session-pairs": "year=2026&compare_year=2025",
     "/api/metrics/today/recent": "year=2026",
@@ -52,7 +53,6 @@ READS = {
     "/api/metrics/session-availability": "year=2026",
     "/api/session-lineages/explorer": "",
 }
-NO_READS = {"/api/metrics/cache/stats"}
 
 
 class SlowReads:
@@ -139,7 +139,7 @@ def test_every_metrics_read_route_is_covered_above() -> None:
     routes = {
         r.path for router in ROUTERS for r in router.routes if isinstance(r, APIRoute) and "GET" in (r.methods or ())
     }
-    assert routes == READS.keys() | NO_READS
+    assert routes == READS.keys()
 
 
 @pytest.mark.asyncio

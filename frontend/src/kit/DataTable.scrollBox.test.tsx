@@ -4,6 +4,7 @@
  * `scrollBox` renders as it always did. Fictional rows (tests/CLAUDE.md).
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -175,11 +176,15 @@ describe('DataTable scrollBox: its height', () => {
 describe('DataTable scrollBox: content above the box changes height', () => {
   const realInner = window.innerHeight
   let top = 200
+  /** The box's own max-height at each measure: unset, a scrolled list would jump to its top. */
+  const heldAt: string[] = []
   beforeEach(() => {
     top = 200
+    heldAt.length = 0
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement
     ) {
+      if (this.hasAttribute('data-aid-scroll-box')) heldAt.push(this.style.maxHeight)
       return {
         top: this.hasAttribute('data-aid-scroll-box') ? top : 0,
         height: 0,
@@ -194,6 +199,7 @@ describe('DataTable scrollBox: content above the box changes height', () => {
     })
   })
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
     Object.defineProperty(window, 'innerHeight', { value: realInner, configurable: true })
   })
@@ -219,6 +225,53 @@ describe('DataTable scrollBox: content above the box changes height', () => {
     top = 232
     rerender(tree(COLUMNS.slice(0, 2)))
     expect(box().style.maxHeight).toBe('628px')
+  })
+
+  // Form intake's Find a Camper Not Listed… opens above the box after the table is drawn, then grows on its own (its
+  // people, then the request form): the table does not render again, so only the observer can tell it.
+  it('measures again when a panel opened above it later grows', () => {
+    const observers: Array<{ resized: () => void; watched: Set<Element> }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly mine: { resized: () => void; watched: Set<Element> }
+        constructor(resized: () => void) {
+          this.mine = { resized, watched: new Set() }
+          observers.push(this.mine)
+        }
+        observe(element: Element) {
+          this.mine.watched.add(element)
+        }
+        disconnect() {
+          this.mine.watched.clear()
+        }
+      }
+    )
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+    const tree = (panel?: ReactNode) => (
+      <MemoryRouter>
+        <DataTable<Row>
+          rows={ROWS}
+          columns={COLUMNS}
+          rowKey={(r) => r.id}
+          csvFilename="x.csv"
+          footerLabel={() => 'label'}
+          belowToolbar={panel}
+          scrollBox
+        />
+      </MemoryRouter>
+    )
+    const { rerender } = render(tree())
+    top = 260
+    heldAt.length = 0
+    rerender(tree(<div data-testid="panel" />))
+    expect(box().style.maxHeight).toBe('600px')
+    expect(heldAt).not.toContain('')
+    top = 360
+    act(() => {
+      for (const o of observers) if (o.watched.has(screen.getByTestId('panel'))) o.resized()
+    })
+    expect(box().style.maxHeight).toBe('500px')
   })
 })
 

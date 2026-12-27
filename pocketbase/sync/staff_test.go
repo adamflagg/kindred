@@ -446,3 +446,23 @@ func TestTransformStaffToPB_MissingPersonID(t *testing.T) {
 		})
 	}
 }
+
+// Owner ruling 2026-12-23: Kindred no longer stores what staff are paid. CampMinder still sends it,
+// so a sync that wrote it would refill the seasons it was cleared from.
+func TestTransformStaffToPB_NeverStoresPay(t *testing.T) {
+	t.Parallel()
+	pbData, err := (&StaffSync{}).transformStaffToPB(
+		map[string]any{"PersonID": float64(1000001), "Years": float64(3), "Salary": float64(1234.5)},
+		2025, nil, nil, nil, nil, map[int]string{1000001: "person-pb-id"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pbData["years"] != 3 {
+		t.Errorf("years = %v, want 3: the fixture was not read", pbData["years"])
+	}
+	for field, value := range pbData {
+		if field == "salary" || value == 1234.5 {
+			t.Errorf("the staff row stores %s = %v; pay must not be stored", field, value)
+		}
+	}
+}

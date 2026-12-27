@@ -41,7 +41,11 @@ export interface UseCamperEnrollmentResult {
   /** All attendees including non-enrolled (for fallback display) */
   allAttendees: Camper[]
   isLoading: boolean
+  /** Set only when there is nothing to show; a later refresh that fails keeps what is on screen. */
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
+  refetch: () => unknown
 }
 
 export function useCamperEnrollment(
@@ -50,7 +54,7 @@ export function useCamperEnrollment(
 ): UseCamperEnrollmentResult {
   const isValidPersonId = !!personCmId && !isNaN(personCmId)
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, isLoadingError, isRefetchError, refetch } = useQuery({
     queryKey: queryKeys.enrolledCampers(personCmId ?? 0, currentYear),
     queryFn: async () => {
       if (!personCmId) throw new Error('Invalid person ID')
@@ -187,7 +191,6 @@ export function useCamperEnrollment(
       return { allCampers }
     },
     enabled: isValidPersonId,
-    retry: false,
   })
 
   const allAttendees = data?.allCampers ?? []
@@ -197,6 +200,8 @@ export function useCamperEnrollment(
     enrolledCampers: enrolled,
     allAttendees,
     isLoading,
-    error: error,
+    error: isLoadingError ? error : null,
+    refreshFailed: isRefetchError,
+    refetch,
   }
 }

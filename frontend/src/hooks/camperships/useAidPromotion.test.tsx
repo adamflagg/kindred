@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { RULES_DOCUMENT, rulesDraft } from '../../components/camperships/season/rules/rulesFixtures'
 import { queryKeys } from '../../utils/queryKeys'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidMakeRulesDraft, useAidPromotionPreview, useAidScenarioFit } from './useAidPromotion'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -29,7 +30,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   granted = ['financial_aid.view', 'financial_aid.rules']
   authLoading = false
   fetchSpy = vi

@@ -1,5 +1,5 @@
 import { formatDateLook } from '../../../kit/dateFormats'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { HH_NOTE } from '../../../kit/kitStyles'
@@ -54,8 +54,8 @@ export function UserDrawer({ user, data, registry, onClose }: UserDrawerProps) {
       title={str(user['name']) || str(user['email'])}
       subtitle={
         <>
-          <div>{str(user['email'])}</div>
-          <div>{summary}</div>
+          <span className="block">{str(user['email'])}</span>
+          <span className="block">{summary}</span>
         </>
       }
       leading={<UserAvatar user={user} size={40} />}
@@ -139,19 +139,13 @@ function DrawerBody({
   const tag = (r: RoleLike) => {
     if (diff.added.includes(r))
       return (
-        <Chip
-          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-          tone="emerald-600_15.emerald-700.d-nobg.emerald-400"
-        >
+        <Chip shape="mark" tone="ok">
           adding
         </Chip>
       )
     if (diff.removed.includes(r))
       return (
-        <Chip
-          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-          tone="rose-100.rose-700.d-rose-900_30.rose-300"
-        >
+        <Chip shape="mark" tone="red">
           removing
         </Chip>
       )
@@ -160,7 +154,7 @@ function DrawerBody({
 
   const chips = (r: RoleLike) =>
     r.permissions.map((p) => (
-      <Chip key={p} shape="r-1.5x0.5-10.5" tone="muted.muted-foreground.nodark">
+      <Chip key={p} shape="mark" tone="stone">
         {shortOf(p)}
       </Chip>
     ))
@@ -348,19 +342,14 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={discard}
-              disabled={!dirty}
-              className={BUTTON_LOOK.quietSm}
-            >
+            <button type="button" onClick={discard} disabled={!dirty} className={KIT_BTN2}>
               Discard
             </button>
             <button
               type="button"
               onClick={onSave}
               disabled={!dirty || save.isPending}
-              className={BUTTON_LOOK.solidSm}
+              className={KIT_BTN}
             >
               <Check className="h-3.5 w-3.5" />
               Save changes

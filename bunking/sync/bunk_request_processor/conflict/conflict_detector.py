@@ -402,13 +402,19 @@ class ConflictDetector:
         maps: dict[str, Any],
         skip_indices: set[int] | None = None,
     ) -> list[V2Conflict]:
-        """Detect NOT_BUNK_WITH requests that are automatically satisfied by different sessions."""
+        """Detect NOT_BUNK_WITH requests that are automatically satisfied by different sessions.
+
+        A target only waitlisted for the other session is not in it, so it satisfies nothing: the
+        disposition rules decline that request.
+        """
         conflicts = []
 
         for (requester, target), (idx, session_info) in maps["negative_requests"].items():
             if skip_indices and idx in skip_indices:
                 continue
             requester_session = session_info["requester_session"]
+            if target in maps["pending_enrollment_targets"]:
+                continue
             target_session = maps["person_to_session"].get(target)
 
             if target_session and requester_session != target_session:

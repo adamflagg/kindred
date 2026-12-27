@@ -20,12 +20,10 @@ from api.schemas.financial_aid_form_intake import (
     FormIntakeSummaryOut,
     UnlistedResponse,
 )
-from api.services.financial_aid_casework_service import CaseworkValidationError
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.rbac.permissions import Permission
-from tests.unit.api.routers.test_financial_aid_request_additions_endpoints import ADDED, AID, ITEM, _stub
+from tests.unit.api.routers.test_financial_aid_request_additions_endpoints import ITEM, _stub
 from tests.unit.rbac.permission_personas import (
-    PERSONA_FINANCE,
     PERSONA_REGISTRAR,
     assert_requires_permission,
     persona_user,
@@ -64,12 +62,11 @@ def _client(user: AuthUser, casework: MagicMock | None = None, intake: MagicMock
         yield TestClient(app)
 
 
-def test_the_reads_need_view_and_the_review_needs_casework() -> None:
+def test_the_reads_need_view() -> None:
     from api.routers import financial_aid as r
 
     for endpoint in (r.get_form_intake, r.get_form_intake_summary, r.get_aid_on_no_request, r.get_unlisted_campers):
         assert_requires_permission(endpoint, Permission.FINANCIAL_AID_VIEW)
-    assert_requires_permission(r.review_aid_request_addition, Permission.FINANCIAL_AID_CASEWORK)
 
 
 def test_the_reads_reach_the_service() -> None:
@@ -101,19 +98,3 @@ def test_a_round_1_amount_must_be_above_zero(amount: Any) -> None:
     with _client(persona_user(PERSONA_REGISTRAR)) as client:
         response = client.post("/api/financial-aid/requests/2027/additions", json={**ITEM, "round1_campminder": amount})
     assert response.status_code == 422
-
-
-def test_mark_reviewed_reaches_the_service_and_maps_a_refusal() -> None:
-    casework = _stub()
-    casework.review_addition = AsyncMock(return_value=ADDED)
-    user = persona_user(PERSONA_FINANCE)
-    with _client(user, casework) as client:
-        ok = client.post(f"/api/financial-aid/requests/2027/additions/{AID}/review")
-    assert ok.status_code == 200
-    casework.review_addition.assert_awaited_once_with(2027, AID, user.email)
-    casework.review_addition = AsyncMock(
-        side_effect=CaseworkValidationError("only a request made from a registration ask is reviewed")
-    )
-    with _client(user, casework) as client:
-        refused = client.post(f"/api/financial-aid/requests/2027/additions/{AID}/review")
-    assert refused.status_code == 422

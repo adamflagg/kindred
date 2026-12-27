@@ -3,7 +3,22 @@
  * Provides methods for triggering syncs and uploading data
  */
 
+import { NO_REASON, readSyncRefusal } from '../utils/syncRefusal'
+
 const API_BASE = '/api/custom/sync'
+
+/**
+ * Why a refresh was refused, in the words the Sync cards use. The sync routes answer
+ * `{ error }`, PocketBase's own refusals (sign-in, permission) `{ message }`.
+ */
+async function refreshRefusal(response: Response): Promise<Error> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string
+    message?: string
+  } | null
+  const shown = readSyncRefusal(body?.error ?? body?.message ?? NO_REASON)
+  return new Error(shown === NO_REASON ? 'the server did not start the refresh' : shown)
+}
 
 export interface UploadResponse {
   message: string
@@ -11,6 +26,8 @@ export interface UploadResponse {
   header_count: number
   sync_started: boolean
   process_requests_started?: boolean
+  /** Another import or processing run was going: this file is saved and starts when it ends. */
+  queued?: boolean
 }
 
 export interface UploadError {
@@ -24,16 +41,20 @@ export interface UploadError {
 
 export const syncService = {
   /**
-   * Refresh bunking assignments from CampMinder
+   * Refresh bunking assignments from CampMinder, for `year` when it is not the
+   * primary season (absent = the primary). The server refuses a season it does
+   * not sync, and says which ones it does.
    */
   async refreshBunking(
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+    year?: number
   ): Promise<unknown> {
-    const response = await fetchWithAuth(`${API_BASE}/refresh-bunking`, {
+    const query = year === undefined ? '' : `?year=${String(year)}`
+    const response = await fetchWithAuth(`${API_BASE}/refresh-bunking${query}`, {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to refresh cabin assignments')
+      throw await refreshRefusal(response)
     }
     return response.json()
   },
@@ -64,7 +85,7 @@ export const syncService = {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to refresh family camp housing')
+      throw await refreshRefusal(response)
     }
     return response.json()
   },

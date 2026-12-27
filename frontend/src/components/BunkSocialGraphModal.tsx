@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN } from '../kit/tokens'
 import { DialogFrame } from '../kit/DialogFrame'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import {
@@ -65,6 +66,7 @@ interface GraphNode {
   community: number | null
   first_year?: boolean
   last_year_session?: string | null
+  last_year_session_type?: string | null
   last_year_bunk?: string | null
   /** Current bunk name — populated for cross-scope ghost nodes. */
   bunk_name?: string | null
@@ -121,7 +123,8 @@ interface BunkGraphData {
 // (e.g. bunkSwap) can import them without depending on this component.
 import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
 import { Checkbox } from '../kit/Checkbox'
-import { EmptyPanel, StateLine } from '../kit/States'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 /**
  * Build a PocketBase filter for fetching bunks by cm_id within a specific year.
@@ -194,7 +197,14 @@ export default function BunkSocialGraphModal({
   // cross-scope one never collide with the plain CampMinder one (#1606/#1610).
   // React Query is the only browser cache here: a second one behind it answered
   // the refetch that every invalidation asks for with the old graph.
-  const { data: graphData, isLoading } = useQuery<BunkGraphData>({
+  const {
+    data: graphData,
+    isLoading,
+    isLoadingError,
+    isRefetchError,
+    error,
+    refetch,
+  } = useQuery<BunkGraphData>({
     queryKey: [
       ...queryKeys.bunkSocialGraph(bunkCmId, sessionCmId, year, scenarioId),
       showCrossScopeEdges,
@@ -494,32 +504,20 @@ export default function BunkSocialGraphModal({
           {/* Navigation - responsive layout */}
           {!hideNavigation && sessionBunks.length > 1 && (
             <div className="flex items-center gap-1 sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:transform sm:gap-2">
-              <button
-                onClick={handlePreviousBunk}
-                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                title="Previous bunk"
-              >
-                <ChevronLeft className="h-6 w-6 sm:h-5 sm:w-5" />
+              <button onClick={handlePreviousBunk} className={KIT_GLYPH_BTN} title="Previous bunk">
+                <ChevronLeft className="h-4 w-4" />
               </button>
-              <button
-                onClick={handleNextBunk}
-                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                title="Next bunk"
-              >
-                <ChevronRight className="h-6 w-6 sm:h-5 sm:w-5" />
+              <button onClick={handleNextBunk} className={KIT_GLYPH_BTN} title="Next bunk">
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           )}
 
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
-            <button
-              onClick={handleExport}
-              className={BUTTON_LOOK.graphHeadIcon}
-              title="Download as PNG"
-            >
+            <button onClick={handleExport} className={KIT_GLYPH_BTN} title="Download as PNG">
               <Download className="h-5 w-5" />
             </button>
-            <button onClick={onClose} className={BUTTON_LOOK.graphHeadIcon} title="Close">
+            <button onClick={onClose} className={KIT_GLYPH_BTN} title="Close">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -528,17 +526,16 @@ export default function BunkSocialGraphModal({
 
       {/* Modal Content */}
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
+        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
         {isLoading ? (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <StateLine tone="gray" as="div" className="px-4 text-center">
-              Loading bunk social network...
-            </StateLine>
+            <LoadingBlock>Loading bunk social network...</LoadingBlock>
           </div>
         ) : graphData ? (
           graphData.nodes.length === 0 ? (
             <div className="flex h-64 items-center justify-center sm:h-96">
               <EmptyPanel
-                variant="bunkGraph"
+                frame={false}
                 icon={AlertTriangle}
                 title="No Campers Found"
                 detail={
@@ -808,9 +805,16 @@ export default function BunkSocialGraphModal({
           )
         ) : (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <StateLine tone="gray" as="div" className="px-4 text-center">
-              No social network data available
-            </StateLine>
+            {isLoadingError ? (
+              <LoadError
+                label="bunk graph"
+                error={error}
+                onRetry={() => void refetch()}
+                frame={false}
+              />
+            ) : (
+              <EmptyPanel frame={false} title="No social network data available" />
+            )}
           </div>
         )}
       </div>

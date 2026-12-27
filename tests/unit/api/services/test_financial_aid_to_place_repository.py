@@ -290,6 +290,49 @@ async def test_a_correction_since_the_floor_is_read_with_its_field() -> None:
 
 
 @pytest.mark.asyncio
+async def test_the_overrides_and_commitments_changed_since_are_read_as_they_stand_today() -> None:
+    """A log row keeps only the fields that changed, so whose grant it was comes from the record itself, a withdrawn
+    commitment's included. Only the records touched since the floor: a logged one always is."""
+    split = [{"person_cm_id": 1000012, "session_cm_id": 1000101, "program_family": "summer", "amount": "10"}]
+    repo, queries = _by_collection(
+        {
+            "aid_grants": [
+                _row(
+                    id="grt000000000001",
+                    household_cm_id=1000001,
+                    person_cm_id=1000011,
+                    status="withdrawn",
+                    created=EARLIER,
+                    updated=LATER,
+                )
+            ],
+            "aid_attribution_overrides": [
+                _row(
+                    id="ovr000000007001",
+                    transaction_cm_id=7001,
+                    attributed_person_cm_id=0,
+                    split=split,
+                    created=EARLIER,
+                    updated=LATER,
+                )
+            ],
+        }
+    )
+    records = await repo.fetch_changed_since(YEAR, FLOOR, persons=False)
+    assert records.today == {
+        ("aid_grants", "grt000000000001"): {"household_cm_id": 1000001, "person_cm_id": 1000011},
+        ("aid_attribution_overrides", "ovr000000007001"): {
+            "transaction_cm_id": 7001,
+            "attributed_person_cm_id": 0,
+            "split": split,
+        },
+    }
+    (grants,) = queries["aid_grants"]
+    assert "status" not in grants["filter"]  # withdrawn ones are the point
+    assert "split" in queries["aid_attribution_overrides"][0]["fields"].split(",")
+
+
+@pytest.mark.asyncio
 async def test_fund_terms_are_read_as_the_season_reads_them() -> None:
     """Who-pays spec §5: D16b reads when a fund's terms last changed (changed_at) in the season the posting is in: the
     row the season reads, its own else the latest earlier one, never a later season's. Every terms row up to the

@@ -6,7 +6,6 @@ import type { PopperRef } from '../../components/graph'
  * Configuration for graph initialization
  */
 export interface GraphInitConfig {
-  showLabels: boolean
   showEdges: {
     request: boolean
   }

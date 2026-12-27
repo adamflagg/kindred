@@ -2569,6 +2569,7 @@ class TestRetentionSchemasForNewBreakdowns:
 
         instance = RetentionByPriorSession(
             prior_session="Session 2",
+            session_type="main",
             base_count=25,
             returned_count=20,
             retention_rate=0.8,

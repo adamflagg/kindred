@@ -23,6 +23,8 @@ let lastSiblingsViewerArg: unknown = undefined
 // to prove CamperDetail wires it through to CampJourneyTimeline the same
 // way it already wires isLoading.
 let mockJourneyError: Error | null = null
+// The same, for useAllBunkRequests.
+let mockRequestsError: Error | null = null
 
 // Mock the camper data hooks to return a minimal fixture.
 vi.mock('../hooks/camper', () => ({
@@ -73,7 +75,11 @@ vi.mock('../hooks/camper', () => ({
     isLoading: false,
     error: null,
   }),
-  useAllBunkRequests: () => ({ allBunkRequests: [], isLoading: false, error: null }),
+  useAllBunkRequests: () => ({
+    allBunkRequests: [],
+    isLoading: false,
+    error: mockRequestsError,
+  }),
 }))
 
 vi.mock('../hooks/useCamperCohorts', () => ({
@@ -208,6 +214,7 @@ beforeEach(() => {
   mockScenario = null
   lastEnrollmentYearArg = null
   mockJourneyError = null
+  mockRequestsError = null
   // Finding #19: tests below mutate `mockFetchWithAuth`; reset to default so
   // a later test doesn't inherit a prior suite's stub state.
   mockFetchWithAuth = _defaultMockFetchWithAuth
@@ -464,6 +471,23 @@ describe('CamperDetail journey error state (CR #1)', () => {
     renderDetail()
     expect(await screen.findByText("Couldn't load past years")).toBeInTheDocument()
     expect(screen.queryByText(/first year at camp/i)).toBeNull()
+  })
+})
+
+describe('CamperDetail when the bunk requests cannot be read', () => {
+  it('says so, instead of "No bunk requests on file" and "0 requests"', async () => {
+    mockAuthValue = { user: { is_admin: true, cached_permissions: [] }, isLoading: false }
+    mockRequestsError = new Error('boom')
+    renderDetail()
+    expect(await screen.findByText("Couldn't load bunk requests")).toBeInTheDocument()
+    expect(screen.queryByText('No bunk requests on file')).toBeNull()
+    expect(screen.queryByText(/0 requests/)).toBeNull()
+  })
+
+  it('still says there are none when the read worked and found none', async () => {
+    renderDetail()
+    expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load bunk requests")).toBeNull()
   })
 })
 

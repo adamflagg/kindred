@@ -596,6 +596,77 @@ class TestModelPreflight:
         orchestrator.process_requests.assert_not_awaited()
 
 
+class TestTargetCheckWithoutNewAnswers:
+    """Most nights bring no new answer. The check for friends who cancelled, moved or got in still has to run, or their
+    requests stay as they were until the next upload."""
+
+    @staticmethod
+    async def _run(rows, **kwargs):
+        """Run with no answers to read. Pilar's friend Tariq has cancelled. Returns the result and the statuses
+        written to bunk_requests."""
+        from bunking.sync.bunk_request_processor import process_requests as module
+
+        attendee = Mock(person_id=1001, status_id=2, expand={"session": {"cm_id": 100, "session_type": "main"}})
+        request = Mock(
+            id="br1", requester_id=1001, requestee_id=1002, session_id=100, request_type="bunk_with",
+            status="resolved", disposition_reason="exact_match", metadata=None,
+        )  # fmt: skip
+        records = {"attendees": [attendee], "bunk_requests": [request], "sync_runs": []}
+        services = {
+            name: Mock(**{"get_full_list.return_value": rows_, "get_list.return_value.items": rows_})
+            for name, rows_ in records.items()
+        }
+        orchestrator = Mock(process_requests=AsyncMock(), close=AsyncMock())
+        context = Mock()
+        context.pb_client.collection.side_effect = services.__getitem__
+        with (
+            patch.object(module, "DataAccessContext", return_value=context),
+            patch.object(module, "RequestOrchestrator", return_value=orchestrator),
+            patch.object(module, "load_from_database", AsyncMock(return_value=rows)),
+            patch.object(module, "check_ai_model", AsyncMock(side_effect=AssertionError("the AI was checked"))),
+        ):
+            result = await module.process_bunk_requests(
+                data_source="database", year=2026, session_cm_ids=[100], **kwargs
+            )
+        orchestrator.process_requests.assert_not_awaited()
+        return result, [c.args for c in services["bunk_requests"].update.call_args_list]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            pytest.param([{"_already_processed_count": 7, "_empty": True}], id="every answer already read"),
+            pytest.param([], id="no answer belongs to a summer camper"),
+        ],
+    )
+    async def test_the_check_runs_and_is_counted(self, rows):
+        result, written = await self._run(rows)
+
+        assert written == [("br1", {"status": "declined", "disposition_reason": "target_not_attending"})]
+        assert result["success"] is True
+        assert result["statistics"]["requests_created"] == 0
+        assert result["statistics"]["target_declined_count"] == 1
+
+    @pytest.mark.asyncio
+    async def test_a_dry_run_writes_nothing(self):
+        result, written = await self._run([], dry_run=True)
+
+        assert written == []
+        assert result["success"] is True
+
+    @pytest.mark.asyncio
+    async def test_a_failed_check_does_not_fail_the_run(self):
+        with patch(
+            "bunking.sync.bunk_request_processor.orchestrator.target_enrollment_reconcile.run_target_reconcile_phase",
+            side_effect=RuntimeError("PB down"),
+        ):
+            result, written = await self._run([])
+
+        assert written == []
+        assert result["success"] is True
+        assert result["statistics"]["target_declined_errors"] == 1
+
+
 class TestRunTotals:
     """run_totals() turns an orchestrator result into the created/skipped/errors counts a run reports."""
 

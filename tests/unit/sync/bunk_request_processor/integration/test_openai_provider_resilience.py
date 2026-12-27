@@ -60,7 +60,7 @@ class TestParseRequestTransientErrors:
 
         with patch.object(provider, "_call_with_structured_output", new_callable=AsyncMock) as mock_call:
             mock_call.side_effect = InternalServerError(
-                message="server error", response=AsyncMock(status_code=500), body=None
+                message="server error", response=MagicMock(status_code=500), body=None
             )
             with pytest.raises(InternalServerError):
                 await provider.parse_request("Emma Smith", _make_context())

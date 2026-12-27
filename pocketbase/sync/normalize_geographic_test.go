@@ -1131,7 +1131,7 @@ func TestCallGeoNormalizeAPI(t *testing.T) {
 			}))
 			defer server.Close()
 
-			result, err := callGeoNormalizeAPI(context.Background(), server.URL, "city", []valueWithContext{
+			result, err := callGeoNormalizeAPI(context.Background(), server.URL, "city", nil, []valueWithContext{
 				{Value: "SF", State: "CA", Country: "US"},
 			})
 
@@ -1964,7 +1964,7 @@ func TestBuildNormalizationLookupCompositeKeyDedup(t *testing.T) {
 		},
 	}
 
-	lookup, err := sync.buildNormalizationLookup(context.Background(), data)
+	lookup, err := sync.buildNormalizationLookup(context.Background(), data, nil)
 	if err != nil {
 		t.Fatalf("buildNormalizationLookup failed: %v", err)
 	}
@@ -2359,11 +2359,13 @@ func newNormalizeGeographicSyncTestApp(t *testing.T) core.App {
 			// The column loadGeoOverrides actually switches on. Absent from
 			// this fixture until the geo_overrides loader got its first test:
 			// "type" is a different column and never fed that switch.
-			"override_type",
+			"override_type", "nominatim_status", "address_country",
 		} {
 			col.Fields.Add(&core.TextField{Name: f})
 		}
 		col.Fields.Add(&core.NumberField{Name: "year"})
+		// Set by PocketBase on the real tables; a plain date here, so a test can say which row is newer.
+		col.Fields.Add(&core.DateField{Name: "updated"})
 		created(col)
 		if err := app.Save(col); err != nil {
 			t.Fatalf("create %s: %v", name, err)
@@ -2884,7 +2886,7 @@ func TestBuildNormalizationLookup_SameNamedCitiesKeepTheirOwnState(t *testing.T)
 	t.Parallel()
 	n := &NormalizeGeographicSync{APIURL: collidingGeoServer(t, nil)}
 
-	lookup, err := n.buildNormalizationLookup(context.Background(), sameNamedCityAttendees())
+	lookup, err := n.buildNormalizationLookup(context.Background(), sameNamedCityAttendees(), nil)
 	if err != nil {
 		t.Fatalf("buildNormalizationLookup: %v", err)
 	}
@@ -2912,7 +2914,7 @@ func TestBuildNormalizationLookup_CityResultsDeterministic(t *testing.T) {
 		rot := run % len(data)
 		data = append(data[rot:], data[:rot]...)
 
-		lookup, err := (&NormalizeGeographicSync{APIURL: apiURL}).buildNormalizationLookup(context.Background(), data)
+		lookup, err := (&NormalizeGeographicSync{APIURL: apiURL}).buildNormalizationLookup(context.Background(), data, nil)
 		if err != nil {
 			t.Fatalf("run %d: %v", run, err)
 		}
@@ -2949,7 +2951,7 @@ func TestCreatePersonSessionMappings_SameNamedCities(t *testing.T) {
 	t.Parallel()
 	n := &NormalizeGeographicSync{APIURL: collidingGeoServer(t, nil)}
 	data := sameNamedCityAttendees()
-	lookup, err := n.buildNormalizationLookup(context.Background(), data)
+	lookup, err := n.buildNormalizationLookup(context.Background(), data, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3009,11 +3011,11 @@ func TestUpdatePersonsNormalized_SameNamedCities(t *testing.T) {
 		{PersonPBID: camperSpringCA.Id, City: "Springfield", AddressState: "IL", AddressCountry: "CA"},
 	}
 	n := &NormalizeGeographicSync{App: app, APIURL: countryAwareGeoServer(t)}
-	lookup, err := n.buildNormalizationLookup(context.Background(), data)
+	lookup, err := n.buildNormalizationLookup(context.Background(), data, nil)
 	if err != nil {
 		t.Fatalf("buildNormalizationLookup: %v", err)
 	}
-	if err := n.updatePersonsNormalized(context.Background(), lookup, data, 2026); err != nil {
+	if err := n.updatePersonsNormalized(context.Background(), lookup, nil, nil, data, 2026); err != nil {
 		t.Fatalf("updatePersonsNormalized: %v", err)
 	}
 

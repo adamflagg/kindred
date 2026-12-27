@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
+
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
 }))
@@ -27,7 +30,7 @@ vi.mock('react-hot-toast', () => ({
 
 const BunkRequestsUpload = (await import('./BunkRequestsUpload')).default
 
-function renderUpload(props: { label?: string } = {}) {
+function renderUpload(props: { label?: string; look?: 'seasonBar' } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -37,11 +40,11 @@ function renderUpload(props: { label?: string } = {}) {
 }
 
 /** Drive the component from file-select through to the confirm click. */
-async function uploadOnce() {
+async function uploadOnce(answer: Record<string, unknown> = { process_requests_started: true }) {
   const { syncService } = await import('../services/sync')
   vi.mocked(syncService.uploadBunkRequestsCSV).mockResolvedValueOnce({
     filename: 'test.csv',
-    process_requests_started: true,
+    ...answer,
   } as never)
 
   const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -97,6 +100,21 @@ describe('BunkRequestsUpload upload success toast', () => {
       expect(mockToast.success).toHaveBeenCalledWith(
         expect.stringContaining('Importing CSV — this may take a few minutes'),
         expect.objectContaining({ duration: 6000 })
+      )
+    })
+  })
+})
+
+// Another import or processing run was going, so the server put this one behind it.
+describe('BunkRequestsUpload when the upload has to wait', () => {
+  it('says it is queued, not that it is importing', async () => {
+    mockToast.success.mockClear()
+    renderUpload({ label: 'Upload Bunk Notes' })
+    await uploadOnce({ sync_started: false, process_requests_started: false, queued: true })
+    await waitFor(() => {
+      expect(mockToast.success).toHaveBeenCalledWith(
+        "CSV saved. It will be read when the running import ends. The icon next to the Upload Bunk Notes button will update when it's done.",
+        { duration: 6000 }
       )
     })
   })
@@ -163,5 +181,20 @@ describe('BunkRequestsUpload season', () => {
         2026
       )
     })
+  })
+})
+
+// Owner 2026-12-23 (#3803): the season bar keeps its buttons until the board header is settled; Weekend's too (question 120).
+describe('BunkRequestsUpload look', () => {
+  const trigger = () => screen.getByTitle('Camper report: API Bunking Info')
+
+  it("is the kit's white button", () => {
+    renderUpload()
+    expect(trigger().className).toBe(`${KIT_BTN2} nav-btn-icon-only`)
+  })
+
+  it('keeps the season bar look where it is asked for', () => {
+    renderUpload({ look: 'seasonBar' })
+    expect(trigger().className).toBe(BUTTON_LOOK.lodgeSecondaryNav)
   })
 })

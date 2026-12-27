@@ -288,6 +288,78 @@ func (r *SessionResolver) sessionCMIDsOfType(year int, sessionType string) ([]in
 	return cmIDs, nil
 }
 
+// weekendSessionCMIDs returns every session whose guests are on one family-camp weekend's
+// board: the weekend itself, plus the Adult Reg (family_adult) sessions of that year paired
+// with it by parent_id (OD-52).
+//
+// Only the one-weekend custom-values branches use it (Refresh Housing). ResolveSessionCMIDs
+// deliberately does not expand a family weekend this way: it also backs manual, enrolled-only
+// `?session=` runs, which mean exactly the session they name.
+func (r *SessionResolver) weekendSessionCMIDs(session string, year int) ([]int, error) {
+	cmIDs, err := r.ResolveSessionCMIDs(session, year)
+	if err != nil {
+		return nil, err
+	}
+	if len(cmIDs) == 0 {
+		return nil, nil
+	}
+	paired, err := r.app.FindRecordsByFilter("camp_sessions",
+		"year = {:year} && session_type = {:type} && parent_id = {:parent}", "", 0, 0,
+		dbx.Params{"year": year, "type": sessionTypeFamilyAdult, "parent": cmIDs[0]})
+	if err != nil {
+		return nil, fmt.Errorf("querying Adult Reg sessions paired with %s: %w", session, err)
+	}
+	for _, s := range paired {
+		if cmID := s.GetInt("cm_id"); cmID > 0 {
+			cmIDs = append(cmIDs, cmID)
+		}
+	}
+	return cmIDs, nil
+}
+
+// GetOneWeekendPersonIDsAnyStatus is the person cohort of ONE family-camp weekend's board, at
+// any attendee status: its own attendees and its paired Adult Reg guests
+// (weekendSessionCMIDs). Without the second half a Refresh Housing press reported success
+// over Adult Reg cabins it never read.
+func (r *SessionResolver) GetOneWeekendPersonIDsAnyStatus(session string, year int) ([]int, error) {
+	cmIDs, err := r.weekendSessionCMIDs(session, year)
+	if err != nil {
+		return nil, err
+	}
+	return unionAcrossSessions(cmIDs, year, r.GetPersonIDsForSessionAnyStatus)
+}
+
+// GetOneWeekendHouseholdIDsAnyStatus is GetOneWeekendPersonIDsAnyStatus's household twin.
+func (r *SessionResolver) GetOneWeekendHouseholdIDsAnyStatus(session string, year int) ([]int, error) {
+	cmIDs, err := r.weekendSessionCMIDs(session, year)
+	if err != nil {
+		return nil, err
+	}
+	return unionAcrossSessions(cmIDs, year, r.GetHouseholdIDsForSessionAnyStatus)
+}
+
+// unionAcrossSessions deduplicates one cohort lookup over several sessions.
+func unionAcrossSessions(
+	sessionCMIDs []int, year int, cohort func(session string, year int) ([]int, error),
+) ([]int, error) {
+	idSet := make(map[int]bool)
+	for _, cmID := range sessionCMIDs {
+		ids, err := cohort(strconv.Itoa(cmID), year)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			idSet[id] = true
+		}
+	}
+
+	result := make([]int, 0, len(idSet))
+	for id := range idSet {
+		result = append(result, id)
+	}
+	return result, nil
+}
+
 // GetWeekendPersonIDsAnyStatus returns the union, across every family-camp weekend AND every
 // adult-program session in the year, of GetPersonIDsForSessionAnyStatus -- the bounded daily
 // pass's person cohort (kindred#2482). Any status, deliberately: the pass exists to observe a
@@ -296,13 +368,12 @@ func (r *SessionResolver) sessionCMIDsOfType(year int, sessionType string) ([]in
 //
 // Adult programs joined 2026-09-23 (owner ruling). An adult weekend's cabin is a PERSON custom
 // field (212997/223823), and staff may type it into CampMinder while placing guests, so the
-// weekly sweep alone would leave the board up to a week behind. The household twin below stays
-// family-camp only: adult weekends carry no household-grain lodging data, and an adult
-// guest's household answers are written by other household members about other weekends.
+// weekly sweep alone would leave the board up to a week behind. They stay out of the household
+// twin below: adult weekends carry no household-grain lodging data, and an adult guest's
+// household answers are written by other household members about other weekends.
 //
-// Adult Reg (family_adult) attendees joined with kindred#3213, and stay out of the household
-// twin too. The lodging board does join them onto their household's card (OD-52), but it reads
-// only their person-level answers, which this pass covers.
+// Adult Reg (family_adult) attendees joined with kindred#3213, and are in the household twin
+// too -- see there.
 func (r *SessionResolver) GetWeekendPersonIDsAnyStatus(year int) ([]int, error) {
 	sessionCMIDs, err := r.GetFamilyCampSessionCMIDs(year)
 	if err != nil {
@@ -321,49 +392,27 @@ func (r *SessionResolver) GetWeekendPersonIDsAnyStatus(year int) ([]int, error) 
 	}
 	sessionCMIDs = append(sessionCMIDs, familyAdultCMIDs...)
 
-	idSet := make(map[int]bool)
-	for _, cmID := range sessionCMIDs {
-		ids, err := r.GetPersonIDsForSessionAnyStatus(strconv.Itoa(cmID), year)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			idSet[id] = true
-		}
-	}
-
-	result := make([]int, 0, len(idSet))
-	for id := range idSet {
-		result = append(result, id)
-	}
-
-	return result, nil
+	return unionAcrossSessions(sessionCMIDs, year, r.GetPersonIDsForSessionAnyStatus)
 }
 
 // GetFamilyCampHouseholdIDsAnyStatus is GetWeekendPersonIDsAnyStatus's household twin
-// (kindred#2482), over family-camp weekends only -- see GetWeekendPersonIDsAnyStatus for why
-// adult programs are not in it.
+// (kindred#2482), over family-camp weekends and their Adult Reg sessions -- see
+// GetWeekendPersonIDsAnyStatus for why adult programs are not in it.
+//
+// Adult Reg was left out while the board read only those guests' person-level answers. Since
+// OD-52 (#3434, #3443) the ingest places an adults-only household from its HOUSEHOLD cabin
+// value (sessionIndexes.Attribution), so that value has to arrive nightly as well. They are
+// added here and not in GetFamilyCampSessionCMIDs, which the Refresh Housing guard reuses.
 func (r *SessionResolver) GetFamilyCampHouseholdIDsAnyStatus(year int) ([]int, error) {
 	sessionCMIDs, err := r.GetFamilyCampSessionCMIDs(year)
 	if err != nil {
 		return nil, err
 	}
-
-	idSet := make(map[int]bool)
-	for _, cmID := range sessionCMIDs {
-		ids, err := r.GetHouseholdIDsForSessionAnyStatus(strconv.Itoa(cmID), year)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			idSet[id] = true
-		}
+	familyAdultCMIDs, err := r.sessionCMIDsOfType(year, sessionTypeFamilyAdult)
+	if err != nil {
+		return nil, err
 	}
+	sessionCMIDs = append(sessionCMIDs, familyAdultCMIDs...)
 
-	result := make([]int, 0, len(idSet))
-	for id := range idSet {
-		result = append(result, id)
-	}
-
-	return result, nil
+	return unionAcrossSessions(sessionCMIDs, year, r.GetHouseholdIDsForSessionAnyStatus)
 }

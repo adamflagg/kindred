@@ -11,6 +11,7 @@ import importlib
 import json
 import sqlite3
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -571,6 +572,11 @@ def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_m
 # ---------------------------------------------------------------------------
 
 
+# Invented ids in the band column_policy numbers the fixture's sessions from.
+FICTIONAL_SESSION = 940_000_002
+FICTIONAL_PARENT_SESSION = 940_000_001
+
+
 def _make_db_with_sessions(
     path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000, goal: int = 100
 ) -> None:
@@ -595,29 +601,35 @@ def test_flags_a_session_id_below_the_fictional_range(tmp_path, scan_module):
     assert "1000404" not in str(violations[0]), "the detail must not echo the id"
 
 
+def test_flags_a_seven_digit_session_id_whatever_its_first_digit(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_db_with_sessions(db, cm_id=9_000_404)
+    assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
+
+
 def test_flags_a_parent_session_id_below_the_fictional_range(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_405, parent_id=1_000_404)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, parent_id=1_000_404)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
 
 
 @pytest.mark.parametrize("key", ["session_1000404", "1000404"])
 def test_flags_a_session_keyed_config_row_below_the_fictional_range(tmp_path, scan_module, key):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key=key)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=key)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
 
 
 def test_flags_a_budget_fee_off_the_fictional_ladder(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", fee=6123)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=f"session_{FICTIONAL_SESSION}", fee=6123)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_fee"]
 
 
 def test_flags_a_participant_goal_off_the_fictional_ladder(tmp_path, scan_module):
     """The builder invents the goal as well as the fee, so the scan holds the artifact to both."""
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", goal=187)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=f"session_{FICTIONAL_SESSION}", goal=187)
     violations = scan_module.scan(str(db))
     assert [v.category for v in violations] == ["real_session_goal"], violations
     assert "187" not in str(violations[0]), "the detail must not echo the figure"
@@ -627,13 +639,19 @@ def test_flags_a_participant_goal_off_the_fictional_ladder(tmp_path, scan_module
 def test_flags_a_fee_on_a_budget_row_keyed_by_session_type(tmp_path, scan_module, key):
     """Teen programs keep their budget under a session-type key, not a session id; their figures are just as real."""
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key=key, fee=6123, goal=187)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=key, fee=6123, goal=187)
     assert sorted(v.category for v in scan_module.scan(str(db))) == ["real_session_fee", "real_session_goal"]
 
 
 def test_fictional_session_ids_and_fees_pass(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, parent_id=9_000_400, config_key="session_9000404", fee=5000)
+    _make_db_with_sessions(
+        db,
+        cm_id=FICTIONAL_SESSION,
+        parent_id=FICTIONAL_PARENT_SESSION,
+        config_key=f"session_{FICTIONAL_SESSION}",
+        fee=5000,
+    )
     assert scan_module.scan(str(db)) == []
 
 
@@ -873,3 +891,113 @@ def test_grade_ordinals_never_count_as_real_values(scan_module):
     tokens = scan_module._denylist_token_set(["5th Street Academy", "Riverside 1st Avenue", "3rd Ward", "12th Hall"])
     assert not tokens & {"1st", "2nd", "3rd", "5th", "8th", "12th"}
     assert "riverside" in tokens
+
+
+# ---------------------------------------------------------------------------
+# Leftovers SQLite keeps outside the cells: planner statistics, free pages, row numbers
+# ---------------------------------------------------------------------------
+
+
+def _leftover_db(path: Path, *statements: str) -> Path:
+    """Three clean persons with an index, then ``statements``."""
+    _make_db(
+        path,
+        persons_rows=[(f"p{i}", "Emma", "Johnson", "emma.johnson@example.com", "555-0101") for i in range(3)],
+        financial_rows=[],
+    )
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.execute("CREATE INDEX idx_persons_last ON persons (last_name)")
+    for statement in statements:
+        conn.execute(statement)
+    conn.close()
+    return path
+
+
+def _categories(scan_module: ModuleType, db: Path) -> list[tuple[str, str]]:
+    return [(v.category, v.table) for v in scan_module.scan(str(db))]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE sqlite_stat1 SET stat = '7 7' WHERE idx = 'idx_persons_last'",  # another row count
+        "UPDATE sqlite_stat1 SET stat = '3 1' WHERE idx = 'idx_persons_last'",  # another spread of values
+        "INSERT INTO sqlite_stat1 VALUES ('persons', 'idx_gone', '3 1')",  # an index the file lacks
+    ],
+)
+def test_flags_planner_statistics_that_do_not_fit_their_table(tmp_path, scan_module, statement):
+    db = _leftover_db(tmp_path / "artifact.db", "ANALYZE", statement)
+    assert _categories(scan_module, db) == [("foreign_statistics", "persons")]
+
+
+def test_flags_planner_statistics_for_an_empty_table(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "ANALYZE",
+        "INSERT INTO sqlite_stat1 VALUES ('financial_transactions', NULL, '7')",
+    )
+    assert _categories(scan_module, db) == [("foreign_statistics", "financial_transactions")]
+
+
+def test_a_files_own_planner_statistics_pass(tmp_path, scan_module):
+    db = _leftover_db(tmp_path / "artifact.db", "ANALYZE")
+    before = db.read_bytes()
+    assert _categories(scan_module, db) == []
+    assert db.read_bytes() == before, "the scan must not write to the artifact"
+
+
+def test_flags_statistics_samples_the_file_cannot_explain_without_printing_them(tmp_path, scan_module):
+    """sqlite_stat4 holds whole sample values. Not every SQLite build can create the table, so the
+    test plants it the way the file would carry it."""
+    db = _leftover_db(tmp_path / "artifact.db")
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE placeholder (tbl, idx, neq, nlt, ndlt, sample)")
+    conn.execute(
+        "INSERT INTO placeholder VALUES ('persons', 'idx_persons_last', '1', '0', '0', ?)", (PLANTED_REAL_NAME,)
+    )
+    conn.execute("PRAGMA writable_schema=ON")
+    conn.execute(
+        "UPDATE sqlite_master SET name = 'sqlite_stat4', tbl_name = 'sqlite_stat4', "
+        "sql = 'CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)' WHERE name = 'placeholder'"
+    )
+    conn.commit()
+    conn.close()
+    violations = scan_module.scan(str(db))
+    assert [(v.category, v.table) for v in violations] == [("foreign_statistics", "persons")]
+    assert "Quackenbush" not in str(violations)
+
+
+def test_flags_free_pages(tmp_path, scan_module):
+    """A page freed by a delete can still hold the deleted rows, where no cell scan reads them."""
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE config (id TEXT PRIMARY KEY, value TEXT)",
+        "INSERT INTO config VALUES ('c1', hex(randomblob(20000)))",
+        "DELETE FROM config",
+    )
+    assert [c for c, _ in _categories(scan_module, db)] == ["free_pages"]
+
+
+def test_flags_gaps_in_the_row_numbers(tmp_path, scan_module):
+    db = _leftover_db(tmp_path / "artifact.db", "UPDATE persons SET rowid = 900 WHERE id = 'p2'")
+    assert _categories(scan_module, db) == [("foreign_row_number", "persons")]
+
+
+def test_flags_row_numbers_in_a_system_table(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE _migrations (file TEXT PRIMARY KEY, applied INTEGER)",
+        "INSERT INTO _migrations (rowid, file, applied) VALUES (12, '1_a.js', 0)",
+    )
+    assert _categories(scan_module, db) == [("foreign_row_number", "_migrations")]
+
+
+def test_an_integer_primary_key_is_content_not_a_row_number(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE keyed (id INTEGER PRIMARY KEY, value TEXT)",
+        "INSERT INTO keyed VALUES (12, 'x')",
+        "CREATE TABLE unnumbered (id TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID",
+        "INSERT INTO unnumbered VALUES ('a', 'x')",
+    )
+    assert _categories(scan_module, db) == []

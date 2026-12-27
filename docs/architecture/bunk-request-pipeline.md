@@ -77,7 +77,7 @@ BunkRequest → saved to PocketBase bunk_requests table
 
 ### 2a. Upload Handler
 
-**Function:** `handleBunkRequestsUpload` (`api.go:1104-1248`)
+**Function:** `handleBunkRequestsUpload` (`api.go`)
 
 ```text
 Multipart POST received
@@ -100,19 +100,32 @@ Multipart POST received
     │   ├─ Default: the primary season (`viewedSeason`)
     │   └─ Override: ?year= must be a synced season (N or N−1), else 400
     │
+    ├─ Refuse (400) a file that names fewer than half the enrolled campers with stored answers
+    │
     ├─ saveCSVWithBackup()
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
-    ├─ Write upload_metadata.json (filename, timestamp, size, header count)
+    ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's newest upload)
+    │   └─ A failed write answers 500 and imports nothing: the file could be refused as older
     │
-    └─ IF run_sync=true:
-        └─ goroutine:
-            ├─ primary: orchestrator.runSyncAndWait(ctx, "bunk_requests", …)
+    └─ IF run_sync=true: startUpload() (bunk_upload_run.go)
+        ├─ an upload, bunk_requests or process_requests is running (any season):
+        │  queue one "csv_upload" item for this season, answer queued=true
+        └─ otherwise start in the background, answer sync_started=true:
+            ├─ primary: runJobToEnd(ctx, "bunk_requests", …)
             │  N−1: runForSeason with that season's own instance (reads <year>_latest.csv)
             └─ IF run_process_requests=true AND sync succeeded:
                 └─ NewRequestProcessor(app).Sync(ctx), Year = the upload's season → calls Python API
 ```
+
+**No upload is lost.** The queued item does both jobs, and starts when the run in its way ends, like any queued press (`takeQueuedSync`). The nightly does not wait for an upload, so either job can still find its slot taken; the upload then goes back in the queue. The queue is in memory: after a restart the nightly reads the file.
+
+**A short file never empties the season** (`leavesOutMost`). The upload refuses it. If one is on disk anyway, the import still stores its rows but skips both cleanup sweeps and logs a warning.
+
+**An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
+
+The refused run's `sync_runs` row keeps both upload times (`sub_stats.csv.refused`), and the Intake Requests card on Manage > Sync says which notes were kept until a later run no longer refuses the file.
 
 ### 2b. CSV Column Mapping
 
@@ -128,7 +141,7 @@ Multipart POST received
 
 ### 2c. Per-Row Processing and Delta Detection
 
-**Function:** `processRow` (`bunk_requests.go:243-375`)
+**Function:** `processRow` (`bunk_requests.go`)
 
 ```text
 For each CSV row:
@@ -142,8 +155,11 @@ For each CSV row:
         │
         ├─ Get field content from CSV column
         │
-        ├─ IF content is empty:
-        │   └─ DELETE existing original_bunk_requests record (if any)
+        ├─ IF content is empty and the row has the cell (or, for socialize_with,
+        │  CampMinder's own field was read and is blank):
+        │   └─ In one transaction, DELETE the original_bunk_requests record and the
+        │      bunk_requests made from it (staff's edits too; hand-made ones stay)
+        │      Once the camper's last bunking session has ended: delete neither
         │
         └─ IF content exists:
             ├─ Calculate MD5 hash: md5(content) → hex string
@@ -153,8 +169,9 @@ For each CSV row:
             ├─ IF existing record found:
             │   ├─ Compare content_hash values
             │   ├─ SAME hash → SKIP (no change detected)
+            │   ├─ DIFFERENT hash, camper's last bunking session has ended → SKIP
             │   └─ DIFFERENT hash → UPDATE record:
-            │       ├─ Set new content + content_hash
+            │       ├─ Set new content + content_hash, content_changed = true
             │       └─ CLEAR processed timestamp → triggers reprocessing
             │
             └─ IF no existing record:
@@ -176,6 +193,7 @@ For each CSV row:
 | `field` | select | One of: bunk_request_form, staff_not_bunk_with, bunking_notes, internal_notes, socialize_with |
 | `content` | text | Raw text extracted from CSV cell |
 | `content_hash` | text | MD5 hex digest for delta detection |
+| `content_changed` | bool | The text changed since its requests were written; cleared when the answer is marked read |
 | `processed` | datetime | Empty = needs processing; timestamp = already processed |
 
 ---
@@ -220,14 +238,15 @@ OriginalRequestsLoader(pb, year, session_cm_ids)
     │   ├─ Session filtering:
     │   │   ├─ ≤50 valid persons → add requester.cm_id filter to PB query
     │   │   └─ >50 valid persons → fetch all, filter in Python
-    │   ├─ Expand: requester (person details: cm_id, name, grade)
+    │   ├─ Expand: requester (person details: cm_id, name, grade, school)
     │   └─ Sort: -updated (most recent first)
     │
     └─ convert_to_orchestrator_input()
         ├─ Group requests by requester_cm_id
         ├─ For each person:
         │   ├─ Resolve session (first matching target session)
-        │   ├─ Build row dict with person info
+        │   ├─ build_row(): person info, plus requester_school and session_names (id → name)
+        │   │   for Phase 3 alone. Admin > Debug builds its rows here too
         │   ├─ Use V2 field names as dict keys (bunk_with, not_bunk_with, etc.)
         │   │   No mapping needed — field names are used directly
         │   └─ Track _original_request_ids[field] = pb_record_id
@@ -245,9 +264,9 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   └─ Extract notes from bunking_notes + internal_notes
     │   └─ Build global staff/parent name set for filtering during resolution
     │
-    ├── 2. CLEAR EXISTING (if clear_existing=true)
-    │   └─ Granular per-field per-person clearing
-    │   └─ Only clears source_fields being reprocessed, preserves others
+    ├── 2. CLEAR (after the AI model check)
+    │   └─ Always: the requests of each answer marked content_changed
+    │   └─ If clear_existing=true (a forced rebuild): those of every answer being read
     │
     ├── 3. PREPARE PARSE REQUESTS (_prepare_parse_requests)
     │   │  For each raw_request row, for each of 5 fields:
@@ -275,7 +294,8 @@ process_requests(raw_requests, clear_existing, progress_callback)
     ├── 4. PHASE 1: AI PARSE
     │   └─ phase1_service.batch_parse(parse_requests)
     │       ├─ Input sanitization (detect injection attempts, confidence penalties)
-    │       ├─ Context building (row data + staff metadata + school/congregation/city)
+    │       ├─ Context building (name, grade, staff metadata; the row carries no session, school,
+    │       │   congregation or city for this phase, so its prompt has no such line)
     │       ├─ Batch AI processing (transient error retry + exponential backoff)
     │       │   ├─ Batch-level: up to 5 retries per batch for transient errors
     │       │   ├─ Item-level: individual failures tagged, batch continues
@@ -475,14 +495,14 @@ Reciprocity and household co-requests are batch signals, detected across the who
 | Requester not attending (every request type) | DECLINED | `requester_not_attending` |
 | Target not attending | DECLINED | `target_not_attending` |
 | Target has no bunking session | DECLINED | `target_not_enrolled` |
-| Target waitlisted | PENDING | `target_waitlisted` |
+| Target only waitlisted (or applied, or asked about it) | DECLINED | `target_not_attending` |
 | Different session | DECLINED | `session_mismatch` |
 | Exact match | RESOLVED | `exact_match` |
 | Reciprocal, confidence ≥ 0.70 (`RECIPROCAL_MIN_CONFIDENCE`) | RESOLVED | `reciprocal_match` |
 | Not reciprocal, confidence ≥ the auto-resolve threshold (`CONFIDENCE_THRESHOLDS["resolved"]` in `core/constants.py`) | RESOLVED | `high_confidence_match` |
 | Anything else | PENDING | `needs_review` |
 
-**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending or not enrolled declines, a waitlisted target is PENDING, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review.
+**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending, not enrolled or only waitlisted declines, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review.
 
 **AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`).
 
@@ -490,9 +510,15 @@ Reciprocity and household co-requests are batch signals, detected across the who
 |---|---|---|---|
 | `socialize_with` dropdown | Directional (OLDER or YOUNGER) | **1.0** | Pre-parsed, exact dropdown match |
 | AI-parsed from `bunk_with` | Directional (OLDER or YOUNGER) | **0.90** | `age_preference` — AI extracted direction from reasoning |
-| AI-parsed, no direction | Undirected (None) | **0.50** | `age_preference_undirected` — staff review needed |
+| AI-parsed, direction unreadable | None | **0.50** | `age_preference_undirected` — staff review needed |
 
-Directional mapping: AI extracts OLDER/YOUNGER from reasoning (e.g., "wants to be with older kids"). When the AI recognizes an age preference but cannot determine direction, `age_preference` is None and the request goes to staff review at 0.50 confidence.
+Directional mapping: the AI returns the direction in `age_direction` ("wants to be with older kids", "same age or older" → older). The rules it follows are one shared file, `config/prompts/_partials/age_preference_rules.txt`.
+
+**Own age or own grade makes no request.** Both answers on the form already include the camper's own grade, so "kids his own age", "own grade", "younger or older" and a cabin or unit placement give no `age_preference`; a friend named in the same text is still a request. A text that asks for nothing else gives an empty list, which is a good parse: the answer is marked processed and the family's words stay on the camper.
+
+**A grade named with no older or younger is compared with the camper's own.** A higher grade, alone or beside the camper's own, is older ("7th graders" or "6th/7th" for a 6th grader); a lower one is younger ("5th/6th"). Only the camper's own grade, or grades on both sides of it ("5th/6th/7th"), makes no request. The camper's grade can be missing, and 0 is stored both for kindergarten and for "no grade", so there the AI does not guess and leaves the direction out.
+
+No direction is only for those answers and for a text that asks for older or younger kids but cannot be read; `age_preference` is then None and the request goes to staff review at 0.50 confidence.
 
 **Traces:** the Phase 2 trace still carries `Phase2FinalResult.confidence_factors` (`debug/trace_models.py`), filled from the winning candidate's score breakdown in the orchestrator, not from a formula.
 
@@ -523,7 +549,8 @@ For each ambiguous resolution:
     │
     ├─ Build context (ContextBuilder.build_disambiguation_context):
     │   ├─ target_name and Phase 2's candidates cut to 10 (no second search)
-    │   ├─ Requester name, school, session
+    │   ├─ Requester name, school, and the name of the session the request is for
+    │   │   ("Unknown" when there is none)
     │   ├─ The other names in the same answer
     │   └─ Candidates who bunked with the requester last year, marked
     │       (find_prior_year_bunkmates)
@@ -565,7 +592,18 @@ The system has **two layers of delta detection**:
 2. Compares to stored `content_hash` on existing record
 3. Same hash → skip (no work). Different hash → update content, clear `processed`
 4. Python only fetches records where `processed=""` — only changed/new records
-5. After processing, Python sets `processed` to current UTC timestamp
+5. Python deletes the requests made from an answer marked `content_changed`, whichever run it is, then saves the new ones. An answer read again with its text unchanged (below) is not marked, so what staff did with its requests stays
+6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one, and so do the camper's other answers, which may share a request with it
+
+**Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
+
+**The "changed answer" mark** on the session board's "What's new" window outlives that clearing: the run copies `content_changed` onto its own rows (`debug_pipeline_summary.answer_changed`). The window lists the season's newest upload that had answers to read, so its marks stay until the season's next one. An answer that was only added, or read again unchanged, is not marked, even when a failed run left it unread first. A changed answer stays marked until a run reads it, so after a failed run the next upload's run shows it as changed.
+
+**A new answer can replace requests too.** When an answer was cleared while the processor was reading it, its request is saved with no answer behind it. If the family answers again before the next import has removed that request, the new answer is stored with `content_changed` set. Not once the camper's summer is over.
+
+**An upload changes no stored answer and deletes nothing once the camper's summer is over** (owner, 2026-12-24 and 2026-12-26; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. This covers a blank cell, an answer that reads differently (the old text stays) and a camper missing from the file. An answer to a question that had none stored is still added and read. A camper no longer enrolled is not covered: theirs still go.
+
+**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 
 ### When a Camper Switches Session
 
@@ -577,17 +615,51 @@ A request belongs to one session, and the solver reads only the session it is so
 |---|---|
 | A request in a session the camper is no longer in | Declines it as `session_mismatch`; never deletes it. What it was is kept in `metadata.before_session_move` |
 | An answer with such a request (declined already or not) and no request in any session the camper is in | Clears `processed`, so the answer is read again for the new session |
-| The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming a friend waits until the friend is in the session too |
-| A request staff edited, made by hand or merged | Never writes it. The answer behind it is still read again, and the run logs how many stand in a session their camper has left (`staff_requests_left`) |
+| The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming another camper waits until Phase C (below) would leave it standing: the friend is enrolled in the session, or the one to be kept apart in any summer session |
+| A request staff edited, made by hand or merged | The same as the rows above (owner ruling 2026-12-23): nothing but its status and reason changes, so a merged pair still points at each other. The run logs how many (`staff_requests_declined`) |
+| A request already declined, by staff or by the pipeline | Never writes it, so nothing brings it back |
 | No summer session left, or an enrollment whose session cannot be read | Skips the camper; the upload's purge handles campers who left |
 
 An answer is always read again on the night one of its requests is declined here. After that, an answer already read since the camper's enrollment last changed is not read again, whatever that read produced. That is what stops a declined leftover sending the same answer to the AI every night.
 
 Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
 
-The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session.
+**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. The bulk Reject saves these too, though it sends nothing for any other row that is already declined. An Undo of either puts the note back, so the request is the job's again. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
+
+A request staff made by hand has no form answer behind it, so nothing re-creates it in the new session. Staff have to add it there.
+
+### When the Other Camper Cancels, Moves or Gets In
+
+The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`). It runs at the end of every processing run, and on a night with no new answers too, but never on a dry run. It gives each stored request the status the disposition rules above would give it for where the *requestee* is now:
+
+| Where the other camper is | `bunk_with` | `not_bunk_with` |
+|---|---|---|
+| Enrolled in the session | Stands; one declined for enrollment comes back PENDING `enrollment_change` | The same |
+| Enrolled in another summer session | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge |
+| Enrolled only in a family weekend or another session without cabins to request | DECLINED `session_mismatch` | The same |
+| Enrolled nowhere: cancelled, or only waitlisted (or applied, or asked about it) | DECLINED `target_not_attending` | The same |
+
+Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or another. A request naming a waitlisted camper stays declined until that camper gets in, then comes back for staff to approve. If staff approve one before that, the next night's run declines it again.
+
+Nothing is written when the request reads right already. Declines wait when the season's newest attendee sync failed, had errors or rejections, or removed rows, because a camper missing from one short read would cost staff their approval. A cancellation changes a row and removes none, so it is still caught the same night. A declined request staff have touched comes back only when the friend enrolls in the session.
+
+Phase C brings a request back only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (an older merge may have copied the other request's), this job leaves it and Phase C reopens it as pending.
 
 ---
+
+## Who Reads a Request's Words
+
+Every signed-in user reads `bunk_requests`: who asks, for whom, the kind, the status and which form
+question it came from. The words need `bunking.manage` (owner, 2026-12-26), because some come from
+Internal Notes and Bunking Notes: `original_text`, `source_fragment`, `source_detail`, `parse_notes`,
+`keywords_found`, `ai_p1_reasoning`, `ai_p3_reasoning`, `confidence_explanation`,
+`manual_review_reason`, `resolution_notes` and all of `metadata`, which repeats them.
+
+Those fields are `hidden` on the collection (migration 1500000291), so PocketBase leaves them out of
+replies and refuses to filter or sort by them. `pocketbase/bunk_requests/private_words.go` sends them
+to admins and holders of `bunking.manage`, and saves what those staff write to them. FastAPI reads as
+a superuser and gets them all, so a route open to everyone must not pass them on. A new text or JSON
+column fails `TestBunkRequestWordsNeedBunkingManage` until it is hidden or listed there as open.
 
 ## Field Classification
 

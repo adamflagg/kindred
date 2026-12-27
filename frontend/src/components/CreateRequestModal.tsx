@@ -7,12 +7,18 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
-import { Spinner, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD_AREA,
+  KIT_FIELD_GLYPH,
+  KIT_FIELD_LABEL,
+  KIT_FIELD_SEARCH,
+} from '../kit/tokens'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -97,7 +103,9 @@ export default function CreateRequestModal({
   const {
     data: campers = [],
     isLoading: campersLoading,
-    isError: campersError,
+    isLoadingError: campersError,
+    isRefetchError: campersStale,
+    refetch: refetchCampers,
   } = useSessionCamperPersons(sessionId, year, { enabled: isOpen })
 
   // Filter campers based on search
@@ -181,7 +189,7 @@ export default function CreateRequestModal({
 
   const footerContent = (
     <div className="border-border flex items-center justify-end gap-3 border-t p-6">
-      <button onClick={onClose} className={BUTTON_LOOK.lodgeGhost}>
+      <button onClick={onClose} className={KIT_BTN2}>
         Cancel
       </button>
       <button
@@ -192,7 +200,7 @@ export default function CreateRequestModal({
           !selectedRequester ||
           (requestType !== 'age_preference' && !selectedTarget)
         }
-        className={BUTTON_LOOK.lodgePrimaryDim}
+        className={KIT_BTN}
       >
         {isSubmitting && <Spinner size="4" />}
         Create Request
@@ -212,25 +220,24 @@ export default function CreateRequestModal({
     >
       <div className="p-6">
         {campersLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Spinner size="6" />
-          </div>
+          <LoadingBlock />
         ) : campersError ? (
-          <StateLine tone="destructiveSm" as="div" className="py-8 text-center">
-            Failed to load campers. Please close and try again.
-          </StateLine>
+          <ErrorPanel
+            frame={false}
+            title="Failed to load campers."
+            detail="Please close and try again."
+          />
         ) : (
           <div className="space-y-6">
+            {campersStale && <FailedLine onRetry={() => void refetchCampers()} />}
             {/* Request Type */}
             <div>
-              <label
-                htmlFor="create-request-type"
-                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
-              >
+              <label htmlFor="create-request-type" className={`${KIT_FIELD_LABEL} mb-2`}>
                 Request Type
               </label>
               <NativeSelect
-                look="lodgeInput"
+                look="field"
+                className="w-full"
                 id="create-request-type"
                 value={requestType}
                 onChange={(e) => {
@@ -246,21 +253,18 @@ export default function CreateRequestModal({
 
             {/* Requester */}
             <div>
-              <label
-                htmlFor="create-request-requester"
-                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
-              >
+              <label htmlFor="create-request-requester" className={`${KIT_FIELD_LABEL} mb-2`}>
                 Requester
               </label>
               <div className="relative">
-                <Search className="text-muted-foreground absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 transform" />
+                <Search className={KIT_FIELD_GLYPH} />
                 <input
                   id="create-request-requester"
                   type="text"
                   placeholder="Search for requester..."
                   value={requesterSearch}
                   onChange={(e) => setRequesterSearch(e.target.value)}
-                  className={KIT_FIELD_LOOKS.lodgeIcon}
+                  className={`${KIT_FIELD_SEARCH} w-full`}
                 />
               </div>
               {requesterSearch && (
@@ -293,21 +297,18 @@ export default function CreateRequestModal({
             {/* Target (for non-age preference) */}
             {requestType !== 'age_preference' && (
               <div>
-                <label
-                  htmlFor="create-request-target"
-                  className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
-                >
+                <label htmlFor="create-request-target" className={`${KIT_FIELD_LABEL} mb-2`}>
                   Target Person
                 </label>
                 <div className="relative">
-                  <Search className="text-muted-foreground absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 transform" />
+                  <Search className={KIT_FIELD_GLYPH} />
                   <input
                     id="create-request-target"
                     type="text"
                     placeholder="Search for target person..."
                     value={targetSearch}
                     onChange={(e) => setTargetSearch(e.target.value)}
-                    className={KIT_FIELD_LOOKS.lodgeIcon}
+                    className={`${KIT_FIELD_SEARCH} w-full`}
                   />
                 </div>
                 {targetSearch && (
@@ -343,12 +344,13 @@ export default function CreateRequestModal({
               <div>
                 <label
                   htmlFor="create-request-age-preference"
-                  className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
+                  className={`${KIT_FIELD_LABEL} mb-2`}
                 >
                   Age Preference
                 </label>
                 <NativeSelect
-                  look="lodgeInput"
+                  look="field"
+                  className="w-full"
                   id="create-request-age-preference"
                   value={agePreferenceTarget}
                   onChange={(e) => setAgePreferenceTarget(e.target.value as 'older' | 'younger')}
@@ -361,10 +363,7 @@ export default function CreateRequestModal({
 
             {/* Notes */}
             <div>
-              <label
-                htmlFor="create-request-notes"
-                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
-              >
+              <label htmlFor="create-request-notes" className={`${KIT_FIELD_LABEL} mb-2`}>
                 Notes (Optional)
               </label>
               <textarea
@@ -372,7 +371,7 @@ export default function CreateRequestModal({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Any additional notes about this request..."
-                className={KIT_FIELD_LOOKS.lodgeArea}
+                className={`${KIT_FIELD_AREA} w-full`}
               />
             </div>
           </div>

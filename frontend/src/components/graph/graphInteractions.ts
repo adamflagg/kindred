@@ -3,7 +3,6 @@
  * Extracted from SocialNetworkGraph.tsx
  */
 import type { Core, NodeSingular } from 'cytoscape'
-import { labelDensityThreshold } from './constants'
 
 /**
  * Adjust label positions to prevent overlap
@@ -144,110 +143,5 @@ export function updateEdgeVisibility(cy: Core, showEdges: Record<string, boolean
         })
       }
     })
-  })
-}
-
-/**
- * Setup dynamic label visibility based on zoom level
- */
-export function setupZoomBasedLabels(cy: Core): void {
-  if (cy.destroyed()) return
-
-  cy.on('zoom', () => {
-    const zoom = cy.zoom()
-    const threshold = labelDensityThreshold(zoom)
-
-    cy.nodes()
-      .filter((n) => !n.data('isBunkParent'))
-      .forEach((node) => {
-        const neighbors = node.neighborhood().nodes()
-        const density = neighbors.length / 15 // Normalize density
-
-        if (density > threshold && !node.hasClass('highlighted')) {
-          node.addClass('hide-label')
-        } else {
-          node.removeClass('hide-label')
-        }
-      })
-  })
-}
-
-/**
- * Setup node hover interactions (for mouse devices)
- */
-export function setupNodeHover(cy: Core): void {
-  if (cy.destroyed()) return
-
-  // Show label on hover
-  cy.on('mouseover', 'node', (event) => {
-    const node = event.target
-    node.addClass('highlighted')
-    node.removeClass('hide-label')
-  })
-
-  cy.on('mouseout', 'node', (event) => {
-    const node = event.target
-    node.removeClass('highlighted')
-    // Re-check if it should be hidden based on zoom
-    cy.emit('zoom')
-  })
-}
-
-/**
- * Setup tap-to-reveal for touch devices
- * On touch, tapping a node reveals its label temporarily
- */
-export function setupTapToReveal(cy: Core): void {
-  if (cy.destroyed()) return
-
-  let lastTappedNode: NodeSingular | null = null
-  let hideTimeout: ReturnType<typeof setTimeout> | null = null
-
-  cy.on('tap', 'node', (event) => {
-    const node = event.target
-
-    // If tapping the same node, do nothing special
-    if (lastTappedNode && lastTappedNode.id() === node.id()) {
-      return
-    }
-
-    // Clear previous timeout
-    if (hideTimeout) {
-      clearTimeout(hideTimeout)
-    }
-
-    // Hide label from previously tapped node
-    if (lastTappedNode && !lastTappedNode.removed()) {
-      lastTappedNode.removeClass('highlighted')
-      cy.emit('zoom') // Re-evaluate if it should be hidden
-    }
-
-    // Show label for tapped node
-    node.addClass('highlighted')
-    node.removeClass('hide-label')
-    lastTappedNode = node
-
-    // Auto-hide after 5 seconds (gives time to read)
-    hideTimeout = setTimeout(() => {
-      if (node && !node.removed()) {
-        node.removeClass('highlighted')
-        cy.emit('zoom')
-      }
-      lastTappedNode = null
-    }, 5000)
-  })
-
-  // Tap on background clears highlighted node
-  cy.on('tap', (event) => {
-    if (event.target === cy) {
-      if (hideTimeout) {
-        clearTimeout(hideTimeout)
-      }
-      if (lastTappedNode && !lastTappedNode.removed()) {
-        lastTappedNode.removeClass('highlighted')
-        cy.emit('zoom')
-      }
-      lastTappedNode = null
-    }
   })
 }

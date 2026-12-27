@@ -5,18 +5,25 @@
  * between weekends belongs to the lander; this page's title doubles as the
  * switcher, mirroring the summer session header.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
-const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const rosterQuery = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
+let friendGroups: { data: unknown; error: Error | null }
 
 let openedCmId: number | null = null
 
@@ -29,7 +36,7 @@ vi.mock('../hooks/useWeekendRoster', () => ({
   useHouseholdMedical: () => ({ data: undefined, isLoading: false, error: null }),
   usePersonNeedNarrative: () => ({ data: undefined, isLoading: false, error: null }),
   // Opening `FamilyDetailsPanel` for real (kindred#2650's family-name click)
-  // mounts `HouseholdJourneyCard`, which calls this unconditionally.
+  // mounts `HouseholdHistorySection`, which calls this unconditionally.
   useHouseholdJourney: () => ({ data: undefined, isLoading: false, error: null }),
 }))
 
@@ -54,7 +61,7 @@ vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
 }))
 
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
-  useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
+  useWeekendFriendGroups: () => ({ isLoading: false, ...friendGroups }),
   useFriendGroupMutations: () => ({
     createGroup: vi.fn(),
     updateGroup: vi.fn(),
@@ -382,6 +389,8 @@ beforeEach(() => {
   rosterQuery.data = { year: 2026, session_cm_id: 1000001, parties: [], units: [], counts: {} }
   rosterQuery.isLoading = false
   rosterQuery.error = null
+  rosterQuery.refetch.mockReset()
+  friendGroups = { data: { groups: [] }, error: null }
   jotformWeekendQueue.mockReset().mockReturnValue({
     data: {
       year: 2026,
@@ -401,6 +410,12 @@ beforeEach(() => {
 })
 
 describe('header', () => {
+  it("draws the gear beside the plan picker as the Summer board's header does", () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    renderPage()
+    expect(screen.getByTitle('Manage Scenarios').className).toBe(BUTTON_LOOK.lodgeGhostIconMuted)
+  })
+
   it('makes the weekend name the title and the switcher', () => {
     renderPage()
     expect(screen.getByRole('button', { name: /Family Camp 1/ })).toBeInTheDocument()
@@ -926,6 +941,51 @@ describe('tabs', () => {
     ])
   })
 
+  it('shows no number on a tab until its count is known, never 0', () => {
+    const loading = { data: undefined, isLoading: true, error: null }
+    friendGroups = loading
+    jotformWeekendQueue.mockReturnValue(loading)
+    renderPage('1000002')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Housing (0)',
+      'Roster (0)',
+      'Groups',
+      'Map (0)',
+      'Requests',
+    ])
+  })
+
+  it('shows no number on a tab whose count could not be read, never 0', () => {
+    const failed = { data: undefined, isLoading: false, error: new Error('read timed out') }
+    friendGroups = failed
+    jotformWeekendQueue.mockReturnValue(failed)
+    renderPage('1000002')
+
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toContain('Groups')
+    expect(tabs).toContain('Requests')
+  })
+
+  it('says the roster could not be loaded, and offers Try again', async () => {
+    rosterQuery.data = undefined
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(
+      screen.getByText('Failed to load weekend roster data: read timed out')
+    ).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(rosterQuery.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the weekend on screen when only a later refresh fails', () => {
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(screen.getByRole('tab', { name: /Housing/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load weekend roster/)).not.toBeInTheDocument()
+  })
+
   it('offers Housing, Roster, Groups and Map, and no Inventory tab', () => {
     renderPage()
     expect(screen.getByRole('tab', { name: /Housing/ })).toBeInTheDocument()
@@ -1253,7 +1313,45 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       // The other half of `backdropInteractive` — the click-based tests
       // below can't distinguish it (jsdom's `fireEvent.click` bypasses
       // `pointer-events` entirely), so pin the wiring directly instead.
-      expect(screen.getByTestId('family-panel-backdrop')).toHaveClass('pointer-events-auto')
+      expect(screen.getByTestId('panel-backdrop')).toHaveClass('pointer-events-auto')
+    })
+
+    it('closes the panel when the season changes under the same weekend id', async () => {
+      // The page's own panel, not a tab's: CampMinder reuses the weekend's id,
+      // the family is enrolled in both seasons, and the other season's roster
+      // is already cached, so nothing unmounts on the way across.
+      const user = userEvent.setup()
+      attributionQuery.mockReturnValue({
+        isLoading: false,
+        error: null,
+        data: [itemFor(2000001)],
+        items: [],
+        confirm: vi.fn(),
+        isConfirming: false,
+      })
+      const roster = (year: number) => ({
+        year,
+        session_cm_id: 1000001,
+        parties: [HOUSEHOLD_PARTY],
+        units: [],
+        counts: {},
+      })
+      rosterQuery.data = roster(2026)
+      const page = renderPage('1000001')
+      await user.click(screen.getByRole('button', { name: /1 cabin needs a weekend/i }))
+      await user.click(screen.getByRole('button', { name: 'The Johnson Family' }))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      // A refetch of the same season keeps it.
+      rosterQuery.data = roster(2026)
+      page.rerender(pageAt('1000001'))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      currentYear = 2025
+      sessionsQuery.data = { year: 2025, sessions: [FAMILY_CAMP_1] }
+      rosterQuery.data = roster(2025)
+      page.rerender(pageAt('1000001'))
+      expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
     })
 
     /**
@@ -1261,7 +1359,7 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
      * the real `CabinWeekendModal`, the real `FamilyDetailsPanel` — nothing
      * stubbed.
      *
-     * Clicks `[data-testid="family-panel-backdrop"]` directly, not some
+     * Clicks `[data-testid="panel-backdrop"]` directly, not some
      * point "outside both": once portaled and `backdropInteractive`, that
      * backdrop IS the element a real click outside both surfaces lands on —
      * it now covers the full viewport and paints above the modal, so it
@@ -1293,7 +1391,7 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       await user.click(screen.getByRole('button', { name: 'The Johnson Family' }))
       expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
 
-      fireEvent.click(screen.getByTestId('family-panel-backdrop'))
+      fireEvent.click(screen.getByTestId('panel-backdrop'))
 
       expect(screen.getByTestId('family-details-panel')).toHaveClass('animate-slide-out-right')
       expect(
@@ -1558,6 +1656,84 @@ describe('the weekend type is threaded to every surface (kindred#2765)', () => {
   })
 })
 
+describe('the figures beside the tabs (owner, 2026-12-26)', () => {
+  beforeEach(() => {
+    rosterQuery.data = {
+      year: 2026,
+      session_cm_id: 1000001,
+      parties: [
+        {
+          grain: 'household',
+          household_cm_id: 101,
+          display_name: 'Birdsong Household',
+          sort_name: 'Birdsong',
+          party_size: 1,
+          unit_code: '',
+          unit_name: '',
+          unit_codes: [],
+          children: [{ person_cm_id: 9001, display_name: 'Pilar Birdsong', age: 6, grade: 0 }],
+        },
+      ],
+      units: [],
+      counts: { parties_total: 1, parties_assigned: 0, parties_unassigned: 1 },
+    }
+  })
+  const amber = () => screen.getByRole('button', { name: '1 needs a cabin' })
+  const openQueues = () => screen.queryAllByPlaceholderText('Filter by name...')
+
+  it('sit on the tab row, before Print', () => {
+    renderPage('1000001', 'housing')
+    expect(screen.getByRole('tablist')).toContainElement(amber())
+    expect(
+      amber().compareDocumentPosition(screen.getByTestId('weekend-print-board')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('open the list of families to place, and close it again', async () => {
+    renderPage('1000001', 'housing')
+    await screen.findByRole('button', { name: /1 unplaced parties/ })
+    await userEvent.click(amber())
+    expect(openQueues()).toHaveLength(1)
+    expect(openQueues()[0]).toBeVisible()
+    await userEvent.click(amber())
+    expect(openQueues()).toHaveLength(0)
+  })
+
+  it('go to Housing first from a tab that has no such list', async () => {
+    // A viewer: the roster's export button, which managers get, reads a query this file does not provide.
+    isAdmin = false
+    renderPage('1000001', 'roster')
+    await userEvent.click(amber())
+    expect(screen.getByRole('tab', { name: /Housing/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByPlaceholderText('Filter by name...')).toBeVisible()
+  })
+
+  // A family's panel, opened from the list, keeps the list up beside it: the press on the switcher then closes neither.
+  it('shut the list when the switcher opens another weekend', async () => {
+    renderPage('fc1', 'housing')
+    await screen.findByRole('button', { name: /1 unplaced parties/ })
+    await userEvent.click(amber())
+    const list = openQueues()[0]?.closest<HTMLElement>('[data-floating-badge]')
+    await userEvent.click(within(list ?? document.body).getByText(/Birdsong/))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    expect(openQueues()).toHaveLength(1)
+    await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/housing$/)
+    expect(openQueues()).toHaveLength(0)
+  })
+
+  it("open the map's own list on the Map tab, and only that one", async () => {
+    renderPage('1000001', 'map')
+    await screen.findByTestId('map-canvas')
+    await userEvent.click(amber())
+    expect(screen.getByRole('tab', { name: /Map/ })).toHaveAttribute('aria-selected', 'true')
+    expect(openQueues()).toHaveLength(1)
+    expect(openQueues()[0]).toBeVisible()
+  })
+})
+
 describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
   it('ends the tab strip on an adult weekend, counting the filings that need a guest', () => {
     renderPage('1000002')
@@ -1589,10 +1765,10 @@ describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
     expect(screen.queryByRole('tab', { name: /Requests/ })).not.toBeInTheDocument()
   })
 
-  it('counts nothing while the queue is loading', () => {
+  it('shows no number while the queue is loading, never 0', () => {
     jotformWeekendQueue.mockReturnValue({ data: undefined, isLoading: true, error: null })
     renderPage('1000002')
-    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent('Requests (0)')
+    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent(/^Requests$/)
   })
 
   it('opens at its own URL, with the queue read in the viewed scenario', async () => {

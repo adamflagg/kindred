@@ -55,12 +55,16 @@ const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: asy
 const saves = () => fetchWithAuth.mock.calls.filter(([url]) => String(url).endsWith('/rows'))
 const reads = () => fetchWithAuth.mock.calls.filter(([url]) => String(url).endsWith('/explorer'))
 
+/**
+ * `removeDelay: 0`: a toast's removal is a timer that outlives its toaster. Undo toasts share one id, so the Undo one
+ * test pressed took down a later test's toast a second on, sometimes just before its own Undo was pressed.
+ */
 function page() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const ui = (open: boolean) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>{open && <LineagePage />}</MemoryRouter>
-      <Toaster />
+      <Toaster toastOptions={{ removeDelay: 0 }} />
     </QueryClientProvider>
   )
   const view = render(ui(true))

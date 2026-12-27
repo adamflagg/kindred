@@ -22,12 +22,18 @@ import {
   X,
   Minimize2,
 } from 'lucide-react'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { Card } from '../kit/CardSurface'
 import { ErrorPanel } from '../kit/States'
 import { TEXT_LOOK } from '../kit/textLooks'
 import { StatTile } from '../kit/Tiles'
-import { KIT_BODY, KIT_SMALL, KIT_WARN_INK, KIT_WARN_LINE } from '../kit/tokens'
+import {
+  KIT_BODY,
+  KIT_BTN,
+  KIT_GLYPH_BTN,
+  KIT_SMALL,
+  KIT_WARN_INK,
+  KIT_WARN_LINE,
+} from '../kit/tokens'
 import { skippedHeading } from '../services/solver'
 import type { SkippedCamper } from '../types/api-generated'
 
@@ -450,16 +456,12 @@ export default function SolverProgressModal({
           </div>
           <div className="flex items-center gap-1">
             {onMinimize && isInProgress && (
-              <button
-                onClick={onMinimize}
-                className={BUTTON_LOOK.plainIconSm}
-                aria-label="Minimize"
-              >
+              <button onClick={onMinimize} className={KIT_GLYPH_BTN} aria-label="Minimize">
                 <Minimize2 className="text-muted-foreground h-4 w-4" />
               </button>
             )}
             {!isInProgress && (
-              <button onClick={onClose} className={BUTTON_LOOK.plainIconSm} aria-label="Close">
+              <button onClick={onClose} className={KIT_GLYPH_BTN} aria-label="Close">
                 <X className="text-muted-foreground h-4 w-4" />
               </button>
             )}
@@ -569,7 +571,7 @@ export default function SolverProgressModal({
         {isFailed && (
           <div className="min-h-0 overflow-y-auto px-6 pb-5">
             <ErrorPanel
-              variant="config"
+              frame={false}
               title={errorMessage}
               action={
                 !saveFailed && (
@@ -585,7 +587,7 @@ export default function SolverProgressModal({
         {/* Action button */}
         {!isInProgress && (
           <div className="border-border border-t px-6 pb-5">
-            <button onClick={onClose} className={`${BUTTON_LOOK.lodgePrimaryLg} mt-4 w-full`}>
+            <button onClick={onClose} className={`${KIT_BTN} mt-4 w-full`}>
               {isComplete ? 'Done' : 'Close'}
             </button>
           </div>

@@ -3,7 +3,8 @@
  * common patterns. Accepts two arrays of {name, value} and merges them
  * into comparison rows with delta calculation.
  *
- * Handles items existing in one year but not the other (NEW/GONE indicators).
+ * A row only one year has reads NEW or GONE. With `matchKey` that means a row with no match, so a session both
+ * years ran keeps its change when it is at 0 in one; categories matched by name (grade, gender) read a 0 as absent.
  */
 
 import type { ReactNode } from 'react'
@@ -19,6 +20,7 @@ import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 import { useWaiting } from '../../kit/waiting'
+import { EmptyPanel } from '../../kit/States'
 import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
@@ -82,11 +84,17 @@ export function ComparisonSummaryTable({
   totalLabel,
 }: ComparisonSummaryTableProps) {
   const waiting = useWaiting()
+  const onlyInOf = (row: ComparisonMergedItem): 'primary' | 'compare' | undefined => {
+    if (row.skipChange) return undefined
+    if (matchKey !== undefined) return row.onlyIn
+    if (row.compareValue === 0 && row.primaryValue > 0) return 'primary'
+    if (row.primaryValue === 0 && row.compareValue > 0) return 'compare'
+    return undefined
+  }
   const unmatchedOf = (row: ComparisonMergedItem): string | null => {
-    if (!unmatchedWords || row.skipChange) return null
-    if (row.compareValue === 0 && row.primaryValue > 0) return unmatchedWords.primaryOnly
-    if (row.primaryValue === 0 && row.compareValue > 0) return unmatchedWords.compareOnly
-    return null
+    const onlyIn = onlyInOf(row)
+    if (!unmatchedWords || !onlyIn) return null
+    return onlyIn === 'primary' ? unmatchedWords.primaryOnly : unmatchedWords.compareOnly
   }
   const mergedNatural = mergeDataForComparison(primaryData, compareData, nameKey, matchKey)
   const sort = useTableSort<'name' | 'primary' | 'compare' | 'change'>('name')
@@ -124,7 +132,7 @@ export function ComparisonSummaryTable({
         <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
-        <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
+        <EmptyPanel frame={false} title="No data to compare" />
       </Card>
     )
   }
@@ -227,8 +235,8 @@ export function ComparisonSummaryTable({
           <tbody>
             {merged.map((row) => {
               const unmatched = unmatchedOf(row)
-              const isNew = !row.skipChange && row.compareValue === 0 && row.primaryValue > 0
-              const isGone = !row.skipChange && row.primaryValue === 0 && row.compareValue > 0
+              const isNew = onlyInOf(row) === 'primary'
+              const isGone = onlyInOf(row) === 'compare'
 
               // The app-wide delta tokens (#3207 PR 8): 'neutral' is grey either way (ruling #17).
               const changeClass = deltaInk(
@@ -282,18 +290,15 @@ export function ComparisonSummaryTable({
                     {row.skipChange ? null : (
                       <span className="flex items-center justify-end gap-1">
                         {unmatched ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="gray-100.gray-700.d-gray-800.gray-300">
+                          <Chip shape="pill" tone="stone">
                             {unmatched}
                           </Chip>
                         ) : isNew ? (
-                          <Chip
-                            shape="r-1.5x0.5-xs-m"
-                            tone="forest-100.forest-700.d-forest-900_30.forest-300"
-                          >
+                          <Chip shape="pill" tone="ok">
                             NEW
                           </Chip>
                         ) : isGone ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+                          <Chip shape="pill" tone="red">
                             GONE
                           </Chip>
                         ) : (

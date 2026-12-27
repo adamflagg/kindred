@@ -43,7 +43,7 @@ from ..constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
-from ..constants.filters import ACTIVE_ENROLLED_FILTER
+from ..constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
@@ -75,10 +75,10 @@ class AttendeeData:
     session_cm_id: int
 
 
-def calculate_age(birthdate_str: str) -> float:
-    """Calculate age in CampMinder format (years.months)."""
+def calculate_age(birthdate_str: str) -> float | None:
+    """Calculate age in CampMinder format (years.months); None with no readable birthdate, never 0."""
     if not birthdate_str:
-        return 0.0
+        return None
     try:
         birthdate = datetime.fromisoformat(birthdate_str).date()
         today = pacific_today()
@@ -99,16 +99,14 @@ def calculate_age(birthdate_str: str) -> float:
         return years + (months / 100)
     except Exception as e:
         # Neither the value nor str(e) (which repeats it) goes to the log: a birthdate is PII.
-        logger.error("Error calculating age from birthdate (%s); using age 0", type(e).__name__)
-        return 0.0
+        logger.error("Error calculating age from birthdate (%s); using no age", type(e).__name__)
+        return None
 
 
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
     """Map raw PocketBase bunk records to validator ``Bunk`` models.
 
-    ``gender`` ("M"/"F"/"Mixed"/"") must be carried through — the post-check
-    "Capacity by gender" stat splits boys/girls cabins on it. Dropping it left
-    every bunk ``gender=None`` and zeroed the denominator (``N / 0``).
+    ``gender`` ("M"/"F"/"Mixed"/"") must be carried through (#1481).
     """
     return [
         Bunk(
@@ -123,6 +121,22 @@ def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
             gender=getattr(bunk_data, "gender", None),
         )
         for bunk_data in bunks_data
+    ]
+
+
+def _build_validator_sessions(sessions_data: list[Any], *, year: int) -> list[Session]:
+    """Map raw PocketBase session records to validator ``Session`` models; ``session_type`` marks the all-gender ones."""
+    return [
+        Session(
+            id=s.id,
+            campminder_id=str(getattr(s, "cm_id", "")),
+            name=getattr(s, "name", ""),
+            session_type=getattr(s, "session_type", ""),
+            start_date=getattr(s, "start_date", None),
+            end_date=getattr(s, "end_date", None),
+            year=getattr(s, "year", year),
+        )
+        for s in sessions_data
     ]
 
 
@@ -303,7 +317,9 @@ async def validate_bunking(
         requests_data = await asyncio.to_thread(
             pb.collection(BUNK_REQUESTS).get_full_list,
             batch=PB_PAGE_SIZE,
-            query_params={"filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined"'},
+            query_params={
+                "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}'
+            },
         )
 
         requests = []
@@ -336,18 +352,7 @@ async def validate_bunking(
                 "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
             },
         )
-        all_sessions = [
-            Session(
-                id=s.id,
-                campminder_id=str(getattr(s, "cm_id", "")),
-                name=getattr(s, "name", ""),
-                session_type=getattr(s, "type", ""),
-                start_date=getattr(s, "start_date", None),
-                end_date=getattr(s, "end_date", None),
-                year=getattr(s, "year", ctx.year),
-            )
-            for s in all_sessions_data
-        ]
+        all_sessions = _build_validator_sessions(all_sessions_data, year=ctx.year)
 
         # Convert bunk_plans to have expected field names for validator
         bunk_plans_for_validator = []

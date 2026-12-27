@@ -68,9 +68,6 @@ const became = (over: Partial<BecameOut>): BecameOut => ({
   added_by: '',
   added_at: '',
   added_reason: '',
-  reviewed: null,
-  reviewed_by: '',
-  reviewed_at: '',
   posted_rounds: [],
   round1_posted: null,
   ...over,
@@ -154,7 +151,7 @@ export const RILEY = row({
   look_reasons: ['campminder_aid'],
 })
 
-/** Ava: a form request and a rule-made one from a registration ask, not yet reviewed. */
+/** Ava: a form request, and a second session the form doesn't list, with an amount typed at registration. */
 export const AVA = row({
   key: '1000006:1000061',
   household_cm_id: 1000006,
@@ -165,23 +162,13 @@ export const AVA = row({
     { program_key: 'summer', option_text: 'Session 1', ask: 2600, named_session_cm_id: S1 },
   ],
   registration_ask: { amount: 1200, on: null },
-  enrolled_session_cm_ids: [S1, BM2],
-  became: [
-    became({ request_id: 'reqava000000001', session_cm_id: S1, ask: 2600 }),
-    became({
-      request_id: 'reqava000000002',
-      program_key: 'tbm',
-      session_cm_id: BM2,
-      origin: 'registration_ask',
-      ask: 1200,
-      addition_id: 'addava00000001',
-      added_by: 'the dashboard',
-      added_at: '2027-02-02',
-      reviewed: false,
-    }),
-  ],
+  enrolled_session_cm_ids: [S1, S3],
+  became: [became({ request_id: 'reqava000000001', session_cm_id: S1, ask: 2600 })],
+  why_not: 'enrolled_no_request',
+  gap_sessions: [{ session_cm_id: S3, program_key: 'summer', campminder_amount: null }],
+  can_add: true,
   needs_look: true,
-  look_reasons: ['registration_ask_unreviewed'],
+  look_reasons: ['enrolled_no_request'],
 })
 
 /** Theodore: no household in CampMinder, so nowhere to put a request. */

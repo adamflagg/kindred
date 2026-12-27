@@ -74,6 +74,7 @@ type rosterTestPerson struct {
 	Birthdate      string
 	NormalizedCity string
 	AddressCity    string
+	Email          string
 	Year           int // 0 means rosterYear
 }
 
@@ -99,6 +100,7 @@ func (f *rosterFixture) addPerson(householdID string, p *rosterTestPerson) strin
 	record.Set("birthdate", p.Birthdate)
 	record.Set("normalized_city", p.NormalizedCity)
 	record.Set("address_city", p.AddressCity)
+	record.Set("primary_email", p.Email)
 	if err := f.app.Save(record); err != nil {
 		f.t.Fatalf("save person %d: %v", p.CMID, err)
 	}

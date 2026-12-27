@@ -55,6 +55,7 @@ export function gridRow(over: Partial<ApiAidGridRow> = {}): ApiAidGridRow {
     camper_name: 'Emma Johnson',
     session_cm_id: 1000101,
     session_name: 'Session 2',
+    session_type: 'main',
     program_family: 'summer',
     program_family_label: 'At Camp',
     program_key: 'summer',
@@ -92,6 +93,7 @@ export const ROW_SAMUEL = gridRow({
   camper_name: 'Samuel Johnson',
   session_cm_id: 1000102,
   session_name: 'Session 3',
+  session_type: 'main',
   rounds: [
     roundOut(1, 'posted', { ask: 2500, decided: 1800, posted: 1800, posted_on: '2027-03-09' }),
   ],
@@ -143,6 +145,7 @@ export const ROW_OLIVIA = gridRow({
   camper_name: 'Olivia Chen',
   session_cm_id: 1000201,
   session_name: 'Quest 1',
+  session_type: 'quest',
   program_family: 'quest',
   program_family_label: 'Quests',
   program_key: 'quest',
@@ -177,6 +180,7 @@ export const ROW_RILEY = gridRow({
   camper_name: 'Riley Sam',
   session_cm_id: 1000100,
   session_name: 'Session 1',
+  session_type: 'main',
   rounds: [
     roundOut(1, 'posted', { ask: 1500, decided: 1500, posted: 1500, posted_on: '2027-03-09' }),
   ],
@@ -188,6 +192,29 @@ export const ROW_RILEY = gridRow({
   // D164: a CampMinder cancellation with no reason asks for one until it is given.
   todos: [{ code: 'cancel_reason_missing', message: 'Cancelled: give a reason' }],
   queues: ['to_reverse', 'cancel_reason'],
+})
+
+/** Round 1 posted Mar 9 and waiting on the family; the camp's match came after, so it still needs its own offer. */
+export const ROW_AVERY = gridRow({
+  stage: { round: 1, code: 'posted', label: 'R1 · Posted' },
+  appeal_refusal: null,
+  request_id: 'reqavery0000006',
+  household_cm_id: 1000031,
+  person_cm_id: 1000032,
+  camper_name: 'Avery Testcamper',
+  rounds: [
+    roundOut(1, 'posted', {
+      ask: 2500,
+      decided: 800,
+      posted: 800,
+      posted_on: '2027-03-09',
+      late_match: { amount: 500, fund_name: 'Riverbend Match', status: 'needs_offer' },
+    }),
+  ],
+  total_decided: 800,
+  total_posted: 800,
+  confirmation: confirmationOut({ locked: 800, in_campminder: 800 }),
+  queues: ['needs_offer', 'waiting_on_family'],
 })
 
 export const GRID_ROWS: readonly ApiAidGridRow[] = [

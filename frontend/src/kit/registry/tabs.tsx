@@ -21,22 +21,12 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   pill: 'rule-row',
   sub: 'sub-well',
   'on-band': 'on-band',
-  'on-band-icon': 'on-band-well',
   fold: 'fold',
   jump: 'jump',
-  'tint-strip': 'tint-strip',
-  'tint-side': 'tint-side',
 }
 
-const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band', 'tint-strip']
-const WITH_ICON: readonly PageTabLook[] = [
-  'pill',
-  'sub',
-  'on-band',
-  'on-band-icon',
-  'tint-strip',
-  'tint-side',
-]
+const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band']
+const WITH_ICON: readonly PageTabLook[] = ['pill', 'sub', 'on-band']
 
 /** Three tabs, the second on, in the bar its call sites use. */
 function tabs(look: PageTabLook): ReactNode {
@@ -51,7 +41,6 @@ function tabs(look: PageTabLook): ReactNode {
         onClick={noop}
         icon={WITH_ICON.includes(look) ? Info : undefined}
         count={WITH_COUNT.includes(look) ? COUNTS[i] : undefined}
-        meta={look === 'tint-side' ? 'Fictional meta' : undefined}
       >
         {label}
       </PageTab>
@@ -79,16 +68,13 @@ function look(
   }
 }
 
-/** The bars of the two settled rows (C2). */
-const SETTLED_BARS: readonly PageTabBarLook[] = ['row', 'rule-row', 'sub-rule', 'sub-well']
-
 function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: string): KitEntry {
   return {
     id: `page-tabs.bar-${key}`,
     family: 'page-tabs',
     export: 'PAGE_TAB_BAR',
     variant: key,
-    status: SETTLED_BARS.includes(key) ? 'final' : 'provisional',
+    status: 'final',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -115,7 +101,7 @@ function part(
     family: 'page-tabs',
     export: 'PAGE_TAB_PART',
     variant: key,
-    status: 'provisional',
+    status: 'final',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -130,6 +116,8 @@ export const entries: KitEntry[] = [
     [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
+      'components/admin/lodging/WeekendSetupPage.tsx',
+      'components/admin/SummerSetupPage.tsx',
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
       'components/metrics/MetricsTypeTabs.tsx',
@@ -146,69 +134,51 @@ export const entries: KitEntry[] = [
     [
       'components/metrics/MetricsSubNav.tsx',
       'components/admin/geo/GeoManagementPage.tsx',
-      'components/admin/lodging/LodgingSettingsTab.tsx',
       'components/admin/lodging/JotformPanel.tsx',
     ],
-    ['switch.well'],
+    ['switch.segmented'],
     'a row of tabs under another: small green in the grey well (owner, 2026-12-22)'
   ),
   look(
     'on-band',
-    'provisional',
-    ['components/Users.tsx'],
-    ['page-tabs.on-band-icon'],
-    'white on a forest band, count at 500'
-  ),
-  look(
-    'on-band-icon',
-    'provisional',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.on-band'],
-    'label hidden below sm'
+    'final',
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.pill'],
+    'one white tab on the green band, for a page where vertical space matters (owner, 2026-12-23)'
   ),
   look(
     'fold',
-    'provisional',
+    'final',
     ['components/camperships/household/HouseholdTabs.tsx'],
-    ['page-tabs.tint-side'],
-    'toggles closed; draws its own caret; 13.5px bold'
+    ['page-tabs.pill'],
+    'toggles closed; draws its own caret; 13.5px at 600 (owner, 2026-12-23)'
   ),
   look(
     'jump',
-    'provisional',
+    'final',
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['switch.segmented'],
-    'Segmented geometry, px-2, gap-1, 600 when on'
-  ),
-  look(
-    'tint-strip',
-    'provisional',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.tint-side'],
-    'mobile strip, count in parentheses'
-  ),
-  look(
-    'tint-side',
-    'provisional',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.tint-strip'],
-    'sidebar card with a meta line'
+    'a chip that jumps to a chapter of the same page; bold only on the current one (owner, 2026-12-23)'
   ),
   bar(
     'row',
-    [
-      'components/session/SessionTabs.tsx',
-      'pages/WeekendRosterPage.tsx',
-      'components/metrics/MetricsTypeTabs.tsx',
-    ],
+    ['components/metrics/MetricsTypeTabs.tsx'],
     ['page-tabs.bar-rule-row'],
     'inner tab row, gap 1.5, centred'
+  ),
+  bar(
+    'row-figures',
+    ['components/session/SessionTabs.tsx', 'pages/WeekendRosterPage.tsx'],
+    ['page-tabs.bar-row', 'tile.tab-row'],
+    "a board's tab row with its figures at the end; under 1280px the tabs drop their icons"
   ),
   bar(
     'rule-row',
     [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
+      'components/admin/lodging/WeekendSetupPage.tsx',
+      'components/admin/SummerSetupPage.tsx',
       'components/debug/DebugTabs.tsx',
       'components/pipeline-debug/panels/IntentTabs.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',
@@ -225,20 +195,14 @@ export const entries: KitEntry[] = [
   bar(
     'sub-well',
     ['components/metrics/MetricsSubNav.tsx'],
-    ['switch.well'],
+    ['switch.segmented'],
     'the grey well around a second row of tabs'
   ),
   bar(
     'on-band',
-    ['components/Users.tsx'],
-    ['page-tabs.bar-on-band-well'],
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.bar-row'],
     'row of tabs on the forest band'
-  ),
-  bar(
-    'on-band-well',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.bar-on-band'],
-    'translucent white well on the forest band'
   ),
   bar(
     'fold',
@@ -257,18 +221,6 @@ export const entries: KitEntry[] = [
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['page-tabs.bar-jump-bar'],
     '26px strip of 20px chips'
-  ),
-  bar(
-    'tint-strip',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.bar-tint-side'],
-    'horizontally scrolling strip'
-  ),
-  bar(
-    'tint-side',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.bar-tint-strip'],
-    'sticky sidebar column'
   ),
   part(
     'foldMeta',
@@ -295,37 +247,13 @@ export const entries: KitEntry[] = [
 
 /** The well a look's call sites draw around it; none where the group sits in a toolbar row. */
 const WELL_OF: Readonly<Record<SwitchLook, SwitchWellLook | null>> = {
-  well: 'well',
   'well-icon': 'well-wrap',
-  'well-small': 'well-wrap',
-  outline: 'outline',
   joined: 'joined',
-  loose: null,
-  compact: 'inset',
-  'tint-left': 'tint',
-  'tint-right': 'tint',
-  grid: 'grid',
-  count: 'count',
-  'icon-count': null,
-  mini: 'mini',
-  'tone-amber': 'bark',
-  'tone-forest': 'bark',
-  'raised-lead': 'raised',
-  stone: null,
   check: null,
   'check-caps': null,
 }
 
 const SWITCH_LABELS = ['All', 'Open', 'Closed'] as const
-const SWITCH_COUNTS = [12, 3, 0] as const
-const WITH_SWITCH_COUNT: readonly SwitchLook[] = ['count', 'stone']
-const WITH_SWITCH_ICON: readonly SwitchLook[] = [
-  'well-icon',
-  'tint-left',
-  'tint-right',
-  'tone-amber',
-  'tone-forest',
-]
 
 /** Three switches, the second on, in the well its call sites use. */
 function switches(variant: SwitchLook): ReactNode {
@@ -335,11 +263,9 @@ function switches(variant: SwitchLook): ReactNode {
       look={variant}
       on={i === 1}
       onClick={noop}
-      icon={WITH_SWITCH_ICON.includes(variant) ? Info : undefined}
-      count={WITH_SWITCH_COUNT.includes(variant) ? SWITCH_COUNTS[i] : undefined}
-      lead={variant === 'raised-lead' ? `Version ${label}` : undefined}
+      icon={variant === 'well-icon' ? Info : undefined}
     >
-      {variant === 'icon-count' ? SWITCH_COUNTS[i] : label}
+      {label}
     </SwitchButton>
   ))
   const well = WELL_OF[variant]
@@ -374,190 +300,53 @@ function swWell(key: SwitchWellLook, origin: string[], nearest: string[], note: 
       createElement(
         'div',
         { className: SWITCH_WELL[key] },
-        <SwitchButton look="well" on onClick={noop}>
+        <SwitchButton look="joined" on onClick={noop}>
           {`Well ${key}`}
         </SwitchButton>,
-        <SwitchButton look="well" on={false} onClick={noop}>
+        <SwitchButton look="joined" on={false} onClick={noop}>
           Other
         </SwitchButton>
       ),
   }
 }
 
+/** What the one pick-one strip (`Segmented`, `switch.segmented`) left behind (C2, owner 2026-12-23). */
 export const switchEntries: KitEntry[] = [
-  swLook(
-    'well',
-    ['components/session/AreaFilterBar.tsx'],
-    ['page-tabs.sub', 'switch.well-icon'],
-    'muted well, primary fill when on'
-  ),
   swLook(
     'well-icon',
     ['components/weekend/HouseholdRosterTable.tsx'],
-    ['switch.well'],
-    'multi-select with a leading icon'
-  ),
-  swLook(
-    'well-small',
-    ['components/weekend/HouseholdYearMembersModal.tsx'],
-    ['switch.well', 'switch.count'],
-    'xs text, px-2.5 py-1'
-  ),
-  swLook(
-    'outline',
-    ['components/graph/GenderTabBar.tsx'],
-    ['switch.well'],
-    'background well, no shadow'
+    ['switch.segmented'],
+    'several can be ticked, each with a leading icon'
   ),
   swLook(
     'joined',
     ['pages/metrics/trends/VelocityPage.tsx'],
     ['switch.segmented'],
-    'joined bordered buttons'
-  ),
-  swLook(
-    'loose',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['switch.grid'],
-    'no well; muted idle fill'
-  ),
-  swLook(
-    'compact',
-    ['components/admin/SyncTab.tsx', 'components/admin/audit/AuditLogTab.tsx'],
-    ['switch.segmented', 'switch.mini'],
-    'small rounded-md buttons'
-  ),
-  swLook(
-    'tint-left',
-    ['components/admin/geo/CanonicalReferenceList.tsx'],
-    ['switch.tint-right'],
-    'left corner of a tinted pair'
-  ),
-  swLook(
-    'tint-right',
-    ['components/admin/geo/CanonicalReferenceList.tsx'],
-    ['switch.tint-left'],
-    'right corner of a tinted pair'
-  ),
-  swLook(
-    'grid',
-    ['components/FeedbackModal.tsx'],
-    ['switch.loose'],
-    'two-column grid of rounded-xl buttons'
-  ),
-  swLook(
-    'count',
-    ['components/admin/users/UsersTable.tsx'],
-    ['switch.segmented'],
-    'count inside, 13px'
-  ),
-  swLook(
-    'icon-count',
-    ['components/weekend/FloatingUnplacedBadge.tsx', 'components/weekend/AssignFamilyModal.tsx'],
-    ['switch.well-icon'],
-    'icon-only chips, dim at zero'
-  ),
-  swLook(
-    'mini',
-    ['components/weekend/FloatingUnplacedBadge.tsx'],
-    ['switch.compact'],
-    'tiny raised-when-on switch'
-  ),
-  swLook(
-    'tone-amber',
-    ['components/debug/ParseAnalysisDetail.tsx'],
-    ['switch.tone-forest'],
-    '10px, amber when on'
-  ),
-  swLook(
-    'tone-forest',
-    ['components/debug/ParseAnalysisDetail.tsx'],
-    ['switch.tone-amber'],
-    '10px, forest when on'
-  ),
-  swLook(
-    'raised-lead',
-    ['components/camperships/household/ReceiptVersions.tsx'],
-    ['switch.mini'],
-    'multi-part version label'
-  ),
-  swLook(
-    'stone',
-    ['components/SolverDebugImpossibilityModal.tsx'],
-    ['switch.check'],
-    'raw stone, no dark partners'
+    'joined bordered buttons; the page is out of the switch pass'
   ),
   swLook(
     'check',
     ['components/RequestReviewPanel.tsx'],
     ['switch.check-caps'],
-    'check icon when on'
+    'several can be ticked; check icon when on'
   ),
   swLook(
     'check-caps',
     ['components/RequestReviewPanel.tsx'],
     ['switch.check'],
-    'check icon when on, capitalised'
-  ),
-  swWell(
-    'well',
-    ['components/session/AreaFilterBar.tsx'],
-    ['switch.wells-well-wrap'],
-    'muted well'
+    'several can be ticked; check icon when on, capitalised'
   ),
   swWell(
     'well-wrap',
-    [
-      'components/weekend/HouseholdRosterTable.tsx',
-      'components/weekend/HouseholdYearMembersModal.tsx',
-    ],
-    ['switch.wells-well'],
+    ['components/weekend/HouseholdRosterTable.tsx'],
+    ['switch.segmented'],
     'muted well that wraps'
-  ),
-  swWell(
-    'outline',
-    ['components/graph/GenderTabBar.tsx'],
-    ['switch.wells-well'],
-    'background well, hidden below sm'
   ),
   swWell(
     'joined',
     ['pages/metrics/trends/VelocityPage.tsx'],
-    ['switch.wells-outline'],
+    ['switch.segmented'],
     'bordered strip of joined buttons'
-  ),
-  swWell('inset', ['components/admin/SyncTab.tsx'], ['switch.wells-well-55'], 'background inset'),
-  swWell(
-    'well-55',
-    ['components/admin/audit/AuditLogTab.tsx'],
-    ['switch.wells-well-wrap'],
-    'muted well at 55 percent'
-  ),
-  swWell(
-    'tint',
-    ['components/admin/geo/CanonicalReferenceList.tsx'],
-    ['switch.wells-outline'],
-    'stone-bordered pair'
-  ),
-  swWell('grid', ['components/FeedbackModal.tsx'], ['switch.wells-well'], 'two-column grid'),
-  swWell(
-    'count',
-    ['components/admin/users/UsersTable.tsx'],
-    ['switch.wells-well'],
-    'muted well for count switches'
-  ),
-  swWell(
-    'mini',
-    ['components/weekend/FloatingUnplacedBadge.tsx'],
-    ['switch.wells-well'],
-    'tiny well pushed right'
-  ),
-  swWell('bark', ['components/debug/ParseAnalysisDetail.tsx'], ['switch.wells-mini'], 'bark well'),
-  swWell(
-    'raised',
-    ['components/camperships/household/ReceiptVersions.tsx'],
-    ['switch.wells-well-55'],
-    'tinted well for raised switches'
   ),
 ]
 

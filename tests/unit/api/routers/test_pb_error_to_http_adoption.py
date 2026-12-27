@@ -5,7 +5,7 @@ This module covers the remaining callsites that still used legacy patterns:
 
   - api/routers/scenarios.py  (create_scenario, update_scenario,
                                 delete_scenario, update_scenario_assignment,
-                                solve_scenario, clear_scenario)
+                                clear_scenario)
   - api/routers/validation.py (validate_bunking)
   - api/services/data_fetcher.py (fetch_session_data_v2)
 
@@ -206,51 +206,6 @@ class TestDeleteScenarioPbError:
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
         resp = client_404.delete("/api/scenarios/nonexistentid00")
-        body = resp.json()
-        assert "sensitive" not in str(body).lower()
-        assert "PocketBase" not in str(body)
-
-
-# ---------------------------------------------------------------------------
-# scenarios.py — solve_scenario  (POST /api/scenarios/{id}/solve)
-# ---------------------------------------------------------------------------
-
-
-class TestSolveScenarioPbError:
-    """solve_scenario must map PB errors via pb_error_to_http."""
-
-    @pytest.fixture
-    def client_404(self) -> Iterator[TestClient]:
-        from api.routers.scenarios import router
-
-        pb_error = _make_pb_error(status=404)
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.side_effect = pb_error
-        app = _make_app(router)
-        with patch("api.routers.scenarios.pb", mock_pb):
-            yield TestClient(app, raise_server_exceptions=False)
-
-    @pytest.fixture
-    def client_500(self) -> Iterator[TestClient]:
-        from api.routers.scenarios import router
-
-        pb_error = _make_pb_error(status=500)
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.side_effect = pb_error
-        app = _make_app(router)
-        with patch("api.routers.scenarios.pb", mock_pb):
-            yield TestClient(app, raise_server_exceptions=False)
-
-    def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistentid00/solve")
-        assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
-
-    def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.post("/api/scenarios/anyid0000000000/solve")
-        assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
-
-    def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistentid00/solve")
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)

@@ -3,8 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
+import { NO_PROGRAMS } from '../../../test/forecastPrograms'
 import { sectionTotals } from '../../../test/forecastTotals'
-import { forecastCsvRows } from './forecastRows'
+import { forecastCsvHeaders, forecastCsvRows, forecastSortValue } from './forecastRows'
 
 // Mock fetch for API call
 const mockFetch = vi.fn()
@@ -110,10 +111,10 @@ function mockResponse(
 }
 
 function setupMockFetch(response: ForecastResponse) {
-  mockFetch.mockResolvedValue({
+  mockFetch.mockImplementation(async (url: string) => ({
     ok: true,
-    json: async () => response,
-  })
+    json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+  }))
 }
 
 // Default metrics session state: all sessions view
@@ -253,6 +254,7 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
     expect(rows.at(-1)).toEqual([
       'Total',
       100,
+      null,
       90,
       null,
       null,
@@ -263,6 +265,75 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
       null,
       null,
       null,
+    ])
+  })
+})
+
+describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
+  })
+
+  const WITH_MAX = { ...S1, max: 110 }
+  const FULL = { ...S2, session_cm_id: 1003, session_name: 'Session 3', max: 28 }
+  const cellsOf = async (name: string) => {
+    const at = (await screen.findAllByRole('columnheader')).map((h) =>
+      h.textContent.replace(/[↑↓↕]/g, '')
+    )
+    const row = within(screen.getByText(name, { selector: 'td' }).closest('tr')!).getAllByRole(
+      'cell'
+    )
+    return (head: string) => row[at.indexOf(head)]?.textContent
+  }
+  const show = (sessions: SessionForecast[], total: SessionForecast = CAMP_TOTAL) => {
+    setupMockFetch(mockResponse(sessions, total, { section_totals: { camp: total } }))
+    renderWithProviders(<ForecastPage />)
+  }
+
+  it('shows the Max between Goal and Enrolled, with no places-left column (owner, 2026-12-26)', async () => {
+    show([WITH_MAX, FULL])
+    const one = await cellsOf('Session 1')
+    expect([one('Goal'), one('Max'), one('Enrolled')]).toEqual(['100', '110', '60'])
+    const three = await cellsOf('Session 3')
+    expect([three('Max'), three('Enrolled')]).toEqual(['28', '30'])
+    expect(screen.queryByText(/places left|available/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /2yr Prior/ })).toBeInTheDocument()
+  })
+
+  it('says "Max not set" when none is typed, naming the cabin it waits on', async () => {
+    show([S1, { ...S2, max: null, max_missing: ['Session 2a'] }])
+    const one = await cellsOf('Session 1')
+    expect(one('Max')).toBe('Max not set')
+    expect((await cellsOf('Session 2'))('Max')).toBe('Max not set')
+    // Said under the table, as a missing goal is: in the cell it pushed the last column off a 1440px screen
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Session 2's Max is not set until Session 2a has one too."
+    )
+  })
+
+  it("the total's Max counts only the sessions that have one, and names the rest", async () => {
+    show([WITH_MAX, S2], { ...CAMP_TOTAL, max: 110, max_enrolled: 60 })
+    const total = await cellsOf('At Camp')
+    expect([total('Max'), total('Enrolled')]).toEqual(['110', '90'])
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Total's Max counts only sessions whose Max is set: 60 of 90 campers. Left out: Session 2 30."
+    )
+  })
+
+  it('sorts and exports it', async () => {
+    expect(forecastSortValue(WITH_MAX, 'max')).toBe(110)
+    expect(forecastCsvHeaders('unavailable', false).slice(0, 10)).toEqual([
+      'Session',
+      'Goal',
+      'Max',
+      'Enrolled',
+      'Boys',
+      'Girls',
+      'Waitlisted',
+      '% Goal',
+      'vs Budget',
+      'Budget Rev',
     ])
   })
 })

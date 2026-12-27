@@ -9,7 +9,7 @@ and without a total order a page boundary can skip or repeat a row.
 
 The reads a weekend's Requests tab and its staff actions issue take an
 optional `session_cm_id` (kindred#2839 follow-up): one weekend's rows alone,
-still within the year. Omitted, they read the year, as the Manage tab's counts
+still within the year. Omitted, they read the year, as Setup's Jotform counts
 and the board's picker do. Measured on the dev database, the year's answers
 were ~90% of the queue's read time. The value is an int, never interpolated
 from a string a client typed.

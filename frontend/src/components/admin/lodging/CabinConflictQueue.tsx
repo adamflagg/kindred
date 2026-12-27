@@ -16,11 +16,11 @@
  * the sync writes these rows on its own schedule rather than through a
  * mutation here.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import {
@@ -29,7 +29,7 @@ import {
   dismissCabinConflict,
   listCabinConflicts,
 } from '../../../services/lodgingCrud'
-import { sessionName } from '../../../utils/sessionName'
+import { seasonSessionNames } from '../../../utils/sessionName'
 import {
   invalidateLodgingRegistryQueries,
   queryKeys,
@@ -40,16 +40,20 @@ import { Card } from '../../../kit/CardSurface'
 
 const NOTHING_WAITING = 'No cabin conflicts.'
 
-function weekendLabel(weekend: CabinConflictWeekend): string {
-  return weekend.name
-    ? sessionName(weekend.name, weekend.sessionType, 'identity')
-    : `session ${String(weekend.sessionCmId)}`
+function weekendLabels(weekends: readonly CabinConflictWeekend[]): string[] {
+  const names = seasonSessionNames(
+    weekends.map((w) => ({ name: w.name, session_type: w.sessionType })),
+    'short'
+  )
+  return weekends.map((w, i) =>
+    w.name === '' ? `session ${String(w.sessionCmId)}` : (names[i] ?? w.name)
+  )
 }
 
 /** The row's one sentence, in the owner's plain wording. */
 function cabinConflictSentence(item: CabinConflictItem): string {
   const adult = item.adultName || `person ${String(item.personCmId)}`
-  const weekends = item.weekends.map(weekendLabel).join(' and ')
+  const weekends = weekendLabels(item.weekends).join(' and ')
   return `CampMinder has a different cabin for ${adult} than for their family at ${weekends}.`
 }
 
@@ -87,15 +91,14 @@ export function CabinConflictQueue() {
       error={query.error}
       data={query.data}
       label="cabin conflicts"
+      onRetry={() => void query.refetch()}
       emptyMessage={NOTHING_WAITING}
     >
       {(items) =>
         items.length === 0 ? (
           // QueryGuard's emptyMessage fires only on `!data`; an empty array is
           // truthy, so the settled-empty case is drawn here.
-          <StateLine tone="mutedSm" className="py-12 text-center">
-            {NOTHING_WAITING}
-          </StateLine>
+          <EmptyPanel title={NOTHING_WAITING} />
         ) : (
           <div className="flex flex-col gap-4">
             {items.map((item) => (
@@ -114,7 +117,7 @@ export function CabinConflictQueue() {
                     type="button"
                     disabled={dismissing === item.id}
                     onClick={() => void handleDismiss(item)}
-                    className={BUTTON_LOOK.outlineMd}
+                    className={KIT_BTN2}
                   >
                     Dismiss
                   </button>

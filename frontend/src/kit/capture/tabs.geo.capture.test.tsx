@@ -10,12 +10,16 @@ import { GeoManagementPage } from '../../components/admin/geo/GeoManagementPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: vi.fn(() => ({
     data: {
-      canonical_no_coords: [{ name: 'Nowhere City', count: 2, percentage: 5, source_count: 1 }],
+      canonical_no_coords: [
+        { name: 'Nowhere City', count: 2, percentage: 5, source_count: 1, state_distribution: {} },
+      ],
       non_canonical_grouped: [],
       non_canonical_ungrouped: [],
+      matched: 2,
       total_gaps: 1,
     },
     isLoading: false,
@@ -45,7 +49,6 @@ vi.mock('../../hooks/useGeoData', () => ({
   })),
   useGeoOverrides: vi.fn(() => ({ data: [], isLoading: false })),
   useCreateOverride: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
-  useDeleteOverride: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useCanonicalSearch: vi.fn(() => ({ data: null, isLoading: false })),
   useCanonicalSources: vi.fn(() => ({ data: null, isLoading: false })),
   useBatchResolveCoords: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),

@@ -11,6 +11,8 @@ import { FilterChip } from '../../../kit/Toolbar'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { Segmented } from '../../../kit/Segmented'
 import { ReportTable } from '../../../kit/ReportTable'
+import { REPORT_NOTE } from '../../../kit/reportStyles'
+import { groupsFromWords } from './developmentModel'
 import { useReportParam } from './useReportParam'
 import {
   ZIP_AID_WORDS,
@@ -64,13 +66,15 @@ export function ZipCodes({ view }: { view: AidView }) {
       {refusal === null && (
         <QueryGuard
           isLoading={zip.isLoading}
-          error={zip.data ? null : zip.error}
+          error={zip.error}
           data={zip.data}
           label="ZIP codes"
+          onRetry={() => void zip.refetch()}
           emptyMessage="Nothing to show for this group."
         >
           {(data) => {
             const groups = zipGroups(data)
+            const groupsFrom = groupsFromWords(data)
             const link = aidHref(PATH, view, data.group === null ? {} : { group: data.group })
             return (
               <div className="space-y-2">
@@ -124,6 +128,7 @@ export function ZipCodes({ view }: { view: AidView }) {
                     defaultSort={{ key: 'campers', dir: 'desc' }}
                   />
                 </div>
+                {groupsFrom !== null && <p className={REPORT_NOTE}>{groupsFrom}</p>}
               </div>
             )
           }}

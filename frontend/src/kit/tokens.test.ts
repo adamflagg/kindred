@@ -120,14 +120,6 @@ describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
  * strings above that slice 1 owned and the kit now overrides (KIT_BTN_TOOL, KIT_BTN/KIT_BTN2, KIT_SEG*,
  * KIT_FLABEL, KIT_LINK) are pinned here instead, by what the kit requires.
  */
-describe('KIT_EMPTY (chrome-8)', () => {
-  it("is the kit's dashed .cf-empty card", () => {
-    expect(cs.KIT_EMPTY).toContain('border-dashed')
-    expect(cs.KIT_EMPTY).toContain('bg-card')
-    expect(cs.KIT_EMPTY).not.toContain('card-lodge')
-  })
-})
-
 describe('tokens.ts carries the final design language (design-language.md)', () => {
   const classes = (value: string) => value.split(/\s+/)
 
@@ -165,6 +157,53 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     }
   )
 
+  // Owner, 2026-12-23: one field and one label, everywhere (#3799).
+  it.each(['KIT_FIELD', 'KIT_FIELD_SEARCH', 'KIT_FIELD_AREA', 'KIT_FIELD_SELECT'])(
+    'one field: %s has the one face, focus and disabled state',
+    (name) => {
+      const value = classes((cs as unknown as Record<string, string>)[name] ?? '')
+      expect(value).toEqual(
+        expect.arrayContaining([
+          'bg-card',
+          'border-border',
+          'rounded-lg',
+          'text-[13.5px]',
+          'focus-visible:ring-2',
+          'disabled:opacity-45',
+          'disabled:cursor-not-allowed',
+        ])
+      )
+    }
+  )
+
+  it('one field: typed text is never bold, even inside a bold label', () => {
+    for (const face of [cs.KIT_FIELD, cs.KIT_FIELD_SEARCH, cs.KIT_FIELD_AREA])
+      expect(classes(face)).toContain('font-normal')
+  })
+
+  it('one field: a text area grows in height, the others are 30px', () => {
+    for (const face of [cs.KIT_FIELD, cs.KIT_FIELD_SEARCH, cs.KIT_FIELD_SELECT])
+      expect(classes(face)).toContain('h-[30px]')
+    expect(classes(cs.KIT_FIELD_AREA)).not.toContain('h-[30px]')
+    expect(classes(cs.KIT_FIELD_AREA)).toEqual(expect.arrayContaining(['min-h-16', 'resize-y']))
+  })
+
+  it('one field: a search box keeps room for its glyph, which sits 10px in', () => {
+    expect(classes(cs.KIT_FIELD_SEARCH)).toContain('pl-[34px]')
+    expect(classes(cs.KIT_FIELD_SEARCH)).not.toContain('px-2')
+    expect(classes(cs.KIT_FIELD_GLYPH)).toEqual(
+      expect.arrayContaining(['absolute', 'top-1/2', 'left-2.5', 'h-4', 'w-4'])
+    )
+  })
+
+  it('one label: 12.5px, semibold, in the text colour, no capitals and no tracking', () => {
+    const label = classes(cs.KIT_FIELD_LABEL)
+    expect(label).toEqual(
+      expect.arrayContaining(['text-foreground', 'text-[12.5px]', 'font-semibold'])
+    )
+    expect(cs.KIT_FIELD_LABEL).not.toMatch(/uppercase|tracking|muted/)
+  })
+
   it('keeps the retired names as aliases until the screens move off them', () => {
     expect(cs.KIT_BTN_TOOL).toBe(cs.KIT_BTN_CSV)
   })
@@ -182,6 +221,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     expect(classes(cs.KIT_FLABEL)).toEqual(
       expect.arrayContaining(['text-muted-foreground', 'text-[12.5px]'])
     )
+  })
+
+  it("an editor grid's label is the one field label, on one line (owner 2026-12-26)", () => {
+    expect(classes(cs.KIT_FGRID_LABEL)).toEqual([
+      ...classes(cs.KIT_FIELD_LABEL),
+      'whitespace-nowrap',
+    ])
   })
 
   it('§1: a card form label (the Sandbox cards) keeps its pre-kit 14px foreground look', () => {
@@ -242,10 +288,125 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     )
   })
 
+  /** One set of buttons, taller in a dialog (owner 2026-12-23, #3803). */
+  describe('§4: the one button set', () => {
+    const token = (name: string) => classes((cs as unknown as Record<string, string>)[name] ?? '')
+    const SET = ['KIT_BTN', 'KIT_BTN_SOFT', 'KIT_BTN2', 'KIT_BTN_DANGER', 'KIT_BTN_DANGER2']
+
+    it.each(SET)('%s is 26px on a page and 32px in a dialog', (name) => {
+      expect(token(name)).toEqual(
+        expect.arrayContaining([
+          'h-[26px]',
+          'px-2.5',
+          'text-[12.5px]',
+          'in-data-kit-dialog:h-8',
+          'in-data-kit-dialog:px-3.5',
+          'in-data-kit-dialog:text-[13.5px]',
+        ])
+      )
+    })
+
+    it.each(SET)('%s centres its words when stretched, and may be stretched', (name) => {
+      expect(token(name)).toContain('justify-center')
+      // `flex-none` would beat a call site's `flex-1`.
+      expect(token(name)).toContain('shrink-0')
+      expect(token(name)).not.toContain('flex-none')
+    })
+
+    it.each(SET)('%s draws its icon at 14px whatever size the call site gave it', (name) => {
+      expect(token(name)).toContain('[&_svg]:size-3.5')
+    })
+
+    it('soft is the pale green one, for one part of what the main button runs (#3805)', () => {
+      expect(token('KIT_BTN_SOFT')).toEqual(
+        expect.arrayContaining(['bg-secondary', 'text-secondary-foreground'])
+      )
+      expect(token('KIT_BTN_SOFT')).not.toContain('bg-card')
+    })
+
+    it('danger is a filled red button, and its quiet partner red words on the white one', () => {
+      expect(token('KIT_BTN_DANGER')).toEqual(
+        expect.arrayContaining(['bg-red-700', 'text-white', 'dark:bg-red-600'])
+      )
+      expect(token('KIT_BTN_DANGER2')).toEqual(
+        expect.arrayContaining(['bg-card', 'text-red-700', 'dark:text-red-300'])
+      )
+    })
+
+    it.each(['KIT_BTN2_BAR', 'KIT_BTN_CSV', 'KIT_BTN_CSV_ON_WHITE'])(
+      '%s is a toolbar control, so it stays 26px beside the pickers of a dialog',
+      (name) => {
+        expect(token(name)).toContain('h-[26px]')
+        expect(token(name).filter((c) => c.startsWith('in-data-kit-dialog:'))).toEqual([])
+      }
+    )
+
+    it.each([
+      'KIT_GLYPH_BTN',
+      'KIT_GLYPH_BTN_ON',
+      'KIT_GLYPH_BTN_DANGER',
+      'KIT_GLYPH_BTN_ON_GREEN',
+    ])('%s is a 26px square with a 16px icon and no box', (name) => {
+      expect(token(name)).toEqual(
+        expect.arrayContaining(['h-[26px]', 'w-[26px]', 'rounded-lg', '[&_svg]:size-4'])
+      )
+      expect(token(name)).not.toContain('border')
+    })
+
+    it('the icon button on green is white of its own, whatever ink its band sets', () => {
+      expect(token('KIT_GLYPH_BTN_ON_GREEN')).toEqual(
+        expect.arrayContaining(['text-white/80', 'hover:text-white'])
+      )
+    })
+
+    it.each(['KIT_ROW_BTN', 'KIT_ROW_BTN_MAIN'])('%s is 20px with a 12px icon', (name) => {
+      expect(token(name)).toEqual(expect.arrayContaining(['h-5', 'gap-1', '[&_svg]:size-3']))
+    })
+
+    it('a disabled row button keeps its face when pointed at', () => {
+      expect(token('KIT_ROW_BTN')).toContain('disabled:hover:bg-card')
+    })
+
+    it('a quiet link is grey ink at the sizes of the green one', () => {
+      expect(token('KIT_QUIET_LINK_SM')).toEqual(
+        expect.arrayContaining(['text-muted-foreground', 'hover:underline', 'text-xs'])
+      )
+      expect(token('KIT_QUIET_LINK_CELL')).toEqual(
+        expect.arrayContaining(['text-muted-foreground', 'hover:underline', 'text-sm'])
+      )
+    })
+  })
+
+  it('a link that takes something away is the red of the second danger button, underlined on hover', () => {
+    expect(classes(cs.KIT_LINK_SM_DANGER)).toEqual(
+      expect.arrayContaining(['text-red-700', 'dark:text-red-300', 'hover:underline', 'text-xs'])
+    )
+    expect(classes(cs.KIT_LINK_SM_DANGER)).not.toContain('text-primary')
+  })
+
+  it('has a cell-size link in amber, for a count that waits on staff', () => {
+    expect(classes(cs.KIT_LINK_CELL_AMBER)).toEqual(
+      classes('text-amber-700 dark:text-amber-300 font-medium hover:underline text-sm')
+    )
+  })
+
+  it('a grey link that opens something in place has a dotted line under it at rest, and one line only', () => {
+    const dotted = classes(cs.KIT_QUIET_LINK_SM_DOTTED)
+    expect(dotted).toEqual(
+      expect.arrayContaining(['text-muted-foreground', 'text-xs', 'border-b', 'border-dotted'])
+    )
+    expect(dotted).not.toContain('hover:underline')
+  })
+
   it('§19: every link carries a size', () => {
     expect(classes(cs.KIT_LINK)).toContain('text-[13.5px]')
     expect(classes(cs.KIT_LINK_SM)).toContain('text-xs')
     expect(classes(cs.KIT_LINK_CELL)).toContain('text-sm')
+  })
+
+  it("§19: but the link inside a sentence, which takes the sentence's", () => {
+    expect(classes(cs.KIT_LINK_INLINE).filter((c) => /^text-(\[|xs|sm|base)/.test(c))).toEqual([])
+    expect(classes(cs.KIT_LINK_INLINE)).toContain('text-primary')
   })
 
   it('§12: the footnote mark is 0.72em and the notes 11.5px', () => {
@@ -277,6 +438,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     expect(classes(cs.KIT_TOOLBAR)).toEqual(expect.arrayContaining(['flex', 'flex-nowrap']))
   })
 
+  it('§5: a page header on the page itself is the same row, wrapping, with a wider gap (#3805)', () => {
+    expect(classes((cs as unknown as Record<string, string>)['KIT_TOOLBAR_PAGE'] ?? '')).toEqual([
+      ...['flex', 'min-h-[30px]', 'flex-wrap', 'items-center', 'gap-x-3.5', 'gap-y-2'],
+      ...['text-[12.5px]', 'leading-[18px]'],
+    ])
+  })
+
   it('§18: the segmented well fills the picked choice with primary', () => {
     expect(classes(cs.KIT_SEG_ON)).toContain('bg-primary')
     expect(classes(cs.KIT_SEG_OFF)).not.toContain('bg-primary')
@@ -293,9 +461,9 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
 })
 
 describe('KIT_HERO_TITLE (audit K2)', () => {
-  it('is DM Sans like every other title: the important modifier beats the unlayered heading rule (#2954)', () => {
-    expect(cs.KIT_HERO_TITLE).toContain('!font-sans')
-    expect(cs.KIT_HERO_TITLE.split(' ')).not.toContain('font-sans')
+  it('is DM Sans like every other title: at 16px it says so itself, no important modifier needed (#2954)', () => {
+    expect(cs.KIT_HERO_TITLE.split(' ')).toContain('font-sans')
+    expect(cs.KIT_HERO_TITLE).not.toContain('!')
   })
 })
 

@@ -14,7 +14,14 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
-import { KIT_BTN, KIT_FLABEL, KIT_CAPTION, KIT_PMETA, KIT_POPEN_TEXT } from '../../../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_CAPTION,
+  KIT_FLABEL,
+  KIT_LINK_CELL,
+  KIT_PMETA,
+  KIT_POPEN_TEXT,
+} from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import { ToolbarStatus } from '../../../kit/Toolbar'
 import { moneyCsv } from '../../../kit/money'
@@ -38,6 +45,8 @@ import {
 } from './fundersModel'
 import { LineOpenRow } from './LineOpenRow'
 import { poolsOfGroups } from './sourcesModel'
+import { REPORT_NOTE } from '../../../kit/reportStyles'
+import { groupsFromWords } from '../reports/developmentModel'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const rowKey = (row: FundersRow) => row.id
@@ -153,6 +162,7 @@ export function FundersTab({ view }: { view: AidView }) {
   const fundList = funds.data?.funds
   const terms = useMemo(() => fundTermsOf(fundList ?? []), [fundList])
   const pools = useMemo(() => poolsOfGroups(funding.data?.groups ?? []), [funding.data])
+  const groupsFrom = funding.data === undefined ? null : groupsFromWords(funding.data)
   const poolsState: PoolsState =
     funding.data !== undefined ? 'ready' : funding.isError ? 'error' : 'loading'
   const fundNames = useMemo(
@@ -376,7 +386,7 @@ export function FundersTab({ view }: { view: AidView }) {
         render: (r) => {
           const amount = amountOf(r)
           if (amount === null) return r.kind === 'not-aid-head' ? '—' : ''
-          return amount !== 0 ? <Money value={amount} /> : '—'
+          return amount !== 0 ? <Money exact value={amount} /> : '—'
         },
         csv: (r) => moneyCsv(amountOf(r)),
       },
@@ -437,10 +447,14 @@ export function FundersTab({ view }: { view: AidView }) {
   return (
     <QueryGuard
       isLoading={sources.isLoading || funds.isLoading}
-      // Owner ruling Group 5: a failed background refetch keeps what loaded.
-      error={sources.data && funds.data ? null : (sources.error ?? funds.error)}
+      // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+      error={sources.error ?? funds.error}
       data={rows ?? undefined}
       label="funders"
+      onRetry={() => {
+        if (sources.error) void sources.refetch()
+        if (funds.error) void funds.refetch()
+      }}
     >
       {(tableRows) => (
         <div className="space-y-3">
@@ -542,6 +556,7 @@ export function FundersTab({ view }: { view: AidView }) {
                   : 'No funders yet.'
             }
           />
+          {groupsFrom !== null && <p className={REPORT_NOTE}>{groupsFrom}</p>}
           <AidDefinitionNotes surface="money-sources" />
         </div>
       )}
@@ -613,7 +628,7 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${BUTTON_LOOK.linkCellFold} w-full min-w-0`}
+          className={`${KIT_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)

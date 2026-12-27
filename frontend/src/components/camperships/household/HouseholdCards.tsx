@@ -10,6 +10,7 @@ import {
   cardShares,
   householdChipName,
   labelOf,
+  isGapped,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { RetiredNote } from './RetiredNote'
@@ -58,10 +59,20 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
       {contact !== '' && <div className={HH_NOTE}>{contact}</div>}
       <div className="border-border mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t pt-1.5">
         <span>
-          Decided <Money value={card.money.decided} className="font-bold" />
+          Decided{' '}
+          <Money
+            exact={card.money.states.some(isGapped)}
+            value={card.money.decided}
+            className="font-bold"
+          />
         </span>
         <span>
-          Posted <Money value={card.money.posted} className="font-bold" />
+          Posted{' '}
+          <Money
+            exact={card.money.states.some(isGapped)}
+            value={card.money.posted}
+            className="font-bold"
+          />
         </span>
         {confirmation.shows !== null && <span className={HH_NOTE}>{confirmation.shows}</span>}
         {confirmation.pills.map((pill) => (
@@ -79,7 +90,7 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
  * The household cards (§6.3 item 2; D30, D32; round7.html, blend layout): one card per household
  * with a stake, side by side, each with its stripe and chip, adults, contact, CampMinder link
  * (Decision 20), its share of the money, and which shares it pays. One household has no card:
- * its details fold into the band's subtitle. The county comes from the billing ZIP (#2950) and follows the
+ * the band holds its details (`bandPeople`, `bandSubtitle`). The county comes from the billing ZIP (#2950) and follows the
  * city; a household with no readable ZIP shows none.
  */
 export function HouseholdCards({ page }: { page: ApiAidHouseholdPage }) {

@@ -44,6 +44,7 @@ const current: RetentionMetrics = {
     {
       session_cm_id: 9100012,
       session_name: 'Session B',
+      session_type: 'main',
       base_count: 100,
       returned_count: 70,
       retention_rate: 0.7,
@@ -52,11 +53,16 @@ const current: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session B',
+      session_type: 'main',
       session_cm_id: 9100022,
       base_count: 80,
       returned_count: 60,
       retention_rate: 0.75,
     },
+  ],
+  by_summer_years: [
+    { summer_years: 1, base_count: 40, returned_count: 20, retention_rate: 0.5 },
+    { summer_years: 2, base_count: 60, returned_count: 45, retention_rate: 0.75 },
   ],
   by_first_summer_year: [
     { first_summer_year: 2025, base_count: 300, returned_count: 150, retention_rate: 0.5 },
@@ -86,6 +92,7 @@ const priorLive: RetentionMetrics = {
     {
       session_cm_id: 9100022,
       session_name: 'Session A',
+      session_type: 'main',
       base_count: 90,
       returned_count: 45,
       retention_rate: 0.5,
@@ -94,6 +101,7 @@ const priorLive: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session A',
+      session_type: 'main',
       session_cm_id: 9100031,
       base_count: 70,
       returned_count: 42,
@@ -112,6 +120,8 @@ delete priorFinal.as_of_date
 let prior: RetentionMetrics | undefined = priorLive
 let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
+const refresh = { error: null as Error | null, refetch: vi.fn() }
+const priorRefresh = { error: null as Error | null, refetch: vi.fn(), isFetched: true }
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => {
     useRetentionMetricsMock(...args)
@@ -120,10 +130,12 @@ vi.mock('../../../hooks/useMetrics', () => ({
       return {
         data: prior,
         isLoading: prior === undefined,
-        error: null,
+        error: priorRefresh.error,
+        refetch: priorRefresh.refetch,
+        isFetched: priorRefresh.isFetched,
         isPlaceholderData: priorPlaceholder,
       }
-    return { data: current, isLoading: false, error: null }
+    return { data: current, isLoading: false, error: refresh.error, refetch: refresh.refetch }
   },
 }))
 // 2024's 9100031 was renamed into 2025's 9100022, renamed again into 2026's 9100012 (one lineage).
@@ -153,13 +165,14 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 const setFilterMock = vi.fn()
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: setFilterMock, DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: setFilterMock, drilldownModal: null }),
 }))
 vi.mock('../../../components/metrics/BreakdownChart', () => ({ BreakdownChart: () => null }))
 
 interface ChartProps {
   title: string
   data: RetentionRateBarItem[]
+  onDotClick?: (item: RetentionRateBarItem) => void
   compare?: { live: boolean }
 }
 const charts = new Map<string, ChartProps>()
@@ -233,6 +246,40 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     fireEvent.click(card(/^Not yet returned$/))
     expect(setFilterMock).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'retention_not_returned', label: 'Not yet returned to 2026' })
+    )
+  })
+
+  // The list reads "60 campers in 2 summers": a bare "2" or "2025" says nothing
+  it.each([
+    ['Retention by Grade', 0, { type: 'grade', value: '5', label: 'Grade 5' }],
+    ['Retention by Summers at Camp', 0, { type: 'summer_years', value: '1', label: '1 summer' }],
+    ['Retention by Summers at Camp', 1, { type: 'summer_years', value: '2', label: '2 summers' }],
+    [
+      'Retention by First Summer Year',
+      0,
+      { type: 'first_summer_year', value: '2025', label: 'First Summer 2025' },
+    ],
+  ])('%s, point %i, opens a list named as Registration names it', (title, i, filter) => {
+    render(<RetentionOverview />)
+    const chart = charts.get(title)
+    chart?.onDotClick?.(chart.data[i]!)
+    expect(setFilterMock).toHaveBeenCalledExactlyOnceWith({
+      ...filter,
+      retentionContext: { baseYear: 2025, compareYear: 2026 },
+    })
+  })
+
+  it('names the list of campers with no grade "Unknown", as Registration does', () => {
+    render(<RetentionOverview />)
+    charts.get('Retention by Grade')?.onDotClick?.({
+      name: 'Unknown',
+      retentionRate: 0.5,
+      baseCount: 4,
+      returnedCount: 2,
+      id: 'null',
+    })
+    expect(setFilterMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'grade', value: 'null', label: 'Unknown' })
     )
   })
 
@@ -417,5 +464,88 @@ describe('session pairing waits for the session lineage map (session lineages PR
     lineagesState.value = loadedLineages(lineageMap([]))
     render(<RetentionOverview />)
     expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBeNull()
+  })
+})
+
+describe('a refresh that fails after the page is up', () => {
+  it('keeps the charts under one line, and Try again refetches', () => {
+    refresh.error = new Error('boom')
+    try {
+      render(<RetentionOverview />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(charts.size).toBeGreaterThan(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      refresh.error = null
+    }
+  })
+
+  it('keeps the charts under one line when only the lineage map failed to refresh', () => {
+    const refetch = vi.fn()
+    lineagesState.value = { ...loadedLineages(LINEAGES), error: new Error('boom'), refetch }
+    render(<RetentionOverview />)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(charts.size).toBeGreaterThan(0)
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps this season's retention, waiting, while Try again asks for last year's and the lineage map", () => {
+    prior = undefined
+    lineagesState.value = { data: undefined, isLoading: true, error: null, refetch: vi.fn() }
+    try {
+      render(<RetentionOverview />)
+      expect(screen.queryByText('Loading retention data...')).toBeNull()
+      expect(charts.size).toBeGreaterThan(0)
+      expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    } finally {
+      prior = priorLive
+    }
+  })
+
+  it.each([false, true])(
+    "keeps this season's retention when last year's was never read (lineage map failed too: %s)",
+    (mapFailed) => {
+      const mapRefetch = vi.fn()
+      prior = undefined
+      priorRefresh.error = new Error('down')
+      if (mapFailed) {
+        lineagesState.value = {
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        }
+      }
+      try {
+        render(<RetentionOverview />)
+        expect(screen.queryByText(/Failed to load/)).toBeNull()
+        expect(
+          screen.getAllByText("Couldn't load 2025's retention, so nothing is compared.")
+        ).toHaveLength(1)
+        expect(charts.size).toBeGreaterThan(0)
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(priorRefresh.refetch).toHaveBeenCalledTimes(1)
+        expect(refresh.refetch).not.toHaveBeenCalled()
+        expect(mapRefetch).toHaveBeenCalledTimes(mapFailed ? 1 : 0)
+      } finally {
+        prior = priorLive
+        priorRefresh.error = null
+      }
+    }
+  )
+
+  it("says so when only last year's figures failed to refresh", () => {
+    priorRefresh.error = new Error('boom')
+    try {
+      render(<RetentionOverview />)
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(priorRefresh.refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      priorRefresh.error = null
+    }
   })
 })

@@ -36,6 +36,7 @@ type trackingMock struct {
 	getMetadataErrFn   func() error
 	batchUpdateErrFn   func() error
 	deleteErrFn        func() error
+	deleteColErrFn     func() error
 	applyFormatErrFn   func() error
 	writeCalls         atomic.Int32
 	clearCalls         atomic.Int32
@@ -46,6 +47,7 @@ type trackingMock struct {
 	getMetadataCallCnt atomic.Int32
 	batchUpdateCallCnt atomic.Int32
 	deleteCallCount    atomic.Int32
+	deleteColCallCount atomic.Int32
 	applyFormatCallCnt atomic.Int32
 }
 
@@ -147,6 +149,16 @@ func (t *trackingMock) DeleteSheet(ctx context.Context, spreadsheetID, sheetTab 
 		}
 	}
 	return t.MockSheetsWriter.DeleteSheet(ctx, spreadsheetID, sheetTab)
+}
+
+func (t *trackingMock) DeleteColumn(ctx context.Context, spreadsheetID, sheetTab, header string) error {
+	t.deleteColCallCount.Add(1)
+	if t.deleteColErrFn != nil {
+		if err := t.deleteColErrFn(); err != nil {
+			return err
+		}
+	}
+	return t.MockSheetsWriter.DeleteColumn(ctx, spreadsheetID, sheetTab, header)
 }
 
 func (t *trackingMock) ApplyFormatting(ctx context.Context, spreadsheetID string, format *SheetFormat) error {
@@ -301,6 +313,20 @@ func TestRateLimitedWriter_RetriesClearLeftoverOn429(t *testing.T) {
 	}
 	if mock.clearLeftoverCalls.Load() != 2 {
 		t.Errorf("ClearLeftover: inner called %d times, want 2", mock.clearLeftoverCalls.Load())
+	}
+}
+
+func TestRateLimitedWriter_RetriesDeleteColumnOn429(t *testing.T) {
+	t.Parallel()
+	mock := newTrackingMock()
+	mock.deleteColErrFn = failNTimes(1)
+	writer := NewRateLimitedSheetsWriter(mock, testConfig())
+
+	if err := writer.DeleteColumn(context.Background(), "s1", "tab", "Header"); err != nil {
+		t.Fatalf("DeleteColumn should succeed after retry, got: %v", err)
+	}
+	if mock.deleteColCallCount.Load() != 2 {
+		t.Errorf("DeleteColumn: inner called %d times, want 2", mock.deleteColCallCount.Load())
 	}
 }
 

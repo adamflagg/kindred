@@ -15,11 +15,11 @@ from api.constants.collections import (
     ATTENDEE_STATUS_HISTORY,
     ATTENDEES,
     BUNK_ASSIGNMENTS,
-    BUNK_PLANS,
     BUNKS,
     CAMP_SESSIONS,
     CONFIG,
     CUSTOM_FIELD_DEFS,
+    FAMILY_CAMP_ADULTS,
     FINANCIAL_TRANSACTIONS,
     HOUSEHOLDS,
     PERSON_CUSTOM_VALUES,
@@ -40,7 +40,6 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -50,6 +49,12 @@ logger = get_logger(__name__)
 # The two answers every camper's registration form holds, whatever the season. CampMinder stamps each with the second it
 # was saved, which is when the family signed up. Only the time is read, never the answer.
 APPLICATION_FORM_FIELDS: tuple[str, ...] = ("CA-Donation amount", "CA-FinancialAssistanceInterest")
+
+# How many adults a family says are coming to Family Camp, asked once per child and answered in free text
+# (`family_camp_people.adults_given` reads it).
+TOTAL_ADULTS_FIELD = "Total Adults-FC"
+# The adults it names besides the two parents, in free text (`family_camp_people.is_named` looks for someone in it).
+ADDITIONAL_ADULTS_FIELD = "Family Camp-Additional Adults"
 
 # Every table either metrics repository reads (this one's collections and expands, MetricsSQLRepository's FROM and
 # JOIN), and so every table a metrics_cache entry is built from: every metrics service reads through one of the two.
@@ -61,11 +66,11 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         ATTENDEES,
         ATTENDEE_STATUS_HISTORY,
         BUNK_ASSIGNMENTS,
-        BUNK_PLANS,
         BUNKS,
         CAMP_SESSIONS,
         CONFIG,
         CUSTOM_FIELD_DEFS,
+        FAMILY_CAMP_ADULTS,
         FINANCIAL_TRANSACTIONS,
         HOUSEHOLDS,
         PERSON_CUSTOM_VALUES,
@@ -114,6 +119,24 @@ class DrilldownHousehold(NamedTuple):
 
     cm_id: int | None
     postal_code: str | None
+
+
+def adult_name(name: object, first: object, last: object) -> str:
+    """A Family Camp adult's name: one column in some seasons, split over two in others."""
+    return str(name or "").strip() or f"{first or ''} {last or ''}".strip()
+
+
+class FamilyRate(NamedTuple):
+    """A Family Camp weekend's fee per person, and for an infant. None: none entered."""
+
+    standard: Decimal | None
+    infant: Decimal | None
+
+
+def family_rate(standard: object, infant: object) -> FamilyRate | None:
+    """PocketBase stores a blank number as 0, so a 0 is no fee. None when neither is entered."""
+    fees = [fee if (fee := Decimal(str(raw or 0))) > 0 else None for raw in (standard, infant)]
+    return FamilyRate(*fees) if any(fees) else None
 
 
 class MetricsRepository:
@@ -312,41 +335,6 @@ class MetricsRepository:
 
         return all_results
 
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk_plans with bunk expansion for capacity calculation.
-
-        Args:
-            year: The year to fetch bunk_plans for.
-            session_pb_ids: Optional list of session PocketBase IDs to filter.
-
-        Returns:
-            List of bunk_plan records with bunk expansion.
-        """
-        filter_str = f"year = {year}"
-        if session_pb_ids:
-            session_filter = " || ".join(f'session = "{pb_escape(sid)}"' for sid in session_pb_ids)
-            filter_str = f"({filter_str}) && ({session_filter})"
-
-        return await asyncio.to_thread(
-            self.pb.collection(BUNK_PLANS).get_full_list,
-            query_params={"filter": filter_str, "expand": "bunk"},
-        )
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried
-        ``category="constraint" && subcategory="cabin_capacity" && config_key="default"``
-        which was never seeded (the seed row used ``config_key="standard"``),
-        so this always silently fell back to 12. Now returns the
-        ``DEFAULT_BUNK_CAPACITY`` constant directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
-
     async def fetch_attendees_with_persons(
         self,
         year: int,
@@ -478,6 +466,60 @@ class MetricsRepository:
                 times.setdefault(int(person.cm_id), []).append(str(getattr(row, "last_updated", "")))
         return times
 
+    async def fetch_sent_in_times(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when the sync first saw an application it had seen unfinished sent in
+        (``applications.py``). One already sent in when first seen has no entry; one only seen cleared has that time."""
+        # One cleared first can be sent in later, straight from none
+        later = 'old_status = "none" && new_status != "incomplete"'
+        rows = await asyncio.to_thread(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
+            query_params={
+                "filter": f"year = {year} && detected_at != '' && (old_status = \"incomplete\" || ({later}))",
+                "expand": "session",
+                "fields": "id,person_id,old_status,new_status,detected_at,expand.session.cm_id",
+            },
+        )
+        left: dict[tuple[int, int], str] = {}  # when each first stopped being unfinished
+        went_in: dict[tuple[int, int], str] = {}
+        for row in rows:
+            session = (getattr(row, "expand", None) or {}).get("session")
+            if session is None:
+                continue
+            key, seen = (int(getattr(row, "person_id", 0)), int(session.cm_id)), str(getattr(row, "detected_at", ""))
+            if getattr(row, "old_status", "") != "none":
+                left[key] = min(left.get(key, seen), seen)
+            if getattr(row, "new_status", "") not in {"incomplete", "none"}:
+                went_in[key] = min(went_in.get(key, seen), seen)
+        return {key: went_in.get(key, seen) for key, seen in left.items()}
+
+    async def fetch_cleared_forms(self, year: int) -> set[tuple[int, int]]:
+        """(person, session) CampMinder ids of the forms the sync saw go from unfinished straight to none
+        (``applications.py``). One with any other status on record was sent in at some point, so it isn't here."""
+        unsent = {"incomplete", "none"}
+        # Every change into or out of those two: enough to see any other status such a form ever had
+        near = 'old_status = "incomplete" || old_status = "none" || new_status = "incomplete" || new_status = "none"'
+        rows = await asyncio.to_thread(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
+            query_params={
+                "filter": f"year = {year} && ({near})",
+                "expand": "session",
+                "fields": "id,person_id,old_status,new_status,expand.session.cm_id",
+            },
+        )
+        cleared: set[tuple[int, int]] = set()
+        sent: set[tuple[int, int]] = set()
+        for row in rows:
+            session = (getattr(row, "expand", None) or {}).get("session")
+            if session is None:
+                continue
+            key = (int(getattr(row, "person_id", 0)), int(session.cm_id))
+            change = (getattr(row, "old_status", ""), getattr(row, "new_status", ""))
+            if not unsent.issuperset(change):
+                sent.add(key)
+            elif change == ("incomplete", "none"):
+                cleared.add(key)
+        return cleared - sent
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = await asyncio.to_thread(
@@ -493,6 +535,71 @@ class MetricsRepository:
             posted = str(getattr(row, "post_date", ""))
             first[key] = min(first.get(key, posted), posted)
         return first
+
+    async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
+        holds it (``family_camp_people.py``)."""
+        return await self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return await self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    async def _form_answers(self, year: int, field: str) -> dict[int, str]:
+        defs = await asyncio.to_thread(
+            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
+            query_params={"filter": f'name = "{pb_escape(field)}"', "fields": "id"},
+        )
+        if not defs:  # with no field to name, the filter below would match every custom value of the season
+            return {}
+        fields = " || ".join(f'field_definition = "{pb_escape(str(d.id))}"' for d in defs)
+        rows = await asyncio.to_thread(
+            self.pb.collection(PERSON_CUSTOM_VALUES).get_full_list,
+            query_params={
+                "filter": f"year = {year} && value != '' && ({fields})",
+                "expand": "person",
+                "fields": "id,value,expand.person.cm_id",
+            },
+        )
+        return {
+            int(person.cm_id): str(getattr(row, "value", ""))
+            for row in rows
+            if (person := (getattr(row, "expand", None) or {}).get("person")) is not None
+        }
+
+    async def fetch_family_camp_adult_names(self, year: int) -> dict[int, list[str]]:
+        """Household CampMinder id → the names in its Family Camp adult slots, blank ones and placeholders included
+        (``family_camp_people.py`` counts the real ones)."""
+        rows = await asyncio.to_thread(
+            self.pb.collection(FAMILY_CAMP_ADULTS).get_full_list,
+            query_params={
+                "filter": f"year = {year}",
+                "expand": "household",
+                "fields": "id,name,first_name,last_name,expand.household.cm_id",
+            },
+        )
+        names: dict[int, list[str]] = {}
+        for row in rows:
+            household = (getattr(row, "expand", None) or {}).get("household")
+            if household is not None:
+                names.setdefault(int(household.cm_id), []).append(
+                    adult_name(*(getattr(row, part, "") for part in ("name", "first_name", "last_name")))
+                )
+        return names
+
+    async def fetch_billed_infants(self, year: int) -> set[int]:
+        """The CampMinder ids of everyone CampMinder billed a Family Camp infant's fee and has not reversed."""
+        rows = await asyncio.to_thread(
+            self.pb.collection(FINANCIAL_TRANSACTIONS).get_full_list,
+            query_params={
+                "filter": (
+                    f"year = {year} && amount > 0 && is_reversed = false && person_cm_id > 0"
+                    ' && description ~ "%- Infant"'
+                ),
+                "fields": "id,person_cm_id",
+            },
+        )
+        return {int(getattr(row, "person_cm_id", 0)) for row in rows}
 
     async def fetch_budget_config(self, year: int) -> dict[int | str, dict[str, Any]]:
         """Fetch budget config for all sessions and session-types.
@@ -571,6 +678,23 @@ class MetricsRepository:
         ]
         inherited = inherit_ag_fees(prices, ag_fee_parents(s[:3] for s in sessions))
         return inherit_weekend_fees(inherited, adult_reg_weekends(sessions), per_adult)
+
+    async def fetch_family_rates(self, year: int) -> dict[int, FamilyRate]:
+        """Each priced Family Camp weekend's two fees, keyed by cm_id."""
+        rows = await asyncio.to_thread(
+            self.pb.collection(CAMP_SESSIONS).get_full_list,
+            query_params={
+                "filter": f'year = {year} && session_type = "family"',
+                "fields": "id,cm_id,family_rate_standard,family_rate_infant",
+            },
+        )
+        found = {
+            int(getattr(r, "cm_id", 0)): family_rate(
+                getattr(r, "family_rate_standard", 0), getattr(r, "family_rate_infant", 0)
+            )
+            for r in rows
+        }
+        return {cm_id: rate for cm_id, rate in found.items() if rate is not None}
 
     async def fetch_registration_dates(self, year: int, *, strict: bool = False) -> dict[str, str]:
         """Fetch registration phase dates from config table.

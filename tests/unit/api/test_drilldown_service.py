@@ -431,7 +431,7 @@ class TestCityBreakdown:
 
     City drilldown uses the normalized_city field on the person record (set by
     the normalize_geographic sync), NOT raw person.address_city values. This
-    ensures that when a user clicks "Oakland" in the GeoDetailList (which shows
+    ensures that when a user clicks "Oakland" in Geographic's ranking (which shows
     normalized values), they get all campers whose city was normalized to
     "Oakland", regardless of how the raw address was spelled.
     """
@@ -541,17 +541,13 @@ class TestCityBreakdown:
         assert person_ids == expected_person_ids
 
     @pytest.mark.asyncio
-    async def test_filter_by_city_person_without_normalized_city(
+    async def test_a_city_with_no_normalized_name_is_matched_as_typed(
         self,
         drilldown_service: DrilldownService,
         mock_repository: Mock,
         sample_sessions: dict[int, Mock],
     ) -> None:
-        """Campers without normalized_city are not matched.
-
-        If a person doesn't have normalized_city set (e.g., normalize_geographic
-        sync hasn't run yet), they won't appear in city drilldown results.
-        """
+        """The city chart counts a camper with no normalized_city under the city as typed (extract_city), so its list does."""
         persons = {
             101: create_mock_person(
                 101,
@@ -586,9 +582,7 @@ class TestCityBreakdown:
             breakdown_value="San Francisco",
         )
 
-        # Only Emma (101) has normalized_city, Liam (102) doesn't
-        assert len(result) == 1
-        assert result[0].person_id == 101
+        assert {r.person_id for r in result} == {101, 102}
 
 
 # ============================================================================
@@ -725,8 +719,9 @@ class TestSchoolBreakdownNormalized:
     """Tests for filtering by school using normalized_school from persons.
 
     School drilldown should match on the normalized_school column (set by
-    normalize_geographic sync), NOT the raw person.school value. This ensures
-    that clicking "Park Day School" in the GeoDetailList returns all campers
+    normalize_geographic sync), and on the raw person.school value only when
+    there is no normalized one, as the school charts count. This ensures
+    that clicking "Park Day School" in Geographic's ranking returns all campers
     whose schools normalized to "Park Day School", even if the raw value
     differs (e.g. "park day school", "Park Day").
     """
@@ -789,23 +784,36 @@ class TestSchoolBreakdownNormalized:
         assert person_ids == expected_person_ids
 
     @pytest.mark.asyncio
-    async def test_school_drilldown_no_normalized_not_matched(
+    @pytest.mark.parametrize(
+        ("normalized", "clicked", "expected"),
+        [
+            (None, "Hillcrest High", {101}),
+            ("", "Hillcrest High", {101}),
+            ("Hillcrest High School", "Hillcrest High", set()),
+            (None, "", set()),
+        ],
+        ids=["no normalized name", "blank normalized name", "a normalized name wins", "an empty value lists nobody"],
+    )
+    async def test_a_school_with_no_normalized_name_is_matched_as_typed(
         self,
         drilldown_service: DrilldownService,
         mock_repository: Mock,
         sample_sessions: dict[int, Mock],
+        normalized: str | None,
+        clicked: str,
+        expected: set[int],
     ) -> None:
-        """Persons without normalized_school are not matched in school drilldown.
-
-        The normalize_geographic sync always populates normalized_school for
-        enrolled attendees with non-empty school values, so no fallback is needed.
-        """
+        """The school chart counts a camper with no normalized_school under the school as typed (extract_school), so
+        its list does. A camper with no school at all (102) is on neither."""
         persons: dict[int, Mock] = {
             101: create_mock_person(101, "Emma", "Johnson", "F", 5, school="Hillcrest High"),
+            102: create_mock_person(102, "Liam", "Garcia", "M", 6, school=""),
         }
-        persons[101].normalized_school = None
+        persons[101].normalized_school = normalized
+        persons[102].normalized_school = ""
         attendees = [
             create_mock_attendee(101, sample_sessions[1001], 2026),
+            create_mock_attendee(102, sample_sessions[1002], 2026),
         ]
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_persons.return_value = persons
@@ -814,11 +822,10 @@ class TestSchoolBreakdownNormalized:
         result = await drilldown_service.get_attendees_for_breakdown(
             year=2026,
             breakdown_type="school",
-            breakdown_value="Hillcrest High",
+            breakdown_value=clicked,
         )
 
-        # No normalized_school means no match (no fallback to raw)
-        assert len(result) == 0
+        assert {r.person_id for r in result} == expected
 
 
 # ============================================================================
@@ -1669,6 +1676,9 @@ class TestWaitlistDrilldownEnrolledSessions:
         assert len(liam.enrolled_sessions) == 1
         assert liam.enrolled_sessions[0].session_cm_id == 1002
         assert liam.enrolled_sessions[0].session_name == "Session 2"
+        # The list prints each name by its type (#2790)
+        assert {s.session_type for s in (*liam.sessions, *liam.enrolled_sessions)} == {"main"}
+        assert liam.session_type == "main"
 
     @pytest.mark.asyncio
     async def test_waitlist_no_enrollment_has_empty_enrolled_sessions(

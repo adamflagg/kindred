@@ -45,7 +45,7 @@ export interface PreviewSessionItem {
   sessionName: string
   matchType: 'cm_id' | 'alias' | 'unmatched'
   previousSessionName: string | null
-  /** What last year holds of this value, and so what is carried: the grades alone, the cap alone, or the goal alone. */
+  /** What last year holds of this value, and so what is carried: the grades alone, the Max alone, or the goal alone. */
   previousValue: Record<string, unknown>
   newConfigKey: string
   existingValue: unknown | null
@@ -53,9 +53,11 @@ export interface PreviewSessionItem {
   /**
    * The whole value Apply writes, created or updated in place: last year's carried value, merged over the keys the
    * existing row already holds (a budget row keeps its old `session_fee` until the season carry drops it). Grades and
-   * a cap share a row, so those are written through `figureWrites`.
+   * a Max share a row, so those are written through `figureWrites`.
    */
   writeValue: Record<string, unknown>
+  /** This year's stored figure a Max or a goal is checked against: the goal for a Max, the Max for a goal. */
+  against?: number | undefined
 }
 
 /** One session's prices as the season-facts read sends them (dollars; null is blank). */
@@ -107,7 +109,7 @@ export interface PreviewSummary {
 export interface PopulatePreview {
   registrationDates: PreviewRegDateItem[]
   gradeItems: PreviewSessionItem[]
-  /** Last year's typed caps. They sit in the grades' rows and are copied apart from them. */
+  /** Last year's typed Maxes. They sit in the grades' rows and are copied apart from them. */
   capItems: PreviewSessionItem[]
   budgetItems: PreviewSessionItem[]
   /** Last year's session prices to carry; empty when this year's prices are locked. */
@@ -183,7 +185,13 @@ function heldOf(value: unknown, keys: readonly string[]): Record<string, unknown
   return isEmptyValue(held) ? null : held
 }
 
-/** How carried grades, or a carried cap, meet this year's row: set when it holds that value, whatever else it holds. */
+/** A row's value as every page reads it: a Max of 0 is a blank, except an all-gender cabin's, which is no places. */
+function withoutBlankMax(value: unknown, cabin: boolean): unknown {
+  const row = keysOf(value)
+  return row['capacity_override'] === 0 && !cabin ? { ...row, capacity_override: null } : value
+}
+
+/** How carried grades, or a carried Max, meet this year's row: set when it holds that value, whatever else it holds. */
 function figureTarget(
   existing: ConfigRecordLike | undefined,
   carried: Record<string, unknown>
@@ -201,19 +209,20 @@ export interface FigureWrite {
   /** This year's row to update in place, or null to create one. */
   recordId: string | null
   value: Record<string, unknown>
-  /** How many values the write carries: grades and a cap are one each. */
+  /** How many values the write carries: grades and a Max are one each. */
   values: number
 }
 
 /** The `session_availability` rows a copy of these groups writes: one write per row, whichever of its values it takes. */
 export function figureWrites(
-  preview: Pick<PopulatePreview, 'gradeItems' | 'capItems'>,
+  preview: Pick<PopulatePreview, 'gradeItems' | 'capItems' | 'budgetItems'>,
   groups: ReadonlySet<string>
 ): FigureWrite[] {
+  const { caps } = leftOutPairs(preview, groups)
   const writes = new Map<string, FigureWrite>()
   for (const item of [
     ...(groups.has('grades') ? preview.gradeItems : []),
-    ...(groups.has('caps') ? preview.capItems : []),
+    ...(groups.has('caps') ? preview.capItems.filter((i) => !caps.has(i)) : []),
   ]) {
     if (item.existingValue !== null) continue
     const row = writes.get(item.newConfigKey)
@@ -227,7 +236,46 @@ export function figureWrites(
   return [...writes.values()]
 }
 
+const itemGoal = (item: PreviewSessionItem) => item.previousValue['participant_goal'] as number
+const itemMax = (item: PreviewSessionItem) => item.previousValue['capacity_override'] as number
+
+/**
+ * The Maxes and goals a copy of these groups leaves out, each with this year's figure it breaks: a save refuses a Max
+ * below its goal (#2942). A pair last year held that way copies its goal and leaves the Max.
+ */
+export function leftOutPairs(
+  { capItems, budgetItems }: Pick<PopulatePreview, 'capItems' | 'budgetItems'>,
+  groups: ReadonlySet<string>
+): Record<'caps' | 'goals', Map<PreviewSessionItem, number>> {
+  const goals = new Map(
+    budgetItems.flatMap((i) =>
+      i.existingValue === null && i.against !== undefined && itemGoal(i) > i.against
+        ? [[i, i.against]]
+        : []
+    )
+  )
+  const copied = new Map(
+    groups.has('goals')
+      ? budgetItems
+          .filter((i) => i.existingValue === null)
+          .map((i) => [i.newConfigKey.replace(/^session_/, ''), itemGoal(i)])
+      : []
+  )
+  const caps = new Map(
+    capItems.flatMap((i) => {
+      const goal = i.against ?? copied.get(i.newConfigKey)
+      return i.existingValue === null && goal !== undefined && itemMax(i) < goal ? [[i, goal]] : []
+    })
+  )
+  return { caps, goals }
+}
+
 const TEEN_KEY_PREFIX = 'type_'
+/** "SCIT" from `type_scit`; the one goal of every Hebrew class is `type_hebrew`. */
+const typeName = (configKey: string) => {
+  const type = configKey.slice(TEEN_KEY_PREFIX.length)
+  return type === 'hebrew' ? 'Hebrew' : type.toUpperCase()
+}
 
 /**
  * The goal alone: a budget row's old `session_fee` is a retired copy of the price (prices live on the sessions, and
@@ -454,25 +502,42 @@ export function buildPreview(
   // Grade config (per-session, matched)
   const gradeItems: PreviewSessionItem[] = []
   const capItems: PreviewSessionItem[] = []
-  /** List what last year's row holds: its grades, its cap, both or neither. */
+  /** List what last year's row holds: its grades, its Max, both or neither. */
   const addFigures = (
     prevValue: unknown,
+    cabin: boolean,
     target: Pick<
       PreviewSessionItem,
       'sessionName' | 'matchType' | 'previousSessionName' | 'newConfigKey'
     >
   ) => {
-    const existing = curGradeConfig.find((c) => c.config_key === target.newConfigKey)
+    const found = curGradeConfig.find((c) => c.config_key === target.newConfigKey)
+    const existing = found && { ...found, value: withoutBlankMax(found.value, cabin) }
     for (const [items, keys] of [
       [gradeItems, GRADE_KEYS],
       [capItems, CAP_KEYS],
     ] as const) {
-      const carried = heldOf(prevValue, keys)
+      const carried = heldOf(withoutBlankMax(prevValue, cabin), keys)
       if (carried !== null)
-        items.push({ ...target, previousValue: carried, ...figureTarget(existing, carried) })
+        items.push({
+          ...target,
+          previousValue: carried,
+          ...figureTarget(existing, carried),
+          against: figureNow(curBudgetConfig, goalKey(target.newConfigKey), 'participant_goal'),
+        })
     }
   }
   let threshold: PreviewThreshold | undefined
+  const goalKey = (key: string) => (key.startsWith(TEEN_KEY_PREFIX) ? key : `session_${key}`)
+  /** One figure this year's row holds, or undefined. */
+  const figureNow = (records: ConfigRecordLike[], key: string, figure: string, cabin = false) => {
+    const stored = records.find((c) => c.config_key === key)?.value
+    const value = keysOf(withoutBlankMax(stored, cabin))[figure]
+    return typeof value === 'number' ? value : undefined
+  }
+  /** This year's Max, or undefined when it is blank. */
+  const maxNow = (key: string, cabin: boolean) =>
+    figureNow(curGradeConfig, key, 'capacity_override', cabin)
 
   for (const prev of prevGradeConfig) {
     // Handle threshold separately
@@ -494,7 +559,7 @@ export function buildPreview(
 
     if (!match?.previousSession) continue
 
-    addFigures(prev.value, {
+    addFigures(prev.value, match.currentSession.session_type === 'ag', {
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
@@ -505,8 +570,8 @@ export function buildPreview(
   // Teen grade ranges and caps (per session_type, keyed `type_<name>` like the teen goals below: no cm_id remap).
   for (const prev of prevGradeConfig) {
     if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
-    addFigures(prev.value, {
-      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
+    addFigures(prev.value, false, {
+      sessionName: typeName(prev.config_key),
       matchType: 'cm_id',
       previousSessionName: null,
       newConfigKey: prev.config_key, // same key; the target year lives in subcategory
@@ -539,10 +604,11 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
+      against: maxNow(newKey.replace(/^session_/, ''), match.currentSession.session_type === 'ag'),
     })
   }
 
-  // Teen budget config (per session_type, keyed `type_<name>` — no cm_id remap).
+  // Teen and Hebrew budget config (per session_type, keyed `type_<name>` — no cm_id remap).
   for (const prev of prevBudgetConfig) {
     if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
     const carried = carriedBudgetValue(prev.value)
@@ -550,7 +616,7 @@ export function buildPreview(
 
     const newKey = prev.config_key // same key; target year lives in subcategory
     budgetItems.push({
-      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
+      sessionName: typeName(prev.config_key),
       matchType: 'cm_id',
       previousSessionName: null,
       previousValue: carried,
@@ -559,6 +625,7 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
+      against: maxNow(newKey, false),
     })
   }
 

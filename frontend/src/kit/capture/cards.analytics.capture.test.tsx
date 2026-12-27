@@ -4,8 +4,6 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
 import {
   OutlierSection,
@@ -175,49 +173,6 @@ describe('card surfaces: analytics components', () => {
       />
     )
     expectFixture('card', 'session-bunk-heatmap-268', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-geo-detail-list', () => {
-    const { container } = render(
-      <GeoDetailList
-        category="city"
-        year={2026}
-        isOpen
-        data={[
-          { name: 'Rivertown', count: 12, percentage: 60 },
-          { name: 'Lakeside', count: 8, percentage: 40 },
-        ]}
-      />
-    )
-    expectFixture('card', 'geo-detail-list-74', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-geo-comparison-detail-list', () => {
-    const { container } = render(
-      <GeoComparisonDetailList
-        category="city"
-        primaryYear={2026}
-        compareYear={2025}
-        isOpen
-        primaryData={[{ name: 'Rivertown', count: 12, percentage: 60 }]}
-        compareData={[{ name: 'Rivertown', count: 10, percentage: 50 }]}
-        className="mt-2"
-      />
-    )
-    expectFixture('card', 'geo-comparison-detail-list-111', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-geo-comparison-detail-list-empty', () => {
-    const { container } = render(
-      <GeoComparisonDetailList
-        category="school"
-        primaryYear={2026}
-        compareYear={2025}
-        primaryData={[]}
-        compareData={[]}
-      />
-    )
-    expectFixture('card', 'geo-comparison-detail-list-83', normalisedOuterHtml(surface(container)))
   })
 
   it('card-velocity-controls', () => {

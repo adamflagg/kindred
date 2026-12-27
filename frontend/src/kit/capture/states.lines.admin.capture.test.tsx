@@ -8,7 +8,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { makeProps } from '../../components/admin/users/testFixtures'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 interface Query {
@@ -73,7 +73,7 @@ vi.mock('../../contexts/AuthContext', async (orig) => ({
   }),
 }))
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { SheetsTab } from '../../components/admin/SheetsTab'
 import { RoleDrawer } from '../../components/admin/users/RoleDrawer'
 import { UserDrawer } from '../../components/admin/users/UserDrawer'
@@ -93,6 +93,7 @@ const SOLVER_DATA = {
       description: 'Test',
       configs: [
         {
+          id: 'cfg_test_key',
           config_key: 'test_key',
           value: '10',
           description: 'A test config',
@@ -108,36 +109,32 @@ const SOLVER_DATA = {
 }
 
 describe('state capture: admin lines', () => {
-  it('ConfigTab failed', () => {
+  it('SummerSetupPage failed', () => {
     solver.query = { data: undefined, isLoading: false, error: new Error('Boom') }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     expectFixture(
       'state',
       'config-tab-failed',
-      normalisedOuterHtml(screen.getByText('Failed to load configuration').parentElement as Element)
+      stateOuterHtml(screen.getByText('Failed to load configuration').parentElement as Element)
     )
   })
-  it('ConfigTab no settings', () => {
+  it('SummerSetupPage no settings', () => {
     solver.query = { data: SOLVER_DATA, isLoading: false, error: null }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     fireEvent.change(screen.getByPlaceholderText('Search settings...'), {
       target: { value: 'zzzzzz' },
     })
     expectFixture(
       'state',
       'config-tab-no-settings',
-      normalisedOuterHtml(screen.getByText('No settings found').parentElement as Element)
+      stateOuterHtml(screen.getByText('No settings found').parentElement as Element)
     )
   })
   it('SheetsTab failed', () => {
     sheets.workbooks = { data: undefined, isLoading: false, error: new Error('Boom') }
     renderCapture(<SheetsTab />)
-    const el = document.querySelector('p.text-sm.text-red-600') as Element
-    expectFixture(
-      'state',
-      'sheets-tab-failed',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
-    )
+    const el = screen.getByText('Failed to load workbooks: Boom')
+    expectFixture('state', 'sheets-tab-failed', stateOuterHtml(el))
   })
   it('SheetsTab no workbooks', () => {
     sheets.workbooks = { data: [], isLoading: false, error: null }
@@ -145,7 +142,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'sheets-tab-none',
-      normalisedOuterHtml(screen.getByText('No workbooks yet').parentElement as Element)
+      stateOuterHtml(screen.getByText('No workbooks yet').parentElement as Element)
     )
   })
   it('UsersTable empty', () => {
@@ -159,7 +156,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'users-table-empty',
-      normalisedOuterHtml(screen.getByText('Users will appear here after signing in via Pocket ID'))
+      stateOuterHtml(screen.getByText('Users will appear here after signing in via Pocket ID'))
     )
   })
   it('UserDrawer no roles', () => {
@@ -176,7 +173,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'user-drawer-no-roles',
-      normalisedOuterHtml(screen.getByText(/No roles yet\. They can sign in/))
+      stateOuterHtml(screen.getByText(/No roles yet\. They can sign in/))
     )
   })
   it('RoleDrawer no holders', () => {
@@ -199,7 +196,7 @@ describe('state capture: admin lines', () => {
     expectFixture(
       'state',
       'role-drawer-no-holders',
-      normalisedOuterHtml(screen.getByText('No one has this role.'))
+      stateOuterHtml(screen.getByText('No one has this role.'))
     )
     void userEvent
   })

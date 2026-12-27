@@ -38,6 +38,10 @@ type PersonCustomFieldValuesSync struct {
 	// uncollectedDefs are the definitions this run skips and its orphan sweep must not judge
 	// (uncollected_custom_fields.go). Sync sets it on every run.
 	uncollectedDefs map[string]bool
+
+	// cabinClears handles a cabin answer CampMinder stopped returning: it is recorded as cleared,
+	// not just deleted (lodging_cleared_placements.go). Sync sets it on every run.
+	cabinClears *cabinClears
 }
 
 // NewPersonCustomFieldValuesSync creates a new person custom field values sync service
@@ -143,6 +147,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("preloading field definition mapping: %w", err)
 	}
 	s.uncollectedDefs = uncollectedDefIDs(fieldDefMapping)
+	s.cabinClears = newCabinClears(fieldDefMapping)
 
 	// Pre-load existing records for this year. customValuesPreloadKey
 	// (custom_values_preload_key.go) is the shared builder: KeyBuilder
@@ -154,6 +159,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("preloading existing records: %w", err)
 	}
+	storedAnswers := s.cabinClears.storedWithCabin(existingRecords, "person", s.uncollectedDefs)
 
 	s.SyncSuccessful = true
 
@@ -188,6 +194,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		// Fetch custom field values for this person (paginated)
+		askedAt, answeredBefore := time.Now(), len(s.ProcessedKeys)
 		err := s.syncPersonCustomFieldValues(
 			ctx, personCMID, personPBId, year, fieldDefMapping, existingRecords)
 		if err != nil {
@@ -201,6 +208,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		sweptOwners[personPBId] = true
+		s.cabinClears.noteAnswer(personPBId, askedAt, len(s.ProcessedKeys)-answeredBefore, storedAnswers[personPBId])
 	}
 
 	// Delete orphans (values no longer present in API response)
@@ -301,14 +309,15 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 		// One weekend, not the season (kindred#2601). Refresh Housing is pressed while looking
 		// at ONE weekend, and the two custom-values jobs are ~96% of that chain's ~13.5 min --
 		// measured 782 persons / 448 households across the union against 175 for the largest
-		// single weekend, so scoping is a 4-5x saving on the press.
+		// single weekend, so scoping is a 4-5x saving on the press. "One weekend" includes
+		// the Adult Reg guests paired with it: they are on that weekend's board.
 		//
 		// Reached ONLY through a request-scoped instance (RunSyncSequenceWithServices). The
 		// registered singleton the 3am cron runs is constructed with Session=DefaultSession and
 		// is never written to, so the unattended pass still spans every weekend -- which is the
 		// half TestScopeFamilyCamp_NoSession* exists to keep true.
 		if s.Session != "" && s.Session != DefaultSession {
-			scoped, err := resolver.GetPersonIDsForSessionAnyStatus(s.Session, year)
+			scoped, err := resolver.GetOneWeekendPersonIDsAnyStatus(s.Session, year)
 			if err != nil {
 				return nil, err
 			}
@@ -681,6 +690,7 @@ func (s *PersonCustomFieldValuesSync) processPersonCustomFieldValue(
 // candidate only if this run actually fetched that person's values; anything else
 // is invisible to the sweep, exactly as it should be.
 func (s *PersonCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[string]bool) error {
+	s.deleteOrphanRow = s.cabinClears.deleteRow(s.App, "person", "persons")
 	return s.DeleteOrphansGuarded(
 		"person_custom_values",
 		func(record *core.Record) (string, bool) {
@@ -690,6 +700,9 @@ func (s *PersonCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[st
 			}
 			// Skipped, so never seen: its absence says nothing about CampMinder (kindred#2624).
 			if s.uncollectedDefs[record.GetString("field_definition")] {
+				return "", false
+			}
+			if s.cabinClears.unjudged(personPBId) {
 				return "", false
 			}
 

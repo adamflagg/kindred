@@ -16,6 +16,7 @@ const onGroupCreated = vi.fn()
 const createMock = vi.fn().mockResolvedValue({ id: 'new-group' })
 
 let mockSelectedGroupId: string | null = null
+let mockMembersByGroup: Record<string, unknown[]> = {}
 const groupList = [{ id: 'group-abc', name: 'The Lovins', color: '#ec4899' }]
 const pendingList = [
   { id: 'pb-1', person_cm_id: 1000001, name: 'Emma Johnson', attendee_id: 'att-1' },
@@ -38,7 +39,10 @@ vi.mock('@tanstack/react-query', async () => {
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
-    collection: () => ({ create: createMock }),
+    createBatch: () => ({
+      collection: () => ({ create: createMock }),
+      send: () => Promise.resolve([]),
+    }),
     authStore: { record: { email: 'test@example.com' } },
   },
   getCurrentUserEmail: () => 'test@example.com',
@@ -60,6 +64,7 @@ vi.mock('../contexts/LockGroupContext', () => ({
   useLockGroupContext: () => ({
     groups: groupList,
     selectedGroupId: mockSelectedGroupId,
+    membersByGroup: mockMembersByGroup,
     addCamperToGroup,
   }),
 }))
@@ -74,6 +79,7 @@ beforeEach(() => {
   onGroupCreated.mockClear()
   createMock.mockClear()
   mockSelectedGroupId = null
+  mockMembersByGroup = {}
 })
 
 describe('LockGroupActionBar — Create branch (selectedGroupId=null)', () => {
@@ -168,6 +174,105 @@ describe('LockGroupActionBar — Add branch (selectedGroupId set)', () => {
     })
     expect(createMock).not.toHaveBeenCalled()
   })
+})
+
+describe('LockGroupActionBar — a group nobody can bunk', () => {
+  const girl = { ...pendingList[0], gender: 'F' }
+  const boy = { ...pendingList[1], gender: 'M' }
+  const show = (pendingCampers: unknown[]) => {
+    mockSelectedGroupId = 'group-abc'
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingCampers as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    return screen.getByRole('button', { name: /add to group/i })
+  }
+
+  it('will not add a boy and a girl picked together', () => {
+    expect(show([girl, boy])).toBeDisabled()
+    expect(screen.getByText(/^Cross-gender/)).toBeInTheDocument()
+  })
+
+  it('will not add a boy to a group of girls', () => {
+    mockMembersByGroup = {
+      'group-abc': [{ expand: { attendee: { expand: { person: { gender: 'F' } } } } }],
+    }
+    expect(show([boy])).toBeDisabled()
+    expect(screen.getByText(/^Cross-gender/)).toBeInTheDocument()
+  })
+
+  it('adds a girl to a group of girls', () => {
+    mockMembersByGroup = {
+      'group-abc': [{ expand: { attendee: { expand: { person: { gender: 'F' } } } } }],
+    }
+    expect(show([girl])).toBeEnabled()
+  })
+})
+
+describe('LockGroupActionBar — no more than twelve in a group', () => {
+  const show = (attendees: string[], cancelled: string[] = []) => {
+    mockSelectedGroupId = 'group-abc'
+    mockMembersByGroup = {
+      'group-abc': [
+        ...attendees.map((attendee) => ({ attendee })),
+        ...cancelled.map((attendee) => ({ attendee, expand: { attendee: { status_id: 32 } } })),
+      ],
+    }
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingList as unknown as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    return screen.getByRole('button', { name: /add to group/i })
+  }
+  const saved = (count: number) => Array.from({ length: count }, (_, i) => `saved-${i}`)
+
+  it('will not add two campers to a group of eleven', () => {
+    expect(show(saved(11))).toBeDisabled()
+    expect(screen.getByText('(max 12)')).toBeInTheDocument()
+  })
+
+  it('adds two campers to a group of ten', () => {
+    expect(show(saved(10))).toBeEnabled()
+    expect(screen.queryByText('(max 12)')).not.toBeInTheDocument()
+  })
+
+  it('counts a picked camper who is already in the group once', () => {
+    expect(show([...saved(10), 'att-1'])).toBeEnabled()
+  })
+
+  it('leaves out a member who cancelled', () => {
+    expect(show(saved(10), ['gone'])).toBeEnabled()
+  })
+})
+
+it('LockGroupActionBar — a member who cancelled does not decide who fits the group', () => {
+  mockSelectedGroupId = 'group-abc'
+  const session = { cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const gone = { status_id: 32, expand: { person: { gender: 'M' }, session } }
+  mockMembersByGroup = { 'group-abc': [{ attendee: 'gone', expand: { attendee: gone } }] }
+  render(
+    <LockGroupActionBar
+      pendingCampers={[{ id: 'c1', attendee_id: 'att-1', gender: 'F' }] as unknown as Camper[]}
+      sessionPbId="sess-1"
+      scenarioId="scn-1"
+      year={2026}
+      onClearPending={onClearPending}
+      onGroupCreated={onGroupCreated}
+    />
+  )
+  expect(screen.getByRole('button', { name: /add to group/i })).toBeEnabled()
 })
 
 describe('LockGroupActionBar — add-mode partial-failure + re-entrancy guards', () => {

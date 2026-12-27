@@ -1,9 +1,11 @@
 import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
 import { createElement, useState } from 'react'
 
+import { BandTable } from '../BandTable'
 import { ChoiceRow } from '../ChoiceRow'
 import { ConfirmPopover } from '../ConfirmPopover'
-import { FigureCards, FoldCard, SwatchLegend } from '../Cards'
+import { FigureCards, FoldCard, Meter, SwatchLegend } from '../Cards'
+import { CountBar } from '../CountBar'
 import { CopyButton, CsvButton } from '../CsvButton'
 import { Cut } from '../Cut'
 import { DataTable, type DataColumn } from '../DataTable'
@@ -16,6 +18,7 @@ import { FloatingQueueBadge } from '../FloatingQueueBadge'
 import { FoldPanel, FoldToggle } from '../FoldRow'
 import { Card } from '../CardSurface'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
+import { BeforeAfter, BeforeAfterRow } from '../BeforeAfter'
 import { MatchHead, MatchRow, MatchSearch } from '../MatchList'
 import { MenuRow } from '../MenuRow'
 import { Modal } from '../Modal'
@@ -23,10 +26,13 @@ import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
 import { PageHead } from '../PageHead'
 import { PairCard, PairFrame, PairGhost, PairTag } from '../PairedCards'
+import { SidesGroup, SidesList, SidesRow } from '../SidesList'
 import { NumberBox } from '../NumberBox'
 import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
+import { RankList } from '../RankList'
+import { ChangeBars } from '../ChangeBars'
 import { RegStatusMark } from '../RegStatusMark'
 import { RetiredMark } from '../RetiredMark'
 import { RowAction } from '../RowAction'
@@ -245,6 +251,115 @@ function make(
 }
 
 export const entries: KitEntry[] = [
+  make(
+    'table.band-table',
+    'table',
+    'BandTable',
+    'rows under green bands in a white card, headings over column groups, cells that run over several columns; no sort or search',
+    ['table.household', 'table.data-table'],
+    () => (
+      <BandTable
+        label="Seasons"
+        minWidth={420}
+        columns={[
+          { key: 'season', head: 'Season', width: 80 },
+          { key: 'camper', head: 'Camper', width: 160 },
+          { key: 'r1', head: 'Round 1', width: 90, num: true, rule: true, group: 'Camp aid' },
+          { key: 'total', head: 'Total', width: 90, num: true },
+        ]}
+        sections={[
+          {
+            key: 'summer',
+            band: 'At Camp',
+            rows: [
+              {
+                key: '2027',
+                joined: true,
+                cells: [
+                  { content: '2027' },
+                  { content: 'Emma' },
+                  { content: '$900' },
+                  { content: '$900', strong: true },
+                ],
+              },
+              {
+                key: 'note',
+                cells: [{ content: '' }, { content: 'Emma is new.', span: 3, note: true }],
+              },
+              {
+                key: '2025',
+                cells: [
+                  { content: '2025' },
+                  { content: 'Emma' },
+                  { content: 'rounds not recorded', words: true },
+                  { content: '$700', strong: true },
+                ],
+              },
+            ],
+          },
+        ]}
+      />
+    )
+  ),
+  make(
+    'chart.meter-who-paid',
+    'chart',
+    'Meter',
+    "who paid a price: the camp's green, outside grants' amber, the family's part left as the bare track",
+    ['chart.meter'],
+    () => (
+      <Meter
+        title="40% camp, 10% grants, 50% family"
+        segments={[
+          { tone: 'r1', left: 0, width: 40 },
+          { tone: 'grants', left: 40, width: 10 },
+        ]}
+      />
+    )
+  ),
+  make(
+    'chart.rank-list',
+    'chart',
+    'RankList',
+    'ranked places: the bar lies behind the name, count and share at the right; one row picked',
+    ['chart.meter'],
+    () => (
+      <RankList
+        label="Cities"
+        tone="blue"
+        rows={[
+          { name: 'Riverside, CA', count: 32, percentage: 53.3 },
+          { name: 'Hillcrest, OR', count: 20, percentage: 33.3 },
+          { name: 'Springfield, IL', count: 8, percentage: 13.3 },
+        ]}
+        empty="No cities on file for 2026."
+        onPick={noop}
+        selected="Hillcrest, OR"
+      />
+    )
+  ),
+  make(
+    'chart.change-bars',
+    'chart',
+    'ChangeBars',
+    'what changed between two counts: losses left of a middle line, gains right, one New and one Gone; one picked',
+    ['chart.rank-list'],
+    () => (
+      <ChangeBars
+        rows={[
+          { name: 'Riverside, CA', then: 32, now: 25 },
+          { name: 'Hillcrest, OR', then: 4, now: 0 },
+          { name: 'Springfield, IL', then: 9, now: 15 },
+          { name: 'Oak Valley, WA', then: 0, now: 2 },
+          { name: 'Boston, MA', then: 3, now: 3 },
+        ]}
+        noun={{ one: 'city', many: 'cities' }}
+        empty="No cities on file for 2027 or 2026."
+        onPick={noop}
+        selected="Hillcrest, OR"
+      />
+    )
+  ),
   make(
     'switch.segmented-flagged',
     'switch',
@@ -814,6 +929,78 @@ export const entries: KitEntry[] = [
   make('cut.cut', 'cut', 'Cut', 'truncates with full text in title', [], () => (
     <Cut text="Emma Johnson and Liam Garcia share a fictional, rather long sentence for the cut." />
   )),
+  make(
+    'table.sides-list',
+    'table',
+    'SidesList',
+    'two sides compared: rows in groups, the count in each coloured heading, the sides named once over their columns',
+    ['table.before-after', 'table.data-table'],
+    () => (
+      <SidesList sides={['In this plan', 'In CampMinder']}>
+        <SidesGroup tone="amber" count={1} title="Different cabin">
+          <SidesRow lead="Rowan Thornquist" sides={['Beta 1', 'Beta 2']} />
+        </SidesGroup>
+        <SidesGroup tone="ok" count={1} title="Only in this plan">
+          <SidesRow lead="Shiloh Achterberg" sides={['Beta 3', 'no cabin']} />
+        </SidesGroup>
+        <SidesGroup tone="red" count={1} title="Only in CampMinder">
+          <SidesRow lead="Pilar Birdsong" sides={['no cabin', 'Alpha 3']} />
+        </SidesGroup>
+        <SidesGroup tone="stone" count={12} title="The same in both" startsClosed>
+          <SidesRow lead="Quiana Voss" sides={['Alpha 1', 'Alpha 1']} />
+        </SidesGroup>
+      </SidesList>
+    )
+  ),
+  make(
+    'table.sides-group',
+    'table',
+    'SidesGroup',
+    'one kind of difference: a coloured heading with its count; the folded kind opens from anywhere on it',
+    ['table.sides-list'],
+    () => <SidesGroup tone="red" count={2} title="Not in scenario" aside="2 write-ins in 1 cabin" />
+  ),
+  make(
+    'table.sides-row',
+    'table',
+    'SidesRow',
+    'one line: who or where, then what each side has; long words wrap',
+    ['table.sides-list'],
+    () => <SidesRow lead="Rowan Thornquist" sides={['Beta 1', 'Beta 2']} />
+  ),
+  make(
+    'table.before-after-row',
+    'table',
+    'BeforeAfterRow',
+    'one figure, before and after; plain when it did not change',
+    ['table.before-after'],
+    () => <BeforeAfterRow label="Families to call" before={5} after={5} />
+  ),
+  make(
+    'table.before-after',
+    'table',
+    'BeforeAfter',
+    'one line a figure, before and after side by side; the arrow is its direction, the colour says better or worse',
+    ['table.sides-list', 'tile.metric'],
+    () => (
+      <BeforeAfter title="How they compare" before="Before" after="After">
+        <BeforeAfterRow
+          label="All requests"
+          before="63%"
+          after="48%"
+          change={{ moved: 'down', verdict: 'worse' }}
+          detail="37 of 59 before, 31 of 64 campers after"
+        />
+        <BeforeAfterRow
+          label="Families to call"
+          before={5}
+          after={4}
+          change={{ moved: 'down', verdict: 'better' }}
+        />
+        <BeforeAfterRow label="Campers placed" before={106} after={102} />
+      </BeforeAfter>
+    )
+  ),
   make('table.data-table', 'table', 'DataTable', "the app's table", [], () => (
     <DataTable
       rows={PEOPLE}
@@ -984,6 +1171,23 @@ export const entries: KitEntry[] = [
           <FoldPanel span={3}>Fictional detail</FoldPanel>
         </tbody>
       </table>
+    )
+  ),
+  make(
+    'chart.count-bar',
+    'chart',
+    'CountBar',
+    'how far along a pile is: one bar, its counts in words under it, one more beside them',
+    ['chart.share-bar', 'hero.hero-bar'],
+    () => (
+      <CountBar
+        parts={[
+          { key: 'done', count: 116, label: 'matched', tone: 'done' },
+          { key: 'ask', count: 9, label: 'spelled several ways', tone: 'ask' },
+          { key: 'open', count: 2, label: 'spelled one way', tone: 'open' },
+        ]}
+        aside={<span>3 not on the map yet</span>}
+      />
     )
   ),
   make('hero.hero-bar', 'hero', 'HeroBar', 'segmented hero bar', ['hero.hero-card'], () => (

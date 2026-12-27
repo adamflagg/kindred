@@ -1,15 +1,14 @@
 /**
- * The weekend board's slide-in side panel: the SHELL `FamilyDetailsPanel` was
- * built in, extracted so a second panel -- a Jotform-linked write-in's
- * (kindred#2759 follow-up) -- is the same component rather than a copy.
+ * The slide-in side panel of the user and role drawers and the lineage
+ * history. A panel about a person or a family is a `SlideOverPanel` instead.
  *
- * What it owns is the interaction contract, unchanged from when it lived
- * inline: `{ onClose, requestClose }` with `requestClose` driving an animated
- * close, the `pointer-events-none fixed inset-0 z-[59]` click-outside layer,
+ * What it owns is the interaction contract: `{ onClose, requestClose }` with
+ * `requestClose` driving an animated close, the `pointer-events-none fixed
+ * inset-0 z-[59]` click-outside layer,
  * `data-panel="family-details"` (which `shouldKeepPanelsOpen` reads, so a
  * click on either panel never dismisses it), and a full `ui/modalStack` token
  * for Escape and the backdrop. The closing half of it is `useSlideInClose`,
- * which the adult guest panel shares. The panel supplies the header's title
+ * which `SlideOverPanel` shares. The panel supplies the header's title
  * and subtitle and the body.
  */
 import type { ReactNode } from 'react'
@@ -29,9 +28,8 @@ export interface SlideInPanelProps {
   /** Optional element before the title block (the user drawer's avatar). */
   leading?: ReactNode
   /**
-   * Sets the title in the bold sans the subtitle uses, not the global serif
-   * h2 (`styles/fonts.css`, unlayered, hence the `!`). The Users page drawers
-   * opt in; the weekend panels keep the serif title.
+   * Sets the title in the bold sans the subtitle uses, not the serif an h2
+   * has by default. The Users page drawers opt in.
    */
   sansTitle?: boolean
   /** A small line above the title: what kind of thing this is. */
@@ -115,7 +113,7 @@ export function SlideInPanel({
             <h2
               className={
                 sansTitle
-                  ? 'truncate !font-sans text-lg font-bold !tracking-normal'
+                  ? 'truncate font-sans text-lg font-bold tracking-normal'
                   : 'truncate text-lg font-bold'
               }
             >

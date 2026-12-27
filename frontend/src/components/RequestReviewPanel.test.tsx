@@ -16,6 +16,7 @@ import { screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render, waitFor } from '../test/testUtils'
 import RequestReviewPanel from './RequestReviewPanel'
+import { toast } from '../kit/toast'
 import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
@@ -2144,6 +2145,122 @@ describe('RequestReviewPanel', () => {
       const noopCalls = updateCalls.filter((c) => c.id === 'bulk-aa-already-resolved')
       expect(noopCalls).toHaveLength(0)
     }, 20000)
+
+    /**
+     * One row of a bulk action can fail while the rest save. Staff used to see
+     * only "Failed to update requests", over a list that still showed the old
+     * status of the rows that had saved.
+     */
+    describe('when part of a bulk approve fails', () => {
+      const FAILS = 'bulk-pf-fails'
+      const SAVES = 'bulk-pf-saves'
+
+      async function approveBoth() {
+        const toastError = vi.spyOn(toast, 'error')
+        const toastSuccess = vi.spyOn(toast, 'success')
+        window.localStorage.setItem(
+          'kindred-requests-filters-1001',
+          JSON.stringify({
+            filters: {
+              requestTypes: [],
+              statuses: ['pending', 'declined', 'resolved'],
+              searchQuery: '',
+            },
+            sort: { sortBy: 'requester', sortOrder: 'asc' },
+          })
+        )
+        const base = { session_id: 1001, year: 2025, status: 'pending', request_type: 'bunk_with' }
+        const records = [
+          { ...base, id: SAVES, requester_id: 610, requestee_id: 611, confidence_score: 0.8 },
+          { ...base, id: FAILS, requester_id: 620, requestee_id: 621, confidence_score: 0.7 },
+        ] as unknown as BunkRequestsResponse[]
+        const people = [
+          { id: 'p610', cm_id: 610, first_name: 'Pilar', last_name: 'Birdsong', year: 2025 },
+          { id: 'p620', cm_id: 620, first_name: 'Tariq', last_name: 'Castellanos', year: 2025 },
+        ]
+        const update = vi.fn(async (id: string, updates: Partial<BunkRequestsResponse>) => {
+          if (id === FAILS) throw new Error('refused')
+          const rec = records.find((r) => r.id === id)
+          if (rec) Object.assign(rec, updates)
+          return { ...rec }
+        })
+        const { pb } = (await import('../lib/pocketbase')) as unknown as {
+          pb: { collection: ReturnType<typeof vi.fn> }
+        }
+        pb.collection.mockImplementation((name: string) => {
+          const rows = () =>
+            name === 'bunk_requests'
+              ? records.map((r) => ({ ...r }))
+              : name === 'persons'
+                ? people
+                : []
+          return {
+            getFullList: vi.fn(async () => rows()),
+            getList: vi.fn(async () => ({ items: rows(), totalItems: rows().length })),
+            update,
+          }
+        })
+
+        render(<RequestReviewPanel sessionId={1001} year={2025} />)
+        const user = userEvent.setup()
+        await waitFor(
+          () => expect(screen.getAllByRole('checkbox').length).toBeGreaterThanOrEqual(3),
+          { timeout: 3000 }
+        )
+        await waitFor(() => expect(screen.getAllByText(/Tariq/).length).toBeGreaterThan(0))
+        for (const cb of screen.getAllByRole('checkbox')) {
+          if ((cb as HTMLInputElement).checked) continue
+          fireEvent.click(cb)
+          const bar = screen.queryByRole('toolbar', { name: /bulk actions/i })
+          if (bar && within(bar).queryByText(/^2 selected$/)) break
+        }
+        const bar = screen.getByRole('toolbar', { name: 'Bulk actions for 2 selected requests' })
+        await user.click(within(bar).getByRole('button', { name: /approve/i }))
+        const dialog = await screen.findByRole('dialog')
+        await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
+        await waitFor(() => expect(toastError).toHaveBeenCalled(), { timeout: 5000 })
+        return { user, update, toastError, toastSuccess }
+      }
+
+      it('names what failed, and does not claim success', async () => {
+        const { toastError, toastSuccess } = await approveBoth()
+
+        expect(toastError).toHaveBeenCalledTimes(1)
+        const message = String(toastError.mock.calls[0]?.[0])
+        expect(message).toContain('1 of 2')
+        expect(message).toContain('Tariq Castellanos')
+        expect(message).not.toContain('Pilar')
+        expect(toastSuccess).not.toHaveBeenCalled()
+      }, 20000)
+
+      it('refreshes the list, so the row that saved shows it', async () => {
+        await approveBoth()
+
+        await waitFor(() => expect(screen.getAllByText('Resolved').length).toBeGreaterThan(0), {
+          timeout: 5000,
+        })
+      }, 20000)
+
+      it('leaves only the failed row selected, ready to try again', async () => {
+        await approveBoth()
+
+        expect(
+          await screen.findByRole('toolbar', { name: 'Bulk actions for 1 selected requests' })
+        ).toBeInTheDocument()
+      }, 20000)
+
+      it('can undo the row that saved, and only that one', async () => {
+        const { user, update, toastSuccess } = await approveBoth()
+        update.mockClear()
+
+        await user.click(await screen.findByRole('button', { name: /undo/i }))
+
+        await waitFor(() =>
+          expect(toastSuccess).toHaveBeenCalledWith('Reverted approval of 1 request')
+        )
+        expect(update.mock.calls.map(([id]) => id)).toEqual([SAVES])
+      }, 20000)
+    })
 
     it('clicking Undo after decline restores status to pending', async () => {
       const { updateSpy, findButtonByTitle, user } = await renderPanelWithRequest({

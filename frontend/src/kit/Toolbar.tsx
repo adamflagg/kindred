@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   KIT_FCHIP,
   KIT_FCHIP_WARN,
+  KIT_FGRID_LABEL,
   KIT_FLABEL,
   KIT_TOOLBAR,
   KIT_TOOLBAR_LEAD,
@@ -63,8 +64,11 @@ export function Toolbar({
   )
 }
 
-/** The toolbar's status words (the slot Toolbar draws), muted, amber when a refusal; truncates, words in its title. */
-export type ToolbarStatusTone = 'muted' | 'warn' | 'okStrong' | 'warnStrong'
+/**
+ * The toolbar's status words (the slot Toolbar draws), muted, amber when a refusal; truncates, words in its title.
+ * `hold` says why the page is held: amber on two short lines, never cut (owner 2026-12-24, Season › Rules' jump bar).
+ */
+export type ToolbarStatusTone = 'muted' | 'warn' | 'okStrong' | 'warnStrong' | 'hold'
 
 const STATUS_TONES: Record<ToolbarStatusTone, string> = {
   muted: KIT_TOOLBAR_STATUS,
@@ -77,6 +81,7 @@ const STATUS_TONES: Record<ToolbarStatusTone, string> = {
     'text-muted-foreground',
     'text-amber-700 dark:text-amber-300 font-semibold'
   ),
+  hold: 'w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400',
 }
 
 export function ToolbarStatus({
@@ -123,6 +128,7 @@ export function ToolbarLabel({
   children,
   plain = false,
   variant = 'kit',
+  cuts = false,
 }: {
   readonly text: string
   readonly children: ReactNode
@@ -131,13 +137,22 @@ export function ToolbarLabel({
    * of the choice's own words, since a label labels its first button.
    */
   readonly plain?: boolean
-  /** `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies). */
-  readonly variant?: 'kit' | 'split'
+  /**
+   * `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies).
+   * `field`: the same, with the dark field label (the debug pages' filters; owner 2026-12-26).
+   */
+  readonly variant?: 'kit' | 'split' | 'field'
+  /** `field` only: around a `fill` Picker with long choices, which is cut once the row has no room left, never before. */
+  readonly cuts?: boolean
 }) {
-  if (variant === 'split') {
+  if (variant !== 'kit') {
     return (
-      <span className="inline-flex items-center gap-1.5">
-        <span className={KIT_FLABEL}>{text}</span>
+      <span
+        className={
+          cuts ? 'inline-flex min-w-0 items-center gap-1.5' : 'inline-flex items-center gap-1.5'
+        }
+      >
+        <span className={variant === 'field' ? KIT_FGRID_LABEL : KIT_FLABEL}>{text}</span>
         {children}
       </span>
     )

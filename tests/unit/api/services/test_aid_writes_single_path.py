@@ -27,6 +27,7 @@ SCAN_ROOTS = ("api", "bunking/financial_aid")
 COMMIT_PATH = "bunking/financial_aid/change_log.py"
 # Files that batch writes to other collections. The scan checks every collection they batch is not an aid one.
 NON_AID_BATCH_FILES = {
+    "api/routers/requests.py",
     "api/services/lodging_friend_group_service.py",
     "api/services/lodging_swap_service.py",
     "api/services/lodging_write_service.py",

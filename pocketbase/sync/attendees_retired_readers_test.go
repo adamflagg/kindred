@@ -256,20 +256,6 @@ func TestRetiredEnrollmentSkipped_SessionIndexes(t *testing.T) {
 	}
 }
 
-func TestRetiredEnrollmentSkipped_FamilyCampEnrollmentStatus(t *testing.T) {
-	t.Parallel()
-	f := newRetiredReaders(t, sessionTypeFamily)
-	personToHousehold := map[string]string{f.livePerson: f.liveHousehold, f.gonePerson: f.goneHousehold}
-	got, err := NewFamilyCampDerivedSync(f.app).loadHouseholdEnrollmentStatus(
-		context.Background(), retiredReadersYear, personToHousehold)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if keys := retiredSortedKeys(got); !slices.Equal(keys, []string{f.liveHousehold}) {
-		t.Errorf("households with a status = %v, want only the live one (the retired one reads none_on_file)", keys)
-	}
-}
-
 func TestRetiredEnrollmentSkipped_FamilyCampRoster(t *testing.T) {
 	t.Parallel()
 	f := newRetiredReaders(t, sessionTypeFamily)

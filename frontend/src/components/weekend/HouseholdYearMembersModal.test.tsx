@@ -277,7 +277,7 @@ describe('navigating to a linked camper unwinds the modal stack (kindred#2329)',
     document.getElementById('root')?.remove()
   })
 
-  // Mimics `HouseholdJourneyCard`'s own `openRow` state exactly: `onClose`
+  // Mimics `HouseholdHistorySection`'s own `openRow` state exactly: `onClose`
   // clears it, which is what flips the `Modal`'s `isOpen` prop to false.
   function Harness() {
     const [isOpen, setIsOpen] = useState(true)

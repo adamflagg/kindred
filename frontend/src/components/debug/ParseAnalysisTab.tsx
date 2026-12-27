@@ -5,6 +5,7 @@
  * Uses fallback pattern: shows debug results if available, otherwise production.
  */
 
+import { KIT_CARD_HEADING } from '../../kit/tokens'
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import toast from '../../kit/toast'
@@ -12,6 +13,7 @@ import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { Chip } from '../../kit/Chip'
+import { LoadError, FailedLine } from '../../kit/QueryGuard'
 import {
   useGroupedRequests,
   useParsePhase1Only,
@@ -19,6 +21,7 @@ import {
   useClearSingleParseAnalysis,
   useParseResultsBatchDual,
 } from '../../hooks/useParseAnalysis'
+import { ApiError } from '../../services/apiError'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import {
   getDebugDropdownSessions,
@@ -66,7 +69,7 @@ export function ParseAnalysisTab() {
       const res = await fetchWithAuth(
         `/api/collections/camp_sessions/records?filter=${filter}&sort=name`
       )
-      if (!res.ok) throw new Error('Failed to fetch sessions')
+      if (!res.ok) throw new ApiError('Failed to fetch sessions', res.status)
       const data = await res.json()
       return data.items ?? []
     },
@@ -90,6 +93,9 @@ export function ParseAnalysisTab() {
   const {
     data: groupedData,
     isLoading: isLoadingGrouped,
+    error: groupedError,
+    isLoadingError: groupedFailed,
+    isRefetchError: groupedStale,
     refetch: refetchGrouped,
   } = useGroupedRequests({
     year: currentYear,
@@ -123,8 +129,14 @@ export function ParseAnalysisTab() {
   )
 
   // Fetch parse results for all visible fields of selected camper (batch call with dual sources)
-  const { data: batchResults, isLoading: isLoadingDetail } =
-    useParseResultsBatchDual(selectedFieldIds)
+  const {
+    data: batchResults,
+    isLoading: isLoadingDetail,
+    error: detailError,
+    isLoadingError: detailFailed,
+    isRefetchError: detailStale,
+    refetch: refetchDetail,
+  } = useParseResultsBatchDual(selectedFieldIds)
 
   // Map batch results to match the expected format (array aligned with selectedCamperFields)
   const parseResults = useMemo(() => {
@@ -261,7 +273,7 @@ export function ParseAnalysisTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Filters */}
       <ParseAnalysisFilters
         sessions={dropdownSessions}
@@ -279,43 +291,53 @@ export function ParseAnalysisTab() {
       />
 
       {/* Two-panel layout: Camper list (left) + Detail (right) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left panel: Camper list (4 cols) */}
         <div className="lg:col-span-4">
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <div>
-              <h3 className="font-display text-foreground text-xl font-bold">Campers</h3>
+          <div className="mb-2 flex h-[26px] items-center">
+            <div className="flex items-center gap-2">
+              <h3 className={KIT_CARD_HEADING}>Campers</h3>
               {groupedData && groupedData.items.length > 0 && (
-                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+                <Chip shape="pill" tone="stone">
                   {groupedData.items.length} total
                 </Chip>
               )}
             </div>
           </div>
-          <ParseAnalysisGroupedList
-            items={groupedData?.items ?? []}
-            isLoading={isLoadingGrouped}
-            reparsingCmIds={reparsingCmIds}
-            clearingCmIds={clearingCmIds}
-            onReparseCamper={handleReparseCamper}
-            onClearCamper={handleClearCamper}
-            searchQuery={searchQuery}
-            selectedCamperCmId={selectedCamperCmId}
-            onCamperSelect={handleCamperSelect}
-          />
+          {groupedStale && <FailedLine onRetry={() => void refetchGrouped()} />}
+          {groupedFailed ? (
+            <LoadError label="camper" error={groupedError} onRetry={() => void refetchGrouped()} />
+          ) : (
+            <ParseAnalysisGroupedList
+              items={groupedData?.items ?? []}
+              isLoading={isLoadingGrouped}
+              reparsingCmIds={reparsingCmIds}
+              clearingCmIds={clearingCmIds}
+              onReparseCamper={handleReparseCamper}
+              onClearCamper={handleClearCamper}
+              searchQuery={searchQuery}
+              selectedCamperCmId={selectedCamperCmId}
+              onCamperSelect={handleCamperSelect}
+            />
+          )}
         </div>
 
         {/* Right panel: Multi-field detail view (8 cols) */}
         <div className="lg:col-span-8">
-          <ParseAnalysisDetail
-            camperName={selectedCamper?.requester_name ?? null}
-            camperCmId={selectedCamper?.requester_cm_id ?? null}
-            fields={selectedCamperFields}
-            parseResults={parseResults}
-            isLoading={isLoadingDetail}
-            onReparse={handleDetailReparse}
-            isReparsing={selectedCamperCmId ? reparsingCmIds.has(selectedCamperCmId) : false}
-          />
+          {detailStale && <FailedLine onRetry={() => void refetchDetail()} />}
+          {detailFailed ? (
+            <LoadError label="analysis" error={detailError} onRetry={() => void refetchDetail()} />
+          ) : (
+            <ParseAnalysisDetail
+              camperName={selectedCamper?.requester_name ?? null}
+              camperCmId={selectedCamper?.requester_cm_id ?? null}
+              fields={selectedCamperFields}
+              parseResults={parseResults}
+              isLoading={isLoadingDetail}
+              onReparse={handleDetailReparse}
+              isReparsing={selectedCamperCmId ? reparsingCmIds.has(selectedCamperCmId) : false}
+            />
+          )}
         </div>
       </div>
     </div>

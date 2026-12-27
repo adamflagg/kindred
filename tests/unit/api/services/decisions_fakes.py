@@ -198,6 +198,7 @@ class FakeDecisionsStore:
             ),
             links=self.since.links,
             removals=tuple(r for r in self.since.removals if r.ended > floor),
+            today=self.since.today,
         )
 
     async def fetch_applications(self, year: int) -> list[ApplicationRecord]:

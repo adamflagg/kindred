@@ -116,6 +116,13 @@ import type {
   NotTickedOut,
   OptionOut,
   ApiVersionResponse,
+  PastAcrossOut,
+  PastCamperOut,
+  PastFiguresOut,
+  PastProgramOut,
+  PastSeasonOut,
+  PastSeasonsResponse,
+  PastSessionOut,
   PermissionEntry,
   PermissionRegistryResponse,
   PermissionScreen,
@@ -235,6 +242,8 @@ import type {
   CancelledRowOut,
   ChipOut,
   CommitteeResponse,
+  PricesResponse,
+  PricesRowOut,
   CountedOut,
   NotBuiltOut,
   NotRebuiltOut,
@@ -263,6 +272,9 @@ import type {
   RecentSignupsResponse,
   TodaySessionPart,
   TodayPriorPart,
+  ForecastProgramSection,
+  ForecastProgramsResponse,
+  ProgramForecast,
   TodayLengthComparison,
   TodayLengths,
   TodayTotal,
@@ -378,6 +390,14 @@ export type ApiAidReceipt = ReceiptOut
 export type ApiAidIncome = IncomeOut
 export type ApiAidAnswer = AnswerOut
 export type ApiAidHistoryEntry = HistoryEntryOut
+/** The family's seasons side by side, read when the Past seasons tab opens (#3526). Mirrors Python `PastSeasonsResponse`. */
+export type ApiAidPastSeasons = PastSeasonsResponse
+export type ApiAidPastProgram = PastProgramOut
+export type ApiAidPastSeason = PastSeasonOut
+export type ApiAidPastCamper = PastCamperOut
+export type ApiAidPastSession = PastSessionOut
+export type ApiAidPastFigures = PastFiguresOut
+export type ApiAidPastAcross = PastAcrossOut
 export type ApiAidPostingLine = AidPostingLine
 export type ApiAidGrantRow = GrantRowOut
 export type ApiAidExpected = ExpectedOut
@@ -660,6 +680,9 @@ export type ApiAidRoundBlock = RoundBlockOut
  * `…CommitteeReport` because `ApiAidCommittee` is Scenarios' compare table (`CommitteeOut`).
  */
 export type ApiAidCommitteeReport = CommitteeResponse
+/** Year over year's prices beside aid (kindred#3668). Mirrors Python `PricesResponse`: season totals only. */
+export type ApiAidPrices = PricesResponse
+export type ApiAidPricesRow = PricesRowOut
 export type ApiAidPhaseRow = PhaseRowOut
 export type ApiAidBand = BandOut
 export type ApiAidApplicationsRow = ApplicationsRowOut
@@ -695,6 +718,11 @@ export type ApiAidZipGroup = ZipGroupOut
  * Analytics › Today (#3207 PR 8): Session fill and Recent sign-ups. Mirrors Python `api/schemas/today.py`.
  */
 export type ApiTodaySessions = TodaySessionsResponse
+
+/** Forecast's Weekend and Bay Area sections (#3696). Mirrors Python `api/schemas/forecast.py`. */
+export type ApiForecastPrograms = ForecastProgramsResponse
+export type ApiForecastProgramSection = ForecastProgramSection
+export type ApiProgramForecast = ProgramForecast
 
 /** Registration › Overview's Session Details: the sessions a split or a merge links. Mirrors `api/schemas/overview_pairs.py`. */
 export type ApiOverviewPairs = OverviewPairsResponse

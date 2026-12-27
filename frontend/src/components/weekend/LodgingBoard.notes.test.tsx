@@ -290,7 +290,16 @@ describe('LodgingBoard — board notes', () => {
       within(screen.getByTestId('panel-stub')).getByText('Grandma is coming Saturday only.')
     ).toBeInTheDocument()
   })
-  it('draws an adult weekend guest’s note in the guest panel’s look (kindred#2754)', () => {
+
+  it('draws a family’s note as a section of the shared panel (kindred#2756)', () => {
+    renderNotesBoard()
+    const card = document.querySelector('[data-family-card]') as HTMLElement
+    fireEvent.click(within(card).getAllByRole('button')[0] as HTMLElement)
+    const heading = within(screen.getByTestId('panel-stub')).getByRole('heading', { name: 'Note' })
+    expect(heading.closest('.rounded-xl')).not.toBeNull()
+  })
+
+  it('draws an adult weekend guest’s note the same way (kindred#2754)', () => {
     const guest = party({
       grain: 'person',
       household_cm_id: 0,
@@ -306,7 +315,6 @@ describe('LodgingBoard — board notes', () => {
     renderNotesBoard({ sessionType: 'adult', parties: [guest] })
     fireEvent.click(screen.getByRole('button', { name: /Pilar Birdsong/ }))
     const heading = within(screen.getByTestId('panel-stub')).getByRole('heading', { name: 'Note' })
-    // The camper look's band; the family look has none.
     expect(heading.closest('.rounded-xl')).not.toBeNull()
   })
 })

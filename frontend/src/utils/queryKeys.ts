@@ -48,6 +48,13 @@ export const queryKeys = {
 
   // Campers (Tier 1 - sync data)
   allCampers: () => ['all-campers'] as const,
+  /** The All Campers list, cabins included. `allCampers()` is its prefix. */
+  allCampersForYear: (year: number) => ['all-campers', year] as const,
+  // Compare Scenarios' CampMinder column: `bunk_assignments` of the session and its all-gender part, and the prefix a
+  // sync refreshes.
+  productionAssignments: (sessionCmIds: readonly number[], year: number) =>
+    ['production-assignments', sessionCmIds, year] as const,
+  productionAssignmentsPrefix: () => ['production-assignments'] as const,
   camper: (id: string) => ['camper', id] as const,
   // The board's bunks and campers. The session is the SECOND segment because the solver and
   // drag-drop writers invalidate by `['bunks' | 'campers', selectedSession]`; the year is in the key
@@ -91,21 +98,24 @@ export const queryKeys = {
   // Enrollment (Tier 1 - sync data)
   enrolledCampers: (personCmId: number, year: number) =>
     ['enrolled-campers', personCmId, year] as const,
-  // The invalidation prefix: the camper details panel reads the CURRENT year's
-  // `bunk_assignments` through this, and a sync-completion handler knows no
-  // person. See `invalidateBunkingQueries`.
+  // The invalidation prefix: the full camper page (`useCamperEnrollment`) reads
+  // the CURRENT year's `bunk_assignments` through this, and a sync-completion
+  // handler knows no person. The side panel's read is `camperDetails`.
   enrolledCampersPrefix: () => ['enrolled-campers'] as const,
-  // Enrolled attendee cm_ids for a whole session — used to exclude staff from
+  // Enrolled attendee cm_ids for a session and its all-gender part — used to exclude staff from
   // scenario-comparison counts (staff hold assignments but no attendee row, #1791).
-  enrolledAttendeeCmIds: (sessionCmId: number, year: number) =>
-    ['enrolled-attendee-cmids', sessionCmId, year] as const,
+  enrolledAttendeeCmIds: (sessionCmIds: readonly number[], year: number) =>
+    ['enrolled-attendee-cmids', sessionCmIds, year] as const,
 
   // Historical data (Tier 1 - sync data)
   historicalBunking: (personCmId: number, year: number) =>
     ['historical-bunking', personCmId, year] as const,
 
   // Statistics (Tier 1 - sync data)
-  sessionStats: (sessionId: string) => ['session-stats', sessionId] as const,
+  /** One session's counts on the Summer sessions page: campers, placed and unplaced. */
+  sessionStats: (sessionId: string, sessionType: string) =>
+    ['session-stats', sessionId, sessionType] as const,
+  sessionStatsPrefix: () => ['session-stats'] as const,
 
   // Scenarios (Tier 2 - user data)
   savedScenarios: (sessionCmId: number, year?: number) =>
@@ -154,11 +164,24 @@ export const queryKeys = {
   /** Admin > Sync's session matching audit; a finished `sessions` sync invalidates it. */
   sessionLineageAudit: () => ['session-lineage-audit'] as const,
   csvPipelineStatus: () => ['csv-pipeline-status'] as const,
-  lastUploadSummary: () => ['lastUploadSummary'] as const,
+  lastUploadSummaryPrefix: () => ['lastUploadSummary'] as const,
+  lastUploadSummary: (year: number) => ['lastUploadSummary', year] as const,
+  sessionUploadChangesPrefix: () => ['sessionUploadChanges'] as const,
   // sessionCmIds is sorted so cache identity is stable regardless of the
   // caller's [sessionCmId, ...agSessionCmIds] order (matches cohortBunkAssignments).
   sessionUploadChanges: (runId: string, sessionCmIds: number[]) =>
     ['sessionUploadChanges', runId, sessionCmIds.toSorted((a, b) => a - b)] as const,
+  // The live requests behind that upload's answers. Under the 'bunk-requests' prefix, so every
+  // decision staff make on a request refreshes the "N new" button and its window. The campers are in
+  // the key because the read names them, and a run still being written gains campers.
+  uploadedRequests: (runId: string, sessionCmIds: number[], camperCmIds: number[]) =>
+    [
+      'bunk-requests',
+      'uploaded',
+      runId,
+      sessionCmIds.toSorted((a, b) => a - b),
+      camperCmIds.toSorted((a, b) => a - b),
+    ] as const,
 
   // Users (Tier 2 - user data)
   users: () => ['users'] as const,
@@ -264,6 +287,8 @@ export const queryKeys = {
   metricsSessions: (year: number) => ['metrics', 'sessions', year] as const,
   // Does a season have any countable summer attendee rows? Drives Analytics' empty state (PR 4).
   metricsSeasonRows: (year: number) => ['metrics', 'season-rows', year] as const,
+  /** Root prefix for invalidating every Overview read at once: its Session Details show each session's Max. */
+  registrationRoot: () => ['metrics', 'registration'] as const,
   registration: (
     year: number,
     sessionTypes?: string,
@@ -343,7 +368,10 @@ export const queryKeys = {
     compareYear?: number,
     duration?: string,
     includeTeenPipeline?: boolean,
-    allParts?: boolean
+    allParts?: boolean,
+    returnedOnly?: boolean,
+    asOf?: string,
+    pickedIn?: number
   ) =>
     [
       'metrics',
@@ -357,6 +385,9 @@ export const queryKeys = {
       compareYear,
       duration,
       allParts,
+      returnedOnly,
+      asOf,
+      pickedIn,
       includeTeenPipeline,
     ] as const,
 
@@ -364,6 +395,8 @@ export const queryKeys = {
   registrationDatesConfig: (year: number) => ['registration-dates-config', year] as const,
   // The season's aid application deadline and whether Round 1 has locked it (GET /api/season-facts/{year})
   seasonFacts: (year: number) => ['season-facts', year] as const,
+  /** Every season's: Copy from last year reads two, so a write refreshes them all. */
+  seasonFactsPrefix: () => ['season-facts'] as const,
   gradeEligibilityConfig: (year: number) => ['grade-eligibility-config', year] as const,
   gradeEligibilityThreshold: (year: number) => ['grade-eligibility-threshold', year] as const,
   sessionAvailability: (
@@ -371,9 +404,9 @@ export const queryKeys = {
     sessionTypes?: string,
     sessionCmId?: number,
     duration?: string
-  ) => ['session-availability', year, sessionTypes, sessionCmId, duration] as const,
-  /** Root prefix for invalidating every session-availability query at once. */
-  sessionAvailabilityRoot: () => ['session-availability'] as const,
+  ) => ['metrics', 'session-availability', year, sessionTypes, sessionCmId, duration] as const,
+  /** Root prefix for invalidating every session-availability query at once. Under 'metrics', so a sync reaches it. */
+  sessionAvailabilityRoot: () => ['metrics', 'session-availability'] as const,
   sessionBudgetConfig: (year: number) => ['session-budget-config', year] as const,
   /** Copy from last year's own config reads (Manage › Registration), one per category, year and filter. */
   populateConfig: (category: string, year: number, extraFilter: string) =>
@@ -390,12 +423,15 @@ export const queryKeys = {
     point?: number | string,
     duration?: string
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
+  /** Its Weekend and Bay Area sections, read at the same `point`. */
+  forecastPrograms: (year: number, point?: number | string) =>
+    ['metrics', 'forecast', 'programs', year, point] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
 
   // Analytics › Today (Tier 1 - sync data; #3207 PR 8). Session fill reads the budget goals and
-  // bunk plans the admin config edits, so its writers invalidate todayRoot() too.
+  // Maxes the admin config edits, so its writers invalidate todayRoot() too.
   todaySessions: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
     ['metrics', 'today', 'sessions', year, sessionTypes, sessionCmId, duration] as const,
   todayRecent: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
@@ -428,6 +464,7 @@ export const queryKeys = {
   // Camper Request Summary (Tier 2 - user data, used in expanded row)
   camperRequestSummary: (requesterCmId: number, year: number) =>
     ['camper-request-summary', requesterCmId, year] as const,
+  camperRequestSummaryPrefix: () => ['camper-request-summary'] as const,
   camperRequestSummaryPersons: (requesteeIds: number[], year: number) =>
     ['camper-request-summary-persons', requesteeIds, year] as const,
 
@@ -473,16 +510,19 @@ export const queryKeys = {
   bunkStaffPrefix: () => ['bunk-staff'] as const,
 
   // Geo Management (Tier 2 - user data)
-  geoGapsPrefix: (category: string, year: number) => ['geo', 'gaps', category, year] as const,
+  // Every geo read, the Analytics map's included: what a save on that page makes stale.
+  geoPrefix: () => ['geo'] as const,
   geoGaps: (category: string, year: number, activeOnly?: boolean) =>
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>
     ['geo', 'canonicals', category, query, year] as const,
-  geoAllCanonicals: (category: string, year: number, inUse = true) =>
-    ['geo', 'all-canonicals', category, year, inUse] as const,
-  geoSources: (category: string, canonicalName: string, year: number) =>
-    ['geo', 'sources', category, canonicalName, year] as const,
+  geoAllCanonicals: (category: string, year: number, inUse: boolean, activeOnly: boolean) =>
+    ['geo', 'all-canonicals', category, year, inUse, activeOnly] as const,
+  geoSources: (category: string, canonicalName: string, year: number, activeOnly: boolean) =>
+    ['geo', 'sources', category, canonicalName, year, activeOnly] as const,
   geoOverrides: (category: string, year: number) => ['geo', 'overrides', category, year] as const,
+  geoSavedNames: (category: string, year: number) =>
+    ['geo', 'saved-names', category, year] as const,
   geoOverrideCoords: (year: number) => ['geo', 'override-coords', year] as const,
 
   // Day 1 Registration (Tier 1 - sync data, historical analysis)
@@ -578,6 +618,15 @@ export const queryKeys = {
 
   // Parameterized fetch-site factories for CamperDetailsPanel (Issue #1025)
   camperDetails: (camperId: string, year: number) => ['camper-details', camperId, year] as const,
+  camperDetailsPrefix: () => ['camper-details'] as const,
+  // A camper's siblings and the cabin each is in (useSiblings).
+  camperSiblings: (
+    householdId: number | undefined,
+    personCmId: number | null,
+    year: number,
+    viewer: 'child' | 'adult'
+  ) => ['camper-siblings', householdId, personCmId, year, viewer] as const,
+  camperSiblingsPrefix: () => ['camper-siblings'] as const,
   personForSiblings: (camperId: string, year: number) =>
     ['person-for-siblings', camperId, year] as const,
   // Filter: `requester.cm_id = {cmId}`. Returns denormalized
@@ -585,10 +634,18 @@ export const queryKeys = {
   // with `enabled: !!cmId`.
   originalBunkRequestsByRequesterCmId: (cmId: number | undefined, year: number) =>
     ['original-bunk-requests-by-requester-cm-id', cmId, year] as const,
+  originalBunkRequestsByRequesterPrefix: () =>
+    ['original-bunk-requests-by-requester-cm-id'] as const,
   // Source-link keys are auxiliary — only merge/split mutations rewrite
   // source linkages. Pass `includeSourceLinks: true` to invalidate these.
   sourceLinksPrefix: () => ['source-links'] as const,
   expandedSourceLinksPrefix: () => ['expanded-source-links'] as const,
+  /** What is merged into one request: the Split window's list. */
+  absorbedRequests: (requestId: string | undefined) => ['absorbed-requests', requestId] as const,
+  /** The link to its own answer. Under the same prefix: a merge or a split changes both. */
+  ownSourceLink: (requestId: string | undefined) =>
+    ['absorbed-requests', requestId, 'own-source-link'] as const,
+  absorbedRequestsPrefix: () => ['absorbed-requests'] as const,
 
   // Solver runs (debug view) — see frontend/src/hooks/useSolverRuns.ts
   solverRunsPrefix: () => ['solver-runs'] as const,
@@ -596,6 +653,8 @@ export const queryKeys = {
 
   // Solver pre-validate (debug view) — see frontend/src/pages/summer/SolverDebugPage
   preCheck: (sessionCmId: number | null, year: number) => ['pre-check', sessionCmId, year] as const,
+  /** Every pre-check report. It is made from requests, attendees, bunks and bunk plans, never from who is placed. */
+  preCheckPrefix: () => ['pre-check'] as const,
 
   // Solver post-check validation (popout) — see frontend/src/pages/PostCheckPopout.
   // Year-scoped (mirrors the satisfaction key): CampMinder reuses session ids
@@ -860,6 +919,9 @@ export const queryKeys = {
   aidHouseholdPagePrefix: () => ['financial-aid', 'household-page'] as const,
   aidHouseholdPage: (year: number, householdCmId: number) =>
     ['financial-aid', 'household-page', year, householdCmId] as const,
+  // The Past seasons tab (#3526): under the household page's prefix too, since a write moves this season's line.
+  aidPastSeasons: (year: number, householdCmId: number) =>
+    ['financial-aid', 'household-page', 'past-seasons', year, householdCmId] as const,
   // A money editor's preview of the amount it opens on (R2): under the household page's prefix, so
   // every write that refreshes the page (invalidateAidMoneyQueries) drops a preview it moved.
   aidPreview: (requestId: string, round: 2 | 3, amount: number) =>
@@ -953,7 +1015,8 @@ export const queryKeys = {
 }
 
 /** The Reports reads that are per season (slice 4). */
-export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'development' | 'zip'
+export type AidReportKey =
+  'statistics' | 'programs' | 'committee' | 'prices' | 'development' | 'zip'
 
 /**
  * Invalidate every React Query key consumed by request-derived UI
@@ -962,7 +1025,7 @@ export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'developmen
  *
  * The full inventory of keys is pinned by
  * `frontend/src/hooks/session/__tests__/alert-invalidation.test.ts`, except the
- * post-check key (added in #1607/#1608) which is pinned by its sibling
+ * post-check and pre-check keys (#1607/#1608), which are pinned by its sibling
  * `post-check-invalidation.test.ts`. Adding a new key requires updating this
  * helper and the matching contract test.
  *
@@ -993,9 +1056,14 @@ export function invalidateRequestQueries(
   void queryClient.invalidateQueries({ queryKey: queryKeys.satisfactionPrefix() })
   // #1607 / #1608 — post-check report must refresh after any request disposition change.
   void queryClient.invalidateQueries({ queryKey: queryKeys.postCheckPrefix() })
+  // The pre-check report behind Check Bunking's impossible requests is made from the resolved requests.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.preCheckPrefix() })
+  // The request summary in an expanded row, and the camper's all-requests window.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.camperRequestSummaryPrefix() })
   if (options.includeSourceLinks) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.sourceLinksPrefix() })
     void queryClient.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.absorbedRequestsPrefix() })
   }
 }
 
@@ -1029,7 +1097,7 @@ const SCENARIO_REFRESH: ScenarioRefresh = {
  * (`api/services/lodging_roster_service.py:350-419`) projects `name`,
  * `area_name`, `sleeps`, `is_confirmed`, `is_active`, `inventory_class` and
  * `map_x`/`map_y` into the roster payload — every field these admin forms
- * edit. `WeekendRosterPage` links straight to `/manage/lodging/units`, so
+ * edit. Weekend's own bar links straight to Setup › Units, so
  * edit-then-go-back is the designed round trip, not an edge case.
  *
  * This became load-bearing when the weekend queries moved from a 30 second
@@ -1158,6 +1226,8 @@ export interface AidRefresh {
  * - Reports: Statistics, Programs, the committee's tables, Development, its ZIP codes and the
  *   requests behind a count read the priced season and the ledger (slice 4).
  * - Form intake (PR 3): its rows, the Requests band's count, Season's line opened and Find a Camper Not Listed….
+ * - Manage › Registration's season read, every season's: whether Round 1 has locked it, and which sessions the approved
+ *   rules say aren't running.
  * A write that changes which households have aid activity (payer shares) also passes `jumpIndex`.
  * A write to the sources registry or the grantor directory passes `registry`.
  * A rules approval re-prices the season: `invalidateAidRulesQueries({ priced: true })` calls this too.
@@ -1192,6 +1262,7 @@ export function invalidateAidMoneyQueries(
     { queryKey: queryKeys.aidReportsPrefix() },
     // Requests › Form intake, its band count and Season's line opened (PR 3): an aid write can move a row's Became.
     { queryKey: queryKeys.aidIntakePrefix() },
+    { queryKey: queryKeys.seasonFactsPrefix() },
     ...(options.jumpIndex === true ? [{ queryKey: queryKeys.aidJumpIndexPrefix() }] : []),
     ...(options.registry === true
       ? [
@@ -1215,7 +1286,8 @@ export function invalidateAidMoneyQueries(
 /**
  * Every rules write calls this on settle (spec §10; slice 2): the Rules tab's reads, and Today, whose
  * Finance line counts the sections awaiting approval. An approval (`priced`) re-prices every request
- * not yet posted (a posted amount is history and never moves), so it refreshes every money read too.
+ * not yet posted (a posted amount is history and never moves), so it refreshes every money read too, and the
+ * sources and funds (Money › Funders groups them by the approved rules).
  * A draft save or a new season's start prices nothing: no version prices the season until approved.
  * It logs a rules row though (D49), so History refreshes too: directly here, through the money helper
  * on an approval.
@@ -1229,7 +1301,8 @@ export function invalidateAidRulesQueries(
 ): Promise<void> {
   // An approval's money refresh already covers the rules, Today and scenario reads, so it stands
   // alone: invalidating them twice would cancel and restart each active read's refetch.
-  if (options.priced === true) return invalidateAidMoneyQueries(queryClient)
+  // `registry` too: Money › Funders' groups, and its line naming whose rules they follow, are the approved rules'.
+  if (options.priced === true) return invalidateAidMoneyQueries(queryClient, { registry: true })
   // The scenario workspace names the rules draft's version and the version pricing the season.
   return Promise.all([
     ...[queryKeys.aidRulesPrefix(), queryKeys.aidTodayPrefix(), queryKeys.aidHistoryPrefix()].map(

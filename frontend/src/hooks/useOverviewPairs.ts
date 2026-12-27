@@ -5,6 +5,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { ApiOverviewPairs } from '../types/api-types'
 
@@ -17,7 +18,7 @@ export function useOverviewPairs(year: number, compareYear: number | null, enabl
       const response = await fetchWithAuth(`/api/metrics/session-pairs?${params.toString()}`)
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { detail?: string }
-        throw new Error(body.detail ?? 'Failed to fetch session pairs')
+        throw new ApiError(body.detail ?? 'Failed to fetch session pairs', response.status)
       }
       return (await response.json()) as ApiOverviewPairs
     },

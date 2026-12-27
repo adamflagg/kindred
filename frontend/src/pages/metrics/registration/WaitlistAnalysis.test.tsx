@@ -27,22 +27,28 @@ const mockWaitlistData = {
     {
       session_cm_id: 9100001,
       session_name: 'Session 1',
+      session_type: 'main',
       waitlisted: 3,
       no_enrollment: 1,
       has_enrollment: 2,
       accepted: 2,
       declined: 0,
-      enrolled_in: [{ session_cm_id: 9100002, session_name: 'Session 2', count: 2 }],
+      enrolled_in: [
+        { session_cm_id: 9100002, session_name: 'Session 2', session_type: 'main', count: 2 },
+      ],
     },
     {
       session_cm_id: 9100002,
       session_name: 'Session 2',
+      session_type: 'main',
       waitlisted: 2,
       no_enrollment: 1,
       has_enrollment: 1,
       accepted: 2,
       declined: 1,
-      enrolled_in: [{ session_cm_id: 9100001, session_name: 'Session 1', count: 1 }],
+      enrolled_in: [
+        { session_cm_id: 9100001, session_name: 'Session 1', session_type: 'main', count: 1 },
+      ],
     },
   ],
   by_grade: [
@@ -104,13 +110,12 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 
 // Mock useDrilldown hook
 const mockSetFilter = vi.fn()
-const MockDrilldownModal = () => null
 vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({
     filter: null,
     setFilter: mockSetFilter,
     clearFilter: vi.fn(),
-    DrilldownModal: MockDrilldownModal,
+    drilldownModal: null,
   })),
 }))
 
@@ -228,6 +233,7 @@ describe('WaitlistAnalysis', () => {
             {
               session_cm_id: 9100003,
               session_name: 'Northwest Trail Quest',
+              session_type: 'quest',
               waitlisted: 1,
               no_enrollment: 1,
               has_enrollment: 0,
@@ -445,6 +451,7 @@ describe('WaitlistAnalysis number format', () => {
   const bigSession = {
     session_cm_id: 9100001,
     session_name: 'Session 1',
+    session_type: 'main',
     waitlisted: 1500,
     no_enrollment: 1000,
     has_enrollment: 500,
@@ -641,6 +648,7 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
   ): WaitlistSessionBreakdown => ({
     session_cm_id,
     session_name,
+    session_type: 'main',
     waitlisted,
     no_enrollment: waitlisted,
     has_enrollment: 0,
@@ -680,8 +688,9 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
   }
   const detailRow = (name: string) => {
     const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
-    const cell = within(table).getByText(name, { exact: false, selector: 'td' })
-    return within(cell.closest('tr') as HTMLElement)
+    // This season's rows come first; a session it does not offer follows them, and can share the name
+    const [cell] = within(table).getAllByText(name, { exact: false, selector: 'td' })
+    return within(cell?.closest('tr') as HTMLElement)
       .getAllByRole('cell')
       .map((c) => c.textContent)
   }
@@ -768,6 +777,109 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
     screen.getByRole('button', { name: 'Try again' }).click()
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the comparison under one line when only a later refresh of the lineage map fails', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("says so when only the compare year's own later refresh fails", () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const refetch = vi.fn()
+    const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      ...answer(year),
+      ...(year === 2025 ? { error: new Error('timeout'), refetch } : {}),
+    }))
+    renderWithClient()
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([false, true])(
+    'keeps this season as one season when the compare year was never read (pairing failed too: %s)',
+    (pairingFailed) => {
+      comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+      const [refetch, primaryRefetch] = [vi.fn(), vi.fn()]
+      const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+      mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+        ...answer(year),
+        ...(year === 2025
+          ? { data: undefined, error: new Error('down'), refetch }
+          : { refetch: primaryRefetch }),
+      }))
+      const mapRefetch = vi.fn()
+      if (pairingFailed) {
+        vi.mocked(useSessionLineages).mockReturnValue({
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        } as unknown as ReturnType<typeof useSessionLineages>)
+      }
+      renderWithClient()
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+      expect(screen.getByText('Waitlist by Session')).toBeInTheDocument()
+      expect(screen.getByText('Session Details')).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(primaryRefetch).not.toHaveBeenCalled()
+      expect(mapRefetch).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+    }
+  )
+
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      ...answer(year),
+      ...(year === 2025
+        ? { data: undefined, isLoading: true, isFetched: true, error: null, refetch: vi.fn() }
+        : {}),
+    }))
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText('Waitlist by Session')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
+  it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const retrySessionsRun = vi.fn()
+    const picked = vi.mocked(useMetricsSession).getMockImplementation()?.()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...picked,
+      sessionsRunError: new Error('timeout'),
+      retrySessionsRun,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(lineageMap([])),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(retrySessionsRun).toHaveBeenCalledTimes(1)
   })
 
   it('shows the session pairing error, not endless loading, for a picked session when the map fails', () => {

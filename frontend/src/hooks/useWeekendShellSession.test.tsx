@@ -63,6 +63,8 @@ describe('weekendRefFromPath', () => {
     expect(weekendRefFromPath('/weekend')).toBeUndefined()
     expect(weekendRefFromPath('/weekend/')).toBeUndefined()
     expect(weekendRefFromPath('/weekend/sessions')).toBeUndefined()
+    expect(weekendRefFromPath('/weekend/setup')).toBeUndefined()
+    expect(weekendRefFromPath('/weekend/setup/units')).toBeUndefined()
     expect(weekendRefFromPath('/weekend/user')).toBeUndefined()
     expect(weekendRefFromPath('/weekend/users')).toBeUndefined()
   })

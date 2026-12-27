@@ -185,10 +185,11 @@ export function LedgerFamilies({
       {ledger.data === undefined && <Toolbar left={pickers} />}
       <QueryGuard
         isLoading={ledger.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={ledger.data ? null : ledger.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={ledger.error}
         data={ledger.data}
         label="Ledger"
+        onRetry={() => void ledger.refetch()}
       >
         {(data) => (
           <div className="space-y-2">
@@ -288,11 +289,12 @@ function FamilyTable({
         width: 160,
         align: 'right',
         value: (r) => r.in_campminder_net,
-        render: (r) => <Money value={r.in_campminder_net} />,
+        render: (r) => <Money exact value={r.in_campminder_net} />,
         csv: (r) => moneyCsv(r.in_campminder_net),
         mark: marks.camp ?? undefined,
         // The server's season figure for these filters, never a sum of the rows shown (and not the search's).
         total: () => data.in_campminder_net,
+        totalFormat: 'exact-money',
         totalTitle: () => totalOpenTitle('in_campminder_net'),
       },
       {
@@ -301,10 +303,11 @@ function FamilyTable({
         width: 140,
         align: 'right',
         value: (r) => r.outside_grants,
-        render: (r) => <Money value={r.outside_grants} />,
+        render: (r) => <Money exact value={r.outside_grants} />,
         csv: (r) => moneyCsv(r.outside_grants),
         mark: marks.outside ?? undefined,
         total: () => data.outside_grants,
+        totalFormat: 'exact-money',
         totalTitle: () => totalOpenTitle('outside_grants'),
       },
       {

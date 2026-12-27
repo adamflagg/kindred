@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../types/forecast'
+import { NO_PROGRAMS } from '../../test/forecastPrograms'
 import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
@@ -72,6 +73,12 @@ function forecastSession(overrides: Partial<SessionForecast> = {}): SessionForec
   }
 }
 
+const waiting = (byGrade: Record<string, number> = {}, waitlisted = 0) => ({
+  waitlisted,
+  waitlisted_by_grade: byGrade,
+  waitlisted_persons: [],
+})
+
 const AVAILABILITY = {
   sessions: [
     {
@@ -79,52 +86,26 @@ const AVAILABILITY = {
       session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
-      girls: {
-        min_grade: 2,
-        max_grade: 6,
-        enrolled: 20,
-        waitlisted: 0,
-        capacity: 36,
-        status: 'open',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
-      boys: {
-        min_grade: 2,
-        max_grade: 6,
-        enrolled: 18,
-        waitlisted: 0,
-        capacity: 36,
-        status: 'open',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
+      min_grade: 2,
+      max_grade: 6,
+      enrolled: 38,
+      max: 72,
+      status: 'open',
+      girls: { enrolled: 20, ...waiting() },
+      boys: { enrolled: 18, ...waiting() },
     },
     {
       session_cm_id: 1002,
       session_name: 'Session 2',
       session_type: 'main',
       sort_order: 1,
-      girls: {
-        min_grade: 2,
-        max_grade: 10,
-        enrolled: 50,
-        waitlisted: 3,
-        capacity: 60,
-        status: 'full',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
-      boys: {
-        min_grade: 2,
-        max_grade: 10,
-        enrolled: 48,
-        waitlisted: 0,
-        capacity: 60,
-        status: 'limited',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
+      min_grade: 2,
+      max_grade: 10,
+      enrolled: 108,
+      max: 108,
+      status: 'full',
+      girls: { enrolled: 50, ...waiting({}, 3) },
+      boys: { enrolled: 48, ...waiting() },
     },
   ],
   ag_sessions: [
@@ -136,7 +117,7 @@ const AVAILABILITY = {
       max_grade: 10,
       enrolled: 10,
       waitlisted: 0,
-      capacity: 24,
+      max: 24,
       status: 'open',
       waitlisted_by_grade: {},
       waitlisted_persons: [],
@@ -151,7 +132,7 @@ const AVAILABILITY = {
       max_grade: 12,
       enrolled: 8,
       waitlisted: 1,
-      capacity: 12,
+      max: 12,
       status: 'limited',
       waitlisted_by_grade: {},
       waitlisted_persons: [],
@@ -220,7 +201,10 @@ describe('Analytics pages (fetch)', () => {
       prior_basis: 'final',
       section_totals: sectionTotals(sessions),
     }
-    mockFetch.mockResolvedValue({ ok: true, json: async () => response })
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+    }))
     const { container } = renderWithProviders(<ForecastPage />)
     await vi.waitFor(() => screen.getAllByText('Teen Quests'), { timeout: 3000 })
     expectFixture('table', 'forecast-page', tablesOf(container, 'table', 1))

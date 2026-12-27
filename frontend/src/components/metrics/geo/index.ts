@@ -7,13 +7,13 @@ export type { GeoMapProps, GeoMapLayer, GeoDataItem } from './GeoMap'
 
 export type { GeoCategory, GeoCategoryExtended } from './geoCategory'
 
-export { GeoSummaryCards } from './GeoSummaryCards'
-
-export { GeoDetailList } from './GeoDetailList'
+export { GeoRanking } from './GeoRanking'
+export type { GeoRankingProps } from './GeoRanking'
 
 export { GeoLayerToggles } from './GeoLayerToggles'
 export type { GeoLayerTogglesProps } from './GeoLayerToggles'
 
-export { GeoComparisonDetailList } from './GeoComparisonDetailList'
+export { GeoChanges } from './GeoChanges'
+export type { GeoChangesProps } from './GeoChanges'
 
 export { RegionOverlays } from './RegionOverlays'

@@ -32,6 +32,7 @@ const (
 	FieldTypeCMIDLookup      // Lookup by CM ID rather than PB ID (for self-references like parent_id)
 	FieldTypeMountainInstant // A stored UTC instant shown as CampMinder's Mountain wall clock
 	FieldTypeCampDay         // A stored UTC instant shown as the camp-local DAY (YYYY-MM-DD)
+	FieldTypeAge             // A number, blank when the row's birthdate is missing (PocketBase stores no age as 0)
 )
 
 // Boolean string constants
@@ -64,6 +65,8 @@ var SyncJobToCollections = map[string][]string{
 	// recordBatchChange resolves each completed job's collections by its registered name, so
 	// without these the bounded pass's real writes were silently dropped from the export
 	// skip-optimization and the daily cron's fresh data never got exported.
+	// Neither table has a tab since the owner's ruling of 2026-12-23; these four entries stay as
+	// the record of what their jobs write.
 	"person_custom_values_family_camp":    {"person_custom_values"},
 	"household_custom_values_family_camp": {"household_custom_values"},
 	// Derived tables
@@ -250,7 +253,7 @@ func (r *FieldResolver) ResolveValue(value any, col *ColumnConfig) any {
 	case FieldTypeText:
 		return safeString(value)
 
-	case FieldTypeNumber:
+	case FieldTypeNumber, FieldTypeAge:
 		if f, ok := value.(float64); ok {
 			return int(f)
 		}
@@ -469,6 +472,12 @@ func (r *FieldResolver) resolveMultiSelect(value any) string {
 	return strings.Join(values, ", ")
 }
 
+// hasBirthdate reports whether the record holds a birthdate that reads as a date.
+func hasBirthdate(record map[string]any) bool {
+	_, ok := parseRosterBirthdate(safeString(record["birthdate"]))
+	return ok
+}
+
 // BuildDataMatrix converts records to a 2D array for Google Sheets
 // First row contains headers, subsequent rows contain data
 func BuildDataMatrix(
@@ -491,6 +500,12 @@ func BuildDataMatrix(
 		row := make([]any, len(columns))
 		for i := range columns {
 			col := &columns[i]
+			// With no readable birthdate the stored 0 is "no age", not a newborn. A birthdate in the
+			// future is a typo, not a missing one, and keeps its 0.
+			if col.Type == FieldTypeAge && !hasBirthdate(record) {
+				row[i] = ""
+				continue
+			}
 			// WriteInOverride needs access to full record
 			if col.Type == FieldTypeWriteInOverride {
 				row[i] = resolver.ResolveWriteInOverride(record, col)
@@ -557,7 +572,6 @@ func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, record
 
 // GetReadableYearExports returns export configurations for year-scoped tables
 // with human-readable tab names (no year prefix).
-// Includes person_custom_values and household_custom_values (now exported per-year).
 func GetReadableYearExports() []ExportConfig {
 	return []ExportConfig{
 		// Attendees - links persons to sessions with enrollment status
@@ -601,7 +615,7 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "last_name", Header: "Last Name", Type: FieldTypeText},
 				{Field: "preferred_name", Header: "Preferred Name", Type: FieldTypeText},
 				{Field: "birthdate", Header: "Birthdate", Type: FieldTypeText},
-				{Field: "age", Header: "Age", Type: FieldTypeNumber},
+				{Field: "age", Header: "Age", Type: FieldTypeAge},
 				{Field: "grade", Header: "Grade", Type: FieldTypeNumber},
 				// kindred#2779: the number is -1..-4 below K and 0 for both K and
 				// "no grade"; the name is what tells them apart.
@@ -709,7 +723,6 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "bunk_staff", Header: "Bunk Staff", Type: FieldTypeBool},
 				{Field: "years", Header: "Years", Type: FieldTypeNumber},
 				{Field: "international", Header: "International", Type: FieldTypeText},
-				{Field: "salary", Header: "Salary", Type: FieldTypeNumber},
 				{Field: "hire_date", Header: "Hire Date", Type: FieldTypeDate},
 				{Field: "employment_start_date", Header: "Employment Start", Type: FieldTypeDate},
 				{Field: "employment_end_date", Header: "Employment End", Type: FieldTypeDate},
@@ -792,46 +805,9 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "raw_value", Header: "Raw Value", Type: FieldTypeText},
 			},
 		},
-		// Person Custom Values - custom field values for persons (now exported with per-year workbooks)
-		{
-			Collection: "person_custom_values",
-			SheetName:  "Person Custom Values",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "person_id", Header: "Person ID", Type: FieldTypeNumber},
-				{
-					Field: "person", Header: "First Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "first_name",
-				},
-				{
-					Field: "person", Header: "Last Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "last_name",
-				},
-				{
-					Field: "field_definition", Header: "Field Name", Type: FieldTypeRelation,
-					RelatedCol: "custom_field_defs", RelatedField: "name",
-				},
-				{Field: "value", Header: "Value", Type: FieldTypeText},
-			},
-		},
-		// Household Custom Values - custom field values for households (now exported with per-year workbooks)
-		{
-			Collection: "household_custom_values",
-			SheetName:  "Household Custom Values",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "household_id", Header: "Household ID", Type: FieldTypeNumber},
-				{
-					Field: "household", Header: "Household", Type: FieldTypeRelation,
-					RelatedCol: "households", RelatedField: "mailing_title",
-				},
-				{
-					Field: "field_definition", Header: "Field Name", Type: FieldTypeRelation,
-					RelatedCol: "custom_field_defs", RelatedField: "name",
-				},
-				{Field: "value", Header: "Value", Type: FieldTypeText},
-			},
-		},
+		// Person and Household Custom Values are deliberately absent: they copied every custom
+		// answer, unfiltered, to the same wider audience (owner ruling 2026-12-23). Guarded by
+		// TestCustomValuesAreNeverExportedToSheets; deleteRetiredTabs removes the old tabs.
 		// Household Demographics - HH- fields from custom values, one row per
 		// (household, person, year). Person ID is not decoration: since
 		// kindred#2260 a household contributes one row per camper who answered,

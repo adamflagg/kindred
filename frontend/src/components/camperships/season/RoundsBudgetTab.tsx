@@ -8,7 +8,7 @@ import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidRulesDraft } from '../../../hooks/camperships/useAidRules'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import type { ApiAidBudget } from '../../../types/api-types'
+import type { ApiAidBudget, ApiAidRulesDraft } from '../../../types/api-types'
 import { buildCsvContent, downloadCsv } from '../../../utils/csvExport'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { aidHref, type AidView } from '../view/asOf'
@@ -16,7 +16,8 @@ import { campToday } from '../../../kit/dates'
 import { headingLines } from '../../../kit/report'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FigureCards } from '../../../kit/Cards'
-import { KIT_LINK, KIT_PANEL } from '../../../kit/tokens'
+import { EmptyPanel } from '../../../kit/States'
+import { KIT_LINK } from '../../../kit/tokens'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import {
   budgetCsvName,
@@ -36,13 +37,24 @@ import { BudgetHead, SeasonCard } from './BudgetCard'
 import { EditPlan } from './EditPlan'
 import { BudgetFoldLines } from './BudgetFoldLines'
 import { DEFAULT_OPEN_LINES, openKeys, toggleOpenKey } from './foldLinesModel'
-import { draftPillWords, planOf, previewFigures, type TypedPlan } from './planModel'
+import { draftPillWords, planOf, previewFigures, type PlanPool, type TypedPlan } from './planModel'
 import { PoolCard } from './PoolCard'
 import { RoundsTable } from './RoundsTable'
 import { ROUNDS_NOTE_ALSO_BOLD, roundsNote } from './roundsNotes'
 import { useSeasonChrome } from './seasonChrome'
 
 const SURFACE = 'season-rounds-budget'
+
+interface OpenPlan {
+  readonly draft: ApiAidRulesDraft
+  readonly opened: TypedPlan
+  readonly pools: readonly PlanPool[]
+  readonly typed: TypedPlan
+}
+
+/** The budget section as stored: it changes only when the budget does (rules/precondition.ts). */
+const budgetFingerprint = (draft: ApiAidRulesDraft) =>
+  draft.sections.find((s) => s.section === 'budget')?.fingerprint
 
 /** Download CSV on the tab bar's right (spec §5.2 H): every pool, round and the total, whatever is folded. */
 export function RoundsBudgetCsv() {
@@ -99,24 +111,24 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   // It also serves a season with no approved rules yet, where the editor sets the first budget; the mock draws no such
   // state (rounds-18), and the save is the Rules draft's own, which never needed approved rules (coordinator 10-10).
   const canPlan = finance && live && draft.data !== undefined && !approving && !locked
-  const [editing, setEditing] = useState(false)
-  const [typed, setTyped] = useState<TypedPlan | null>(null)
+  // The plan being edited: the draft as it was when Edit Plan… opened, its plan, and the typing over it. The query's
+  // draft moves under the editor (a sync, any aid write here, a refused save's own refetch), and a save sent with the
+  // NEW fingerprint would replace someone else's change without a word, so the editor, its pools and the cards'
+  // preview all read this copy, as ProgramsCostsEditor does.
+  const [plan, setPlan] = useState<OpenPlan | null>(null)
+  const editing = plan !== null
   // Lock Again closes Edit Plan… (its Save would only meet the server's refusal); so does the unlock's 60 minutes running out.
   const [seenRelocks, setSeenRelocks] = useState(relocks)
   if (seenRelocks !== relocks) {
     setSeenRelocks(relocks)
-    setEditing(false)
-    setTyped(null)
+    setPlan(null)
   }
   // A past date shows no editor: arriving at one closes the plan, or the cards would keep previewing typing nobody can
   // save or cancel. A one-pool page keeps it (the Budget heading stays there, the plan edits in place).
   const [seenLive, setSeenLive] = useState(live)
   if (seenLive !== live) {
     setSeenLive(live)
-    if (editing && !live) {
-      setEditing(false)
-      setTyped(null)
-    }
+    if (!live) setPlan(null)
   }
   // setParams changes identity on every URL change; a ref keeps `toggle` stable.
   const setParamsRef = useRef(setParams)
@@ -144,20 +156,24 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   const scope = scopePool(budget, pool)
   if (scope === undefined) {
     return (
-      <p className={`${KIT_PANEL} text-muted-foreground`}>
-        {`No pool "${pool ?? ''}" in ${String(view.year)}'s budget. `}
-        <Link to={aidHref('/aid/season/rounds-budget', view)} className={KIT_LINK}>
-          All Pools ›
-        </Link>
-      </p>
+      <EmptyPanel
+        title={`No pool "${pool ?? ''}" in ${String(view.year)}'s budget.`}
+        action={
+          <Link to={aidHref('/aid/season/rounds-budget', view)} className={KIT_LINK}>
+            All Pools ›
+          </Link>
+        }
+      />
     )
   }
-  const plan =
-    draft.data === undefined
+  const preview =
+    plan === null
       ? null
-      : planOf(draft.data.document.budget as Parameters<typeof planOf>[0])
-  const keys = plan?.pools.map((p) => p.key) ?? []
-  const preview = editing && typed !== null ? previewFigures(typed, budget, keys) : null
+      : previewFigures(
+          plan.typed,
+          budget,
+          plan.pools.map((p) => p.key)
+        )
   const budgetRow = draft.data?.sections.find((s) => s.section === 'budget')
   const draftPill =
     finance &&
@@ -167,9 +183,11 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
       ? draftPillWords(draft.data.version, budgetRow.changes.length)
       : null
   const openEditor = () => {
-    if (plan === null) return
-    setTyped(plan.plan)
-    setEditing(true)
+    if (draft.data === undefined) return
+    const { plan: opened, pools } = planOf(
+      draft.data.document.budget as Parameters<typeof planOf>[0]
+    )
+    setPlan({ draft: draft.data, opened, pools, typed: opened })
   }
   const clearScope = () =>
     setParamsRef.current(
@@ -195,20 +213,27 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         scope={pool === null ? null : scope.label}
         onClearScope={clearScope}
       />
-      {editing && draft.data !== undefined && plan !== null && typed !== null && (
+      {plan !== null && (
         <div className="mb-2">
           <EditPlan
-            draft={draft.data}
+            // Read live: the Total's lock (an approval can lock it while the plan is open), and the version, because a
+            // change to another section can start a new one and the server saves only onto the latest. The budget's
+            // fingerprint stays the opened one, which is what refuses a save over someone else's budget.
+            draft={{
+              ...plan.draft,
+              version: (draft.data ?? plan.draft).version,
+              budget_total_locked: (draft.data ?? plan.draft).budget_total_locked ?? false,
+            }}
+            budgetMoved={
+              budgetFingerprint(draft.data ?? plan.draft) !== budgetFingerprint(plan.draft)
+            }
             pools={plan.pools}
-            opened={plan.plan}
-            typed={typed}
+            opened={plan.opened}
+            typed={plan.typed}
             shareNote={roundsNote(numberOf, 'share')}
             inEffectTotal={budget.rules_version === null ? null : budget.total.total.allocated}
-            onType={setTyped}
-            onClose={() => {
-              setEditing(false)
-              setTyped(null)
-            }}
+            onType={(typed) => setPlan({ ...plan, typed })}
+            onClose={() => setPlan(null)}
           />
         </div>
       )}
@@ -264,11 +289,13 @@ export function RoundsBudgetTab() {
   return (
     <QueryGuard
       isLoading={budget.isLoading}
-      error={budget.data ? null : budget.error}
+      error={budget.error}
       data={budget.data}
       label="Rounds & budget"
+      onRetry={() => void budget.refetch()}
     >
-      {(data) => <RoundsBudgetBody budget={data} view={view} />}
+      {/* Keyed by season: an open Edit Plan… must not carry one season's figures to another's draft. */}
+      {(data) => <RoundsBudgetBody key={view.year} budget={data} view={view} />}
     </QueryGuard>
   )
 }

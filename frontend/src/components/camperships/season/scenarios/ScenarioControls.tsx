@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
-import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_DATE, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_QUIET_LINK_SM, KIT_SMALL } from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
 import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'
@@ -10,6 +10,7 @@ import type { PickerOption } from '../../../../kit/pickerWords'
 import { Segmented } from '../../../../kit/Segmented'
 import { Toolbar, ToolbarLabel, ToolbarLead } from '../../../../kit/Toolbar'
 import { ToolbarText } from '../../../../kit/ToolbarParts'
+import { DayInput } from '../../view/DayInput'
 import {
   guardWords,
   POSTED_CHOICES,
@@ -19,7 +20,6 @@ import {
 } from './controlsModel'
 import { KeepPopover } from './KeepPopover'
 import { ScenarioPopover } from './ScenarioPopover'
-import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 export interface KeptChip {
   readonly code: string
@@ -72,7 +72,7 @@ export function RenameBox({
 
 /**
  * The pile, in the Season tab row's right-hand slot before Approve… (owner, 2026-10-10, toolbar fit E): "56 held ·
- * Oct 8, 4:18 am", with the full pile sentence as its title, then Update Applications (the pile changes only there,
+ * Oct 8, 4:18 AM", with the full pile sentence as its title, then Update Applications (the pile changes only there,
  * owner line 683). The lead keeps the toolbar's type size, so it reads as it did on the toolbar.
  */
 export function ScenarioPile(props: {
@@ -244,7 +244,7 @@ export function ScenarioControls(props: {
                   type="button"
                   aria-label={`Rename ${loadedChip.code}`}
                   title={`Rename ${loadedChip.code}`}
-                  className={BUTTON_LOOK.mutedTextXsScenarioControls}
+                  className={`${KIT_QUIET_LINK_SM} px-1`}
                   onClick={() => setRenaming(loadedChip.code)}
                 >
                   ✎
@@ -313,15 +313,10 @@ export function ScenarioControls(props: {
               }}
             />
             {props.price.kind === 'date' && (
-              <input
-                type="date"
+              <DayInput
                 aria-label="Price through"
-                className={KIT_DATE}
                 value={props.price.date}
-                onChange={(event) => {
-                  if (event.target.value !== '')
-                    props.onPrice({ kind: 'date', date: event.target.value })
-                }}
+                onDay={(date) => props.onPrice({ kind: 'date', date })}
               />
             )}
           </ToolbarLabel>

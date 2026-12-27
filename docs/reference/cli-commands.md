@@ -61,7 +61,8 @@ Options:
   --test-limit N       Process only N requests for testing
   --clear-existing     Clear existing requests first
   --force              Clear 'processed' flags first (same logic as the Go API)
-  --dry-run            Run without saving to database
+  --dry-run            Write nothing: no request saved, cleared or updated, no answer marked read.
+                       Still calls the paid AI. Reads only unprocessed answers; refused with --force
   --debug / --trace    Debug / very verbose logging
 ```
 Three-phase AI pipeline, run directly for debugging. The Go sync does not call this CLI: it calls
@@ -189,7 +190,7 @@ uv run python scripts/setup/configure_pocketbase_oauth.py
 Configures PocketBase OAuth2 settings from environment variables.
 
 ### Update Solver Configuration
-Solver weights live in the PocketBase `config` collection; edit them in **Manage › Config**
+Solver weights live in the PocketBase `config` collection; edit them in **Summer › Setup**
 (see `docs/guides/solver-configuration.md`). There is no CLI for them.
 
 ## Diagnostics & Analysis

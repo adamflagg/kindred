@@ -44,9 +44,7 @@ class TestPersonRepositoryMapsHouseholdId:
     @pytest.fixture
     def repo(self, mock_pb_client):
         """Create PersonRepository with mock client."""
-        PersonRepository._from_factory = True
         repo = PersonRepository(mock_pb_client)
-        PersonRepository._from_factory = False
         return repo
 
     def test_map_to_person_includes_household_id(self, repo):
@@ -130,9 +128,7 @@ class TestNameSearchErrorLogsCarryNoNames:
         error = ClientResponseError("Response error. Status code:400", url=self.NAME_URL, status=400)
         pb.collection.return_value.get_list.side_effect = error
         pb.collection.return_value.get_full_list.side_effect = error
-        PersonRepository._from_factory = True
         repo = PersonRepository(pb)
-        PersonRepository._from_factory = False
         return repo
 
     @pytest.mark.parametrize(

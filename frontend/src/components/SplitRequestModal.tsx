@@ -1,19 +1,19 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
 import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
-import { LoadingBlock, Spinner, StateLine } from '../kit/States'
-import { NativeSelect } from '../kit/NativeSelect'
+import { Spinner, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { formatSourceField } from '../utils/formatSourceField'
+import { requestTypeLabel } from '../utils/requestTypeLabel'
 
 interface SourceLinkData {
   original_request_id: string
@@ -34,9 +34,8 @@ interface SplitRequestModalProps {
    * NOT nullable, and kindred#2538's ⛔ section is why it must stay that way.
    *
    * That section refutes widening this to `BunkRequestsResponse | null` plus
-   * an `if (!request) return null` guard: the effect dep array below
-   * dereferences `request.request_type` at RENDER time, before any guard line
-   * runs, and hoisting the guard above the hooks makes the hook count
+   * an `if (!request) return null` guard: the body below dereferences
+   * `request` at RENDER time, before any guard line runs, and hoisting the guard above the hooks makes the hook count
    * conditional ("Rendered more hooks than during the previous render").
    *
    * The conversion sidesteps the whole problem instead of solving it. The
@@ -49,6 +48,11 @@ interface SplitRequestModalProps {
   request: BunkRequestsResponse
   sourceLinks: SourceLinkData[]
   isLoadingSourceLinks?: boolean
+  /** The merged requests could not be read, so `sourceLinks` holds only the one being split. */
+  sourceLinksFailed?: boolean
+  /** The kept request's own source could not be read, and nothing else tells it. */
+  ownSourceFailed?: boolean
+  onRetrySources?: (() => void) | undefined
   onSplitComplete: () => void
   /**
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538). The
@@ -62,8 +66,6 @@ interface SplitRequestModalProps {
 
 interface SplitSourceConfig {
   original_request_id: string
-  new_type: BunkRequestsRequestTypeOptions
-  new_target_id: number | null
 }
 
 interface SplitResponse {
@@ -93,49 +95,35 @@ export default function SplitRequestModal({
       title="Split Request"
       size="lg"
     >
-      <SplitRequestForm key={nonce} isOpen={isOpen} onClose={onClose} {...body} />
+      <SplitRequestForm key={nonce} onClose={onClose} {...body} />
     </Modal>
   )
 }
 
-type SplitRequestFormProps = Omit<SplitRequestModalProps, 'nonce' | 'afterLeave'>
+type SplitRequestFormProps = Omit<SplitRequestModalProps, 'isOpen' | 'nonce' | 'afterLeave'>
 
 function SplitRequestForm({
-  isOpen,
   onClose,
   request,
   sourceLinks,
   isLoadingSourceLinks = false,
+  sourceLinksFailed = false,
+  ownSourceFailed = false,
+  onRetrySources,
   onSplitComplete,
 }: SplitRequestFormProps) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  const [selectedSources, setSelectedSources] = useState<Set<string>>(new Set())
-  const [sourceTypes, setSourceTypes] = useState<Record<string, BunkRequestsRequestTypeOptions>>({})
+  // Ticks staff removed. Every other merged-in request is ticked, so the list may arrive after the
+  // window opens, or reload, without losing the default or undoing a choice.
+  const [untickedSources, setUntickedSources] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
-  const prevIsOpenRef = useRef(false)
 
-  // Auto-select all non-primary sources when modal opens
-  // This is a valid "reset state when modal opens" pattern
-  useEffect(() => {
-    // Only initialize when modal transitions from closed to open
-    const wasOpen = prevIsOpenRef.current
-    prevIsOpenRef.current = isOpen
-
-    if (isOpen && !wasOpen && sourceLinks.length > 0) {
-      const nonPrimarySources = sourceLinks
-        .filter((link) => !link.is_primary)
-        .map((link) => link.original_request_id)
-
-      setSelectedSources(new Set(nonPrimarySources))
-
-      const defaultTypes: Record<string, BunkRequestsRequestTypeOptions> = {}
-      nonPrimarySources.forEach((id) => {
-        defaultTypes[id] = request.request_type
-      })
-      setSourceTypes(defaultTypes)
-    }
-  }, [isOpen, sourceLinks, request.request_type])
+  const selectedSources = new Set(
+    sourceLinks
+      .filter((link) => !link.is_primary && !untickedSources.has(link.original_request_id))
+      .map((link) => link.original_request_id)
+  )
 
   // Get current source fields from request
   // source_fields may be an array if the request was merged
@@ -214,28 +202,13 @@ function SplitRequestForm({
 
   // Toggle source selection
   const toggleSource = (originalRequestId: string) => {
-    const newSelected = new Set(selectedSources)
-    if (newSelected.has(originalRequestId)) {
-      newSelected.delete(originalRequestId)
+    const newUnticked = new Set(untickedSources)
+    if (newUnticked.has(originalRequestId)) {
+      newUnticked.delete(originalRequestId)
     } else {
-      newSelected.add(originalRequestId)
-      // Set default type to the parent request's type (not hardcoded bunk_with)
-      if (!sourceTypes[originalRequestId]) {
-        setSourceTypes((prev) => ({
-          ...prev,
-          [originalRequestId]: request.request_type,
-        }))
-      }
+      newUnticked.add(originalRequestId)
     }
-    setSelectedSources(newSelected)
-  }
-
-  // Update type for a selected source
-  const updateSourceType = (originalRequestId: string, type: BunkRequestsRequestTypeOptions) => {
-    setSourceTypes((prev) => ({
-      ...prev,
-      [originalRequestId]: type,
-    }))
+    setUntickedSources(newUnticked)
   }
 
   // Split mutation
@@ -243,8 +216,6 @@ function SplitRequestForm({
     mutationFn: async () => {
       const splitSources: SplitSourceConfig[] = Array.from(selectedSources).map((origId) => ({
         original_request_id: origId,
-        new_type: sourceTypes[origId] ?? BunkRequestsRequestTypeOptions.bunk_with,
-        new_target_id: null,
       }))
 
       const response = await fetchWithAuth('/api/requests/split', {
@@ -273,6 +244,8 @@ function SplitRequestForm({
     },
     onError: (err: Error) => {
       setError(err.message)
+      // It may be refused because someone else split or merged since this list was read.
+      invalidateRequestQueries(queryClient, { includeSourceLinks: true })
     },
   })
 
@@ -307,13 +280,13 @@ function SplitRequestForm({
           </div>
           <div className="text-muted-foreground text-sm">
             <span className="text-foreground font-medium">Type:</span>{' '}
-            {request.request_type.replace('_', ' ')}
+            {requestTypeLabel(request.request_type)}
           </div>
           <div className="text-muted-foreground text-sm">
             <span className="text-foreground font-medium">Source Fields:</span>{' '}
             {Array.isArray(currentSourceFields)
-              ? currentSourceFields.join(', ')
-              : currentSourceFields}
+              ? currentSourceFields.map(formatSourceField).join(', ')
+              : formatSourceField(currentSourceFields)}
           </div>
           {request.original_text && (
             <div className="text-muted-foreground mt-1 text-sm">
@@ -361,18 +334,15 @@ function SplitRequestForm({
                               <User className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
                               {link.requested_person_name}
                               <span className="text-muted-foreground text-xs">
-                                ({link.source_field})
+                                ({formatSourceField(link.source_field)})
                               </span>
                             </span>
                           ) : (
-                            link.source_field
+                            formatSourceField(link.source_field)
                           )}
                         </label>
                         {isPrimary && (
-                          <Chip
-                            shape="r-1.5x0.5-xs-m+f+gap-1"
-                            tone="amber-500_10.amber-600.d-nobg.amber-400"
-                          >
+                          <Chip shape="pill" tone="amber">
                             <Star className="h-3 w-3" />
                             Primary (cannot split)
                           </Chip>
@@ -393,41 +363,6 @@ function SplitRequestForm({
                           Added: {formatDateLook(new Date(link.created), 'usMonthDayYear')}
                         </span>
                       )}
-
-                      {/* Type selection - shown when source is selected */}
-                      {isSelected && (
-                        <div className="mt-3">
-                          <label
-                            htmlFor={`type-${link.original_request_id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackXs} mb-1`}
-                          >
-                            New Request Type:
-                          </label>
-                          <NativeSelect
-                            look="requestTypeSm"
-                            id={`type-${link.original_request_id}`}
-                            aria-label="New request type"
-                            value={sourceTypes[link.original_request_id] ?? request.request_type}
-                            onChange={(e) =>
-                              updateSourceType(
-                                link.original_request_id,
-                                e.target.value as BunkRequestsRequestTypeOptions
-                              )
-                            }
-                            className="w-full"
-                          >
-                            <option value={BunkRequestsRequestTypeOptions.bunk_with}>
-                              Bunk With
-                            </option>
-                            <option value={BunkRequestsRequestTypeOptions.not_bunk_with}>
-                              Not Bunk With
-                            </option>
-                            <option value={BunkRequestsRequestTypeOptions.age_preference}>
-                              Age Preference
-                            </option>
-                          </NativeSelect>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -436,11 +371,20 @@ function SplitRequestForm({
           </div>
 
           {isLoadingSourceLinks && (
-            <LoadingBlock variant="inlineSpan">Loading source links...</LoadingBlock>
+            <StateLine loading as="div">
+              Loading source links...
+            </StateLine>
           )}
 
-          {!isLoadingSourceLinks && sourceLinks.length === 0 && (
-            <StateLine tone="mutedSm">No sources available to split.</StateLine>
+          {(sourceLinksFailed || ownSourceFailed) && (
+            <FailedLine onRetry={onRetrySources} className="mt-2">
+              Couldn&apos;t load{' '}
+              {sourceLinksFailed ? 'the merged requests' : "this request's own source"}.
+            </FailedLine>
+          )}
+
+          {!isLoadingSourceLinks && !sourceLinksFailed && sourceLinks.length === 0 && (
+            <StateLine>No sources available to split.</StateLine>
           )}
         </div>
 
@@ -451,11 +395,16 @@ function SplitRequestForm({
             <p className="text-muted-foreground text-sm">
               {selectedSources.size} source(s) will be restored to their original requests.
             </p>
+            {/* Always, because the type from before the merge is stored nowhere to compare with. */}
+            <p className="text-muted-foreground mt-1 text-sm">
+              The current request stays {requestTypeLabel(request.request_type)}, even if it was
+              another type before the merge.
+            </p>
             <p className="text-muted-foreground mt-1 text-sm">
               Remaining sources:{' '}
               {sourceLinks
                 .filter((l) => !selectedSources.has(l.original_request_id))
-                .map((l) => l.source_field)
+                .map((l) => formatSourceField(l.source_field))
                 .join(', ') || 'None'}
             </p>
           </div>
@@ -463,19 +412,10 @@ function SplitRequestForm({
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-          >
+          <button type="button" onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={handleSplit}
-            disabled={!canSplit}
-            className={BUTTON_LOOK.solidMdIconDim}
-          >
+          <button type="button" onClick={handleSplit} disabled={!canSplit} className={KIT_BTN}>
             {splitMutation.isPending ? (
               <>
                 <Spinner size="4" />

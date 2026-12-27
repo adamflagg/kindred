@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -318,6 +318,11 @@ _SINCE_PLAIN: Final = (
 )
 # ...and those whose rows must be read with their before and after, which name a grant's household or person.
 _SINCE_NAMED: Final = (AID_ATTRIBUTION_OVERRIDES, AID_GRANTS, AID_HOUSEHOLD_LINKS)
+# An override's and a commitment's own fields saying whose grant it is: a log row keeps only the fields that changed.
+_SINCE_TODAY: Final[Mapping[str, tuple[str, ...]]] = {
+    AID_ATTRIBUTION_OVERRIDES: ("transaction_cm_id", "attributed_person_cm_id", "split"),
+    AID_GRANTS: ("household_cm_id", "person_cm_id"),
+}
 
 
 def _terms_changed_since(rows: Iterable[Any], year: int, floor: datetime) -> list[Synced]:
@@ -707,6 +712,9 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 f"({services})",
                 "service,ended",
             ),
+            # Withdrawn commitments included. A logged record was written with its log row (commit_aid_writes), so
+            # `updated` reaches every one.
+            *(page(name, f"{season} && {touched}", ",".join(("id", *fields))) for name, fields in _SINCE_TODAY.items()),
         ]
         if persons:
             reads.append(page(PERSONS, f"{season} && {touched}", "cm_id,household_id,created,updated"))
@@ -722,6 +730,8 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             terms,
             links,
             runs,
+            overrides,
+            commitments,
             *people,
         ) = await asyncio.gather(*reads)
 
@@ -809,6 +819,11 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             removals=tuple(
                 SyncRemoval(str(r.service), ended) for r in runs if (ended := parse_pb_datetime(r.ended)) is not None
             ),
+            today={
+                (name, str(r.id)): {f: getattr(r, f, None) for f in _SINCE_TODAY[name]}
+                for name, rows in ((AID_ATTRIBUTION_OVERRIDES, overrides), (AID_GRANTS, commitments))
+                for r in rows
+            },
         )
 
     async def fetch_line_overrides(self, year: int) -> list[LineOverride]:

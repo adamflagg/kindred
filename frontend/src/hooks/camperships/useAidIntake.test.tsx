@@ -18,7 +18,6 @@ import {
   useAidAddRequest,
   useAidReopenGaps,
   useAidRetireAddition,
-  useAidReviewAddition,
   useAidReviewGaps,
 } from './useAidIntakeWrites'
 
@@ -122,15 +121,6 @@ describe('the writes refresh every read they move', () => {
     for (const queryKey of MOVED) expect(invalidate).toHaveBeenCalledWith({ queryKey })
     // A household with no aid activity gains some: the jump box's index too.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['financial-aid', 'jump-index'] })
-  })
-
-  it('Mark Reviewed posts the review', async () => {
-    const invalidate = vi.spyOn(client, 'invalidateQueries')
-    const { result } = renderHook(() => useAidReviewAddition(), { wrapper })
-    await act(() => result.current.mutateAsync({ year: 2027, additionId: 'addava00000001' }))
-    expect(lastCall()[0]).toBe('/api/financial-aid/requests/2027/additions/addava00000001/review')
-    expect(lastCall()[1].method).toBe('POST')
-    for (const queryKey of MOVED) expect(invalidate).toHaveBeenCalledWith({ queryKey })
   })
 
   it("Remove… posts the retire with its reason, and a refusal keeps the server's words", async () => {

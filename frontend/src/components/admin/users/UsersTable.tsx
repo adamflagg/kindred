@@ -10,7 +10,7 @@ import { Permission } from '../../../constants/permissions'
 import { PagerInline } from '../../../kit/PagerInline'
 import { FilterPill, ToolbarRow } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
@@ -102,26 +102,19 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           }}
           placeholder="Search name or email"
         />
-        <div className={SWITCH_WELL.count}>
-          {BUCKETS.map(([id, label]) => {
-            // A role filter replaces the bucket, so no bucket reads as active beside it.
-            const active = url.bucket === id && !roleFilter
-            const n = id ? counts[id] : counts.all
-            return (
-              <SwitchButton
-                key={label}
-                look="count"
-                type="button"
-                aria-pressed={active}
-                on={active}
-                onClick={() => url.setBucket(active ? null : id)}
-                count={n}
-              >
-                {label}
-              </SwitchButton>
-            )
-          })}
-        </div>
+        <Segmented<Bucket | 'all'>
+          label="Show"
+          // A role filter replaces the bucket, so no bucket reads as active beside it.
+          value={roleFilter ? null : (url.bucket ?? 'all')}
+          options={BUCKETS.map(([id, label]) => ({
+            value: id ?? 'all',
+            label,
+            count: id ? counts[id] : counts.all,
+          }))}
+          onChange={(id) =>
+            url.setBucket(id === 'all' || (id === url.bucket && !roleFilter) ? null : id)
+          }
+        />
         {roleFilter && (
           <FilterPill
             variant="usersRole"
@@ -182,7 +175,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       </ToolbarRow>
 
       {data.users.length === 0 ? (
-        <EmptyPanel variant="users" title="Users will appear here after signing in via Pocket ID" />
+        <EmptyPanel title="Users will appear here after signing in via Pocket ID" />
       ) : (
         <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -253,7 +246,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                             <span className="text-foreground font-semibold">{name}</span>
                           )}
                           {isSelf && (
-                            <Chip shape="md-1.5x0-xs" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               you
                             </Chip>
                           )}
@@ -265,18 +258,15 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       <td className={LOOK.td}>
                         <div className="flex flex-nowrap gap-1">
                           {isAdminUser ? (
-                            <Chip
-                              shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                              tone="purple-100.purple-700.d-purple-900_30.purple-400"
-                            >
+                            <Chip shape="role" tone="purple">
                               Admin · everything
                             </Chip>
                           ) : mine.length > 0 ? (
                             mine.map((role) => (
                               <ChipButton
                                 key={role.id}
-                                shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                                tone="primary_12.primary.nodark.hov"
+                                shape="role"
+                                tone="ok"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   url.setRole(role.id)

@@ -6,7 +6,7 @@
  *
  * The row carries the SAME amenity vocabulary the weekend board's
  * `LodgingUnitCard` shows: bathroom, then the `AMENITY_FLAGS` glyphs. Read the
- * same way on both surfaces, so an amenity means the same thing in Manage as
+ * same way on both surfaces, so an amenity means the same thing in Setup as
  * it does on the board. It also makes "Confirm" mean something — the button
  * asserts that these amenity values are right, and until they were on the row
  * staff had to open the form to find out what they were confirming.
@@ -22,7 +22,7 @@
  * spacing primitive already used everywhere else on this surface.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
@@ -99,12 +99,12 @@ export function LodgingUnitRow({
       <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-1.5">
           {unit.is_container && (
-            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+            <Chip shape="pill" tone="stone">
               Building
             </Chip>
           )}
           {!unit.is_active && (
-            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+            <Chip shape="pill" tone="stone">
               Inactive
             </Chip>
           )}
@@ -125,7 +125,7 @@ export function LodgingUnitRow({
           {/* Last, because it qualifies everything before it: these are the
               amenities, and nobody has verified them. */}
           {!unit.is_confirmed && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-950_40.amber-300">
+            <Chip shape="pill" tone="amber">
               Unconfirmed
             </Chip>
           )}
@@ -137,7 +137,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onConfirm}
             aria-label={`Confirm ${unit.name}`}
-            className={`${BUTTON_LOOK.actionLinkForest} mr-3`}
+            className={`${KIT_LINK_SM} mr-3`}
           >
             Confirm
           </button>
@@ -146,7 +146,7 @@ export function LodgingUnitRow({
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${unit.name}`}
-          className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
+          className={`${KIT_LINK_SM} mr-3`}
         >
           Edit
         </button>
@@ -155,7 +155,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onDeactivate}
             aria-label={`Deactivate ${unit.name}`}
-            className={BUTTON_LOOK.actionLinkMuted}
+            className={KIT_LINK_SM_DANGER}
           >
             Deactivate
           </button>

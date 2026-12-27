@@ -1,11 +1,11 @@
 import { DollarSign } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { KIT_EMPTY } from '../../kit/tokens'
+import { EmptyPanel } from '../../kit/States'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,
@@ -14,13 +14,18 @@ import { needsCamperOnPage } from '../../components/camperships/grants/placeMode
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
 import { GrantHoldFix } from '../../components/camperships/household/GrantHoldFix'
 import { FormsHoldActions, HoldActions } from '../../components/camperships/household/HoldActions'
+import { FamilyNotes } from '../../components/camperships/household/FamilyNotes'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
 import { HouseholdCards } from '../../components/camperships/household/HouseholdCards'
-import { bandSubtitle, bandTitle } from '../../components/camperships/household/householdModel'
+import {
+  bandPeople,
+  bandSubtitle,
+  bandTitle,
+} from '../../components/camperships/household/householdModel'
 import { HouseholdTotals } from '../../components/camperships/household/HouseholdTotals'
-import { HouseholdTabs } from '../../components/camperships/household/HouseholdTabs'
+import { HouseholdTabs, type KeptTab } from '../../components/camperships/household/HouseholdTabs'
 import { QueueWalkStrip } from '../../components/camperships/household/QueueWalkStrip'
 import { UseFormStrip } from '../../components/camperships/household/UseFormControls'
 import { useFormsControl } from '../../components/camperships/household/useFormsControl'
@@ -55,6 +60,8 @@ function HouseholdBody({
   exits,
   programNames,
   hash,
+  keptTab,
+  onKeepTab,
 }: {
   page: ApiAidHouseholdPage
   view: AidView
@@ -63,6 +70,8 @@ function HouseholdBody({
   exits: EditorExits
   programNames: Readonly<Record<string, string>>
   hash: string
+  keptTab: KeptTab | null
+  onKeepTab: (tab: KeptTab) => void
 }) {
   // Use X's Form (round 3, section 3): the Income tab's strip, above the disagreeing answers.
   const forms = useFormsControl(page)
@@ -105,6 +114,7 @@ function HouseholdBody({
             : undefined
         }
       />
+      <FamilyNotes page={page} />
       {page.requests.map((request) => (
         <WorkingRequestCard
           key={request.row.request_id}
@@ -120,6 +130,8 @@ function HouseholdBody({
         page={page}
         programNames={programNames}
         hash={hash}
+        kept={keptTab}
+        onKeep={onKeepTab}
         formStrip={
           canWork
             ? (income) => <UseFormStrip page={page} income={income} control={forms} />
@@ -212,6 +224,8 @@ export default function AidHouseholdPage() {
   // The shared family words the approved read sends (owner 2026-10-10); keys spelled out until they load.
   const approvedRules = useAidApprovedRules(null)
   const programNames = useMemo(() => programWords(approvedRules.data), [approvedRules.data])
+  // The open tab outlives the body below, which starts afresh on a season change.
+  const [keptTab, setKeptTab] = useState<KeptTab | null>(null)
   useScrollToHash()
 
   return (
@@ -228,6 +242,7 @@ export default function AidHouseholdPage() {
         // D20: the mock's "$" tile (amber on white/10, the band's own tile).
         icon={DollarSign}
         title={data ? bandTitle(data) : `Household ${householdCmId ?? ''}`}
+        lead={data ? bandPeople(data) : undefined}
         subtitle={data ? bandSubtitle(data) : undefined}
         asOf={LIVE}
         closed={closed}
@@ -255,19 +270,24 @@ export default function AidHouseholdPage() {
         </p>
       )}
       {missing ? (
-        <div className={KIT_EMPTY}>
-          {`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
-        </div>
+        <EmptyPanel
+          title={`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
+        />
       ) : (
         <QueryGuard
           isLoading={page.isLoading}
-          // Decision 33: a failed background refetch keeps what loaded.
-          error={data ? null : page.error}
+          // Decision 33: a failed background refetch keeps what loaded, and the guard says so.
+          error={page.error}
           data={data}
           label="household"
+          onRetry={() => void page.refetch()}
         >
           {(loaded) => (
             <HouseholdBody
+              // A new family or season starts afresh: an open correction holds the old page's figure, and saving it
+              // here would write it to this one. The loaded page's own year, so nothing closes before it lands. Only
+              // the open tab stays over a season change (keptTab).
+              key={`${String(loaded.year)}:${String(loaded.household_cm_id)}`}
               page={loaded}
               view={view}
               canWork={canWork}
@@ -275,6 +295,8 @@ export default function AidHouseholdPage() {
               exits={exits}
               programNames={programNames}
               hash={hash}
+              keptTab={keptTab}
+              onKeepTab={setKeptTab}
             />
           )}
         </QueryGuard>

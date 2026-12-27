@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, RoundState, fold_rounds, needs_finance
-from bunking.financial_aid.decisions.rounds import late_match_due
+from bunking.financial_aid.decisions.rounds import late_match_due, offers_nothing, only_a_match
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
 
 T0 = datetime(2031, 3, 1, 17, 0, tzinfo=UTC)
@@ -801,3 +801,53 @@ def test_a_mark_never_changes_a_posted_round() -> None:
 def test_a_mark_before_the_post_stands_on_the_posted_round() -> None:
     state = fold_rounds([_typed(), ev("post", 1, hour=1, amount=Decimal(5000))])["req-emma"][1]
     assert (state.posted, state.discretionary_type) == (True, "full_cost_program")
+
+
+def _round_1(amount: str, snapshot: dict[str, Any] | None) -> RoundState:
+    return fold_rounds([ev("post", 1, amount=Decimal(amount), snapshot=snapshot)])["req-emma"][1]
+
+
+def test_a_round_1_nothing_priced_that_is_all_match_is_only_a_match() -> None:
+    assert only_a_match(_round_1("500", {"result": None, "match": "500"}))
+    assert only_a_match(_round_1("0.75", {"result": None, "match": "0.75"}))
+
+
+def test_a_round_1_with_the_camps_own_part_in_it_is_not_only_a_match() -> None:
+    assert not only_a_match(_round_1("500", {"result": {"r1": "0"}, "match": "500"}))  # priced, the match covers it all
+    assert not only_a_match(_round_1("800", {"result": None, "match": "500"}))
+    assert not only_a_match(_round_1("500", {"result": None}))
+
+
+def test_a_zero_round_1_with_no_match_is_not_only_a_match() -> None:
+    assert not only_a_match(_round_1("0", {"result": None}))
+    assert not only_a_match(_round_1("0", None))
+
+
+def test_a_post_of_the_camps_match_alone_offers_the_family_nothing() -> None:
+    """Two posts the nightly match job writes are no offer: a match-only request's (nothing priced it, all of it is the
+    match) and a converted Round 1's match lock (`regular_open`)."""
+    assert offers_nothing(ev("post", amount=Decimal(500), snapshot={"result": None, "match": "500"}))
+    assert offers_nothing(ev("post", amount=Decimal("0.75"), snapshot={"match": "0.75"}))
+    assert offers_nothing(ev("post", amount=Decimal(500), snapshot={"match": "500", "regular_open": True}))
+
+
+def test_a_converted_match_lock_offers_nothing_whatever_amount_it_carries() -> None:
+    """The conversion copies the match-only round's lock and its recorded match apart, so they can differ (a lock lowered
+    for the cost). The mark alone says it: Round 1 is still to be offered."""
+    lowered = {"match": "500", "regular_open": True}
+    assert offers_nothing(ev("post", amount=Decimal(300), snapshot=lowered))
+
+
+def test_a_post_with_the_camps_own_part_or_a_price_is_an_offer() -> None:
+    priced = {"result": {"r1": "0"}, "match": "500"}
+    assert not offers_nothing(ev("post", amount=Decimal(500), snapshot=priced))  # the match covers a priced Round 1
+    assert not offers_nothing(ev("post", amount=Decimal(800), snapshot={"result": None, "match": "500"}))
+    assert not offers_nothing(ev("post", amount=Decimal(500), snapshot={"result": None}))
+    assert not offers_nothing(ev("post", amount=Decimal(0), snapshot=None))
+
+
+def test_only_a_round_1_post_can_be_the_match_alone() -> None:
+    """A late match's own tick is an offer posted (spec A v2), and no later round holds the camp's match."""
+    match = {"result": None, "match": "500", "regular_open": True}
+    assert not offers_nothing(ev("match_post", amount=Decimal(500), snapshot=match))
+    assert not offers_nothing(ev("post", 2, amount=Decimal(500), snapshot=match))

@@ -98,6 +98,8 @@ After `git pull`, the `post-merge` hook detects merged worktree branches and sug
 ./scripts/worktree/cleanup.sh --all-merged
 ```
 
+A worktree is removed only when it has no uncommitted changes and its commits are in a merged PR of its branch. A merged PR that only shares the branch name does not count. `--all-merged` leaves the others in place and says why; `--force` with a single name deletes one anyway.
+
 ## Git Hooks — Escape Hatches & Manual Runs
 
 > The hook *stages* table (what runs when) is in `CLAUDE.md` → Daily Workflow →

@@ -1465,6 +1465,7 @@ export type DebugPipelineRunsRecord<
 
 export type DebugPipelineSummaryRecord = {
   ai_reasoning_summary?: string
+  answer_changed?: boolean
   bunk_request?: RecordIdString
   created: IsoAutoDateString
   disposition_reason?: string
@@ -1541,7 +1542,6 @@ export type FamilyCampAdultsRecord<Tattribute_conflicts = unknown> = {
   created: IsoAutoDateString
   date_of_birth?: string
   email?: string
-  enrollment_status?: string
   first_name?: string
   gender?: string
   household: RecordIdString
@@ -1599,7 +1599,6 @@ export type FamilyCampMedicalRecord = {
   created: IsoAutoDateString
   dietary_gate?: FamilyCampMedicalDietaryGateOptions
   dietary_info?: string
-  enrollment_status?: string
   household: RecordIdString
   id: string
   physician_gate?: FamilyCampMedicalPhysicianGateOptions
@@ -1640,7 +1639,6 @@ export type FamilyCampRegistrationsRecord = {
   arrival_eta?: string
   cabin_assignment?: string
   created: IsoAutoDateString
-  enrollment_status?: string
   goals?: string
   has_infant?: boolean
   household: RecordIdString
@@ -2346,6 +2344,7 @@ export type OriginalBunkRequestsFieldOptions =
   (typeof OriginalBunkRequestsFieldOptions)[keyof typeof OriginalBunkRequestsFieldOptions]
 export type OriginalBunkRequestsRecord = {
   content: string
+  content_changed?: boolean
   content_hash?: string
   created: IsoAutoDateString
   field: OriginalBunkRequestsFieldOptions

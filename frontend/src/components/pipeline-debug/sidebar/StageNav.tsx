@@ -1,3 +1,4 @@
+import { KIT_PANEL_HEAD } from '../../../kit/tokens'
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Clock } from 'lucide-react'
 import type { TraceData, PipelineStage, PipelinePhase, StageGroup } from '../types'
@@ -74,7 +75,7 @@ export function StageNav({ traceData, selectedStage, onStageSelect, stalePhases 
 
   return (
     <div className="space-y-1">
-      <p className="text-primary text-[10px] font-semibold tracking-widest uppercase">Pipeline</p>
+      <p className={KIT_PANEL_HEAD}>Pipeline</p>
 
       {STAGE_GROUPS.map((group) => {
         const isCollapsed = collapsed.has(group.id)
@@ -92,9 +93,7 @@ export function StageNav({ traceData, selectedStage, onStageSelect, stalePhases 
               ) : (
                 <ChevronDown className="text-muted-foreground h-3 w-3" />
               )}
-              <span className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                {group.label}
-              </span>
+              <span className={KIT_PANEL_HEAD}>{group.label}</span>
               {isCollapsed && (
                 <span className={`ml-auto text-[10px] ${summaryIcon.color}`}>
                   {summaryIcon.symbol}

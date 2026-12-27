@@ -11,12 +11,13 @@ import { snip } from './snip'
 
 vi.mock('@react-pdf/renderer', () => ({ pdf: () => ({ toBlob: async () => new Blob([]) }) }))
 vi.mock('../../components/PdfExport/BunkPlanReport', () => ({ BunkPlanReport: () => null }))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
+}))
 
 function controls(on: boolean) {
   return render(
     <GraphControls
-      showLabels={on}
-      onToggleLabels={vi.fn()}
       showHelp={on}
       onToggleHelp={vi.fn()}
       isExpanded={on}
@@ -29,27 +30,19 @@ function controls(on: boolean) {
 }
 
 describe('button capture 12b: graph toggles and PDF export', () => {
-  it('GraphControls.tsx:62,:78,:121 label, help and expand toggles, off then on', () => {
+  it('GraphControls.tsx help and expand toggles, off then on', () => {
     const off = controls(false)
     expectFixture(
       'button',
       'graph-controls-off',
-      snip([
-        screen.getByTitle('Show labels'),
-        screen.getByTitle('Toggle help information'),
-        screen.getByTitle('Expand graph'),
-      ])
+      snip([screen.getByTitle('Toggle help information'), screen.getByTitle('Expand graph')])
     )
     off.unmount()
     controls(true)
     expectFixture(
       'button',
       'graph-controls-on',
-      snip([
-        screen.getByTitle('Hide labels'),
-        screen.getByTitle('Toggle help information'),
-        screen.getByTitle('Exit expanded view'),
-      ])
+      snip([screen.getByTitle('Toggle help information'), screen.getByTitle('Exit expanded view')])
     )
   })
 
@@ -71,11 +64,11 @@ describe('button capture 12b: graph toggles and PDF export', () => {
   it('PdfExport/LazyPdfExportButton.tsx:76 export pdf (emeraldSm)', () => {
     render(
       <LazyPdfExportButton
+        sessionCmId={1000003}
         sessionName="Session 3"
         year={2026}
         plannerName="Jane Smith"
         statistics={{} as never}
-        impossibilityReport={{ by_reason: {}, total_impossible: 0, affected_campers: 0, flat: [] }}
       />
     )
     expectFixture('button', 'lazy-pdf-export-button-76', snip([screen.getByText('Export PDF')]))

@@ -52,7 +52,7 @@ describe('TodayTodos', () => {
     expect(within(drawer).getByText('Session 2 · R1')).toBeInTheDocument()
     expect(within(drawer).getByRole('link', { name: 'Start Queue Walk' })).toHaveAttribute(
       'href',
-      expect.stringContaining('/aid/households/1000002?from=needs-offer')
+      '/aid/households/1000002?from=needs-offer&walk=oldest&year=2027'
     )
     // Audit R9 (spec §5.6): the queue walks oldest first, and says so.
     expect(within(drawer).getByText('oldest first · 31 in the queue')).toBeInTheDocument()
@@ -92,7 +92,7 @@ describe('TodayTodos', () => {
   it('says nothing is waiting when the list is empty', () => {
     wrap(<TodayTodos lines={[]} rest={[]} view={VIEW} empty="Every casework queue is empty." />)
     expect(screen.getByText('Nothing is waiting on you.').parentElement).toHaveTextContent(
-      'Nothing is waiting on you. Every casework queue is empty.'
+      'Every casework queue is empty.'
     )
   })
   it('development lines chip their names and open Funders', () => {
@@ -467,7 +467,8 @@ describe('TodayTodos', () => {
       .getAllByTestId('todo-row')
       .map((r) => within(r).getAllByRole('link')[0]!.getAttribute('title'))
     expect(titles).toEqual([
-      "Open Ivy Moreau's household · asked 6 days ago",
+      // Round 1 waits from the aid deadline, not from the ask (owner 2026-12-23), so the words fit every round.
+      "Open Ivy Moreau's household · waiting 6 days",
       "Open Ivy Moreau's household · offer posted 6 days ago",
       'Open the Ada & Ben Moreau household · on hold 6 days',
       "Open Ivy Moreau's household · posted 6 days ago",

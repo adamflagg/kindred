@@ -400,7 +400,6 @@ describe('countHits rawSpinner', () => {
 
   it("does not count the kit's own spinner pieces", () => {
     expect(exemptHits('rawSpinner', 'kit/States.tsx', 1)).toBe(0)
-    expect(exemptHits('rawSpinner', 'kit/stateStyles.ts', 7)).toBe(0)
   })
 })
 
@@ -655,10 +654,9 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
 
   it('exempts the kit pieces that draw a captured card look, not a raw popover panel', () => {
     expect(exemptHits('rawCard', 'kit/CardSurface.tsx', 1)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 4)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 2)).toBe(0)
     expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 2)).toBe(0)
     expect(exemptHits('rawCard', 'kit/States.tsx', 2)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/stateStyles.ts', 4)).toBe(0)
     expect(exemptHits('rawCard', 'kit/FloatingQueueBadge.tsx', 1)).toBe(1)
     expect(exemptHits('rawCard', 'kit/SessionHead.tsx', 1)).toBe(1)
   })
@@ -911,7 +909,7 @@ describe('countHits rawDateFormat (kit capture 12c)', () => {
 
   it('names the kit replacement', () => {
     expect(KIT_REPLACEMENT.rawDateFormat).toBe(
-      'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)'
+      'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, formatCampTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)'
     )
   })
 

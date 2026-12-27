@@ -93,11 +93,7 @@ export function PushWriteInsEntry({
         onClick={() => {
           setOpen(true)
         }}
-        // Summer's header-action string exactly (`SessionHeader`'s Clear
-        // button) rather than `btn-secondary`'s roomier `px-6 py-3` default, so
-        // the two surfaces' buttons are the same size and shape. This is a step
-        // narrower than the `px-4` it carried in the stats bar, which was
-        // aligned to summer's nav-bar "Refresh Bunking" instead.
+        // The Summer board header's button until the owner picks that header's look (#3596).
         className={`${
           nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
         } flex-shrink-0`}
@@ -105,12 +101,7 @@ export function PushWriteInsEntry({
         <Send className="h-4 w-4" />
         Push write-ins
         {count !== undefined && (
-          <Chip
-            shape="full-2x0.5-xs-sb+tnum"
-            tone={
-              nothingToPush ? 'muted.muted-foreground.nodark' : 'primary.primary-foreground.nodark'
-            }
-          >
+          <Chip shape="pill" tone={nothingToPush ? 'stone' : 'solid'}>
             {count}
           </Chip>
         )}

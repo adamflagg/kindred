@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostCheckPopout from './index'
@@ -156,9 +156,17 @@ vi.mock('../../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: seasons.index, error: null, retry: vi.fn() }),
 }))
 
+const { pdfProps } = vi.hoisted(() => ({ pdfProps: vi.fn() }))
+vi.mock('../../components/PdfExport/LazyPdfExportButton', () => ({
+  LazyPdfExportButton: (props: unknown) => {
+    pdfProps(props)
+    return null
+  },
+}))
+
 const renderRoute = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -167,6 +175,7 @@ const renderRoute = (path: string) => {
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return qc
 }
 
 beforeEach(() => {
@@ -184,6 +193,17 @@ describe('PostCheckPopout', () => {
     // App shell elements MUST NOT render
     expect(screen.queryByTestId('main-app-sidebar')).toBeNull()
     expect(screen.queryByTestId('main-app-header')).toBeNull()
+  })
+
+  it('exports a PDF named for the session, the season on screen and the plan in the address', async () => {
+    renderRoute('/session/2/post-check?scenario=abc')
+    await waitFor(() => expect(pdfProps).toHaveBeenCalled())
+    expect(pdfProps.mock.lastCall?.[0]).toMatchObject({
+      sessionCmId: 1000001,
+      sessionName: 'Session 2',
+      year: 2025,
+      scenarioId: 'abc',
+    })
   })
 
   it('shows "Session not found" when the session list loads but has no match', async () => {
@@ -215,6 +235,19 @@ describe('PostCheckPopout', () => {
     ])
     renderRoute('/session/session-b/post-check')
     expect(await screen.findByText('Session B has no 2025 session')).toBeInTheDocument()
+  })
+
+  it('keeps the results under one line when a later refresh of either read fails', async () => {
+    const client = renderRoute('/session/2/post-check?scenario=abc')
+    await screen.findByText(/families to contact/i)
+    mockGetFullList.mockRejectedValue(new Error('offline'))
+    vi.mocked(solverService.validateBunking).mockRejectedValueOnce(new Error('offline'))
+    await act(() => client.refetchQueries())
+    expect(screen.getByText(/families to contact/i)).toBeInTheDocument()
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 
   it('shows an error state (not "Session not found") when the session query fails', async () => {

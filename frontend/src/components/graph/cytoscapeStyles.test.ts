@@ -9,6 +9,7 @@ import {
   resolveEdgeColor,
   type GraphNodeData,
   type GraphEdgeData,
+  type CrossScopeEdgeData,
 } from './cytoscapeStyles'
 import { EDGE_COLORS, STATUS_COLORS } from './constants'
 import { expectDefined } from '../../test/testUtils'
@@ -42,31 +43,31 @@ describe('resolveEdgeColor', () => {
 
 describe('getCytoscapeStyles', () => {
   it('returns an array of style definitions', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     expect(Array.isArray(styles)).toBe(true)
     expect(styles.length).toBeGreaterThan(0)
   })
 
   it('includes node style selector', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const nodeStyle = styles.find((s) => s.selector === 'node:childless')
     expect(nodeStyle).toBeDefined()
   })
 
   it('includes edge style selector', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const edgeStyle = styles.find((s) => s.selector === 'edge')
     expect(edgeStyle).toBeDefined()
   })
 
   it('includes bunk parent node selector', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const parentStyle = styles.find((s) => s.selector === 'node[isBunkParent]')
     expect(parentStyle).toBeDefined()
   })
 
   it('includes scope-hidden class selector with opacity 0', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const hidden = styles.find((s) => s.selector === '.scope-hidden')
     expect(hidden).toBeDefined()
     const style = hidden?.style as Record<string, unknown> | undefined
@@ -76,7 +77,7 @@ describe('getCytoscapeStyles', () => {
   })
 
   it('includes scope-ghost class selector with reduced opacity', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const ghost = styles.find((s) => s.selector === '.scope-ghost')
     expect(ghost).toBeDefined()
     const style = ghost?.style as Record<string, unknown> | undefined
@@ -85,7 +86,7 @@ describe('getCytoscapeStyles', () => {
   })
 
   it('renders edges with cross_scope=true as ghosted (reduced opacity, dashed line)', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const ghostEdge = styles.find((s) => s.selector === 'edge[?cross_scope]')
     expect(ghostEdge).toBeDefined()
     const style = ghostEdge?.style as Record<string, unknown> | undefined
@@ -95,7 +96,7 @@ describe('getCytoscapeStyles', () => {
   })
 
   it('renders ghost nodes (cross_scope=true) at reduced background-opacity but still clickable', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const ghostNode = styles.find((s) => s.selector === 'node[?cross_scope]:childless')
     expect(ghostNode).toBeDefined()
     const style = ghostNode?.style as Record<string, unknown> | undefined
@@ -371,6 +372,84 @@ describe('createGraphElements', () => {
     expect(out[0]?.data.edge_type).toBe('request')
   })
 
+  describe('a camper with two requests about the same other camper', () => {
+    const cross = (
+      source: number,
+      target: number,
+      request_type: 'bunk_with' | 'not_bunk_with'
+    ): CrossScopeEdgeData => ({
+      source,
+      target,
+      edge_type: 'request',
+      confidence: 0.9,
+      reciprocal: false,
+      request_type,
+      weight: 1,
+      cross_scope: true,
+    })
+    const drawn = (edges: GraphEdgeData[], crossEdges: CrossScopeEdgeData[] = []) =>
+      createGraphElements(mockNodes, edges, mockBunksData, { request: true }, crossEdges).edges.map(
+        ({ data }) => ({
+          from: data.source,
+          type: data.request_type,
+          mutual: data.is_reciprocal,
+          multi: data.multi,
+          bow_left: data.bow_left ?? false,
+        })
+      )
+
+    // Two lines the same way bow to opposite sides, or one would hide the other.
+    const wishAndKeepApart = [
+      { from: '1', type: 'bunk_with', mutual: false, multi: true, bow_left: false },
+      { from: '1', type: 'not_bunk_with', mutual: false, multi: true, bow_left: true },
+    ]
+    // The shared wish stays ONE double-headed line beside a one-way keep-apart.
+    const mutualAndKeepApart = [
+      { from: '1', type: 'bunk_with', mutual: true, multi: true, bow_left: false },
+      { from: '1', type: 'not_bunk_with', mutual: false, multi: true, bow_left: true },
+    ]
+
+    it('draws a wish and a keep-apart as two lines, apart from each other', () => {
+      expect(drawn([reqEdge(1, 2, 'bunk_with'), reqEdge(1, 2, 'not_bunk_with')])).toEqual(
+        wishAndKeepApart
+      )
+    })
+
+    it('keeps a mutual wish one line when a keep-apart sits beside it', () => {
+      expect(
+        drawn([
+          reqEdge(1, 2, 'bunk_with', true),
+          reqEdge(1, 2, 'not_bunk_with'),
+          reqEdge(2, 1, 'bunk_with', true),
+        ])
+      ).toEqual(mutualAndKeepApart)
+    })
+
+    it('does the same for campers in other cabins', () => {
+      expect(drawn([], [cross(1, 2, 'bunk_with'), cross(1, 2, 'not_bunk_with')])).toEqual(
+        wishAndKeepApart
+      )
+      expect(
+        drawn(
+          [],
+          [cross(1, 2, 'bunk_with'), cross(1, 2, 'not_bunk_with'), cross(2, 1, 'bunk_with')]
+        )
+      ).toEqual(mutualAndKeepApart)
+    })
+
+    it('bows a line marked bow_left to the other side', () => {
+      const styles = getCytoscapeStyles()
+      const bow = (selector: string) => {
+        const style = styles.find((s) => 'selector' in s && s.selector === selector)
+        return (style as { style?: Record<string, unknown> } | undefined)?.style?.[
+          'control-point-distances'
+        ]
+      }
+      expect(bow('edge[?multi]')).toEqual([40])
+      expect(bow('edge[?bow_left]')).toEqual([-40])
+    })
+  })
+
   it('keeps a single one-way edge unflagged (is_reciprocal falsy, no multi)', () => {
     // Cytoscape's edge[?is_reciprocal] selector matches truthy values; either
     // false or undefined skips the bold-solid override. We forward the
@@ -563,7 +642,7 @@ describe('EDGE_COLORS constant', () => {
 
 describe('edge curve rendering', () => {
   it('renders single relationships as straight dashed lines (regular weight, single arrow)', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const edgeStyle = styles.find((s) => s.selector === 'edge')
     expect(edgeStyle).toBeDefined()
     const styleObj = edgeStyle?.style as unknown as Record<string, unknown>
@@ -576,7 +655,7 @@ describe('edge curve rendering', () => {
   })
 
   it('overrides edge[?is_reciprocal] to bold solid with a source arrow', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const reciprocalStyle = styles.find((s) => s.selector === 'edge[?is_reciprocal]')
     expect(reciprocalStyle).toBeDefined()
     const styleObj = reciprocalStyle?.style as unknown as Record<string, unknown>
@@ -586,7 +665,7 @@ describe('edge curve rendering', () => {
   })
 
   it('overrides curve-style to unbundled-bezier on edges flagged with multi', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const multiStyle = styles.find((s) => s.selector === 'edge[?multi]')
     expect(multiStyle).toBeDefined()
     const styleObj = multiStyle?.style as unknown as Record<string, unknown>
@@ -597,7 +676,7 @@ describe('edge curve rendering', () => {
     // The reciprocal source arrow must match the line color (same
     // resolveEdgeColor function), otherwise a recip not_bunk_with would
     // render with a blue source arrow.
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const reciprocalStyle = styles.find((s) => s.selector === 'edge[?is_reciprocal]')
     expect(reciprocalStyle).toBeDefined()
     const styleObj = reciprocalStyle?.style as unknown as Record<string, unknown>
@@ -615,7 +694,7 @@ describe('edge curve rendering', () => {
     // The base edge selector uses a function for line-color that consults
     // request_type — verified by checking that edges with request_type
     // 'not_bunk_with' resolve to the negative color, not the positive one.
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const edgeStyle = styles.find((s) => s.selector === 'edge')
     expect(edgeStyle).toBeDefined()
     const styleObj = edgeStyle?.style as unknown as Record<string, unknown>
@@ -646,7 +725,7 @@ describe('parent-paramount node border', () => {
   }
 
   it('reads parent_satisfaction_status for primary border color', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const nodeStyle = expectDefined(
       styles.find((s) => s.selector === 'node:childless'),
       'node:childless style'
@@ -662,7 +741,7 @@ describe('parent-paramount node border', () => {
   })
 
   it('falls back to legacy satisfaction_status when parent_satisfaction_status is absent', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const nodeStyle = expectDefined(
       styles.find((s) => s.selector === 'node:childless'),
       'node:childless style'
@@ -675,7 +754,7 @@ describe('parent-paramount node border', () => {
   })
 
   it('does NOT render staff state on the node (Stage 2 scope decision)', () => {
-    const styles = getCytoscapeStyles({ showLabels: true })
+    const styles = getCytoscapeStyles()
     const nodeStyle = expectDefined(
       styles.find((s) => s.selector === 'node:childless'),
       'node:childless style'

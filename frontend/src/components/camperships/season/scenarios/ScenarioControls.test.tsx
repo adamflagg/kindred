@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { campToday } from '../../../../kit/dates'
+import { pickDay, typeDay } from '../../../../test/dayBox'
 import { ScenarioControls, ScenarioPile } from './ScenarioControls'
 
 type Props = ComponentProps<typeof ScenarioControls>
@@ -89,8 +90,8 @@ describe('the control line (§S5 A; scenarios-2): one kit toolbar row', () => {
   })
 
   it('puts "Nothing new since" in the status slot, and an error as one amber status', () => {
-    setup({ nothingNew: 'Nothing new since Feb 3, 2:10 pm' })
-    expect(screen.getByText('Nothing new since Feb 3, 2:10 pm')).toBeInTheDocument()
+    setup({ nothingNew: 'Nothing new since Feb 3, 2:10 PM' })
+    expect(screen.getByText('Nothing new since Feb 3, 2:10 PM')).toBeInTheDocument()
     again({ nothingNew: null, error: 'Round 1 award table is locked.' })
     expect(screen.getByText('Round 1 award table is locked.')).toHaveClass('text-amber-700')
   })
@@ -114,8 +115,22 @@ describe('the control line (§S5 A; scenarios-2): one kit toolbar row', () => {
     await pickPrice('Through a date…')
     expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: campToday() })
     again({ price: { kind: 'date', date: '2027-02-01' } })
-    fireEvent.change(screen.getByLabelText('Price through'), { target: { value: '2027-02-10' } })
+    pickDay(screen.getByLabelText('Price through'), '2027-02-10')
     expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-02-10' })
+  })
+
+  // Typing 03/15/2027 passes through whole days (0202-03-15 too): each one re-priced the season and reset the typing.
+  it('prices a typed date once, on Enter, and an emptied box returns to the last date', () => {
+    const props = setup({ price: { kind: 'date', date: '2027-02-01' } })
+    const box = screen.getByLabelText('Price through')
+    for (const day of ['2027-03-01', '2027-03-15', '0202-03-15', '2027-03-15']) typeDay(box, day)
+    expect(props.onPrice).not.toHaveBeenCalled()
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-03-15' })
+    typeDay(box, '')
+    fireEvent.blur(box)
+    expect(box).toHaveValue('2027-02-01')
+    expect(props.onPrice).toHaveBeenCalledTimes(1)
   })
 
   // Conformance gap 5 (owner 10-10): the date box is the kit's KIT_DATE, whose color-scheme lights the
@@ -412,16 +427,16 @@ describe("the pile (ScenarioPile): the tab row's lead and Update Applications", 
     const onUpdate = vi.fn()
     render(
       <ScenarioPile
-        pill="180 applications · as of Feb 3, 2:10 pm"
-        lead={{ held: '180 held', when: 'Feb 3, 2:10 pm' }}
+        pill="180 applications · as of Feb 3, 2:10 PM"
+        lead={{ held: '180 held', when: 'Feb 3, 2:10 PM' }}
         onUpdate={onUpdate}
       />
     )
     expect(screen.getByText('180 held').closest('[title]')).toHaveAttribute(
       'title',
-      '180 applications · as of Feb 3, 2:10 pm'
+      '180 applications · as of Feb 3, 2:10 PM'
     )
-    expect(screen.getByText('· Feb 3, 2:10 pm')).toBeInTheDocument()
+    expect(screen.getByText('· Feb 3, 2:10 PM')).toBeInTheDocument()
     const update = screen.getByRole('button', { name: 'Update Applications' })
     expect(update).toBeEnabled()
     await userEvent.click(update)
@@ -443,13 +458,13 @@ describe("the pile (ScenarioPile): the tab row's lead and Update Applications", 
   it("keeps the pile on one line at the toolbar's type size, the moment muted", () => {
     render(
       <ScenarioPile
-        pill="180 applications · as of Feb 3, 2:10 pm"
-        lead={{ held: '180 held', when: 'Feb 3, 2:10 pm' }}
+        pill="180 applications · as of Feb 3, 2:10 PM"
+        lead={{ held: '180 held', when: 'Feb 3, 2:10 PM' }}
         onUpdate={vi.fn()}
       />
     )
     const lead = screen.getByText('180 held').closest('[title]')
     expect(lead).toHaveClass('font-semibold', 'whitespace-nowrap', 'text-[12.5px]')
-    expect(screen.getByText('· Feb 3, 2:10 pm')).toHaveClass('text-muted-foreground', 'font-normal')
+    expect(screen.getByText('· Feb 3, 2:10 PM')).toHaveClass('text-muted-foreground', 'font-normal')
   })
 })

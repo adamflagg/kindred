@@ -359,7 +359,10 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # stood.
     # 45 + 1 (#3155): Today's read also reads aid_raised_holds (one read), for the day each calculator hold was first
     # raised.
-    assert len(season_pb.calls) <= 46, _summary(season_pb)
+    # 46 + 1: Today's read also reads the season's aid_requests log (one read), for the day each request was received:
+    # Round 1's wait on Needs an offer starts there, or at the aid deadline if that is later (owner, 2026-12-23), and
+    # no request record carries the day.
+    assert len(season_pb.calls) <= 47, _summary(season_pb)
 
 
 # --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------

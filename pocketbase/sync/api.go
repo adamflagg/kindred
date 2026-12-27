@@ -206,6 +206,22 @@ func requirePermission(permission string, handler func(*core.RequestEvent) error
 	return RequirePermission(permission, handler)
 }
 
+// requireExportPermissionWhen adds the Google Sheets export's own permission to a route that can
+// start the export by name: a request whose query has param = value needs sheets.export too, as
+// /multi-workbook-export does. A full run and the weekly batch include the export and are not
+// gated by this.
+func requireExportPermissionWhen(
+	param, value string, handler func(*core.RequestEvent) error,
+) func(*core.RequestEvent) error {
+	export := requirePermission("sheets.export", handler)
+	return func(e *core.RequestEvent) error {
+		if e.Request.URL.Query().Get(param) == value {
+			return export(e)
+		}
+		return handler(e)
+	}
+}
+
 // parseSourceFieldParameter validates and parses the comma-separated `source_field`
 // query parameter used by the request-processing endpoints. It returns the parsed
 // field names, the first invalid field encountered (empty when all are valid), and
@@ -273,10 +289,11 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Unified sync endpoint (replaces daily + historical endpoints)
 	// Accepts query params: year, service, includeCustomValues, debug
 	// Returns 202 Accepted if enqueued, 200 OK if started immediately
-	// Requires bunking.manage permission
-	e.Router.POST("/api/custom/sync/run", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
-		return handleUnifiedSync(e, scheduler)
-	}))
+	// Requires bunking.manage permission, and sheets.export too for service=multi_workbook_export
+	e.Router.POST("/api/custom/sync/run", requirePermission("bunking.manage",
+		requireExportPermissionWhen("service", "multi_workbook_export", func(e *core.RequestEvent) error {
+			return handleUnifiedSync(e, scheduler)
+		})))
 
 	// Cancel queued sync endpoint
 	e.Router.DELETE("/api/custom/sync/queue/{id}", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
@@ -310,9 +327,11 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// POST /api/custom/sync/run-phase - Run a specific phase
 	// Accepts query params: year (required), phase (required)
-	e.Router.POST("/api/custom/sync/run-phase", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
-		return handleRunPhase(e, scheduler)
-	}))
+	// Requires bunking.manage permission, and sheets.export too for phase=export
+	e.Router.POST("/api/custom/sync/run-phase", requirePermission("bunking.manage",
+		requireExportPermissionWhen("phase", string(PhaseExport), func(e *core.RequestEvent) error {
+			return handleRunPhase(e, scheduler)
+		})))
 
 	// Process requests endpoint
 	// Processes original_bunk_requests → bunk_requests via Python
@@ -659,6 +678,8 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 
 	// Run in background with panic recovery
 	go func() {
+		// First in, so it runs last: the run is finalized by then, on the panic path too.
+		defer processQueuedSyncs(orchestrator)
 		ctx, cancel := context.WithTimeout(context.Background(), getProcessRequestsTimeout())
 		defer cancel()
 
@@ -722,17 +743,6 @@ func handleIndividualSync(e *core.RequestEvent, scheduler *Scheduler, syncType s
 	debugParam := e.Request.URL.Query().Get("debug")
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
-	// If debug is enabled, set it on the service (if it supports Debuggable interface). A
-	// season other than the primary runs its own instance, which gets debug when it is built.
-	if debug && year == primary {
-		if service := orchestrator.GetService(syncType); service != nil {
-			if debuggable, ok := service.(Debuggable); ok {
-				debuggable.SetDebug(true)
-				slog.Info("Debug logging enabled for sync", "syncType", syncType)
-			}
-		}
-	}
-
 	// Get user info for queue tracking
 	requestedBy := ""
 	if e.Auth != nil {
@@ -788,27 +798,16 @@ func handleIndividualSync(e *core.RequestEvent, scheduler *Scheduler, syncType s
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 
-		var runErr error
-		if seasonSvc != nil {
-			runErr = orchestrator.runForSeason(ctx, syncType, year, seasonSvc)
-		} else {
-			runErr = orchestrator.RunSingleSync(ctx, syncType)
-		}
+		// The primary runs the registered instance (a nil seasonSvc). Its batch is unregistered, so
+		// the export writes everything, as a card pressed on its own should.
+		origin := newBatch(triggerManual).forYear(seasonYear(year, primary)).forDebug(debug)
+		runErr := orchestrator.runJobToEnd(ctx, syncType, origin, seasonSvc)
 		// The job has ended: let the slot go before draining the queue, so the drain does not
 		// hold the all-seasons re-sync off for its whole length.
 		releaseRun()
 		if runErr != nil {
 			// Log error (could also store in DB)
 			e.App.Logger().Error("Individual sync failed", "syncType", syncType, "year", year, "error", runErr)
-		}
-
-		// Reset debug flag after sync completes
-		if debug && seasonSvc == nil {
-			if service := orchestrator.GetService(syncType); service != nil {
-				if debuggable, ok := service.(Debuggable); ok {
-					debuggable.SetDebug(false)
-				}
-			}
 		}
 
 		// Process queue after individual sync completes
@@ -823,9 +822,15 @@ func handleIndividualSync(e *core.RequestEvent, scheduler *Scheduler, syncType s
 	})
 }
 
-// handleRefreshBunking triggers a full bunking refresh: bunks -> bunk_plans -> bunk_assignments
+// handleRefreshBunking triggers a full bunking refresh: bunks -> bunk_plans -> bunk_assignments,
+// for the season staff are viewing (?year=, absent = the primary).
 func handleRefreshBunking(e *core.RequestEvent, scheduler *Scheduler) error {
 	orchestrator := scheduler.GetOrchestrator()
+
+	year, primary, err := viewedSeason(e.Request.URL.Query().Get("year"))
+	if err != nil {
+		return answerSeasonError(e, err)
+	}
 
 	// Check if any bunking-related sync is already running
 	for _, job := range GetRefreshBunkingJobs() {
@@ -837,14 +842,36 @@ func handleRefreshBunking(e *core.RequestEvent, scheduler *Scheduler) error {
 		}
 	}
 
-	// Run bunks -> bunk_plans -> bunk_assignments sequentially
+	// A season other than the primary runs every job on its own instance, or nothing: a job with
+	// none would otherwise fall back to the registered one, which is the primary's.
+	batch := newBatch(triggerManual)
+	var overrides map[string]Service
+	if year != primary {
+		svcs := orchestrator.yearServices(year, false)
+		overrides = make(map[string]Service, len(svcs))
+		for _, job := range GetRefreshBunkingJobs() {
+			if svcs[job] == nil {
+				return e.JSON(http.StatusInternalServerError, map[string]any{
+					"error": fmt.Sprintf("Could not build the %d refresh: no season instance for %s", year, job),
+				})
+			}
+			overrides[job] = svcs[job]
+		}
+		batch = batch.forYear(year)
+	}
+
+	// Run bunks -> bunk_plans -> bunk_assignments sequentially, holding the staff queue throughout
+	releaseSlot := orchestrator.holdRunSlot()
 	go func() {
+		defer releaseSlot()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 
-		if err := orchestrator.RunSyncSequence(ctx, GetRefreshBunkingJobs()); err != nil {
-			e.App.Logger().Error("Refresh bunking failed", "error", err)
+		if err := orchestrator.runSyncSequence(ctx, GetRefreshBunkingJobs(), overrides, batch); err != nil {
+			slog.Error("Refresh bunking failed", "error", err, "year", year)
 		}
+		releaseSlot()
+		processQueuedSyncs(orchestrator)
 	}()
 
 	return e.JSON(http.StatusOK, map[string]any{
@@ -1034,13 +1061,18 @@ func handleRefreshFamilyCamp(e *core.RequestEvent, scheduler *Scheduler) error {
 		batch = batch.forYear(year)
 	}
 
+	// The chain holds the staff queue for its whole length, as Refresh Bunking does.
+	releaseSlot := orchestrator.holdRunSlot()
 	go func() {
+		defer releaseSlot()
 		ctx, cancel := context.WithTimeout(context.Background(), refreshFamilyCampTimeout)
 		defer cancel()
 
 		if err := orchestrator.runSyncSequence(ctx, GetRefreshFamilyCampJobs(), overrides, batch); err != nil {
 			e.App.Logger().Error("Refresh family camp failed", "error", err, "session", session, "year", year)
 		}
+		releaseSlot()
+		processQueuedSyncs(orchestrator)
 	}()
 
 	return e.JSON(http.StatusOK, map[string]any{
@@ -1213,10 +1245,20 @@ func handleBunkRequestsUpload(e *core.RequestEvent, scheduler *Scheduler) error 
 	if err != nil {
 		return answerSeasonError(e, err)
 	}
-	primary, err := ParseSeasonYear()
-	if err != nil {
-		return e.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
+	// Before the file is saved: every nightly import reads the saved one.
+	if stored, storedErr := enrolledCampersWithAnswers(scheduler.app, uploadYear); storedErr != nil {
+		slog.Warn("Could not check who the uploaded CSV leaves out", "year", uploadYear, "error", storedErr)
+	} else if covered := countCovered(csvPersonIDsIn(uploadResult.data), stored); leavesOutMost(covered, len(stored)) {
+		slog.Warn("Refused a CSV that leaves out most campers",
+			"year", uploadYear, "in_file", covered, "stored", len(stored))
+		return e.JSON(http.StatusBadRequest, map[string]any{
+			"error": fmt.Sprintf("This file has only %d of the %d campers whose %d requests are already here, "+
+				"so nothing was changed.", covered, len(stored), uploadYear),
+			"details": "Importing it would delete everyone else's requests. Export the report for the whole season " +
+				"from CampMinder and upload that.",
+		})
 	}
+
 	csvDir := filepath.Join(scheduler.app.DataDir(), "bunk_requests")
 
 	latestPath, err := saveCSVWithBackup(csvDir, uploadYear, uploadResult.data)
@@ -1225,18 +1267,21 @@ func handleBunkRequestsUpload(e *core.RequestEvent, scheduler *Scheduler) error 
 	}
 	slog.Info("CSV file saved", "year", uploadYear, "path", latestPath)
 
-	// Update metadata
-	metadata := map[string]any{
-		"filename":     uploadResult.filename,
-		"uploaded_at":  time.Now().Format(time.RFC3339),
-		"size":         len(uploadResult.data),
-		"header_count": len(headers),
-		"year":         uploadYear,
-	}
-	metadataPath := filepath.Join(csvDir, "upload_metadata.json")
-	metadataJSON, _ := json.MarshalIndent(metadata, "", "  ")
-	if err := os.WriteFile(metadataPath, metadataJSON, 0600); err != nil {
-		slog.Warn("Error writing upload metadata", "error", err)
+	// Record when it was uploaded. Without that the import would judge this file by the last upload's
+	// time and could refuse it as older (bunk_upload_guard.go), so failing here fails the upload.
+	if err := writeUploadMetadata(csvDir, &uploadMetadataFile{
+		BunkRequestsUploadMetadata: BunkRequestsUploadMetadata{
+			Filename:   uploadResult.filename,
+			UploadedAt: time.Now().Format(time.RFC3339),
+		},
+		Size:        len(uploadResult.data),
+		HeaderCount: len(headers),
+		Year:        uploadYear,
+	}); err != nil {
+		slog.Error("Error writing upload metadata", "error", err)
+		return e.JSON(http.StatusInternalServerError, map[string]any{
+			"error": "Could not record when the file was uploaded, so it was not imported; upload it again",
+		})
 	}
 
 	// Optionally trigger sync and/or process_requests
@@ -1245,77 +1290,22 @@ func handleBunkRequestsUpload(e *core.RequestEvent, scheduler *Scheduler) error 
 	runProcessRequests := runProcessRequestsParam == boolTrueStr || runProcessRequestsParam == "1"
 
 	// process_requests only runs if sync also runs (it depends on sync completing first)
-	processRequestsStarted := runSync && runProcessRequests
-
+	queued := false
 	if runSync {
-		orchestrator := scheduler.GetOrchestrator()
-		if !orchestrator.IsRunning("bunk_requests") {
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-				defer cancel()
-
-				// Run bunk_requests sync first and wait for completion. A CSV upload is an
-				// operator action, so this is a manual batch of one. A prior season's upload
-				// imports with that season's own instance, which reads <year>_latest.csv;
-				// the registered one would import the primary's file.
-				var syncErr error
-				if uploadYear == primary {
-					syncErr = orchestrator.runSyncAndWait(ctx, "bunk_requests", newBatch(triggerManual))
-				} else if svc := orchestrator.seasonInstance("bunk_requests", uploadYear, false); svc == nil {
-					syncErr = fmt.Errorf("no %d instance for bunk_requests", uploadYear)
-				} else {
-					syncErr = orchestrator.runForSeason(ctx, "bunk_requests", uploadYear, svc)
-				}
-				if syncErr != nil {
-					slog.Warn("Error running bunk_requests sync", "error", syncErr)
-					return // Don't run process_requests if sync failed
-				}
-
-				// Chain process_requests after bunk_requests completes
-				if runProcessRequests {
-					slog.Info("Chaining process_requests after bunk_requests sync")
-					markErr := orchestrator.markSyncRunningForYear("process_requests", seasonYear(uploadYear, primary))
-					if markErr != nil {
-						slog.Warn("Could not mark process_requests running (may already be running)", "error", markErr)
-					} else {
-						// Fresh context — don't share the upload's shorter timeout
-						processCtx, processCancel := context.WithTimeout(context.Background(), getProcessRequestsTimeout())
-						defer processCancel()
-
-						processor := NewRequestProcessor(scheduler.app)
-						// Clear existing bunk_requests for reprocessed persons/fields
-						// to avoid unique constraint violations on re-upload
-						processor.ClearExisting = true
-						// Always collect pipeline traces for CSV uploads
-						processor.CollectTraces = true
-						processor.Trigger = "upload"
-						// The upload's season, not the primary (0 keeps "the primary").
-						processor.Year = seasonYear(uploadYear, primary)
-
-						// Panic recovery — matches /process-requests endpoint pattern
-						defer func() {
-							if r := recover(); r != nil {
-								slog.Error("process_requests panicked", "panic", r)
-								orchestrator.FinalizeSyncStatus("process_requests", Stats{}, fmt.Errorf("panic: %v", r))
-							}
-						}()
-
-						// No force (intake handles processed flags), but clear_existing
-						// is set above to avoid unique constraint collisions on re-upload
-						procErr := processor.Sync(processCtx)
-						orchestrator.FinalizeSyncStatus("process_requests", processor.GetStats(), procErr)
-					}
-				}
-			}()
+		requestedBy := ""
+		if e.Auth != nil {
+			requestedBy = e.Auth.GetString("email")
 		}
+		queued = scheduler.GetOrchestrator().startUpload(scheduler.app, uploadYear, runProcessRequests, requestedBy)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{
 		"message":                  "CSV uploaded successfully",
 		"filename":                 uploadResult.filename,
 		"header_count":             len(headers),
-		"sync_started":             runSync,
-		"process_requests_started": processRequestsStarted,
+		"sync_started":             runSync && !queued,
+		"process_requests_started": runSync && runProcessRequests && !queued,
+		"queued":                   queued,
 		"year":                     uploadYear,
 	})
 }
@@ -1554,20 +1544,34 @@ func handleSyncStatus(e *core.RequestEvent, scheduler *Scheduler) error {
 		statuses["_historical_sync_year"] = orchestrator.GetHistoricalSyncYear()
 	}
 
+	// Whether Cancel would stop anything, and the seasons whose last full run stopped early with
+	// the jobs it never reached (run_controls.go).
+	statuses["_cancelable"] = orchestrator.IsCancelable()
+	statuses["_stopped_runs"] = orchestrator.StoppedRuns()
+
+	// The jobs that go by enrollment have waited several nights in a row (enrollment_hold_notice.go).
+	holdYear := viewedYear
+	if holdYear == 0 {
+		holdYear = primary
+	}
+	if hold := enrollmentHoldNights(scheduler.app, holdYear); hold != nil {
+		statuses["_enrollment_hold"] = hold
+	}
+
 	// Season fields: the primary season (`_configured_year`), the seasons the scheduled runs
 	// cover, and whether the env override or the Oct 15 rule picked the primary.
 	for k, v := range seasonStatusFields() {
 		statuses[k] = v
 	}
 
-	// Add bunk requests CSV upload metadata if a CSV has ever been uploaded.
-	// Read failures are logged but not surfaced — the absence of this field is
-	// indistinguishable from "no upload yet" on the frontend, which is the
-	// correct fallback either way.
-	if meta, err := readBunkRequestsUploadMetadata(scheduler.app.DataDir()); err != nil {
+	// Each season's newest bunk-request CSV upload, by season year: a season that never had one is
+	// absent, so the top bar says nothing for it. The whole map whatever ?year= asks, because the
+	// top bar reads this payload without a year. Read failures are logged but not surfaced: "no
+	// upload yet" is the right thing for the frontend to show either way.
+	if uploads, err := readBunkRequestsUploads(scheduler.app.DataDir()); err != nil {
 		slog.Warn("Failed to read bunk_requests upload metadata", "error", err)
-	} else if meta != nil {
-		statuses["_bunk_requests_upload"] = meta
+	} else if len(uploads) > 0 {
+		statuses["_bunk_requests_uploads"] = uploads
 	}
 
 	// Add queue info
@@ -1796,16 +1800,17 @@ func handleUnifiedSync(e *core.RequestEvent, scheduler *Scheduler) error {
 			slog.Info("Unified sync: historical replay skipping jobs", "year", year, "skip", skip)
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), unifiedTimeout(includeCustomValues))
 		defer cancel()
 
 		// Store cancel function so running sync can be canceled
-		orchestrator.SetActiveSyncCancel(cancel)
-		defer orchestrator.ClearActiveSyncCancel()
+		clearCancel := orchestrator.SetActiveSyncCancel(cancel)
+		defer clearCancel()
 
 		if err := orchestrator.RunSyncWithOptions(ctx, opts); err != nil {
 			slog.Error("Unified sync failed", "year", year, "service", service, "error", err)
 		}
+		clearCancel() // this run is over; what the queue starts next has its own
 
 		// Process queue after sync completes
 		processQueuedSyncs(orchestrator)
@@ -1825,8 +1830,9 @@ func handleUnifiedSync(e *core.RequestEvent, scheduler *Scheduler) error {
 	return e.JSON(http.StatusOK, started)
 }
 
-// processQueuedSyncs processes the next item in the sync queue
-// Handles all three types: unified, phase, and individual
+// processQueuedSyncs runs the queued staff presses, one after another, until none is left or
+// another run is in flight (takeQueuedSync). Every run calls it when it ends, having first let go
+// of its running flag or queue slot. The last run to end is the one that starts the queue.
 func processQueuedSyncs(orchestrator *Orchestrator) {
 	// Panic recovery to ensure sync flags are cleared if something goes wrong
 	defer func() {
@@ -1836,12 +1842,19 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 		}
 	}()
 
-	// Dequeue next item
-	qs := orchestrator.DequeueUnifiedSync()
-	if qs == nil {
-		return // Queue is empty
+	for {
+		qs, release := orchestrator.takeQueuedSync()
+		if qs == nil {
+			return
+		}
+		runQueuedSync(orchestrator, qs)
+		release()
 	}
+}
 
+// runQueuedSync runs one queued press to its end. Handles every type: unified, phase, individual and
+// a CSV upload.
+func runQueuedSync(orchestrator *Orchestrator, qs *QueuedSync) {
 	slog.Info("Processing queued sync",
 		"id", qs.ID,
 		"type", qs.Type,
@@ -1850,12 +1863,11 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 	)
 
 	// Run the queued sync with cancel support
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), queuedTimeout(qs))
 	defer cancel()
 
 	// Store cancel function so running sync can be canceled
-	orchestrator.SetActiveSyncCancel(cancel)
-	defer orchestrator.ClearActiveSyncCancel()
+	defer orchestrator.SetActiveSyncCancel(cancel)()
 
 	// Handle based on queue item type
 	switch qs.Type {
@@ -1872,8 +1884,7 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 		batch := newBatch(triggerManual).forYear(qs.Year)
 
 		// The phase holds a queue slot for its whole run, so the all-seasons re-sync cannot start
-		// in a gap between two of its jobs. Released after the loop, not deferred: a defer here
-		// would hold the slot through the recursive processQueuedSyncs below.
+		// in a gap between two of its jobs.
 		releasePhase, claimErr := orchestrator.claimPhaseRun(ctx)
 		if claimErr != nil {
 			slog.Error("Queued phase sync abandoned while waiting for the queues", "phase", phase, "error", claimErr)
@@ -1918,7 +1929,7 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 				continue
 			} else if seasonSvc != nil {
 				slog.Info("Queued phase sync: Running job", "phase", phase, "job", jobID, "year", qs.Year)
-				if err := orchestrator.runSyncAndWaitWithService(ctx, jobID, batch, seasonSvc); err != nil {
+				if err := orchestrator.runJobToEnd(ctx, jobID, batch, seasonSvc); err != nil {
 					slog.Error("Queued phase sync: job failed", "phase", phase, "job", jobID, "error", err)
 				}
 				continue
@@ -1940,7 +1951,7 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 			}
 
 			slog.Info("Queued phase sync: Running job", "phase", phase, "job", jobID, "year", qs.Year)
-			if err := orchestrator.runSyncAndWait(ctx, jobID, batch); err != nil {
+			if err := orchestrator.runJobToEnd(ctx, jobID, batch, nil); err != nil {
 				slog.Error("Queued phase sync: job failed",
 					"phase", phase, "job", jobID, "error", err)
 				// Continue with next job even if one fails
@@ -1957,6 +1968,9 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 		}
 		releasePhase()
 		slog.Info("Queued phase sync completed", "id", qs.ID, "phase", phase, "year", qs.Year)
+
+	case queuedTypeUpload:
+		orchestrator.runQueuedUpload(ctx, qs)
 
 	case "individual":
 		// The job holds a queue slot while it runs, so the all-seasons re-sync cannot take its
@@ -2007,15 +2021,13 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 		}
 
 		origin := newBatch(triggerManual).forYear(qs.Year)
-		if err := orchestrator.runSyncAndWait(ctx, qs.Service, origin); err != nil {
+		if err := orchestrator.runJobToEnd(ctx, qs.Service, origin, nil); err != nil {
 			slog.Error("Queued individual sync failed",
 				"id", qs.ID, "job", qs.Service, "year", qs.Year, "error", err)
 		} else {
 			slog.Info("Queued individual sync completed",
 				"id", qs.ID, "job", qs.Service, "year", qs.Year)
 		}
-		// Released here, not deferred: a defer would hold the slot through the recursive
-		// processQueuedSyncs below.
 		releaseRun()
 
 		// Clear debug flag after job completes
@@ -2085,9 +2097,6 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 	default:
 		slog.Error("Unknown queued sync type", "id", qs.ID, "type", qs.Type)
 	}
-
-	// Recursively process next item in queue
-	processQueuedSyncs(orchestrator)
 }
 
 // handleCancelQueuedSync handles canceling a queued sync by ID
@@ -2269,6 +2278,60 @@ func answerGoogleWritesRefused(e *core.RequestEvent) error {
 	return e.JSON(http.StatusBadRequest, map[string]any{"error": google.ErrWritesRefused.Error()})
 }
 
+// exportButtonTimeout bounds one press of the export button.
+const exportButtonTimeout = 10 * time.Minute
+
+// exportButtonRun is one press of the export button, as the run the orchestrator registers. It
+// sets the shared export's fields inside Sync, once the run holds the job's slot, so a refused
+// press never touches an export that is running.
+type exportButtonRun struct {
+	export         *MultiWorkbookExport
+	years          []int // empty = a full export of season
+	includeGlobals bool  // with years only
+	season         int   // the current season
+}
+
+// GetStats implements Service.
+func (r *exportButtonRun) GetStats() Stats { return r.export.GetStats() }
+
+// Sync implements Service.
+func (r *exportButtonRun) Sync(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, exportButtonTimeout)
+	defer cancel()
+
+	if len(r.years) > 0 {
+		slog.Info("Starting multi-workbook export for specific years",
+			"years", r.years,
+			"includeGlobals", r.includeGlobals,
+		)
+		return r.export.SyncForYears(ctx, r.years, r.includeGlobals)
+	}
+
+	// Default: full export (globals + current year). r.export is the orchestrator's
+	// long-lived singleton, also reachable from other call sites that mutate one of
+	// its fields and never reset it -- three generic YearSetter sites (a queued
+	// "Run Phase -> Export", a queued individual run, the synchronous phase-run
+	// handler) for year and the changed-collections filter, and RunSyncWithOptions'
+	// dry-run loop for dryRun. This standalone button is none of those runs, so it
+	// cannot assume the instance still holds what a plain click means.
+	//
+	// THE RULE, stated once so it does not have to be rediscovered a fourth time:
+	// every field Sync() reads gets set explicitly, right here, in this one block.
+	// This has been found the hard way three separate times -- year (fix round 2
+	// Critical #3, TestHandleMultiWorkbookExportDefaultBranchResetsYear), the
+	// changed-collections filter (fix round 2 Critical #3, ...ClearsFilter), and
+	// dryRun (final-review Important I2, ...ResetsDryRun) -- and each was found in a
+	// separate round because the first two fixes did not say this out loud.
+	r.export.SetYear(r.season)
+	// nil means "export everything" (ChangedCollectionsAware's doc comment) -- spec
+	// §5's one entry point that must mean it.
+	r.export.SetChangedCollections(nil)
+	// A dry-run full sync's SetDryRun(true) must not silently skip this button's write.
+	r.export.SetDryRun(false)
+	slog.Info("Starting multi-workbook export for current year", "year", r.season)
+	return r.export.Sync(ctx)
+}
+
 // handleMultiWorkbookExport handles the multi-workbook export
 // Exports globals to a dedicated workbook and year data to per-year workbooks.
 // Query parameters:
@@ -2342,15 +2405,6 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 
 	orchestrator := scheduler.GetOrchestrator()
 
-	// Check if already running
-	if orchestrator.IsRunning("multi_workbook_export") {
-		return e.JSON(http.StatusConflict, map[string]any{
-			"error":    "Multi-workbook export already in progress",
-			"status":   "running",
-			"syncType": "multi_workbook_export",
-		})
-	}
-
 	// Get the service
 	service := orchestrator.GetService("multi_workbook_export")
 	multiExport, ok := service.(*MultiWorkbookExport)
@@ -2361,48 +2415,29 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 		})
 	}
 
-	// Run in background
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-
-		if len(years) > 0 {
-			// Export specific years
-			slog.Info("Starting multi-workbook export for specific years",
-				"years", years,
-				"includeGlobals", includeGlobals,
-			)
-			if err := multiExport.SyncForYears(ctx, years, includeGlobals); err != nil {
-				slog.Error("Multi-workbook export failed", "error", err, "years", years)
-			}
-		} else {
-			// Default: full export (globals + current year). multiExport is the orchestrator's
-			// long-lived singleton, also reachable from other call sites that mutate one of
-			// its fields and never reset it -- three generic YearSetter sites (a queued
-			// "Run Phase -> Export", a queued individual run, the synchronous phase-run
-			// handler) for year and the changed-collections filter, and RunSyncWithOptions'
-			// dry-run loop for dryRun. This standalone button is none of those runs, so it
-			// cannot assume the instance still holds what a plain click means.
-			//
-			// THE RULE, stated once so it does not have to be rediscovered a fourth time:
-			// every field Sync() reads gets set explicitly, right here, in this one block.
-			// This has been found the hard way three separate times -- year (fix round 2
-			// Critical #3, TestHandleMultiWorkbookExportDefaultBranchResetsYear), the
-			// changed-collections filter (fix round 2 Critical #3, ...ClearsFilter), and
-			// dryRun (final-review Important I2, ...ResetsDryRun) -- and each was found in a
-			// separate round because the first two fixes did not say this out loud.
-			multiExport.SetYear(currentSeason)
-			// nil means "export everything" (ChangedCollectionsAware's doc comment) -- spec
-			// §5's one entry point that must mean it.
-			multiExport.SetChangedCollections(nil)
-			// A dry-run full sync's SetDryRun(true) must not silently skip this button's write.
-			multiExport.SetDryRun(false)
-			slog.Info("Starting multi-workbook export for current year", "year", currentSeason)
-			if err := multiExport.Sync(ctx); err != nil {
-				slog.Error("Multi-workbook export failed", "error", err)
-			}
-		}
-	}()
+	// The run is filed under the season it writes. No screen asks for several at once; such a
+	// run is filed under the primary.
+	origin := newBatch(triggerManual)
+	if len(years) == 1 {
+		origin = origin.forYear(seasonYear(years[0], currentSeason))
+	}
+	run := &exportButtonRun{
+		export: multiExport, years: years, includeGlobals: includeGlobals, season: currentSeason,
+	}
+	// The check for a running export and the start are one step in the orchestrator, so of two
+	// presses only one starts.
+	if err := orchestrator.RunSingleSyncWithService(
+		context.Background(), "multi_workbook_export", run, origin,
+	); err != nil {
+		const running = "Multi-workbook export already in progress"
+		return e.JSON(http.StatusConflict, map[string]any{
+			"error": running,
+			// What the PocketBase client shows by default; the web app reads `error`.
+			"message":  running,
+			"status":   "running",
+			"syncType": "multi_workbook_export",
+		})
+	}
 
 	// Build response
 	response := map[string]any{
@@ -2633,7 +2668,17 @@ func handleFinancialTransactionsSync(e *core.RequestEvent, scheduler *Scheduler)
 	orchestrator := scheduler.GetOrchestrator()
 	syncType := "financial_transactions"
 
-	// Check if already running
+	yearParam := e.Request.URL.Query().Get("year")
+
+	// A synced season (absent = the primary) runs like every other card: it shows as running, is
+	// on record under the season pressed, and waits its turn behind a running job.
+	if _, _, err := viewedSeason(yearParam); err == nil {
+		return handleIndividualSync(e, scheduler, syncType)
+	}
+
+	// Any other season is an operator's one-season re-read, outside the run records. It stays
+	// apart on purpose: a run filed under a closed season only creates (closed_season_create_only.go),
+	// and this re-read updates.
 	if orchestrator.IsRunning(syncType) {
 		return e.JSON(http.StatusConflict, map[string]any{
 			"error":    "Sync already in progress",
@@ -2642,69 +2687,40 @@ func handleFinancialTransactionsSync(e *core.RequestEvent, scheduler *Scheduler)
 		})
 	}
 
-	// Parse optional year parameter for historical sync
 	configured, _ := ParseSeasonYear() // 0 on error: the calendar year alone bounds ?year=
-	year, err := transactionBackfillYear(e.Request.URL.Query().Get("year"), time.Now(), configured)
+	year, err := transactionBackfillYear(yearParam, time.Now(), configured)
 	if err != nil {
 		return e.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})
 	}
-
-	// For historical sync, use year-specific client
-	if year > 0 {
-		// Run in background with year override
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-			defer cancel()
-
-			slog.Info("Starting financial_transactions historical sync", "year", year)
-
-			// Clone the client with the specified year
-			if orchestrator.baseClient == nil {
-				slog.Error("Cannot run historical sync - baseClient is nil")
-				return
-			}
-			yearClient := orchestrator.baseClient.CloneWithYear(year)
-
-			// Create a new service with the year client
-			yearService := NewFinancialTransactionsSync(scheduler.app, yearClient)
-
-			orchestrator.backfillTransactions(ctx, yearService, year)
-		}()
-
-		return e.JSON(http.StatusOK, map[string]any{
-			"message":  "Financial transactions historical sync started",
-			"status":   "started",
-			"syncType": syncType,
-			"year":     year,
-		})
+	if year == 0 {
+		// No year, and the primary itself cannot be resolved (an invalid CAMPMINDER_SEASON_ID).
+		return handleIndividualSync(e, scheduler, syncType)
 	}
 
-	// Current year: run in background using standard sync
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 
-		slog.Info("Starting financial_transactions sync")
-		if err := orchestrator.RunSingleSync(ctx, syncType); err != nil {
-			slog.Error("Financial transactions sync failed", "error", err)
-		} else {
-			service := orchestrator.GetService(syncType)
-			if service != nil {
-				stats := service.GetStats()
-				slog.Info("Financial transactions sync completed",
-					"created", stats.Created,
-					"updated", stats.Updated,
-					"skipped", stats.Skipped,
-					"errors", stats.Errors,
-				)
-			}
+		slog.Info("Starting financial_transactions historical sync", "year", year)
+
+		// Clone the client with the specified year
+		if orchestrator.baseClient == nil {
+			slog.Error("Cannot run historical sync - baseClient is nil")
+			return
 		}
+		yearClient := orchestrator.baseClient.CloneWithYear(year)
+
+		// Create a new service with the year client
+		yearService := NewFinancialTransactionsSync(scheduler.app, yearClient)
+
+		orchestrator.backfillTransactions(ctx, yearService, year)
 	}()
 
 	return e.JSON(http.StatusOK, map[string]any{
-		"message":  "Financial transactions sync started",
+		"message":  "Financial transactions historical sync started",
 		"status":   "started",
 		"syncType": syncType,
+		"year":     year,
 	})
 }
 
@@ -3190,7 +3206,7 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 
 	// Run phase jobs in background
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
+		ctx, cancel := context.WithTimeout(context.Background(), phaseSyncTimeout)
 		defer cancel()
 
 		// One phase is one queue and so one batch, filed under the requested year rather
@@ -3226,11 +3242,9 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 
 		// Run jobs sequentially in order
 		for _, jobID := range jobs {
-			select {
-			case <-ctx.Done():
-				slog.Error("Phase sync canceled", "phase", phase, "error", ctx.Err())
-				return
-			default:
+			if err := ctx.Err(); err != nil {
+				slog.Error("Phase sync canceled", "phase", phase, "error", err)
+				break
 			}
 
 			// The prior synced season runs its own instance (see phaseSeasonInstance).
@@ -3240,7 +3254,7 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 				continue
 			} else if seasonSvc != nil {
 				slog.Info("Running phase job", "phase", phase, "job", jobID, "year", year)
-				if err := orchestrator.runSyncAndWaitWithService(ctx, jobID, batch, seasonSvc); err != nil {
+				if err := orchestrator.runJobToEnd(ctx, jobID, batch, seasonSvc); err != nil {
 					slog.Error("Phase job failed", "phase", phase, "job", jobID, "error", err)
 				}
 				continue
@@ -3261,7 +3275,7 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 			}
 
 			slog.Info("Running phase job", "phase", phase, "job", jobID, "year", year)
-			if err := orchestrator.runSyncAndWait(ctx, jobID, batch); err != nil {
+			if err := orchestrator.runJobToEnd(ctx, jobID, batch, nil); err != nil {
 				slog.Error("Phase job failed", "phase", phase, "job", jobID, "error", err)
 				// Continue with next job even if one fails
 			}
@@ -3277,6 +3291,7 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 		}
 
 		slog.Info("Phase sync completed", "phase", phase, "year", year)
+		releasePhase() // the queue starts only once this run no longer counts as one
 
 		// Process queue after phase sync completes
 		processQueuedSyncs(orchestrator)

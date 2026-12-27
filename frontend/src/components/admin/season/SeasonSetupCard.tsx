@@ -17,6 +17,7 @@ import {
   KIT_CARD,
   KIT_CARD_HEADING,
   KIT_DATE,
+  KIT_FGRID_LABEL,
   KIT_FLABEL,
   KIT_SMALL,
 } from '../../../kit/tokens'
@@ -44,11 +45,16 @@ const AID_DEADLINE_TITLE =
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
-function failureWords({ saved, failed }: SaveOutcome): string {
+function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
   if (failed === null) return ''
-  const refused = `${sentence(failed.part)} not saved: ${failed.message}`
-  if (saved.length === 0) return refused
-  return `${refused.replace(/\.$/, '')}. Saved: ${saved.join(', ')}.`
+  // Goals are written in two goes, the lowered ones first
+  const partly = saved.includes(failed.part)
+  const rest = saved
+    .filter((part) => part !== failed.part)
+    .map((part) => (part === 'goals' && goalsLeft ? 'some goals' : part))
+  const refused = `${partly ? `Some ${failed.part}` : sentence(failed.part)} not saved: ${failed.message}`
+  if (rest.length === 0) return refused
+  return `${refused.replace(/\.$/, '')}. Saved: ${rest.join(', ')}.`
 }
 
 export function SeasonSetupCard() {
@@ -67,10 +73,9 @@ export function SeasonSetupCard() {
 
   if (loaded === null)
     return error === null ? (
-      <LoadingBlock variant="admin">Loading the season...</LoadingBlock>
+      <LoadingBlock>Loading the season...</LoadingBlock>
     ) : (
       <ErrorPanel
-        variant="centerIcon"
         title={<>Failed to load the season: {error.message}</>}
         action={
           <button type="button" className={KIT_BTN2} onClick={retry}>
@@ -121,7 +126,7 @@ export function SeasonSetupCard() {
 
   const dateBox = (field: SeasonField, label: string, title: string, disabled = false) => (
     <label key={field} className="inline-flex items-center gap-2" title={title}>
-      <span className={KIT_FLABEL}>{label}</span>
+      <span className={KIT_FGRID_LABEL}>{label}</span>
       <input
         type="date"
         className={KIT_DATE}
@@ -154,7 +159,7 @@ export function SeasonSetupCard() {
           className="inline-flex items-center gap-2"
           title="A session this full reads as limited on Analytics › Availability."
         >
-          <span className={KIT_FLABEL}>Limited at</span>
+          <span className={KIT_FGRID_LABEL}>Limited at</span>
           <NumberBox
             label="Limited at"
             value={typeof limitedAt === 'number' ? limitedAt : null}
@@ -185,7 +190,7 @@ export function SeasonSetupCard() {
       </div>
 
       {lastYear.available && lastYear.noSessions && (
-        <StateLine tone="mutedSm" className="mb-1.5">
+        <StateLine className="mb-1.5">
           No sessions found for {year}. Run a sync to import session data first.
         </StateLine>
       )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { BUDGET } from './budgetFixtures'
+import { BUDGET, pastBudget } from './budgetFixtures'
 import {
   belowSummary,
   budgetDescription,
@@ -123,5 +123,53 @@ describe('belowSummary: CampMinder aid on no request (D170)', () => {
 describe('belowSummary scope (mutation guard)', () => {
   it('a one-pool summary leaves the no-request outside grants out', () => {
     expect(belowSummary(BUDGET, 'pool_b')).toBe('outside grants $3,100 · 1 held request')
+  })
+})
+
+describe('the fold lines on a past date read — for a figure the server left empty (never a real zero)', () => {
+  it('needs an offer, pending approval and held; the posted counts it kept stay', () => {
+    expect(standsSummary(pastBudget().strip)).toBe(
+      'needs an offer — · pending approval — · held — · posted Round 1 367, Round 2 23, Round 3 6 req'
+    )
+    expect(standsSummary(pastBudget().strip, true)).toMatch(
+      /^needs an offer —, not rebuilt for that date · /
+    )
+  })
+
+  it('one unknown round makes the sum unknown, not smaller', () => {
+    const strip = BUDGET.strip.map((r) => (r.round === 2 ? { ...r, held: null } : r))
+    expect(standsSummary(strip)).toContain('· held — ·')
+  })
+
+  it('posted counts nobody can replay', () => {
+    const strip = BUDGET.strip.map((r) => ({ ...r, posted: null }))
+    expect(standsSummary(strip)).toMatch(/ · posted —$/)
+    const one = BUDGET.strip.map((r) => (r.round === 3 ? { ...r, posted: null } : r))
+    expect(standsSummary(one)).toMatch(/ · posted Round 1 367, Round 2 23, Round 3 — req$/)
+  })
+
+  it('outside grants, the outside fund and the held requests', () => {
+    expect(belowSummary(pastBudget(), null)).toBe(
+      'outside grants — · a named outside fund — · — held requests'
+    )
+    // with no outside fund at all there is nothing to leave unknown: nothing is said, as on a live read
+    expect(belowSummary(pastBudget(), 'pool_b')).toBe('outside grants — · — held requests')
+  })
+
+  it("All pools' outside grants need both parts; a pool's own never waits on the grants on no request", () => {
+    const offUnknown = { ...BUDGET, outside_grants_off_requests: null }
+    expect(belowSummary(offUnknown, null)).toMatch(/^outside grants — · /)
+    expect(belowSummary(offUnknown, 'pool_b')).toBe('outside grants $3,100 · 1 held request')
+  })
+
+  it('the demand counts beside the asks', () => {
+    expect(demandSummary(pastBudget().total)).toBe(
+      'Round 2 asks so far $34,700 (33 req) · Round 1 unmet ask — (—)'
+    )
+    const noAsks = {
+      ...BUDGET.total,
+      demand: { ...BUDGET.total.demand, round2_asks: null, round2_asked: null },
+    }
+    expect(demandSummary(noAsks)).toMatch(/^Round 2 asks so far — \(—\) · /)
   })
 })

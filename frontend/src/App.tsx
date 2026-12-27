@@ -8,7 +8,13 @@ import { CurrentYearProvider } from './contexts/CurrentYearContext'
 import { ScenarioProvider } from './contexts/ScenarioContext'
 import { LockGroupProvider } from './contexts/LockGroupContext'
 import { ProgramProvider } from './contexts/ProgramContext'
+import { SeasonGate } from './components/SeasonGate'
 import { SeasonRedirect } from './components/SeasonRedirect'
+import {
+  ConfigMovedRedirect,
+  LodgingMovedRedirect,
+  ManageRedirect,
+} from './components/ManageRedirects'
 import { RootRedirect } from './components/RootRedirect'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewAsPreviewNote } from './components/ViewAsPreviewNote'
@@ -19,10 +25,9 @@ import { RequirePermission } from './components/RequirePermission'
 import { Permission } from './constants/permissions'
 import { MONEY_OPEN_PERMISSIONS } from './config/aidNav'
 import { CAMPERSHIPS_OPEN_PERMISSIONS } from './config/programAccess'
-import { usePermissions } from './hooks/usePermissions'
-import { useAuth } from './contexts/AuthContext'
 import { LINEAGE_ROUTE } from './config/lineageRoute'
-import { MANAGE_TABS, canSeeTab } from './config/manageTabs'
+import { SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from './config/summerSetup'
+import { WEEKEND_SETUP_PATH } from './config/weekendSetup'
 import { AuthLayout } from './layouts/AuthLayout'
 import { AppLayout } from './layouts/AppLayout'
 import { PageSkeleton } from './kit/States'
@@ -40,12 +45,12 @@ const CamperDetail = lazy(() => import('./components/CamperDetail'))
 const SyncTab = lazy(() =>
   import('./components/admin/SyncTab').then((m) => ({ default: m.SyncTab }))
 )
-const ConfigTab = lazy(() =>
-  import('./components/admin/ConfigTab').then((m) => ({ default: m.ConfigTab }))
+const SummerSetupPage = lazy(() =>
+  import('./components/admin/SummerSetupPage').then((m) => ({ default: m.SummerSetupPage }))
 )
-const LodgingSettingsTab = lazy(() =>
-  import('./components/admin/lodging/LodgingSettingsTab').then((m) => ({
-    default: m.LodgingSettingsTab,
+const WeekendSetupPage = lazy(() =>
+  import('./components/admin/lodging/WeekendSetupPage').then((m) => ({
+    default: m.WeekendSetupPage,
   }))
 )
 const SheetsTab = lazy(() =>
@@ -128,20 +133,6 @@ function CamperRedirect() {
   return <SeasonRedirect to={`/camper/${camperId}`} />
 }
 
-// Smart redirect to first permitted manage tab
-function ManageRedirect() {
-  const { isLoading } = useAuth()
-  const { hasPermission, isAdmin } = usePermissions()
-
-  if (isLoading) return null // parent Suspense shows skeleton
-
-  const firstPermitted = MANAGE_TABS.find((tab) =>
-    canSeeTab(tab.access, { hasPermission, isAdmin })
-  )
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- MANAGE_TABS is a compile-time constant, always non-empty
-  return <Navigate to={firstPermitted?.path ?? MANAGE_TABS[0]!.path} replace />
-}
-
 function App() {
   // PocketBase auth is ready immediately since it's initialized synchronously
 
@@ -216,6 +207,8 @@ function App() {
                               mixed access requirements (see manageTabs.ts TabAccess). */}
                           <Route path="/manage" element={<AppLayout />}>
                             <Route index element={<ManageRedirect />} />
+                            <Route path="lodging/:section?" element={<LodgingMovedRedirect />} />
+                            <Route path="config/:category?" element={<ConfigMovedRedirect />} />
                             <Route
                               element={
                                 <ErrorBoundary>
@@ -274,44 +267,12 @@ function App() {
                                 }
                               />
                               <Route
-                                path="lodging"
-                                element={<Navigate to="/manage/lodging/units" replace />}
-                              />
-                              <Route
-                                path="lodging/:section"
-                                element={
-                                  <RequirePermission permission={Permission.BUNKING_MANAGE}>
-                                    <ErrorBoundary>
-                                      <Suspense fallback={<PageSkeleton />}>
-                                        <LodgingSettingsTab />
-                                      </Suspense>
-                                    </ErrorBoundary>
-                                  </RequirePermission>
-                                }
-                              />
-                              <Route
                                 path="sync"
                                 element={
                                   <AdminRoute>
                                     <ErrorBoundary>
                                       <Suspense fallback={<PageSkeleton />}>
                                         <SyncTab />
-                                      </Suspense>
-                                    </ErrorBoundary>
-                                  </AdminRoute>
-                                }
-                              />
-                              <Route
-                                path="config"
-                                element={<Navigate to="/manage/config/solver" replace />}
-                              />
-                              <Route
-                                path="config/:category"
-                                element={
-                                  <AdminRoute>
-                                    <ErrorBoundary>
-                                      <Suspense fallback={<PageSkeleton />}>
-                                        <ConfigTab />
                                       </Suspense>
                                     </ErrorBoundary>
                                   </AdminRoute>
@@ -363,6 +324,26 @@ function App() {
                                     <ScenarioComparisonPage />
                                   </Suspense>
                                 </ErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="setup"
+                              element={
+                                <SeasonRedirect
+                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
+                                />
+                              }
+                            />
+                            <Route
+                              path="setup/:tab"
+                              element={
+                                <AdminRoute>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <SummerSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </AdminRoute>
                               }
                             />
                             {/* Redirects for routes moved to global */}
@@ -758,6 +739,22 @@ function App() {
                                 </ErrorBoundary>
                               }
                             />
+                            <Route
+                              path="setup"
+                              element={<SeasonRedirect to={`${WEEKEND_SETUP_PATH}/units`} />}
+                            />
+                            <Route
+                              path="setup/:section"
+                              element={
+                                <RequirePermission permission={Permission.BUNKING_MANAGE}>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <WeekendSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </RequirePermission>
+                              }
+                            />
                             {/* `:sessionRef` is a readable slug (fc1, ww, mw) or
                                 a CampMinder id; `:view?` is optional so a bare
                                 weekend link opens on the roster. The static
@@ -786,9 +783,11 @@ function App() {
                             element={
                               <ErrorBoundary>
                                 <ViewAsPreviewNote />
-                                <Suspense fallback={<PageSkeleton />}>
-                                  <PostCheckPopout />
-                                </Suspense>
+                                <SeasonGate>
+                                  <Suspense fallback={<PageSkeleton />}>
+                                    <PostCheckPopout />
+                                  </Suspense>
+                                </SeasonGate>
                               </ErrorBoundary>
                             }
                           />
@@ -802,9 +801,11 @@ function App() {
                             element={
                               <ErrorBoundary>
                                 <ViewAsPreviewNote />
-                                <Suspense fallback={<PageSkeleton />}>
-                                  <CamperPopout />
-                                </Suspense>
+                                <SeasonGate>
+                                  <Suspense fallback={<PageSkeleton />}>
+                                    <CamperPopout />
+                                  </Suspense>
+                                </SeasonGate>
                               </ErrorBoundary>
                             }
                           />

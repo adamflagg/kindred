@@ -244,7 +244,7 @@ describe('MetricsLayout', () => {
     it('says what Registration Overview counts, under the current filter', () => {
       renderWithRouter('/analytics/registration/overview')
       expect(line()).toHaveTextContent(
-        "2026 · At Camp — Quests and Teens not counted · counted in campers · Summer only: Family Camp, B*Mitzvah and winter programs aren't in Analytics"
+        '2026 · At Camp — Quests and Teens not counted · counted in campers · Summer only: Family Camp, B*Mitzvah and winter programs are only on Forecast'
       )
       expect(screen.queryByText(/analyze registration data/i)).not.toBeInTheDocument()
     })
@@ -388,6 +388,18 @@ describe('MetricsLayout', () => {
       expect(refetch).toHaveBeenCalled()
     })
 
+    it('keeps the page when only a later recount of the season fails', () => {
+      mockSeasonRows.mockReturnValue({
+        hasRows: true,
+        isLoading: false,
+        error: new Error('boom'),
+        refetch: vi.fn(),
+      })
+      renderWithRouter('/analytics/registration/overview')
+      expect(screen.getByTestId('child')).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument()
+    })
+
     it('shows no page and no empty state while the count loads, so no zeros flash', () => {
       mockSeasonRows.mockReturnValue({ hasRows: undefined, isLoading: true })
       renderWithRouter('/analytics/registration/overview')
@@ -460,13 +472,13 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
       renderWithRouter(`/analytics/registration/${page}?duration=4-week%2B`)
       expect(screen.queryByTestId('child')).not.toBeInTheDocument()
       const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
-      expect(line).toHaveTextContent('Teen programs are under Teens.')
+      expect(line.parentElement).toHaveTextContent('Teen programs are under Teens.')
     }
   )
 
   it('sets the sentence at the size of the link in it', () => {
     renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
-    const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+    const line = screen.getByText(/Teen programs are under/)
     const size = KIT_LINK.split(' ').find((c) => /^text-\[\d/.test(c)) ?? 'no size'
     expect(line).toHaveClass(size)
     expect(screen.getByRole('link', { name: 'Teens' })).toHaveClass(size)

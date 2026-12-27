@@ -26,12 +26,11 @@ This field may contain:
 2. "not_bunk_with" - Should NOT be bunked with specific person(s)
    Keywords: "not with", "separate from", "away from"
 
-3. "age_preference" - Age/grade preference
-   Leave target_name null.
-   Set age_direction to "older" or "younger" for a clear direction.
-   Leave age_direction null when the preference is undirected.
-   Keywords: "bunk older", "same age/younger", "bunk with 5th/6th"
+3. "age_preference" - Older or younger cabinmates
+   Keywords: "bunk older", "same age/younger"
+   See AGE PREFERENCE RULES: the camper's own age or grade is NOT a request.
 
+{age_preference_rules}
 === PARENT-CONTEXT SURNAME EXTRACTION ===
 
 When a target name is followed by parenthetical content that identifies the
@@ -57,9 +56,9 @@ Example 2 - Simple age directive:
 Input: "Bunk older"
 Output: 1 age_preference request with age_direction="older"
 
-Example 3 - Grade range:
-Input: "Bunk with 5th/6th"
-Output: 1 age_preference request with age_direction="younger" (relative to camper's grade context)
+Example 3 - Grades named with no older or younger (compare with the camper's Grade):
+Input: "Bunk with 5th/6th" for a 6th grader
+Output: 1 age_preference request with age_direction="younger"
 
 Example 4 - CO reference with friend:
 Input: "CO noted friends with Riley Brooks"
@@ -89,9 +88,9 @@ Example 10 - Multiple notes concatenated:
 Input: "Bunk older. CO noted friends with Emma."
 Output: 2 requests - age_preference (age_direction="older"), bunk_with "Emma"
 
-Example 11 - Undirected age preference:
-Input: "Age-wise, no direction noted"
-Output: 1 age_preference request with age_direction=null — undirected; staff review.
+Example 11 - Own age or grade (not a request):
+Input: "own grade"
+Output: 0 requests
 
 === INVALID EXTRACTIONS ===
 
@@ -115,7 +114,7 @@ extract nothing for it.
 For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
-- age_direction: age_preference requests only — "older", "younger", or null (undirected).
+- age_direction: age_preference requests only — "older" or "younger" (see AGE PREFERENCE RULES).
 - keywords_found: Priority words like "must", "first choice"
 
 Note: temporal_info is rarely needed for internal notes shorthand.

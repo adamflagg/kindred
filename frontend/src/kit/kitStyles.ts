@@ -38,7 +38,7 @@ export const KIT_RULE_GROUP =
 // ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
 
 /** One chip size (§11): 11.5/16 600, padding 1px 8px, ONE line, truncating inside a narrow column. */
-const PILL_SHAPE =
+export const PILL_SHAPE =
   'inline-block max-w-full truncate rounded-full px-2 py-px text-[11.5px] leading-4 font-semibold align-middle'
 
 /** A header (or label) that explains itself on hover and click: the dotted underline the journey rows use for a Tooltip trigger, and the help cursor. */
@@ -47,21 +47,31 @@ export const HELP_HEADER =
 export type PillTone =
   'red' | 'amber' | 'ok' | 'emerald' | 'sky' | 'purple' | 'stone' | 'muted' | 'line'
 
-const PILL_OK = `${PILL_SHAPE} ${KIT_OK_BG} ${KIT_OK_INK}`
+/** The chip colours, one shade each (owner, 2026-12-23): `StatusPill` and `Chip` both draw them. */
+export const PILL_PAINT = {
+  red: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  /** The one green (§9): the forest ok tone. */
+  ok: `${KIT_OK_BG} ${KIT_OK_INK}`,
+  sky: 'bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-300',
+  purple: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+  stone: 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
+  /** Outlined, no fill: a season's basis (P · to date, r) beside its year. */
+  line: 'border-border text-foreground border bg-transparent',
+} as const
 
 export const PILL: Record<PillTone, string> = {
-  red: `${PILL_SHAPE} bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300`,
-  amber: `${PILL_SHAPE} bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300`,
+  red: `${PILL_SHAPE} ${PILL_PAINT.red}`,
+  amber: `${PILL_SHAPE} ${PILL_PAINT.amber}`,
   /** The positive pill (§9): the forest ok tone. */
-  ok: PILL_OK,
+  ok: `${PILL_SHAPE} ${PILL_PAINT.ok}`,
   /** @deprecated Emerald is retired (§9); the old name draws the ok tone until its callers move. */
-  emerald: PILL_OK,
-  sky: `${PILL_SHAPE} bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-300`,
-  purple: `${PILL_SHAPE} bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300`,
-  stone: `${PILL_SHAPE} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`,
+  emerald: `${PILL_SHAPE} ${PILL_PAINT.ok}`,
+  sky: `${PILL_SHAPE} ${PILL_PAINT.sky}`,
+  purple: `${PILL_SHAPE} ${PILL_PAINT.purple}`,
+  stone: `${PILL_SHAPE} ${PILL_PAINT.stone}`,
   muted: `${PILL_SHAPE} bg-muted text-muted-foreground`,
-  /** Outlined, no fill: a season's basis (P · to date, r) beside its year. */
-  line: `${PILL_SHAPE} border-border text-foreground border bg-transparent`,
+  line: `${PILL_SHAPE} ${PILL_PAINT.line}`,
 }
 
 /**
@@ -231,10 +241,11 @@ export const HH_LOCK = 'text-muted-foreground text-[11.5px]'
 
 /**
  * The small card button beside the card's cost (the mock's .btn.sm): Show / Hide Details,
- * receipt icon first, and Set Cost… (no icon).
+ * receipt icon first, and Set Cost…, Set Match… and Award Type… (no icon). Award Type… can be off, so it dims as the
+ * kit's other buttons do: no hover tint, a not-allowed cursor.
  */
 export const HH_DETAILS_BUTTON =
-  'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300'
+  'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300 disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45'
 
 // The meter and share-bar fills (Cards.tsx's Meter and ShareBar).
 export const TRACK = 'bg-[color-mix(in_oklab,var(--color-muted)_85%,var(--color-card))]'
@@ -251,6 +262,10 @@ export const SWATCH = {
   p0: 'bg-forest-700 dark:bg-forest-400',
   p1: 'bg-forest-400 dark:bg-forest-600',
   p2: 'bg-forest-200 dark:bg-[color-mix(in_oklab,var(--color-forest-400)_42%,var(--color-card))]',
+  /** Money from outside the camp: amber, so a small grant shows beside the camp's green in both themes. */
+  grants: 'bg-amber-500 dark:bg-amber-400',
+  /** What nobody filled, as a legend mark: the track itself, outlined. */
+  rest: `${TRACK} border border-border`,
 } as const
 
 /** The binding limit's words: the line whose limit decided the amount. */

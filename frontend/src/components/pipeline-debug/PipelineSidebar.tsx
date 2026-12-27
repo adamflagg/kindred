@@ -27,7 +27,7 @@ export function PipelineSidebar({
   isReprocessing,
 }: PipelineSidebarProps) {
   return (
-    <aside className="bg-card border-border shadow-lodge-sm flex w-[220px] shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border-2 p-3">
+    <aside className="bg-card border-border shadow-lodge-sm flex w-[220px] shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border p-3">
       <RequestContext
         traceData={traceData}
         activeIntentIndex={activeIntentIndex}

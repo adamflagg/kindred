@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { FigureCards, FoldCard, Meter, ShareBar, SwatchLegend } from './Cards'
+import { TRACK } from './kitStyles'
 import { SectionHead } from './SectionHead'
 
 const FIGS = [
@@ -135,6 +136,13 @@ describe('SectionHead (kit thead)', () => {
   })
 })
 
+describe('SwatchLegend', () => {
+  it("names the part of a meter nobody filled with the track's own shade, outlined so it shows on white", () => {
+    const { container } = render(<SwatchLegend items={[{ swatch: 'rest', label: 'Family' }]} />)
+    expect(container.querySelector('i')).toHaveClass(...TRACK.split(' '), 'border')
+  })
+})
+
 describe('Meter and ShareBar', () => {
   it('lays rounds end to end in their own shades, with amber stripes past 100%', () => {
     render(
@@ -151,6 +159,21 @@ describe('Meter and ShareBar', () => {
     expect(meter.querySelectorAll('i')).toHaveLength(3)
     expect(meter.querySelectorAll('i')[1]).toHaveStyle({ left: '60%', width: '40%' })
     expect(meter.querySelectorAll('i')[2]?.className).toMatch(/repeating-linear-gradient/)
+  })
+
+  it("draws outside grants after the camp's aid in their own amber, never a round's green or the stripes", () => {
+    render(
+      <Meter
+        title="40% camp, 10% grants"
+        segments={[
+          { tone: 'r1', left: 0, width: 40 },
+          { tone: 'grants', left: 40, width: 10 },
+        ]}
+      />
+    )
+    const [, grants] = screen.getByTitle('40% camp, 10% grants').querySelectorAll('i')
+    expect(grants).toHaveStyle({ left: '40%', width: '10%' })
+    expect(grants).toHaveClass('bg-amber-500', 'dark:bg-amber-400')
   })
 
   it('an empty meter is a bare track with its reason in the title', () => {

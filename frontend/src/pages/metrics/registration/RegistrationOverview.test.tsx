@@ -50,7 +50,7 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
 }))
 
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
@@ -216,6 +216,113 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     render(<RegistrationOverview />)
     screen.getByRole('button', { name: 'Try again' }).click()
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['the lineage map', 'the compare year'])(
+    'keeps the comparison under one line when only a later refresh of %s fails',
+    (read) => {
+      comparing()
+      const refetch = vi.fn()
+      const failed = { error: new Error('timeout'), refetch }
+      vi.mocked(useSessionLineages).mockReturnValue({
+        ...loadedLineages(),
+        ...(read === 'the lineage map' ? failed : {}),
+      } as unknown as ReturnType<typeof useSessionLineages>)
+      if (read === 'the compare year') {
+        vi.mocked(useComparisonRegistrationData).mockReturnValue({
+          primary: { data: mockData, isLoading: false, error: null, refetch: vi.fn() },
+          comparison: { data: mockData, isLoading: false, ...failed },
+        } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+      }
+      render(<RegistrationOverview />)
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it.each([false, true])(
+    'keeps this season when the compare year was never read (pairing failed too: %s), and asks only for what failed',
+    (pairingFailed) => {
+      comparing()
+      const [refetch, primaryRefetch, retrySessionsRun, mapRefetch] = [
+        vi.fn(),
+        vi.fn(),
+        vi.fn(),
+        vi.fn(),
+      ]
+      vi.mocked(useComparisonRegistrationData).mockReturnValue({
+        primary: { data: mockData, isLoading: false, error: null, refetch: primaryRefetch },
+        comparison: { data: undefined, isLoading: false, error: new Error('down'), refetch },
+      } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+      if (pairingFailed) {
+        const session = vi.mocked(useMetricsSession).getMockImplementation()?.()
+        vi.mocked(useMetricsSession).mockReturnValue({
+          ...session,
+          sessionsRunError: new Error('down'),
+          retrySessionsRun,
+        } as unknown as ReturnType<typeof useMetricsSession>)
+        vi.mocked(useSessionLineages).mockReturnValue({
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        } as unknown as ReturnType<typeof useSessionLineages>)
+      }
+      render(<RegistrationOverview />)
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+      expect(screen.getByText('1,134')).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(primaryRefetch).not.toHaveBeenCalled()
+      expect(retrySessionsRun).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+      expect(mapRefetch).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+    }
+  )
+
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparing()
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: mockData, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: {
+        data: undefined,
+        isLoading: true,
+        isFetched: true,
+        error: null,
+        refetch: vi.fn(),
+      },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    expect(screen.queryByText('Loading registration data...')).toBeNull()
+    expect(screen.getByText('1,134')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
+  it('asks for the session lists that failed, not only for a map that is already here', () => {
+    comparing()
+    const retrySessionsRun = vi.fn()
+    const session = vi.mocked(useMetricsSession).getMockImplementation()?.()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...session,
+      sessionsRunError: new Error('timeout'),
+      retrySessionsRun,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      ...loadedLineages(),
+      error: new Error('timeout'),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(retrySessionsRun).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -500,5 +607,110 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
   it('has no table for a picked teen program', () => {
     show(thisYear, lastYear, { viewMode: 'teens', selectedTeenType: 'tli' })
     expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
+  })
+})
+
+describe('RegistrationOverview: the length bar counts a camper once per session, and says so (owner, 2026-12-23)', () => {
+  const season = (year: number, totalEnrolled: number, count: number) => ({
+    ...mockData,
+    year,
+    total_enrolled: totalEnrolled,
+    by_session_length_by_session: [
+      {
+        length_category: '2-week',
+        total: count,
+        sessions: [{ session_cm_id: year, session_name: 'Session 2', count, session_type: 'main' }],
+      },
+    ],
+    by_gender_by_session_length: [
+      {
+        length_category: '2-week',
+        by_gender: { 'Girl/woman': totalEnrolled },
+        total: totalEnrolled,
+      },
+    ],
+  })
+  const show = (primary: object, comparison: object | null = null, extra: object = {}) => {
+    vi.mocked(useCurrentYear).mockReturnValue({ currentYear: 2027 } as ReturnType<
+      typeof useCurrentYear
+    >)
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: comparison && 2026,
+      isComparing: comparison !== null,
+      durationParam: undefined,
+      filterOptions: {},
+      viewMode: 'sessions',
+      selectedTeenType: null,
+      ...extra,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: primary, isLoading: false, error: null },
+      comparison: comparison && { data: comparison },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+    render(<RegistrationOverview />)
+  }
+  const chart = (title: string) => screen.getByText(title).closest('.card-lodge') as HTMLElement
+  const line = (campers: number) =>
+    `Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (${String(campers)}).`
+
+  it("carries the length table's line, with the campers Total Enrolled counts", () => {
+    show(season(2027, 110, 120))
+    expect(within(chart('Enrollment by Session Length')).getByText(line(110))).toBeInTheDocument()
+    // The gender chart beside it counts each camper once in a length, so the line is not its own
+    expect(
+      within(chart('Gender by Session Length')).queryByText(/camper-sessions/)
+    ).not.toBeInTheDocument()
+  })
+
+  it("and under each season's bar when comparing, each with its own season's campers", () => {
+    show(season(2027, 110, 120), season(2026, 55, 60))
+    expect(within(chart('2027 Session Length')).getByText(line(110))).toBeInTheDocument()
+    expect(within(chart('2026 Session Length')).getByText(line(55))).toBeInTheDocument()
+    expect(
+      within(chart('2027 Gender by Session Length')).queryByText(/camper-sessions/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('says nothing when no camper is in two sessions, as under the table', () => {
+    show(season(2027, 120, 120))
+    expect(screen.getByText('Enrollment by Session Length')).toBeInTheDocument()
+    expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
+  })
+
+  it('carries it for a picked length whatever view the link names, as the page counts At Camp then', () => {
+    // ?view=all&duration=2-week: the session picker reads "At Camp · 2 Week" (scopeWords), so the bar does too
+    show(season(2027, 110, 120), null, { viewMode: 'all', durationParam: '2-week' })
+    expect(within(chart('Enrollment by Session Length')).getByText(line(110))).toBeInTheDocument()
+  })
+
+  it('says nothing in All Summer, as under the table: Total Enrolled counts Quests and Teens too', () => {
+    show(season(2027, 150, 120), null, {
+      viewMode: 'all',
+      activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
+    })
+    expect(screen.getByText('Enrollment by Session Length')).toBeInTheDocument()
+    expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
+  })
+})
+
+describe('RegistrationOverview: a refresh that fails after the page is up', () => {
+  it('keeps the numbers under one line, and Try again refetches', () => {
+    const refetch = vi.fn()
+    vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
+      primary: { data: mockData, isLoading: false, error: new Error('timeout'), refetch },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<RegistrationOverview />)
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText('1,134')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { lineageMap, type LineageSpec } from '../../test/lineageFixtures'
 import type { ApiOverviewPair } from '../../types/api-types'
-import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
+import { buildSessionDetailRows, sessionDetailTotals, sessionsAtZero } from './sessionDetailRows'
 
 let nextId = 9100001
 const AUTO_ID_FLOOR = 9100000
@@ -656,6 +656,118 @@ describe('with no session picked, a split and a merge count as Today counts them
         [pair({ session_cm_id: hostId, prior: 55 })]
       )
       expect(rows.map((r) => r.retired)).toEqual([false, true])
+    })
+  })
+})
+
+describe('sessionsAtZero: the rows for sessions that run with nobody in them', () => {
+  const at = (id: number, name: string, count: number, type = 'main'): SessionBreakdown => ({
+    session_cm_id: id,
+    session_name: name,
+    session_type: type,
+    count,
+    capacity: 40,
+    utilization: 50,
+  })
+  const ran = (id: number, name: string, session_type = 'main') => ({
+    cm_id: id,
+    name,
+    session_type,
+  })
+  const zero = (id: number, name: string, session_type = 'main') => ({
+    session_cm_id: id,
+    session_name: name,
+    session_type,
+    count: 0,
+    capacity: null,
+    utilization: null,
+  })
+  const years = (specs: LineageSpec[]) => ({
+    lineages: lineageMap(specs),
+    year: 2026,
+    priorYear: 2025,
+  })
+
+  it('a teen program with a new id and no link matches by its type, once for all its parts', () => {
+    const added = sessionsAtZero(
+      [],
+      [at(21, 'Route 1', 3, 'tli'), at(22, 'Route 2', 2, 'tli')],
+      years([]),
+      { current: [ran(31, 'Teens A', 'tli'), ran(32, 'Teens B', 'tli')], prior: [] }
+    )
+    expect(added).toEqual({ current: [zero(31, 'Teens A', 'tli')], prior: [] })
+  })
+
+  it('matches by the link before the type', () => {
+    const added = sessionsAtZero(
+      [],
+      [at(21, 'Seniors', 3, 'scit')],
+      years([
+        { year: 2025, cm_id: 21, key: 'P:s' },
+        { year: 2026, cm_id: 32, key: 'P:s' },
+      ]),
+      { current: [ran(31, 'Juniors', 'scit'), ran(32, 'Seniors', 'scit')], prior: [] }
+    )
+    expect(added.current).toEqual([zero(32, 'Seniors', 'scit')])
+  })
+
+  it("adds nothing for last year's embedded session the server counted on another row", () => {
+    const pair: ApiOverviewPair = {
+      session_cm_id: 2,
+      prior: 85,
+      compared_enrolled: null,
+      split_with: null,
+      folded_session_cm_ids: [22],
+    }
+    const args = [
+      [at(2, 'Session 2', 60)],
+      [at(2, 'Session 2', 55), at(22, 'Session 2a', 30, 'embedded')],
+      years([
+        { year: 2026, cm_id: 2 },
+        { year: 2025, cm_id: 2 },
+        { year: 2025, cm_id: 22, key: 'S:2a' },
+        { year: 2026, cm_id: 23, key: 'S:2a' },
+      ]),
+      { current: [ran(2, 'Session 2'), ran(23, 'Session 2a', 'embedded')], prior: [] },
+    ] as const
+    expect(sessionsAtZero(...args, [pair]).current).toEqual([])
+    expect(sessionsAtZero(...args).current).toEqual([zero(23, 'Session 2a', 'embedded')])
+  })
+
+  it('adds nothing for the other part of a split, which its lead compares', () => {
+    const added = sessionsAtZero(
+      [at(31, 'Session 3 North', 41), at(32, 'Session 3 South', 50)],
+      [at(3, 'Session 3', 63)],
+      years([
+        { year: 2026, cm_id: 31, key: 'S:3', role: 'part' },
+        { year: 2026, cm_id: 32, key: 'S:3', role: 'part' },
+        { year: 2025, cm_id: 3, key: 'S:3', role: 'part' },
+        { year: 2025, cm_id: 4, key: 'S:3', role: 'part' },
+      ]),
+      { current: [], prior: [ran(3, 'Session 3'), ran(4, 'Session 3 East')] },
+      [
+        {
+          session_cm_id: 31,
+          prior: 63,
+          compared_enrolled: 84,
+          split_with: ['Session 3 South'],
+        },
+        {
+          session_cm_id: 32,
+          prior: null,
+          compared_enrolled: null,
+          lead_session_cm_id: 31,
+          split_with: ['Session 3 North'],
+        },
+      ]
+    )
+    expect(added.prior).toEqual([])
+  })
+
+  it('adds nothing until the sessions each season ran are known', () => {
+    expect(sessionsAtZero([], [at(1, 'Session 2', 5)], years([]), undefined)).toEqual({
+      current: [],
+      prior: [],
     })
   })
 })

@@ -32,11 +32,7 @@ from tests.unit.retired_attendees_pb import (
 
 
 def _person_repository(pb: Any) -> PersonRepository:
-    PersonRepository._from_factory = True
-    try:
-        return PersonRepository(pb)
-    finally:
-        PersonRepository._from_factory = False
+    return PersonRepository(pb)
 
 
 def _temporal_cache(pb: Any) -> Any:

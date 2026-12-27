@@ -64,7 +64,7 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         )}
         {intent.ran && intent.ai_reasoning && (
           <div className="bg-muted rounded-lg p-3">
-            <p className="text-muted-foreground mb-1 text-xs font-medium">AI Reasoning</p>
+            <p className="text-muted-foreground mb-1 text-xs font-semibold">AI Reasoning</p>
             <p className="text-foreground text-sm">{intent.ai_reasoning}</p>
           </div>
         )}
@@ -109,7 +109,7 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         <>
           <DisclosureSection title={`Candidates Sent (${intent.candidates_sent.length})`}>
             {intent.candidates_sent.length === 0 ? (
-              <StateLine tone="mutedXs">No candidates</StateLine>
+              <StateLine small>No candidates</StateLine>
             ) : (
               <div className="space-y-2">
                 {intent.candidates_sent.map((c, idx) => {
@@ -199,7 +199,7 @@ export function Phase3Detail({
       />
 
       {data.length === 0 ? (
-        <StateLine tone="mutedSmItalic">No disambiguation data.</StateLine>
+        <StateLine>No disambiguation data.</StateLine>
       ) : (
         <>
           <IntentTabs items={data} activeTab={activeTab} onTabChange={onTabChange} />

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 let mockGroups: unknown[] = []
 let mockMembers: unknown[] = []
@@ -24,11 +24,18 @@ vi.mock('@tanstack/react-query', async () => {
           data: mockGroups,
           isLoading: mockGroupsState.isLoading ?? false,
           isError: mockGroupsError,
+          isLoadingError: mockGroupsError,
           error: null,
         }
       }
       if (key === 'locked-group-members-panel') {
-        return { data: mockMembers, isLoading: false, isError: mockMembersError, error: null }
+        return {
+          data: mockMembers,
+          isLoading: false,
+          isError: mockMembersError,
+          isLoadingError: mockMembersError,
+          error: null,
+        }
       }
       return { data: [], isLoading: false, isError: false, error: null }
     },
@@ -128,7 +135,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'lock-group-panel-loading',
-      normalisedOuterHtml(screen.getByText('Loading groups...'))
+      stateOuterHtml(screen.getByText('Loading groups...'))
     )
   })
   it('LockGroupPanel failed', () => {
@@ -137,7 +144,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'lock-group-panel-failed',
-      normalisedOuterHtml(container.ownerDocument.querySelector('[data-panel-error]') as Element)
+      stateOuterHtml(container.ownerDocument.querySelector('[data-panel-error]') as Element)
     )
   })
   it('LockGroupPanel failed both', () => {
@@ -147,7 +154,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'lock-group-panel-failed-both',
-      normalisedOuterHtml(container.ownerDocument.querySelector('[data-panel-error]') as Element)
+      stateOuterHtml(container.ownerDocument.querySelector('[data-panel-error]') as Element)
     )
   })
   it('LockGroupPanel empty', () => {
@@ -155,7 +162,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'lock-group-panel-empty',
-      normalisedOuterHtml(screen.getByText('No friend groups yet').parentElement as Element)
+      stateOuterHtml(screen.getByText('No friend groups yet').parentElement as Element)
     )
   })
   it('LockGroupPanel empty in this area', () => {
@@ -177,7 +184,7 @@ describe('state capture: groups and scenarios', () => {
       expectFixture(
         'state',
         'lock-group-panel-empty-in-area',
-        normalisedOuterHtml(line.parentElement as Element)
+        stateOuterHtml(line.parentElement as Element)
       )
     } else {
       throw new Error('area-empty state not reached')
@@ -189,7 +196,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'lock-group-panel-no-members',
-      normalisedOuterHtml(screen.getByText(/No members yet/))
+      stateOuterHtml(screen.getByText(/No members yet/))
     )
   })
   it('ScenarioManagementModal loading', () => {
@@ -197,7 +204,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'scenario-management-modal-loading',
-      normalisedOuterHtml(screen.getByText('Loading scenarios...'))
+      stateOuterHtml(screen.getByText('Loading scenarios...'))
     )
   })
   it('ScenarioManagementModal empty', () => {
@@ -205,7 +212,7 @@ describe('state capture: groups and scenarios', () => {
     expectFixture(
       'state',
       'scenario-management-modal-empty',
-      normalisedOuterHtml(screen.getByText('No draft scenarios yet').parentElement as Element)
+      stateOuterHtml(screen.getByText('No draft scenarios yet').parentElement as Element)
     )
   })
 })

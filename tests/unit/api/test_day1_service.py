@@ -165,7 +165,7 @@ async def test_day1_with_only_the_aid_deadline_is_unconfigured():
 
     result = await Day1Service(repo)._count_year(2027)
 
-    assert result == []
+    assert result.tiers == []
     repo.fetch_sessions.assert_not_called()
 
 

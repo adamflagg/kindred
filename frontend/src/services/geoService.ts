@@ -5,6 +5,9 @@
  * Handles gap analysis, canonical search, source inspection, and override CRUD.
  */
 
+import type { PlaceCoords, SavedNameItem } from '../types/api-generated'
+import { ApiError } from './apiError'
+
 const API_BASE = '/api/geo'
 
 // ============================================================================
@@ -24,6 +27,8 @@ export interface GapsResponse {
   non_canonical_grouped: GapItem[]
   non_canonical_ungrouped: GapItem[]
   total_gaps: number
+  /** Distinct names nobody has to resolve. With the two non-canonical lists: every name in scope. */
+  matched: number
 }
 
 export interface CanonicalEntry {
@@ -75,6 +80,10 @@ export interface BatchResolveResponse {
   resolved: number
   skipped: number
   skipped_names: string[]
+  /** Every known name still without a spot, the ones an earlier run could not place too. */
+  not_placed: string[]
+  /** Those of `not_placed` whose lookup got no answer this time. The next press asks for them again. */
+  no_answer: string[]
   paused: boolean
 }
 
@@ -110,7 +119,7 @@ export async function fetchGeoGaps(
   const response = await fetchWithAuth(`${API_BASE}/gaps?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch geo gaps')
+    throw new ApiError('Failed to fetch geo gaps', response.status)
   }
   return response.json()
 }
@@ -128,26 +137,31 @@ export async function searchCanonicals(
   const response = await fetchWithAuth(`${API_BASE}/canonicals?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to search canonicals')
+    throw new ApiError('Failed to search canonicals', response.status)
   }
   return response.json()
 }
 
 /**
- * Fetch all in-use canonical entries for a category and year.
- * Returns only entries with camper_count > 0. Used for client-side filtering.
+ * Fetch all in-use canonical entries for a category and year. Used for client-side filtering.
+ * With `activeOnly` the counts are of enrolled campers; a name in use that none of them has stays, with a 0.
  */
 export async function fetchAllCanonicals(
   category: string,
   year: number,
   fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
-  inUse = true
+  { inUse, activeOnly }: { inUse: boolean; activeOnly: boolean }
 ): Promise<CanonicalSearchResponse> {
-  const params = new URLSearchParams({ category, year: String(year), in_use: String(inUse) })
+  const params = new URLSearchParams({
+    category,
+    year: String(year),
+    in_use: String(inUse),
+    active_only: String(activeOnly),
+  })
   const response = await fetchWithAuth(`${API_BASE}/canonicals?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch all canonicals')
+    throw new ApiError('Failed to fetch all canonicals', response.status)
   }
   return response.json()
 }
@@ -159,15 +173,35 @@ export async function fetchSources(
   category: string,
   canonicalName: string,
   year: number,
-  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+  activeOnly: boolean
 ): Promise<SourcesResponse> {
-  const params = new URLSearchParams({ category, year: String(year) })
+  const params = new URLSearchParams({
+    category,
+    year: String(year),
+    active_only: String(activeOnly),
+  })
   const response = await fetchWithAuth(
     `${API_BASE}/canonicals/${encodeURIComponent(canonicalName)}/sources?${params}`
   )
 
   if (!response.ok) {
-    throw new Error('Failed to fetch sources')
+    throw new ApiError('Failed to fetch sources', response.status)
+  }
+  return response.json()
+}
+
+/**
+ * Name and spot of every place staff located by hand, this season or an earlier one.
+ */
+export async function fetchPlaceCoords(
+  year: number,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<PlaceCoords[]> {
+  const response = await fetchWithAuth(`${API_BASE}/place-coords?year=${year}`)
+
+  if (!response.ok) {
+    throw new ApiError('Failed to fetch place coordinates', response.status)
   }
   return response.json()
 }
@@ -184,7 +218,7 @@ export async function fetchOverrides(
   const response = await fetchWithAuth(`${API_BASE}/overrides?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch overrides')
+    throw new ApiError('Failed to fetch overrides', response.status)
   }
   return response.json()
 }
@@ -231,18 +265,37 @@ export async function updateOverride(
 }
 
 /**
- * Delete a geo override.
+ * What staff chose about names up to this season, and what undoing each changes.
  */
-export async function deleteOverride(
-  overrideId: string,
+export async function fetchSavedNames(
+  category: string,
+  year: number,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<SavedNameItem[]> {
+  const params = new URLSearchParams({ category, year: String(year) })
+  const response = await fetchWithAuth(`${API_BASE}/saved-names?${params}`)
+
+  if (!response.ok) {
+    throw new ApiError('Failed to fetch saved names', response.status)
+  }
+  return response.json()
+}
+
+/**
+ * Undo one of them. `becomes` is the name staff saw it give: a choice made again since is refused (409).
+ */
+export async function undoSavedName(
+  { id, becomes }: Pick<SavedNameItem, 'id' | 'becomes'>,
   fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
 ): Promise<void> {
-  const response = await fetchWithAuth(`${API_BASE}/overrides/${encodeURIComponent(overrideId)}`, {
-    method: 'DELETE',
+  const response = await fetchWithAuth(`${API_BASE}/saved-names/${encodeURIComponent(id)}/undo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ becomes }),
   })
 
   if (!response.ok) {
-    throw new Error('Failed to delete override')
+    throw new ApiError('Failed to undo the saved name', response.status)
   }
 }
 

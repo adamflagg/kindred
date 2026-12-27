@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidApprovedRules, fetchAidRulesDraft } from '../../services/camperships/aidApi'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -23,7 +22,6 @@ export function useAidApprovedRules(version: number | null, { enabled = true } =
     queryKey: queryKeys.aidRulesApproved(year, version),
     queryFn: () => fetchAidApprovedRules(fetchWithAuth, year, version),
     enabled: enabled && year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
-    retry: aidRetry,
   })
 }
 
@@ -37,6 +35,5 @@ export function useAidRulesDraft({ enabled = true } = {}) {
     queryKey: queryKeys.aidRulesDraft(year),
     queryFn: () => fetchAidRulesDraft(fetchWithAuth, year),
     enabled: enabled && year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_RULES),
-    retry: aidRetry,
   })
 }

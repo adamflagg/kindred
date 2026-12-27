@@ -5,10 +5,11 @@
  * All source variants will be reassigned to the target canonical.
  */
 
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useState, useCallback, useMemo } from 'react'
 import { Search, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { LoadError } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
@@ -16,7 +17,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useMergeCanonical } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { CanonicalEntry } from '../../../services/geoService'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../../../kit/tokens'
 
 interface MergeDialogProps {
   open: boolean
@@ -24,14 +25,29 @@ interface MergeDialogProps {
   sourceCanonical: string
   category: GeoCategory
   year: number
+  /** "Active enrollees only": whose campers the numbers count. */
+  activeOnly?: boolean
 }
 
-export function MergeDialog({ open, onClose, sourceCanonical, category, year }: MergeDialogProps) {
+export function MergeDialog({
+  open,
+  onClose,
+  sourceCanonical,
+  category,
+  year,
+  activeOnly = true,
+}: MergeDialogProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedEntry, setSelectedEntry] = useState<CanonicalEntry | null>(null)
   const [searchAll, setSearchAll] = useState(false)
 
-  const { data: allCanonicals } = useAllCanonicals(category, year, !searchAll)
+  const {
+    data: allCanonicals,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = useAllCanonicals(category, year, !searchAll, activeOnly)
   const mergeMutation = useMergeCanonical(category, year)
 
   // Client-side filtering: exclude the source canonical and filter by query
@@ -69,10 +85,14 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
 
   const handleMerge = useCallback(async () => {
     if (!selectedEntry) return
-    await mergeMutation.mutateAsync({
-      canonicalName: sourceCanonical,
-      target: selectedEntry.canonical_name,
-    })
+    try {
+      await mergeMutation.mutateAsync({
+        canonicalName: sourceCanonical,
+        target: selectedEntry.canonical_name,
+      })
+    } catch {
+      return // `useMergeCanonical` said so; the box stays open with the target picked.
+    }
     handleClose()
   }, [sourceCanonical, selectedEntry, mergeMutation, handleClose])
 
@@ -86,7 +106,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
 
         {/* Search input */}
         <div className="relative">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className={KIT_FIELD_GLYPH} />
           <input
             type="text"
             value={searchQuery}
@@ -95,7 +115,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
               setSelectedEntry(null)
             }}
             placeholder="Search canonicals..."
-            className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
+            className={`${KIT_FIELD_SEARCH} w-full`}
             // Deliberate: this dialog's entire purpose is searching for a merge target, so
             // taking focus on open lets the user start typing immediately.
           />
@@ -145,11 +165,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
                       </div>
                     )}
                   </div>
-                  <Chip
-                    shape="r-1.5x0.5-xs-m"
-                    tone={geoSourceTone(entry.source)}
-                    className="shrink-0"
-                  >
+                  <Chip shape="pill" tone={geoSourceTone(entry.source)}>
                     {sourceLabel(entry.source)}
                   </Chip>
                   <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
@@ -161,30 +177,31 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
           </SearchPickList>
         )}
 
-        {filteredResults.length === 0 &&
+        {isLoading && <StateLine className="px-2">Loading entries...</StateLine>}
+        {isLoadingError && (
+          <LoadError label="entry" error={error} onRetry={() => void refetch()} frame={false} />
+        )}
+
+        {allCanonicals &&
+          filteredResults.length === 0 &&
           searchAll &&
           searchQuery.trim().length > 0 &&
           searchQuery.trim().length < 3 && (
-            <StateLine tone="mutedSm" className="px-2">
-              Type 3+ characters to search all entries.
-            </StateLine>
+            <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
           )}
 
-        {filteredResults.length === 0 &&
+        {allCanonicals &&
+          filteredResults.length === 0 &&
           (!searchAll || searchQuery.trim().length >= 3) &&
-          searchQuery.trim() && (
-            <StateLine tone="mutedSm" className="px-2">
-              No matching entries found.
-            </StateLine>
-          )}
+          searchQuery.trim() && <StateLine className="px-2">No matching entries found.</StateLine>}
 
         {/* Cancel + Merge */}
         <div className="border-border flex items-center justify-end gap-3 border-t pt-3">
-          <button className={BUTTON_LOOK.lodgeGhostMd} onClick={handleClose}>
+          <button className={KIT_BTN2} onClick={handleClose}>
             Cancel
           </button>
           <button
-            className={BUTTON_LOOK.lodgePrimaryMd}
+            className={KIT_BTN}
             onClick={() => void handleMerge()}
             disabled={!selectedEntry || mergeMutation.isPending}
           >

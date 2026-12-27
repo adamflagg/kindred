@@ -11,6 +11,7 @@ import {
   KIT_BAND_WARN,
   KIT_BODY,
   KIT_BTN2,
+  KIT_LINK_SM,
   KIT_SMALL,
 } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
@@ -30,7 +31,6 @@ import {
 import { RenameBox } from './ScenarioControls'
 import { PAGE_NOTE } from './scenarioNotes'
 import { UP_INK } from './scenarioStyles'
-import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 const COMPARE = TABLE_LOOK.compare
 /** The label column's width (the mock's 300px); the option columns share the rest equally. */
@@ -166,11 +166,12 @@ export function CompareTable({
   if (!held) {
     return (
       <EmptyPanel
-        variant="compareHeld"
-        title={
+        className="print:hidden"
+        title="No applications are held yet"
+        detail={
           <>
-            No applications are held yet: <b className="text-foreground">Update Applications</b>{' '}
-            first, then Compare prices every column on them.
+            <b className="text-foreground">Update Applications</b> first, then Compare prices every
+            column on them.
           </>
         }
       />
@@ -257,7 +258,7 @@ export function CompareTable({
                         {head.option.promotable === true ? (
                           <button
                             type="button"
-                            className={BUTTON_LOOK.linkSmNormal}
+                            className={KIT_LINK_SM}
                             onClick={() => onPromote(head.code)}
                           >
                             {`Make ${head.code} the Rules Draft…`}
@@ -275,7 +276,7 @@ export function CompareTable({
                         )}
                         <button
                           type="button"
-                          className={BUTTON_LOOK.linkSmNormal}
+                          className={KIT_LINK_SM}
                           onClick={() => setRenaming(head.code)}
                         >
                           Rename

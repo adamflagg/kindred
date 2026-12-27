@@ -29,7 +29,6 @@ from api.services.financial_aid_form_intake_cache import (
     CachedFormIntakeService,
     sync_changes_form_intake,
 )
-from api.services.financial_aid_intake_service import FinancialAidIntakeService
 from bunking.financial_aid.change_log import add_commit_listener
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.test_financial_aid_form_intake import EMMA as JOHNSON_EMMA
@@ -43,13 +42,9 @@ from tests.unit.api.services.test_financial_aid_form_intake import (
     enrolled,
     intake,
 )
-from tests.unit.api.services.test_financial_aid_form_intake_writes import rule_made
 from tests.unit.api.services.test_financial_aid_request_additions import (
     ACTOR,
-    EMMA,
-    EMMA_HOUSEHOLD,
     WINTER,
-    make_store,
 )
 
 T0 = datetime(YEAR, 3, 2, 17, 0, tzinfo=UTC)
@@ -250,18 +245,6 @@ async def test_remove_an_added_request_clears_it(listening: None) -> None:
     assert (await _cached(store).summary(YEAR)).needs_look == 0
     await FinancialAidCaseworkService(store).retire_addition(YEAR, added.addition.id, "Asked in error", ACTOR)
     assert (await _cached(store).summary(YEAR)).needs_look == 1
-
-
-@pytest.mark.asyncio
-async def test_mark_reviewed_clears_it(listening: None) -> None:
-    store = make_store(attendees=enrolled(EMMA, EMMA_HOUSEHOLD, WINTER))
-    made = rule_made(store)
-    await FinancialAidIntakeService(store).build(YEAR)
-    look = await _cached(store).needs_a_look(YEAR)
-    assert any("registration_ask_unreviewed" in r.look_reasons for r in look.rows)
-    await FinancialAidCaseworkService(store).review_addition(YEAR, made.id, ACTOR)
-    after = await _cached(store).needs_a_look(YEAR)
-    assert not any("registration_ask_unreviewed" in r.look_reasons for r in after.rows)
 
 
 @pytest.mark.asyncio

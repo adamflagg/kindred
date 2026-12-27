@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
+import { NO_PROGRAMS } from '../../../test/forecastPrograms'
 import { sectionTotals } from '../../../test/forecastTotals'
 
 // Mock fetch for API call
@@ -109,10 +110,10 @@ function mockResponse(
 }
 
 function setupMockFetch(response: ForecastResponse) {
-  mockFetch.mockResolvedValue({
+  mockFetch.mockImplementation(async (url: string) => ({
     ok: true,
-    json: async () => response,
-  })
+    json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+  }))
 }
 
 // Default metrics session state: all sessions view
@@ -371,8 +372,8 @@ describe('ForecastPage', () => {
       expect(screen.getByText('Teen Quests')).toBeInTheDocument()
     })
 
-    // Grand Total label from the backend grand_total should appear
-    expect(screen.getByText('Grand Total')).toBeInTheDocument()
+    // The row the backend's grand_total fills
+    expect(screen.getByText('Summer total')).toBeInTheDocument()
   })
 
   it('hides grand total when only 1 section visible', async () => {
@@ -397,7 +398,7 @@ describe('ForecastPage', () => {
       expect(screen.getByText('Session 2')).toBeInTheDocument()
     })
 
-    expect(screen.queryByText('Grand Total')).not.toBeInTheDocument()
+    expect(screen.queryByText('Summer total')).not.toBeInTheDocument()
   })
 
   it('hides grand total when single session is selected even with 2 sections', async () => {
@@ -424,7 +425,7 @@ describe('ForecastPage', () => {
       expect(screen.getByText('Session 1')).toBeInTheDocument()
     })
 
-    expect(screen.queryByText('Grand Total')).not.toBeInTheDocument()
+    expect(screen.queryByText('Summer total')).not.toBeInTheDocument()
   })
 
   // ---------- fee column removed ----------
@@ -590,7 +591,7 @@ describe('ForecastPage — Teen Programs section', () => {
 
     // Teens are a displayed cohort, so the grand total must include them (190),
     // not just the camp sessions (120).
-    const grandTotalRow = screen.getByText('Grand Total').closest('tr')
+    const grandTotalRow = screen.getByText('Summer total').closest('tr')
     expect(grandTotalRow).not.toBeNull()
     expect(grandTotalRow).toHaveTextContent('190')
 
@@ -673,7 +674,7 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
       )
     )
     renderWithProviders(<ForecastPage />)
-    const row = (await screen.findByText('Grand Total')).closest('tr')!
+    const row = (await screen.findByText('Summer total')).closest('tr')!
     // The section rows drop three cells; the grand total row lines up with them and shows no final
     expect(row.textContent).not.toContain('4,321')
     expect(row.textContent).not.toContain('3,210')
@@ -878,5 +879,29 @@ describe('ForecastPage sort headers (#3207 PR 10 scan)', () => {
     renderWithProviders(<ForecastPage />)
     fireEvent.click(await screen.findByRole('button', { name: /^vs same point/ }))
     expect(order()).toEqual(['Session 3', 'Session 2', 'Session 4'])
+  })
+})
+
+describe('ForecastPage: a refresh that fails after the page is up', () => {
+  it('keeps the table under one line until Try again works', async () => {
+    mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
+    setupMockFetch(mockResponse([session({ session_name: 'Session 2' })]))
+    const client = createTestQueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ForecastPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await screen.findByText('Session 2')
+    mockFetch.mockRejectedValue(new Error('offline'))
+    await act(() => client.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText('Session 2')).toBeInTheDocument()
+
+    setupMockFetch(mockResponse([session({ session_name: 'Session 2' })]))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 })

@@ -44,7 +44,7 @@
  *    never does.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -64,7 +64,8 @@ import {
   storedPeerIds,
 } from './bathroomShare'
 import { amenitiesOf } from './unitAmenities'
-import { FIELD, LABEL } from './lodgingStyles'
+import { KIT_FIELD_AREA } from '../../../kit/tokens'
+import { LABEL } from './lodgingStyles'
 import { parseSleeps } from './sleepsValue'
 import { slugify } from './unitCode'
 import { combinedAncestor, directChildren, pinAncestor } from './unitTree'
@@ -533,7 +534,7 @@ export function LodgingUnitForm({
       <label className="text-sm sm:col-span-2">
         <span className={LABEL}>Notes</span>
         <textarea
-          className={FIELD}
+          className={`${KIT_FIELD_AREA} w-full`}
           rows={2}
           value={notes}
           placeholder="Shared kitchen and living room; bathroom off the lobby…"
@@ -544,10 +545,10 @@ export function LodgingUnitForm({
       </label>
 
       <div className="border-border/60 mt-1 flex flex-wrap items-center gap-3 border-t pt-3 sm:col-span-2">
-        <button type="submit" disabled={isSaving} className={BUTTON_LOOK.solidMd}>
+        <button type="submit" disabled={isSaving} className={KIT_BTN}>
           {unit ? 'Save unit' : 'Create unit'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON_LOOK.outlineMd}>
+        <button type="button" onClick={onCancel} className={KIT_BTN2}>
           Cancel
         </button>
         {/* Sits with the commitments, not among the ten flags it speaks for.

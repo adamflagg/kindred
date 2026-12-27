@@ -11,7 +11,7 @@ export {
   householdLabel,
   nextFriendGroupColor,
 } from './friendGroups'
-export { HouseholdJourneyCard } from './HouseholdJourneyCard'
+export { HouseholdHistorySection } from './HouseholdHistorySection'
 export { HouseholdRosterRow } from './HouseholdRosterRow'
 export { HouseholdRosterTable } from './HouseholdRosterTable'
 export { HouseholdYearMembersModal } from './HouseholdYearMembersModal'

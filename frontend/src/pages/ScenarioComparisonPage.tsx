@@ -6,14 +6,11 @@ import {
   ArrowRight,
   GitCompare,
   ArrowLeftRight,
-  Users,
-  UserCheck,
   Home,
   LayoutGrid,
   Filter,
   AlertTriangle,
   CheckCircle2,
-  Percent,
   Table2,
   type LucideIcon,
 } from 'lucide-react'
@@ -21,7 +18,7 @@ import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { CsvButton } from '../kit/CsvButton'
 import { PopoverCard } from '../kit/PopoverCard'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { BackBand } from '../kit/PageBand'
 import {
   ListPicker,
@@ -38,7 +35,6 @@ import type {
   PersonsResponse,
   BunksResponse,
   BunkPlansResponse,
-  CampSessionsResponse,
   LockedGroupsResponse,
   LockedGroupMembersResponse,
   AttendeesResponse,
@@ -46,12 +42,18 @@ import type {
 import { useYear } from '../hooks/useCurrentYear'
 import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
+import { useAppChromeHeight } from '../hooks/useAppChromeHeight'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { needsBed } from '../utils/friendGroupRules'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
 import { useSessionForSeason } from '../hooks/useSessionForSeason'
+import { boardYearSessionsQuery, childPlanCountsQuery } from '../hooks/session/boardYearSessions'
+import { getAgSessions } from '../hooks/session/useSessionHierarchy'
+import { isMainOrEmbedded } from '../utils/sessionTypePredicates'
+import { HowTheyCompare } from '../components/HowTheyCompare'
 import { SessionMissing } from '../components/SessionMissing'
 import {
   compareCamperByName,
@@ -62,19 +64,30 @@ import {
 } from '../utils/scenarioComparisonUtils'
 import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
-export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
-import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
-import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
-import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
+import {
+  buildChangeRows,
+  buildMovedRows,
+  CHANGES_CSV_HEADERS,
+  MOVED_CSV_HEADERS,
+  type ChangeEntry,
+} from '../utils/csvExportHelpers'
+import { shownAge } from '../utils/displayAge'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.scenarioChanges
+
+const BUNK_AREA_LABEL: Readonly<Record<BunkArea, string>> = {
+  all: 'All',
+  boys: 'Boys',
+  girls: 'Girls',
+  ag: 'AG',
+}
 
 // Expanded member type for locked_group_members with attendee.person (double-expanded).
 type ExpandedGroupMember = LockedGroupMembersResponse & {
@@ -126,7 +139,7 @@ async function fetchGroupEntries(
   for (const g of groups) {
     summaryById.set(g.id, { id: g.id, name: g.name, color: g.color, memberCmIds: [] })
   }
-  for (const m of members) {
+  for (const m of members.filter(needsBed)) {
     // Use the double-expanded person.cm_id — the expand key is 'attendee,attendee.person',
     // so cm_id is guaranteed present on the typed expand (unlike person_id which is a
     // top-level field whose PocketBase serialization is version-specific).
@@ -154,7 +167,7 @@ export interface CamperAssignment {
   name: string
   firstName: string
   lastName: string
-  age: number
+  age: number | null
   grade: number
   gender: string
   bunkId: string
@@ -196,7 +209,7 @@ interface BunkComparison {
   movedOut: Array<{ camper: CamperAssignment; toBunk: string }>
 }
 
-export interface ValidationResult {
+interface ValidationResult {
   statistics: ValidationStatistics
   issues: Array<{ severity: string; type: string; message: string }>
 }
@@ -260,24 +273,6 @@ export function excludeStaffAssignments(
     : campers
 }
 
-/**
- * Whether to warn that camper counts may include staff.
- *
- * When the enrolled-attendee lookup fails we degrade to unfiltered counts rather
- * than blanking a side — but a production comparison must say so instead of
- * silently re-including staff. Draft-vs-draft comparisons don't warn: their
- * staff contamination only comes from copy-from-production, and the common case
- * is a solver draft that is already clean.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- pure utility, exported for tests
-export function shouldWarnEnrollmentUnavailable(
-  isEnrolledError: boolean,
-  leftScenarioId: string,
-  rightScenarioId: string
-): boolean {
-  return isEnrolledError && (leftScenarioId === 'production' || rightScenarioId === 'production')
-}
-
 function useGroupMap(
   scenarioId: string,
   sessionPbId: string,
@@ -301,6 +296,7 @@ export default function ScenarioComparisonPage() {
   const currentYear = useYear()
   const { user, isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
+  const chromeHeight = useAppChromeHeight()
 
   // State for scenario selection
   const [leftScenarioId, setLeftScenarioId] = useState<string>('production')
@@ -316,35 +312,14 @@ export default function ScenarioComparisonPage() {
     setRightScenarioId('')
   }
 
-  // Fetch all sessions for the current year to resolve the URL segment
+  // The board's own read of the year's sessions: the address resolves among the main and embedded ones, and the
+  // all-gender ones are what the campers below are also read from.
   const {
-    data: allSessions,
+    data: yearSessions,
     error: sessionsError,
     refetch: refetchSessions,
-  } = useQuery({
-    queryKey: queryKeys.sessions(currentYear),
-    queryFn: async () => {
-      const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `year = ${currentYear} && (session_type = "main" || session_type = "embedded")`,
-        sort: 'name',
-      })
-      // Convert to Session type
-      return result.map((s) => ({
-        id: s.id,
-        cm_id: s.cm_id,
-        name: s.name,
-        session_type: s.session_type,
-        start_date: s.start_date,
-        end_date: s.end_date,
-        year: s.year,
-        parent_id: s.parent_id,
-        // Carried so a reader sharing this cache key (Process Requests' picker) can hide a retired session.
-        retired_at: s.retired_at,
-      })) as Session[]
-    },
-    ...syncDataOptions,
-    enabled: !!user,
-  })
+  } = useQuery({ ...boardYearSessionsQuery(currentYear), enabled: !!user })
+  const allSessions = useMemo(() => yearSessions?.filter(isMainOrEmbedded), [yearSessions])
 
   // Resolve session from URL segment: this season's own, else through the session lineage
   const {
@@ -368,6 +343,25 @@ export default function ScenarioComparisonPage() {
   // Get session CM ID for queries
   const sessionCmId = session?.cm_id ?? 0
 
+  // The session and its all-gender part, found as the board finds it: every camper below is of one of these. The
+  // reads wait for it. When the planned cabins cannot be read, the all-gender sessions stay in, as on the board.
+  const { data: childPlanCounts, isPending: isScopePending } = useQuery({
+    ...childPlanCountsQuery(currentYear, session, yearSessions ?? []),
+    enabled: !!session,
+  })
+  const coveredCmIds =
+    session && !isScopePending
+      ? [
+          session,
+          ...getAgSessions(
+            session,
+            yearSessions ?? [],
+            childPlanCounts ?? {},
+            childPlanCounts !== undefined
+          ),
+        ].map((s) => s.cm_id)
+      : []
+
   // Fetch saved scenarios for this session
   const { data: scenarios = [] } = useQuery({
     queryKey: queryKeys.savedScenarios(sessionCmId, currentYear),
@@ -384,51 +378,55 @@ export default function ScenarioComparisonPage() {
   })
 
   // Fetch production assignments (bunk_assignments)
-  const { data: productionAssignments = [] } = useQuery({
-    queryKey: ['production-assignments', sessionCmId, currentYear],
+  const productionRead = useQuery({
+    queryKey: queryKeys.productionAssignments(coveredCmIds, currentYear),
     queryFn: async () => {
-      const result = await pb.collection('bunk_assignments').getFullList<
-        BunkAssignmentsResponse<{
-          person: PersonsResponse
-          bunk: BunksResponse
-          bunk_plan: BunkPlansResponse
-        }>
-      >({
-        filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
-          sessionCmId,
-          year: currentYear,
-        }),
-        expand: 'person,bunk,bunk_plan',
-      })
-      return result
+      const results = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection('bunk_assignments').getFullList<
+            BunkAssignmentsResponse<{
+              person: PersonsResponse
+              bunk: BunksResponse
+              bunk_plan: BunkPlansResponse
+            }>
+          >({
+            filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
+              sessionCmId: cmId,
+              year: currentYear,
+            }),
+            expand: 'person,bunk,bunk_plan',
+          })
+        )
+      )
+      return results.flat()
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
-  // Enrolled attendee cm_ids for this session. Staff hold bunk_assignments but
+  // Enrolled attendee cm_ids for this session and its all-gender part. Staff hold bunk_assignments but
   // aren't enrolled attendees, so comparison metrics built from raw assignments
   // over-count them (#1791). This set is intersected against BOTH production and
   // draft assignments (see excludeStaffAssignments) — "copy from production"
   // seeds staff into draft rows too, so drafts aren't guaranteed staff-free.
-  const {
-    data: enrolledPersonCmIds = new Set<number>(),
-    isSuccess: isEnrolledLoaded,
-    isError: isEnrolledError,
-  } = useQuery({
-    queryKey: queryKeys.enrolledAttendeeCmIds(sessionCmId, currentYear),
+  const enrolledRead = useQuery({
+    queryKey: queryKeys.enrolledAttendeeCmIds(coveredCmIds, currentYear),
     queryFn: async () => {
-      const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId, year: currentYear }),
-      })
-      return new Set(attendees.map((a) => a.person_id))
+      const attendees = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection<AttendeesResponse>('attendees').getFullList({
+            filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId: cmId, year: currentYear }),
+          })
+        )
+      )
+      return new Set(attendees.flat().map((a) => a.person_id))
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
   // Fetch draft assignments for selected scenario
-  const { data: leftDraftAssignments = [] } = useQuery({
+  const leftDraftRead = useQuery({
     queryKey: ['draft-assignments', leftScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (leftScenarioId === 'production') return []
@@ -451,7 +449,7 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && leftScenarioId !== 'production' && leftScenarioId !== '',
   })
 
-  const { data: rightDraftAssignments = [] } = useQuery({
+  const rightDraftRead = useQuery({
     queryKey: ['draft-assignments', rightScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (rightScenarioId === 'production') return []
@@ -474,6 +472,26 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && rightScenarioId !== 'production' && rightScenarioId !== '',
   })
 
+  const { data: productionAssignments = [] } = productionRead
+  const { data: enrolledPersonCmIds = new Set<number>() } = enrolledRead
+  const { data: leftDraftAssignments = [] } = leftDraftRead
+  const { data: rightDraftAssignments = [] } = rightDraftRead
+
+  // Nothing is compared until both sides and the enrolled list are read: a side not read is empty above, so everyone
+  // would show as New or Gone, and staff would be counted without the list. A read that is in stays in when only a
+  // later refresh fails, so what was compared stays on screen.
+  const comparedReads = [
+    { what: 'cabin', read: leftScenarioId === 'production' ? productionRead : leftDraftRead },
+    { what: 'cabin', read: rightScenarioId === 'production' ? productionRead : rightDraftRead },
+    { what: 'enrollment', read: enrolledRead },
+  ]
+  const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
+  const failedRefresh = comparedReads.find(({ read }) => read.isRefetchError)
+  const isCompared = comparedReads.every(({ read }) => !read.isPending && !read.isLoadingError)
+  const retryFailedReads = () => {
+    for (const { read } of comparedReads) if (read.isError) void read.refetch()
+  }
+
   // PocketBase session ID (needed for locked-group queries)
   const sessionPbId = session?.id ?? ''
 
@@ -490,6 +508,7 @@ export default function ScenarioComparisonPage() {
     data: leftValidation,
     isLoading: isLeftValidationLoading,
     error: leftValidationError,
+    refetch: refetchLeftValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(leftScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -510,6 +529,7 @@ export default function ScenarioComparisonPage() {
     data: rightValidation,
     isLoading: isRightValidationLoading,
     error: rightValidationError,
+    refetch: refetchRightValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(rightScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -539,7 +559,8 @@ export default function ScenarioComparisonPage() {
     bunk_plan?: string
   }
 
-  // Transform assignments to unified format (stable callback since it's a pure function)
+  // Transform assignments to unified format
+  const sessionStart = session?.start_date
   const normalizeAssignments = useCallback(
     (assignments: ExpandedAssignment[]): CamperAssignment[] => {
       return assignments
@@ -558,7 +579,8 @@ export default function ScenarioComparisonPage() {
             name: `${firstName} ${person.last_name}`,
             firstName,
             lastName: person.last_name,
-            age: person.age ?? 0,
+            // Never the stored snapshot (utils/displayAge.ts); only the moved-campers CSV reads it.
+            age: shownAge(person, currentYear, sessionStart),
             grade: person.grade ?? 0,
             gender: person.gender ?? '',
             bunkId: bunk.id,
@@ -567,18 +589,16 @@ export default function ScenarioComparisonPage() {
           }
         })
     },
-    []
+    [currentYear, sessionStart]
   )
 
   // Get left and right assignments.
   // Both production and draft assignments can include staff (they hold
   // bunk_assignments but no enrolled attendee row); drop them by intersecting
-  // with the enrolled set. Only filter once the enrolled query has resolved a
-  // non-empty set, so a loading/errored/empty lookup degrades to unfiltered
-  // rather than blanking a side (#1791). On genuine error we also surface a
-  // warning (see shouldWarnEnrollmentUnavailable) instead of silently including
-  // staff.
-  const enrolledReady = isEnrolledLoaded && enrolledPersonCmIds.size > 0
+  // with the enrolled set. An empty set filters nothing rather than blanking a
+  // side (#1791); a set still loading or failed shows no comparison at all
+  // (see comparedReads).
+  const enrolledReady = enrolledPersonCmIds.size > 0
   const excludeStaff = useCallback(
     (campers: CamperAssignment[]) =>
       excludeStaffAssignments(campers, enrolledPersonCmIds, enrolledReady),
@@ -804,6 +824,31 @@ export default function ScenarioComparisonPage() {
     }
   }, [comparison, changeFilter])
 
+  // The changes on screen as file rows. A New camper has no prior cabin, a Gone one no cabin now.
+  const listedChanges = useMemo((): ChangeEntry[] => {
+    const entry = (
+      change: ChangeEntry['change'],
+      camper: CamperAssignment,
+      priorBunkName: string,
+      bunkName: string
+    ): ChangeEntry => ({
+      personCmId: camper.personCmId,
+      firstName: camper.firstName,
+      lastName: camper.lastName,
+      bunkName,
+      sessionName: session?.name ?? '',
+      age: camper.age,
+      grade: camper.grade,
+      priorBunkName,
+      change,
+    })
+    return [
+      ...filteredChanges.moved.map((c) => entry('Moved', c.camper, c.fromBunk.name, c.toBunk.name)),
+      ...filteredChanges.newlyAssigned.map((c) => entry('New', c.camper, '', c.toBunk.name)),
+      ...filteredChanges.newlyUnassigned.map((c) => entry('Gone', c.camper, c.fromBunk.name, '')),
+    ]
+  }, [filteredChanges, session?.name])
+
   const leftScenarioName =
     leftScenarioId === 'production'
       ? 'CampMinder (Production)'
@@ -815,11 +860,7 @@ export default function ScenarioComparisonPage() {
       : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select scenario')
 
   if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <SpinnerRing variant="lodge" size="8" />
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen" />
   }
 
   // The list is here but the address needs the lineage map: still say so, as the board does.
@@ -838,7 +879,11 @@ export default function ScenarioComparisonPage() {
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <div
+      className="bg-background min-h-screen"
+      // The pickers stick under the app header, and the figures under the pickers.
+      style={{ '--app-chrome-h': `${String(chromeHeight)}px` } as React.CSSProperties}
+    >
       {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
       <BackBand
         backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
@@ -848,11 +893,11 @@ export default function ScenarioComparisonPage() {
         right={
           <>
             {/* View mode toggle — Changes Table first (default), then Split View (#1703) */}
-            <div className={PAGE_TAB_BAR['on-band-well']}>
+            <div className={PAGE_TAB_BAR['on-band']}>
               {VIEW_MODE_TABS.map(({ mode, icon: Icon, label }) => (
                 <PageTab
                   key={mode}
-                  look="on-band-icon"
+                  look="on-band"
                   active={viewMode === mode}
                   onClick={() => setViewMode(mode)}
                   icon={Icon}
@@ -867,7 +912,10 @@ export default function ScenarioComparisonPage() {
       />
 
       {/* Scenario Selectors */}
-      <div className="bg-background border-border sticky top-0 z-10 mt-4 border-b">
+      <div
+        data-testid="compare-pickers"
+        className="bg-background border-border z-10 mt-4 border-b lg:sticky lg:top-[var(--app-chrome-h)]"
+      >
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:gap-8">
             {/* Left Scenario */}
@@ -953,7 +1001,6 @@ export default function ScenarioComparisonPage() {
         {!isReady ? (
           /* Empty state */
           <EmptyPanel
-            variant="compare"
             icon={GitCompare}
             title="Select Two Scenarios to Compare"
             detail={
@@ -964,404 +1011,208 @@ export default function ScenarioComparisonPage() {
             }
           />
         ) : (
-          <>
-            {/* Enrolled-attendee lookup failed: counts fall back to unfiltered,
-                so warn that a production side may include staff (#1791). */}
-            {shouldWarnEnrollmentUnavailable(isEnrolledError, leftScenarioId, rightScenarioId) && (
-              <div
-                role="alert"
-                className="mb-6 rounded-lg border border-amber-400 bg-amber-50/60 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+          <div className="grid gap-9 lg:grid-cols-[312px_minmax(0,1fr)]">
+            <aside className="self-start lg:sticky lg:top-[calc(var(--app-chrome-h)+7.75rem)]">
+              <HowTheyCompare
+                isLoading={isValidationLoading}
+                error={validationError}
+                onRetry={() => {
+                  if (leftValidationError) void refetchLeftValidation()
+                  if (rightValidationError) void refetchRightValidation()
+                }}
+                before={leftValidation?.statistics}
+                after={rightValidation?.statistics}
+                moves={isCompared ? comparison.metrics : undefined}
+                sayMoves={viewMode === 'split'}
+              />
+            </aside>
+
+            <div className="min-w-0">
+              <QueryGuard
+                isLoading={!failedRead && !isCompared}
+                error={(failedRead ?? failedRefresh)?.read.error ?? null}
+                data={failedRead ? undefined : comparison}
+                label={failedRead?.what ?? 'cabin'}
+                onRetry={retryFailedReads}
               >
-                Couldn't verify enrollment for this session — camper counts may include staff.
-              </div>
-            )}
+                {() => (
+                  <>
+                    {/* Area Filter (for split view) */}
+                    {viewMode === 'split' && (
+                      <ToolbarRow variant="scenarioFilter">
+                        <Filter className="text-muted-foreground h-4 w-4" />
+                        <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
+                        <Segmented
+                          label="Area"
+                          value={effectiveBunkArea}
+                          options={availableBunkAreas.map((area) => ({
+                            value: area,
+                            label: BUNK_AREA_LABEL[area],
+                          }))}
+                          onChange={setSelectedBunkArea}
+                        />
+                      </ToolbarRow>
+                    )}
 
-            {/* Validation Score Comparison - Detailed breakdown */}
-            <ValidationSection
-              isLoading={isValidationLoading}
-              error={validationError}
-              leftValidation={leftValidation}
-              rightValidation={rightValidation}
-              leftScenarioName={leftScenarioName}
-              rightScenarioName={rightScenarioName}
-              leftScenarioId={leftScenarioId}
-              rightScenarioId={rightScenarioId}
-            />
+                    {/* Change Filter (for changes view) */}
+                    {viewMode === 'changes' && (
+                      <ToolbarRow variant="scenarioFilterWrap">
+                        <Filter className="text-muted-foreground h-4 w-4" />
+                        <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
+                        <Segmented
+                          label="Show"
+                          wrap
+                          value={changeFilter}
+                          options={[
+                            { value: 'all', label: 'All Changes' },
+                            { value: 'moved', label: `Moved (${comparison.metrics.movedCount})` },
+                            {
+                              value: 'newly-assigned',
+                              label: `New (${comparison.metrics.newlyAssignedCount})`,
+                            },
+                            {
+                              value: 'newly-unassigned',
+                              label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
+                            },
+                          ]}
+                          onChange={setChangeFilter}
+                        />
+                        {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
+                        {(changeFilter === 'moved' || changeFilter === 'all') &&
+                          listedChanges.length > 0 && (
+                            <CsvButton
+                              className="ml-auto"
+                              label={getExportButtonLabel(changeFilter)}
+                              title={getExportButtonTitle(changeFilter)}
+                              onDownload={() => {
+                                const [kind, csv] =
+                                  changeFilter === 'all'
+                                    ? ([
+                                        'changes',
+                                        buildCsvContent(
+                                          [...CHANGES_CSV_HEADERS],
+                                          buildChangeRows(listedChanges)
+                                        ),
+                                      ] as const)
+                                    : ([
+                                        'moved',
+                                        buildCsvContent(
+                                          [...MOVED_CSV_HEADERS],
+                                          buildMovedRows(listedChanges)
+                                        ),
+                                      ] as const)
+                                const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
+                                downloadCsv(
+                                  csv,
+                                  `scenario-${kind}-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
+                                )
+                              }}
+                            />
+                          )}
+                      </ToolbarRow>
+                    )}
 
-            {/* Metrics Summary */}
-            <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-              <StatTile
-                variant="metric"
-                label="Total Campers"
-                value={comparison.metrics.totalCampers.right}
-                subtitle={`${comparison.metrics.totalCampers.left} before`}
-                icon={Users}
-              />
-              <StatTile
-                variant="metric"
-                label="Moved"
-                value={comparison.metrics.movedCount}
-                icon={ArrowLeftRight}
-              />
-              <StatTile
-                variant="metric"
-                label="Change Rate"
-                value={`${comparison.metrics.changePercentage}%`}
-                subtitle={`${comparison.metrics.unchangedCount} unchanged`}
-                icon={UserCheck}
-              />
-              <StatTile
-                variant="metric"
-                label="New Assignments"
-                value={comparison.metrics.newlyAssignedCount}
-                subtitle={
-                  comparison.metrics.newlyUnassignedCount > 0
-                    ? `${comparison.metrics.newlyUnassignedCount} unassigned`
-                    : undefined
-                }
-                icon={Percent}
-              />
+                    {/* Split View */}
+                    {viewMode === 'split' && (
+                      <div className="space-y-4">
+                        {bunkComparisons.map((bunkComp) => (
+                          <BunkComparisonCard
+                            key={bunkComp.bunkId}
+                            comparison={bunkComp}
+                            leftLabel={leftScenarioName}
+                            rightLabel={rightScenarioName}
+                            leftGroupMap={leftGroupMap}
+                            rightGroupMap={rightGroupMap}
+                            leftCamperById={leftByPerson}
+                            rightCamperById={rightByPerson}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Changes Table View */}
+                    {viewMode === 'changes' && (
+                      <>
+                        <table className={LOOK.table}>
+                          <thead className={LOOK.thead}>
+                            <tr>
+                              <th className={LOOK.th}>Camper</th>
+                              <th className={LOOK.th}>Grade</th>
+                              <th className={LOOK.th}>Change</th>
+                              <th className={LOOK.th}>From</th>
+                              <th className={LOOK.th}>To</th>
+                            </tr>
+                          </thead>
+                          <tbody className={LOOK.tbody}>
+                            {filteredChanges.moved.map((change) => (
+                              <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="amber">
+                                    <ArrowLeftRight className="h-3 w-3" />
+                                    Moved
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                              </tr>
+                            ))}
+                            {filteredChanges.newlyAssigned.map((change) => (
+                              <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="ok">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    Assigned
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdMuted}>—</td>
+                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                              </tr>
+                            ))}
+                            {filteredChanges.newlyUnassigned.map((change) => (
+                              <tr
+                                key={`unassigned-${change.camper.personCmId}`}
+                                className={LOOK.row}
+                              >
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="stone">
+                                    <AlertTriangle className="h-3 w-3" />
+                                    Unassigned
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                                <td className={LOOK.tdMuted}>—</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {filteredChanges.moved.length === 0 &&
+                          filteredChanges.newlyAssigned.length === 0 &&
+                          filteredChanges.newlyUnassigned.length === 0 && (
+                            <EmptyPanel frame={false} title="No changes to display" />
+                          )}
+                      </>
+                    )}
+                  </>
+                )}
+              </QueryGuard>
             </div>
-
-            {/* Area Filter (for split view) */}
-            {viewMode === 'split' && (
-              <ToolbarRow variant="scenarioFilter">
-                <Filter className="text-muted-foreground h-4 w-4" />
-                <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
-                {availableBunkAreas.map((area) => (
-                  <SwitchButton
-                    key={area}
-                    look="loose"
-                    on={effectiveBunkArea === area}
-                    onClick={() => setSelectedBunkArea(area)}
-                  >
-                    {area === 'all'
-                      ? 'All'
-                      : area === 'boys'
-                        ? 'Boys'
-                        : area === 'girls'
-                          ? 'Girls'
-                          : 'AG'}
-                  </SwitchButton>
-                ))}
-              </ToolbarRow>
-            )}
-
-            {/* Change Filter (for changes view) */}
-            {viewMode === 'changes' && (
-              <ToolbarRow variant="scenarioFilterWrap">
-                <Filter className="text-muted-foreground h-4 w-4" />
-                <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
-                {[
-                  { id: 'all' as ChangeFilter, label: 'All Changes' },
-                  {
-                    id: 'moved' as ChangeFilter,
-                    label: `Moved (${comparison.metrics.movedCount})`,
-                  },
-                  {
-                    id: 'newly-assigned' as ChangeFilter,
-                    label: `New (${comparison.metrics.newlyAssignedCount})`,
-                  },
-                  {
-                    id: 'newly-unassigned' as ChangeFilter,
-                    label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
-                  },
-                ].map((filter) => (
-                  <SwitchButton
-                    key={filter.id}
-                    look="loose"
-                    on={changeFilter === filter.id}
-                    onClick={() => setChangeFilter(filter.id)}
-                  >
-                    {filter.label}
-                  </SwitchButton>
-                ))}
-                {/* Export moved campers when on Moved filter */}
-                {(changeFilter === 'moved' || changeFilter === 'all') &&
-                  filteredChanges.moved.length > 0 && (
-                    <CsvButton
-                      className="ml-auto"
-                      label={getExportButtonLabel(changeFilter)}
-                      title={getExportButtonTitle(changeFilter)}
-                      onDownload={() => {
-                        const movedEntries = filteredChanges.moved.map((change) => ({
-                          personCmId: change.camper.personCmId,
-                          firstName: change.camper.firstName,
-                          lastName: change.camper.lastName,
-                          bunkName: change.toBunk.name,
-                          sessionName: session?.name ?? '',
-                          age: change.camper.age,
-                          grade: change.camper.grade,
-                          priorBunkName: change.fromBunk.name,
-                        }))
-                        const rows = buildMovedRows(movedEntries)
-                        const csv = buildCsvContent([...MOVED_CSV_HEADERS], rows)
-                        const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
-                        downloadCsv(
-                          csv,
-                          `scenario-moved-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
-                        )
-                      }}
-                    />
-                  )}
-              </ToolbarRow>
-            )}
-
-            {/* Split View */}
-            {viewMode === 'split' && (
-              <div className="space-y-4">
-                {bunkComparisons.map((bunkComp) => (
-                  <BunkComparisonCard
-                    key={bunkComp.bunkId}
-                    comparison={bunkComp}
-                    leftLabel={leftScenarioName}
-                    rightLabel={rightScenarioName}
-                    leftGroupMap={leftGroupMap}
-                    rightGroupMap={rightGroupMap}
-                    leftCamperById={leftByPerson}
-                    rightCamperById={rightByPerson}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Changes Table View */}
-            {viewMode === 'changes' && (
-              <Card className="overflow-hidden">
-                <table className={LOOK.table}>
-                  <thead className={LOOK.thead}>
-                    <tr>
-                      <th className={LOOK.th}>Camper</th>
-                      <th className={LOOK.th}>Grade</th>
-                      <th className={LOOK.th}>Change</th>
-                      <th className={LOOK.th}>From</th>
-                      <th className={LOOK.th}>To</th>
-                    </tr>
-                  </thead>
-                  <tbody className={LOOK.tbody}>
-                    {filteredChanges.moved.map((change) => (
-                      <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="amber-100.amber-700.d-amber-900_30.amber-400"
-                          >
-                            <ArrowLeftRight className="h-3 w-3" />
-                            Moved
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
-                      </tr>
-                    ))}
-                    {filteredChanges.newlyAssigned.map((change) => (
-                      <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="forest-100.forest-700.d-forest-900_30.forest-400"
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            Assigned
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdMuted}>—</td>
-                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
-                      </tr>
-                    ))}
-                    {filteredChanges.newlyUnassigned.map((change) => (
-                      <tr key={`unassigned-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="bark-100.bark-700.d-bark-800_30.bark-400"
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            Unassigned
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                        <td className={LOOK.tdMuted}>—</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filteredChanges.moved.length === 0 &&
-                  filteredChanges.newlyAssigned.length === 0 &&
-                  filteredChanges.newlyUnassigned.length === 0 && (
-                    <StateLine tone="muted" as="div" className="p-8 text-center">
-                      No changes to display
-                    </StateLine>
-                  )}
-              </Card>
-            )}
-          </>
+          </div>
         )}
       </main>
     </div>
   )
-}
-
-// ValidationSection — QueryGuard boundary for validation score comparison.
-// Handles loading / error / empty / success states so that ValidationScoreCard
-// only needs to render the success case.
-
-export interface ValidationSectionProps {
-  isLoading: boolean
-  error: Error | null
-  leftValidation: ValidationResult | null | undefined
-  rightValidation: ValidationResult | null | undefined
-  leftScenarioName: string
-  rightScenarioName: string
-  leftScenarioId?: string
-  rightScenarioId?: string
-}
-
-export function ValidationSection({
-  isLoading,
-  error,
-  leftValidation,
-  rightValidation,
-  leftScenarioName,
-  rightScenarioName,
-  leftScenarioId,
-  rightScenarioId,
-}: ValidationSectionProps) {
-  return (
-    <QueryGuard
-      isLoading={isLoading}
-      error={error}
-      data={leftValidation ?? rightValidation}
-      label="validation"
-      emptyMessage="No validation data available"
-    >
-      {() => (
-        <Card className="mb-6 overflow-hidden">
-          {/* Tinted header band — matches SolverProgressModal pattern */}
-          <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-            <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-            <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-              Validation Details
-            </h3>
-          </div>
-          <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-            {/* Left Scenario Score */}
-            <ValidationScoreCard
-              label={leftScenarioName}
-              validation={leftValidation}
-              side="left"
-              isProduction={leftScenarioId === 'production'}
-            />
-            {/* Right Scenario Score */}
-            <ValidationScoreCard
-              label={rightScenarioName}
-              validation={rightValidation}
-              side="right"
-              isProduction={rightScenarioId === 'production'}
-            />
-          </div>
-        </Card>
-      )}
-    </QueryGuard>
-  )
-}
-
-// Validation Score Card Component - detailed validation stats
-export interface ValidationScoreCardProps {
-  label: string
-  validation: ValidationResult | null | undefined
-  side: 'left' | 'right'
-  /** When true, applies a dashed-amber border to signal this is the live CampMinder snapshot. */
-  isProduction?: boolean
-}
-
-export function ValidationScoreCard({
-  label,
-  validation,
-  side,
-  isProduction = false,
-}: ValidationScoreCardProps) {
-  // Note: loading / error / empty states are handled by the parent ValidationSection
-  // (QueryGuard boundary). This component only renders in the success path.
-  // null/undefined validation means the individual side has no data yet — render
-  // a neutral placeholder within the already-visible success card.
-  if (!validation) {
-    return (
-      <ScorePanel title={label} tone="missing">
-        Not available
-      </ScorePanel>
-    )
-  }
-
-  const stats = validation.statistics
-
-  // Camper-level two-tier MP coverage (TG-6).
-  const mpTotal = stats.mp_campers_total ?? 0
-  const atLeastOnePct =
-    mpTotal > 0
-      ? Math.round(((stats.mp_campers_with_at_least_one_satisfied ?? 0) / mpTotal) * 100)
-      : 0
-  const allMpPct =
-    mpTotal > 0 ? Math.round(((stats.mp_campers_with_all_satisfied ?? 0) / mpTotal) * 100) : 0
-
-  const staffPct = Math.round((stats.staff_request_satisfaction_rate ?? 0) * 100)
-
-  return (
-    <ScorePanel
-      title={label}
-      tone={isProduction ? 'production' : side === 'left' ? 'bark' : 'forest'}
-    >
-      {/* Two-tier camper-level MP coverage — hero tiles */}
-      <ScoreFigure
-        label="At least one request"
-        value={`${atLeastOnePct}%`}
-        ink={pctInk(atLeastOnePct)}
-        aside={`${stats.mp_campers_with_at_least_one_satisfied ?? 0} / ${mpTotal} campers`}
-      />
-      <ScoreFigure
-        label="All requests"
-        value={`${allMpPct}%`}
-        ink={pctInk(allMpPct)}
-        aside={`${stats.mp_campers_with_all_satisfied ?? 0} / ${mpTotal} campers`}
-      />
-      {/* Staff requests */}
-      <ScoreFigure
-        label="Staff requests"
-        value={`${staffPct}%`}
-        ink={pctInk(staffPct)}
-        aside={
-          <>
-            ({stats.satisfied_staff_requests ?? 0}/{stats.staff_requests ?? 0})
-          </>
-        }
-      />
-      {/* Families to call (negative request violations) */}
-      <ScoreFigure
-        label="Families to call"
-        value={stats.negative_request_violations ?? 0}
-        ink={(stats.negative_request_violations ?? 0) > 0 ? 'bad' : 'good'}
-      />
-      {/* Isolated campers */}
-      <ScoreFigure
-        label="Isolated campers"
-        value={stats.isolation_risks ?? 0}
-        ink={(stats.isolation_risks ?? 0) > 0 ? 'warn' : 'good'}
-      />
-    </ScorePanel>
-  )
-}
-
-// Threshold -> ink for a satisfaction percentage.
-function pctInk(pct: number): 'good' | 'warn' | 'bad' {
-  if (pct >= 80) return 'good'
-  if (pct >= 60) return 'warn'
-  return 'bad'
 }
 
 // Bunk Comparison Card (Split View)
@@ -1409,7 +1260,7 @@ function BunkComparisonCard({
           <Home className="text-muted-foreground h-5 w-5" />
           <h3 className="text-lg font-semibold">{comparison.bunkName}</h3>
           {hasChanges && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-200.amber-800.d-amber-800.amber-200">
+            <Chip shape="pill" tone="amber">
               Changed
             </Chip>
           )}
@@ -1428,7 +1279,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.leftCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (
@@ -1453,7 +1304,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.rightCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (

@@ -17,6 +17,9 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import { PipelineBatchList } from './PipelineBatchList'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
+import { KIT_CTL_H, KIT_FIELD_LABEL, KIT_TOOLBAR } from '../../kit/tokens'
+import { aidPicker, chooseAid } from '../../test/aidPicker'
+import { formatSourceField } from '../../utils/formatSourceField'
 
 // jsdom returns 0 for getBoundingClientRect / offsetHeight / clientHeight,
 // which starves @tanstack/react-virtual's viewport size and leaves it
@@ -183,10 +186,10 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const bunkWithBadges = screen.getAllByText('Bunk Request Form')
-      // 2 table badges + 1 dropdown option = 3 matches
-      expect(bunkWithBadges.length).toBe(3)
-      // 'Do NOT Share Bunk With' appears as 1 badge + 1 dropdown option
-      expect(screen.getAllByText('Do NOT Share Bunk With').length).toBe(2)
+      // 2 table badges; the closed Source picker draws no options
+      expect(bunkWithBadges.length).toBe(2)
+      // 'Do NOT Share Bunk With' appears as 1 badge
+      expect(screen.getAllByText('Do NOT Share Bunk With').length).toBe(1)
     })
 
     it('shows resolution method', () => {
@@ -222,7 +225,7 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const resolvedBadge = screen.getByText('RESOLVED')
-      expect(resolvedBadge.className).toMatch(/emerald|green/)
+      expect(resolvedBadge.className).toMatch(/forest/)
     })
 
     it('applies amber styling to PENDING status', () => {
@@ -236,14 +239,14 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const declinedBadge = screen.getByText('DECLINED')
-      expect(declinedBadge.className).toMatch(/rose|red/)
+      expect(declinedBadge.className).toMatch(/bg-red/)
     })
 
     it('applies green styling to high confidence (>= 0.85)', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const highConf = screen.getByText('0.95')
-      expect(highConf.className).toMatch(/emerald|green/)
+      expect(highConf.className).toMatch(/forest/)
     })
 
     it('applies amber styling to medium confidence (0.70-0.84)', () => {
@@ -257,7 +260,7 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const lowConf = screen.getByText('0.35')
-      expect(lowConf.className).toMatch(/rose|red/)
+      expect(lowConf.className).toMatch(/bg-red/)
     })
   })
 
@@ -302,12 +305,43 @@ describe('PipelineBatchList', () => {
       expect(p3Filter).toBeInTheDocument()
     })
 
-    it('calls onFiltersChange when status filter changes', async () => {
-      const user = userEvent.setup()
+    it('is one toolbar row of 26px controls, each named by the dark field label (owner 2026-12-26)', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
-      const statusFilter = screen.getByLabelText(/status/i)
-      await user.selectOptions(statusFilter, 'RESOLVED')
+      const search = screen.getByPlaceholderText('Search names...')
+      const min = screen.getByLabelText('Lowest confidence')
+      const pickers = ['Status', 'Source', 'Method', 'Phase 3'].map((name) => aidPicker(name))
+      for (const control of [search, min, screen.getByLabelText('Highest confidence'), ...pickers])
+        expect(control).toHaveClass(KIT_CTL_H, 'bg-card')
+      for (const name of ['Status', 'Source', 'Method', 'Phase 3', 'Confidence']) {
+        const words = screen
+          .getAllByText(name)
+          .find((el) => el.closest('[data-testid="aid-toolbar"]') !== null)
+        expect(words).toHaveClass(...KIT_FIELD_LABEL.split(' '))
+      }
+      expect(screen.getByTestId('aid-toolbar').className).toBe(KIT_TOOLBAR)
+      expect(screen.getByTestId('aid-toolbar')).toContainElement(search)
+    })
+
+    it('picks a method and a Phase 3 answer, and All clears them', async () => {
+      const { rerender } = render(<PipelineBatchList {...defaultProps} />)
+      await chooseAid('Method', 'Exact Match')
+      expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ resolution_method: 'exact_match' })
+      )
+      await chooseAid('Phase 3', 'No')
+      expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ phase3_triggered: false })
+      )
+      rerender(<PipelineBatchList {...defaultProps} filters={{ phase3_triggered: false }} />)
+      await chooseAid('Phase 3', 'All')
+      expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({ phase3_triggered: undefined })
+    })
+
+    it('calls onFiltersChange when status filter changes', async () => {
+      render(<PipelineBatchList {...defaultProps} />)
+
+      await chooseAid('Status', 'Resolved')
 
       expect(defaultProps.onFiltersChange).toHaveBeenCalledWith(
         expect.objectContaining({ final_status: 'RESOLVED' })
@@ -315,11 +349,9 @@ describe('PipelineBatchList', () => {
     })
 
     it('calls onFiltersChange when source field filter changes', async () => {
-      const user = userEvent.setup()
       render(<PipelineBatchList {...defaultProps} />)
 
-      const sourceFilter = screen.getByLabelText(/source/i)
-      await user.selectOptions(sourceFilter, 'bunk_request_form')
+      await chooseAid('Source', formatSourceField('bunk_request_form'))
 
       expect(defaultProps.onFiltersChange).toHaveBeenCalledWith(
         expect.objectContaining({ source_field: 'bunk_request_form' })
@@ -389,6 +421,12 @@ describe('PipelineBatchList', () => {
       expect(defaultProps.onRowClick).toHaveBeenCalledWith(expect.any(String))
     })
 
+    it('Enter in the name search never reloads the page', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      // A box inside a form is sent by the browser on Enter, which reloads the page and drops the picked run.
+      expect(screen.getByPlaceholderText('Search names...').closest('form')).toBeNull()
+    })
+
     it('toggles sort indicator on Enter key on sortable header', async () => {
       render(<PipelineBatchList {...defaultProps} />)
       const sortableButton = screen.getByRole('button', { name: 'Camper' })
@@ -430,7 +468,7 @@ describe('PipelineBatchList', () => {
       // First row: "exact_match" — resolved (green)
       const dispositionBadge = findBadge(row0, 'exact_match')
       expect(dispositionBadge).not.toBeNull()
-      expect(dispositionBadge!.className).toMatch(/emerald/)
+      expect(dispositionBadge!.className).toMatch(/forest/)
 
       // Second row: "needs_review" — pending (amber)
       const pendingBadge = findBadge(row1, 'needs_review')
@@ -440,7 +478,24 @@ describe('PipelineBatchList', () => {
       // Third row: "target_not_attending" — declined (red)
       const declinedBadge = findBadge(row2, 'target_not_attending')
       expect(declinedBadge).not.toBeNull()
-      expect(declinedBadge!.className).toMatch(/rose/)
+      expect(declinedBadge!.className).toMatch(/bg-red/)
+    })
+
+    it('gives the source and the reason in full on hover, as a narrow column cuts them', () => {
+      const cut = {
+        ...mockItems[0]!,
+        source_field: 'staff_not_bunk_with',
+        disposition_reason: 'requester_not_attending',
+      }
+      render(<PipelineBatchList {...defaultProps} items={[cut]} />)
+      for (const words of ['Do NOT Share Bunk With', 'requester_not_attending'])
+        expect(screen.getByText(words, { selector: 'span' })).toHaveAttribute('title', words)
+    })
+
+    it('names the whole reason, and that it is reciprocal, on the cell', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      expect(screen.getByTitle('exact_match, reciprocal')).toHaveTextContent('exact_matchRecip')
+      expect(screen.getByTitle('needs_review')).toBeInTheDocument()
     })
 
     it('renders is_reciprocal indicator when true', () => {
@@ -467,6 +522,24 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
       const searchInput = screen.getByPlaceholderText(/search/i)
       expect(searchInput).toBeInTheDocument()
+    })
+
+    it('stays on the page when Enter is pressed in it: the run and the filters are not lost', async () => {
+      const user = userEvent.setup()
+      const submits: boolean[] = []
+      const note = (event: Event) => {
+        submits.push(event.defaultPrevented)
+        event.preventDefault() // jsdom has no page to go to
+      }
+      document.addEventListener('submit', note)
+      try {
+        render(<PipelineBatchList {...defaultProps} />)
+        await user.type(screen.getByPlaceholderText(/search/i), 'Emma{Enter}')
+      } finally {
+        document.removeEventListener('submit', note)
+      }
+      expect(submits).not.toContain(false)
+      expect(screen.getByPlaceholderText(/search/i)).toHaveValue('Emma')
     })
 
     it('filters the visible list by requester_name as the user types', async () => {

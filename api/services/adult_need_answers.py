@@ -3,7 +3,7 @@
 An adult weekend places PERSONS, and the need questions are asked of each
 person on the adult registration form. Their answers live in
 `person_custom_values` at person grain; nothing derives them into a table the
-roster could read, so this module reads the four raw answers and keeps only
+roster could read, so this module reads the five raw answers and keeps only
 their booleans.
 
 ⚠️ A DELIBERATE DIVERGENCE from `LodgingRosterService._build_flags`' "one
@@ -34,7 +34,7 @@ from typing import Any
 
 from api.schemas.lodging import AccessibilityFlagSummary
 
-# The four adult-registration need questions, by CampMinder custom-field id.
+# The five adult-registration need questions, by CampMinder custom-field id.
 # Owner ruling 2026-09-23: verified as ADULT-WEEKEND questions by who answered
 # them -- every 2026 answer came from an adult-weekend registrant, none from a
 # family-camp attendee. (CampMinder's "Adult" partition tag names the person
@@ -43,23 +43,22 @@ ADULT_CPAP_FIELD_CM_ID = 256933  # "Adult-CPAP"
 ADULT_OPT_OUT_FIELD_CM_ID = 256935  # "Adult-Opt Out"
 ADULT_BATHROOM_FIELD_CM_ID = 274053  # "Adult-Bathroom" (new in 2026)
 HOUSING_ACCOMODATION_FIELD_CM_ID = 274055  # "Housing Accomodation" (sic, one m; new in 2026)
+ADULT_INFANT_FIELD_CM_ID = 257248  # "Adult-Infant"
 
 # ⛔ AN ALLOWLIST, NOT A FILTER TO TIDY UP LATER. `person_custom_values` holds
 # this cohort's Race, Folks of Color, Judaism, financial aid and `20XX History`
 # staff records (which embed SALARY) -- the best-covered fields it has. The
-# cohort read names these four ids and nothing else, and a test pins the tuple.
+# cohort read names these five ids and nothing else, and a test pins the tuple.
 #
-# NOT on it, deliberately:
-#   * Adult-Infant (257248). Its only non-"No" value is the literal "I'm
-#     attending Men's Weekend", so `has_infant` stays false for a guest -- see
-#     `adult_need_flags`.
-#   * Any free-text answer. Only booleans travel on the roster; narrative stays
-#     behind `Permission.BUNKING_MANAGE`, as the family-camp medical read does.
+# NOT on it, deliberately: any free-text answer. Only booleans travel on the
+# roster; narrative stays behind `Permission.BUNKING_MANAGE`, as the family-camp
+# medical read does.
 ADULT_NEED_FIELD_CM_IDS: tuple[int, ...] = (
     ADULT_CPAP_FIELD_CM_ID,
     ADULT_OPT_OUT_FIELD_CM_ID,
     ADULT_BATHROOM_FIELD_CM_ID,
     HOUSING_ACCOMODATION_FIELD_CM_ID,
+    ADULT_INFANT_FIELD_CM_ID,
 )
 
 # The one free-text need answer an adult guest's panel reads, ONE person at a
@@ -140,14 +139,15 @@ def adult_need_flags(answers: Iterable[tuple[int, str]]) -> AccessibilityFlagSum
     Every flag is an OR, as Go's is, so no answer can clear another's need and
     a blocker anywhere wins. A field off the allowlist contributes nothing.
 
-    ⚠️ `has_infant` STAYS FALSE -- a deliberate divergence from Go, which parses
-    Adult-Infant into it. On 2026 that field's only non-"No" value is "I'm
-    attending Men's Weekend", and it is not on the allowlist at all.
+    A "Yes" to Adult-Infant sets `has_infant` (owner ruling, 2026-12-23,
+    replacing kindred#2766's note, which rested on a season with no "Yes" in
+    it). Men's and Women's Weekend share one form, so its third option, "I'm
+    attending Men's Weekend", means the question does not apply and is false.
     `needs_fridge` and `needs_step_free` stay false because the adult form asks
     no question that could feed them; the two computed child flags do not
     apply to a single guest.
     """
-    bathroom = power = accommodation = mandatory = False
+    bathroom = power = accommodation = mandatory = infant = False
     for field_cm_id, raw in answers:
         if field_cm_id == ADULT_BATHROOM_FIELD_CM_ID:
             bathroom = bathroom or parse_bool_field_value(raw)
@@ -161,11 +161,14 @@ def adult_need_flags(answers: Iterable[tuple[int, str]]) -> AccessibilityFlagSum
             accommodation = accommodation or parse_bool_field_value(raw)
         elif field_cm_id == ADULT_OPT_OUT_FIELD_CM_ID:
             mandatory = mandatory or is_mandatory_opt_out(raw)
+        elif field_cm_id == ADULT_INFANT_FIELD_CM_ID:
+            infant = infant or parse_bool_field_value(raw)
     return AccessibilityFlagSummary(
         needs_private_bathroom=bathroom,
         needs_power=power,
         needs_accommodation=accommodation,
         accommodation_is_mandatory=mandatory,
+        has_infant=infant,
     )
 
 
@@ -180,7 +183,7 @@ def adult_need_flags_by_person(rows: Iterable[Any]) -> dict[int, AccessibilityFl
     guest's own CampMinder id.
 
     Defense in depth: a row off the allowlist -- which the repository never
-    returns -- lights nothing, because `adult_need_flags` maps only the four
+    returns -- lights nothing, because `adult_need_flags` maps only the five
     named ids and ignores every other. A row with no resolvable person is
     dropped: it has no guest to hang on.
     """

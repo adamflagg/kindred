@@ -19,6 +19,12 @@
     "label": "Summer › Compare scenarios",
     "path": "/summer/session/:sessionId/compare"
   },
+  {
+    "key": "summer.setup",
+    "area": "summer",
+    "label": "Summer › Setup",
+    "path": "/summer/setup/*"
+  },
   { "key": "weekend", "area": "weekend", "label": "Weekend", "path": "/weekend/*" },
   {
     "key": "weekend.sessions",
@@ -31,6 +37,12 @@
     "area": "weekend",
     "label": "Weekend › Session",
     "path": "/weekend/:sessionRef/*"
+  },
+  {
+    "key": "weekend.setup",
+    "area": "weekend",
+    "label": "Weekend › Setup",
+    "path": "/weekend/setup/*"
   },
   { "key": "aid", "area": "aid", "label": "Camperships", "path": "/aid/*" },
   { "key": "aid.today", "area": "aid", "label": "Camperships › Today", "path": "/aid/today" },
@@ -97,18 +109,6 @@
     "area": "manage",
     "label": "Manage › Session Lineage",
     "path": "/manage/lineage"
-  },
-  {
-    "key": "manage.lodging",
-    "area": "manage",
-    "label": "Manage › Family Camp Lodging",
-    "path": "/manage/lodging/*"
-  },
-  {
-    "key": "manage.config",
-    "area": "manage",
-    "label": "Manage › Config",
-    "path": "/manage/config/*"
   },
   { "key": "manage.sync", "area": "manage", "label": "Manage › Sync", "path": "/manage/sync" },
   { "key": "people", "area": "people", "label": "People", "path": "/campers" },

@@ -39,12 +39,12 @@ export function LengthFillTable({
   const fill = lengthFill(data)
   if (!fill) return null
   const { rows, total, note, campOnly, picked } = fill
-  const showBeds = basis === 'plan' && total.beds != null
+  const showMax = basis === 'max' && total.max != null
   const showGoal = basis === 'goal' && total.goal != null
-  const hasBasis = showBeds || showGoal
+  const hasBasis = showMax || showGoal
   const compared = priorBasisOf(data) === 'same_point'
 
-  /** Beds or Goal, the bar and the percent; the bar's column says why when there is none. */
+  /** Max or Goal, the bar and the percent; the bar's column says why when there is none. */
   const basisCells = (enrolled: number, of: number | null, gap: string): ReportValue[] =>
     of === null
       ? [
@@ -94,7 +94,7 @@ export function LengthFillTable({
     { key: 'enrolled', header: 'Enrolled', width: 66 },
     ...(hasBasis
       ? ([
-          { key: 'of', header: showBeds ? 'Beds' : 'Goal', note: notes.fill, width: 52 },
+          { key: 'of', header: showMax ? 'Max' : 'Goal', note: notes.fill, width: 52 },
           { key: 'fill', header: 'Fill', align: 'left' },
           { key: 'pct', header: '%', width: 48 },
         ] as const)
@@ -114,8 +114,8 @@ export function LengthFillTable({
       countValue(total.enrolled),
       ...(hasBasis
         ? basisCells(
-            showBeds ? total.bedsEnrolled : total.goalEnrolled,
-            showBeds ? total.beds : total.goal,
+            showMax ? total.maxEnrolled : total.goalEnrolled,
+            showMax ? total.max : total.goal,
             ''
           )
         : []),
@@ -143,8 +143,8 @@ export function LengthFillTable({
         ...(hasBasis
           ? basisCells(
               r.enrolled,
-              showBeds ? r.beds : r.goal,
-              r.ran ? (showBeds ? r.bedsGap : r.goalGap) : ''
+              showMax ? r.max : r.goal,
+              r.ran ? (showMax ? r.maxGap : r.goalGap) : ''
             )
           : []),
         compared ? { kind: 'text', value: '', display: against(r) } : BLANK,

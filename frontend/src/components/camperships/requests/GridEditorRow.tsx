@@ -1,4 +1,4 @@
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAidEditorPreview } from '../../../hooks/camperships/useAidEditorPreview'
@@ -80,7 +80,7 @@ function Refusal({ why, walk }: { why: string; walk: WalkEditorProps }) {
         // with no editor to clear it, "Dismiss" does (Esc's clear), so it can't hold every exit.
         <>
           <span className="text-amber-700 dark:text-amber-400">{`Couldn't save: ${walk.saveError}`}</span>
-          <button type="button" className={BUTTON_LOOK.actionLink} onClick={walk.onCancel}>
+          <button type="button" className={KIT_LINK_SM} onClick={walk.onCancel}>
             Dismiss
           </button>
         </>

@@ -35,12 +35,11 @@ import {
 } from './formsModel'
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import { KIT_BTN2 } from '../../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_INLINE } from '../../../kit/tokens'
 import { Segmented } from '../../../kit/Segmented'
 import { HouseholdForm, REASON_PLACEHOLDER } from './ReasonForm'
 import { HH_GRID_ID, HH_GRID_NUMBER, HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_USED } from './gridFields'
 import { useSubmit } from './useSubmit'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export function FormShell({
   head,
@@ -201,6 +200,8 @@ function CorrectionForm({
 }) {
   const correct = useAidCorrection()
   const [value, setValue] = useState(answer.effective)
+  // Typed in the box since a pick last filled it.
+  const [typed, setTyped] = useState(false)
   const [reason, setReason] = useState('')
   const { busy, error, attempt } = useSubmit()
   // The Used field's box: its typed box, or the Yes/No picker for a flag.
@@ -213,7 +214,11 @@ function CorrectionForm({
     const y = correctionValue(kind, b)
     return x.kind === 'ok' && y.kind === 'ok' && x.value === y.value
   }
-  const picked = picks.find((pick) => same(pick.value, value))
+  // A form left blank has no figure to read, and is still the way back. Only its pick says so: a box emptied by hand
+  // is a figure not typed yet, and saving it must not undo the correction.
+  const picked = picks.find(
+    (pick) => same(pick.value, value) || (!typed && pick.value.trim() === value.trim())
+  )
 
   /**
    * `raw` null is the way back to the form's figure: the one-form "The form's $X" pick. A form's
@@ -262,7 +267,10 @@ function CorrectionForm({
         type="text"
         inputMode="decimal"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value)
+          setTyped(true)
+        }}
         className={HH_GRID_USED}
       />
     )
@@ -297,6 +305,7 @@ function CorrectionForm({
                 const pick = picks.find((candidate) => candidate.label === next)
                 if (pick !== undefined) {
                   setValue(pick.value)
+                  setTyped(false)
                   return
                 }
                 const used = field.current?.querySelector<HTMLElement>('input, button')
@@ -356,8 +365,8 @@ export function IncomeCorrection({
     return (
       <button
         type="button"
-        // D29: the mock's forest link with a visible dotted underline; no hover reveal.
-        className={BUTTON_LOOK.hhLink}
+        // D29: always there, never revealed by pointing at the row. Drawn as the kit's green link (#3803).
+        className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
         onClick={() => {
           if (exits === undefined) setOpen(true)
           else exits.beforeLeave(() => setOpen(true))

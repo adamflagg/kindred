@@ -127,6 +127,8 @@ export function withoutRosterFilters(search: string): string {
  * season carries.
  */
 const NEEDS_DATA_FIRST_YEAR = 2026
+/** First season with answers to the adult form's infant question. */
+const INFANT_DATA_FIRST_YEAR = 2025
 /** First season the registration form asked about sharing a cabin. */
 const SHARING_DATA_FIRST_YEAR = 2024
 
@@ -136,9 +138,8 @@ const SHARING_DATA_FIRST_YEAR = 2024
  * Said whenever such a chip is picked, even if another chip finds matches: the
  * gapped signal is missing from that result too.
  *
- * The infant sentence is its own: `has_infant` is 0 in 2026 as well (kindred#2251
- * D18), so "only recorded starting the 2026 season" is not true of it. With
- * bathroom or power picked too, theirs is the accurate one and wins.
+ * The infant question has its own first season. With bathroom or power picked
+ * too, one sentence is enough and theirs is said.
  */
 export function rosterGapNotes(year: number, picked: readonly RosterFilter[]): string[] {
   const has = (key: RosterFilterKey) => picked.some((filter) => filter.key === key)
@@ -153,9 +154,9 @@ export function rosterGapNotes(year: number, picked: readonly RosterFilter[]): s
       notes.push(
         `Bathroom and power needs are only recorded starting the ${String(NEEDS_DATA_FIRST_YEAR)} season. A result for ${String(year)} reflects missing data, not that nobody needed one.`
       )
-    } else if (has('infant')) {
+    } else if (year < INFANT_DATA_FIRST_YEAR && has('infant')) {
       notes.push(
-        `Infant in party is not recorded before the ${String(NEEDS_DATA_FIRST_YEAR)} season. A result for ${String(year)} reflects missing data, not that nobody had an infant.`
+        `Infant in party is not recorded before the ${String(INFANT_DATA_FIRST_YEAR)} season. A result for ${String(year)} reflects missing data, not that nobody had an infant.`
       )
     }
   }

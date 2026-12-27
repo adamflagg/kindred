@@ -59,7 +59,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
@@ -97,7 +97,7 @@ from api.constants.collections import (
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.dependencies import lodging_cache
 from api.services.adult_need_answers import ADULT_NEED_FIELD_CM_IDS, ADULT_NEED_NARRATIVE_FIELD_CM_IDS
-from api.services.jotform_bunking import ROSTER_ROLES, JotformBunkingRows
+from api.services.jotform_bunking import NAME_ROLES, ROSTER_ROLES, JotformBunkingRows, write_ins_share_filings
 from api.services.lodging_cache import cached_by_year, read_through
 from api.services.lodging_rules import (
     BUNKING_CSV_REQUEST_TEXT_FIELDS,
@@ -326,16 +326,32 @@ def _request_value(label: str, raw_text: str, person: Any) -> tuple[str, Request
 
 def _live_jotform_submissions(year: int, relation: str = "") -> str:
     """The filings the board reads: not deleted on Jotform, and matched to a
-    guest or a write-in. The one condition for both of
-    `fetch_jotform_bunking_rows`' reads; the answers read passes
-    `relation="submission."`. A filing unlinked or deleted between the two
-    reads shows a blank request for that one response; the write's cache
+    guest or a write-in. The one condition for every filing read of
+    `fetch_jotform_bunking_rows`; the answers and names reads pass
+    `relation="submission."`. A filing unlinked or deleted between two reads
+    shows a blank request for that one response; the write's cache
     invalidation keeps it from being stored."""
     return (
         f"{relation}year = {year} && {relation}jotform_status != 'DELETED' "
         f"&& ({relation}match_status = 'auto' || {relation}match_status = 'staff' "
         f"|| {relation}match_status = 'write_in')"
     )
+
+
+def _role_questions(forms: Sequence[Any], roles: Collection[str]) -> str:
+    """The answers filter for `roles`, "" when no form maps one. Each question
+    id is paired with ITS form: Jotform ids are small per-form integers, so
+    another form's identity question can share an id with this form's bunking
+    question."""
+    clauses: list[str] = []
+    for form in forms:
+        question_ids = sorted(
+            {str(qid) for role, qid in (getattr(form, "field_map", None) or {}).items() if role in roles and qid}
+        )
+        if question_ids:
+            ids = " || ".join(f"question_id = '{pb_escape(qid)}'" for qid in question_ids)
+            clauses.append(f"(submission.form = '{pb_escape(str(form.id))}' && ({ids}))")
+    return f"({' || '.join(clauses)})" if clauses else ""
 
 
 class LodgingRepository:
@@ -818,14 +834,14 @@ class LodgingRepository:
         Men's and Women's Weekend and the Renewal & Reflection retreat are a
         DIFFERENT PROGRAM that happens to enrol adults directly, so their
         attendee rows say nothing about family camp. kindred#2516 briefly
-        proposed reading them, on the measurement that 34 of 2026's 425
-        "enrolled" family-camp registrations have no enrolled child and an
-        adult-weekend row. That reasoning is CIRCULAR and the number is an
-        artefact: `enrollment_status` is itself derived from
-        `session_type IN ("family", "adult")`, so those 34 are "enrolled"
-        BECAUSE of the adult weekend. Checked against the snapshot, all 34
-        have no family-session attendee row in any state -- they never
-        registered for a family weekend at all.
+        proposed reading them, on the measurement that some "enrolled"
+        family-camp registrations have no enrolled child and an adult-weekend
+        row. That reasoning is CIRCULAR: the `enrollment_status` those rows then
+        carried (dropped, kindred#2561) was derived from
+        `session_type IN ("family", "adult")`, so they were "enrolled" BECAUSE
+        of the adult weekend. Checked against the snapshot, none of them has a
+        family-session attendee row in any state -- they never registered for a
+        family weekend at all.
 
         ⚠️ NO STATUS FILTER, and that is a deliberate reversal. Every other
         attendee read here applies `ACTIVE_ENROLLED_FILTER`; this one cannot,
@@ -1590,7 +1606,8 @@ class LodgingRepository:
     @cached_by_year(lodging_cache, tables=_COHORT_VALUE_TABLES)
     async def fetch_adult_need_values(self, year: int) -> list[Any]:
         """Every adult guest's own housing-need answers in `year` (kindred#2766):
-        Adult-Bathroom, Adult-CPAP, Housing Accomodation and Adult-Opt Out.
+        Adult-Bathroom, Adult-CPAP, Housing Accomodation, Adult-Opt Out and
+        Adult-Infant.
 
         ⛔ `ADULT_NEED_FIELD_CM_IDS`, and nothing else. Only the booleans parsed
         from these reach the roster (`adult_need_answers.adult_need_flags_by_person`).
@@ -1611,8 +1628,9 @@ class LodgingRepository:
         tables (until then an unclassified sync clears everything, which fails
         safe), and the staff link/ignore/unlink writes clear it directly
         (`jotform_admin_service._roster_changed`). Answers are narrowed to each form's own mapped question
-        ids for `ROSTER_ROLES` -- identity and emergency answers never reach
-        this read.
+        ids for `ROSTER_ROLES` -- emergency answers never reach this read, and
+        identity answers only as `names`: first and last, for write-in filings,
+        when some write-in has several.
         """
         forms = await self._page(
             JOTFORM_FORMS,
@@ -1629,32 +1647,32 @@ class LodgingRepository:
                 "sort": STABLE_SORT,
             },
         )
-        # Each question id is paired with ITS form: Jotform ids are small
-        # per-form integers, so another form's identity question can share an
-        # id with this form's bunking question.
-        form_clauses: list[str] = []
-        for form in forms:
-            question_ids = sorted(
-                {
-                    str(qid)
-                    for role, qid in (getattr(form, "field_map", None) or {}).items()
-                    if role in ROSTER_ROLES and qid
-                }
-            )
-            if question_ids:
-                ids = " || ".join(f"question_id = '{pb_escape(qid)}'" for qid in question_ids)
-                form_clauses.append(f"(submission.form = '{pb_escape(str(form.id))}' && ({ids}))")
-        if not form_clauses or not submissions:
+        answers_filter = _role_questions(forms, ROSTER_ROLES)
+        if not answers_filter or not submissions:
             return JotformBunkingRows(forms=forms, submissions=submissions, answers=[])
         answers = await self._page(
             JOTFORM_ANSWERS,
             query_params={
-                "filter": f"{_live_jotform_submissions(year, 'submission.')} && ({' || '.join(form_clauses)})",
+                "filter": f"{_live_jotform_submissions(year, 'submission.')} && {answers_filter}",
                 "fields": "submission,question_id,answer_text,answer_json",
                 "sort": STABLE_SORT,
             },
         )
-        return JotformBunkingRows(forms=forms, submissions=submissions, answers=answers)
+        names: list[Any] = []
+        names_filter = _role_questions(forms, NAME_ROLES)
+        if names_filter and write_ins_share_filings(submissions):
+            names = await self._page(
+                JOTFORM_ANSWERS,
+                query_params={
+                    "filter": (
+                        f"{_live_jotform_submissions(year, 'submission.')} "
+                        f"&& submission.match_status = 'write_in' && {names_filter}"
+                    ),
+                    "fields": "submission,question_id,question_type,answer_text,answer_json",
+                    "sort": STABLE_SORT,
+                },
+            )
+        return JotformBunkingRows(forms=forms, submissions=submissions, answers=answers, names=names)
 
     @cached_by_year(lodging_cache, tables=(FAMILY_CAMP_ADULTS,))
     async def fetch_family_camp_adults(self, year: int) -> dict[str, list[Any]]:

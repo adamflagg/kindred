@@ -142,8 +142,10 @@ describe('CabinWeekendModal', () => {
     })
     renderModal()
 
-    expect(screen.getByText(/other weekend/i)).toBeInTheDocument()
-    expect(screen.getByText(/River C/)).toBeInTheDocument()
+    // A caption over read-only chips stays quiet: it is not a field's label (#3799).
+    expect(screen.getByText(/other weekend/i)).toHaveClass('text-muted-foreground', 'font-medium')
+    // One line, so a long one is cut: the hover text keeps every weekend it could be.
+    expect(screen.getByText(/River C/)).toHaveAttribute('title', 'River C · RSC')
     expect(screen.queryByRole('button', { name: /This is RSC/ })).not.toBeInTheDocument()
   })
 
@@ -294,5 +296,27 @@ describe('CabinWeekendModal', () => {
   it('asks for it once it is open — the rows draw a verdict each', () => {
     renderModal({ isOpen: true })
     expect(useSessionAttributionQueue).toHaveBeenCalledWith({ evidence: true })
+  })
+})
+
+describe('the way to every cabin that needs a weekend (#3511)', () => {
+  it('opens Weekend › Setup’s Cabin Weekends, for the season on screen', () => {
+    useSessionAttributionQueue.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [],
+      items: [],
+      confirm: vi.fn(),
+      isConfirming: false,
+    })
+    render(
+      <MemoryRouter initialEntries={['/weekend/fc2/housing?year=2025&scenario=7']}>
+        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={9309515} weekendLabel="FC2" />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'See the full list' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/attribution?year=2025'
+    )
   })
 })

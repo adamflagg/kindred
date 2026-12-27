@@ -24,7 +24,7 @@ import {
   SortableColumnHeader,
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
-import { useDrilldownAttendees } from '../../hooks/useDrilldownAttendees'
+import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
@@ -33,17 +33,19 @@ import { CsvButton } from '../../kit/CsvButton'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { KIT_BTN2 } from '../../kit/tokens'
+import { KIT_BTN2_BAR, KIT_GLYPH_BTN } from '../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
+import { matchesSearch } from '../../kit/table'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
-import { LoadingBlock } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -52,16 +54,16 @@ const LOOK = TABLE_LOOK.drillDown
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
   if (a.sessions && a.sessions.length > 0) {
-    return a.sessions.map((s) => sessionName(s.session_name, undefined, 'short')).join(', ')
+    return a.sessions.map((s) => sessionName(s.session_name, s.session_type, 'short')).join(', ')
   }
-  return sessionName(a.session_name, undefined, 'short')
+  return sessionName(a.session_name, a.session_type, 'short')
 }
 
 /** Get enrolled sessions display: comma-joined or "—" if empty. */
 function getEnrolledDisplay(a: DrilldownAttendee): string {
   if (a.enrolled_sessions && a.enrolled_sessions.length > 0) {
     return a.enrolled_sessions
-      .map((s) => sessionName(s.session_name, undefined, 'short'))
+      .map((s) => sessionName(s.session_name, s.session_type, 'short'))
       .join(', ')
   }
   return '—'
@@ -187,6 +189,7 @@ interface DrillDownModalProps {
   duration?: string | undefined
   allParts?: boolean | undefined
   countedTogether?: string | undefined
+  otherSeason?: OtherSeason | undefined
   onClose: () => void
 }
 
@@ -214,9 +217,12 @@ export function DrillDownModal({
   duration,
   allParts,
   countedTogether,
+  otherSeason,
   onClose,
 }: DrillDownModalProps) {
   const { search } = useLocation()
+  // Another season's camper opens in that season: this one may have no record of them
+  const camperSeason = otherSeason ? `?year=${String(year)}` : search
   // `??` never reached waitlistContext (startsWith returns a boolean), so the Waitlist page's grade
   // bars and gender rings opened the default columns (decision 43).
   const isWaitlistDrilldown =
@@ -283,6 +289,8 @@ export function DrillDownModal({
     data: attendees = [],
     isLoading,
     error,
+    refetch,
+    isRefetchError,
   } = useDrilldownAttendees({
     year,
     filter,
@@ -291,6 +299,7 @@ export function DrillDownModal({
     statusFilter,
     duration,
     allParts,
+    otherSeason,
   })
 
   // Handle escape key to close modal.
@@ -325,29 +334,27 @@ export function DrillDownModal({
     return all.filter((a) => enrolledDays(a).some((day) => day !== '' && day >= since))
   }, [attendees, mode, since])
 
-  // Filter rows by search term
-  const filteredAttendees = useMemo(() => {
-    if (!searchTerm.trim()) {
-      return rows
-    }
-    const term = searchTerm.toLowerCase()
-    return rows.filter(
-      (a) =>
-        a.first_name.toLowerCase().includes(term) ||
-        a.last_name.toLowerCase().includes(term) ||
-        (a.preferred_name?.toLowerCase().includes(term) ?? false) ||
-        (!isWaitlistDrilldown &&
-          !isRetentionDrilldown &&
-          !isCancellationSpecial &&
-          (a.school?.toLowerCase().includes(term) ?? false)) ||
-        (a.city?.toLowerCase().includes(term) ?? false) ||
-        (a.state?.toLowerCase().includes(term) ?? false) ||
-        getSessionDisplay(a).toLowerCase().includes(term) ||
-        (isWaitlistDrilldown && getEnrolledDisplay(a).toLowerCase().includes(term)) ||
-        (isRetentionDrilldown && getEnrolledDisplay(a).toLowerCase().includes(term)) ||
-        (isCancellationSpecial && getEnrolledDisplay(a).toLowerCase().includes(term))
-    )
-  }, [rows, searchTerm, isWaitlistDrilldown, isRetentionDrilldown, isCancellationSpecial])
+  // Filter rows by search term: every word in some field, so a full name finds its camper. School and the other sessions
+  // are searched only on the lists that show them
+  const filteredAttendees = useMemo(
+    () =>
+      rows.filter((a) =>
+        matchesSearch(
+          [
+            a.first_name,
+            a.last_name,
+            a.preferred_name ?? null,
+            isDefaultLayout ? (a.school ?? null) : null,
+            a.city ?? null,
+            a.state ?? null,
+            getSessionDisplay(a),
+            isDefaultLayout ? null : getEnrolledDisplay(a),
+          ],
+          searchTerm
+        )
+      ),
+    [rows, searchTerm, isDefaultLayout]
+  )
 
   // Sort attendees
   const sortedAttendees = useMemo(() => {
@@ -600,7 +607,7 @@ export function DrillDownModal({
         title={`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
       >
         <Link
-          to={keepSeason(`/camper/${attendee.person_id}`, search)}
+          to={keepSeason(`/camper/${attendee.person_id}`, camperSeason)}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-forest-700 dark:hover:text-forest-400 transition-colors"
@@ -608,7 +615,7 @@ export function DrillDownModal({
           {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
         </Link>
         {attendee.is_returning && (
-          <Chip shape="r-1x0.5-xs" tone="primary_10.primary.nodark" className="ml-1.5">
+          <Chip shape="pill" tone="ok" className="ml-1.5">
             R
           </Chip>
         )}
@@ -658,11 +665,7 @@ export function DrillDownModal({
         <td className={LOOK.td}>
           {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
           {!attendee.is_returning && (
-            <Chip
-              shape="r-1x0.5-xs"
-              tone="amber-100.amber-800.d-amber-900_30.amber-400"
-              className="ml-1.5"
-            >
+            <Chip shape="pill" tone="amber" className="ml-1.5">
               DNR
             </Chip>
           )}
@@ -701,7 +704,9 @@ export function DrillDownModal({
           <p className="text-muted-foreground text-sm">
             {isRetentionDrilldown
               ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
-              : `${year} enrollment data`}
+              : otherSeason?.asOf
+                ? `${year} as it stood on ${formatDay(otherSeason.asOf)}`
+                : `${year} enrollment data`}
             {countedTogether && ` · ${countedTogether}`}
             {mode === 'enrollments' &&
               ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}
@@ -718,7 +723,7 @@ export function DrillDownModal({
             disabled={sortedAttendees.length === 0}
             note={csvNote}
           />
-          <button onClick={onClose} className={BUTTON_LOOK.mutedIconMdDrillDown}>
+          <button onClick={onClose} className={KIT_GLYPH_BTN}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -762,7 +767,7 @@ export function DrillDownModal({
         >
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || !anyFolded}
             onClick={() => setFolded(new Set())}
           >
@@ -770,7 +775,7 @@ export function DrillDownModal({
           </button>
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || allFolded}
             onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
           >
@@ -778,6 +783,8 @@ export function DrillDownModal({
           </button>
         </span>
       </ToolbarRow>
+
+      {isRefetchError && <FailedLine className="px-6 pb-2" onRetry={() => void refetch()} />}
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
@@ -921,20 +928,23 @@ export function DrillDownModal({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center">
-                  <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
+                <td colSpan={99}>
+                  <LoadingBlock>Loading campers...</LoadingBlock>
                 </td>
               </tr>
-            ) : error ? (
+            ) : error && !isRefetchError ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center text-red-600">
-                  Failed to load data: {error.message}
+                <td colSpan={99}>
+                  <ErrorPanel frame={false} title={`Failed to load data: ${error.message}`} />
                 </td>
               </tr>
             ) : sortedAttendees.length === 0 ? (
               <tr>
-                <td colSpan={99} className="text-muted-foreground py-12 text-center">
-                  {searchTerm ? 'No campers match your search' : 'No campers found'}
+                <td colSpan={99}>
+                  <EmptyPanel
+                    frame={false}
+                    title={searchTerm ? 'No campers match your search' : 'No campers found'}
+                  />
                 </td>
               </tr>
             ) : grouped ? (

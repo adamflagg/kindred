@@ -12,8 +12,8 @@ import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
 import { usePermissions } from '../usePermissions'
+import { standInForDate } from './reportStandIn'
 import { useAidAsOf } from './useAidAsOf'
-import { aidRetry } from '../../services/camperships/aidRetry'
 
 /**
  * Reports › Statistics' one read (spec §9.2; D21): the tier table, RPT-9, RPT-22 and RPT-23 for one
@@ -28,10 +28,11 @@ export function useAidStatistics(choice: StatisticsChoice) {
   const { isLoading: authLoading } = useAuth()
   const { hasPermission } = usePermissions()
   const params = useMemo(() => statisticsQuery(choice, asOf), [choice, asOf])
+  const queryKey = queryKeys.aidReport(year, 'statistics', params)
   return useQuery({
-    queryKey: queryKeys.aidReport(year, 'statistics', params),
+    queryKey,
     queryFn: () => fetchAidStatistics(fetchWithAuth, year, params),
     enabled: year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
-    retry: aidRetry,
+    placeholderData: standInForDate(queryKey),
   })
 }

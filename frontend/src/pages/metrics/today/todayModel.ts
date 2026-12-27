@@ -10,27 +10,39 @@ import type {
   ApiTodaySessionRow,
   ApiTodayTotal,
 } from '../../../types/api-types'
-import { sessionName } from '../../../utils/sessionName'
+import {
+  listedSessionName,
+  namedRow,
+  seasonSessionNames,
+  sessionName,
+} from '../../../utils/sessionName'
 import { hasLength } from '../../../utils/sessionTypePredicates'
 import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
 import { lengthSum } from '../../../utils/lengthComparisonData'
+import { maxGap, maxWaits, placesLeft } from '../../../utils/sessionMax'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
  * final. 'none' is the one exception: a season with no anchor has no same day, so no comparison.
  */
 export type PriorBasis = 'same_point' | 'none'
-export type FillBasis = 'plan' | 'goal'
+export type FillBasis = 'max' | 'goal'
+
+/** `?fill=`; a link kept from when Capacity read "Bunk plan" says `plan`. */
+export function fillAsked(param: string | null): FillBasis | null {
+  if (param === 'plan') return 'max'
+  return param === 'goal' || param === 'max' ? param : null
+}
 
 /**
  * What Session fill measures against (owner, 2026-12-23): what the address asks for, else the budget goal, else,
- * in a season with no goal entered at all, the bunk plan. The season's goals decide, never the pick's.
+ * in a season with no goal entered at all, Capacity. The season's goals decide, never the pick's.
  */
 export function fillBasisOf(
   asked: FillBasis | null,
   season: { season_has_goals: boolean }
 ): FillBasis {
-  return asked ?? (season.season_has_goals ? 'goal' : 'plan')
+  return asked ?? (season.season_has_goals ? 'goal' : 'max')
 }
 
 /**
@@ -79,12 +91,14 @@ export interface FillRow {
   readonly sessionType: string
   readonly enrolled: number
   readonly waitlisted: number
-  readonly beds: number | null
+  readonly max: number | null
+  /** "Max not set", naming what it waits on when the others have theirs. */
+  readonly maxGap: string
   readonly goal: number | null
   /** "goal not set yet", naming the session or all-gender cabin it waits on when the others have theirs. */
   readonly goalGap: string
-  /** A cabin group: its session's goal is set per session, not per group. */
-  readonly goalPerSession: boolean
+  /** A cabin group: the goal and the Max are its session's, not the group's. */
+  readonly perSession: boolean
   /** Last year's figure from the session's own match (ruling #15); null when nothing matched. */
   readonly prior: number | null
   /**
@@ -105,16 +119,26 @@ export interface FillRow {
   readonly splitLength: string | null
 }
 
+/** Each session's type by its name, this season and last (`session_types`). */
+export type SessionTypes = Readonly<Record<string, string>>
+
 const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: 'AG cabins' }
 
 /** Why a session has no goal to show. */
-export function goalGap(row: Pick<ApiTodaySessionRow, 'goal_missing'>): string {
-  const names = row.goal_missing?.map((name) => sessionName(name, undefined, 'short'))
+export function goalGap(
+  row: Pick<ApiTodaySessionRow, 'goal_missing'>,
+  types: SessionTypes
+): string {
+  const names = row.goal_missing?.map((name) => listedSessionName(name, types))
   return `goal not set yet${names?.length ? ` for ${names.join(', ')}` : ''}`
 }
 
 /** The table's rows: each session, or, for a one-session scope, that session's cabin groups (the mock). */
-export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boolean): FillRow[] {
+export function scopeRows(
+  rows: readonly ApiTodaySessionRow[],
+  oneSession: boolean,
+  types: SessionTypes
+): FillRow[] {
   const only = rows[0]
   // A split's parts compare together, so a part has no comparison by cabin group and stays one row
   if (oneSession && rows.length === 1 && only && only.parts.length > 1 && !only.split_with) {
@@ -125,10 +149,11 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
       sessionType: only.session_type,
       enrolled: p.enrolled,
       waitlisted: p.waitlisted,
-      beds: p.beds,
+      max: null,
+      maxGap: 'Max is set per session',
       goal: null,
       goalGap: 'goal is set per session',
-      goalPerSession: true,
+      perSession: true,
       prior: p.prior,
       priorParts: p.prior_parts ?? null,
       parts: [{ ...p, label: '' }],
@@ -144,10 +169,11 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
     sessionType: r.session_type,
     enrolled: r.enrolled,
     waitlisted: r.waitlisted,
-    beds: r.beds,
+    max: r.max,
+    maxGap: maxGap(maxWaits(r)),
     goal: r.goal,
-    goalGap: goalGap(r),
-    goalPerSession: false,
+    goalGap: goalGap(r, types),
+    perSession: false,
     prior: r.prior,
     priorParts: r.prior_parts ?? null,
     parts: r.parts,
@@ -186,9 +212,9 @@ export function fillGroups(
 export interface FillTotal {
   readonly enrolled: number
   readonly waitlisted: number
-  readonly beds: number | null
-  /** Enrolled in the rows that have beds: the total's fill reads only those. */
-  readonly bedsEnrolled: number
+  readonly max: number | null
+  /** Enrolled in the rows that have a Max: the total's fill reads only those. */
+  readonly maxEnrolled: number
   readonly goal: number | null
   readonly goalEnrolled: number
   /** Last year in every session; null when it ran none. */
@@ -206,15 +232,15 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
 /** The total row. `every` is what it compares; with one session picked there is none, and its rows add up to it. */
 export function fillTotal(rows: readonly FillRow[], every?: ApiTodayTotal | null): FillTotal {
-  const withBeds = rows.filter((r) => r.beds != null)
+  const withMax = rows.filter((r) => r.max != null)
   const withGoal = rows.filter((r) => r.goal != null)
   const matched = rows.filter((r) => r.prior != null)
   const own = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
   return {
     enrolled: sum(rows.map((r) => r.enrolled)),
     waitlisted: sum(rows.map((r) => r.waitlisted)),
-    beds: withBeds.length ? sum(withBeds.map((r) => r.beds ?? 0)) : null,
-    bedsEnrolled: sum(withBeds.map((r) => r.enrolled)),
+    max: withMax.length ? sum(withMax.map((r) => r.max ?? 0)) : null,
+    maxEnrolled: sum(withMax.map((r) => r.enrolled)),
     goal: withGoal.length ? sum(withGoal.map((r) => r.goal ?? 0)) : null,
     goalEnrolled: sum(withGoal.map((r) => r.enrolled)),
     prior: every ? every.prior : own,
@@ -235,7 +261,7 @@ function totalBreakdown(
   if (prior == null || folded.size === 0) return null
   const added = sum([...folded.values()])
   const foldedParts = [...folded].map(([name, n]) => ({ name, prior: n, folded: true }))
-  if (!matched.every((r) => r.goalPerSession)) {
+  if (!matched.every((r) => r.perSession)) {
     const host = `${String(matched.length)} matched ${matched.length === 1 ? 'session' : 'sessions'}`
     return [{ name: host, prior: prior - added, folded: false }, ...foldedParts]
   }
@@ -272,9 +298,9 @@ export interface LengthFillRow {
   readonly sessions: string
   readonly enrolled: number
   /** Null while any of its sessions waits on one: never a partial figure. */
-  readonly beds: number | null
+  readonly max: number | null
   readonly goal: number | null
-  readonly bedsGap: string
+  readonly maxGap: string
   readonly goalGap: string
   readonly prior: number | null
   readonly priorParts: readonly ApiTodayPriorPart[] | null
@@ -293,17 +319,6 @@ export interface LengthFill {
   readonly picked: string | null
 }
 
-const short = (name: string) => sessionName(name, undefined, 'short')
-
-/** Session names as staff say them; two that would read the same keep their full names. */
-function sessionNames(names: readonly string[]): string[] {
-  const shorts = names.map(short)
-  return names.map((name, i) => {
-    const said = shorts[i] ?? name
-    return shorts.indexOf(said) !== shorts.lastIndexOf(said) ? name : said
-  })
-}
-
 /** The sum of a length's figures, or null while any session has none. */
 function whole(values: ReadonlyArray<number | null>): number | null {
   const known = values.filter((v) => v !== null)
@@ -317,19 +332,26 @@ function whole(values: ReadonlyArray<number | null>): number | null {
 export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
+  session_types?: SessionTypes | undefined
   duration?: string | null | undefined
   year: number
 }): LengthFill | null {
   const lengths = data.lengths
   if (!lengths) return null
+  const types = data.session_types ?? {}
+  const short = (r: ApiTodaySessionRow) => sessionName(r.session_name, r.session_type, 'short')
   const camp = data.rows.filter((r) => hasLength(r.session_type))
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
-    const names = sessionNames(here.map((r) => r.session_name))
+    const names = seasonSessionNames(here.map(namedRow), 'short')
     const waiting = (has: (r: ApiTodaySessionRow) => boolean) => here.filter((r) => !has(r))
-    const noBeds = waiting((r) => r.beds != null)
+    const noMax = waiting((r) => r.max != null)
+    const waitsOnMax = noMax.flatMap((r) => (r.max_missing ? maxWaits(r) : [short(r)]))
+    const maxNamed = noMax.length < here.length || noMax.some((r) => r.max_missing?.length)
     const noGoal = waiting((r) => r.goal != null)
-    const goalWaits = noGoal.flatMap((r) => r.goal_missing?.map(short) ?? [short(r.session_name)])
+    const goalWaits = noGoal.flatMap(
+      (r) => r.goal_missing?.map((name) => listedSessionName(name, types)) ?? [short(r)]
+    )
     const goalNamed =
       noGoal.length < here.length || noGoal.some((r) => (r.goal_missing?.length ?? 0) > 0)
     return {
@@ -338,20 +360,20 @@ export function lengthFill(data: {
       ran: here.length > 0,
       sessions: names.join(' · '),
       enrolled: sum(here.map((r) => r.enrolled)),
-      beds: whole(here.map((r) => r.beds)),
+      max: whole(here.map((r) => r.max)),
       goal: whole(here.map((r) => r.goal)),
-      bedsGap:
-        noBeds.length < here.length
-          ? `no beds set for ${noBeds.map((r) => short(r.session_name)).join(', ')}`
-          : 'no beds or places set',
+      maxGap: maxGap(maxNamed ? waitsOnMax : []),
       goalGap: `goal not set yet${goalNamed ? ` for ${goalWaits.join(', ')}` : ''}`,
       prior: l.prior,
       priorParts: l.prior_sessions.length > 1 ? l.prior_sessions : null,
-      priorSessions: sessionNames(l.prior_sessions.map((p) => p.name)).join(' · '),
+      priorSessions: seasonSessionNames(
+        l.prior_sessions.map((p) => ({ name: p.name, session_type: types[p.name] ?? '' })),
+        'short'
+      ).join(' · '),
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
-  const fill = fillTotal(scopeRows(camp, false))
+  const fill = fillTotal(scopeRows(camp, false, types))
   const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
   const picked = data.duration ?? null
   return {
@@ -386,20 +408,19 @@ export interface OpenPlace {
 }
 
 /**
- * Open places on the bunk plan: a cabin group is "full" at its beds, and "n left" once it passes the
- * Availability page's limited threshold (percent). A group with no beds says nothing.
+ * A session's open places: "full" at its Max (or how far over), and "n available" once it passes the Availability page's
+ * limited threshold (percent). Null with room to spare, and with no Max: that is never open space.
  */
-export function openPlaces(row: FillRow, limitedThreshold: number): OpenPlace[] {
-  const out: OpenPlace[] = []
-  for (const p of row.parts) {
-    if (!p.beds) continue
-    const left = p.beds - p.enrolled
-    const who = p.label ? `${PART_NAMES[p.label] === 'AG cabins' ? 'AG' : p.label} ` : ''
-    if (left <= 0) out.push({ words: `${who}full`, full: true })
-    else if ((p.enrolled / p.beds) * 100 >= limitedThreshold)
-      out.push({ words: `${who}${String(left)} left`, full: false })
-  }
-  return out
+export function openPlaces(
+  row: Pick<FillRow, 'enrolled' | 'max'>,
+  limitedThreshold: number
+): OpenPlace | null {
+  if (!row.max) return null
+  const left = row.max - row.enrolled
+  if (left === 0) return { words: 'full', full: true }
+  if (left < 0) return { words: placesLeft(left), full: true }
+  if ((row.enrolled / row.max) * 100 < limitedThreshold) return null
+  return { words: `${placesLeft(left)} available`, full: false }
 }
 
 export type TodayNoteKey = 'enrolled' | 'same' | 'dash' | 'sessions' | 'fill' | 'pace' | 'recent'
@@ -474,8 +495,8 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ? `${i.noProgram}, so the headline, Pace and By program length show no gain or loss. ${comparison}`
     : comparison
   const fill =
-    i.fill === 'plan'
-      ? 'Fill: Beds are the bunk plan, cabins planned times beds per cabin, as Overview\'s Capacity counts them, with all-gender cabins in their session. They answer "is there a bed?". Quests and teen programs have no cabins and use the places set in Manage. A group is "full" at its beds and shows the places left once Availability calls it limited.'
+    i.fill === 'max'
+      ? 'Fill: Capacity is the most campers we would enroll in a session, its Max in Manage › Registration, with its all-gender cabins\' added, as on Overview, Availability and Forecast. It answers "could we take more?", and counts enrolled campers only. It is not the beds in the cabin plan. A session is "full" at its Max and shows the places available once Availability calls it limited; with none set it reads "Max not set", which does not mean there is room, and the total compares only the sessions that have one.'
       : `Fill: Goal is the participant goal set for each session in the budget config, with its all-gender cabins' goals, as on Forecast. It answers "is registration on plan?". Goals are usually set in October; until each of them has one, the session reads "goal not set yet".`
   const all: Array<[TodayNoteKey, string, boolean]> = [
     [
@@ -523,3 +544,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
 export function noteNumber(notes: readonly TodayNote[], key: TodayNoteKey): number | undefined {
   return notes.find((n) => n.key === key)?.n
 }
+
+/** A read that failed before it ever had an answer, so what stands on it has nothing to stand on. */
+export const neverLoaded = (read: { data: unknown; error: Error | null } | null | undefined) =>
+  read != null && read.error !== null && read.data === undefined

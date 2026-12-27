@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { Picker } from '../../../kit/Picker'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_PANEL_HEAD, KIT_PMETA } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import type { PickerOption } from '../../../kit/pickerWords'
-import { aidSessionName } from '../sessions/sessionShort'
+import { aidSessionNamer } from '../sessions/sessionShort'
 import { refusalWords } from '../money/refusal'
 import {
   candidateSessions,
@@ -32,16 +33,21 @@ export function PlaceCamperForm({
   year,
   onCancel,
   onDone,
+  onRefused,
   onWhite = false,
 }: {
   need: ApiAidNeedsCamper
   year: number
   onCancel: () => void
   onDone: (words: string) => void
+  /** A refusal goes up too, where the page can unmount this form while its write is out. */
+  onRefused?: ((words: string) => void) | undefined
   /** It opens inside a white card (the household page): the editor takes the band tint (EditorForm onWhite). */
   onWhite?: boolean | undefined
 }) {
   const place = useAidPlaceGrants()
+  const season = useAidSessionRecords(year)
+  const nameOf = useMemo(() => aidSessionNamer([...(season?.values() ?? [])]), [season])
   const fresh = useFreshAidGrants()
   const [only] = need.candidates
   const [person, setPerson] = useState(() =>
@@ -56,6 +62,10 @@ export function PlaceCamperForm({
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  const refuse = (words: string) => {
+    setProblem(words)
+    onRefused?.(words)
+  }
 
   const submit = async () => {
     if (inFlight.current) return
@@ -72,7 +82,7 @@ export function PlaceCamperForm({
     setProblem(null)
     try {
       if (!stillNeedsCamper(await fresh(), need.grant.transaction_cm_id)) {
-        setProblem(
+        refuse(
           'This line has its camper now: someone placed it since the page loaded. Nothing was written.'
         )
         return
@@ -88,7 +98,7 @@ export function PlaceCamperForm({
       })
       onDone(placedGrantWords(out))
     } catch (caught) {
-      setProblem(refusalWords(caught))
+      refuse(refusalWords(caught))
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -109,7 +119,7 @@ export function PlaceCamperForm({
   const waiting = person !== '' && needsSessionPick(need, Number(person), sessionPick)
   const sessionChoices: Array<PickerOption<string>> = [
     ...(waiting ? [{ value: '', label: 'Pick a session' }] : []),
-    ...sessionOptions(sessions),
+    ...sessionOptions(sessions, nameOf),
   ]
   const [onlySession] = sessions
 
@@ -185,8 +195,7 @@ export function PlaceCamperForm({
           </EditorGrid>
           {sessions.length === 1 && onlySession !== undefined && (
             <p className={KIT_PMETA} title={onlySession.name}>
-              {aidSessionName(onlySession.name, onlySession.session_type) || onlySession.name}, the
-              camper’s one session
+              {nameOf(onlySession)}, the camper’s one session
             </p>
           )}
           <p className={KIT_PMETA}>

@@ -10,9 +10,9 @@ import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { DialogFrame } from '../kit/DialogFrame'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 
 interface BunkRequestsUploadProps {
-  compact?: boolean
   /**
    * The full-width button label, and the button this component's success toast
    * tells the reader to watch (kindred#2478 §4).
@@ -26,11 +26,13 @@ interface BunkRequestsUploadProps {
    * The default keeps summer's strings byte-identical.
    */
   label?: string
+  /** The season bar, Summer's or Weekend's, keeps its captured buttons until the owner picks the board header's look (#3596). */
+  look?: 'seasonBar'
 }
 
 export default function BunkRequestsUpload({
-  compact = false,
   label = 'Upload Requests',
+  look,
 }: BunkRequestsUploadProps) {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
@@ -47,11 +49,13 @@ export default function BunkRequestsUpload({
       // the upload (rather than the nightly cron, which also runs that sync).
       markCsvUploadStarted()
     },
-    onSuccess: () => {
-      toast.success(
-        `Importing CSV — this may take a few minutes. The icon next to the ${label} button will update when it's done.`,
-        { duration: 6000 }
-      )
+    onSuccess: (upload) => {
+      const what = upload.queued
+        ? 'CSV saved. It will be read when the running import ends.'
+        : 'Importing CSV — this may take a few minutes.'
+      toast.success(`${what} The icon next to the ${label} button will update when it's done.`, {
+        duration: 6000,
+      })
       setShowModal(false)
       setSelectedFile(null)
       if (fileInputRef.current) {
@@ -119,18 +123,14 @@ export default function BunkRequestsUpload({
       {/* Upload Button */}
       <button
         onClick={() => fileInputRef.current?.click()}
-        className={compact ? BUTTON_LOOK.lodgeSecondaryCompact : BUTTON_LOOK.lodgeSecondaryNav}
+        className={
+          look === 'seasonBar' ? BUTTON_LOOK.lodgeSecondaryNav : `${KIT_BTN2} nav-btn-icon-only`
+        }
         title="Camper report: API Bunking Info"
       >
         <Upload className="h-4 w-4 flex-shrink-0" />
-        {compact ? (
-          <span>Upload</span>
-        ) : (
-          <>
-            <span className="nav-text-short">Upload</span>
-            <span className="nav-text-full">{label}</span>
-          </>
-        )}
+        <span className="nav-text-short">Upload</span>
+        <span className="nav-text-full">{label}</span>
       </button>
 
       {/* Hidden File Input */}
@@ -189,16 +189,12 @@ export default function BunkRequestsUpload({
                   fileInputRef.current.value = ''
                 }
               }}
-              className={BUTTON_LOOK.lodgeGhostTall}
+              className={KIT_BTN2}
               disabled={uploadMutation.isPending}
             >
               Cancel
             </button>
-            <button
-              onClick={handleUpload}
-              disabled={uploadMutation.isPending}
-              className={BUTTON_LOOK.lodgePrimary}
-            >
+            <button onClick={handleUpload} disabled={uploadMutation.isPending} className={KIT_BTN}>
               {uploadMutation.isPending ? (
                 <>
                   <Spinner size="4" />

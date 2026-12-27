@@ -19,6 +19,7 @@ from api.services.adult_need_answers import (
     ACCOMMODATION_EXPLAIN_FIELD_CM_ID,
     ADULT_BATHROOM_FIELD_CM_ID,
     ADULT_CPAP_FIELD_CM_ID,
+    ADULT_INFANT_FIELD_CM_ID,
     ADULT_NEED_FIELD_CM_IDS,
     ADULT_NEED_NARRATIVE_FIELD_CM_IDS,
     ADULT_OPT_OUT_FIELD_CM_ID,
@@ -51,19 +52,16 @@ STAFF_HISTORY_FIELD_CM_ID = 9100002
 
 
 class TestTheAllowlist:
-    def test_is_exactly_the_four_adult_need_fields(self) -> None:
+    def test_is_exactly_the_five_adult_need_fields(self) -> None:
         """⛔ Pinned. `person_custom_values` holds this cohort's Race,
         Judaism, financial aid and salary-bearing staff history -- the best
         covered fields it has. Widening this tuple is how one reaches the wire."""
-        assert ADULT_NEED_FIELD_CM_IDS == (256933, 256935, 274053, 274055)
+        assert ADULT_NEED_FIELD_CM_IDS == (256933, 256935, 274053, 274055, 257248)
         assert ADULT_BATHROOM_FIELD_CM_ID == 274053
         assert ADULT_CPAP_FIELD_CM_ID == 256933
         assert HOUSING_ACCOMODATION_FIELD_CM_ID == 274055
         assert ADULT_OPT_OUT_FIELD_CM_ID == 256935
-
-    def test_adult_infant_is_not_on_it(self) -> None:
-        """257248's only non-"No" value is "I'm attending Men's Weekend"."""
-        assert 257248 not in ADULT_NEED_FIELD_CM_IDS
+        assert ADULT_INFANT_FIELD_CM_ID == 257248
 
 
 class TestTheNarrativeAllowlist:
@@ -172,6 +170,7 @@ class TestAdultNeedFlags:
             (ADULT_BATHROOM_FIELD_CM_ID, "needs_private_bathroom"),
             (ADULT_CPAP_FIELD_CM_ID, "needs_power"),
             (HOUSING_ACCOMODATION_FIELD_CM_ID, "needs_accommodation"),
+            (ADULT_INFANT_FIELD_CM_ID, "has_infant"),
         ],
     )
     def test_a_yes_lights_exactly_its_flag(self, field_cm_id: int, flag: str) -> None:
@@ -206,11 +205,15 @@ class TestAdultNeedFlags:
         flags = adult_need_flags([(ADULT_BATHROOM_FIELD_CM_ID, "Yes"), (ADULT_CPAP_FIELD_CM_ID, "No")])
         assert flags.needs_private_bathroom is True
 
-    def test_infant_fridge_and_step_free_never_light(self) -> None:
-        """`has_infant` stays false on an adult guest (Adult-Infant is not
-        read); there is no adult question for fridge or step-free."""
-        flags = adult_need_flags([(cm_id, "Yes") for cm_id in ADULT_NEED_FIELD_CM_IDS] + [(257248, "Yes")])
-        assert flags.has_infant is False
+    @pytest.mark.parametrize("value", ["No", "", "I'm attending Men's Weekend"])
+    def test_an_infant_answer_that_is_not_a_yes_is_false(self, value: str) -> None:
+        """Men's and Women's Weekend share one form: the third option is how a
+        man says the question is not for him (owner ruling, 2026-12-23)."""
+        assert adult_need_flags([(ADULT_INFANT_FIELD_CM_ID, value)]) == AccessibilityFlagSummary()
+
+    def test_fridge_and_step_free_never_light(self) -> None:
+        """There is no adult question for fridge or step-free."""
+        flags = adult_need_flags([(cm_id, "Yes") for cm_id in ADULT_NEED_FIELD_CM_IDS])
         assert flags.needs_fridge is False
         assert flags.needs_step_free is False
         assert flags.has_child_under_two is False

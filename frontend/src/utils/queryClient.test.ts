@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { queryClient, invalidateSyncData } from './queryClient'
-import { aidRetry } from '../services/camperships/aidRetry'
+import { QueryObserver, type QueryObserverOptions } from '@tanstack/react-query'
+import { clearCache, queryClient, invalidateSyncData } from './queryClient'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
+import { queryKeys } from './queryKeys'
+import { childPlanCountsQuery } from '../hooks/session/boardYearSessions'
 
 // The redirect itself, address and all, is loginRedirect.test.ts's.
 vi.mock('./loginRedirect', () => ({ goToLogin: vi.fn() }))
@@ -86,6 +88,31 @@ describe('invalidateSyncData', () => {
     expect(invalidatedPrefixes).toContain('camp-sessions')
   })
 
+  it('reads friend groups again after a sync: who shows in one depends on who is enrolled', () => {
+    invalidateSyncData()
+
+    const invalidated = spy.mock.calls.map(
+      (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
+    )
+    // The board's members, the panel's, and Compare's pairs (under the groups' own key)
+    expect(invalidated).toEqual(
+      expect.arrayContaining([
+        'locked-group-members',
+        'locked-group-members-panel',
+        queryKeys.lockedGroupsByCamper('scn-1', 'sess-1', 2027)[0],
+      ])
+    )
+  })
+
+  it('looks for a newer CSV upload once its processing completes', () => {
+    invalidateSyncData()
+    const invalidatedPrefixes = spy.mock.calls.map(
+      (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
+    )
+    expect(invalidatedPrefixes).toContain(queryKeys.lastUploadSummary(2027)[0])
+    expect(invalidatedPrefixes).toContain(queryKeys.sessionUploadChangesPrefix()[0])
+  })
+
   it('fires server-side cache invalidation', () => {
     invalidateSyncData()
     expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -129,18 +156,203 @@ describe('invalidateSyncData', () => {
   })
 })
 
-describe('Camperships retry default', () => {
-  it('gives every read under the financial-aid prefix aidRetry', () => {
-    expect(aidRetry).toBeTypeOf('function')
-    expect(
-      queryClient.getQueryDefaults(['financial-aid', 'grid', 2026, 'live', 'campminder']).retry
-    ).toBe(aidRetry)
-    expect(queryClient.getQueryDefaults(['financial-aid', 'jump-index', 2026]).retry).toBe(aidRetry)
+describe('a completed sync and the reads already on file', () => {
+  afterEach(() => queryClient.clear())
+
+  const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated
+
+  // Built with the readers' own factories: a prefix in the list that no reader uses refreshes nothing.
+  it.each<[string, readonly unknown[]]>([
+    ['the camper side panel', queryKeys.camperDetails('1000001', 2026)],
+    [
+      "a camper's siblings and their cabins",
+      queryKeys.camperSiblings(7001, 1000001, 2026, 'child'),
+    ],
+    ["Compare Scenarios' CampMinder column", queryKeys.productionAssignments([1000002], 2026)],
+    ['who is enrolled, for Compare Scenarios', queryKeys.enrolledAttendeeCmIds([1000002], 2026)],
+    ['which all-gender sessions have cabins', childPlanCountsQuery(2026, null, []).queryKey],
+    ['the Geographic Data page', queryKeys.geoAllCanonicals('city', 2026, true, true)],
+    ["the Summer sessions page's counts", queryKeys.sessionStats('session-1', 'main')],
+    ["Check Bunking's impossible requests", queryKeys.preCheck(1000002, 2026)],
+    ['Session Availability', queryKeys.sessionAvailability(2027)],
+    // What Process Requests rewrites, on the Requests tab, the camper page and the side panel.
+    ['the Requests tab', queryKeys.bunkRequestsCount('1000002', 2026)],
+    ["the camper page's requests", queryKeys.personAllBunkRequests(1000001, 2026)],
+    ["the side panel's requests", queryKeys.personBunkRequests(1000001, 2026)],
+    ["the camper's original answers", queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)],
+    ["an expanded row's request summary", queryKeys.camperRequestSummary(1000001, 2026)],
+    ['the Check Bunking report', queryKeys.postCheck(1000002, 2026, undefined)],
+  ])('reads %s again', (_what, key) => {
+    queryClient.setQueryData(key, {})
+    invalidateSyncData('process_requests')
+    expect(stale(key)).toBe(true)
   })
 
-  it("leaves every other surface on the app's own retry rule", () => {
-    expect(queryClient.getQueryDefaults(['sessions', 2026]).retry).not.toBe(aidRetry)
-    expect(queryClient.getQueryDefaults(['camp-sessions', 'names', 2026]).retry).not.toBe(aidRetry)
+  it('reads each of them once, so an open list does not start over', () => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    invalidateSyncData('process_requests')
+    const keys = spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))
+    spy.mockRestore()
+    expect(keys.filter((key, i) => keys.indexOf(key) !== i)).toEqual([])
+  })
+})
+
+describe('clearCache', () => {
+  const stops: Array<() => void> = []
+  let answerServer: (response: unknown) => void
+
+  // An open page's read. `reads` hands back v1, v2, ... so a second read shows in the data.
+  const onScreen = (key: string, options: Partial<QueryObserverOptions<string>> = {}) => {
+    const queryFn = vi.fn(() => Promise.resolve(`v${queryFn.mock.calls.length}`))
+    const observer = new QueryObserver<string>(queryClient, {
+      queryKey: [key],
+      queryFn,
+      ...options,
+    })
+    stops.push(observer.subscribe(() => undefined))
+    return { queryFn, observer }
+  }
+
+  beforeEach(() => {
+    vi.mocked(globalThis.fetch).mockImplementation(
+      () => new Promise((resolve) => (answerServer = resolve as (response: unknown) => void))
+    )
+  })
+
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop()
+    queryClient.clear()
+    vi.mocked(globalThis.fetch)
+      .mockReset()
+      .mockResolvedValue({} as Response)
+  })
+
+  it('reads again what is on screen, and only once the server has cleared its own cache', async () => {
+    const { queryFn, observer } = onScreen('open-page')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v1'))
+
+    const cleared = clearCache()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    // What is on screen stays there while the server works.
+    expect(observer.getCurrentResult().data).toBe('v1')
+
+    answerServer({ ok: true })
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v2'))
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(await cleared).toBe(true)
+  })
+
+  it('drops the pages nobody has open, so they load fresh when opened', async () => {
+    queryClient.setQueryData(['closed-page'], 'old')
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryClient.getQueryData(['closed-page'])).toBeUndefined()
+  })
+
+  it('keeps the note that a Jotform pull is being watched: it is no saved read', async () => {
+    const watch = { year: 2026, since: '2026-09-24T07:00:00Z' }
+    queryClient.setQueryData(queryKeys.jotformPullWatch(), watch)
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryClient.getQueryData(queryKeys.jotformPullWatch())).toEqual(watch)
+  })
+
+  it('keeps a read that is switched off, and marks it old', async () => {
+    queryClient.setQueryData(['switched-off'], 'old')
+    const { queryFn } = onScreen('switched-off', { enabled: false })
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryFn).not.toHaveBeenCalled()
+    expect(queryClient.getQueryState(['switched-off'])).toMatchObject({
+      data: 'old',
+      isInvalidated: true,
+    })
+  })
+
+  it('does not keep the answer of a first read that began before the clear', async () => {
+    const answers: Array<(value: string) => void> = []
+    const queryFn = vi.fn(() => new Promise<string>((resolve) => answers.push(resolve)))
+    const { observer } = onScreen('still-loading', { queryFn })
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    answers[0]?.('old')
+    answers[1]?.('fresh')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('fresh'))
+  })
+
+  it.each([
+    ['refuses', () => answerServer({ ok: false, status: 500 })],
+    ['cannot be reached', () => answerServer(Promise.reject(new TypeError('Failed to fetch')))],
+  ])('says no and leaves everything alone when the server %s', async (_how, answer) => {
+    const { queryFn, observer } = onScreen('open-page')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v1'))
+    queryClient.setQueryData(['closed-page'], 'kept')
+
+    const cleared = clearCache()
+    answer()
+    const said = await cleared
+    expect(queryClient.getQueryData(['closed-page'])).toBe('kept')
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(said).toBe(false)
+  })
+
+  it('goes to sign in when the login has expired: trying again could not work', async () => {
+    const signedOut = vi.spyOn(pb.authStore, 'clear').mockImplementation(() => undefined)
+    vi.mocked(goToLogin).mockClear()
+    const cleared = clearCache()
+    answerServer({ ok: false, status: 401 })
+    expect(await cleared).toBe(false)
+    expect(signedOut).toHaveBeenCalledOnce()
+    expect(goToLogin).toHaveBeenCalledOnce()
+    signedOut.mockRestore()
+    vi.mocked(goToLogin).mockClear()
+  })
+})
+
+describe('a read that fails', () => {
+  // The app's own client, whole: the rule and the wait both come from its defaults.
+  const failing = (error: Error, queryKey: readonly unknown[] = ['retry-rule']) => {
+    const queryFn = vi.fn(() => Promise.reject(error))
+    const shown = vi.fn()
+    queryClient.fetchQuery({ queryKey, queryFn }).catch(shown)
+    return { queryFn, shown }
+  }
+  const answered = (status: number) => Object.assign(new Error(`answered ${status}`), { status })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    queryClient.clear()
+    vi.useRealTimers()
+  })
+
+  it('shows a server error at once', async () => {
+    const { queryFn, shown } = failing(answered(500))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(shown).toHaveBeenCalledTimes(1)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the server is briefly away', answered(503), ['retry-rule']],
+    ['the connection drops', new TypeError('Failed to fetch'), ['retry-rule']],
+    ['the server is away from a Camperships page', answered(503), ['financial-aid', 'grid', 2026]],
+  ])('asks once more after a second when %s, then shows the error', async (_when, error, key) => {
+    const { queryFn, shown } = failing(error, key)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(shown).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(shown).toHaveBeenCalledTimes(1)
   })
 })
 

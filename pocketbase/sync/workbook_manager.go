@@ -246,6 +246,20 @@ func (m *WorkbookManager) UpdateWorkbookStats(
 	return nil
 }
 
+// UpdateTabCount stores how many tabs a workbook has and nothing else on its row. It is a raw
+// UPDATE because a record save would move last_sync, which staff read as the last export, and would
+// put back a status another export has replaced since the caller listed the row. A count of 0 stays:
+// it says no export has filled the workbook yet (exportEverythingAfterAFailure).
+func (m *WorkbookManager) UpdateTabCount(_ context.Context, recordID string, tabCount int) error {
+	_, err := m.app.DB().NewQuery(
+		"UPDATE sheets_workbooks SET tab_count = {:tabs} WHERE id = {:id} AND tab_count > 0",
+	).Bind(dbx.Params{"tabs": tabCount, "id": recordID}).Execute()
+	if err != nil {
+		return fmt.Errorf("updating tab count of %s: %w", recordID, err)
+	}
+	return nil
+}
+
 // ListAllWorkbooks returns all workbook records.
 func (m *WorkbookManager) ListAllWorkbooks(_ context.Context) ([]WorkbookRecord, error) {
 	records, err := m.app.FindRecordsByFilter(sheetsWorkbooksCollection, "", "-year", 0, 0)

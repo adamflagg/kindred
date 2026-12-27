@@ -38,12 +38,7 @@ class AttendeeRepository:
             pb_client: PocketBase client instance
         """
         self.pb = pb_client
-        # Suppress deprecation warning for internal PersonRepository creation
-        PersonRepository._from_factory = True
-        try:
-            self.person_repo = PersonRepository(pb_client)
-        finally:
-            PersonRepository._from_factory = False
+        self.person_repo = PersonRepository(pb_client)
         # Cache for get_session_attendees - keyed by (session_cm_id, year)
 
         self._session_attendees_cache: dict[tuple[int, int], list[dict[str, Any]]] = {}
@@ -68,11 +63,11 @@ class AttendeeRepository:
                 filter_str += f" && session.cm_id = {session_cm_id}"
 
             result = self.pb.collection("attendees").get_list(
+                per_page=1,
                 query_params={
                     "filter": filter_str,
                     "expand": "session",
-                    "perPage": 1,
-                }
+                },
             )
 
             if result.items:

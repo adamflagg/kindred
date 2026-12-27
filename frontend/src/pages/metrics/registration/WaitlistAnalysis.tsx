@@ -35,7 +35,8 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems, uncomparedRows } from '../../../utils/sessionPairing'
+import { PairedSessionName } from '../../../components/metrics/PairedSessionName'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -43,6 +44,7 @@ import {
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
+import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
@@ -62,6 +64,9 @@ function waitLine(average: number | null | undefined, median: number | null | un
     </span>
   )
 }
+
+/** A session that runs with no waitlist: the server has no row for it. */
+const NO_WAITLIST = { waitlisted: 0, no_enrollment: 0, has_enrollment: 0, accepted: 0, declined: 0 }
 
 const SESSION_COLORS = [
   CHART_HUE.green,
@@ -102,7 +107,7 @@ export function transformWaitlistSessionData(
       // The shared short form (board 6), not CampMinder's raw name.
       enrolledSessions.set(
         enrolled.session_cm_id,
-        sessionName(enrolled.session_name, sessionTypeLookup[enrolled.session_name], 'short')
+        sessionName(enrolled.session_name, enrolled.session_type, 'short')
       )
     }
   }
@@ -117,7 +122,7 @@ export function transformWaitlistSessionData(
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
     const point: StackedBarDataItem = {
-      name: sessionName(item.session_name, sessionTypeLookup[item.session_name], 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short'),
       total: item.no_enrollment + item.has_enrollment,
       no_enrollment: item.no_enrollment,
     }
@@ -155,6 +160,10 @@ export default function WaitlistAnalysis() {
     compareYear: pickedCompareYear,
     durationParam,
     filterOptions,
+    sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -164,7 +173,7 @@ export default function WaitlistAnalysis() {
     pickedCompareYear,
     filterOptions
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, error, isPlaceholderData } = primary
   // PM-8 A: a past waitlist can't be rebuilt for a day, so while registration is live the tab has no
   // comparison at all (one plain line says why); after the season it compares with the final. The
   // compare picker stays as it is: it is shared by every Registration tab, which do compare.
@@ -172,13 +181,29 @@ export default function WaitlistAnalysis() {
     duration: durationParam,
     primary: data,
   })
-  const compareYear = compareView.comparable ? pickedCompareYear : null
+  // The session lineage map pairs this season's sessions with the compare year's, never by name;
+  // a comparison waits for it (`docs/reference/session-lineages.md`).
+  const lineages = useSessionLineages()
+  const failed = failedReads({
+    main: primary,
+    compare: comparison,
+    compareName: pickedCompareYear,
+    pairing: compareView.comparable
+      ? [lineages, { data: sessionsRun, error: sessionsRunError, refetch: retrySessionsRun }]
+      : [],
+  })
+  // A compare year never read leaves one season on the page, as no comparison does
+  const compareYear = compareView.comparable && !failed.compareUnread ? pickedCompareYear : null
   const isComparing = compareYear !== null
   const { offersComparable } = compareView
   const compData = compareView.comparable ? comparison?.data : undefined
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || pickedCompareYear === null ? currentYear : pickedCompareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -193,7 +218,7 @@ export default function WaitlistAnalysis() {
   const fallbackLine = (count: number | undefined) =>
     genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} short />
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -218,10 +243,10 @@ export default function WaitlistAnalysis() {
     [compData, sessionDateLookup, sessionTypeLookup]
   )
 
-  // The session lineage map pairs this season's sessions with the compare year's, never by name;
-  // a comparison waits for it (`docs/reference/session-lineages.md`).
-  const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -229,12 +254,8 @@ export default function WaitlistAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The one compare-year row each session pairs with; rows are never added together.
-  const comparedRows = useMemo(() => {
-    if (!seasons || !primarySession || !compSession) return null
-    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSession.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
-  }, [seasons, primarySession, compSession])
+  // Each session with the one compare-year row it pairs with (rows are never added together), at 0 in a season that
+  // ran it with no waitlist.
   const sessionSummary = useMemo(
     () =>
       seasons && primarySession && compSession
@@ -242,11 +263,14 @@ export default function WaitlistAnalysis() {
             primarySession.sorted,
             compSession.sorted,
             seasons,
-            (s) => s.waitlisted
+            (s) => s.waitlisted,
+            sessionsRun
           )
         : null,
-    [seasons, primarySession, compSession]
+    [seasons, primarySession, compSession, sessionsRun]
   )
+  // Session Details lists the sessions of the comparison table above it
+  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
 
   const primaryGrade = useMemo(
     () => (data ? transformWaitlistGradeData(data.by_grade) : []),
@@ -257,23 +281,27 @@ export default function WaitlistAnalysis() {
     [compData]
   )
 
-  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+  if (pairingError && !isLoading && !(error && !data)) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
 
   return (
     <QueryGuard
-      onRetry={() => void refetch()}
-      isPlaceholderData={busy}
+      onRetry={failed.retry}
+      isPlaceholderData={busy || failed.askingAgain}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
-      error={error}
+      error={failed.error}
+      failedWords={failed.words}
       data={data}
       label="waitlist"
     >
@@ -371,39 +399,41 @@ export default function WaitlistAnalysis() {
             </div>
 
             {/* Session Chart */}
-            {data.by_session.length > 0 && primarySession && (
+            {detailRows.length > 0 && primarySession && (
               <div data-tour="reg-waitlist-sessions">
-                <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <StackedHorizontalBarChart
-                    data={primarySession.data}
-                    segments={primarySession.segments}
-                    title={
-                      isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
-                    }
-                    labelWidth={SESSION_LABEL_WIDTH}
-                    height={waitlistSessionChartHeight(primarySession.data.length)}
-                    onBarClick={(item) =>
-                      setFilter({
-                        type: 'waitlist_total',
-                        // Bars carry the short name; find the row by position, not by name.
-                        value: String(
-                          primarySession.sorted[primarySession.data.indexOf(item)]?.session_cm_id ??
-                            ''
-                        ),
-                        label: item.name,
-                      })
-                    }
-                  />
-                  {isComparing && compSession && (
+                {data.by_session.length > 0 && (
+                  <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                     <StackedHorizontalBarChart
-                      data={compSession.data}
-                      segments={compSession.segments}
-                      title={`${compareYear} Waitlist by Session`}
+                      data={primarySession.data}
+                      segments={primarySession.segments}
+                      title={
+                        isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
+                      }
                       labelWidth={SESSION_LABEL_WIDTH}
-                      height={waitlistSessionChartHeight(compSession.data.length)}
+                      height={waitlistSessionChartHeight(primarySession.data.length)}
+                      onBarClick={(item) =>
+                        setFilter({
+                          type: 'waitlist_total',
+                          // Bars carry the short name; find the row by position, not by name.
+                          value: String(
+                            primarySession.sorted[primarySession.data.indexOf(item)]
+                              ?.session_cm_id ?? ''
+                          ),
+                          label: item.name,
+                        })
+                      }
                     />
-                  )}
-                </div>
+                    {isComparing && compSession && (
+                      <StackedHorizontalBarChart
+                        data={compSession.data}
+                        segments={compSession.segments}
+                        title={`${compareYear} Waitlist by Session`}
+                        labelWidth={SESSION_LABEL_WIDTH}
+                        height={waitlistSessionChartHeight(compSession.data.length)}
+                      />
+                    )}
+                  </div>
+                )}
                 {compareYear !== null && sessionSummary && (
                   <ComparisonSummaryTable
                     title="Waitlist by Session Comparison"
@@ -542,7 +572,7 @@ export default function WaitlistAnalysis() {
             )}
 
             {/* Session Details Table */}
-            {data.by_session.length > 0 && (
+            {detailRows.length > 0 && (
               <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
@@ -586,66 +616,50 @@ export default function WaitlistAnalysis() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortSessionDataByCampThenQuest(
-                        data.by_session,
-                        sessionDateLookup,
-                        sessionTypeLookup
-                      ).map((session: WaitlistSessionBreakdown) => (
-                        <tr key={session.session_cm_id} className={LOOK.row}>
-                          <td className={LOOK.tdLabel}>
-                            {session.session_name}
-                            {isComparing &&
-                              compData &&
-                              (() => {
-                                // "was" when the one match is named differently.
-                                const matched = comparedRows?.get(session)
-                                return matched && matched.session_name !== session.session_name ? (
-                                  <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {matched.session_name})
-                                  </span>
-                                ) : null
-                              })()}
-                          </td>
-                          <td className={LOOK.tdNum}>
-                            <span
-                              className={
-                                session.no_enrollment > 0
-                                  ? 'font-semibold text-red-600 dark:text-red-400'
-                                  : ''
-                              }
+                      {detailRows.map((row) => {
+                        const session = row.current ?? (row.offered ? NO_WAITLIST : null)
+                        const compTotal = row.prior?.value ?? null
+                        const delta =
+                          compTotal !== null ? (session?.waitlisted ?? 0) - compTotal : null
+                        return (
+                          <tr key={row.key} className={LOOK.row}>
+                            <td className={LOOK.tdLabel}>
+                              <PairedSessionName row={row} year={currentYear} />
+                            </td>
+                            <td className={LOOK.tdNum}>
+                              <span
+                                className={
+                                  session && session.no_enrollment > 0
+                                    ? 'font-semibold text-red-600 dark:text-red-400'
+                                    : ''
+                                }
+                              >
+                                {formatCount(session?.no_enrollment)}
+                              </span>
+                            </td>
+                            <td className={LOOK.tdNum}>{formatCount(session?.has_enrollment)}</td>
+                            <td
+                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
                             >
-                              {formatCount(session.no_enrollment)}
-                            </span>
-                          </td>
-                          <td className={LOOK.tdNum}>{formatCount(session.has_enrollment)}</td>
-                          <td
-                            className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                          >
-                            {formatCount(session.accepted)}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
-                            {formatCount(session.declined)}
-                          </td>
-                          <td className={LOOK.tdStrongRuled}>{formatCount(session.waitlisted)}</td>
-                          {isComparing &&
-                            compData &&
-                            (() => {
-                              const compTotal = comparedRows?.get(session)?.waitlisted ?? null
-                              const delta =
-                                compTotal !== null ? session.waitlisted - compTotal : null
-                              return (
-                                <>
-                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
-                                  <td
-                                    className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}
-                                  >
-                                    {delta !== null ? formatSignedCount(delta) : '\u2014'}
-                                  </td>
-                                </>
-                              )
-                            })()}
-                        </tr>
-                      ))}
+                              {formatCount(session?.accepted)}
+                            </td>
+                            <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
+                              {formatCount(session?.declined)}
+                            </td>
+                            <td className={LOOK.tdStrongRuled}>
+                              {formatCount(session?.waitlisted)}
+                            </td>
+                            {isComparing && compData && (
+                              <>
+                                <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
+                                <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}>
+                                  {delta !== null ? formatSignedCount(delta) : '\u2014'}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -670,7 +684,7 @@ export default function WaitlistAnalysis() {
               )}
 
             {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
-            <DrilldownModal />
+            {drilldownModal}
           </div>
         )
       }}

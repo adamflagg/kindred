@@ -17,11 +17,11 @@ import type {
   ApiAidUnticked,
 } from '../../../types/api-types'
 import { aidCsvFilename } from '../export/csvName'
-import { campDay, formatCampDateTime, formatShortDate } from '../../../kit/dates'
+import { campDay, campDayTime, formatShortDate } from '../../../kit/dates'
 import { camperLabel } from '../requests/cells'
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyApart, moneyCsv, toCents } from '../../../kit/money'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest, LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
@@ -39,33 +39,42 @@ export function bandTitle(page: ApiAidHouseholdPage): string {
   return names.length > 0 ? names.join(' / ') : `Household ${String(page.household_cm_id)}`
 }
 
-/** One household: its details fold in (D32). Several: how many, and which one it was opened from. */
-export function bandSubtitle(page: ApiAidHouseholdPage): string {
-  const opened = page.households.find((h) => h.household_cm_id === page.household_cm_id)
+const joined = (parts: readonly string[]): string | undefined => {
+  const words = parts.filter(nonEmpty).join(' · ')
+  return words === '' ? undefined : words
+}
+
+/** The band's first line when the page has one household: its adults. Several have a card each, below (D32). */
+export function bandPeople(page: ApiAidHouseholdPage): string | undefined {
+  const [card, ...others] = page.households
+  return card === undefined || others.length > 0 ? undefined : joined(card.adults)
+}
+
+/**
+ * The band's next line. One household: how to reach it (D32), with no household number (owner 2026-12-26; the address
+ * bar and the request editor have it). Several: how many, and which one it was opened from.
+ */
+export function bandSubtitle(page: ApiAidHouseholdPage): string | undefined {
   if (page.households.length > 1) {
     return `${String(page.households.length)} households with a financial stake · opened from ${householdName(page, page.household_cm_id)}`
   }
-  const card = opened ?? page.households[0]
+  const card = page.households[0]
   if (card === undefined) return `household ${String(page.household_cm_id)}`
-  return [
-    card.adults.join(' · '),
-    `household ${String(card.household_cm_id)}`,
-    card.phone,
-    card.city,
-    card.county ?? '',
-  ]
-    .filter(nonEmpty)
-    .join(' · ')
+  return joined([card.phone, card.city, card.county ?? ''])
 }
+
+/** CampMinder holds another figure than Posted, so Posted keeps its cents beside it: the gap then adds up on screen. */
+export const isGapped = (state: { readonly status: string } | null | undefined): boolean =>
+  state?.status === 'short' || state?.status === 'over'
 
 /** "1 short $210" (D59's words; a state's gap is in CampMinder minus posted, so short is negative). */
 export function stateWords(state: ApiAidConfirmationState): string {
   const n = String(state.count)
   switch (state.status) {
     case 'short':
-      return `${n} short ${formatMoney(Math.abs(state.gap))}`
+      return `${n} short ${formatExactMoney(Math.abs(state.gap))}`
     case 'over':
-      return `${n} over ${formatMoney(Math.abs(state.gap))}`
+      return `${n} over ${formatExactMoney(Math.abs(state.gap))}`
     case 'awaiting_sync':
       return `${n} ${CM_PENDING_WORD}`
     case 'not_in_campminder':
@@ -112,10 +121,11 @@ export function cardConfirmation(card: ApiAidHouseholdCard): {
 } {
   const states = card.money.states
   const several = states.reduce((sum, state) => sum + state.count, 0) > 1
-  const gapped = states.some((state) => state.status === 'short' || state.status === 'over')
+  const gapped = states.some(isGapped)
   const inCampMinder = card.money.in_campminder
   return {
-    shows: gapped && inCampMinder !== null ? `CampMinder shows ${formatMoney(inCampMinder)}` : null,
+    shows:
+      gapped && inCampMinder !== null ? `CampMinder shows ${formatExactMoney(inCampMinder)}` : null,
     pills: states.map((state) => {
       const words = stateWords(state)
       const counted = state.status === 'confirmed' ? `✓ ${words}` : words
@@ -347,6 +357,84 @@ export function groupHolds(
   return groups
 }
 
+type RequestNote = NonNullable<ApiAidHouseholdRequest['row']['notes']>[number]
+
+/**
+ * The server's notes about the family's own answers (its income, expenses and dependents), not about one child's
+ * request. The rules make each a note or a hold; as a hold it is a banner (`groupHolds`), never here.
+ */
+const FAMILY_NOTE_CODES: ReadonlySet<string> = new Set([
+  ...FORMS_CODES,
+  'income_above',
+  'expense_above',
+  'placeholder_income',
+  'py_confirm_tier_change',
+  'implausible_dependents',
+])
+
+const familyNoteKey = (request: ApiAidHouseholdRequest, note: RequestNote): string | null =>
+  FAMILY_NOTE_CODES.has(note.code)
+    ? JSON.stringify([request.row.household_cm_id, note.code, note.message])
+    : null
+
+/** One line a family's requests share, said once above their cards. */
+export interface FamilyNote {
+  readonly key: string
+  readonly message: string
+  readonly householdCmId: number
+  /** The campers it is about, when another live, priced request of the family does not carry it; else empty. */
+  readonly campers: readonly string[]
+}
+
+/**
+ * Owner answer 138 (2026-12-24): "Lines about a family's income and expenses show once per family." A family note two
+ * or more of one household's requests carry in the same words. One only one request carries stays on its card.
+ */
+export function familyNotes(page: ApiAidHouseholdPage): FamilyNote[] {
+  const carriers = new Map<string, { note: RequestNote; requests: ApiAidHouseholdRequest[] }>()
+  for (const request of page.requests) {
+    for (const note of request.row.notes ?? []) {
+      const key = familyNoteKey(request, note)
+      if (key === null) continue
+      const found = carriers.get(key)
+      if (found === undefined) carriers.set(key, { note, requests: [request] })
+      else if (!found.requests.includes(request)) found.requests.push(request)
+    }
+  }
+  return [...carriers]
+    .filter(([, { requests }]) => requests.length > 1)
+    .map(([key, { note, requests }]) => {
+      const householdCmId = (requests[0] as ApiAidHouseholdRequest).row.household_cm_id
+      const everyone = page.requests.every(
+        (r) =>
+          r.row.household_cm_id !== householdCmId ||
+          requests.includes(r) ||
+          !isLiveRequest(r.row) ||
+          r.row.cancellation !== null ||
+          r.row.tier === null // never priced (match-only, say), so never checked: its silence says nothing
+      )
+      const campers = everyone ? [] : [...new Set(requests.map(camperOf))]
+      return { key, message: note.message, householdCmId, campers }
+    })
+}
+
+/**
+ * The notes a request's own card draws: every one but those `familyNotes` says above the cards, each once (the server
+ * raises the late grant line per grant, in the same words).
+ */
+export function cardNotes(
+  request: ApiAidHouseholdRequest,
+  page: ApiAidHouseholdPage
+): RequestNote[] {
+  const above = new Set(familyNotes(page).map((n) => n.key))
+  const notes = request.row.notes ?? []
+  return notes.filter((note, at) => {
+    const key = familyNoteKey(request, note)
+    if (key !== null && above.has(key)) return false
+    return notes.findIndex((n) => n.code === note.code && n.message === note.message) === at
+  })
+}
+
 /** CampMinder's person record, the one CampMinder link the app already uses. */
 export function campMinderPersonUrl(personCmId: number, year: number): string {
   return `https://system.campminder.com/ui/person/Record#${String(personCmId)}:${String(year)}`
@@ -550,7 +638,7 @@ export function roundLines(request: ApiAidHouseholdRequest): RoundLine[] {
         lateMatch: lateMatchLine(r, request.row.unticked ?? []),
         matchInCampminderWords:
           matchInCampminder(r) > 0
-            ? `${matchFundWords(r.match_fund_name)} ${formatMoney(matchInCampminder(r))} · posted in CampMinder`
+            ? `${matchFundWords(r.match_fund_name)} ${formatExactMoney(matchInCampminder(r))} · posted in CampMinder`
             : null,
       }
     })
@@ -581,13 +669,15 @@ export function shareConfirmation(share: ApiAidShareLine): ApiAidConfirmation | 
   // No posted figure of its own (the shares don't split the posted total): the share carries the
   // request-wide CampMinder figure and state, which are not this payer's. Draw nothing (I2; D81).
   if (share.status === null || share.posted === null) return null
-  const posted = share.posted
+  // Short or over is against what the server expected of the share, as the band counts it: a round CampMinder already
+  // holds is expected before tonight's tick puts it in Posted.
+  const expected = share.expected ?? share.posted
   const inCampMinder = share.in_campminder ?? 0
   return {
     status: share.status,
-    locked: posted,
+    locked: expected,
     in_campminder: inCampMinder,
-    gap: (toCents(inCampMinder) - toCents(posted)) / 100,
+    gap: (toCents(inCampMinder) - toCents(expected)) / 100,
     on: null,
     reconciled: share.status === 'confirmed',
     family_unplaced: 0,
@@ -675,21 +765,29 @@ const OVERRIDE_MODE_WORDS: Readonly<Record<string, string>> = {
 }
 
 /** The server's four override values: three modes, and "staff_entered:<amount>" (financial_aid_corrections.py). */
-function incomeOverrideWords(value: string): string {
+function incomeOverrideWords(value: string, money: typeof formatMoney): string {
   const entered = /^staff_entered:(-?\d+(\.\d+)?)$/.exec(value)
-  if (entered?.[1] !== undefined) return `Staff entered ${formatMoney(Number(entered[1]))}`
+  if (entered?.[1] !== undefined) return `Staff entered ${money(Number(entered[1]))}`
   return OVERRIDE_MODE_WORDS[value] ?? value
 }
 
 /** An answer as staff read it: money, a count, Yes/No, or "—" when blank (spec principle 5). */
-export function answerValue(field: string, value: string): string {
+export function answerValue(
+  field: string,
+  value: string,
+  money: typeof formatMoney = formatMoney
+): string {
   if (value === '') return '—'
   if (value === 'true') return 'Yes'
   if (value === 'false') return 'No'
-  if (field === 'income_override') return incomeOverrideWords(value)
+  if (field === 'income_override') return incomeOverrideWords(value, money)
   if (COUNT_FIELDS.has(field) || !NUMBER.test(value)) return value
-  return formatMoney(Number(value))
+  return money(Number(value))
 }
+
+/** `answerValue`'s money for answers shown beside each other: the cents only when they are all that differs. */
+export const answersApart = (values: ReadonlyArray<string | number>): typeof formatMoney =>
+  moneyApart(values.filter((v) => NUMBER.test(String(v))).map(Number))
 
 const NOTE_WORDS: Readonly<Record<string, string>> = {
   special_circumstances: 'Special financial circumstances',
@@ -760,7 +858,7 @@ export function historyCsv(page: ApiAidHouseholdPage): CsvTable {
   return {
     headers: ['When', 'Who', 'Action', 'Record', 'Reason', 'Operation'],
     rows: page.history.map((h) => [
-      `${campDay(h.at)} ${formatCampDateTime(h.at).slice(-5)}`,
+      campDayTime(h.at),
       h.actor,
       h.action,
       `${h.entity} ${h.entity_id}`,
@@ -770,8 +868,11 @@ export function historyCsv(page: ApiAidHouseholdPage): CsvTable {
   }
 }
 
-/** Decision 32: camperships-household-<id>-<postings|history>-<season>.csv. */
-export function householdCsvName(page: ApiAidHouseholdPage, part: 'postings' | 'history'): string {
+/** Decision 32: camperships-household-<id>-<postings|history|past-seasons>-<season>.csv. */
+export function householdCsvName(
+  page: ApiAidHouseholdPage,
+  part: 'postings' | 'history' | 'past-seasons'
+): string {
   return aidCsvFilename({
     surface: 'household',
     view: String(page.household_cm_id),

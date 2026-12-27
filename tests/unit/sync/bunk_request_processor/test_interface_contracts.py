@@ -8,7 +8,7 @@ These would have caught the bugs fixed in commit eb9d928:
 - Missing DataAccessContext.initialize_sync() call
 """
 
-import asyncio
+import inspect
 from unittest.mock import Mock
 
 import pytest
@@ -24,7 +24,7 @@ class TestTemporalNameCacheInterface:
         )
 
         cache = TemporalNameCache(Mock(), year=2025)
-        assert not asyncio.iscoroutinefunction(cache.initialize), "initialize() must be synchronous, not async"
+        assert not inspect.iscoroutinefunction(cache.initialize), "initialize() must be synchronous, not async"
 
 
 class TestDataAccessContextInterface:
@@ -49,13 +49,13 @@ class TestOrchestratorInterface:
         """process_requests() must be async."""
         from bunking.sync.bunk_request_processor.orchestrator import RequestOrchestrator
 
-        assert asyncio.iscoroutinefunction(RequestOrchestrator.process_requests), "process_requests must be async"
+        assert inspect.iscoroutinefunction(RequestOrchestrator.process_requests), "process_requests must be async"
 
     def test_close_is_async(self) -> None:
         """close() must be async."""
         from bunking.sync.bunk_request_processor.orchestrator import RequestOrchestrator
 
-        assert asyncio.iscoroutinefunction(RequestOrchestrator.close), "close must be async"
+        assert inspect.iscoroutinefunction(RequestOrchestrator.close), "close must be async"
 
 
 class TestPocketBaseWrapperInterface:

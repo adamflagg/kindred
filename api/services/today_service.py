@@ -2,7 +2,7 @@
 
 Session fill lists this year's sessions in session order (ruling 1, B). Its total is Forecast's: every session
 this year against every one last year (owner, 2026-12-23; ``build_total``), with Forecast's grey rows for what no
-session's row counts. Each row's beds, cabin groups and waitlist
+session's row counts. Each row's Max, cabin groups and waitlist
 come from the Availability page's own read (``SessionAvailabilityService``), its goal from the budget
 config with its all-gender cabins' added, as Forecast adds them (``session_goals.py``), and its
 comparison from its own match last year (ruling #15), read at the same registration day all year
@@ -14,7 +14,7 @@ comparison from its own match last year (ruling #15), read at the same registrat
   ``count_campers_once``);
 - a split (several sessions this year continue one of last year's) compares as one program, as Velocity,
   Cancellations and Waitlist count it (``lineage_row_map``): every part against that session, each camper once on
-  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, beds and waitlist;
+  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, Max and waitlist;
 - a merge (one session this year continues several of last year's) counts last year's campers once each across
   them too (``campers_once_per_row``), so a camper who held both halves is not a drop. Between rows Session fill
   still counts camper-sessions: a camper in two sessions no link joins counts in each, and in the total twice.
@@ -84,6 +84,7 @@ from api.services.season_pairing import (
     sessions_that_ran,
     split_lead_length,
     split_partners,
+    types_by_name,
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
@@ -92,8 +93,10 @@ from api.services.session_lineage_loader import load_session_lineages, load_sess
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
+    DISPLAY_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
+    SUMMER_TEEN_TYPES,
     SessionLength,
     SessionPick,
     get_person_from_expand,
@@ -155,11 +158,6 @@ def _orderable(session: Any) -> _Orderable:
         end_date=str(getattr(session, "end_date", "") or ""),
         parent_cm_id=as_int(getattr(session, "parent_id", None)) or 0,
     )
-
-
-def _sum_beds(*beds: int | None) -> int | None:
-    known = [b for b in beds if b is not None]
-    return sum(known) if known else None
 
 
 def _set_goal(goals: Mapping[Any, Mapping[str, Any]], key: Any) -> int | None:
@@ -236,7 +234,6 @@ def build_session_fill_rows(
                     label="",
                     enrolled=s.girls.enrolled + s.boys.enrolled,
                     waitlisted=s.girls.waitlisted + s.boys.waitlisted,
-                    beds=_sum_beds(s.girls.capacity, s.boys.capacity),
                     **prior_of(group_prior_ids),
                 )
             ]
@@ -247,14 +244,12 @@ def build_session_fill_rows(
                     label="Girls",
                     enrolled=s.girls.enrolled,
                     waitlisted=s.girls.waitlisted,
-                    beds=s.girls.capacity,
                     **prior_of(group_prior_ids, "F"),
                 ),
                 TodaySessionPart(
                     label="Boys",
                     enrolled=s.boys.enrolled,
                     waitlisted=s.boys.waitlisted,
-                    beds=s.boys.capacity,
                     **prior_of(group_prior_ids, "M"),
                 ),
             ]
@@ -264,7 +259,6 @@ def build_session_fill_rows(
                         label="AG",
                         enrolled=sum(a.enrolled for a in ags),
                         waitlisted=sum(a.waitlisted for a in ags),
-                        beds=_sum_beds(*(a.capacity for a in ags)),
                         **prior_of(group_prior_ids, "AG"),
                     )
                 )
@@ -282,7 +276,8 @@ def build_session_fill_rows(
                     session_type=s.session_type,
                     enrolled=sum(p.enrolled for p in parts),
                     waitlisted=sum(p.waitlisted for p in parts),
-                    beds=_sum_beds(*(p.beds for p in parts)),
+                    max=s.max,
+                    max_missing=s.max_missing,
                     **goal_of(s),
                     **prior_of(prior_ids),
                     merged=len(prior_ids) > 1,
@@ -309,7 +304,7 @@ def build_session_fill_rows(
                     session_type=teen.session_type,
                     enrolled=teen.enrolled,
                     waitlisted=teen.waitlisted,
-                    beds=teen.capacity,
+                    max=teen.max,
                     goal=_set_goal(goals, teen_config_key(teen.session_type)) or None,
                     prior=prior,
                     parts=[
@@ -317,7 +312,6 @@ def build_session_fill_rows(
                             label="",
                             enrolled=teen.enrolled,
                             waitlisted=teen.waitlisted,
-                            beds=teen.capacity,
                             prior=prior,
                         )
                     ],
@@ -610,8 +604,11 @@ class TodayService:
             self.repo.fetch_budget_config(year),
             same_day_point(self.repo, year, today),
         )
-        # The season's own goals, never the pick's: Today opens on the bunk plan only when there is none at all
-        season_has_goals = any(_set_goal(goals, key) for key in goals)
+        # Summer's goals (Forecast's weekend and Bay Area programs keep theirs in the same config), never the pick's: Today
+        # opens on Max only when there is none at all
+        summers = {sid for sid, s in current_sessions.items() if s.session_type in DISPLAY_SESSION_TYPES}
+        named_types = types_by_name(prior_sessions, current_sessions, only=DISPLAY_SESSION_TYPES)
+        season_has_goals = any(_set_goal(goals, key) for key in [*summers, *map(teen_config_key, SUMMER_TEEN_TYPES)])
         picked_parts: list[str] | None = None
         picked: set[int] = set()
         if session_cm_id is not None:
@@ -665,6 +662,7 @@ class TodayService:
             return TodaySessionsResponse(
                 year=year,
                 prior_year=prior_year,
+                session_types=named_types,
                 rows=rows,
                 limited_threshold=availability.limited_threshold,
                 season_has_goals=season_has_goals,
@@ -731,6 +729,7 @@ class TodayService:
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
+            session_types=named_types,
             rows=rows,
             total=total,
             limited_threshold=availability.limited_threshold,

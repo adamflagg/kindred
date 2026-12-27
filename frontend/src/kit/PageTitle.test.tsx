@@ -68,15 +68,18 @@ describe('PageTitle (page-head capture)', () => {
     expect(p.textContent).toBe('2026')
   })
 
-  it('geo: bare div, inline text-primary h-6 w-6 icon, text-2xl sans h1, mt-1 p', () => {
-    const { container } = render(
-      <PageTitle variant="geo" icon={Globe} title="Geographic Analysis" subtitle="Where from" />
-    )
-    expect(container.firstElementChild!.hasAttribute('class')).toBe(false)
+  it('geo: one line, inline text-primary h-6 w-6 icon, text-2xl h1, no line under it', () => {
+    const { container } = render(<PageTitle variant="geo" icon={Globe} title="Where from" />)
+    expectClasses(container.firstElementChild!, 'flex flex-wrap items-center gap-x-6 gap-y-2')
     const h1 = screen.getByRole('heading')
     expectClasses(h1, 'text-foreground flex items-center gap-2 text-2xl font-bold')
     expectIcon(h1.firstElementChild!, 'text-primary h-6 w-6')
-    expectClasses(screen.getByText('Where from'), 'text-muted-foreground mt-1')
+    expect(container.firstElementChild!.children).toHaveLength(1)
+  })
+
+  it('geo: its controls sit at the right end of the title’s line', () => {
+    render(<PageTitle variant="geo" icon={Globe} title="Where from" action={<b>Layers</b>} />)
+    expectClasses(screen.getByText('Layers').parentElement!, 'ml-auto')
   })
 
   it('account: card-lodge mb-6 p-4 sm:p-6, font-display sm:text-3xl h1, mt-2 p', () => {

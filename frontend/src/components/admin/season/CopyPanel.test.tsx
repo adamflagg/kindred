@@ -395,11 +395,44 @@ describe('the Copy panel', () => {
     })
     expect(written()).toEqual(['4005', 'type_scit', 'session_4005'])
   })
+
+  it('carries the weekend and Bay Area goals too, onto the session that continues each', async () => {
+    // kindred#3696. A cancelled weekend is read-only on the card, so it takes no goal.
+    backend.sessions = [
+      ...SESSIONS,
+      session(2025, 4001, 'Try Camp Weekend', 'family'),
+      session(2026, 4101, 'Prospective Families Weekend', 'family'),
+      ...bothYears(4002, 'Family Camp 2', 'family'),
+      ...bothYears(4004, 'Bar Mitzvah Weekend', 'bmitzvah'),
+      ...bothYears(4006, 'Hebrew 1 - Wednesdays at 4pm', 'hebrew'),
+    ]
+    mapLoaded([
+      ...KEPT_IDS,
+      { year: 2025, cm_id: 4001, type: 'family', key: 'prospective' },
+      { year: 2026, cm_id: 4101, type: 'family', key: 'prospective' },
+      ...[2025, 2026].flatMap((year) => [
+        { year, cm_id: 4002, type: 'family' },
+        { year, cm_id: 4004, type: 'bmitzvah' },
+      ]),
+    ])
+    facts({ current: [factsPrice(4002, null, { cancelled: true })] })
+    backend.config = [
+      configRow('budget', 2025, 'session_4001', { participant_goal: 80 }),
+      configRow('budget', 2025, 'session_4002', { participant_goal: 90 }),
+      configRow('budget', 2025, 'session_4004', { participant_goal: 16 }),
+      configRow('budget', 2025, 'type_hebrew', { participant_goal: 20 }),
+    ]
+    const { user } = await openDetails()
+    expect(screen.getByRole('cell', { name: 'Hebrew' })).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+    expect(written()).toEqual(['session_4101', 'session_4004', 'type_hebrew'])
+  })
 })
 
 // Adam, 2026-12-23: "set all the costs and grades, but aren't sure yet on capacity or the aid deadline".
-describe('caps', () => {
-  const CAPS = /^Caps/
+describe('Max', () => {
+  const CAPS = /^Max/
   const lastYear = (cap: number | null) =>
     configRow('session_availability', 2025, '1001', range(3, 6, cap))
   beforeEach(() => {
@@ -410,11 +443,11 @@ describe('caps', () => {
     const { user } = await open()
     expect(await copyButton()).toHaveTextContent('Copy 2 Values')
     expect(tick(CAPS)).not.toBeChecked()
-    expect(tick(CAPS).closest('label')).toHaveTextContent('Caps1 session')
+    expect(tick(CAPS).closest('label')).toHaveTextContent('Max1 session')
     await user.click(await copyButton())
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 2 values from 2025'))
     expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6), range(4, 8)])
-    expect(box('Session 1 Cap')).toHaveValue('')
+    expect(box('Session 1 Max')).toHaveValue('')
   })
 
   it('ticked with the grades, go in the same row and count as a value each', async () => {
@@ -425,7 +458,7 @@ describe('caps', () => {
     await user.click(await copyButton())
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 3 values from 2025'))
     expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6, 90), range(4, 8)])
-    await waitFor(() => expect(box('Session 1 Cap')).toHaveValue('90'))
+    await waitFor(() => expect(box('Session 1 Max')).toHaveValue('90'))
   })
 
   it('can come later, into a row that already has its grades', async () => {
@@ -452,9 +485,106 @@ describe('caps', () => {
 
   it('have their own part of See each value', async () => {
     await openDetails()
-    expect(screen.getByRole('heading', { name: 'Caps' })).toBeInTheDocument()
-    expect(screen.getByText('Cap: 90')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Max' })).toBeInTheDocument()
+    expect(screen.getByText('Max: 90')).toBeInTheDocument()
     expect(screen.getByText('Grades 3–6')).toBeInTheDocument()
+  })
+})
+
+// The save refuses a Max below its goal (#2942), so a copy leaves such a pair out and says which.
+describe('a Max below the goal', () => {
+  const max = (year: number, n: number, id?: string) =>
+    configRow('session_availability', year, '1001', range(null, null, n), id)
+  const goal = (year: number, n: number, id?: string) =>
+    configRow('budget', year, 'session_1001', { participant_goal: n }, id)
+
+  it("last year's Max under this year's goal is left out, and named", async () => {
+    backend.config = [max(2025, 90), goal(2026, 100, 'now')]
+    await open()
+    await copyButton()
+    expect(tick(/^Max/)).toBeDisabled()
+    expect(screen.getByText("Session 1: Max 90 is below this year's goal, 100")).toBeInTheDocument()
+  })
+
+  it("last year's goal over this year's Max is left out, and the rest still copies", async () => {
+    backend.config = [
+      max(2026, 120, 'now'),
+      goal(2025, 150),
+      configRow('budget', 2025, 'session_1002', { participant_goal: 40 }),
+    ]
+    const { user } = await open()
+    await copyButton()
+    expect(
+      screen.getByText("Session 1: goal 150 is above this year's Max, 120")
+    ).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 1 value from 2025'))
+    expect(written()).toEqual(['session_1002'])
+  })
+
+  it("last year's goal over a cabin's Max of 0 is left out, and a session's 0 is a blank", async () => {
+    const ag = (year: number) => session(year, 2001, 'AG Session 2', 'ag', { parent_id: 1002 })
+    backend.sessions = [...SESSIONS, ag(2025), ag(2026)]
+    backend.config = [
+      max(2026, 0, 'now'),
+      goal(2025, 150),
+      configRow('session_availability', 2026, '2001', range(null, null, 0), 'cabin'),
+      configRow('budget', 2025, 'session_2001', { participant_goal: 8 }),
+    ]
+    const { user } = await open()
+    await copyButton()
+    expect(screen.getByText(/goal 8 is above this year's Max, 0/)).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 1 value from 2025'))
+    expect(written()).toEqual(['session_1001'])
+  })
+
+  it("a session's Max of 0 is a blank: this year's takes last year's, and last year's is not copied", async () => {
+    const own = (year: number, key: string, n: number, id?: string) =>
+      configRow('session_availability', year, key, range(null, null, n), id)
+    backend.config = [
+      own(2026, '1001', 0, 'now'),
+      own(2025, '1001', 90),
+      own(2025, '1002', 0),
+      configRow('budget', 2026, 'session_1002', { participant_goal: 40 }),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    expect(tick(/^Max/).closest('label')).toHaveTextContent('Max1 session')
+    expect(screen.queryByText(/below this year's goal/)).toBeNull()
+    await user.click(tick(/^Max/))
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('now', { value: range(null, null, 90) })
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('a pair last year held that way copies its goal and leaves the Max', async () => {
+    backend.config = [max(2025, 90), goal(2025, 100)]
+    const { user } = await open()
+    await copyButton()
+    await user.click(tick(/^Goals/))
+    await user.click(tick(/^Max/))
+    // Without the goal the Max is fine
+    expect(await copyButton()).toHaveTextContent('Copy 1 Value')
+    await user.click(tick(/^Goals/))
+    expect(tick(/^Max/)).toBeDisabled()
+    await user.click(await copyButton())
+    await waitFor(() => expect(written()).toEqual(['session_1001']))
+  })
+
+  it('names a left-out Max only once the Maxes are ticked, while others can still copy', async () => {
+    backend.config = [
+      max(2025, 90),
+      configRow('session_availability', 2025, '1002', range(null, null, 60)),
+      goal(2026, 100, 'now'),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    expect(screen.queryByText(/Not copied/)).toBeNull()
+    await user.click(tick(/^Max/))
+    expect(screen.getByText("Session 1: Max 90 is below this year's goal, 100")).toBeInTheDocument()
   })
 })
 
@@ -465,8 +595,8 @@ describe('what someone else saves while the panel is open', () => {
       configRow('session_availability', 2026, '1001', range(2, 5), 'cur'),
     ]
     const { user } = await open()
-    await waitFor(() => expect(tick(/^Caps/)).toBeEnabled())
-    await user.click(tick(/^Caps/))
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    await user.click(tick(/^Max/))
     backend.config = backend.config.map((c) =>
       c['id'] === 'cur' ? { ...c, value: range(3, 6) } : c
     )
@@ -600,6 +730,23 @@ describe('See each value', () => {
 })
 
 describe('matching sessions with last year', () => {
+  // The card leaves both out, so neither may push this one to its full name here and not there (#2790)
+  it('names a weekend as the card does beside a retired one and a placeholder of the same number', async () => {
+    const weekend = (cm_id: number, theme: string, extra = {}) =>
+      session(2026, cm_id, `Family Camp 9: ${theme}`, 'family', extra)
+    backend.sessions = [
+      ...SESSIONS,
+      weekend(9003, 'Winter Weekend'),
+      weekend(9004, 'Harvest Weekend', { retired_at: '2026-11-03 02:00:00.000Z' }),
+      weekend(9005, 'Spring Weekend'),
+    ]
+    facts({ current: [factsPrice(9005, null, { placeholder: true })] })
+    await open()
+    expect(
+      await screen.findByText('Not matched to a 2025 session: Family Camp 9')
+    ).toBeInTheDocument()
+  })
+
   it('names each session that matches none, a Family Camp weekend too', async () => {
     backend.sessions = [
       ...SESSIONS,
@@ -636,7 +783,9 @@ describe('matching sessions with last year', () => {
       refetch,
     } as unknown as Lineages)
     const { user } = await open()
-    expect(screen.getByText(/Failed to load session pairing data: timeout/)).toBeInTheDocument()
+    const failed = screen.getByText(/Failed to load session pairing data: timeout/)
+    // The panel's own card draws the box, so the failed panel inside it has none of its own.
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
     expect(screen.queryByRole('checkbox')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)

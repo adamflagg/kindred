@@ -3,7 +3,7 @@
  *
  * Shows campers as clickable rows. Clicking selects a camper to show
  * all their fields in the right panel. No accordion - just selection.
- * Sierra Lodge aesthetic with warm, nature-inspired styling.
+ * One white card of ruled rows; the picked one wears the green tint.
  */
 
 import { useMemo } from 'react'
@@ -15,6 +15,7 @@ import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../../kit/tokens'
 
 interface ParseAnalysisGroupedListProps {
   items: CamperGroupedRequests[]
@@ -35,15 +36,15 @@ function FieldBadge({ field }: { field: FieldParseResult }) {
   const tone = ((): ChipTone => {
     switch (field.source_field) {
       case 'bunk_request_form':
-        return 'forest-100.forest-700.d-forest-900_40.forest-400'
+        return 'ok'
       case 'staff_not_bunk_with':
-        return 'rose-100.rose-700.d-rose-900_40.rose-400'
+        return 'red'
       case 'bunking_notes':
-        return 'amber-100.amber-700.d-amber-900_40.amber-400'
+        return 'amber'
       case 'internal_notes':
-        return 'violet-100.violet-700.d-violet-900_40.violet-400'
+        return 'purple'
       default:
-        return 'bark-100.bark-600.d-bark-800.bark-400'
+        return 'stone'
     }
   })()
 
@@ -55,7 +56,7 @@ function FieldBadge({ field }: { field: FieldParseResult }) {
       : 'bg-bark-300'
 
   return (
-    <Chip shape="r-2x0.5-10-sb+f+gap-1.5" tone={tone}>
+    <Chip shape="mark" tone={tone}>
       <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
       {label}
     </Chip>
@@ -81,23 +82,16 @@ export function ParseAnalysisGroupedList({
   }, [items, searchQuery])
 
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
+    return <LoadingBlock>Loading requests...</LoadingBlock>
   }
 
   if (filteredItems.length === 0) {
-    return (
-      <EmptyPanel
-        variant="debug"
-        icon={User}
-        title="No results found"
-        detail="Try adjusting your filters"
-      />
-    )
+    return <EmptyPanel icon={User} title="No results found" detail="Try adjusting your filters" />
   }
 
   return (
-    <Card tint="parchment" pad="2">
-      <div className="custom-scrollbar max-h-[700px] space-y-2 overflow-y-auto pr-1">
+    <Card surface="kit" className="overflow-hidden">
+      <div className="custom-scrollbar max-h-[700px] overflow-y-auto">
         {filteredItems.map((camper) => {
           const isSelected = selectedCamperCmId === camper.requester_cm_id
           const isReparsing = reparsingCmIds.has(camper.requester_cm_id)
@@ -107,14 +101,10 @@ export function ParseAnalysisGroupedList({
           return (
             <div
               key={camper.requester_cm_id}
-              className={`rounded-xl border-2 transition-all duration-200 ${
-                isSelected
-                  ? 'dark:bg-bark-800 border-forest-300 dark:border-forest-600 ring-forest-500/20 bg-white shadow-sm ring-2'
-                  : 'dark:bg-bark-800 hover:border-bark-200 dark:hover:border-bark-600 border-transparent bg-white'
-              } `}
+              className={`border-border border-b last:border-b-0 ${isSelected ? 'bg-forest-50 dark:bg-forest-900/40' : 'hover:bg-muted/60'}`}
             >
               {/* Camper row: name + refresh button on top, badges below */}
-              <div className="p-3">
+              <div className="px-3 py-2">
                 {/* Top row: name and action buttons. Selection lives on a real
                     <button> around the name (kindred#2063 pattern) rather than
                     a click handler on the card `<div>` — the Clear/Reparse
@@ -134,7 +124,7 @@ export function ParseAnalysisGroupedList({
                       <button
                         onClick={() => onClearCamper(camper.requester_cm_id)}
                         disabled={isClearing || isReparsing}
-                        className={BUTTON_LOOK.roseIconSm}
+                        className={KIT_GLYPH_BTN_DANGER}
                         title="Clear debug results"
                       >
                         {isClearing ? <Spinner size="4" /> : <Trash2 className="h-4 w-4" />}
@@ -144,7 +134,7 @@ export function ParseAnalysisGroupedList({
                     <button
                       onClick={() => onReparseCamper(camper.requester_cm_id)}
                       disabled={isReparsing || isClearing}
-                      className={BUTTON_LOOK.forestIconSmParseAnalysisGrouped}
+                      className={KIT_GLYPH_BTN}
                       title="Reparse visible fields"
                     >
                       {isReparsing ? <Spinner size="4" /> : <RefreshCw className="h-4 w-4" />}
@@ -153,7 +143,7 @@ export function ParseAnalysisGroupedList({
                 </div>
 
                 {/* Bottom row: field badges */}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {camper.fields.map((field) => (
                     <FieldBadge key={field.original_request_id} field={field} />
                   ))}

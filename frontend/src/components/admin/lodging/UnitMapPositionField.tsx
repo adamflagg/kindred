@@ -15,7 +15,7 @@
  * workflow. `pinAncestor` is what keeps this editor pointed at the coordinate
  * the map is actually reading.
  *
- * `/manage/lodging` used to expose the position as two number inputs; PR #2024
+ * The unit editor used to expose the position as two number inputs; PR #2024
  * deleted them and nothing replaced them, so correcting a coordinate meant
  * editing the database. Typing `0.4389` was never how a pin gets placed
  * anyway — dragging it onto the cabin is (kindred#2013).

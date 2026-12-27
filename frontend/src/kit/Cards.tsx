@@ -251,13 +251,16 @@ export function SwatchLegend({
 }
 
 export interface MeterSegment {
-  readonly tone: 'r1' | 'r2' | 'r3' | 'over'
+  readonly tone: 'r1' | 'r2' | 'r3' | 'grants' | 'over'
   /** % of the track. */
   readonly left: number
   readonly width: number
 }
 
-/** A meter (mock `.cf-meter`): committed against allocated, one fill per round, amber stripes past 100%. */
+/**
+ * A meter (mock `.cf-meter`): committed against allocated, one fill per round, amber stripes past 100%. Also who paid
+ * a price: the camp in `r1`, outside funders in `grants`, and the rest of the track is the family's.
+ */
 export function Meter({
   segments,
   title,

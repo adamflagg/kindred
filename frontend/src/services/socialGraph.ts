@@ -3,6 +3,7 @@
  * Provides methods for fetching session and bunk social graphs
  */
 import type { GraphData } from '../types/graph'
+import { ApiError } from './apiError'
 
 const API_BASE = '/api'
 
@@ -44,7 +45,10 @@ export const socialGraphService = {
     )
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(`Failed to fetch session social graph: ${response.status} - ${errorText}`)
+      throw new ApiError(
+        `Failed to fetch session social graph: ${response.status} - ${errorText}`,
+        response.status
+      )
     }
     return response.json()
   },
@@ -77,7 +81,10 @@ export const socialGraphService = {
     )
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(`Failed to fetch bunk social graph: ${response.status} - ${errorText}`)
+      throw new ApiError(
+        `Failed to fetch bunk social graph: ${response.status} - ${errorText}`,
+        response.status
+      )
     }
     return response.json()
   },

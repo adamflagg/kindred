@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { aidHref, type AidView } from '../view/asOf'
 import {
@@ -15,7 +16,7 @@ import {
   KIT_PMETA,
 } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'
 import { EffectList } from '../money/ToPlaceParts'
 import { PlaceCamperForm } from './PlaceCamperForm'
@@ -49,14 +50,17 @@ export function NeedsCamperPanel({
   sessions,
   canWork,
   onDone,
+  onRefused,
 }: {
   need: ApiAidNeedsCamper
   year: number
   view: AidView
-  /** Session names by id (useAidSessionNames), for the suggestion's "camper · session". */
-  sessions: ReadonlyMap<number, string> | undefined
+  /** Session names by id (useAidSessionRecords), for the suggestion's "camper · session". */
+  sessions: SessionRecords | undefined
   canWork: boolean
   onDone: (words: string) => void
+  /** A refusal goes up to the tab too: this panel unmounts when its line leaves or another line opens. */
+  onRefused?: ((words: string) => void) | undefined
 }) {
   const place = useAidPlaceGrants()
   const fresh = useFreshAidGrants()
@@ -65,6 +69,10 @@ export function NeedsCamperPanel({
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const inFlight = useRef(false)
+  const refuse = (words: string) => {
+    setProblem(words)
+    onRefused?.(words)
+  }
   const suggestion = need.suggestion
 
   const confirm = async () => {
@@ -74,7 +82,7 @@ export function NeedsCamperPanel({
     setProblem(null)
     try {
       if (!stillNeedsCamper(await fresh(), need.grant.transaction_cm_id)) {
-        setProblem(
+        refuse(
           'This line has its camper now: someone placed it since the page loaded. Nothing was written.'
         )
         return
@@ -85,7 +93,7 @@ export function NeedsCamperPanel({
       })
       onDone(placedGrantWords(out))
     } catch (caught) {
-      setProblem(refusalWords(caught))
+      refuse(refusalWords(caught))
     } finally {
       inFlight.current = false
       setConfirming(false)
@@ -98,7 +106,7 @@ export function NeedsCamperPanel({
         <div className={PANEL} data-panel="line">
           <div className={KIT_PANEL_HEAD}>The grant line in CampMinder</div>
           <div>
-            <b>{formatMoney(need.grant.amount)}</b>
+            <b>{formatExactMoney(need.grant.amount)}</b>
             {` · ${grantLineBare(need)}`}
           </div>
           {need.grant.description !== '' && (
@@ -170,6 +178,7 @@ export function NeedsCamperPanel({
             setAnother(false)
             onDone(words)
           }}
+          onRefused={onRefused}
         />
       )}
     </div>

@@ -57,7 +57,7 @@ async def test_rpt_22_rows_carry_their_pools_label_from_the_seasons_rules() -> N
     assert (row.pool, row.pool_label) == ("camp_pool", "Camp")
 
 
-def test_a_pool_label_reads_no_pool_for_null_and_the_key_for_a_pool_the_rules_dont_name() -> None:
+async def test_a_pool_label_reads_no_pool_for_null_and_the_key_for_a_pool_the_rules_dont_name() -> None:
     """Ask 3's two edges: never a blank label."""
     assert _pool_label(RULES, None) == "No pool"
     assert _pool_label(RULES, "retired_pool") == "retired_pool"

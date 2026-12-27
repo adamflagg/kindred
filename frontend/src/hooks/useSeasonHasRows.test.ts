@@ -7,7 +7,7 @@
  * Cancellations and Retention history.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { createWrapper } from '../test/testUtils'
 
 const mockGetList = vi.fn()
@@ -104,6 +104,21 @@ describe('useSeasonHasRows', () => {
 
   // ub:PR#3219:0 (owner, 2026-10-25) reverses the old fail-open: on an error the check reports the
   // error and claims neither rows nor an empty season, so the layout shows an error.
+  it('keeps a season found to have rows when only a later recount fails, never one found empty', async () => {
+    for (const [totalItems, kept] of [
+      [3, true],
+      [0, undefined],
+    ] as const) {
+      mockGetList.mockResolvedValue({ totalItems })
+      const { result } = renderHook(() => useSeasonHasRows(2027), { wrapper: createWrapper() })
+      await waitFor(() => expect(result.current.hasRows).toBe(totalItems > 0))
+      mockGetList.mockRejectedValue(new Error('boom'))
+      act(() => result.current.refetch())
+      await waitFor(() => expect(result.current.error).toBeInstanceOf(Error))
+      expect(result.current.hasRows).toBe(kept)
+    }
+  })
+
   it('fails closed on an error: reports it and never claims the season has rows', async () => {
     mockGetList.mockRejectedValue(new Error('boom'))
     const { result } = renderHook(() => useSeasonHasRows(2027), { wrapper: createWrapper() })

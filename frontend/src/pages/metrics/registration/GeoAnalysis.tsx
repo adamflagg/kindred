@@ -1,16 +1,15 @@
 /**
  * GeoAnalysis - Geographic breakdown of registration data.
  *
- * Shows city, school, and synagogue distribution simultaneously with
- * layer toggle checkboxes. Cities display on the map; all three categories
- * show in stacked collapsible detail lists below.
+ * One season is a map and, beside it, a ranking: the switch over the ranking picks cities, schools,
+ * synagogues or regions and carries their counts, so no box repeats them (owner, 2026-12-26, look
+ * review 4: "The list says it"). The tick boxes on the title's line choose what the map draws.
  *
- * Supports year-over-year comparison mode: hides map and shows
- * GeoComparisonDetailList tables when compareYear is active.
+ * Two seasons have no map: GeoChanges draws what changed, losses to the left and gains to the right (question 5a-2).
  */
 
 import { CompareBasisLine } from './CompareBasisLine'
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import { Globe } from 'lucide-react'
 import { PageTitle } from '../../../kit/PageTitle'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -21,15 +20,17 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import {
   GeoMap,
-  GeoSummaryCards,
-  GeoDetailList,
+  GeoRanking,
   GeoLayerToggles,
-  GeoComparisonDetailList,
+  GeoChanges,
+  type GeoCategory,
   type GeoCategoryExtended,
   type GeoDataItem,
   type GeoMapLayer,
 } from '../../../components/metrics/geo'
+import { GEO_CATEGORIES } from '../../../components/metrics/geo/geoCategory'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
+import { failedReads } from '../../../utils/failedReads'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
@@ -40,40 +41,27 @@ import { noProgramIn } from '../../../utils/noProgramIn'
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
 
+/** The map's height in pixels, and the ranking's beside it */
+const MAP_HEIGHT = 600
+
 export default function GeoAnalysis() {
   const { currentYear } = useCurrentYear()
   const { data: overrideCoords } = useGeoOverrideCoords(currentYear)
-  const [activeLayers, setActiveLayers] = useState<Set<GeoCategoryExtended>>(
-    new Set(['city', 'school', 'synagogue', 'region'])
+  const [activeLayers, setActiveLayers] = useState<Set<GeoCategory>>(
+    new Set(['city', 'school', 'synagogue'])
   )
   const [showRegions, setShowRegions] = useState(true)
   const [selectedItem, setSelectedItem] = useState<string | null>(null)
-  const [expandedCategories, setExpandedCategories] = useState<Set<GeoCategoryExtended>>(new Set())
+  // What the ranking lists; until staff pick, the first category with any place
+  const [pickedCategory, setPickedCategory] = useState<GeoCategoryExtended | null>(null)
 
   // Get session filter from context (unified selector is in MetricsTypeTabs)
-  const {
-    selectedSessionCmId,
-    activeSessionTypes,
-    compareYear,
-    isComparing,
-    durationParam,
-    filterOptions,
-  } = useMetricsSession()
+  const { selectedSessionCmId, activeSessionTypes, compareYear, durationParam, filterOptions } =
+    useMetricsSession()
 
   // A picked session that runs in parts (a split) counts every part, as on Overview and Today
   const allParts = selectedSessionCmId === null ? {} : { allParts: true }
   const pickedParts = usePickedParts()
-
-  // Drilldown hook for modal functionality
-  const { setFilter, DrilldownModal } = useDrilldown({
-    year: currentYear,
-    sessionCmId: selectedSessionCmId ?? undefined,
-    sessionTypes: [...activeSessionTypes],
-    statusFilter: DEFAULT_STATUS_FILTER,
-    duration: durationParam,
-    ...allParts,
-    countedTogether: pickedParts ?? undefined,
-  })
 
   // Fetch registration data with geographic breakdowns + optional comparison
   // PM-8 A: the compare year is read at the same registration day while this season is live, at its
@@ -84,20 +72,43 @@ export default function GeoAnalysis() {
     { ...filterOptions, ...allParts, statuses: 'enrolled' },
     { samePoint: true }
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, isPlaceholderData } = primary
+  const failed = failedReads({ main: primary, compare: comparison, compareName: compareYear })
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
     comparison?.data,
     { duration: durationParam, primary: data, compareYear }
   )
+  // The compare year's own lists: who had a spot on the day its numbers are counted at, in the sessions the pick
+  // compares with, so a number and its list hold the same campers
+  const otherSeason = useDrilldown({
+    year: compareYear ?? currentYear,
+    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionTypes: [...activeSessionTypes],
+    statusFilter: DEFAULT_STATUS_FILTER,
+    duration: durationParam,
+    otherSeason: { pickedIn: currentYear, asOf: compData?.as_of_date ?? null },
+  })
+
+  // Drilldown hook for modal functionality
+  const { setFilter, drilldownModal } = useDrilldown({
+    year: currentYear,
+    sessionCmId: selectedSessionCmId ?? undefined,
+    sessionTypes: [...activeSessionTypes],
+    statusFilter: DEFAULT_STATUS_FILTER,
+    duration: durationParam,
+    ...allParts,
+    countedTogether: pickedParts ?? undefined,
+  })
+
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
   const addedIn = useAddedIn(compData)
-  // With no comparison to show (MG-8) the page reads as one year: the map stays
-  const comparing = isComparing && unavailableLine === null
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // A compare year read for the first time has no last result: this season's page waits, dimmed.
+  const busy =
+    isPlaceholderData || comparison?.isPlaceholderData === true || comparison?.isLoading === true
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   // Transform data for display
@@ -168,63 +179,16 @@ export default function GeoAnalysis() {
     }
   }, [compData])
 
-  // Get top location across all categories
-  const topLocation = useMemo(() => {
-    const allItems = [
-      ...geoData.city.map((d) => ({ ...d, category: 'city' as const })),
-      ...geoData.school.map((d) => ({ ...d, category: 'school' as const })),
-      ...geoData.synagogue.map((d) => ({
-        ...d,
-        category: 'synagogue' as const,
-      })),
-    ]
-
-    if (allItems.length === 0) return undefined
-
-    return allItems.reduce((max, item) => (item.count > max.count ? item : max))
-  }, [geoData])
-
-  // Compute visible categories for row-pair expand sync
-  const visibleCategories = useMemo(
-    () =>
-      (['city', 'school', 'synagogue', 'region'] as const).filter(
-        (cat) => activeLayers.has(cat) && geoData[cat].length > 0
-      ),
-    [activeLayers, geoData]
-  )
-
-  // Find row partner (items at index 0,1 share row 1; items at 2,3 share row 2)
-  const getRowPartner = useCallback(
-    (cat: GeoCategoryExtended): GeoCategoryExtended | undefined => {
-      const idx = visibleCategories.indexOf(cat)
-      if (idx === -1) return undefined
-      const partnerIdx = idx % 2 === 0 ? idx + 1 : idx - 1
-      return visibleCategories[partnerIdx]
-    },
-    [visibleCategories]
-  )
-
-  const handleDetailToggle = useCallback(
-    (category: GeoCategoryExtended) => {
-      setExpandedCategories((prev) => {
-        const next = new Set(prev)
-        const partner = getRowPartner(category)
-        const isOpening = !prev.has(category)
-        if (isOpening) {
-          next.add(category)
-          if (partner) next.add(partner)
-        } else {
-          next.delete(category)
-          if (partner) next.delete(partner)
-        }
-        return next
-      })
-    },
-    [getRowPartner]
-  )
+  // With no comparison to show (MG-8, or a compare year never read) the page reads as one year: the map stays
+  const comparing = compareYear !== null && compGeoData !== null
+  // Beside another season, a place only that one has is on the page too
+  const hasPlaces = (c: GeoCategoryExtended) =>
+    geoData[c].length > 0 || (comparing && compGeoData[c].length > 0)
+  const anyData = GEO_CATEGORIES.some(hasPlaces)
+  const category = pickedCategory ?? GEO_CATEGORIES.find(hasPlaces) ?? 'city'
 
   // Toggle a data layer on/off
-  const handleToggleLayer = useCallback((category: GeoCategoryExtended) => {
+  const handleToggleLayer = (category: GeoCategory) => {
     setActiveLayers((prev) => {
       const next = new Set(prev)
       if (next.has(category)) {
@@ -234,40 +198,68 @@ export default function GeoAnalysis() {
       }
       return next
     })
-  }, [])
+  }
 
   // Handle marker/row click
   const handleItemClick = (name: string) => {
     setSelectedItem((prev) => (prev === name ? null : name))
   }
 
+  // A place this season has nobody from opens the other season's campers. Every press opens a list, so none takes the
+  // ring off
+  const openPlace = ({ name, now }: { name: string; now: number }) => {
+    if (category === 'region') return
+    setSelectedItem(name)
+    const filter = { type: category, value: name, label: name }
+    if (now > 0) setFilter(filter)
+    else otherSeason.setFilter(filter)
+  }
+
+  const layerToggles = (
+    <div data-tour="reg-geo-layers" data-app-chrome>
+      <GeoLayerToggles
+        activeLayers={activeLayers}
+        onToggleLayer={handleToggleLayer}
+        showRegions={showRegions}
+        onToggleRegions={() => setShowRegions((v) => !v)}
+      />
+    </div>
+  )
+
+  const compareBasisLine = (
+    <CompareBasisLine
+      basis={compareBasis}
+      unavailableLine={unavailableLine}
+      addedIn={addedIn}
+      year={currentYear}
+      compareYear={compareYear}
+    />
+  )
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-3">
+      {/* Beside one season's map the tick boxes hold no count, so they sit out here, clear of the busy cue */}
       <PageTitle
         variant="geo"
         icon={Globe}
-        title="Geographic Analysis"
-        subtitle="Explore where your campers come from"
+        title="Where campers come from"
+        action={anyData && !comparing && !isLoading && layerToggles}
       />
 
       <QueryGuard
-        onRetry={() => void refetch()}
+        onRetry={failed.retry}
         isPlaceholderData={busy}
         loadingLabel={String(busyYear)}
         isLoading={isLoading}
-        error={error}
+        error={failed.error}
+        failedWords={failed.words}
         data={data}
         label="geographic"
       >
         {(_queryData) => {
-          const anyData =
-            geoData.city.length > 0 || geoData.school.length > 0 || geoData.synagogue.length > 0
-
           if (!anyData) {
             return (
               <EmptyPanel
-                variant="geo"
                 icon={Globe}
                 title="No Geographic Data"
                 detail={
@@ -282,175 +274,67 @@ export default function GeoAnalysis() {
             )
           }
 
+          if (!comparing) {
+            return (
+              <div className="space-y-3">
+                {compareBasisLine}
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_404px]">
+                  <div data-tour="reg-geo-map" className="min-w-0">
+                    <GeoMap
+                      layers={(['city', 'school', 'synagogue'] as const)
+                        .filter((cat) => activeLayers.has(cat) && geoData[cat].length > 0)
+                        .map((cat): GeoMapLayer => ({ category: cat, data: geoData[cat] }))}
+                      selectedItem={selectedItem}
+                      onMarkerClick={handleItemClick}
+                      onDrilldown={setFilter}
+                      height={MAP_HEIGHT}
+                      showRegions={showRegions}
+                      overrideCoords={overrideCoords}
+                    />
+                  </div>
+                  <div data-tour="reg-geo-details" className="min-w-0">
+                    <GeoRanking
+                      data={geoData}
+                      year={currentYear}
+                      category={category}
+                      onCategory={setPickedCategory}
+                      selectedItem={selectedItem}
+                      onItemClick={handleItemClick}
+                      onDrilldown={setFilter}
+                      mapHeight={MAP_HEIGHT}
+                    />
+                  </div>
+                </div>
+              </div>
+            )
+          }
+
           return (
-            <>
-              <CompareBasisLine
-                basis={compareBasis}
-                unavailableLine={unavailableLine}
-                addedIn={addedIn}
+            <div className="space-y-3">
+              {compareBasisLine}
+              <GeoChanges
+                now={geoData}
+                before={compGeoData}
                 year={currentYear}
                 compareYear={compareYear}
+                category={category}
+                onCategory={setPickedCategory}
+                selectedItem={selectedItem}
+                onPick={openPlace}
               />
-
-              {/* Summary Cards */}
-              <GeoSummaryCards
-                cityCount={geoData.city.length}
-                schoolCount={geoData.school.length}
-                synagogueCount={geoData.synagogue.length}
-                topLocation={topLocation}
-              />
-
-              {/* Layer Toggles */}
-              <div data-tour="reg-geo-layers" data-app-chrome>
-                <GeoLayerToggles
-                  activeLayers={activeLayers}
-                  onToggleLayer={handleToggleLayer}
-                  counts={{
-                    city: geoData.city.length,
-                    school: geoData.school.length,
-                    synagogue: geoData.synagogue.length,
-                    region: geoData.region.length,
-                  }}
-                  showRegions={showRegions}
-                  onToggleRegions={() => setShowRegions((v) => !v)}
-                />
-              </div>
-
-              {/* Map - hidden in comparison mode */}
-              <div data-tour="reg-geo-map">
-                {comparing ? (
-                  <div className="card-lodge p-6 text-center">
-                    <p className="text-muted-foreground text-sm">
-                      Map view is available in single-year mode. Showing comparison tables below.
-                    </p>
-                  </div>
-                ) : (
-                  <GeoMap
-                    layers={(['city', 'school', 'synagogue'] as const)
-                      .filter((cat) => activeLayers.has(cat) && geoData[cat].length > 0)
-                      .map((cat): GeoMapLayer => ({ category: cat, data: geoData[cat] }))}
-                    selectedItem={selectedItem}
-                    onMarkerClick={handleItemClick}
-                    onDrilldown={setFilter}
-                    height={575}
-                    showRegions={showRegions}
-                    overrideCoords={overrideCoords}
-                  />
-                )}
-              </div>
-
-              {/* Detail Lists - comparison or single year */}
-              {compareYear !== null && compGeoData ? (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-tour="reg-geo-details">
-                  {activeLayers.has('city') &&
-                    (geoData.city.length > 0 || compGeoData.city.length > 0) && (
-                      <GeoComparisonDetailList
-                        category="city"
-                        primaryData={geoData.city}
-                        compareData={compGeoData.city}
-                        primaryYear={currentYear}
-                        compareYear={compareYear}
-                        isOpen={expandedCategories.has('city')}
-                        onToggle={() => handleDetailToggle('city')}
-                      />
-                    )}
-                  {activeLayers.has('school') &&
-                    (geoData.school.length > 0 || compGeoData.school.length > 0) && (
-                      <GeoComparisonDetailList
-                        category="school"
-                        primaryData={geoData.school}
-                        compareData={compGeoData.school}
-                        primaryYear={currentYear}
-                        compareYear={compareYear}
-                        isOpen={expandedCategories.has('school')}
-                        onToggle={() => handleDetailToggle('school')}
-                      />
-                    )}
-                  {activeLayers.has('synagogue') &&
-                    (geoData.synagogue.length > 0 || compGeoData.synagogue.length > 0) && (
-                      <GeoComparisonDetailList
-                        category="synagogue"
-                        primaryData={geoData.synagogue}
-                        compareData={compGeoData.synagogue}
-                        primaryYear={currentYear}
-                        compareYear={compareYear}
-                        isOpen={expandedCategories.has('synagogue')}
-                        onToggle={() => handleDetailToggle('synagogue')}
-                      />
-                    )}
-                  {activeLayers.has('region') &&
-                    (geoData.region.length > 0 || compGeoData.region.length > 0) && (
-                      <GeoComparisonDetailList
-                        category="region"
-                        primaryData={geoData.region}
-                        compareData={compGeoData.region}
-                        primaryYear={currentYear}
-                        compareYear={compareYear}
-                        isOpen={expandedCategories.has('region')}
-                        onToggle={() => handleDetailToggle('region')}
-                      />
-                    )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-tour="reg-geo-details">
-                  {activeLayers.has('city') && geoData.city.length > 0 && (
-                    <GeoDetailList
-                      data={geoData.city}
-                      year={currentYear}
-                      category="city"
-                      selectedItem={selectedItem}
-                      onItemClick={handleItemClick}
-                      onDrilldown={setFilter}
-                      isOpen={expandedCategories.has('city')}
-                      onToggle={() => handleDetailToggle('city')}
-                    />
-                  )}
-                  {activeLayers.has('school') && geoData.school.length > 0 && (
-                    <GeoDetailList
-                      data={geoData.school}
-                      year={currentYear}
-                      category="school"
-                      selectedItem={selectedItem}
-                      onItemClick={handleItemClick}
-                      onDrilldown={setFilter}
-                      isOpen={expandedCategories.has('school')}
-                      onToggle={() => handleDetailToggle('school')}
-                    />
-                  )}
-                  {activeLayers.has('synagogue') && geoData.synagogue.length > 0 && (
-                    <GeoDetailList
-                      data={geoData.synagogue}
-                      year={currentYear}
-                      category="synagogue"
-                      selectedItem={selectedItem}
-                      onItemClick={handleItemClick}
-                      onDrilldown={setFilter}
-                      isOpen={expandedCategories.has('synagogue')}
-                      onToggle={() => handleDetailToggle('synagogue')}
-                    />
-                  )}
-                  {activeLayers.has('region') && geoData.region.length > 0 && (
-                    <GeoDetailList
-                      data={geoData.region}
-                      year={currentYear}
-                      category="region"
-                      isOpen={expandedCategories.has('region')}
-                      onToggle={() => handleDetailToggle('region')}
-                    />
-                  )}
-                </div>
-              )}
-
               {compareBasis && compareBasis.notes.length > 0 && (
-                <DefinitionNotes notes={compareBasis.notes} />
+                <div className="pt-3">
+                  <DefinitionNotes notes={compareBasis.notes} />
+                </div>
               )}
-            </>
+            </div>
           )
         }}
       </QueryGuard>
 
       {/* Drilldown Modal */}
-      <DrilldownModal />
+      {drilldownModal}
+      {otherSeason.drilldownModal}
     </div>
   )
 }

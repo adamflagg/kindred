@@ -1,19 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { Clock, MapPin } from 'lucide-react'
-import type { ReactElement } from 'react'
+import { Clock } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  BandFigure,
-  IconTile,
-  ScoreFigure,
-  ScorePanel,
-  StatDivider,
-  StatItem,
-  StatStrip,
-  StatTile,
-  LoudCard,
-} from './Tiles'
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
+import { BandFigure, StatTile, LoudCard } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -165,247 +155,21 @@ describe('StatTile', () => {
     expect(label.children[1]?.textContent).toBe('Swaps2')
     expect(screen.getByText('4').className).toBe('text-foreground text-2xl font-bold tabular-nums')
   })
-
-  it('caps puts the tone class on the root and the testId on it', () => {
-    const { container } = render(
-      <StatTile
-        variant="caps"
-        toneClass="tone-x"
-        label="Matched"
-        value={3}
-        testId="compare-tile-match"
-      />
-    )
-    expect(root(container).className).toBe('flex flex-col gap-1 rounded-2xl border-2 p-3 tone-x')
-    expect(root(container).getAttribute('data-testid')).toBe('compare-tile-match')
-    expect(screen.getByText('Matched').className).toBe(
-      'text-xs font-bold tracking-wider uppercase opacity-80'
-    )
-    expect(screen.getByText('3').className).toBe('text-xl font-bold tabular-nums')
-  })
-
-  it('caps without a testId has no data-testid', () => {
-    const { container } = render(
-      <StatTile variant="caps" toneClass="tone-x" label="Added" value={1} />
-    )
-    expect(root(container).hasAttribute('data-testid')).toBe(false)
-  })
-
-  it('caps-row puts label and figure in one baseline row and renders the summary only when given', () => {
-    const { container, rerender } = render(
-      <StatTile variant="caps-row" toneClass="tone-y" label="Added" value={2} summary="Oak, Pine" />
-    )
-    expect(root(container).className).toBe('flex flex-col gap-1 rounded-2xl border-2 p-3 tone-y')
-    const head = root(container).firstElementChild as HTMLElement
-    expect(head.className).toBe('flex items-baseline justify-between gap-2')
-    expect(head.children).toHaveLength(2)
-    expect(screen.getByText('Oak, Pine').className).toBe('truncate text-xs opacity-80')
-    rerender(<StatTile variant="caps-row" toneClass="tone-y" label="Added" value={0} />)
-    expect(container.querySelector('p')).toBeNull()
-  })
 })
 
-describe('IconTile', () => {
-  it('side draws the tinted chip left of the figure', () => {
-    const { container } = render(
-      <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />
-    )
-    expect(root(container).className).toBe('card-lodge p-4')
-    const chip = container.querySelector('.rounded-lg') as HTMLElement
-    expect(chip.className).toBe('rounded-lg bg-blue-500/10 p-2')
-    expect(chip.querySelector('svg')?.getAttribute('class')).toContain('h-5 w-5 text-blue-500')
-    expect(screen.getByText('12').className).toBe('text-foreground text-2xl font-bold')
-    expect(screen.getByText('Cities').className).toBe('text-muted-foreground text-sm')
-  })
-
-  it('side-name truncates the name and titles it', () => {
-    const { container } = render(
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
-    )
-    const name = screen.getByText('Riverside Elementary')
-    expect(name.className).toBe('text-foreground truncate text-lg font-bold')
-    expect(name.getAttribute('title')).toBe('Riverside Elementary')
-    expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
-    expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
-  })
-
-  it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
-    const onClick = vi.fn()
-    const { container, rerender } = render(
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={3}
-        alert="red"
-        onClick={onClick}
-        testId="stat-x"
-      />
-    )
-    const button = screen.getByTestId('stat-x')
-    expect(button.className).toBe(
-      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
-    )
-    expect(container.querySelector('.bg-red-100')).not.toBeNull()
-    expect(container.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-map-pin h-5 w-5 text-red-600 dark:text-red-400'
-    )
-    expect(screen.getByText('3').className).toBe(
-      'text-lg font-semibold text-red-700 dark:text-red-300'
-    )
-    fireEvent.click(button)
-    expect(onClick).toHaveBeenCalledTimes(1)
-    rerender(
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={0}
-        alert={null}
-        onClick={onClick}
-        testId="stat-x"
-      />
-    )
-    expect(screen.getByTestId('stat-x').className).toBe(
-      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-muted/50'
-    )
-    expect(screen.getByText('0').className).toBe('text-lg font-semibold')
-  })
-
-  it('toggle has no type attribute', () => {
-    render(
-      <IconTile variant="toggle" icon={MapPin} label="L" value={1} alert={null} onClick={vi.fn()} />
-    )
-    expect(screen.getByRole('button').hasAttribute('type')).toBe(false)
-  })
-})
-
-describe('ScorePanel', () => {
-  it('production panel is dashed amber', () => {
-    const { container } = render(
-      <ScorePanel title="Live" tone="production">
-        <i>x</i>
-      </ScorePanel>
-    )
-    expect(root(container).className).toBe(
-      'rounded-xl border-2 p-4 border-dashed border-amber-400 bg-amber-50/40 dark:bg-amber-900/20'
-    )
-    expect(screen.getByText('Live').className).toBe('mb-3 truncate text-sm font-semibold')
-    expect(screen.getByText('x').parentElement?.className).toBe('grid grid-cols-2 gap-3 text-sm')
-  })
-
-  it('bark and forest panels carry their tint', () => {
-    const { container, rerender } = render(
-      <ScorePanel title="A" tone="bark">
-        <i>x</i>
-      </ScorePanel>
-    )
-    expect(root(container).className).toBe(
-      'rounded-xl border-2 p-4 border-bark-200 bg-bark-50 dark:border-bark-700 dark:bg-bark-900/20'
-    )
-    rerender(
-      <ScorePanel title="A" tone="forest">
-        <i>x</i>
-      </ScorePanel>
-    )
-    expect(root(container).className).toBe(
-      'rounded-xl border-2 p-4 border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/20'
-    )
-  })
-
-  it('missing panel draws the dashed muted placeholder with its words', () => {
-    const { container } = render(
-      <ScorePanel title="Left" tone="missing">
-        Not available
-      </ScorePanel>
-    )
-    expect(root(container).className).toBe('border-muted rounded-xl border-2 border-dashed p-4')
-    expect(screen.getByText('Left').className).toBe(
-      'text-muted-foreground mb-2 truncate text-sm font-medium'
-    )
-    expect(screen.getByText('Not available').className).toBe('text-muted-foreground/60 text-sm')
-  })
-})
-
-describe('ScoreFigure', () => {
-  it('figure with aside sits in a baseline row', () => {
-    render(<ScoreFigure label="Staff" value="90%" ink="good" aside="(9/10)" />)
-    const value = screen.getByText('90%')
-    expect(value.tagName).toBe('SPAN')
-    expect(value.className).toBe('text-xl font-bold text-forest-600 dark:text-forest-400')
-    expect(value.parentElement?.className).toBe('flex items-baseline gap-1')
-    expect(screen.getByText('(9/10)').className).toBe('text-muted-foreground text-xs')
-    expect(screen.getByText('Staff').className).toBe(
-      'text-muted-foreground text-xs tracking-wider uppercase'
-    )
-  })
-
-  it('figure without aside is a bare 20px div', () => {
-    render(<ScoreFigure label="Isolated" value={2} ink="warn" />)
-    const value = screen.getByText('2')
-    expect(value.tagName).toBe('DIV')
-    expect(value.className).toBe('text-xl font-bold text-amber-600 dark:text-amber-400')
-  })
-
-  it.each([
-    ['good', 'text-forest-600 dark:text-forest-400'],
-    ['warn', 'text-amber-600 dark:text-amber-400'],
-    ['bad', 'text-red-600 dark:text-red-400'],
-  ] as const)('ink %s reads in light and dark', (ink, classes) => {
-    render(<ScoreFigure label="L" value="9" ink={ink} />)
-    expect(screen.getByText('9').className).toBe(`text-xl font-bold ${classes}`)
-  })
-})
-
-describe('figure strip and band figure', () => {
-  it('strip is one wrapping row; ruled adds the rule and min-h-10', () => {
-    const { container } = render(<StatStrip>x</StatStrip>)
-    expect(root(container).className).toBe('flex flex-wrap items-center gap-x-6 gap-y-2 text-sm')
-    const ruled = render(<StatStrip ruled>x</StatStrip>).container
-    expect(root(ruled).className).toBe('border-border/50 border-b py-2.5')
-    expect((root(ruled).firstElementChild as HTMLElement).className).toBe(
-      'flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm'
-    )
-  })
-
-  it('item gap 1/2/3 and amber tone', () => {
-    const cls = (el: ReactElement) => root(render(el).container).className
-    expect(cls(<StatItem gap={1}>x</StatItem>)).toBe('flex items-center gap-1')
-    expect(cls(<StatItem>x</StatItem>)).toBe('flex items-center gap-2')
-    expect(cls(<StatItem gap={3}>x</StatItem>)).toBe('flex items-center gap-3')
-    expect(cls(<StatItem tone="amber">x</StatItem>)).toBe(
-      'flex items-center gap-2 text-amber-600 dark:text-amber-400'
-    )
-  })
-
-  it('divider is a sm-only bar', () => {
-    const { container } = render(<StatDivider />)
-    expect(root(container).className).toBe('text-border hidden sm:inline')
-    expect(root(container).textContent).toBe('|')
-  })
-
-  it('band figure: amber ink, responsive 10px label', () => {
-    const { container } = render(
-      <BandFigure value={4} label="campers" ink="amber" labelSize="responsive" />
-    )
+describe('band figure', () => {
+  // 20px, the household page's size (owner, 2026-12-23, #3695).
+  it('band figure: a 20px figure, white or amber, over a 12px label', () => {
+    const { container } = render(<BandFigure value={4} label="campers" ink="amber" />)
     expect(root(container).className).toBe('text-right')
     const value = root(container).children[0] as HTMLElement
     const label = root(container).children[1] as HTMLElement
-    expect(value.className).toBe(
-      'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
+    expect(value.className).toBe('font-display text-xl font-bold tabular-nums text-amber-400')
+    expect(label.className).toBe('text-forest-300 text-xs whitespace-nowrap')
+    const white = render(<BandFigure value={4} label="parties" />).container
+    expect((root(white).children[0] as HTMLElement).className).toBe(
+      'font-display text-xl font-bold tabular-nums text-white'
     )
-    expect(label.className).toBe('text-forest-300 text-[10px] sm:text-xs')
-    const xs = render(<BandFigure value={4} label="parties" />).container
-    expect((root(xs).children[0] as HTMLElement).className).toBe(
-      'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
-    )
-    expect((root(xs).children[1] as HTMLElement).className).toBe('text-forest-300 text-xs')
   })
 
   it('band figure money: an 18/20px Money figure, white unless the caller inks it, over an 11px nowrap label', () => {
@@ -449,7 +213,7 @@ describe('LoudCard', () => {
     expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-100')
     // A kit Chip joins shape then tone, so its tokens compare as a set.
     expect(tokens(screen.getByText('First 24 hours').className)).toEqual(
-      tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
+      tokens(`${CHIP_SHAPES.pill} ${CHIP_TONES['on-dark']}`)
     )
     expect(screen.getByText('42').className).toBe('text-4xl font-bold tabular-nums')
   })

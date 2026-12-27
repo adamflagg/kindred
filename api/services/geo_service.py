@@ -12,12 +12,16 @@ import asyncio
 import json
 import threading
 import time
+from collections.abc import Callable
 from importlib.resources import files
 from typing import Any
 
 import httpx
+from pocketbase.errors import ClientResponseError
+from pocketbase.models.record import Record
 
 from api.constants.collections import (
+    ADMIN_AUDIT_LOG,
     ATTENDEES,
     CAMP_SESSIONS,
     GEO_OVERRIDES,
@@ -31,19 +35,29 @@ from api.schemas.geo import (
     GapsResponse,
     OverrideCreate,
     OverrideResponse,
+    PlaceCoords,
+    SavedNameItem,
     SourceItem,
     SourcesResponse,
 )
+from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items
+from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
+from api.services.season_facts_repository import Editor
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
 from bunking.clear_guard import ClearGuard
+from bunking.geo_normalizer.known_schools import rename_listed_schools
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
+
+# PocketBase's routes for a choice about a name, open to Kindred's service account only.
+SAVE_NAME_ROUTE = "/api/custom/geo/save-name"
+UNDO_SAVED_NAME_ROUTE = "/api/custom/geo/undo-saved-name"
 
 
 # ============================================================================
@@ -70,6 +84,8 @@ def _load_json_file(category: str) -> dict[str, Any]:
 
     data_file = files("bunking.geo_normalizer.data").joinpath(filename)
     data: dict[str, Any] = json.loads(data_file.read_text())
+    if category == "school":
+        rename_listed_schools(data)
     _STATIC_CACHE[category] = data
     return data
 
@@ -130,34 +146,74 @@ def _get_source_badge(category: str, canonical_name: str) -> str:
     return badge_map.get(category, "")
 
 
-async def geocode_location(name: str, city: str, state: str) -> tuple[float, float] | None:
+def _is_us_state(state: str) -> bool:
+    return any(loc["state"] == state.upper() for loc in _load_static_location("city").values())
+
+
+def _is_in(hit: dict[str, Any], state: str, country: str) -> bool:
+    """Whether a Nominatim hit lies in this state and country (ISO codes; a state may also be spelled out).
+
+    A blank one isn't checked. A hit that doesn't say where it is fails.
+    """
+    address = hit.get("address", {})
+    region_code = address.get("ISO3166-2-lvl4", "").rpartition("-")[2]
+    in_state = state.lower() in ("", region_code.lower(), address.get("state", "").lower())
+    return in_state and country.lower() in ("", address.get("country_code"))
+
+
+def _town(name: str, state: str) -> tuple[str, str]:
+    """The town and state to look a city up by. Its name says which town it is.
+
+    In "City, ST" the state is the one it's filed under. Another ending ("London, UK") only stands in for a state
+    nobody gave.
+    """
+    town, _, suffix = name.partition(", ")
+    return town, suffix if _is_us_state(suffix) or not state else state
+
+
+async def geocode_location(
+    name: str, city: str, state: str, country: str = "", *, raise_errors: bool = False
+) -> tuple[float, float] | None:
     """Geocode a location using Nominatim (OpenStreetMap).
 
+    The first hit inside the state and country wins. Any other is refused: "Cambridge" alone is in England.
+
     Args:
-        name: The place name (school, congregation, etc.)
+        name: The school's or congregation's name. Empty when the place is the town itself.
         city: City name
         state: State abbreviation
+        country: Two-letter country code. Empty means the US when the state is one of its states.
+        raise_errors: Raise when no answer came, instead of returning None as for a place that wasn't found.
 
     Returns:
         (lat, lng) tuple if successful, None otherwise.
     """
-    query = f"{name} {city} {state}".strip()
+    if not country and _is_us_state(state):
+        country = "US"
+    if not state and country in ("", "US"):
+        return None  # no answer could be checked
+
+    if name:
+        place = {"q": " ".join(part for part in (name, city, state) if part)}
+    else:
+        # Not as free text: "Alameda CA" finds the county's centre, 20 miles from the town.
+        place = {key: value for key, value in (("city", city), ("state", state), ("country", country)) if value}
+    if country:
+        place["countrycodes"] = country.lower()  # only this country's places are among the five answers
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 "https://nominatim.openstreetmap.org/search",
-                params={"q": query, "format": "json", "limit": 1},
+                params={**place, "format": "json", "addressdetails": 1, "limit": 5},
                 headers={"User-Agent": "Kindred/1.0"},
                 timeout=10.0,
             )
-            results = response.json()
-            if results:
-                lat = float(results[0]["lat"])
-                lng = float(results[0]["lon"])
-                return (lat, lng)
-            return None
+            hit = next((h for h in response.json() if _is_in(h, state, country)), None)
+            return (float(hit["lat"]), float(hit["lon"])) if hit else None
     except Exception:
-        logger.warning("Geocoding failed for %s", query, exc_info=True)
+        logger.warning("Geocoding failed for %s", place, exc_info=True)
+        if raise_errors:
+            raise
         return None
 
 
@@ -166,8 +222,31 @@ async def geocode_location(name: str, city: str, state: str) -> tuple[float, flo
 # ============================================================================
 
 
+def _saved_coords(record: Any) -> tuple[float, float] | None:
+    """The override's (lat, lng), or None when nobody gave it any.
+
+    PocketBase returns an empty number field as 0, never null, so a row saved without
+    coordinates reads 0,0: a point in the Atlantic, not a place.
+    """
+    lat, lng = record.lat, record.lng
+    if lat is None or lng is None or (lat == 0 and lng == 0):
+        return None
+    return lat, lng
+
+
+def _approved(overrides: list[Any]) -> dict[str, Any]:
+    """The rows of the names staff approved or created, by name. `overrides` are oldest save first.
+
+    A name merged away or rejected since is not among them. An alias names its target only to point at it, so it
+    decides nothing about that name.
+    """
+    newest = {ov.canonical_name: ov for ov in overrides if ov.override_type != "alias"}
+    return {name: ov for name, ov in newest.items() if ov.override_type == "canonical"}
+
+
 def _override_to_response(record: Any) -> OverrideResponse:
     """Convert a PocketBase override record to an OverrideResponse."""
+    lat, lng = _saved_coords(record) or (None, None)
     return OverrideResponse(
         id=record.id,
         category=record.category,
@@ -177,8 +256,8 @@ def _override_to_response(record: Any) -> OverrideResponse:
         city=record.city or None,
         state=record.state or None,
         address_country=getattr(record, "address_country", "") or None,
-        lat=record.lat if record.lat is not None else None,
-        lng=record.lng if record.lng is not None else None,
+        lat=lat,
+        lng=lng,
         merged_into=record.merged_into or None,
         notes=record.notes or None,
         year=record.year,
@@ -249,12 +328,21 @@ class GeoService:
         self.pb = pb
 
     @staticmethod
-    def _overrides_query(category: str, year: int, extra_filter: str = "") -> dict[str, str]:
-        """Build query_params for loading geo_overrides up to the given year."""
-        filt = f'category = "{pb_escape(category)}" && year <= {year}'
+    def _overrides_query(category: str | None, year: int, extra_filter: str = "") -> dict[str, str]:
+        """Build query_params for loading geo_overrides up to the given year, oldest save first.
+
+        No category means all three.
+
+        Every reader keeps the last row it sees, so the newest save wins. By `updated`, not
+        `created`: resolving a name again rewrites its row (`create_override`), and that is
+        the newer decision.
+        """
+        filt = f"year <= {year}"
+        if category:
+            filt = f'category = "{pb_escape(category)}" && {filt}'
         if extra_filter:
             filt += f" && {extra_filter}"
-        return {"filter": filt, "sort": "year"}
+        return {"filter": filt, "sort": "year,updated"}
 
     async def _resolve_scope_cm_ids(
         self,
@@ -389,21 +477,37 @@ class GeoService:
             result["country"] = max(country_counts, key=country_counts.get)  # type: ignore[arg-type]
         return result
 
+    async def _counted_person_ids(
+        self,
+        year: int,
+        active_only: bool,
+        session_types: list[str] | None,
+        session_cm_id: int | None,
+        duration: str | None,
+    ) -> set[str] | None:
+        """Who a Geo Data count is about. None is everyone with a sign-up this year, whatever its status."""
+        if active_only:
+            return await self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
+        if duration:
+            return await self._fetch_duration_person_pb_ids(
+                year, duration, session_types=session_types, session_cm_id=session_cm_id
+            )
+        return None
+
     @staticmethod
-    def _filter_and_dedup_mappings(
-        mappings: list[Any],
-        active_person_ids: set[str] | None,
-    ) -> list[Any]:
-        """Filter mappings to active persons and deduplicate by (person, normalized_value)."""
-        if active_person_ids is None:
-            return mappings
+    def _campers_once(mappings: list[Any], person_ids: set[str] | None) -> list[Any]:
+        """One row per camper and name, of the campers counted (`_counted_person_ids`).
+
+        A mapping row is a sign-up, so a camper in two sessions has two. Every count on Geo Data goes through here,
+        which is what makes its two lists agree (owner, 2026-12-26). A row that names nobody counts by itself.
+        """
         seen: set[tuple[str, str]] = set()
         result: list[Any] = []
         for m in mappings:
-            if not m.person or m.person not in active_person_ids:
+            if person_ids is not None and m.person not in person_ids:
                 continue
             key = (m.person, m.normalized_value)
-            if key in seen:
+            if m.person and key in seen:
                 continue
             seen.add(key)
             result.append(m)
@@ -420,7 +524,7 @@ class GeoService:
     ) -> GapsResponse:
         """Classify normalized values without coordinates into three tiers.
 
-        1. canonical_no_coords: In static lookup values but missing coords
+        1. canonical_no_coords: In static lookup values, or approved by staff, but missing coords
         2. non_canonical_grouped: Not in lookup but clustered (multiple source variants)
         3. non_canonical_ungrouped: Single raw value, not in lookup
         """
@@ -439,34 +543,20 @@ class GeoService:
             query_params=self._overrides_query(category, year),
         )
 
-        if active_only:
-            active_ids_task = self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings_raw, overrides_raw, active_ids = await asyncio.gather(
-                mappings_task, overrides_task, active_ids_task
-            )
-            mappings: list[Any] = mappings_raw
-            overrides: list[Any] = overrides_raw
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_ids_task = self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings_raw, overrides_raw, duration_person_ids = await asyncio.gather(
-                mappings_task, overrides_task, duration_ids_task
-            )
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
-        else:
-            mappings_raw, overrides_raw = await asyncio.gather(mappings_task, overrides_task)
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
+        mappings_raw, overrides_raw, person_ids = await asyncio.gather(
+            mappings_task,
+            overrides_task,
+            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+        )
+        mappings = self._campers_once(mappings_raw, person_ids)
+        overrides: list[Any] = overrides_raw
 
         # Build set of canonical names that have override coords
-        override_coord_names: set[str] = set()
-        for ov in overrides:
-            if ov.lat is not None and ov.lng is not None:
-                override_coord_names.add(ov.canonical_name)
+        override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
+
+        # Names staff approved or created. One without coordinates lacks a spot, not a decision,
+        # so it belongs with the listed names.
+        approved_names = _approved(overrides).keys()
 
         # Group mappings by normalized_value
         groups: dict[str, dict[str, Any]] = {}
@@ -501,8 +591,8 @@ class GeoService:
 
             state_dist = info["states"]
 
-            # Is it a canonical value (in lookup values)?
-            if nv in canonical_values:
+            # A listed name, or one staff approved?
+            if nv in canonical_values or nv in approved_names:
                 canonical_no_coords.append(
                     GapItem(
                         name=nv, count=count, percentage=0.0, source_count=source_count, state_distribution=state_dist
@@ -538,6 +628,7 @@ class GeoService:
             non_canonical_grouped=non_canonical_grouped,
             non_canonical_ungrouped=non_canonical_ungrouped,
             total_gaps=total_gaps,
+            matched=len(groups) - len(non_canonical_grouped) - len(non_canonical_ungrouped),
         )
 
     async def search_canonicals(
@@ -570,34 +661,20 @@ class GeoService:
             query_params=self._overrides_query(category, year, 'override_type != "alias"'),
         )
 
-        if active_only:
-            active_ids_task = self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings_raw, overrides_raw, active_ids = await asyncio.gather(
-                mappings_task, overrides_task, active_ids_task
-            )
-            mappings: list[Any] = mappings_raw
-            overrides: list[Any] = overrides_raw
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_ids_task = self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings_raw, overrides_raw, duration_person_ids = await asyncio.gather(
-                mappings_task, overrides_task, duration_ids_task
-            )
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
-        else:
-            mappings_raw, overrides_raw = await asyncio.gather(mappings_task, overrides_task)
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
+        mappings_raw, overrides_raw, person_ids = await asyncio.gather(
+            mappings_task,
+            overrides_task,
+            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+        )
+        signups: list[Any] = mappings_raw
+        overrides: list[Any] = overrides_raw
+        mappings = self._campers_once(signups, person_ids)
 
-        # Build camper counts per normalized_value
-        camper_counts: dict[str, int] = {}
+        # Every name in use this season stays, with a 0 when none of the campers counted has it: staff can still
+        # merge, approve or fix it.
+        camper_counts: dict[str, int] = {m.normalized_value: 0 for m in signups}
         for m in mappings:
-            nv: str = m.normalized_value
-            camper_counts[nv] = camper_counts.get(nv, 0) + 1
+            camper_counts[m.normalized_value] += 1
 
         # Collect all canonical names from lookup values
         all_canonicals: dict[str, CanonicalEntry] = {}
@@ -618,7 +695,7 @@ class GeoService:
         # Add non-canonical entries that have camper data (suggested canonicals)
         for nv, count in camper_counts.items():
             if nv not in all_canonicals:
-                inferred = self._infer_location_from_mappings(mappings, nv)
+                inferred = self._infer_location_from_mappings(signups, nv)
                 has_coords = nv in coords
                 all_canonicals[nv] = CanonicalEntry(
                     canonical_name=nv,
@@ -640,9 +717,8 @@ class GeoService:
             latest_override_type[ov.canonical_name] = ov.override_type
             if ov.override_type != "canonical":
                 continue
-            ov_has_coords = ov.lat is not None and ov.lng is not None
             existing = all_canonicals.get(ov.canonical_name)
-            has_coords = ov_has_coords or (existing.has_coords if existing else False)
+            has_coords = _saved_coords(ov) is not None or (existing.has_coords if existing else False)
             all_canonicals[ov.canonical_name] = CanonicalEntry(
                 canonical_name=ov.canonical_name,
                 city=ov.city or "",
@@ -657,9 +733,9 @@ class GeoService:
             if otype in ("rejected", "merge"):
                 all_canonicals.pop(name, None)
 
-        # Filter by in_use_only (entries with camper data)
+        # Filter by in_use_only (names on a sign-up this season)
         if in_use_only:
-            all_canonicals = {k: v for k, v in all_canonicals.items() if v.camper_count > 0}
+            all_canonicals = {k: v for k, v in all_canonicals.items() if k in camper_counts}
 
         # Filter by query (case-insensitive substring)
         query_lower = query.lower()
@@ -691,7 +767,7 @@ class GeoService:
     ) -> SourcesResponse:
         """Get raw value variants that map to a canonical name.
 
-        Groups by original_value with row counts and confidence scores.
+        Groups by original_value with camper counts and confidence scores.
         """
         location = _load_static_location(category)
 
@@ -705,31 +781,23 @@ class GeoService:
             },
         )
 
-        # Filter to active attendees if requested, or by duration sessions
-        if active_only:
-            active_ids = await self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_person_ids = await self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
+        person_ids = await self._counted_person_ids(year, active_only, session_types, session_cm_id, duration)
 
-        # Group by original_value, counting rows and tracking min confidence
+        # Every spelling stays, with a 0 when none of the campers counted typed it: staff can still fix it.
         source_groups: dict[str, dict[str, Any]] = {}
         for m in mappings:
-            ov: str = m.original_value
-            if ov not in source_groups:
-                source_groups[ov] = {"count": 0, "confidence": m.confidence, "states": {}}
-            source_groups[ov]["count"] += 1
-            source_groups[ov]["confidence"] = min(source_groups[ov]["confidence"], m.confidence)
-            # Aggregate state/country distribution
+            group = source_groups.setdefault(m.original_value, {"count": 0, "confidence": m.confidence, "states": {}})
+            group["confidence"] = min(group["confidence"], m.confidence)
+
+        for m in self._campers_once(mappings, person_ids):
+            group = source_groups[m.original_value]
+            group["count"] += 1
             state_key = getattr(m, "address_state", "") or ""
             country_key = getattr(m, "address_country", "") or ""
             # For US entries, show state; for international, show country code
             label = state_key if country_key in ("", "US", "USA") else country_key
             if label:
-                source_groups[ov]["states"][label] = source_groups[ov]["states"].get(label, 0) + 1
+                group["states"][label] = group["states"].get(label, 0) + 1
 
         sources: list[SourceItem] = [
             SourceItem(
@@ -753,6 +821,20 @@ class GeoService:
             sources=sources,
         )
 
+    async def place_coords(self, year: int) -> list[PlaceCoords]:
+        """Every spot staff saved up to `year`, one per place: what the Geographic map draws over its own table."""
+        overrides: list[Any] = await asyncio.to_thread(
+            self.pb.collection(GEO_OVERRIDES).get_full_list,
+            query_params=self._overrides_query(None, year),
+        )
+        places: dict[tuple[str, str], PlaceCoords] = {}
+        for ov in overrides:
+            if coords := _saved_coords(ov):
+                places[(ov.category, ov.canonical_name)] = PlaceCoords(
+                    category=ov.category, name=ov.canonical_name, lat=coords[0], lng=coords[1]
+                )
+        return list(places.values())
+
     async def list_overrides(self, category: str, year: int) -> list[OverrideResponse]:
         """List all overrides for a category and year."""
         records: list[Any] = await asyncio.to_thread(
@@ -761,10 +843,60 @@ class GeoService:
         )
         return [_override_to_response(r) for r in records]
 
-    async def create_override(self, data: OverrideCreate) -> OverrideResponse:
-        """Create a new geo override record.
+    async def list_saved_names(self, category: str, year: int) -> list[SavedNameItem]:
+        """What staff chose about names up to `year`, newest first, and what undoing each changes."""
+        synced = await synced_season_years(self.pb)
+        saved: tuple[list[Any], list[Any]] = await asyncio.gather(
+            asyncio.to_thread(
+                self.pb.collection(GEO_OVERRIDES).get_full_list,
+                query_params=self._overrides_query(category, max(year, *synced)),
+            ),
+            asyncio.to_thread(
+                self.pb.collection(ADMIN_AUDIT_LOG).get_full_list,
+                query_params={"filter": 'action = "geo_save"', "sort": "created"},
+            ),
+        )
+        rows, log = saved
+        return list_items(
+            rows,
+            viewed=year,
+            synced=synced,
+            listed=set(_load_static_lookup(category).values()),
+            located=_load_static_coords(category).keys(),
+            savers={line.record_id: line.actor_name or line.actor_email for line in log},
+        )
 
-        For canonical overrides with city+state, attempts Nominatim geocoding.
+    async def undo_saved_name(self, override_id: str, becomes: str, editor: Editor) -> None:
+        """Take away one saved choice. It moves no camper: the Normalize Geo sync works every name out again from what
+        families wrote.
+        """
+        try:
+            await self._send_choice(UNDO_SAVED_NAME_ROUTE, {"id": override_id, "becomes": becomes}, editor)
+        except ClientResponseError as exc:
+            if exc.status == 404:
+                raise SavedNameGoneError from exc
+            if exc.status == 409:
+                raise SavedNameChangedError from exc
+            raise
+
+    async def _send_choice(self, route: str, body: dict[str, Any], editor: Editor) -> Any:
+        """Call one of PocketBase's own routes (`pocketbase/geonames`), which change the row and write the Audit Log
+        line that names the person in one transaction."""
+        request = {
+            "method": "POST",
+            "body": {**body, "by": editor.email},
+            "headers": {"X-Real-IP": editor.ip},  # what PocketBase logs as the address, as Caddy sends it
+        }
+        return await asyncio.to_thread(self.pb.send, route, request)
+
+    async def create_override(self, data: OverrideCreate, editor: Editor) -> OverrideResponse:
+        """Save a geo override, and move the season's campers to the name it gives them.
+
+        For canonical overrides with city+state, attempts Nominatim geocoding. A `raw_value` is
+        the name being resolved: the one a group is listed under, or one typed spelling of it.
+        Resolving it a second time in a season corrects the saved mapping.
+
+        A spot typed for a place chooses no name, so it isn't logged.
         """
         body: dict[str, Any] = {
             "category": data.category,
@@ -780,7 +912,10 @@ class GeoService:
 
         # Attempt geocoding for canonical overrides with city+state
         if data.override_type == "canonical" and data.city and data.state:
-            coords = await geocode_location(data.canonical_name, data.city, data.state)
+            if data.category == "city":
+                coords = await geocode_location("", *_town(data.canonical_name, data.state))
+            else:
+                coords = await geocode_location(data.canonical_name, data.city, data.state)
             if coords:
                 body["lat"] = coords[0]
                 body["lng"] = coords[1]
@@ -790,11 +925,46 @@ class GeoService:
             body["lat"] = data.lat
             body["lng"] = data.lng
 
-        record = await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
-            body,
-        )
+        record: Any
+        if data.override_type == "canonical" and not data.raw_value and "lat" in body:
+            record = await asyncio.to_thread(self.pb.collection(GEO_OVERRIDES).create, body)
+        else:
+            record = Record(await self._send_choice(SAVE_NAME_ROUTE, body, editor))
+
+        if data.raw_value and data.raw_value != data.canonical_name:
+            listed_as = f'normalized_value = "{pb_escape(data.raw_value)}"'
+            typed_as = f'original_value = "{pb_escape(data.raw_value)}"'
+            await self._move_mappings(data.category, data.year, f"({listed_as} || {typed_as})", data.canonical_name)
         return _override_to_response(record)
+
+    async def _move_mappings(self, category: str, year: int, which: str, target_name: str) -> int:
+        """Point one season's mappings that match `which` at `target_name`; returns how many."""
+        mappings = self.pb.collection(NORMALIZED_MAPPINGS)
+        return await self._change_mappings(
+            category, year, which, lambda row_id: mappings.update(row_id, {"normalized_value": target_name})
+        )
+
+    async def _change_mappings(self, category: str, year: int, which: str, change: Callable[[str], Any]) -> int:
+        """Run `change` on each of one season's mappings that match `which`; returns how many it changed.
+
+        For the Geographic Data page only, so a save shows there at once. The persons columns
+        that Analytics reads have one writer, the Normalize Geo sync.
+
+        The decision is already saved by now, and the next sync applies it whatever happens here.
+        So a failure is logged, not raised: raising would tell staff their save was lost.
+        """
+        changed = 0
+        try:
+            mappings: list[Any] = await asyncio.to_thread(
+                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
+                query_params={"filter": f'category = "{pb_escape(category)}" && year = {year} && {which}'},
+            )
+            for m in mappings:
+                await asyncio.to_thread(change, m.id)
+                changed += 1
+        except Exception:
+            logger.warning("Geo override saved, but the page's list stays old until the next sync", exc_info=True)
+        return changed
 
     async def update_override(self, override_id: str, data: dict[str, Any]) -> OverrideResponse:
         """Update an existing geo override record."""
@@ -805,14 +975,9 @@ class GeoService:
         )
         return _override_to_response(record)
 
-    async def delete_override(self, override_id: str) -> None:
-        """Delete a geo override record."""
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).delete,
-            override_id,
-        )
-
-    async def merge_canonical(self, source_name: str, target_name: str, category: str, year: int) -> int:
+    async def merge_canonical(
+        self, source_name: str, target_name: str, category: str, year: int, editor: Editor
+    ) -> int:
         """Merge source canonical into target.
 
         1. Create merge override (geo_overrides with override_type="merge")
@@ -820,8 +985,8 @@ class GeoService:
         3. Return count of updated mappings
         """
         # Create merge override
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "merge",
@@ -829,39 +994,24 @@ class GeoService:
                 "merged_into": target_name,
                 "year": year,
             },
+            editor,
         )
 
-        # Update all mappings
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={
-                "filter": f'category = "{pb_escape(category)}" && year = {year} && normalized_value = "{pb_escape(source_name)}"'
-            },
-        )
-
-        count = 0
-        for m in mappings:
-            await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).update,
-                m.id,
-                {"normalized_value": target_name},
-            )
-            count += 1
-
-        return count
+        return await self._move_mappings(category, year, f'normalized_value = "{pb_escape(source_name)}"', target_name)
 
     async def approve_suggested(
         self,
         canonical_name: str,
         category: str,
         year: int,
+        editor: Editor,
         city: str = "",
         state: str = "",
         country: str = "",
     ) -> None:
         """Approve a suggested canonical by creating a canonical override."""
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "canonical",
@@ -871,6 +1021,7 @@ class GeoService:
                 "address_country": country,
                 "year": year,
             },
+            editor,
         )
 
     async def reject_suggested(
@@ -878,6 +1029,7 @@ class GeoService:
         canonical_name: str,
         category: str,
         year: int,
+        editor: Editor,
     ) -> int:
         """Reject a suggested canonical by writing a durable rejection override.
 
@@ -887,33 +1039,24 @@ class GeoService:
            for immediate effect.
         """
         # Write durable rejection record
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "rejected",
                 "canonical_name": canonical_name,
                 "year": year,
             },
+            editor,
         )
 
         # Also delete existing mappings so suggestion disappears immediately
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={
-                "filter": f'category = "{pb_escape(category)}" && year = {year} && normalized_value = "{pb_escape(canonical_name)}"'
-            },
+        return await self._change_mappings(
+            category,
+            year,
+            f'normalized_value = "{pb_escape(canonical_name)}"',
+            self.pb.collection(NORMALIZED_MAPPINGS).delete,
         )
-
-        count = 0
-        for m in mappings:
-            await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).delete,
-                m.id,
-            )
-            count += 1
-
-        return count
 
     def _check_name_ambiguity(self, category: str, canonical_name: str) -> bool:
         """Check if a canonical name exists in multiple locations in static data."""
@@ -936,7 +1079,7 @@ class GeoService:
         return len(locations) > 1
 
     async def batch_resolve_coords(self, category: str, year: int) -> dict[str, Any]:
-        """Batch auto-resolve coordinates for unambiguous canonical entries."""
+        """Look up every place in use that has no coordinates: a listed name, or one staff approved."""
         static_coords = _load_static_coords(category)
         static_lookup = _load_static_lookup(category)
         static_location = _load_static_location(category)
@@ -955,18 +1098,21 @@ class GeoService:
         mappings: list[Any] = mappings_raw
         overrides: list[Any] = overrides_raw
 
-        canonical_names = {
-            m.normalized_value for m in mappings if m.normalized_value and m.normalized_value in canonical_values
-        }
-        missing_coords = [name for name in canonical_names if name not in static_coords]
+        approved = _approved(overrides)
+        names_in_use = {m.normalized_value for m in mappings}
+        missing_coords = [
+            name for name in names_in_use & (canonical_values | approved.keys()) if name not in static_coords
+        ]
 
         checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
-        coord_override_names = {o.canonical_name for o in overrides if o.lat is not None and o.lng is not None}
-        candidates = [name for name in missing_coords if name not in checked_names and name not in coord_override_names]
+        coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
+        not_placed = {name for name in missing_coords if name not in coord_override_names}
+        candidates = [name for name in missing_coords if name in not_placed - checked_names]
 
         resolved = 0
         skipped = 0
         skipped_names: list[str] = []
+        no_answer: list[str] = []
 
         for name in candidates:
             if self._check_name_ambiguity(category, name):
@@ -988,10 +1134,23 @@ class GeoService:
                 continue
 
             location = static_location.get(name, {})
-            city = location.get("city", "")
-            state = location.get("state", "")
+            row = approved.get(name)
+            city = location.get("city") or (row.city if row else "")
+            state = location.get("state") or (row.state if row else "")
+            country = (getattr(row, "address_country", "") or "") if row else ""
 
-            coords = await geocode_location(name, city, state)
+            asked_name = name
+            if category == "city":
+                asked_name = ""
+                city, state = _town(name, state)
+            try:
+                coords = await geocode_location(asked_name, city, state, country, raise_errors=True)
+            except Exception:  # logged there; no row is saved, so the next run asks again
+                skipped += 1
+                skipped_names.append(name)
+                no_answer.append(name)
+                await asyncio.sleep(1.0)
+                continue
 
             if coords:
                 lat, lng = coords
@@ -1010,6 +1169,7 @@ class GeoService:
                     },
                 )
                 resolved += 1
+                not_placed.discard(name)
             else:
                 skipped += 1
                 skipped_names.append(name)
@@ -1032,5 +1192,7 @@ class GeoService:
             "resolved": resolved,
             "skipped": skipped,
             "skipped_names": skipped_names,
+            "not_placed": sorted(not_placed),
+            "no_answer": sorted(no_answer),
             "paused": False,
         }

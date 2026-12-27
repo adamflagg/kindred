@@ -88,7 +88,7 @@ class TestOrchestratorSaveCreatePath:
 
         # Should have called create, not update
         mock_request_repo.create.assert_called_once()
-        mock_request_repo.update_for_merge.assert_not_called()
+        mock_request_repo.update.assert_not_called()
 
     def test_new_request_source_link_is_primary(self) -> None:
         """New requests have their source link marked as primary."""

@@ -297,6 +297,94 @@ describe('PrintableLodgingBoard', () => {
     })
   })
 
+  describe("an adult weekend (the board card's own figures)", () => {
+    const guest = (id: number, name: string, code: string) =>
+      party({
+        grain: 'person',
+        household_cm_id: 0,
+        person_cm_id: id,
+        display_name: name,
+        adults: [],
+        children: [],
+        party_size: 1,
+        unit_code: code,
+        unit_name: code,
+      })
+    const NAMES = [
+      'Pilar Birdsong',
+      'Quiana Voss',
+      'Shiloh Achterberg',
+      'Bianca Quesada',
+      'Katya Popescu',
+      'Priya Greenhalgh',
+      'Marlowe Vukovic',
+      'Thandiwe Dziedzic',
+      'Lucinda Santangelo',
+    ]
+    const SHARED = unit({
+      unit_id: 'u-s',
+      code: 'shared',
+      name: 'Cabin 20',
+      sleeps: 15,
+      shareability: 'shareable',
+    })
+    const HOUSE = unit({
+      unit_id: 'u-h',
+      code: 'house',
+      name: 'Hill House',
+      sleeps: 4,
+      shareability: 'single_party',
+    })
+    const sheet = (parties: RosterPartyRow[], units: LodgingUnitRow[], sessionType: string) =>
+      render(
+        <PrintableLodgingBoard
+          parties={parties}
+          units={units}
+          weekendName="Women's Weekend"
+          year={2026}
+          sessionType={sessionType}
+        />
+      )
+
+    it('counts a shared cabin against its 8 guests, not its beds', () => {
+      sheet(
+        NAMES.map((name, i) => guest(7001 + i, name, 'shared')),
+        [SHARED],
+        'adult'
+      )
+      expect(within(unitBox('Cabin 20')).getByText('9/8')).toBeInTheDocument()
+    })
+
+    it('counts a write-in in the shared cabin as a guest', () => {
+      const cover: WriteInCoverRow = {
+        unit_id: 'u-s',
+        unit_code: 'shared',
+        unit_name: 'Cabin 20',
+        occupant_name: 'Bianca Quesada',
+        note: '',
+        party_size: null,
+        relation: 'own',
+        unit_sleeps: 15,
+      }
+      sheet([guest(7001, 'Pilar Birdsong', 'shared')], [{ ...SHARED, write_ins: [cover] }], 'adult')
+      expect(within(unitBox('Cabin 20')).getByText('2/8')).toBeInTheDocument()
+    })
+
+    it('states guests and beds side by side where the board makes no claim', () => {
+      sheet(
+        NAMES.slice(0, 5).map((name, i) => guest(7001 + i, name, 'house')),
+        [HOUSE],
+        'adult'
+      )
+      expect(within(unitBox('Hill House')).getByText('5 guests · 4 beds')).toBeInTheDocument()
+    })
+
+    it('still counts the same shared cabin against its beds on a family weekend', () => {
+      sheet([party({ unit_code: 'shared', unit_name: 'Cabin 20' })], [SHARED], 'family')
+      expect(within(unitBox('Cabin 20')).getByText('2/15')).toBeInTheDocument()
+    })
+  })
+
   it('keys two cards whose household id is 0 apart (partyKey)', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     renderSheet([

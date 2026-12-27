@@ -393,3 +393,48 @@ describe('buildCampersFromData', () => {
     expect(campers[0]?.assigned_bunk_cm_id).toBe(100)
   })
 })
+
+describe('cabins of a camper in two sessions', () => {
+  const pilar = createMockPerson({ id: 'p1', cm_id: 12345, first_name: 'Pilar' })
+  const g1 = createMockBunk({ id: 'b1', cm_id: 101, name: 'G-1' })
+  const g2 = createMockBunk({ id: 'b2', cm_id: 102, name: 'G-2' })
+  const enrolledIn = (...sessions: string[]) =>
+    sessions.map((session) => ({
+      ...createMockAttendee({ id: `att-${session}`, session }),
+      expand: { person: pilar, session: createMockSession({ id: session }) },
+    })) as Parameters<typeof buildCampersFromData>[0]
+  const sleepsIn = (session: string, bunk: BunksResponse) =>
+    ({
+      ...createMockAssignment({ id: `asg-${session}`, session, bunk: bunk.id }),
+      expand: { person: pilar, bunk },
+    }) as BunkAssignmentsResponse<{ person?: PersonsResponse; bunk?: BunksResponse }>
+  const cabins = (
+    attendees: ReturnType<typeof enrolledIn>,
+    assignments: Array<ReturnType<typeof sleepsIn>>
+  ) => {
+    const maps = createLookupMaps({ assignments })
+    return buildCampersFromData(
+      attendees,
+      maps.assignments,
+      maps.bunks,
+      maps.assignmentsByEnrollment
+    ).map((c) => c.expand?.assigned_bunk?.name)
+  }
+
+  it('gives each enrollment its own cabin', () => {
+    expect(cabins(enrolledIn('s2a', 's3a'), [sleepsIn('s2a', g1), sleepsIn('s3a', g2)])).toEqual([
+      'G-1',
+      'G-2',
+    ])
+  })
+
+  it('leaves an enrollment without a cabin unassigned when another one owns the cabin', () => {
+    expect(cabins(enrolledIn('s2a', 's3a'), [sleepsIn('s3a', g2)])).toEqual([undefined, 'G-2'])
+  })
+
+  // A few past-season cabin rows sit on a session the camper is not enrolled in.
+  it('keeps the cabin a camper has when none of their enrollments has one of its own', () => {
+    expect(cabins(enrolledIn('s2a'), [sleepsIn('s3a', g2)])).toEqual(['G-2'])
+    expect(cabins(enrolledIn('s2a', 's4a'), [sleepsIn('s3a', g2)])).toEqual(['G-2', 'G-2'])
+  })
+})

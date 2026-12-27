@@ -20,7 +20,7 @@ export function BoundTrajectoryChart({ objectiveTrajectory, boundTrajectory }: P
 
   if (objPts.length === 0 && bndPts.length === 0) {
     return (
-      <div className="text-sm text-gray-400">
+      <div className="text-muted-foreground text-sm">
         No trajectory data — the solver returned no intermediate solutions.
       </div>
     )
@@ -48,7 +48,7 @@ export function BoundTrajectoryChart({ objectiveTrajectory, boundTrajectory }: P
     <div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded bg-gray-50"
+        className="bg-muted w-full rounded-lg"
         role="img"
         aria-label="Best-bound and objective trajectory over solve time"
       >
@@ -67,15 +67,15 @@ export function BoundTrajectoryChart({ objectiveTrajectory, boundTrajectory }: P
           <circle key={`obj-${i}-${p.t}`} cx={x(p.t)} cy={y(p.objective)} r={2} fill="#2563eb" />
         ))}
       </svg>
-      <div className="mt-1 flex gap-4 text-xs text-gray-500">
+      <div className="text-muted-foreground mt-1 flex gap-4 text-xs">
         <span>
-          <span className="text-blue-600" aria-hidden="true">
+          <span className="text-blue-600 dark:text-blue-400" aria-hidden="true">
             ●
           </span>{' '}
           objective
         </span>
         <span>
-          <span className="text-red-600" aria-hidden="true">
+          <span className="text-red-600 dark:text-red-400" aria-hidden="true">
             ●
           </span>{' '}
           best bound

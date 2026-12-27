@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { X, GitCompareArrows } from 'lucide-react'
 import { NativeSelect } from '../../kit/NativeSelect'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 interface CompareYearSelectorProps {
   primaryYear: number
@@ -35,7 +35,7 @@ export function CompareYearSelector({
 
   if (disabledReason) {
     return (
-      <button type="button" disabled className={BUTTON_LOOK.compareTrigger}>
+      <button type="button" disabled className={KIT_BTN2}>
         <GitCompareArrows className="h-3.5 w-3.5" />
         Compare: {disabledReason}
       </button>
@@ -48,7 +48,7 @@ export function CompareYearSelector({
   // Inactive state — show "Compare to..." button
   if (compareYear === null && !isOpen) {
     return (
-      <button onClick={() => setIsOpen(true)} className={BUTTON_LOOK.compareTrigger}>
+      <button onClick={() => setIsOpen(true)} className={KIT_BTN2}>
         <GitCompareArrows className="h-3.5 w-3.5" />
         Compare to...
       </button>
@@ -105,11 +105,7 @@ export function CompareYearSelector({
         ))}
       </NativeSelect>
       {onClear && (
-        <button
-          onClick={onClear}
-          className={BUTTON_LOOK.mutedIconXsCompareYear}
-          aria-label="Clear comparison"
-        >
+        <button onClick={onClear} className={KIT_GLYPH_BTN} aria-label="Clear comparison">
           <X className="h-3.5 w-3.5" />
         </button>
       )}

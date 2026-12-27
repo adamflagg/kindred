@@ -8,13 +8,13 @@
  * component adds only the stale-rows toggle, defaulted hidden per the
  * approved design.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { useState } from 'react'
 
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
 import type { SessionAttributionQueueItem } from '../../../hooks/useSessionAttributionQueue'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import { SessionAttributionRow } from './SessionAttributionRow'
 
 const NOTHING_WAITING = 'No cabins are waiting on a weekend.'
@@ -49,7 +49,7 @@ function AttributionRow({
 }
 
 export function CabinWeekendsQueue() {
-  const { isLoading, error, data, confirm, isConfirming } = useSessionAttributionQueue()
+  const { isLoading, error, refetch, data, confirm, isConfirming } = useSessionAttributionQueue()
   const [showStale, setShowStale] = useState(false)
 
   return (
@@ -58,6 +58,7 @@ export function CabinWeekendsQueue() {
       error={error}
       data={data}
       label="cabin weekends"
+      onRetry={refetch}
       emptyMessage={NOTHING_WAITING}
     >
       {(items) => {
@@ -68,11 +69,7 @@ export function CabinWeekendsQueue() {
           // QueryGuard's emptyMessage only fires on `!data`, and an empty
           // array is truthy — without this the settled-empty case renders a
           // blank page, matching UnresolvedAliasQueue's own guard.
-          return (
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              {NOTHING_WAITING}
-            </StateLine>
-          )
+          return <EmptyPanel title={NOTHING_WAITING} />
         }
 
         return (
@@ -84,7 +81,7 @@ export function CabinWeekendsQueue() {
                   onClick={() => {
                     setShowStale((current) => !current)
                   }}
-                  className={BUTTON_LOOK.outlineMd}
+                  className={KIT_BTN2}
                 >
                   {showStale ? 'Hide outdated' : `Show ${String(staleCount)} outdated`}
                 </button>
@@ -92,9 +89,7 @@ export function CabinWeekendsQueue() {
             )}
 
             {visible.length === 0 ? (
-              <StateLine tone="mutedSm" className="py-12 text-center">
-                No cabins are waiting on a weekend.
-              </StateLine>
+              <EmptyPanel title="No cabins are waiting on a weekend." />
             ) : (
               visible.map((item) => (
                 <AttributionRow

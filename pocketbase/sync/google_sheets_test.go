@@ -164,6 +164,11 @@ func (m *MockSheetsWriter) DeleteSheet(_ context.Context, _, sheetTab string) er
 	return nil
 }
 
+// DeleteColumn deletes nothing: this mock keeps no header row to look in.
+func (m *MockSheetsWriter) DeleteColumn(_ context.Context, _, _, _ string) error {
+	return m.DeleteError
+}
+
 // ApplyFormatting records the directives it was handed so tests can assert the
 // shape of a tab's formatting without calling Google.
 func (m *MockSheetsWriter) ApplyFormatting(_ context.Context, _ string, format *SheetFormat) error {
@@ -647,6 +652,79 @@ func TestRealSheetsWriter_ClearLeftover(t *testing.T) {
 			require.NoError(t, w.ClearLeftover(context.Background(), "id", "Bunks", tt.rows, tt.cols))
 			assert.Equal(t, tt.want, cleared)
 			require.ErrorIs(t, w.ClearLeftover(context.Background(), "id", "Missing", tt.rows, tt.cols), errSheetNotFound)
+		})
+	}
+}
+
+func TestRealSheetsWriter_DeleteColumn(t *testing.T) {
+	t.Parallel()
+	const sheetID = 77
+	column := func(start int64) *sheets.DimensionRange {
+		return &sheets.DimensionRange{SheetId: sheetID, Dimension: "COLUMNS", StartIndex: start, EndIndex: start + 1}
+	}
+	tests := []struct {
+		name     string
+		tab      string
+		gridCols int
+		header   []any
+		wantRead string // "" : the header row is not read
+		want     []*sheets.Request
+	}{
+		{"deletes the column with that header", "Staff", 26, []any{"Person ID", "Salary", "Hire Date"}, "Staff!A1:Z1",
+			[]*sheets.Request{{DeleteDimension: &sheets.DeleteDimensionRequest{Range: column(1)}}}},
+		// ClearLeftover empties up to Z on the next export. What staff keep past Z stays past Z.
+		{"keeps what is past Z where it is", "Staff", 40, []any{"Person ID", "Salary"}, "Staff!A1:Z1",
+			[]*sheets.Request{
+				{DeleteDimension: &sheets.DeleteDimensionRequest{Range: column(1)}},
+				{InsertDimension: &sheets.InsertDimensionRequest{Range: column(25)}},
+			}},
+		// Google refuses a range outside the tab's grid.
+		{"a grid narrower than Z", "Staff", 3, []any{"Person ID", "Hire Date", "Salary"}, "Staff!A1:C1",
+			[]*sheets.Request{{DeleteDimension: &sheets.DeleteDimensionRequest{Range: column(2)}}}},
+		{"only the whole header matches", "Staff", 26, []any{"Person ID", "Salary notes", "salary"}, "Staff!A1:Z1", nil},
+		{"an empty tab", "Staff", 26, nil, "Staff!A1:Z1", nil},
+		{"no such tab", "Missing", 26, nil, "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var read string
+			var got []*sheets.Request
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, cells, isValues := strings.Cut(r.URL.Path, "/values/")
+				switch {
+				case r.Method == http.MethodGet && isValues:
+					read = cells
+					var values []any
+					if tt.header != nil {
+						values = []any{tt.header}
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"values": values})
+				case r.Method == http.MethodGet:
+					_ = json.NewEncoder(w).Encode(map[string]any{"sheets": []any{
+						map[string]any{"properties": map[string]any{"title": "Other", "sheetId": 1}},
+						map[string]any{"properties": map[string]any{"title": "Staff", "sheetId": sheetID,
+							"gridProperties": map[string]any{"rowCount": 300, "columnCount": tt.gridCols}}},
+					}})
+				case strings.HasSuffix(r.URL.Path, ":batchUpdate"):
+					var req sheets.BatchUpdateSpreadsheetRequest
+					if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+						t.Error(err)
+					}
+					got = append(got, req.Requests...)
+					_, _ = w.Write([]byte(`{}`))
+				default:
+					t.Errorf("unexpected call %s %s", r.Method, r.URL.Path)
+				}
+			}))
+			defer srv.Close()
+			svc, err := sheets.NewService(context.Background(),
+				option.WithEndpoint(srv.URL), option.WithoutAuthentication())
+			require.NoError(t, err)
+			require.NoError(t, NewRealSheetsWriter(svc).DeleteColumn(context.Background(), "id", tt.tab, "Salary"))
+			assert.Equal(t, tt.wantRead, read)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

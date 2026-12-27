@@ -8,7 +8,6 @@ import {
   makeAidRulesDraft,
 } from '../../services/camperships/aidApi'
 import type { ApiAidMakeRulesDraftIn, ApiAidRulesDocumentIn } from '../../types/api-types'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { invalidateAidRulesQueries, queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -51,7 +50,6 @@ export function useAidPromotionPreview(code: string | null) {
     queryFn: () => fetchAidPromotionPreview(fetchWithAuth, year, code ?? ''),
     enabled:
       year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_RULES) && code !== null,
-    retry: aidRetry,
   })
 }
 

@@ -18,7 +18,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 let mockGroups: unknown[] = []
 let mockMembers: unknown[] = []
 let mockQueryData: unknown[] = []
-let mockGroupsState: { isLoading?: boolean; isError?: boolean } = {}
+let mockGroupsState: { isLoading?: boolean; isError?: boolean; isStale?: boolean } = {}
+const mockRefetchGroups = vi.fn()
 let mockMembersState: { isLoading?: boolean; isError?: boolean } = {}
 
 // Mock the lazy-loaded panel's React Query consumer.
@@ -33,7 +34,10 @@ vi.mock('@tanstack/react-query', async () => {
         return {
           data: mockGroups.length > 0 ? mockGroups : mockQueryData,
           isLoading: mockGroupsState.isLoading ?? false,
-          isError: mockGroupsState.isError ?? false,
+          isError: Boolean(mockGroupsState.isError) || Boolean(mockGroupsState.isStale),
+          isLoadingError: mockGroupsState.isError ?? false,
+          isRefetchError: mockGroupsState.isStale ?? false,
+          refetch: mockRefetchGroups,
           error: mockGroupsState.isError ? new Error('groups query failed') : null,
         }
       }
@@ -42,6 +46,7 @@ vi.mock('@tanstack/react-query', async () => {
           data: mockMembers.length > 0 ? mockMembers : mockQueryData,
           isLoading: mockMembersState.isLoading ?? false,
           isError: mockMembersState.isError ?? false,
+          isLoadingError: mockMembersState.isError ?? false,
           error: mockMembersState.isError ? new Error('members query failed') : null,
         }
       }
@@ -246,6 +251,50 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
     expect(addCamperToGroup).toHaveBeenCalledWith(liam, 'group-abc')
   })
 
+  it('offers nobody for a group of twelve, and says it is full', () => {
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: 12 }, (_, i) => ({
+      id: `mem-${i}`,
+      group: 'group-abc',
+      attendee: `att-${i}`,
+    }))
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByText('This group is full (max 12).')).toBeInTheDocument()
+  })
+
+  it('offers campers again when one of the twelve has cancelled', () => {
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: 12 }, (_, i) => ({
+      id: `mem-${i}`,
+      group: 'group-abc',
+      attendee: `att-${i}`,
+      expand: { attendee: { status_id: i === 0 ? 32 : 2 } },
+    }))
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.getByRole('option')).toBeInTheDocument()
+  })
+
   it('closes the picker when clicking outside', () => {
     mockQueryData = [testGroup]
     mockContext.groups = [testGroup] as never
@@ -291,16 +340,15 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
 })
 
 describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
-  // Gender lives on the attendee (matches getMemberGender() and the rest of
-  // the codebase). The picker's lockedGender derivation reads attendee.gender
-  // directly — not person.gender — so these fixtures match real PB data.
+  // Gender is on the person: attendees has no gender column.
+  const ALL_GENDER = { id: 's9', cm_id: 1009, name: 'All-Gender Cabin', session_type: 'ag' }
   const maleOnlyMembers = [
     {
       id: 'mem-1',
       group: 'group-abc',
       attendee: 'att-1',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p1', cm_id: 9001 } } },
+        attendee: { expand: { person: { id: 'p1', cm_id: 9001, gender: 'M' } } },
       },
     },
     {
@@ -308,7 +356,7 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-2',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p2', cm_id: 9002 } } },
+        attendee: { expand: { person: { id: 'p2', cm_id: 9002, gender: 'M' } } },
       },
     },
   ]
@@ -318,7 +366,9 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-3',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p3', cm_id: 9003 } } },
+        attendee: {
+          expand: { person: { id: 'p3', cm_id: 9003, gender: 'M' }, session: ALL_GENDER },
+        },
       },
     },
     {
@@ -326,13 +376,15 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-4',
       expand: {
-        attendee: { gender: 'F', expand: { person: { id: 'p4', cm_id: 9004 } } },
+        attendee: {
+          expand: { person: { id: 'p4', cm_id: 9004, gender: 'F' }, session: ALL_GENDER },
+        },
       },
     },
   ]
   const testGroup = { id: 'group-abc', name: 'The Lovins', color: '#ec4899' }
 
-  it('locks picker to "M" when all current members are male (gender on attendee)', () => {
+  it('locks picker to "M" when all current members are male', () => {
     mockGroups = [testGroup]
     mockMembers = maleOnlyMembers
     mockContext.getCamperLockGroup = () => null
@@ -366,8 +418,20 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
         scenarioId="scn-1"
         selectedGroupId="group-abc"
         sessionCampers={[
-          { id: 'pb-1', person_cm_id: 1000001, name: 'Riley Sam', gender: 'M' } as never,
-          { id: 'pb-2', person_cm_id: 1000002, name: 'Sophia Lee', gender: 'F' } as never,
+          {
+            id: 'pb-1',
+            person_cm_id: 1000001,
+            name: 'Riley Sam',
+            gender: 'M',
+            expand: { session: ALL_GENDER },
+          } as never,
+          {
+            id: 'pb-2',
+            person_cm_id: 1000002,
+            name: 'Sophia Lee',
+            gender: 'F',
+            expand: { session: ALL_GENDER },
+          } as never,
         ]}
       />
     )
@@ -399,43 +463,203 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
   })
 })
 
-describe('LockGroupPanel — AddMemberPicker: gender source regression (#1499 issue #2)', () => {
-  // Regression for the bug where lockedGender derived from person.gender
-  // instead of attendee.gender. Real PB data has gender at the attendee level;
-  // person-level gender is not populated, so the picker silently failed to
-  // gender-scope its candidates.
+describe('LockGroupPanel — who can be in a group', () => {
   const testGroup = { id: 'group-abc', name: 'The Lovins', color: '#ec4899' }
+  const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const ALL_GENDER = { id: 's9', cm_id: 1009, name: 'All-Gender Cabin', session_type: 'ag' }
 
-  it('ignores person.gender — picker is NOT gender-scoped when only person.gender is present', () => {
+  const member = (cmId: number, gender: string, session = SESSION) => ({
+    id: `mem-${cmId}`,
+    group: 'group-abc',
+    attendee: `att-${cmId}`,
+    expand: {
+      attendee: { expand: { person: { id: `p${cmId}`, cm_id: cmId, gender }, session } },
+    },
+  })
+  const camper = (cmId: number, name: string, gender: string, session = SESSION) =>
+    ({ id: `c${cmId}`, person_cm_id: cmId, name, gender, expand: { session } }) as never
+
+  const show = (members: unknown[], sessionCampers: never[] = []) => {
     mockGroups = [testGroup]
-    // Note: gender ONLY on person; attendee has no gender field. Picker must
-    // treat this as "no locked gender" since the canonical source is empty.
-    mockMembers = [
-      {
-        id: 'mem-1',
-        group: 'group-abc',
-        attendee: 'att-1',
-        expand: { attendee: { expand: { person: { id: 'p1', cm_id: 9001, gender: 'M' } } } },
-      },
-    ]
-    mockContext.getCamperLockGroup = () => null
+    mockMembers = members
     render(
       <LockGroupPanel
-        isOpen={true}
+        isOpen
         onClose={() => {}}
         sessionPbId="sess-1"
         scenarioId="scn-1"
         selectedGroupId="group-abc"
-        sessionCampers={[
-          { id: 'pb-1', person_cm_id: 1000001, name: 'Riley Sam', gender: 'M' } as never,
-          { id: 'pb-2', person_cm_id: 1000002, name: 'Sophia Lee', gender: 'F' } as never,
-        ]}
+        sessionCampers={sessionCampers}
       />
     )
+  }
+  const offered = () => {
     fireEvent.click(screen.getByRole('button', { name: /add member/i }))
-    // Both genders visible — person.gender is NOT the canonical source.
-    expect(screen.getByRole('option', { name: /riley sam/i })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /sophia lee/i })).toBeInTheDocument()
+    return screen.queryAllByRole('option').map((option) => option.textContent)
+  }
+  const EVERYONE = [
+    camper(1, 'Tariq Castellanos', 'M'),
+    camper(2, 'Greta Nakagawa', 'F'),
+    camper(3, 'Shiloh Achterberg', 'NB'),
+    camper(4, 'Fiona Lindqvist', 'F', ALL_GENDER),
+  ]
+
+  it.each([
+    ['girls', [member(9001, 'F')], ['Greta Nakagawa', 'Shiloh Achterberg']],
+    ['boys', [member(9001, 'M')], ['Tariq Castellanos', 'Shiloh Achterberg']],
+    // CampMinder's "Other" is NB on the board. The group is neither boys nor girls yet.
+    [
+      'non-binary campers',
+      [member(9001, 'Other')],
+      ['Tariq Castellanos', 'Greta Nakagawa', 'Shiloh Achterberg'],
+    ],
+  ])('a group of %s is offered only campers who fit it', (_who, members, names) => {
+    show(members, EVERYONE)
+    expect(offered()).toEqual(names)
+  })
+
+  it('an all-gender group whose members so far are girls is still offered boys', () => {
+    show([member(9001, 'F', ALL_GENDER)], [camper(1, 'Tariq Castellanos', 'M', ALL_GENDER)])
+    expect(offered()).toEqual(['Tariq Castellanos'])
+  })
+
+  it('says why when a camper it was asked for does not fit', () => {
+    show([member(9001, 'F')], EVERYONE)
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    fireEvent.change(screen.getByPlaceholderText(/filter campers/i), {
+      target: { value: 'tariq' },
+    })
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByText("Nobody else fits this group's gender and session.")).toBeVisible()
+  })
+
+  it('names a camper with no preferred name on file in full', () => {
+    const tamsin = member(9001, 'F')
+    Object.assign(tamsin.expand.attendee.expand.person, {
+      first_name: 'Tamsin',
+      last_name: 'Kobayashi',
+      preferred_name: '',
+    })
+    show([tamsin])
+    expect(screen.getByText('Tamsin Kobayashi')).toBeVisible()
+  })
+
+  it.each([
+    ['a boy and a girl', [member(9001, 'M'), member(9002, 'F')]],
+    [
+      'a boy, a girl and a non-binary camper',
+      [member(9001, 'M'), member(9002, 'F'), member(9003, 'Other')],
+    ],
+  ])('warns about %s in one group', (_who, members) => {
+    show(members)
+    expect(screen.getByText(/^Cross-gender/)).toBeVisible()
+  })
+
+  it.each([
+    ['two girls', [member(9001, 'F'), member(9002, 'F')]],
+    ['a girl and a non-binary camper', [member(9001, 'F'), member(9002, 'Other')]],
+    [
+      'a boy and a girl in an all-gender session',
+      [member(9001, 'M', ALL_GENDER), member(9002, 'F', ALL_GENDER)],
+    ],
+  ])('does not warn about %s', (_who, members) => {
+    show(members)
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+  })
+})
+
+describe('LockGroupPanel — a camper who is not enrolled', () => {
+  const testGroup = { id: 'group-abc', name: 'Pond pals', color: '#ec4899' }
+  const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const saved = (cmId: number, last: string, gender: string, enrolment: object = {}) => ({
+    id: `mem-${cmId}`,
+    group: 'group-abc',
+    attendee: `att-${cmId}`,
+    expand: {
+      attendee: {
+        person_id: cmId,
+        status_id: 2,
+        retired_at: '',
+        ...enrolment,
+        expand: {
+          person: { id: `p${cmId}`, cm_id: cmId, first_name: 'Pilar', last_name: last, gender },
+          session: SESSION,
+        },
+      },
+    },
+  })
+  const CANCELLED = { status_id: 32 }
+  const show = (members: unknown[], more: object = {}) => {
+    mockGroups = [testGroup]
+    mockMembers = members
+    render(
+      <LockGroupPanel
+        isOpen
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        {...more}
+      />
+    )
+  }
+
+  it.each([
+    ['has cancelled', CANCELLED],
+    ['is gone from CampMinder', { retired_at: '2027-04-01 12:00:00.000Z' }],
+  ])('is not listed or counted: %s', (_why, enrolment) => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Voss', 'F'), saved(3, 'Nakagawa', 'F', enrolment)])
+    expect(screen.getByText('Pilar Birdsong')).toBeVisible()
+    expect(screen.queryByText('Pilar Nakagawa')).not.toBeInTheDocument()
+    expect(screen.getByText('• 2 campers')).toBeVisible()
+    expect(screen.getByText('1 group • 2 campers locked')).toBeVisible()
+  })
+
+  it('does not set off a warning, nor narrow who can be added', () => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Castellanos', 'M', CANCELLED)], {
+      sessionCampers: [
+        {
+          id: 'c9',
+          person_cm_id: 9,
+          name: 'Greta Voss',
+          gender: 'F',
+          expand: { session: SESSION },
+        },
+      ],
+    })
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.getByRole('option')).toHaveTextContent('Greta Voss')
+  })
+
+  it("does not keep the group out of its own area's list", () => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Voss', 'F', CANCELLED)], {
+      selectedArea: 'girls',
+      campers: [{ id: 'c1', person_cm_id: 1, gender: 'F', expand: { session: SESSION } }],
+    })
+    expect(screen.getByText('Pond pals')).toBeVisible()
+  })
+
+  it('leaves a group of only cancelled campers there, empty', () => {
+    show([saved(1, 'Birdsong', 'F', CANCELLED), saved(2, 'Voss', 'F', CANCELLED)])
+    expect(screen.getByText('Pond pals')).toBeVisible()
+    expect(screen.getByText('• 0 campers')).toBeVisible()
+    expect(screen.getByText('No members yet. Add campers using Ctrl+Click.')).toBeVisible()
+  })
+
+  const twelve = Array.from({ length: 12 }, (_, i) => saved(i + 1, `Birdsong ${i + 1}`, 'F'))
+
+  it('does not make a group of twelve too large', () => {
+    show([...twelve, saved(13, 'Voss', 'F', CANCELLED)])
+    expect(screen.getByText('• 12 campers')).toBeVisible()
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+  })
+
+  it('is back by themselves once enrolled again, and a group that is then too large says so', () => {
+    show([...twelve, saved(13, 'Voss', 'F')])
+    expect(screen.getByText('Pilar Voss')).toBeVisible()
+    expect(screen.getByText('• 13 campers')).toBeVisible()
+    expect(screen.getByText('Too many campers: 13 (max 12)')).toBeVisible()
   })
 })
 
@@ -448,6 +672,17 @@ describe('LockGroupPanel — query error states (#1499 issue #3)', () => {
     const errorPanel = document.querySelector('[data-panel-error]')
     expect(errorPanel).not.toBeNull()
     expect(errorPanel?.textContent).toMatch(/failed to load friend groups/i)
+  })
+
+  it('keeps the groups under one line when a later refresh fails', () => {
+    mockGroupsState = { isStale: true }
+    render(
+      <LockGroupPanel isOpen={true} onClose={() => {}} sessionPbId="sess-1" scenarioId="scn-1" />
+    )
+    expect(document.querySelector('[data-panel-error]')).toBeNull()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(mockRefetchGroups).toHaveBeenCalledTimes(1)
   })
 
   it('shows an error branch when the members query fails', () => {

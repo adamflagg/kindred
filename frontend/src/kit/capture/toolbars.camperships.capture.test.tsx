@@ -65,8 +65,8 @@ describe('plan 06 capture: Camperships toolbar pieces', () => {
   it('scenario-lead', () => {
     render(
       <ScenarioPile
-        pill="180 applications · as of Feb 3, 2:10 pm"
-        lead={{ held: '180 held', when: 'Feb 3, 2:10 pm' }}
+        pill="180 applications · as of Feb 3, 2:10 PM"
+        lead={{ held: '180 held', when: 'Feb 3, 2:10 PM' }}
         onUpdate={vi.fn()}
       />
     )

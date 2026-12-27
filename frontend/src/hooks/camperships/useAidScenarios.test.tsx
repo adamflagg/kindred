@@ -16,6 +16,7 @@ import {
   renameAidScenarioOption,
   saveAidScenarioDraft,
 } from '../../services/camperships/aidApi'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidScenarios } from './useAidScenarios'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -40,7 +41,7 @@ function wrapper({ children }: { children: ReactNode }) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(() => {
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   granted = ['financial_aid.view', 'financial_aid.rules']
   authLoading = false
   fetchSpy = vi

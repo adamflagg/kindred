@@ -166,7 +166,7 @@ func (s *StaffSync) syncStaff(ctx context.Context) error {
 					"bunks", "bunk_staff",
 					"hire_date", "employment_start_date", "employment_end_date",
 					"contract_in_date", "contract_out_date", "contract_due_date",
-					"international", "years", "salary",
+					"international", "years",
 				}
 				if err := s.ProcessSimpleRecord("staff", personPBID, pbData, existingRecords, compareFields); err != nil {
 					if errors.Is(err, errRejectedRecord) {
@@ -308,7 +308,8 @@ func (s *StaffSync) transformStaffToPB(
 
 	// Numeric fields
 	s.setStaffIntField(pbData, data, "Years", "years")
-	s.setStaffFloatField(pbData, data, "Salary", "salary")
+	// CampMinder also sends Salary. It is not stored (owner ruling 2026-12-23): the staff.salary
+	// column is still there and nothing writes or reads it.
 
 	return pbData, nil
 }
@@ -371,13 +372,6 @@ func (s *StaffSync) setDateField(pbData, data map[string]any, srcKey, dstKey str
 func (s *StaffSync) setStaffIntField(pbData, data map[string]any, srcKey, dstKey string) {
 	if val, ok := data[srcKey].(float64); ok {
 		pbData[dstKey] = int(val)
-	}
-}
-
-// setStaffFloatField extracts and sets a float64.
-func (s *StaffSync) setStaffFloatField(pbData, data map[string]any, srcKey, dstKey string) {
-	if val, ok := data[srcKey].(float64); ok {
-		pbData[dstKey] = val
 	}
 }
 

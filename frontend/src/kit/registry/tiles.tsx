@@ -1,28 +1,18 @@
-import { AlertCircle, MapPin, User } from 'lucide-react'
+import { History, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import {
-  AlertFold,
-  AlertFoldDone,
   Card,
   CardHead,
   FoldSection,
+  ListFold,
   MovePill,
   PanelBand,
   PanelFold,
 } from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
-import {
-  BandFigure,
-  IconTile,
-  LoudCard,
-  ScoreFigure,
-  ScorePanel,
-  StatDivider,
-  StatItem,
-  StatStrip,
-  StatTile,
-} from '../Tiles'
+import { BandFigure, LoudCard, StatTile } from '../Tiles'
+import { TabRowFigure, TabRowFigures, TabRowTodo } from '../TabRowFigures'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -32,11 +22,7 @@ const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
 const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
-const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
-const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
-const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
-const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
-const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
+const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
@@ -45,7 +31,6 @@ const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
 const CHART_CARD = 'frontend/src/components/metrics/ChartCard.tsx'
 const CSS_BARS = 'frontend/src/kit/charts/VerticalBarChart.tsx'
 const PACE_CARD = 'frontend/src/components/velocity/VelocityPaceCard.tsx'
-const PUSH = 'frontend/src/components/weekend/PushWriteInsModal.tsx'
 
 function make(
   id: string,
@@ -78,10 +63,7 @@ const CARD_SITES_FLAT = [
   'frontend/src/pages/metrics/today/TodayPage.tsx',
   'frontend/src/components/admin/users/RolesMatrix.tsx',
 ]
-const CARD_SITES_PANEL = [
-  'frontend/src/components/camper/IdentityPanel.tsx',
-  'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-]
+const CARD_SITES_PANEL = ['frontend/src/components/camper/IdentityPanel.tsx']
 const CARD_SITES_STONE = [
   'frontend/src/components/CampersView.tsx',
   'frontend/src/components/SessionList.tsx',
@@ -146,7 +128,7 @@ const CARD_ENTRIES: KitEntry[] = [
   card(
     'card.kit',
     'kit',
-    ['frontend/src/components/admin/SyncTab.tsx'],
+    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     ['card.flat', 'card.sandbox', 'card.fold-card'],
     'flat with shadow-lodge-sm',
     { surface: 'kit' }
@@ -203,17 +185,9 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.tint-parchment',
     'parchment',
     CARD_SITES_DEBUG.slice(0, 1),
-    ['card.lodge', 'card.tint-parchment-strong'],
+    ['card.lodge'],
     'debug/pipeline list tint',
     { tint: 'parchment', pad: '3' }
-  ),
-  card(
-    'card.tint-parchment-strong',
-    'parchment-strong',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['card.tint-parchment'],
-    'debug filter bar tint',
-    { tint: 'parchment-strong', pad: '4' }
   ),
   card(
     'card.tint-rose',
@@ -279,7 +253,6 @@ const HEAD_ENTRIES: KitEntry[] = [
     origin: [
       'frontend/src/components/camper/SiblingsPanel.tsx',
       'frontend/src/components/camper/CampJourneyTimeline.tsx',
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
     ],
     nearest: ['card.panel-fold', 'hero.loud'],
     note: 'camper/household panel gradient head',
@@ -309,42 +282,24 @@ const HEAD_ENTRIES: KitEntry[] = [
     ),
   },
   {
-    id: 'card.alert-fold',
+    id: 'card.list-fold',
     family: 'card',
-    export: 'AlertFold',
-    variant: 'red',
+    export: 'ListFold',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.fold-section', 'tile.icon-toggle'],
-    note: 'geo admin gap panels',
+    origin: ['frontend/src/components/admin/geo/SavedNamesPanel.tsx'],
+    nearest: ['card.fold-section'],
+    note: 'a list that asks for nothing, folded under the work',
     specimen: () => (
-      <AlertFold
-        tone="red"
-        icon={AlertCircle}
-        title="Resolve Non-Canonicals"
+      <ListFold
+        icon={History}
+        title="Saved Name Changes"
         count={2}
         open={false}
         onToggle={() => {}}
       >
         <div />
-      </AlertFold>
+      </ListFold>
     ),
-  },
-  {
-    id: 'card.alert-fold-done',
-    family: 'card',
-    export: 'AlertFoldDone',
-    status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.alert-fold'],
-    note: 'emerald "all done" box',
-    specimen: () => <AlertFoldDone>All resolved</AlertFoldDone>,
   },
   {
     id: 'card.move-pill-unchanged',
@@ -388,7 +343,7 @@ export const entries: KitEntry[] = [
     ...make(
       'tile.metric',
       'metric',
-      [METRICS, CANCEL, SCENARIO],
+      [METRICS, CANCEL],
       ['tile.compact', 'card.fold-card'],
       'the standard tile: 14px label (a small grey icon before it is optional), 24px figure, trend chip, › cue when it opens a list; C2 merged the boxed and icon-on-top tiles into it',
       () => (
@@ -411,167 +366,59 @@ export const entries: KitEntry[] = [
     'p-3, 12px label, 20px figure, ink from the page',
     () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
   ),
-  make(
-    'tile.caps',
-    'caps',
-    [COMPARE, PUSH],
-    ['tile.caps-row', 'tile.compact'],
-    'rounded-2xl border-2 verdict tone, uppercase label',
-    () => <StatTile variant="caps" toneClass="" label="Same cabin" value={12} />
-  ),
-  make(
-    'tile.caps-row',
-    'caps-row',
-    [PUSH],
-    ['tile.caps'],
-    'caps tile with label and figure on one baseline row, optional truncating summary',
-    () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
-  ),
-  make(
-    'tile.icon-side',
-    'side',
-    [GEO_CARDS],
-    ['tile.metric'],
-    'owner: the coloured icon chip is its unique value',
-    () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
-    'IconTile'
-  ),
-  make(
-    'tile.icon-name',
-    'side-name',
-    [GEO_CARDS],
-    ['tile.icon-side'],
-    '18px truncating name instead of a count',
-    () => (
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
+  // The figures of a board, beside its tabs: settled (owner, 2026-12-26), in place of the figure strip under them.
+  {
+    id: 'tile.tab-row',
+    family: 'tile',
+    export: 'TabRowFigures',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['page-tabs.bar-row-figures'],
+    note: "a board's figures at the free end of its tab row, two lines at most as tall as a tab",
+    specimen: () => (
+      <TabRowFigures>
+        <TabRowFigure>
+          <b>21</b> of <b>24</b> placed
+        </TabRowFigure>
+      </TabRowFigures>
     ),
-    'IconTile'
-  ),
-  make(
-    'tile.icon-toggle',
-    'toggle',
-    [GEO_ADMIN],
-    ['tile.icon-side'],
-    'button; red/amber when non-zero, no card-lodge',
-    () => (
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={3}
-        alert="red"
-        onClick={() => undefined}
-      />
+  },
+  {
+    id: 'tile.tab-row-figure',
+    family: 'tile',
+    export: 'TabRowFigure',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['tile.tab-row'],
+    note: 'one figure and its words, never split; small for a note about the data',
+    specimen: () => <TabRowFigure small>3 cabin names need mapping</TabRowFigure>,
+  },
+  {
+    id: 'tile.tab-row-todo',
+    family: 'tile',
+    export: 'TabRowTodo',
+    status: 'final',
+    origin: [SUMMER_FIGURES, STATS_BAR],
+    nearest: ['tile.tab-row'],
+    note: 'who is still to place, in amber: opens the corner queue',
+    specimen: () => (
+      <TabRowTodo count={3} one="needs a bunk" many="need a bunk" onClick={() => {}} />
     ),
-    'IconTile'
-  ),
-  make(
-    'tile.score-panel',
-    'tone',
-    [SCENARIO],
-    ['tile.metric', 'card.fold-card'],
-    'border-2 tinted panel; dashed amber = live snapshot',
-    () => (
-      <ScorePanel title="Baseline" tone="production">
-        <ScoreFigure label="Staff requests" value="90%" ink="good" aside="(9/10)" />
-        <ScoreFigure label="Isolated campers" value={2} ink="warn" />
-      </ScorePanel>
-    ),
-    'ScorePanel'
-  ),
-  make(
-    'tile.score-figure',
-    '',
-    [SCENARIO],
-    ['tile.caps'],
-    'uppercase label over a 20px threshold-inked figure',
-    () => <ScoreFigure label="Families to call" value={0} ink="good" />,
-    'ScoreFigure'
-  ),
-  make(
-    'tile.strip',
-    '',
-    [STATS_COMPACT],
-    ['tile.strip-ruled'],
-    'summer one-line figure strip',
-    () => (
-      <StatStrip>
-        <StatItem>
-          <span>24</span>
-          <span>campers</span>
-        </StatItem>
-      </StatStrip>
-    ),
-    'StatStrip'
-  ),
-  make(
-    'tile.strip-ruled',
-    'ruled',
-    [STATS_BAR],
-    ['tile.strip'],
-    'weekend: same strip under a rule, min-h-10',
-    () => (
-      <StatStrip ruled>
-        <StatItem>
-          <span>12</span>
-          <span>parties</span>
-        </StatItem>
-      </StatStrip>
-    ),
-    'StatStrip'
-  ),
-  make(
-    'tile.strip-item',
-    '',
-    [STATS_COMPACT, STATS_BAR],
-    ['tile.strip'],
-    'gap 1/2/3, amber for "needs"',
-    () => (
-      <StatItem tone="amber">
-        <span>3</span>
-        <span>need bunking</span>
-      </StatItem>
-    ),
-    'StatItem'
-  ),
-  make(
-    'tile.strip-divider',
-    '',
-    [STATS_COMPACT, STATS_BAR],
-    ['tile.strip'],
-    'the | between groups',
-    () => <StatDivider />,
-    'StatDivider'
-  ),
+  },
   make(
     'tile.band',
-    'xs',
-    [WEEKEND_LIST],
-    ['tile.band-responsive', 'tile.band-money', 'page-head.page-head'],
-    'weekend lander band figure',
+    '',
+    [SESSION_LIST, WEEKEND_LIST],
+    ['tile.band-money', 'page-head.page-head'],
+    'the Sessions and Weekends lists: a 20px figure, white or amber',
     () => <BandFigure value={12} label="parties" />,
-    'BandFigure'
-  ),
-  make(
-    'tile.band-responsive',
-    'responsive',
-    [SESSION_LIST],
-    ['tile.band'],
-    'summer: 10px label below sm',
-    () => <BandFigure value={24} label="campers" ink="amber" labelSize="responsive" />,
     'BandFigure'
   ),
   make(
     'tile.band-money',
     'money',
     [HOUSEHOLD_TOTALS],
-    ['tile.band', 'tile.band-responsive'],
+    ['tile.band'],
     'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
     () => <BandFigure variant="money" amount={1800} label="posted" />,
     'BandFigure'

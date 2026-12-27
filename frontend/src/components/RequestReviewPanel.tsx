@@ -1,8 +1,10 @@
 import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { ownSourceField } from '../utils/ownSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
-import { invalidateRequestQueries } from '../utils/queryKeys'
+import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
+import { liveRequestsFilter } from '../hooks/session/pendingRequests'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
@@ -20,6 +22,7 @@ import {
   Star,
   Undo2,
 } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { pb } from '../lib/pocketbase'
 import { useUndoStack } from '../hooks/useUndoStack'
@@ -27,17 +30,18 @@ import { useUndoStack } from '../hooks/useUndoStack'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
 import { dispositionTone, formatDispositionReason } from '../utils/dispositionColors'
+import { requestTypeLabel } from '../utils/requestTypeLabel'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { CamperRequestSummary } from './CamperRequestSummary'
-import MergeRequestsModal from './MergeRequestsModal'
+import MergeRequestsModal, { type MergeOffer } from './MergeRequestsModal'
 import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -70,13 +74,74 @@ import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
 import { Checkbox } from '../kit/Checkbox'
+
+/** Stands where the Split window names a source, when the read that tells it failed. */
+const SOURCE_UNREAD = "source couldn't be read"
+
+/** How many requesters a partly failed bulk action names before "and N more". */
+const MAX_FAILED_NAMES = 5
+
+/**
+ * The note on a request the nightly job declined because its camper changed session; it comes back
+ * by itself if they return. A staff save takes the note off, so the request stays as staff left it.
+ * `SessionMoveKey` in `pocketbase/bunk_requests/hooks.go`.
+ */
+const SESSION_MOVE_KEY = 'before_session_move'
+
+function sessionMoveNote(request: BunkRequestsResponse): unknown {
+  return (request.metadata as Record<string, unknown> | null | undefined)?.[SESSION_MOVE_KEY]
+}
+
+/**
+ * Puts a request back to how it was before staff approved or rejected it. `staff_touched` marks the
+ * undo as a staff edit too (Issue #1458).
+ */
+async function undoStatus(before: BunkRequestsResponse): Promise<void> {
+  const requests = pb.collection('bunk_requests')
+  const note = sessionMoveNote(before)
+  if (!note) {
+    await requests.update(before.id, { status: before.status, staff_touched: true })
+    return
+  }
+  // The job's again, as the job left it: staff_touched would stop it from coming back.
+  const now = await requests.getOne<BunkRequestsResponse>(before.id)
+  await requests.update(before.id, {
+    status: before.status,
+    disposition_reason: before.disposition_reason,
+    staff_touched: before.staff_touched,
+    metadata: { ...(now.metadata as Record<string, unknown> | null), [SESSION_MOVE_KEY]: note },
+  })
+}
+
+/** Save each request on its own, letting the rest finish when one fails. */
+async function saveEachRequest<T extends { id: string }>(
+  requests: T[],
+  save: (request: T) => Promise<unknown>
+): Promise<{ saved: string[]; failed: string[] }> {
+  const saved: string[] = []
+  const failed: string[] = []
+  await Promise.all(
+    requests.map(async (request) => {
+      const { id } = request
+      try {
+        await save(request)
+        saved.push(id)
+      } catch (error) {
+        console.error('Failed to update request', id, error)
+        failed.push(id)
+      }
+    })
+  )
+  return { saved, failed }
+}
 
 export default function RequestReviewPanel({
   sessionId,
@@ -118,7 +183,10 @@ export default function RequestReviewPanel({
   // from `selectedRequests` -- so the success path's `setSelectedRequests(new
   // Set())` flipped the gate false and yanked the dialog out mid-fade. The
   // snapshot holds the pair being merged through the close.
-  const mergeDialog = useRetainedDialog<BunkRequestsResponse[]>()
+  const mergeDialog = useRetainedDialog<{
+    requests: BunkRequestsResponse[]
+    offer?: MergeOffer | undefined
+  }>()
   // kindred#2538: always-mounted, on the retained SNAPSHOT.
   //
   // This is the dialog whose obvious conversion was refuted (#2538's ⛔
@@ -203,7 +271,12 @@ export default function RequestReviewPanel({
     },
     []
   )
+  // The Sessions page's "N review" number links here with ?status=pending. The list opens on Pending alone,
+  // whatever it was last filtered to, so it holds the requests the number counted.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openOnPending = searchParams.get('status') === 'pending'
   const [filters, setFilters] = useState<FilterState>(() => {
+    if (openOnPending) return defaultFilters
     try {
       const stored = localStorage.getItem(storageKey)
       if (stored) {
@@ -240,6 +313,19 @@ export default function RequestReviewPanel({
       // Ignore quota errors
     }
   }, [storageKey, filters])
+
+  // Once opened, the filters are remembered as any others are, so the address lets go of the request.
+  useEffect(() => {
+    if (!openOnPending) return
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('status')
+        return next
+      },
+      { replace: true }
+    )
+  }, [openOnPending, setSearchParams])
 
   // Rehydrate filters/sort when sessionId changes (component stays mounted via Activity)
   const isInitialMount = useRef(true)
@@ -292,14 +378,17 @@ export default function RequestReviewPanel({
   // status = "resolved". RequestReviewPanel exists to surface pending
   // and declined rows for staff approval; the status filter is dynamic,
   // driven by `filters.statuses` below.
-  const { data: requests = [], isLoading } = useQuery({
+  const {
+    data: requests = [],
+    isLoading,
+    error: requestsError,
+    isLoadingError: requestsFailed,
+    isRefetchError: requestsStale,
+    refetch: refetchRequests,
+  } = useQuery({
     queryKey: ['bunk-requests', sessionId, relatedSessionIds, year, queryKeyFilters],
     queryFn: async () => {
-      // Build filter for primary session and all related sessions
-      const allSessionIds = [sessionId, ...relatedSessionIds]
-      const sessionFilter = allSessionIds.map((id) => `session_id = ${id}`).join(' || ')
-      // Filter out absorbed requests (those that have been merged into another request)
-      let filterStr = `(${sessionFilter}) && year = ${year} && (merged_into = "" || merged_into = null)`
+      let filterStr = liveRequestsFilter([sessionId, ...relatedSessionIds], year)
 
       // Add status filter
       if (filters.statuses.length > 0) {
@@ -382,8 +471,13 @@ export default function RequestReviewPanel({
   // Staff-review exemption: absorbed-request lookup for the split modal.
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
   // These never feed satisfaction views, alerts, badges, or dots.
-  const { data: absorbedRequestsData = [], isLoading: isLoadingAbsorbedRequests } = useQuery({
-    queryKey: ['absorbed-requests', requestToSplit?.id],
+  const {
+    data: absorbedRequestsData = [],
+    isLoading: isLoadingAbsorbedRequests,
+    isLoadingError: absorbedRequestsFailed,
+    refetch: refetchAbsorbedRequests,
+  } = useQuery({
+    queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
       // Fetch requests where merged_into points to the selected request
@@ -394,6 +488,40 @@ export default function RequestReviewPanel({
     },
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
+
+  // Which source was the kept request's own: the merge wrote over it with the strongest one.
+  const {
+    data: ownSourceLinks,
+    isLoading: isLoadingOwnSourceLink,
+    isLoadingError: ownSourceLinkFailed,
+    refetch: refetchOwnSourceLink,
+  } = useQuery({
+    queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
+    queryFn: async () => {
+      if (!requestToSplit) return []
+      return pb.collection('bunk_request_sources').getFullList<{ source_field: string }>({
+        filter: `bunk_request = "${requestToSplit.id}" && is_primary = true`,
+      })
+    },
+    enabled: !isAuthLoading && !!user && !!requestToSplit,
+  })
+
+  // Its merged-in requests usually tell (`ownSourceField`), else its own link does. With neither, it is not known: the
+  // strongest source is likely another request's.
+  const splitOwnSource = useMemo(() => {
+    if (!requestToSplit) return undefined
+    const linked = ownSourceLinks?.[0]?.source_field
+    const link = !linked && (ownSourceLinkFailed || absorbedRequestsFailed) ? SOURCE_UNREAD : linked
+    // An unread list explains nothing, so nothing may be read off it.
+    const mergedIn = absorbedRequestsFailed ? [requestToSplit] : absorbedRequestsData
+    return ownSourceField(requestToSplit, mergedIn, link) || 'Unknown'
+  }, [
+    requestToSplit,
+    absorbedRequestsData,
+    absorbedRequestsFailed,
+    ownSourceLinks,
+    ownSourceLinkFailed,
+  ])
 
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
@@ -416,7 +544,7 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field: requestToSplit.source_field || 'Unknown',
+        source_field: splitOwnSource ?? 'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -442,16 +570,20 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData])
+  }, [requestToSplit, absorbedRequestsData, splitOwnSource])
 
   // Loading state includes both the request itself and absorbed requests
-  const isLoadingSourceLinks = isLoadingAbsorbedRequests
+  const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
 
   // Track which merged request rows need source links loaded (lazy loading)
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
 
   // Lazy load source links for expanded merged request dropdown
-  const { data: expandedSourceLinksData = [], isLoading: isLoadingExpandedSourceLinks } = useQuery({
+  const {
+    data: expandedSourceLinksData = [],
+    isLoading: isLoadingExpandedSourceLinks,
+    isLoadingError: expandedSourceLinksFailed,
+  } = useQuery({
     queryKey: ['expanded-source-links', expandedMergedRequestId],
     queryFn: async () => {
       if (!expandedMergedRequestId) return []
@@ -579,7 +711,7 @@ export default function RequestReviewPanel({
   }, [])
 
   // Optimistic validation for conflict detection
-  const { validateChange, conflicts, clearConflicts } = useOptimisticValidation(requests)
+  const { validateChange, clearConflicts } = useOptimisticValidation(requests)
   const [conflictingRequest, setConflictingRequest] = useState<BunkRequestsResponse | null>(null)
   const [pendingUpdate, setPendingUpdate] = useState<{
     id: string
@@ -589,6 +721,16 @@ export default function RequestReviewPanel({
 
   // Simple scroll container ref
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  const requesterNameOf = useCallback(
+    (requesterId: number) => {
+      const person = personMap.get(requesterId)
+      return person
+        ? `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim()
+        : `#${requesterId}`
+    },
+    [personMap]
+  )
 
   // Mutations
   interface UpdateRequestVars {
@@ -630,25 +772,39 @@ export default function RequestReviewPanel({
       // = "a human actually changed this row," not "a human clicked while
       // this row was in the selection"). Issue #1458.
       const updateKeys = Object.keys(updates) as Array<keyof BunkRequestsResponse>
-      return Promise.all(
+      return saveEachRequest(
         ids
           .filter((id) => {
             const current = requests.find((r: BunkRequestsResponse) => r.id === id)
             if (!current) return true // unknown row — let server decide
+            // Set aside, not rejected: a Reject changes no field here, but takes the note off.
+            // An older merge may have copied the note onto a live request: skipped like any other.
+            if (current.status === 'declined' && sessionMoveNote(current)) return true
             return updateKeys.some((k) => current[k] !== updates[k])
           })
-          .map((id) =>
-            pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
-          )
+          .map((id) => ({ id })),
+        ({ id }) => pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
       )
     },
-    onSuccess: () => {
+    onSuccess: ({ saved, failed }) => {
+      // Refresh even when some failed: the others are saved.
       invalidateRequestQueries(queryClient)
-      toast.success('Requests updated')
-      setSelectedRequests(new Set())
-    },
-    onError: () => {
-      toast.error('Failed to update requests')
+      // What failed stays selected, so the same button tries it again.
+      setSelectedRequests(new Set(failed))
+      if (failed.length === 0) {
+        toast.success('Requests updated')
+        return
+      }
+      const names = failed.map((id) => {
+        const requesterId = requests.find((r: BunkRequestsResponse) => r.id === id)?.requester_id
+        return requesterId === undefined ? 'a request' : requesterNameOf(requesterId)
+      })
+      const shown = names.slice(0, MAX_FAILED_NAMES).join(', ')
+      const more = names.length - MAX_FAILED_NAMES
+      toast.error(
+        `${failed.length} of ${saved.length + failed.length} requests not updated: ` +
+          `${shown}${more > 0 ? ` and ${more} more` : ''}. Still selected, so you can try again.`
+      )
     },
   })
 
@@ -666,12 +822,8 @@ export default function RequestReviewPanel({
     }) => {
       const req = requests.find((r: BunkRequestsResponse) => r.id === id)
       if (!req) return
-      const priorStatus = req.status
 
-      const requesterPerson = personMap.get(req.requester_id)
-      const requesterName = requesterPerson
-        ? `${requesterPerson.first_name ?? ''} ${requesterPerson.last_name ?? ''}`.trim()
-        : `#${req.requester_id}`
+      const requesterName = requesterNameOf(req.requester_id)
 
       updateRequestMutation.mutate(
         { id, updates, suppressToast: true },
@@ -681,9 +833,7 @@ export default function RequestReviewPanel({
               id,
               label: `Reverted ${labelVerb} of ${requesterName}`,
               inverse: async () => {
-                await pb
-                  .collection('bunk_requests')
-                  .update(id, { status: priorStatus, staff_touched: true })
+                await undoStatus(req)
                 invalidateRequestQueries(queryClient)
               },
             })
@@ -691,7 +841,7 @@ export default function RequestReviewPanel({
         }
       )
     },
-    [requests, personMap, undoStack, updateRequestMutation, queryClient]
+    [requests, requesterNameOf, undoStack, updateRequestMutation, queryClient]
   )
 
   const handleApprove = (id: string) =>
@@ -715,10 +865,7 @@ export default function RequestReviewPanel({
     (action: 'approve' | 'decline') => {
       const ids = Array.from(selectedRequests)
       if (ids.length === 0) return
-      const priors = ids
-        .map((id) => requests.find((r: BunkRequestsResponse) => r.id === id))
-        .filter((r): r is BunkRequestsResponse => Boolean(r))
-        .map((r) => ({ id: r.id, status: r.status }))
+      const priors = requests.filter((r: BunkRequestsResponse) => selectedRequests.has(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
       // is intentionally left blank (see DECLINED_REASONS in dispositionColors.ts, #1368).
       const updates: Partial<BunkRequestsResponse> =
@@ -727,20 +874,17 @@ export default function RequestReviewPanel({
       bulkUpdateMutation.mutate(
         { ids, updates },
         {
-          onSuccess: () => {
-            if (priors.length === 0) return
+          onSuccess: ({ saved }) => {
+            // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
+            const undo = priors.filter((r) => saved.includes(r.id))
+            if (undo.length === 0) return
             undoStack.push({
               id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              label: `Reverted ${labelVerb} of ${priors.length} request${priors.length === 1 ? '' : 's'}`,
+              label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
               inverse: async () => {
-                await Promise.all(
-                  priors.map((p) =>
-                    pb
-                      .collection('bunk_requests')
-                      .update(p.id, { status: p.status, staff_touched: true })
-                  )
-                )
+                const { failed } = await saveEachRequest(undo, undoStatus)
                 invalidateRequestQueries(queryClient)
+                if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
               },
             })
           },
@@ -840,29 +984,24 @@ export default function RequestReviewPanel({
           updates.requestee_id !== undefined ? updates.requestee_id : request.requestee_id
         const newType = updates.request_type ?? request.request_type
 
-        validateChange({
+        const conflict = validateChange({
           requestId: request.id,
           requesterId: request.requester_id,
           newRequesteeId,
           newType,
           sessionId: request.session_id,
-        })
-
-        // Check if validation found conflicts
-        if (conflicts.length > 0) {
-          const conflict = conflicts[0]
-          if (conflict) {
-            setConflictingRequest(conflict.conflictingRequest)
-            setPendingUpdate({ id: request.id, updates, request })
-            return // Don't proceed with update, show conflict dialog instead
-          }
+        })[0]
+        if (conflict) {
+          setConflictingRequest(conflict.conflictingRequest)
+          setPendingUpdate({ id: request.id, updates, request })
+          return // Don't proceed with update, show conflict dialog instead
         }
       }
 
       // No conflict, proceed with update
       updateRequestMutation.mutate({ id: request.id, updates })
     },
-    [validateChange, conflicts, updateRequestMutation]
+    [validateChange, updateRequestMutation]
   )
 
   // Handle conflict resolution - proceed with update despite conflict
@@ -892,13 +1031,14 @@ export default function RequestReviewPanel({
   // list directly would let an active search hide a legitimate member and open
   // a one-item dialog.
   const openMergeFor = useCallback(
-    (ids: Set<string>) => {
-      mergeDialog.open(
-        orderByTablePosition(
+    (ids: Set<string>, offer?: MergeOffer) => {
+      mergeDialog.open({
+        requests: orderByTablePosition(
           requests.filter((r) => ids.has(r.id)),
           sortedRequests
-        )
-      )
+        ),
+        offer,
+      })
     },
     [requests, sortedRequests, mergeDialog]
   )
@@ -915,7 +1055,16 @@ export default function RequestReviewPanel({
       // reading it in this same handler would snapshot the PREVIOUS selection.
       // The conditional mount this replaced was immune because it mounted a
       // render later, after the memo had recomputed.
-      openMergeFor(selectedIds)
+      // The edit was never saved, so the window is told what it asked for: the camper just picked is on the
+      // other request; a type just picked goes on the edited one. The merge keeps that one's status, so a declined
+      // one gives way to the other: it names the same camper, and a live request must not end up hidden behind it.
+      const { id, updates, request } = pendingUpdate
+      const keepEdited = updates.requestee_id === undefined && request.status !== 'declined'
+      openMergeFor(selectedIds, {
+        targetId: keepEdited ? id : conflictingRequest.id,
+        type: updates.request_type ?? request.request_type,
+        approve: updates.status === 'resolved', // what a camper pick would have saved
+      })
       clearConflicts()
       setPendingUpdate(null)
       setConflictingRequest(null)
@@ -928,19 +1077,6 @@ export default function RequestReviewPanel({
     setPendingUpdate(null)
     setConflictingRequest(null)
   }, [clearConflicts])
-
-  const getRequestTypeLabel = (type: string) => {
-    switch (type) {
-      case 'bunk_with':
-        return 'Bunk With'
-      case 'not_bunk_with':
-        return 'Not Bunk With'
-      case 'age_preference':
-        return 'Age Preference'
-      default:
-        return type
-    }
-  }
 
   const requestTypes = ['bunk_with', 'not_bunk_with', 'age_preference']
 
@@ -982,6 +1118,7 @@ export default function RequestReviewPanel({
 
   return (
     <>
+      {requestsStale && <FailedLine onRetry={() => void refetchRequests()} />}
       <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
         <ToolbarRow variant="requestsHead">
@@ -990,7 +1127,7 @@ export default function RequestReviewPanel({
             <Filter className="text-primary h-5 w-5" />
             <ToolbarText variant="requestsTitle">Requests</ToolbarText>
             {reviewCount > 0 && (
-              <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+              <Chip shape="pill" tone="amber">
                 {reviewCount}
               </Chip>
             )}
@@ -1011,7 +1148,7 @@ export default function RequestReviewPanel({
           />
 
           {/* Create Button */}
-          <button onClick={() => createDialog.open(true)} className={BUTTON_LOOK.lodgePrimaryTouch}>
+          <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Create</span>
           </button>
@@ -1034,7 +1171,7 @@ export default function RequestReviewPanel({
                 )
               }}
               disabled={updateRequestMutation.isPending}
-              className={BUTTON_LOOK.lodgeSecondaryTouch}
+              className={KIT_BTN2}
               title={undoStack.peek()?.label ?? 'Undo last action'}
               aria-label={`Undo (${undoStack.stackSize})`}
             >
@@ -1043,8 +1180,10 @@ export default function RequestReviewPanel({
             </button>
           )}
 
-          {/* Total count */}
-          <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          {/* Total count: none until the list is read, never "0 total" */}
+          {!isLoading && !requestsFailed && (
+            <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          )}
         </ToolbarRow>
 
         {/* Filter Bar — always visible, single row */}
@@ -1095,7 +1234,7 @@ export default function RequestReviewPanel({
                   }}
                   aria-pressed={isSelected}
                 >
-                  {getRequestTypeLabel(type)}
+                  {requestTypeLabel(type)}
                 </SwitchButton>
               )
             })}
@@ -1195,13 +1334,16 @@ export default function RequestReviewPanel({
             }}
           >
             {isLoading ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                Loading requests...
-              </StateLine>
+              <LoadingBlock>Loading requests...</LoadingBlock>
+            ) : requestsFailed ? (
+              <LoadError
+                label="request"
+                error={requestsError}
+                onRetry={() => void refetchRequests()}
+                frame={false}
+              />
             ) : sortedRequests.length === 0 ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                No requests match the current filters
-              </StateLine>
+              <EmptyPanel frame={false} title="No requests match the current filters" />
             ) : (
               <>
                 {/* Desktop Table Layout */}
@@ -1212,6 +1354,12 @@ export default function RequestReviewPanel({
                       request.requestee_id > 0 ? personMap.get(request.requestee_id) : undefined
                     const isExpanded = expandedRows.has(request.id)
                     const rowHasMultipleSources = hasMultipleSources(request)
+                    // After a split the links stay on this request, so its source list says which still count.
+                    const contributingSources = expandedSourceLinks.filter(
+                      (link) =>
+                        !Array.isArray(request.source_fields) ||
+                        request.source_fields.includes(link.source_field)
+                    )
 
                     return (
                       <div
@@ -1255,12 +1403,16 @@ export default function RequestReviewPanel({
                                         Contributing Sources
                                       </h4>
                                       {isLoadingExpandedSourceLinks ? (
-                                        <LoadingBlock variant="inline">
+                                        <StateLine loading as="div">
                                           Loading source details...
-                                        </LoadingBlock>
-                                      ) : expandedSourceLinks.length > 0 ? (
+                                        </StateLine>
+                                      ) : expandedSourceLinksFailed ? (
+                                        <StateLine tone="error" as="div">
+                                          Couldn&apos;t load the source details.
+                                        </StateLine>
+                                      ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
-                                          {expandedSourceLinks.map((source, idx) => {
+                                          {contributingSources.map((source, idx) => {
                                             return (
                                               <div
                                                 key={source.original_request_id || idx}
@@ -1276,10 +1428,7 @@ export default function RequestReviewPanel({
                                                     {formatSourceField(source.source_field)}
                                                   </span>
                                                   {source.is_primary && (
-                                                    <Chip
-                                                      shape="r-1.5x0.5-xs-m+f+gap-1"
-                                                      tone="primary_10.primary.nodark"
-                                                    >
+                                                    <Chip shape="pill" tone="ok">
                                                       <Star className="h-3 w-3" />
                                                       Primary
                                                     </Chip>
@@ -1443,19 +1592,13 @@ export default function RequestReviewPanel({
               <div>
                 <p className="mb-1.5 font-medium">Confidence:</p>
                 <div className="flex flex-wrap gap-2">
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50.forest-700.d-forest-900_30.forest-300"
-                  >
-                    <CheckCheck className="mr-1 h-3 w-3" /> 95%+ Auto-resolved
+                  <Chip shape="pill" tone="ok">
+                    <CheckCheck /> 95%+ Auto-resolved
                   </Chip>
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50_70.forest-600.d-forest-900_20.forest-400"
-                  >
-                    <CheckCircle className="mr-1 h-3 w-3" /> 85-94% Spot-check
+                  <Chip shape="pill" tone="ok">
+                    <CheckCircle /> 85-94% Spot-check
                   </Chip>
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-50.amber-700.d-amber-900_30.amber-300">
+                  <Chip shape="pill" tone="amber">
                     &lt;85% Review needed
                   </Chip>
                 </div>
@@ -1465,16 +1608,12 @@ export default function RequestReviewPanel({
                 <div className="flex flex-wrap gap-2">
                   {(['exact_match', 'needs_review', 'target_not_attending', 'other'] as const).map(
                     (reason) => (
-                      <Chip key={reason} shape="r-1.5x0.5-10-sb+f" tone={dispositionTone(reason)}>
+                      <Chip key={reason} shape="mark" tone={dispositionTone(reason)}>
                         {formatDispositionReason(reason)}
                       </Chip>
                     )
                   )}
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="forest-100.forest-700.d-forest-900_50.forest-300"
-                    className="flex-shrink-0"
-                  >
+                  <Chip shape="pill" tone="ok">
                     mutual
                   </Chip>
                 </div>
@@ -1528,8 +1667,8 @@ export default function RequestReviewPanel({
 
         {/* Merge Requests Modal — gated on the SNAPSHOT, not on `canMerge`
             (kindred#2538). An explicit null check, per useRetainedDialog: the
-            payload is an array, and `{data && …}` would be a truthiness test
-            on it. Clearing the selection on success no longer empties the card
+            hook's payload can be falsy, and `{data && …}` would be a truthiness
+            test on it. Clearing the selection on success no longer empties the card
             grid mid-fade, because the dialog is reading the snapshot. */}
         {mergeDialog.data !== null && (
           <MergeRequestsModal
@@ -1537,7 +1676,8 @@ export default function RequestReviewPanel({
             nonce={mergeDialog.nonce}
             afterLeave={mergeDialog.afterLeave}
             onClose={() => mergeDialog.close()}
-            requests={mergeDialog.data}
+            requests={mergeDialog.data.requests}
+            offer={mergeDialog.data.offer}
             onMergeComplete={() => {
               mergeDialog.close()
               setSelectedRequests(new Set())
@@ -1560,6 +1700,12 @@ export default function RequestReviewPanel({
             request={splitDialog.data}
             sourceLinks={sourceLinks}
             isLoadingSourceLinks={isLoadingSourceLinks}
+            sourceLinksFailed={absorbedRequestsFailed}
+            ownSourceFailed={ownSourceLinkFailed && splitOwnSource === SOURCE_UNREAD}
+            onRetrySources={() => {
+              if (absorbedRequestsFailed) void refetchAbsorbedRequests()
+              if (ownSourceLinkFailed) void refetchOwnSourceLink()
+            }}
             onSplitComplete={() => {
               splitDialog.close()
               toast.success('Request split successfully')
@@ -1588,17 +1734,14 @@ export default function RequestReviewPanel({
               </div>
             </div>
             <div className="flex justify-end gap-3">
-              <button
-                onClick={handleCancelConflict}
-                className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-              >
+              <button onClick={handleCancelConflict} className={KIT_BTN2}>
                 Cancel
               </button>
-              <button onClick={handleMergeConflict} className={BUTTON_LOOK.solidMdIcon}>
+              <button onClick={handleMergeConflict} className={KIT_BTN}>
                 <GitMerge className="h-4 w-4" />
                 Merge Requests
               </button>
-              <button onClick={handleProceedDespiteConflict} className={BUTTON_LOOK.amberMd}>
+              <button onClick={handleProceedDespiteConflict} className={KIT_BTN2}>
                 Create Anyway
               </button>
             </div>
@@ -1629,7 +1772,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkApprove}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.forestTouch}
+            className={KIT_BTN}
           >
             <CheckCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Approve</span>
@@ -1637,7 +1780,7 @@ export default function RequestReviewPanel({
           {mergeEligibility.canMerge && (
             <button
               onClick={() => openMergeFor(selectedRequests)}
-              className={BUTTON_LOOK.solidTouch}
+              className={KIT_BTN}
               title="Merge these two requests into one"
             >
               <GitMerge className="h-4 w-4" />
@@ -1647,7 +1790,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkReject}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.dangerFill}
+            className={KIT_BTN_DANGER}
           >
             <XCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Reject</span>
@@ -1688,11 +1831,7 @@ export default function RequestReviewPanel({
               : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
           </p>
           <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setBulkConfirm(null)}
-              className={BUTTON_LOOK.mutedTextSmRequestReview}
-            >
+            <button type="button" onClick={() => setBulkConfirm(null)} className={KIT_BTN2}>
               Cancel
             </button>
             <button
@@ -1701,9 +1840,7 @@ export default function RequestReviewPanel({
                 handleBulkConfirm(bulkConfirm.action)
                 setBulkConfirm(null)
               }}
-              className={
-                bulkConfirm.action === 'approve' ? BUTTON_LOOK.approveMd : BUTTON_LOOK.rejectMd
-              }
+              className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
             >
               {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
             </button>

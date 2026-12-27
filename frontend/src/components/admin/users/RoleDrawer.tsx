@@ -1,4 +1,4 @@
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { StateLine } from '../../../kit/States'
@@ -24,8 +24,7 @@ import { pbErrorText } from './pbErrorText'
 import { UserAvatar } from './UserAvatar'
 import { CanDoArea, CanDoItem } from './CanDo'
 import type { UsersPageProps } from './types'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { TEXT_LOOK } from '../../../kit/textLooks'
 
 interface RoleDrawerProps {
@@ -201,9 +200,7 @@ function DrawerBody({
         <section>
           <h4 className={TEXT_LOOK.drawerSectionHead}>People</h4>
           {holders.length === 0 ? (
-            <StateLine tone="mutedSm" as="span">
-              No one has this role.
-            </StateLine>
+            <StateLine as="span">No one has this role.</StateLine>
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -216,7 +213,7 @@ function DrawerBody({
               </ul>
               <button
                 type="button"
-                className={`${BUTTON_LOOK.quietSm13} mt-1.5 -ml-2.5`}
+                className={`${KIT_BTN2} mt-1.5`}
                 onClick={() => url.setRole(role.id)}
               >
                 <UsersIcon className="h-4 w-4" />
@@ -247,11 +244,7 @@ function DrawerBody({
           )}
         </section>
         {isAdmin && (
-          <button
-            type="button"
-            className={`${BUTTON_LOOK.lodgePrimary13} self-start`}
-            onClick={startEdit}
-          >
+          <button type="button" className={`${KIT_BTN} self-start`} onClick={startEdit}>
             <Pencil className="h-3.5 w-3.5" />
             Edit role
           </button>
@@ -364,22 +357,12 @@ function DrawerBody({
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-semibold">{p.short}</span>
               {on !== was && (
-                <Chip
-                  shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-                  tone={
-                    on
-                      ? 'emerald-600_15.emerald-700.d-nobg.emerald-400'
-                      : 'rose-100.rose-700.d-rose-900_30.rose-300'
-                  }
-                >
+                <Chip shape="mark" tone={on ? 'ok' : 'red'}>
                   {on ? 'adding' : 'removing'}
                 </Chip>
               )}
               {unusedOf(p.code) && (
-                <Chip
-                  shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                  tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                >
+                <Chip shape="pill" tone="red">
                   not checked anywhere
                 </Chip>
               )}
@@ -406,10 +389,10 @@ function DrawerBody({
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <label className={KIT_CAPTION_LOOKS.compact}>
+          <label className={KIT_FIELD_LABEL}>
             Name
             <input
-              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
+              className={`${KIT_FIELD} mt-1 w-full`}
               value={name}
               placeholder="e.g. Office Staff"
               onChange={(e) => {
@@ -418,11 +401,11 @@ function DrawerBody({
               }}
             />
           </label>
-          <div className={KIT_CAPTION_LOOKS.compact}>
+          <div className={KIT_FIELD_LABEL}>
             <label>
               Slug
               <input
-                className={`${KIT_FIELD_LOOKS.drawerMono} w-full`}
+                className={`${KIT_FIELD} mt-1 w-full`}
                 value={slug}
                 placeholder="health-center"
                 disabled={Boolean(role?.is_system)}
@@ -438,10 +421,10 @@ function DrawerBody({
               </span>
             )}
           </div>
-          <label className={`${KIT_CAPTION_LOOKS.compact} col-span-2`}>
+          <label className={`${KIT_FIELD_LABEL} col-span-2`}>
             Description
             <textarea
-              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
+              className={`${KIT_FIELD_AREA} mt-1 w-full`}
               rows={2}
               value={description}
               placeholder="Who this role is for"
@@ -491,23 +474,19 @@ function DrawerBody({
               <button
                 type="button"
                 disabled={busy}
-                className={BUTTON_LOOK.dangerSm}
+                className={KIT_BTN_DANGER}
                 onClick={() => deleteMutation.mutate(role.id)}
               >
                 Delete role
               </button>
-              <button
-                type="button"
-                className={BUTTON_LOOK.quietSm}
-                onClick={() => setConfirmDelete(false)}
-              >
+              <button type="button" className={KIT_BTN2} onClick={() => setConfirmDelete(false)}>
                 Keep it
               </button>
             </div>
           ) : (
             <button
               type="button"
-              className={`${BUTTON_LOOK.warnLinkXs} self-start`}
+              className={`${KIT_LINK_SM_DANGER} inline-flex items-center gap-1 self-start`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -548,15 +527,10 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button type="button" onClick={cancel} className={BUTTON_LOOK.quietSm}>
+            <button type="button" onClick={cancel} className={KIT_BTN2}>
               {isNew ? 'Cancel' : 'Discard'}
             </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={!ok || busy}
-              className={BUTTON_LOOK.solidSm}
-            >
+            <button type="button" onClick={onSave} disabled={!ok || busy} className={KIT_BTN}>
               <Check className="h-3.5 w-3.5" />
               {isNew ? 'Create role' : 'Save changes'}
             </button>

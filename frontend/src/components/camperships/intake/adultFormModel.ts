@@ -4,9 +4,8 @@
  * read's warn row. Pure; the server decided every match, figure and note.
  */
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatCampDateTime } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
-import { aidCellShortName } from '../sessions/sessionShort'
+import { formatCampDateTime, formatCampTime } from '../../../kit/dates'
+import { formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,
@@ -24,6 +23,7 @@ import type {
 import {
   amberAid,
   campDayOf,
+  cellName,
   fullName,
   inChip,
   inSegment,
@@ -34,6 +34,7 @@ import {
   type IntakeSegment,
   type SessionIndex,
 } from './intakeModel'
+import { unlinkEffect, type Holder } from './linkedForm'
 
 /** A run of words, bold or plain: the panels' and editors' lines, drawn by the component. */
 export interface Seg {
@@ -43,21 +44,9 @@ export interface Seg {
 
 const who = (actor: string | undefined) => INTAKE_WORDS.who(actor ?? '')
 const day = (iso: string | undefined) => (iso ? campDayOf(iso) : '')
-/** "2:20 PM": a stored time's clock on camp time. */
-const clock = (iso: string) => {
-  const [hour = '', minute] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
-  if (minute === undefined) return ''
-  const h = Number(hour)
-  return `${String(h % 12 === 0 ? 12 : h % 12)}:${minute} ${h < 12 ? 'AM' : 'PM'}`
-}
-/** "Nov 12, 2:20 PM". */
-const dayClock = (iso: string) => {
-  const [month, d] = formatCampDateTime(iso).split(' ')
-  return `${month ?? ''} ${d ?? ''}, ${clock(iso)}`
-}
 
 /** "A", "A and B", "A, B and C". */
-function andList(items: readonly string[]): string {
+export function andList(items: readonly string[]): string {
   if (items.length <= 1) return items.join('')
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] ?? ''}`
 }
@@ -67,11 +56,6 @@ const SIGNAL_ORDER: readonly MatchSignal[] = ['name', 'birthdate', 'email']
 const signalWords = (signals: readonly MatchSignal[]) =>
   andList(SIGNAL_ORDER.filter((s) => signals.includes(s)))
 
-/** A session in the one-line short form a reader names a weekend by: "Family Camp 4", "Family Camp 4 Adults". */
-function weekendShort(id: number, names: SessionIndex): string {
-  const s = names.get(id)
-  return s === undefined ? 'a session' : aidCellShortName(s.name, s.session_type)
-}
 const firstSession = (c: FormCandidateOut | undefined) => c?.session_cm_ids?.[0] ?? 0
 /** The read leaves empty lists and words out of the JSON: these read them back as empty. */
 const candidatesOf = (r: FormResponseOut): readonly FormCandidateOut[] => r.candidates ?? []
@@ -124,15 +108,16 @@ export function figureRows(
 ): FigureRow[] {
   return PRICED.map(({ field, label }) => {
     const f = figureOf(r, field)
-    const value = f === undefined || f.value === null ? null : formatMoney(f.value)
     const later = flagged === null ? undefined : figureOf(flagged, field)
+    const money = moneyApart([f?.value, later?.value])
+    const value = f === undefined || f.value === null ? null : money(f.value)
     const differs =
       later !== undefined && later.value !== null && later.value !== (f?.value ?? null)
     // Only the parse note and the flagged one: the read sends no words for what the rules make of a figure.
     const notes = [
       f?.note ?? '',
       differs && flagged !== null
-        ? `the ${day(flagged.submitted_at)} response says ${formatMoney(later.value ?? 0)}: flagged, not applied`
+        ? `the ${day(flagged.submitted_at)} response says ${money(later.value ?? 0)}: flagged, not applied`
         : '',
     ].filter((n) => n !== '')
     return { label: label(year), value, note: notes.join(' · ') }
@@ -226,7 +211,8 @@ function severalMatch(candidates: readonly FormCandidateOut[]): {
 
 export function matchEvidence(
   r: FormResponseOut,
-  names: SessionIndex
+  names: SessionIndex,
+  year: number
 ): { segs: Seg[]; muted: string } {
   const candidates = candidatesOf(r)
   const [first] = candidates
@@ -238,7 +224,7 @@ export function matchEvidence(
           segs: [
             { text: 'Suggested: ' },
             { text: `${countWords(candidates.length)} people`, bold: true },
-            { text: ` registered for ${weekendShort(weekendOf(r), names)} ${m.verb}` },
+            { text: ` registered for ${cellName(weekendOf(r), names)} ${m.verb}` },
             { text: m.clues, bold: true },
             { text: m.tail },
           ],
@@ -259,9 +245,9 @@ export function matchEvidence(
       return {
         segs: [
           { text: 'Chose ' },
-          { text: weekendShort(weekendOf(r), names), bold: true },
+          { text: cellName(weekendOf(r), names), bold: true },
           { text: ', registered for ' },
-          { text: weekendShort(firstSession(first), names), bold: true },
+          { text: cellName(firstSession(first), names), bold: true },
         ],
         muted: `· ${wordsOr(first?.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}, in another weekend`,
       }
@@ -272,24 +258,32 @@ export function matchEvidence(
           segs: [{ text: unreadWords(r), bold: true }],
           muted:
             first === undefined
-              ? `· no clear match among ${String(registrationYear(r))} registrations`
+              ? `· no clear match among ${String(year)} registrations`
               : `· ${wordsOr(first.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}`,
         }
       return {
-        segs: [{ text: `No ${String(registrationYear(r))} registration found`, bold: true }],
+        segs: [{ text: `No ${String(year)} registration found`, bold: true }],
         muted: '· checked every hour',
       }
     case 'ignored':
       return {
         segs: [{ text: 'Ignored', bold: true }],
-        muted: `· no match was tried after ${who(r.ignored_by)} ignored it. Link… shows who it matches`,
+        // One deleted in Google stays on its person's row, which has no Link… for it.
+        muted:
+          r.form_status === 'deleted'
+            ? `· by ${who(r.ignored_by)}, ${day(r.ignored_at)}`
+            : `· no match was tried after ${who(r.ignored_by)} ignored it. Link… shows who it matches`,
       }
     case 'staff':
       return {
         segs: [
           { text: `Linked by ${who(r.linked_by)}${r.linked_at ? `, ${day(r.linked_at)}` : ''}` },
         ],
-        muted: registeredWords(first, names),
+        // The candidates are the suggestions from before the link, and staff may have linked someone else.
+        muted: registeredWords(
+          candidates.find((c) => c.person_cm_id === r.person_cm_id),
+          names
+        ),
       }
     default: {
       const signals = signalsOf(first)
@@ -303,14 +297,6 @@ export function matchEvidence(
       }
     }
   }
-}
-
-/** The season a response is for: its submit year, or the next one when it came in autumn for next summer. */
-export function registrationYear(r: FormResponseOut): number {
-  const at = r.submitted_at ?? ''
-  const y = Number(at.slice(0, 4))
-  const m = Number(at.slice(5, 7))
-  return Number.isFinite(y) && m >= 9 ? y + 1 : y
 }
 
 function registeredWords(c: FormCandidateOut | undefined, names: SessionIndex): string {
@@ -339,10 +325,10 @@ const otherFigures = (o: SupersededOut, year: number) =>
  */
 export function responseLines(
   r: FormResponseOut,
+  year: number,
   change: FormChangeOut | null = null,
   flagged: FormResponseOut | null = null
 ): Array<{ text: string; current: boolean }> {
-  const year = registrationYear(r)
   const open = change !== null && change.reviewed !== true ? change : null
   const isFlagged = open?.kind === 'changed_after_decision'
   const deletedOn = change?.kind === 'deleted' && change.at ? ` ${day(change.at)}` : ''
@@ -384,12 +370,12 @@ export function responseLines(
 
 // ── a response no person holds: its Camper and Became cells, and its second line ─────────────
 
-export function responseCamper(r: FormResponseOut) {
+export function responseCamper(r: FormResponseOut, year: number) {
   return {
     name: `“${typedName(r)}”`,
     title: `Typed on the form: “${typedName(r)}”`,
     chip: 'not linked',
-    chipTitle: `No person yet: Link… picks one from the ${String(registrationYear(r))} registrations`,
+    chipTitle: `No person yet: Link… picks one from the ${String(year)} registrations`,
   }
 }
 
@@ -400,12 +386,12 @@ const IGNORE_WORDS: Readonly<Record<IgnoreKind, (year: number) => string>> = {
   other: () => 'other',
 }
 
-export function ignoredWords(r: FormResponseOut) {
+export function ignoredWords(r: FormResponseOut, year: number) {
   const kind = r.ignored_kind
   return {
     who: who(r.ignored_by),
     day: day(r.ignored_at),
-    kind: kind === undefined || kind === '' ? '' : IGNORE_WORDS[kind](registrationYear(r)),
+    kind: kind === undefined || kind === '' ? '' : IGNORE_WORDS[kind](year),
     reason: r.ignored_reason ?? '',
   }
 }
@@ -427,11 +413,11 @@ function unreadTitle(r: FormResponseOut): string {
 
 export function responseBecame(
   r: FormResponseOut,
-  names: SessionIndex
+  names: SessionIndex,
+  year: number
 ): { tone: PillTone; words: string; why: string; title: string } {
   const candidates = candidatesOf(r)
   const [first] = candidates
-  const year = String(registrationYear(r))
   switch (r.match_status) {
     case 'suggested': {
       const people = candidates.map((c) => wordsOr(c.camper_name, 'someone')).join(' or ')
@@ -441,14 +427,14 @@ export function responseBecame(
           tone: 'amber',
           words: 'Suggested',
           why: `${people} · ${m.why}`,
-          title: `Suggested: ${countWords(candidates.length)} people registered for ${weekendShort(weekendOf(r), names)} ${m.verb}${m.clues}${m.tail}. Link… shows them with their evidence.`,
+          title: `Suggested: ${countWords(candidates.length)} people registered for ${cellName(weekendOf(r), names)} ${m.verb}${m.clues}${m.tail}. Link… shows them with their evidence.`,
         }
       }
       return {
         tone: 'amber',
         words: 'Suggested',
         why: `${people} · ${signalWords(signalsOf(first))}`,
-        title: `Suggested: one person registered for ${weekendShort(weekendOf(r), names)} matches on ${signalWords(signalsOf(first))}. Link… shows the evidence.`,
+        title: `Suggested: one person registered for ${cellName(weekendOf(r), names)} matches on ${signalWords(signalsOf(first))}. Link… shows the evidence.`,
       }
     }
     case 'registered_elsewhere':
@@ -459,7 +445,7 @@ export function responseBecame(
         title: `Registered elsewhere: ${wordsOr(first?.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}, but is registered for ${fullName(firstSession(first), names)}, not the ${fullName(weekendOf(r), names)} the form chose. No request until staff link the response or the choice matches.`,
       }
     case 'ignored': {
-      const w = ignoredWords(r)
+      const w = ignoredWords(r, year)
       return {
         tone: 'stone',
         words: 'Ignored',
@@ -478,35 +464,37 @@ export function responseBecame(
       return {
         tone: 'sky',
         words: 'Not registered',
-        why: `No ${year} registration found · checked hourly`,
-        title: `Not registered: no one registered for any ${year} session matches. The dashboard checks again every hour and links it once they register.`,
+        why: `No ${String(year)} registration found · checked hourly`,
+        title: `Not registered: no one registered for any ${String(year)} session matches. The dashboard checks again every hour and links it once they register.`,
       }
   }
 }
 
-export function responseNoRequestLine(r: FormResponseOut): string {
+export function responseNoRequestLine(r: FormResponseOut, year: number): string {
   if (r.match_status === 'ignored') {
-    const w = ignoredWords(r)
+    const w = ignoredWords(r, year)
     const why = [w.kind, w.reason === '' ? '' : `“${w.reason}”`].filter(Boolean).join(': ')
     return `Ignored by ${w.who}, ${w.day} · ${why} · never matched again`
   }
   return `No request until the response is linked · typed “${typedName(r)}”`
 }
 
+/** The weekend a response chose, the short way, or its own words when they name no session. */
+export function askedWeekend(r: FormResponseOut, names: SessionIndex): string {
+  const s = names.get(weekendOf(r))
+  return s === undefined ? wordsOr(r.program_choice, 'a weekend') : s.cell
+}
+
 /** Form asked for a response no person holds: the weekend chosen the short way (callout 2: no program prefix). */
 export function responseAsked(
   r: FormResponseOut,
   names: SessionIndex,
-  programs: Readonly<Record<string, string>>
+  programs: Readonly<Record<string, string>>,
+  money: typeof formatMoney = formatMoney
 ): { main: string; title: string } {
-  const s = names.get(weekendOf(r))
-  const what =
-    s === undefined
-      ? wordsOr(r.program_choice, 'a weekend')
-      : aidCellShortName(s.name, s.session_type)
-  const ask = r.ask == null ? 'ask unknown' : formatMoney(r.ask)
+  const ask = r.ask == null ? 'ask unknown' : money(r.ask)
   return {
-    main: `${what} · ${ask}`,
+    main: `${askedWeekend(r, names)} · ${ask}`,
     title: `${programLabel(programs, r.program_key ?? '')} “${r.program_choice ?? ''}” · ${ask} · the adult aid form (the Google form)`,
   }
 }
@@ -591,7 +579,7 @@ function incompleteLead(g: GoogleFormStatusOut, at: string): string {
 }
 
 function pullTrouble(g: GoogleFormStatusOut): PullTrouble | null {
-  const time = clock(g.last_pulled_at ?? '')
+  const time = formatCampTime(g.last_pulled_at ?? '')
   const at = time === '' ? '' : ` at ${time}`
   if (g.failed === true)
     return g.form_changed === true
@@ -622,8 +610,8 @@ export function lastReadWords(
   if (trouble !== null)
     return { text: `⚠ ${trouble.slot}`, title: `${trouble.lead} ${trouble.next}`, tone: 'warn' }
   return {
-    text: `Last read from Google: ${clock(g.last_pulled_at)}`,
-    title: `Adult aid form last read from Google ${dayClock(g.last_pulled_at)}. The dashboard reads it every hour.`,
+    text: `Last read from Google: ${formatCampTime(g.last_pulled_at)}`,
+    title: `Adult aid form last read from Google ${formatCampDateTime(g.last_pulled_at)}. The dashboard reads it every hour.`,
     tone: 'muted',
   }
 }
@@ -666,15 +654,40 @@ export interface FormEffect {
   readonly then?: string
 }
 
-export const ignoreEffects = (r: FormResponseOut): FormEffect[] => [
-  {
-    sym: 'ok',
-    lead: 'Leaves Responses to link',
-    then: '→ All forms shows it as Ignored, with your reason',
-  },
-  { sym: 'ok', lead: '', rest: `Never matched again, even if ${typedName(r)} registers later` },
-  { sym: 'info', lead: '', rest: 'Logged with your name' },
-]
+const LOGGED: FormEffect = { sym: 'info', lead: '', rest: 'Logged with your name' }
+
+/** What ignoring does, one effect per line. `held`: the person a linked form comes off, and so its request's too. */
+export function ignoreEffects(r: FormResponseOut, held: Holder | null = null): FormEffect[] {
+  const shown = '→ All forms shows it as Ignored, with your reason'
+  if (held === null)
+    return [
+      { sym: 'ok', lead: 'Leaves Responses to link', then: shown },
+      { sym: 'ok', lead: '', rest: `Never matched again, even if ${typedName(r)} registers later` },
+      LOGGED,
+    ]
+  // One deleted in Google keeps its person's row (the read marks it, never drops it), unless an earlier one of theirs
+  // for the weekend takes its place (rowForms). Linked again it would make no request, so nothing here undoes it.
+  if (r.form_status === 'deleted')
+    return [
+      unlinkEffect(r, held),
+      {
+        sym: 'info',
+        lead: '',
+        rest:
+          r.request?.if_unlinked === 'repriced'
+            ? 'The form no longer shows: their earlier one takes its place'
+            : `The form stays on ${held.name}'s row, marked Ignored`,
+      },
+      { sym: 'hand', lead: '', rest: "Can't be undone: Google no longer has the form" },
+      LOGGED,
+    ]
+  return [
+    { sym: 'ok', lead: `Leaves ${held.name}'s row`, then: shown },
+    unlinkEffect(r, held),
+    { sym: 'ok', lead: '', rest: 'Never matched again', then: '→ Link… on its row undoes it' },
+    LOGGED,
+  ]
+}
 
 // ── Link… ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -707,9 +720,10 @@ export function linkEffects(
   pick: LinkCandidateOut | null,
   names: SessionIndex,
   /** The people offered tie, so none is picked yet (`preselected`). */
-  tied = false
+  tied = false,
+  /** Link to Someone Else…: the person a linked form comes off, and so its request's too. */
+  held: Holder | null = null
 ): FormEffect[] {
-  const logged: FormEffect = { sym: 'info', lead: '', rest: 'Logged with your name' }
   const ignoreInstead: FormEffect = {
     sym: 'hand',
     lead: '',
@@ -726,7 +740,18 @@ export function linkEffects(
             : `${unreadWords(r)}, so it can't be linked`,
         then: '→ Ignore… on its row clears it',
       },
-      logged,
+      LOGGED,
+    ]
+  if (pick === null && held !== null)
+    return [
+      {
+        sym: 'hand',
+        lead: '',
+        rest: `Pick who it belongs to: until then it stays ${held.name}'s`,
+        then: '→ not listed? Search under Someone else',
+      },
+      ignoreInstead,
+      LOGGED,
     ]
   if (pick === null && tied)
     return [
@@ -737,7 +762,7 @@ export function linkEffects(
         then: '→ or leave it here until you know which',
       },
       ignoreInstead,
-      logged,
+      LOGGED,
     ]
   if (pick === null)
     return [
@@ -752,7 +777,7 @@ export function linkEffects(
             }),
       },
       ignoreInstead,
-      logged,
+      LOGGED,
     ]
   const sessions = pick.request_session_cm_ids ?? []
   const [session] = sessions
@@ -775,18 +800,19 @@ export function linkEffects(
     lead: `Links the response to ${wordsOr(pick.camper_name, 'them')}`,
     then: `→ ${makes}`,
   })
+  if (held !== null) out.push(unlinkEffect(r, held))
   if (sessions.length > 1)
     out.push({
       sym: 'hand',
       lead: '',
-      rest: `They are enrolled for ${andList(sessions.map((s) => weekendShort(s, names)))}, and the form names ${weekendOf(r) === 0 ? 'no one weekend' : `none of them`}`,
+      rest: `They are enrolled for ${andList(sessions.map((s) => cellName(s, names)))}, and the form names ${weekendOf(r) === 0 ? 'no one weekend' : `none of them`}`,
       then: '→ pick one with Settle Session… on its row',
     })
   else if (session !== undefined && weekendOf(r) !== 0 && session !== weekendOf(r))
     out.push({
       sym: 'hand',
       lead: '',
-      rest: `The request follows the registration, ${weekendShort(session, names)}, not the ${weekendShort(weekendOf(r), names)} the form chose`,
+      rest: `The request follows the registration, ${cellName(session, names)}, not the ${cellName(weekendOf(r), names)} the form chose`,
       then: '→ noted "session differs from the answer"',
     })
   out.push(
@@ -794,9 +820,9 @@ export function linkEffects(
       sym: 'ok',
       lead: '',
       rest: 'The hourly read never re-matches it',
-      then: '→ a wrong link is fixed with Link… again',
+      then: '→ a wrong link is fixed with Link to Someone Else… in their opened row',
     },
-    logged
+    LOGGED
   )
   return out
 }
@@ -826,7 +852,7 @@ export const GRID_SEGMENTS: ReadonlyArray<{
     value: 'look',
     label: 'Needs a look',
     title:
-      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, a request made from a registration ask that no one has reviewed, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
+      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
   },
   {
     value: 'link',
@@ -853,15 +879,23 @@ export function readGridSegment(raw: string | null, closed = false): GridSegment
   return raw === 'link' ? 'link' : readSegment(raw, closed)
 }
 
+/** One adult aid form on a person's row: the response, and what came of it after a decision (GF-4). */
+export interface RowForm {
+  /** The response a request is priced from, when a later one was flagged. */
+  readonly response: FormResponseOut
+  /** A second response after a decision, flagged and not applied: it replaced this one. */
+  readonly flagged: FormResponseOut | null
+  /** The open form change of the request decided on this response. */
+  readonly change: FormChangeOut | null
+}
+
 export type IntakeGridRow =
   | {
       readonly kind: 'row'
       readonly key: string
       readonly row: FormIntakeRowOut
-      /** The response the row's request is priced from. */
-      readonly response: FormResponseOut | null
-      /** A second response after a decision, flagged and not applied (GF-4): the row's response replaced by it. */
-      readonly flagged?: FormResponseOut | null | undefined
+      /** The adult's aid forms, the newest first: one per weekend they sent one for. Empty on every other row. */
+      readonly forms: readonly RowForm[]
     }
   | { readonly kind: 'response'; readonly key: string; readonly response: FormResponseOut }
 
@@ -873,9 +907,90 @@ const RESPONSE_ORDER: Readonly<Record<string, number>> = {
   unmatched: 2,
 }
 
+/** Two responses from one person for one weekend, as the hourly read groups them (a weekend not read: its words). */
+const sameWeekend = (a: FormResponseOut, b: FormResponseOut) =>
+  weekendOf(a) === weekendOf(b) &&
+  (weekendOf(a) !== 0 ||
+    (a.program_choice ?? '').trim().toLowerCase() === (b.program_choice ?? '').trim().toLowerCase())
+
+/**
+ * A person's adult aid forms, the newest first (`linked` is in the read's order): one per weekend, as the server keys
+ * a request per person and weekend. Both of one weekend show when neither replaced the other (a staff link stands).
+ * One deleted in Google comes after the live ones, and only when its weekend has no live one or a flagged request
+ * was decided on it.
+ *
+ * Each flagged request's change goes on the form that request was decided on. A newer response for the same weekend
+ * then sits beside it, not as a form of its own: the figures drawn are the ones that price the request.
+ */
+function rowForms(
+  row: FormIntakeRowOut,
+  linked: readonly FormResponseOut[],
+  responses: readonly FormResponseOut[]
+): readonly RowForm[] {
+  if (linked.length === 0) return []
+  const changes = (row.became ?? [])
+    .map((b) => b.form_change)
+    .filter((c): c is FormChangeOut => c != null && c.reviewed !== true)
+  const decidedOn = new Set(changes.map((c) => c.decided_response_id))
+  const live = linked.filter((r) => r.form_status !== 'deleted')
+  const deleted = linked.filter((r) => r.form_status === 'deleted')
+  const kept = deleted.filter(
+    (r, i) =>
+      decidedOn.has(r.response_id) ||
+      ![...live, ...deleted.slice(0, i)].some((other) => sameWeekend(other, r))
+  )
+  let forms = [...live, ...kept].map((response): RowForm => ({
+    response,
+    flagged: null,
+    change: null,
+  }))
+  for (const change of changes) {
+    const formOf = (id: string | undefined) =>
+      id ? forms.find((f) => f.response.response_id === id) : undefined
+    const flagsLater = change.kind === 'changed_after_decision'
+    // A read without the decided response falls back to the newest one that a form on the row replaced.
+    const decided =
+      responses.find(
+        (r) => change.decided_response_id && r.response_id === change.decided_response_id
+      ) ??
+      (flagsLater
+        ? responses
+            .filter((r) => r.match_status === 'superseded' && formOf(r.superseded_by) !== undefined)
+            .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0]
+        : undefined)
+    const own = formOf(decided?.response_id)
+    // Replaced, so on no row of its own, but still this person's. One staff linked to someone else is not.
+    const replaced = own === undefined && decided?.match_status === 'superseded'
+    // The hourly read leaves a deleted response's superseded_by alone, so it can name one replaced since: the later
+    // response is then the live form for the same weekend.
+    const later =
+      decided === undefined || !flagsLater || (own === undefined && !replaced)
+        ? undefined
+        : ((replaced ? formOf(decided.superseded_by) : undefined) ??
+          forms.find(
+            (f) =>
+              f !== own &&
+              f.response.form_status !== 'deleted' &&
+              sameWeekend(f.response, decided) &&
+              (f.response.submitted_at ?? '') > (decided.submitted_at ?? '')
+          ))
+    if (decided !== undefined && later !== undefined)
+      forms = forms
+        .filter((f) => f !== own)
+        .map((f) => (f === later ? { response: decided, flagged: later.response, change } : f))
+    else if (decided !== undefined && replaced)
+      forms = [...forms, { response: decided, flagged: null, change }]
+    else {
+      const on = own ?? (decided === undefined && forms.length === 1 ? forms[0] : undefined)
+      forms = forms.map((f) => (f === on ? { ...f, change } : f))
+    }
+  }
+  return forms
+}
+
 /**
  * The grid (mock v2 step 15): the responses to link first (Suggested, Registered elsewhere, Not registered), then each
- * Form intake row with its adult aid form response, then the ignored responses. A superseded response shows only in
+ * Form intake row with its adult aid forms, then the ignored responses. A superseded response shows only in
  * its successor's Responses panel; a response whose row is not in the read stays a row of its own, never dropped.
  */
 export function gridRows(
@@ -885,14 +1000,10 @@ export function gridRows(
   const current = responses.filter((r) => r.match_status !== 'superseded')
   const keys = new Set(rows.map((r) => r.key))
   const held = (r: FormResponseOut) => keys.has(r.row_key ?? '')
-  // A person's row opens onto their live response: one deleted in Google keeps the row's key too, and the read is
-  // newest first, so a deleted one never displaces it, older or newer.
-  const byRow = new Map<string, FormResponseOut>()
+  const onRow = new Map<string, FormResponseOut[]>()
   for (const r of current.filter(held)) {
     const key = r.row_key ?? ''
-    const kept = byRow.get(key)
-    if (kept === undefined || (kept.form_status === 'deleted' && r.form_status !== 'deleted'))
-      byRow.set(key, r)
+    onRow.set(key, [...(onRow.get(key) ?? []), r])
   }
   const loose = current
     .filter((r) => !held(r))
@@ -906,30 +1017,12 @@ export function gridRows(
   const toLink = loose.filter((r) => rank(r) < 9).sort((a, b) => rank(a) - rank(b))
   return [
     ...toLink,
-    ...rows.map((row): IntakeGridRow => {
-      const live = byRow.get(row.key) ?? null
-      // Decided on an earlier response, then sent again: the row opens onto the one that prices it, the newer beside.
-      // The job points every older response at the newest, so the one decided on is found by its id; a read without
-      // it falls back to the newest one the live response replaced.
-      const change = formChangeToReview(row)?.form_change
-      const replaced = (r: FormResponseOut) =>
-        live !== null && r.match_status === 'superseded' && r.superseded_by === live.response_id
-      const priced =
-        live !== null && change?.kind === 'changed_after_decision'
-          ? (responses.find(
-              (r) =>
-                replaced(r) &&
-                change.decided_response_id &&
-                r.response_id === change.decided_response_id
-            ) ??
-            responses
-              .filter(replaced)
-              .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0])
-          : undefined
-      return priced === undefined
-        ? { kind: 'row', key: row.key, row, response: live }
-        : { kind: 'row', key: row.key, row, response: priced, flagged: live }
-    }),
+    ...rows.map((row): IntakeGridRow => ({
+      kind: 'row',
+      key: row.key,
+      row,
+      forms: rowForms(row, onRow.get(row.key) ?? [], responses),
+    })),
     ...loose.filter((r) => rank(r) === 9),
   ]
 }

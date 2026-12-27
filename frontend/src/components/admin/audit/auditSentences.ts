@@ -6,12 +6,18 @@
  * A sentence is a list of parts; AuditLogTab renders `strong` in bold, `chip`
  * as the role/persona chip and `mono` in small monospace (mockup v8).
  *
+ * The page's search runs on the server, which keeps its own copy of these words
+ * (api/services/admin_audit_log_words.py). Change a sentence here, there and in
+ * tests/fixtures/audit_log_lines.json together.
+ *
  * Controller ruling (2026-09-26): `user_roles` grants, removals and updates
  * are type `access` (the Go writer classifies them so) — `roles` is reserved
  * for role *definitions* (the `roles` collection). `accessSentence` handles
  * `user_roles` first, ahead of the `_superusers` check.
  */
 import { formatDateLook } from '../../../kit/dateFormats'
+import { formatCampTime, formatLongDate } from '../../../kit/dates'
+import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -131,7 +137,7 @@ function viewAsSentence(entry: AuditEntry): SentencePart[] {
   return [
     t('previewed as '),
     chip(persona),
-    t(`, from ${clockTime(entry.created)} (no end recorded)`),
+    t(`, from ${formatCampTime(entry.created)} (no end recorded)`),
   ]
 }
 
@@ -174,8 +180,105 @@ function lineageSentence(entry: AuditEntry): SentencePart[] {
   return [t(undid + did), b(session), ...(rest ? [t(rest)] : [])]
 }
 
+/** A session's fee fields in the order and words Manage > Registration shows them. */
+const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
+  ['price', 'fee'],
+  ['family_rate_standard', 'fee'],
+  ['family_rate_infant', 'infant fee'],
+]
+
+/** "2027-03-15" → "Mar 15, 2027". */
+const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+/** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
+const feeWords = (value: unknown): string | null =>
+  typeof value === 'number' ? formatExactMoney(value) : null
+
+/** What a season fact held before and after, in staff words. The server logs a blank as null. */
+function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
+  const before = entry.before ?? {}
+  const after = entry.after ?? {}
+  if (entry.action === 'aid_deadline')
+    return [
+      {
+        field: 'aid deadline',
+        before: dayWords(before['value']),
+        after: dayWords(after['value']),
+      },
+    ]
+  if (entry.action !== 'session_fee') return null
+  return FEE_WORD.filter(([field]) => entry.fields?.includes(field)).map(([field, word]) => ({
+    field: word,
+    before: feeWords(before[field]),
+    after: feeWords(after[field]),
+  }))
+}
+
+/** The verb for a change, and the words that follow the thing it changed. */
+function changeWords({ before, after }: FieldChange, moved: string): [did: string, how: string] {
+  if (before === null) return ['set', ` to ${after ?? 'blank'}`]
+  if (after === null) return ['cleared', `, which was ${before}`]
+  return [moved, ` from ${before} to ${after}`]
+}
+
+/** "changed Family Camp 1's fee from $500 to $550 and infant fee from $100 to $120 (2027)". */
+function feeSentence(entry: AuditEntry): SentencePart[] {
+  const changes = (seasonFactChanges(entry) ?? []).map((change) => {
+    const [did, how] = changeWords(change, 'changed')
+    return { did, what: change.field + how }
+  })
+  const did = changes[0]?.did ?? 'changed'
+  const what = changes.map((c) => (c.did === did ? c.what : `${c.did} its ${c.what}`))
+  return [
+    t(`${did} `),
+    b(firstText(entry.target_label, entry.record_id)),
+    t(`'s ${what.join(did === 'cleared' ? ', and ' : ' and ')} (${str(detailOf(entry)['year'])})`),
+  ]
+}
+
+/** "moved the 2027 aid deadline from Mar 1 to Mar 15". A day outside the season's year keeps its own year. */
+function deadlineSentence(entry: AuditEntry): SentencePart[] {
+  const year = str(detailOf(entry)['year'])
+  const change = seasonFactChanges(entry)?.[0]
+  const [did, how] = change ? changeWords(change, 'moved') : ['changed', '']
+  return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
+}
+
+const GEO_ACTIONS: ReadonlySet<string> = new Set(['geo_save', 'geo_undo'])
+
+const GEO_DID: Readonly<Record<string, string>> = {
+  merge: 'merged',
+  mapping: 'mapped',
+  rename: 'renamed',
+  approval: 'approved',
+  rejection: 'rejected',
+}
+
+/** An approval and a rejection keep the name they are about, so there is no second name to show. */
+const keepsName = (entry: AuditEntry) =>
+  ['approval', 'rejection'].includes(str(detailOf(entry)['kind']))
+
+/** "merged the school Oakwood Academy into Oakwood Day School (2026)", and "undid the school merge of ...". */
+function geoSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const kind = firstText(str(d['kind']), 'change')
+  const undo = entry.action === 'geo_undo'
+  const becomes = firstText(str((undo ? entry.before : entry.after)?.['becomes']), 'another name')
+  const did = undo
+    ? `undid the ${str(d['category'])} ${kind} of `
+    : `${GEO_DID[kind] ?? 'changed'} the ${str(d['category'])} `
+  return [
+    t(did),
+    b(firstText(entry.target_label, entry.record_id)),
+    ...(keepsName(entry) ? [] : [t(kind === 'merge' ? ' into ' : ' to '), b(becomes)]),
+    t(` (${str(d['year'])})`),
+  ]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (GEO_ACTIONS.has(entry.action)) return geoSentence(entry)
+  if (entry.action === 'session_fee') return feeSentence(entry)
+  if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
   if (entry.action === 'session_lineage') return lineageSentence(entry)
   if (entry.action === 'roll_forward') {
@@ -316,11 +419,15 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
         : { field: 'role', before: null, after: role },
     ]
   }
+  const seasonFacts = seasonFactChanges(entry)
+  if (seasonFacts) return seasonFacts
   const before = entry.before ?? {}
   const after = entry.after ?? {}
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
-  return (entry.fields ?? []).map((field) => {
+  const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
+  const fields = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  return fields.map((field) => {
     const nameKeys = isUserRoleUpdate ? USER_ROLE_NAME_KEYS[field] : undefined
     if (nameKeys) {
       return {
@@ -368,22 +475,17 @@ export function sentenceText(parts: SentencePart[]): string {
 
 // ── Time ──────────────────────────────────────────────────────────────────────
 
-/** "16:20", West Coast time. */
-export function clockTime(iso: string): string {
-  return formatDateLook(new Date(iso), 'usClock24')
-}
-
-/** The When cell: "Fri, Sep 25 16:20". */
+/** The When cell: "Fri, Sep 25, 4:20 PM". */
 export function whenLabel(iso: string): string {
   const date = new Date(iso)
   const day = formatDateLook(date, 'usWeekdayMonthDay')
-  return `${day} ${clockTime(iso)}`
+  return `${day}, ${formatCampTime(iso)}`
 }
 
 /** The When cell's hover: full date, seconds and IP. */
 export function whenTitle(entry: AuditEntry): string {
   const date = new Date(entry.created)
   const day = formatDateLook(date, 'usWeekdayYearMonthDay')
-  const time = formatDateLook(date, 'usClock24Seconds')
-  return entry.ip ? `${day} ${time} · IP ${entry.ip}` : `${day} ${time}`
+  const time = formatDateLook(date, 'usClockSeconds')
+  return entry.ip ? `${day}, ${time} · IP ${entry.ip}` : `${day}, ${time}`
 }

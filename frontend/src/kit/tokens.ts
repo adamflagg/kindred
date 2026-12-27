@@ -97,20 +97,17 @@ export const KIT_CARD = HH_CARD
 /** cs-card-title 13.5/700: inside KIT_CARD, which sets 13.5. */
 export const KIT_CARD_TITLE = 'font-bold'
 /**
- * cs-card-title on a real h3/h2: fonts.css and index.css style bare headings OUTSIDE any cascade layer, so they
- * beat Tailwind's layered utilities (Fraunces, 30px). The important modifiers win until the app-wide fix (#2954).
+ * cs-card-title on a real h2, h3 or h4. The bare heading rules sit in the base layer (index.css), so these classes win.
  */
-export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} !font-sans !text-[13.5px] !leading-normal !tracking-[inherit]`
+export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} font-sans text-[13.5px] leading-normal tracking-[inherit]`
 /** Today's hero (design-language section 13 "The hero bar"): a 16/22 bold title and a 24/28 headline figure. */
 export const KIT_HERO_TITLE =
-  '!text-[16px] !leading-[22px] !font-bold !font-sans !tracking-[inherit] text-foreground'
+  'text-[16px] leading-[22px] font-bold font-sans tracking-[inherit] text-foreground'
 export const KIT_HERO_FIG =
   'text-[24px] leading-[28px] font-bold tabular-nums tracking-[-0.01em] text-foreground'
 export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] pt-3.5 pb-3'
 /** cs-body 13.5/20.25, for a block outside a card. */
 export const KIT_BODY = 'text-[13.5px] leading-normal'
-/** The mock's `.cf-empty`: a dashed card in muted body type, standing where a table or grid would. */
-export const KIT_EMPTY = `bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 ${KIT_BODY}`
 /** cs-label 13.5/600: a fold line's or a row's label. */
 export const KIT_LABEL = 'text-foreground text-[13.5px] leading-normal font-semibold'
 /** A card's sub-head, 12.5/18.75 600 (spec §6.2 D: "Which years count", "Applications and Round 1"). */
@@ -128,6 +125,22 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
+/** KIT_LINK_SM in red, for words that delete or stop something: Weekend Setup's Delete and Deactivate, a role's Delete. */
+export const KIT_LINK_SM_DANGER =
+  'text-red-700 dark:text-red-300 font-medium hover:underline text-xs'
+/** KIT_LINK_CELL in amber, for a count that waits on staff and goes to its list: Geo Data's "3 not on the map yet". */
+export const KIT_LINK_CELL_AMBER =
+  'text-amber-700 dark:text-amber-300 font-medium hover:underline text-sm'
+/** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
+export const KIT_LINK_INLINE = LINK_INK
+/** The same in grey, for a small action that isn't the point of its line (Add member, Back to batch view). */
+const QUIET_LINK_INK =
+  'text-muted-foreground hover:text-foreground cursor-pointer font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:no-underline'
+export const KIT_QUIET_LINK_SM = `${QUIET_LINK_INK} text-xs`
+export const KIT_QUIET_LINK_CELL = `${QUIET_LINK_INK} text-sm`
+/** KIT_QUIET_LINK_SM with a dotted line at rest: words that read as a note but open something ('set by staff'). */
+export const KIT_QUIET_LINK_SM_DOTTED =
+  'text-muted-foreground hover:text-foreground cursor-pointer border-b border-dotted border-current text-xs font-medium'
 /**
  * A person's name in a list of people, each opening that person (the guest panel's cabin-mates, owner
  * 2026-12-23): plain ink until pointed at, so a list of names doesn't read as a column of green links. 14px.
@@ -191,15 +204,61 @@ export const KIT_NUM = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 text-right ta
 /** The same box holding a value the page filled in from another box, not one staff typed: forest ink, 600. */
 export const KIT_NUM_FILLED = `${KIT_NUM.replace('text-foreground', 'text-primary')} font-semibold`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
-/** An editor's text or number field (.cf-field): 30px at 13.5px on card white. */
-export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
+/** Typed text keeps its own weight inside a bold label, and a field that can't be typed in dims like a picker does. */
+const FIELD_TYPED = 'font-normal disabled:cursor-not-allowed disabled:opacity-45'
+/**
+ * The app's one field (.cf-field; owner 2026-12-23, #3799): 30px at 13.5px on card white. A site adds placement, and for
+ * figures `text-right tabular-nums`.
+ */
+export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2 ${FIELD_TYPED}`
+/** The field with a KIT_FIELD_GLYPH in front, and room at its end for a clear button or a key cap. */
+export const KIT_FIELD_SEARCH = `${FIELD_FACE} ${CTL_FOCUS} pr-7 pl-[34px] ${FIELD_TYPED}`
+/** The glyph in a KIT_FIELD_SEARCH; the two share a `relative` box. */
+export const KIT_FIELD_GLYPH =
+  'text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2'
+/** The field over several lines: the same face, as tall as its `rows`, and staff can drag it taller. */
+export const KIT_FIELD_AREA = `${FIELD_FACE.replace('h-[30px]', 'min-h-16')} ${CTL_FOCUS} resize-y px-2 py-[5px] leading-normal ${FIELD_TYPED}`
+/** A picker drawn as a field whose picks sit inside it as chips: 30px, and it grows a line at a time. */
+export const KIT_FIELD_FRAME = `${FIELD_FACE.replace('h-[30px]', 'min-h-[30px]')} flex flex-wrap items-center gap-1.5 py-0.5 pr-2 pl-[34px]`
+/** A native select beside a field (`NativeSelect look="field"`), in the field picker's dress until it is a `Picker`. */
+export const KIT_FIELD_SELECT = `${FIELD_FACE} ${CTL_FOCUS} cursor-pointer px-2 font-medium disabled:cursor-not-allowed disabled:opacity-45`
+/** A field staff left empty and tried to save: amber, not an error's red. It reads the field's `aria-invalid`. */
+export const KIT_FIELD_MISSING =
+  'aria-[invalid=true]:border-amber-500 aria-[invalid=true]:dark:border-amber-400'
+/** A field's label: small, dark and bolder, no capitals (owner 2026-12-23, #3799). A label with an icon or badge adds `flex`. */
+export const KIT_FIELD_LABEL = 'text-foreground block text-[12.5px] leading-[18px] font-semibold'
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
-const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
+// One set for the whole app (owner 2026-12-23, #3803), taller in a dialog: `Modal` and `DialogFrame` mark
+// themselves `data-kit-dialog`, so a call site never picks a height. `justify-center` and `shrink-0` let one be
+// stretched (`w-full`, `flex-1`), and the icon's size is the button's, not the call site's.
+const BTN_BASE =
+  'box-border inline-flex cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+const BTN_TALL = 'in-data-kit-dialog:h-8 in-data-kit-dialog:px-3.5 in-data-kit-dialog:text-[13.5px]'
+const BTN_SHAPE = `${KIT_CTL_H} ${BTN_BASE} shrink-0 justify-center [&_svg]:size-3.5 [&_svg]:flex-none ${BTN_TALL}`
+const BTN_WHITE =
+  'bg-card border-border shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]'
 /** The primary action (Record a Commitment…, Save Funder). */
 export const KIT_BTN = `${BTN_SHAPE} bg-forest-700 border-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 dark:hover:bg-forest-600 dark:hover:border-forest-600`
+/** One part of what the main button runs, beside or below it (Sync's Run Phase down the page): the same green, pale. */
+export const KIT_BTN_SOFT = `${BTN_SHAPE} bg-secondary border-border/60 text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-secondary))]`
 /** The secondary action (Close, Back, Clear). */
-export const KIT_BTN2 = `${BTN_SHAPE} bg-card border-border text-foreground shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]`
+export const KIT_BTN2 = `${BTN_SHAPE} ${BTN_WHITE} text-foreground`
+/** The primary action that deletes, clears or turns down (Clear Assignments, Decline). */
+export const KIT_BTN_DANGER = `${BTN_SHAPE} border-red-700 bg-red-700 text-white dark:text-white hover:border-red-800 hover:bg-red-800 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-700 dark:hover:bg-red-700`
+/** The same as a second button, for a page where it isn't the main thing to do (Sign Out, Reset to Defaults). */
+export const KIT_BTN_DANGER2 = `${BTN_SHAPE} ${BTN_WHITE} text-red-700 hover:bg-[color-mix(in_oklab,var(--color-red-500)_9%,var(--color-card))] dark:text-red-300`
+// An icon with no words: a 26px square with no box of its own, on a page and in a dialog alike.
+const GLYPH_SHAPE =
+  'box-border inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-4 [&_svg]:flex-none'
+/** A close, an edit, a row's approve (`KIT_BTN_ICON` is the boxed one, for a season's chevrons). */
+export const KIT_GLYPH_BTN = `${GLYPH_SHAPE} text-muted-foreground hover:bg-muted hover:text-foreground`
+/** The same while what it turns on is on (the graph's help, a pinned run). */
+export const KIT_GLYPH_BTN_ON = `${GLYPH_SHAPE} bg-primary text-primary-foreground`
+/** The same when it deletes, clears or turns down. */
+export const KIT_GLYPH_BTN_DANGER = `${GLYPH_SHAPE} text-red-600 hover:bg-[color-mix(in_oklab,var(--color-red-500)_12%,transparent)] dark:text-red-400`
+/** The same on a green head or band. */
+export const KIT_GLYPH_BTN_ON_GREEN = `${GLYPH_SHAPE} text-white/80 hover:bg-[color-mix(in_oklab,white_10%,transparent)] hover:text-white dark:text-white/80 dark:hover:text-white`
 /** The secondary button holding one icon (a season's chevrons): a 26px square. */
 export const KIT_BTN_ICON =
   'border-border bg-card text-forest-700 hover:border-forest-300 hover:bg-forest-50 dark:text-forest-300 dark:hover:border-forest-600 dark:hover:bg-forest-900/40 box-border inline-grid h-[26px] w-[26px] flex-none cursor-pointer place-items-center rounded-lg border disabled:cursor-default disabled:opacity-35 disabled:hover:border-border disabled:hover:bg-card'
@@ -209,13 +268,13 @@ export const KIT_BTN_ICON =
  * than its neighbours; this one is the cell's own 20px line, so the row stays the grid's 30px.
  */
 export const KIT_ROW_BTN =
-  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
 /**
  * B4 (design-language rule 29; owner 2026-12-08): a row's MAIN action, the fix itself, as the forest row button. The
  * same 20px box as `KIT_ROW_BTN`, filled, so the one thing to do on the row is the first thing seen.
  */
 export const KIT_ROW_BTN_MAIN =
-  'border-forest-700 bg-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+  'border-forest-700 bg-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
 /** Rule 29: Mark Reviewed under the main action, small and grey: "I looked, and nothing needs changing". */
 export const KIT_ROW_BTN_QUIET =
   'border-border bg-card text-muted-foreground hover:bg-muted box-border inline-flex h-[18px] flex-none cursor-pointer items-center rounded-[6px] border px-1.5 text-[11px] leading-[14px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
@@ -229,22 +288,28 @@ export const KIT_ROW_ACTION_TAG =
  */
 export const SESSION_CHIP =
   'inline-flex cursor-pointer items-baseline rounded-[6px] px-1 -mx-1 text-left underline decoration-1 underline-offset-[3px] decoration-[color-mix(in_oklab,currentColor_40%,transparent)] hover:decoration-current'
-/** Rule 30: the tint of a chip whose session is where the fix is: forest (a request to check), amber (none), stone (cancelled). */
-export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>> = {
-  ok: 'bg-forest-50 ring-1 ring-inset ring-forest-200 dark:bg-forest-900/30 dark:ring-forest-800',
+/** Rule 30: the tint of a chip whose session is where the fix is: amber (no request), stone (cancelled). */
+export const SESSION_CHIP_FIX: Readonly<Record<'amber' | 'stone', string>> = {
   amber: 'bg-amber-50 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800',
   stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
 }
-/** Download CSV and Copy: the secondary button, the same on every page, always last on its row. */
-export const KIT_BTN_CSV = KIT_BTN2
+// A toolbar control, so it stays 26px beside the pickers of a dialog too.
+const BAR_SHAPE = `${KIT_CTL_H} ${BTN_BASE} flex-none`
+/** The white button on a dialog's toolbar (Open All, Close All), as tall as the switches beside it. */
+export const KIT_BTN2_BAR = `${BAR_SHAPE} ${BTN_WHITE} text-foreground`
+/** Download CSV and Copy: the white button, the same on every page, always last on its row. */
+export const KIT_BTN_CSV = KIT_BTN2_BAR
 /** The same button on a WHITE surface (a dialog, a white card), in the band's green: white on white disappears. */
-export const KIT_BTN_CSV_ON_WHITE = `${BTN_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
+export const KIT_BTN_CSV_ON_WHITE = `${BAR_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
 /** @deprecated The 38px tool button; Download CSV is the small one now. */
 export const KIT_BTN_TOOL = KIT_BTN_CSV
 
 // ── The one-row toolbar (§5; .cf-bar, .cf-status) ──
 export const KIT_TOOLBAR =
   'flex min-h-[30px] flex-nowrap items-center gap-2.5 text-[12.5px] leading-[18px]'
+/** A page's own header on the page itself, no card (Sync): the same row, wrapping, with a wider gap. */
+export const KIT_TOOLBAR_PAGE =
+  'flex min-h-[30px] flex-wrap items-center gap-x-3.5 gap-y-2 text-[12.5px] leading-[18px]'
 export const KIT_TOOLBAR_LEFT = 'flex min-w-0 flex-nowrap items-center gap-2.5'
 /** The right group may shrink only through its status slot; its controls are flex-none. */
 export const KIT_TOOLBAR_RIGHT = 'ml-auto flex min-w-0 flex-nowrap items-center gap-2'
@@ -262,12 +327,22 @@ export const KIT_FCHIP_WARN =
 // ── The segmented switcher (§18; .cf-seg): every single-choice view filter, counts inside ──
 export const KIT_SEG_WELL =
   'border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** The same well where its choices may not fit on one line: it grows a row instead of overflowing. */
+export const KIT_SEG_WELL_WRAP =
+  'border-border box-border inline-flex min-h-[26px] max-w-full flex-wrap gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** On a phone every button is 44px tall (index.css): the one-line well grows around them, and may wrap. */
+export const KIT_SEG_PHONE = 'max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
+/** A choice that is only an icon and its count: closer sides, so a row of them fits a narrow list. */
+export const KIT_SEG_BUTTON_ICON =
+  'inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */
 export const KIT_SEG_COUNT = 'ml-[3px] tabular-nums opacity-75'
+/** A choice's icon, before its label or its count. */
+export const KIT_SEG_ICON = 'mr-1 h-3.5 w-3.5 flex-none'
 /** A choice's second, amber count (the to-link flag): beside the count, never replacing it. */
 export const KIT_SEG_FLAG =
   'ml-1 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-bold'
@@ -325,7 +400,8 @@ export const KIT_FGRID_TWO =
 /** Payer Shares (#g6-shares): Household · Share · %, each in its own column, so the % is never covered. */
 export const KIT_FGRID_PAYER =
   'grid grid-cols-[max-content_minmax(0,1fr)_max-content_72px_max-content] items-center gap-x-2.5 gap-y-1.5'
-export const KIT_FGRID_LABEL = 'text-muted-foreground text-[12.5px] whitespace-nowrap'
+/** An editor grid's label: the field's label on one line (owner 2026-12-26). */
+export const KIT_FGRID_LABEL = `${KIT_FIELD_LABEL} whitespace-nowrap`
 /**
  * An editor's checkbox and its sentence (rule 14; Add a Request…'s "Record CampMinder's $X as Round 1, posted"): one
  * 30px row at 13.5px, the field height, so it lines up with the fields beside it. The row is the box's label.

@@ -30,6 +30,7 @@ let groupsResult: {
   isLoading: boolean
   isPending: boolean
   error: unknown
+  refetch?: () => void
 }
 
 /** True while a friend-group write is in flight — see the stale-write tests. */
@@ -101,6 +102,30 @@ function renderTab(props: Partial<Parameters<typeof WeekendFriendGroups>[0]> = {
 function householdToggle(name: RegExp) {
   return within(screen.getByTestId('friend-group-households')).getByRole('button', { name })
 }
+
+describe('when the groups cannot be read', () => {
+  const failure = { isLoading: false, isPending: false, error: new Error('read timed out') }
+  const FAILED = 'Failed to load friend group data: read timed out'
+
+  it('says so, not "None yet", and offers Try again', async () => {
+    const refetch = vi.fn()
+    groupsResult = { ...failure, data: undefined, refetch }
+    renderTab()
+
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(/None yet/)).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the groups on screen when only a later refresh fails', () => {
+    groupsResult = { ...failure, data: { groups: [] } }
+    renderTab()
+
+    expect(screen.getByText(/None yet/)).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+})
 
 describe('authoring a group', () => {
   it('says nothing is selected until a household is picked', () => {
@@ -319,6 +344,32 @@ describe('authoring a group', () => {
       />
     )
     expect(screen.queryByTestId('friend-group-action-bar')).not.toBeInTheDocument()
+  })
+
+  it('drops the picks and the name when the season changes under the same weekend id', async () => {
+    // CampMinder reuses a weekend's id across seasons, and the other season's
+    // roster is already cached: nothing loads in between, so nothing remounts.
+    // Without the year in the check, Create saved the households enrolled in
+    // both seasons as a partial group on the wrong one.
+    const user = userEvent.setup()
+    const { rerender } = renderTab()
+    await user.click(householdToggle(/Johnson/))
+    await user.click(householdToggle(/Garcia/))
+    await user.click(householdToggle(/Chen/))
+    await user.type(screen.getByLabelText('Group name'), 'Lake pals')
+
+    rerender(
+      <WeekendFriendGroups
+        year={2025}
+        sessionCmId={1000001}
+        parties={[JOHNSON, GARCIA]}
+        canManage
+        sessionType="family"
+      />
+    )
+    expect(screen.queryByTestId('friend-group-action-bar')).not.toBeInTheDocument()
+    await user.click(householdToggle(/Johnson/))
+    expect(screen.getByLabelText('Group name')).toHaveValue('')
   })
 })
 

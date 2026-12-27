@@ -1,4 +1,5 @@
 import { KIT_PANEL_RULE, KIT_PHEAD, KIT_POPEN_TEXT } from '../../../kit/tokens'
+import { RowAction } from '../../../kit/RowAction'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import {
   alsoLine,
@@ -12,6 +13,7 @@ import {
 } from './adultFormModel'
 import type { FormChangeOut, FormResponseOut } from './intakeTypes'
 import { campDayOf, type SessionIndex } from './intakeModel'
+import { formFixes, unlinkLine, type FormFix } from './linkedForm'
 
 const MUTED = 'text-muted-foreground'
 /**
@@ -52,6 +54,41 @@ function Note({ note }: { note: string }) {
   )
 }
 
+/** What a linked form's two buttons open: Link to Someone Else… or Ignore…, on that response. */
+export type OnFormFix = (response: FormResponseOut, kind: 'link' | 'ignore') => void
+
+/**
+ * Under Match, a form already linked (owner 2026-12-23): two quiet buttons to take it off this person, and what either
+ * does to the request it made. Its own panel holds them, never the row's action column: a wrong link is rare.
+ */
+function FormFixLine({
+  fix,
+  names,
+  onFix,
+}: {
+  fix: FormFix
+  names: SessionIndex
+  onFix: OnFormFix
+}) {
+  const { response } = fix
+  return (
+    <div data-form-fix="" className="mt-1">
+      <span className="flex flex-wrap items-center gap-1">
+        {fix.sent !== '' && <span className={`${MUTED} mr-0.5`}>{`${fix.sent} response:`}</span>}
+        {fix.link && (
+          <RowAction
+            tone="quiet"
+            label="Link to Someone Else…"
+            onClick={() => onFix(response, 'link')}
+          />
+        )}
+        <RowAction tone="quiet" label="Ignore…" onClick={() => onFix(response, 'ignore')} />
+      </span>
+      <span className={`${MUTED} mt-0.5 block`}>{unlinkLine(fix, names)}</span>
+    </div>
+  )
+}
+
 /**
  * An adult aid form response opened on Form intake (adult aid form design §10; mock v2 steps 14–16): its figures
  * with each parse note beside its figure (K2 a), the answers that price nothing on one line, the special
@@ -64,6 +101,8 @@ export function AdultFormPanels({
   names,
   change = null,
   flagged = null,
+  weekend = '',
+  onFix = null,
 }: {
   response: FormResponseOut
   year: number
@@ -72,14 +111,19 @@ export function AdultFormPanels({
   change?: FormChangeOut | null
   /** A second response after a decision, flagged and not applied: its figures sit beside this one's. */
   flagged?: FormResponseOut | null
+  /** The weekend it is for, when the row shows more than one form: it tells them apart. */
+  weekend?: string
+  /** Casework on an open season: a linked form's Link to Someone Else… and Ignore…. */
+  onFix?: OnFormFix | null
 }) {
-  const evidence = matchEvidence(response, names)
+  const evidence = matchEvidence(response, names, year)
+  const fixes = onFix === null ? [] : formFixes({ response, flagged, change })
   return (
     <div data-adult-form-panels="" className={PANELS}>
       <div className={LEFT}>
         <span
           className={KIT_PHEAD}
-        >{`Adult aid form · ${response.submitted_at ? campDayOf(response.submitted_at) : ''}`}</span>
+        >{`Adult aid form · ${response.submitted_at ? campDayOf(response.submitted_at) : ''}${weekend === '' ? '' : ` · ${weekend}`}`}</span>
         <div className={FIGS}>
           {figureRows(response, year, flagged).map((f, i) => (
             <div key={f.label} data-figure={PRICED_FIELDS[i]} className="contents">
@@ -111,9 +155,13 @@ export function AdultFormPanels({
           <Segs segs={evidence.segs} />
           {evidence.muted !== '' && <span className={MUTED}>{` ${evidence.muted}`}</span>}
         </span>
+        {onFix !== null &&
+          fixes.map((fix) => (
+            <FormFixLine key={fix.response.response_id} fix={fix} names={names} onFix={onFix} />
+          ))}
         <span className={`${KIT_PHEAD} mt-[7px]`}>Responses</span>
         <ul className="m-0 list-none p-0">
-          {responseLines(response, change, flagged).map((line, i) => (
+          {responseLines(response, year, change, flagged).map((line, i) => (
             // Two earlier responses can read alike (same day, same figures): the place keeps keys apart.
             <li
               key={`${String(i)}:${line.text}`}

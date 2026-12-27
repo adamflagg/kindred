@@ -36,13 +36,16 @@ const CANONICALS = vi.hoisted(() => ({
 }))
 const GAPS = vi.hoisted(() => ({
   data: {
-    canonical_no_coords: [{ name: 'Nowhere City', count: 2, percentage: 5, source_count: 1 }],
+    canonical_no_coords: [
+      { name: 'Nowhere City', count: 2, percentage: 5, source_count: 1, state_distribution: {} },
+    ],
     non_canonical_grouped: [
       { name: 'Test', count: 5, percentage: 10, source_count: 1, state_distribution: {} },
     ],
     non_canonical_ungrouped: [
       { name: 'Other', count: 3, percentage: 6, source_count: 1, state_distribution: {} },
     ],
+    matched: 2,
     total_gaps: 4,
   },
   isLoading: false,
@@ -56,7 +59,6 @@ vi.mock('../../hooks/useGeoData', () => ({
   useAllCanonicals: () => CANONICALS,
   useGeoOverrides: () => LIST,
   useCreateOverride: () => MUTATION,
-  useDeleteOverride: () => MUTATION,
   useCanonicalSearch: () => EMPTY,
   useCanonicalSources: () => EMPTY,
   useBatchResolveCoords: () => MUTATION,

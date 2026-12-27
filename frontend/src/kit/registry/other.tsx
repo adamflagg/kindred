@@ -105,7 +105,7 @@ const journeyRows: readonly TimelineRow[] = [
     cabinRecorded: undefined,
     status: {
       letter: 'W',
-      tone: 'amber-100.amber-800.d-amber-900_30.amber-300',
+      tone: 'amber',
       title: 'Waitlisted',
     },
     showNow: false,
@@ -121,6 +121,20 @@ const landerTone: LanderTone = {
 
 // className is a required prop but a specimen passes no class strings (registry.guard), so it is spread.
 const noExtras = { className: '' }
+
+const seasonRow = (year: number, session: string): TimelineRow => ({
+  key: String(year),
+  year,
+  showYear: true,
+  isCurrentYear: false,
+  session,
+  subtitle: undefined,
+  cabin: undefined,
+  cabinRecorded: undefined,
+  status: undefined,
+  showNow: false,
+  endAction: <button type="button">See members</button>,
+})
 
 export const entries: KitEntry[] = [
   {
@@ -216,15 +230,31 @@ export const entries: KitEntry[] = [
     specimen: () => <TimelineGrid variant="compact" rows={journeyRows} />,
   },
   {
+    id: 'timeline.grid-end-action',
+    family: 'timeline',
+    export: 'TimelineGrid',
+    variant: 'compact',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/HouseholdHistorySection.tsx'],
+    nearest: ['timeline.grid-compact'],
+    note: 'one line a season: a control at the end of the line, words where there is no cabin',
+    specimen: () => (
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          { ...seasonRow(2026, 'FC1'), cabin: 'Cedar Lodge', isCurrentYear: true },
+          { ...seasonRow(2025, 'FC2'), noCabin: 'No cabin on file' },
+        ]}
+      />
+    ),
+  },
+  {
     id: 'timeline.rail-gradient',
     family: 'timeline',
     export: 'TimelineRail',
     variant: 'gradient',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-      'frontend/src/components/camper/JourneyRows.tsx',
-    ],
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
     nearest: ['timeline.rail-flat'],
     note: "identical line to grid-full's",
     specimen: () => (
@@ -253,12 +283,9 @@ export const entries: KitEntry[] = [
     family: 'timeline',
     export: 'TimelineDot',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/camper/JourneyRows.tsx',
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-    ],
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
     nearest: [],
-    note: 'four tones; household adds flex-shrink-0',
+    note: 'four tones',
     specimen: () => <TimelineDot tone="current" />,
   },
   {
@@ -398,7 +425,7 @@ export const entries: KitEntry[] = [
     'badges',
     SUMMER_LIST,
     ['lander.figure-need-cabin'],
-    'w-[140px] chip column, no flex-shrink-0',
+    'w-[160px] chip column, no flex-shrink-0',
     '2 review'
   ),
   figure(
@@ -422,7 +449,7 @@ export const entries: KitEntry[] = [
     'need-cabin',
     WEEKEND_LIST,
     ['lander.figure-badges'],
-    'w-[110px] chip column, no flex-shrink-0, no gap',
+    'w-[150px] chip column, no flex-shrink-0, no gap',
     '10 need a cabin'
   ),
   {
@@ -554,7 +581,7 @@ export const entries: KitEntry[] = [
     variant: 'accent',
     status: 'provisional',
     origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
-    nearest: ['disclosure.band'],
+    nearest: ['disclosure.section'],
     note: 'tinted pill, hover scale',
     specimen: () => (
       <DisclosureButton
@@ -566,22 +593,6 @@ export const entries: KitEntry[] = [
         note={2}
         toneClass="bg-forest-50 dark:bg-forest-900/60 text-forest-700 dark:text-forest-100"
       />
-    ),
-  },
-  {
-    id: 'disclosure.band',
-    family: 'disclosure',
-    export: 'DisclosureButton',
-    variant: 'band',
-    status: 'provisional',
-    origin: [
-      'frontend/src/components/metrics/geo/GeoDetailList.tsx',
-      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
-    ],
-    nearest: ['card.fold-card', 'disclosure.section'],
-    note: 'muted band, caret first',
-    specimen: () => (
-      <DisclosureButton variant="band" open={false} onToggle={() => {}} title="Cedar" note={3} />
     ),
   },
   {

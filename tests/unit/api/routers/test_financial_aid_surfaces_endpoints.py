@@ -251,6 +251,47 @@ def test_a_household_id_that_isnt_positive_is_422() -> None:
     assert _client().get("/api/financial-aid/household-page/2031/0").status_code == 422
 
 
+# --- the household page's past seasons (kindred#3526) ---------------------------------------------------------
+
+
+def _stub_past_seasons() -> Any:
+    from api.schemas.financial_aid_past_seasons import PastSeasonsResponse
+
+    service = patch("api.routers.financial_aid.PastSeasonsService").start().return_value
+    service.read = AsyncMock(
+        return_value=PastSeasonsResponse(
+            year=2031, household_cm_id=1000009, first_season=2022, programs=[], across=[], undecided=[]
+        )
+    )
+    return service
+
+
+@pytest.mark.parametrize("persona", sorted(PERSONAS))
+def test_past_seasons_take_the_household_pages_own_permission(persona: str) -> None:
+    _stub_past_seasons()
+    response = _client(persona).get("/api/financial-aid/household-page/2031/1000009/past-seasons")
+    assert response.status_code == (200 if VIEW in PERSONAS[persona] else 403), persona
+
+
+def test_a_household_with_no_past_seasons_is_an_empty_answer() -> None:
+    service = _stub_past_seasons()
+    response = _client().get("/api/financial-aid/household-page/2031/1000009/past-seasons")
+    assert response.json() == {
+        "year": 2031,
+        "household_cm_id": 1000009,
+        "first_season": 2022,
+        "programs": [],
+        "across": [],
+        "undecided": [],
+    }
+    service.read.assert_awaited_once_with(2031, 1000009)
+
+
+def test_past_seasons_refuse_a_household_id_that_isnt_positive() -> None:
+    _stub_past_seasons()
+    assert _client().get("/api/financial-aid/household-page/2031/0/past-seasons").status_code == 422
+
+
 # --- the request editor's preview (§4.6, D22) ---------------------------------------------------------------
 
 REQ = "reqemma00000001"

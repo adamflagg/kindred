@@ -4,6 +4,8 @@
  * Provides methods for the Phase 1 AI parse analysis debug tool.
  */
 
+import { ApiError } from './apiError'
+
 const API_BASE = '/api/debug'
 
 // Types matching backend schemas
@@ -435,7 +437,7 @@ export const debugService = {
     })
 
     if (!response.ok) {
-      throw new Error('Failed to fetch dual parse results batch')
+      throw new ApiError('Failed to fetch dual parse results batch', response.status)
     }
     return response.json()
   },
@@ -460,7 +462,7 @@ export const debugService = {
     const response = await fetchWithAuth(`${API_BASE}/original-requests-grouped?${params}`)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch grouped requests')
+      throw new ApiError('Failed to fetch grouped requests', response.status)
     }
     return response.json()
   },
@@ -478,7 +480,7 @@ export const debugService = {
     const response = await fetchWithAuth(`${API_BASE}/prompts`)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch prompts list')
+      throw new ApiError('Failed to fetch prompts list', response.status)
     }
     return response.json()
   },
@@ -494,9 +496,9 @@ export const debugService = {
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error(`Prompt '${name}' not found`)
+        throw new ApiError(`Prompt '${name}' not found`, response.status)
       }
-      throw new Error('Failed to fetch prompt content')
+      throw new ApiError('Failed to fetch prompt content', response.status)
     }
     return response.json()
   },

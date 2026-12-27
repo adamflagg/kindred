@@ -8,6 +8,7 @@ Updated for new PocketBase schema:
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, call
 
@@ -262,36 +263,49 @@ class TestRequestRepository:
         assert "match_type" not in deserialized
         assert len(deserialized["alternate_matches"]) == 2
 
-    def test_update_for_merge_does_not_touch_status_target_or_type(self, repository, mock_pb_client):
-        """update_for_merge writes only additive fields, never status/target/type.
+    def test_kept_request_write_does_not_touch_status_target_or_type(self, repository):
+        """Without a staff change, a merge writes only additive fields, never status/target/type.
 
-        Regression lock for the invariant that request_locked was supposedly
-        protecting — but which the merge path already enforces at a lower
-        level. Per issue #1373: with the lock gone, this guarantee is what
-        keeps staff approvals safe from sync overwrites.
+        Per issue #1373: with request_locked gone, this guarantee is what
+        keeps staff approvals safe.
         """
-        _, mock_collection = mock_pb_client
-
-        repository.update_for_merge(
-            record_id="rec_123",
+        write = repository.kept_request_write(
+            "rec123",
             source_fields=["field_a", "field_b"],
             confidence_score=0.95,
             metadata={"merged": True},
         )
 
-        mock_collection.update.assert_called_once()
-        call_args = mock_collection.update.call_args
-        record_id_arg = call_args[0][0]
-        payload = call_args[0][1]
+        assert write.url == "/api/collections/bunk_requests/records/rec123"
+        assert set(write.body) == {"source_fields", "confidence_score", "metadata"}
 
-        assert record_id_arg == "rec_123"
-        # Only additive fields allowed
-        assert set(payload.keys()) == {"source_fields", "confidence_score", "metadata"}
-        # Never touched by merge
-        assert "status" not in payload
-        assert "requestee_id" not in payload
-        assert "request_type" not in payload
-        assert "disposition_reason" not in payload
+    @pytest.mark.parametrize(
+        ("stored", "read"),
+        [
+            (["bunk_request_form", "bunking_notes"], ["bunk_request_form", "bunking_notes"]),
+            ('["bunk_request_form"]', ["bunk_request_form"]),
+            (None, None),
+        ],
+    )
+    def test_source_fields_are_read_back(self, repository, mock_pb_client, stored, read):
+        """A merged request says what it was merged from. Without it a split emptied the list."""
+        _, mock_collection = mock_pb_client
+        mock_collection.get_one.return_value = SimpleNamespace(
+            id="rec123",
+            requester_id=1,
+            requestee_id=2,
+            request_type="bunk_with",
+            session_id=3,
+            confidence_score=0.9,
+            source_field="bunk_request_form",
+            source_fields=stored,
+            csv_position=1,
+            year=2025,
+            status="resolved",
+            metadata={},
+        )
+
+        assert repository.get_by_id("rec123").source_fields == read
 
 
 class TestClearAllForYear:

@@ -123,7 +123,7 @@ def _repo(history_start: str | None = None) -> AsyncMock:
         return {"priority_reg_date": ANCHORS[year]} if year in ANCHORS else {}
 
     async def fetch_history(year: int, old_status: str | None = None, new_statuses: Any = None) -> list[Any]:
-        if old_status == "cancelled":
+        if "enrolled" in new_statuses:
             return list(HISTORY_RE_ENROLLED)
         return list(HISTORY_TO_CANCELLED)
 

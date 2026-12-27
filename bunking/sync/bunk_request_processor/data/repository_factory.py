@@ -99,16 +99,11 @@ class RepositoryFactory:
             PersonRepository instance.
         """
         if self._person_repository is None:
-            # Suppress deprecation warning for factory-created instances
-            PersonRepository._from_factory = True
-            try:
-                self._person_repository = PersonRepository(
-                    self._pb_client,
-                    cache=None,  # TODO: Add general cache if needed
-                    name_cache=self._temporal_cache,
-                )
-            finally:
-                PersonRepository._from_factory = False
+            self._person_repository = PersonRepository(
+                self._pb_client,
+                cache=None,  # TODO: Add general cache if needed
+                name_cache=self._temporal_cache,
+            )
         return self._person_repository
 
     def get_attendee_repository(self) -> AttendeeRepository:

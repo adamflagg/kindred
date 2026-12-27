@@ -1,3 +1,5 @@
+import type { ApiTodayPriorPart } from './api-types'
+
 export interface Day1CategoryCounts {
   count: number
 }
@@ -22,6 +24,8 @@ export interface Day1TierData {
 export interface Day1YearData {
   year: number
   tiers: Day1TierData[]
+  /** With one session picked: the embedded sessions added to its match that season, each with its own count. */
+  added_in?: ApiTodayPriorPart[]
 }
 
 export interface Day1Response {

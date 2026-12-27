@@ -87,6 +87,8 @@ export default function AidSeasonPage() {
   const onRounds = slug === ROUNDS
   const onRules = slug === 'rules'
   const onScenarios = slug === 'scenarios'
+  // The tabs that draw something of their own in the tab row (InSeasonTabRow).
+  const drawsInTabRow = onScenarios || onRules
   const sectionParam = params.get('section')
   // The section the Approve panel checks first: on Rules, the URL's section, else income (Rules' first card, the fallback
   // RulesTab used before chapters); elsewhere the budget (Rounds & budget's edits).
@@ -102,8 +104,9 @@ export default function AidSeasonPage() {
           {`This tab shows today. Rounds & budget can show ${formatLongDate(asOf.date)}.`}
         </span>
       )}
-      {/* Scenarios' pile and Update Applications, drawn here by the tab itself (owner, 10-10, toolbar fit E). */}
-      {onScenarios && (
+      {/* Drawn here by the tab itself: Scenarios' pile and Update Applications (owner, 10-10, toolbar fit E), and
+          Rules' version note beside Approve… (owner, 12-23). */}
+      {drawsInTabRow && (
         <span ref={setTabRowSlot} className="contents" data-testid="season-tab-row-slot" />
       )}
       <ApproveButton />
@@ -121,7 +124,7 @@ export default function AidSeasonPage() {
   return (
     <SeasonChromeProvider section={approveSection} tab={slug}>
       <SeasonStatusContext.Provider value={setStatus}>
-        <SeasonTabRowContext.Provider value={onScenarios ? tabRowSlot : null}>
+        <SeasonTabRowContext.Provider value={drawsInTabRow ? tabRowSlot : null}>
           <div className="space-y-2.5 print:font-sans">
             {/* Scenarios prints as the compare alone: its band and tab strip stay off the paper. */}
             <div className={onScenarios ? 'print:hidden' : undefined}>

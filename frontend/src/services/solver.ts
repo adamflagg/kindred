@@ -5,6 +5,7 @@ import type {
   SweepRequest,
   SweepResponse,
 } from '../types/api-generated'
+import { ApiError } from './apiError'
 import { BatchMoveError, sendBatchMove } from './batchMove'
 
 export type { SweepRequest, SweepResponse }
@@ -274,11 +275,8 @@ export interface ValidationStatistics {
     /** "n/a" for age_preference entries. */
     target_bunk_name: string
   }>
-  /** TG-polish: per-gender bunk capacity + assigned counts. */
-  capacity_by_gender?: {
-    female: { capacity: number; assigned: number }
-    male: { capacity: number; assigned: number }
-  }
+  /** Enrolled campers with a cabin, never beds (#2942). All-gender campers are in neither other group. */
+  placed_by_area?: Record<'girls' | 'boys' | 'all_gender', { placed: number; enrolled: number }>
 }
 
 // Shared cache type for the pre-check query — written by PreValidateRequestsButton
@@ -527,7 +525,7 @@ export const solverService = {
 
       if (!response.ok) {
         const error = await response.text()
-        throw new Error(`Validation API error: ${error}`)
+        throw new ApiError(`Validation API error: ${error}`, response.status)
       }
 
       const result = await response.json()
@@ -566,11 +564,13 @@ export const solverService = {
     }
   },
 
-  // Pre-validate requests to check for unsatisfiable constraints
+  // Pre-validate requests to check for unsatisfiable constraints. `board` is what Optimize would run on: only the
+  // answer to "will it stop?" depends on it.
   async preValidateRequests(
     sessionCmId: number,
     year: number,
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+    board: { scenarioId?: string | null; lockedBunkCmIds?: number[] } = {}
   ): Promise<ValidationResult> {
     try {
       const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/pre-validate`, {
@@ -583,12 +583,14 @@ export const solverService = {
           year: year,
           apply_results: false,
           time_limit: 60,
+          scenario: board.scenarioId ?? null,
+          locked_bunk_cm_ids: board.lockedBunkCmIds ?? [],
         }),
       })
 
       if (!response.ok) {
         const error = await response.text()
-        throw new Error(`Pre-validation API error: ${error}`)
+        throw new ApiError(`Pre-validation API error: ${error}`, response.status)
       }
 
       const result = await response.json()

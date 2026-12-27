@@ -55,6 +55,7 @@ import {
 } from '../../components/camperships/money/ledgerFixtures'
 import { SOURCES_2027 } from '../../components/camperships/money/registryFixtures'
 import { COMMITTEE } from '../../components/camperships/reports/committeeFixtures'
+import { PRICES } from '../../components/camperships/reports/pricesFixtures'
 import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
 import {
   DEVELOPMENT,
@@ -256,9 +257,9 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     surface,
     notes: [
       { key: 'zip_who_counts', n: 1, text: 'Every camper: households.' },
-      { key: 'apps', n: 1, text: 'Apps: every received request.' },
-      { key: 'awarded', n: 2, text: 'Awarded: Posted.' },
-      { key: 'decided_not_offered', n: 6, text: 'Not yet offered: decided but not posted.' },
+      { key: 'apps', n: 2, text: 'Apps: every received request.' },
+      { key: 'awarded', n: 3, text: 'Awarded: Posted.' },
+      { key: 'decided_not_offered', n: 4, text: 'Not yet offered: decided but not posted.' },
     ],
   })
 
@@ -274,15 +275,15 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
 
   it('table/aid-reports-year-over-year renders as captured', async () => {
     state.granted = ['financial_aid.view']
-    fetchWith((url) =>
-      url.includes('/definitions')
-        ? json({ surface: 'reports-committee', notes: [] })
-        : json(COMMITTEE)
-    )
+    fetchWith((url) => {
+      if (url.includes('/definitions')) return json({ surface: 'reports-committee', notes: [] })
+      return json(url.includes('/prices') ? PRICES : COMMITTEE)
+    })
     const { container } = render(
       inRouter(<YearOverYear view={VIEW} />, '/aid/reports/year-over-year')
     )
     await screen.findByRole('table', { name: 'Round 1 phases, year over year' }, CAPTURE_WAIT)
+    await screen.findByRole('table', { name: 'Prices beside aid, year over year' }, CAPTURE_WAIT)
     snap('table', 'aid-reports-year-over-year', container)
   })
 

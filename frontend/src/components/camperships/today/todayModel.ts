@@ -158,7 +158,7 @@ export function countParts(line: ApiAidTodayLine): Array<{ figure: string; unit:
 
 /** What a next-up chip's days count, in its line's words (audit N6): each line's clock starts somewhere else. */
 const CLOCK_WORDS: Readonly<Partial<Record<TodayKey, (d: string) => string>>> = {
-  needs_offer: (d) => `asked ${d} ago`,
+  needs_offer: (d) => `waiting ${d}`,
   waiting_on_family: (d) => `offer posted ${d} ago`,
   pending_approval: (d) => `sent for approval ${d} ago`,
   holds: (d) => `on hold ${d}`,
@@ -526,8 +526,6 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   campminder_aid: 'CM aid with no request',
   enrolled_no_request: 'enrolled, no request',
   session_unclear: 'session unclear',
-  registration_ask_unreviewed: 'new request from registration',
-  registration_ask_changed: 'registration amount changed',
   // B4 (owner 2026-12-08). cancelled_no_reason never reaches Today's Form intake line: "Cancelled: give a reason" counts it.
   request_left_session: 'request left on a session',
   // The adult aid form's (adult aid form design §10)

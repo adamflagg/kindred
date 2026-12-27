@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidApplication } from '../../services/camperships/aidApi'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -33,7 +32,6 @@ export function useAidApplication(
       householdCmId > 0 &&
       !authLoading &&
       hasPermission(Permission.FINANCIAL_AID_VIEW),
-    // No application is a 404: aidRetry takes it at its word, as it does every server answer.
-    retry: aidRetry,
+    // No application is a 404, which the app's retry rule takes at its word.
   })
 }

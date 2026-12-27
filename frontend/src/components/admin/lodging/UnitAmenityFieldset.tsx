@@ -15,7 +15,7 @@
  * assertion over the whole set.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -120,7 +120,7 @@ export function UnitAmenityFieldset({
         {/* These are the STORED values. The API's `unknown` token is not one
             of them — writing it back would fail the select's validation. */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={value.bathroom}
           onChange={(e) => {
@@ -190,7 +190,7 @@ export function UnitAmenityFieldset({
                   onClick={() => {
                     onRemoveSharePeer(peer.id)
                   }}
-                  className={BUTTON_LOOK.mutedIconXs}
+                  className={KIT_GLYPH_BTN}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -203,12 +203,12 @@ export function UnitAmenityFieldset({
                 DISABLED IS THE ORDINARY STATE, not an edge case: nine of the
                 ten groups on site already cover every room under their parent,
                 so there is usually nothing left to add. It takes
-                BUTTON_LOOK.outlineMd's own `disabled:opacity-50` — the admin form's
+                KIT_BTN2's own `disabled:opacity-45` — the admin form's
                 idiom — and deliberately NOT opacity-40, which the weekend
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">
               <NativeSelect
-                look="lodgingFieldSnugDim"
+                look="field"
                 aria-label="Add a room that shares this bathroom"
                 value={selectedPeer}
                 disabled={nothingLeftToAdd}
@@ -232,7 +232,7 @@ export function UnitAmenityFieldset({
                 onClick={() => {
                   if (selectedPeer !== '') onAddSharePeer(selectedPeer)
                 }}
-                className={BUTTON_LOOK.outlineMdTight}
+                className={KIT_BTN2}
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add room
@@ -250,7 +250,7 @@ export function UnitAmenityFieldset({
               No other room shares this bathroom, so nothing is shared.{' '}
               <button
                 type="button"
-                className={BUTTON_LOOK.actionLink}
+                className={KIT_LINK_SM}
                 onClick={() => {
                   onChange({ ...value, bathroom_group: '' })
                 }}
@@ -293,7 +293,7 @@ export function UnitAmenityFieldset({
             Wording is the staff question, not the column name: a staffer
             deciding this is asking whether two families can go in the room. */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={shareability}
           onChange={(e) => {

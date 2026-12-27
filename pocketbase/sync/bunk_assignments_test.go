@@ -89,20 +89,20 @@ func TestBunkAssignmentsSync_StaffSessionLookup(t *testing.T) {
 		{
 			name: "regular bunk resolves to main session",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001}, // B-3 in plan 12424 → Session 2
-				"12424:300": {5002}, // AG-8 in plan 12424 → AG-Session 2
+				"943000001:200": {5001}, // B-3 in plan 943000001 → Session 2
+				"943000001:300": {5002}, // AG-8 in plan 943000001 → AG-Session 2
 			},
-			bunkPlanCMID: 12424,
+			bunkPlanCMID: 943000001,
 			bunkCMID:     200,
 			wantSession:  5001,
 		},
 		{
 			name: "AG bunk resolves to AG session from same plan",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001},
-				"12424:300": {5002},
+				"943000001:200": {5001},
+				"943000001:300": {5002},
 			},
-			bunkPlanCMID: 12424,
+			bunkPlanCMID: 943000001,
 			bunkCMID:     300,
 			wantSession:  5002,
 		},
@@ -118,7 +118,7 @@ func TestBunkAssignmentsSync_StaffSessionLookup(t *testing.T) {
 		{
 			name: "unknown bunk plan returns not found, not ambiguous",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001},
+				"943000001:200": {5001},
 			},
 			bunkPlanCMID: 99999,
 			bunkCMID:     200,
@@ -127,9 +127,9 @@ func TestBunkAssignmentsSync_StaffSessionLookup(t *testing.T) {
 		{
 			name: "unknown bunk in known plan returns not found, not ambiguous",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001},
+				"943000001:200": {5001},
 			},
-			bunkPlanCMID: 12424,
+			bunkPlanCMID: 943000001,
 			bunkCMID:     999,
 			wantSession:  0,
 		},
@@ -188,10 +188,10 @@ func TestBunkAssignmentsSync_resolveViaBunk(t *testing.T) {
 		{
 			name: "bunk pins to a single session the person is enrolled in",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001}, // a main-only bunk
+				"943000001:200": {5001}, // a main-only bunk
 			},
 			personSessions: []int{5001, 5002},
-			bunkPlanCMID:   12424,
+			bunkPlanCMID:   943000001,
 			bunkCMID:       200,
 			wantSession:    5001,
 			wantOK:         true,
@@ -199,10 +199,10 @@ func TestBunkAssignmentsSync_resolveViaBunk(t *testing.T) {
 		{
 			name: "second bunk of the same plan pins to the other session",
 			bpBunkToSess: map[string][]int{
-				"12424:300": {5002}, // an AG-only bunk
+				"943000001:300": {5002}, // an AG-only bunk
 			},
 			personSessions: []int{5001, 5002},
-			bunkPlanCMID:   12424,
+			bunkPlanCMID:   943000001,
 			bunkCMID:       300,
 			wantSession:    5002,
 			wantOK:         true,
@@ -229,10 +229,10 @@ func TestBunkAssignmentsSync_resolveViaBunk(t *testing.T) {
 		{
 			name: "candidate session the person is not enrolled in",
 			bpBunkToSess: map[string][]int{
-				"12424:200": {5001},
+				"943000001:200": {5001},
 			},
 			personSessions: []int{5002},
-			bunkPlanCMID:   12424,
+			bunkPlanCMID:   943000001,
 			bunkCMID:       200,
 			wantOK:         false,
 		},
@@ -410,13 +410,13 @@ func TestBunkAssignmentsSync_StaffSkipLogicIntegration(t *testing.T) {
 		{
 			name:       "camper resolved via enrollment intersection",
 			personCMID: 1000001,
-			bunkPlanID: 12424,
+			bunkPlanID: 943000001,
 			bunkID:     200,
 			personEnrollments: map[int][]int{
 				1000001: {5001, 5002},
 			},
 			bpSessionsList: map[int][]int{
-				12424: {5001, 5003},
+				943000001: {5001, 5003},
 			},
 			wantSessionID: 5001,
 			wantSkipped:   false,
@@ -424,15 +424,15 @@ func TestBunkAssignmentsSync_StaffSkipLogicIntegration(t *testing.T) {
 		{
 			name:              "staff resolved via bunkPlanBunkToSession fallback",
 			personCMID:        3000001,
-			bunkPlanID:        12424,
+			bunkPlanID:        943000001,
 			bunkID:            200,
 			personEnrollments: map[int][]int{}, // Staff not in attendees
 			staffPersonCMIDs:  map[int]bool{3000001: true},
 			bunkPlanBunkToSession: map[string][]int{
-				"12424:200": {5001}, // Plan 12424 + Bunk 200 → Session 5001
+				"943000001:200": {5001}, // Plan 943000001 + Bunk 200 → Session 5001
 			},
 			bpSessionsList: map[int][]int{
-				12424: {5001, 5003},
+				943000001: {5001, 5003},
 			},
 			wantSessionID: 5001,
 			wantSkipped:   false,
@@ -440,11 +440,11 @@ func TestBunkAssignmentsSync_StaffSkipLogicIntegration(t *testing.T) {
 		{
 			name:              "non-staff non-camper is skipped",
 			personCMID:        9999999,
-			bunkPlanID:        12424,
+			bunkPlanID:        943000001,
 			bunkID:            200,
 			personEnrollments: map[int][]int{},
 			bpSessionsList: map[int][]int{
-				12424: {5001},
+				943000001: {5001},
 			},
 			wantSessionID: 0,
 			wantSkipped:   true,

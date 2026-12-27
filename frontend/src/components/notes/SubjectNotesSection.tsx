@@ -8,9 +8,8 @@
  * edit before the panel closes. A pending edit is flushed (saved) when the
  * panel closes under it.
  *
- * `look` follows the host panel: `camper` mirrors CamperDetailsPanel's
- * rounded SectionHeader band; `family` mirrors PanelSection's `Section`.
- * The note text is deliberately NOT italic, so it never reads like the
+ * Its heading is the band the summer, adult weekend and Family Camp panels
+ * give every section. The note text is deliberately NOT italic, so it never reads like the
  * CampMinder blockquotes further down the panel.
  */
 import { StickyNote } from 'lucide-react'
@@ -33,7 +32,7 @@ import {
 } from './subjectNoteModel'
 import { SubjectNoteEditor } from './SubjectNoteEditor'
 import { useSubjectNoteEditor, type SubjectNoteEditorModel } from './useSubjectNoteEditor'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../kit/tokens'
 
 function PanelEditor({ scope, target }: { scope: SubjectNotesScopeValue; target: EditorTarget }) {
   const model = useSubjectNoteEditor(scope, target)
@@ -165,7 +164,7 @@ function ReadView({
           className="flex w-full min-w-0 flex-col gap-0.5 rounded-lg border border-dashed border-yellow-400 bg-yellow-50 px-2 py-1.5 text-left hover:bg-yellow-100"
         >
           <span className="flex">
-            <PlanNotePill name={displayScenarioName(scenarioName)} small />
+            <PlanNotePill name={displayScenarioName(scenarioName)} />
           </span>
           <span className="text-sm break-words whitespace-pre-wrap text-stone-900">
             {layers.plan.body}
@@ -176,7 +175,7 @@ function ReadView({
       {!layers.standard && (
         <button
           type="button"
-          className={`${BUTTON_LOOK.noteAddLink} self-start`}
+          className={`${KIT_LINK_SM} self-start`}
           onClick={() => {
             onEdit()
           }}
@@ -187,7 +186,7 @@ function ReadView({
       {scenarioId !== '' && !layers.plan && (
         <button
           type="button"
-          className={`${BUTTON_LOOK.noteAddLink} self-start`}
+          className={`${KIT_LINK_SM} self-start`}
           onClick={() => {
             onEdit('plan')
           }}
@@ -199,15 +198,7 @@ function ReadView({
   )
 }
 
-export function SubjectNotesSection({
-  subject,
-  label,
-  look,
-}: {
-  subject: NoteSubject
-  label: string
-  look: 'camper' | 'family'
-}) {
+export function SubjectNotesSection({ subject, label }: { subject: NoteSubject; label: string }) {
   const scope = useSubjectNotesScope()
   if (scope === null) return null
 
@@ -243,26 +234,15 @@ export function SubjectNotesSection({
     />
   )
 
-  if (look === 'camper') {
-    return (
-      <section data-notes-section>
-        <div className="flex w-full items-center rounded-xl bg-stone-100 p-2.5 text-stone-700 dark:bg-stone-700/60 dark:text-stone-100">
-          <div className="flex items-center gap-2">
-            <StickyNote className="h-4 w-4" />
-            <h3 className="text-xs font-bold tracking-wider uppercase">{NOTE_LABEL}</h3>
-          </div>
-        </div>
-        <div className="mt-2 flex flex-col gap-1.5 pl-1">{inner}</div>
-      </section>
-    )
-  }
   return (
-    <section data-notes-section className="flex flex-col gap-1.5">
-      <h3 className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase">
-        <StickyNote className="h-3.5 w-3.5" />
-        {NOTE_LABEL}
-      </h3>
-      {inner}
+    <section data-notes-section>
+      <div className="flex w-full items-center rounded-xl bg-stone-100 p-2.5 text-stone-700 dark:bg-stone-700/60 dark:text-stone-100">
+        <div className="flex items-center gap-2">
+          <StickyNote className="h-4 w-4" />
+          <h3 className="text-xs font-bold tracking-wider uppercase">{NOTE_LABEL}</h3>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-col gap-1.5 pl-1">{inner}</div>
     </section>
   )
 }

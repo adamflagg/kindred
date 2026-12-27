@@ -30,6 +30,7 @@ import {
   regionToBarData,
   computeRetentionOutliers,
 } from '../../../utils/retentionTransforms'
+import { summerYearsLabel } from '../../../utils/metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import {
   buildSessionDateLookup,
@@ -37,9 +38,10 @@ import {
   sortPriorSessionDataByDate,
 } from '../../../utils/sessionUtils'
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
-import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
+import { schoolAxisNames, sessionAxisNames, synagogueAxisNames } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
+import { failedReads } from '../../../utils/failedReads'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { RetentionGenderTable } from '../../../components/metrics/RetentionGenderTable'
 import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNotes'
@@ -61,7 +63,7 @@ import {
   withPriorRates,
   type RetentionBasis,
 } from '../../../utils/retentionCompare'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
 // shorter names on the axis; a session name the angled axis would still cut off
@@ -88,7 +90,7 @@ export default function RetentionOverview() {
   // Build date lookups for chronological session sorting (must be before early returns)
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: priorYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -110,12 +112,8 @@ export default function RetentionOverview() {
     [priorYear, currentYear]
   )
 
-  const { data, isLoading, error, refetch, isPlaceholderData } = useRetentionMetrics(
-    priorYear,
-    currentYear,
-    filterOptions,
-    effectiveTeenPipeline
-  )
+  const thisRead = useRetentionMetrics(priorYear, currentYear, filterOptions, effectiveTeenPipeline)
+  const { data, isLoading, error, isPlaceholderData } = thisRead
 
   // #3207 PR 11 (decision 7): last year's retention, read at this season's registration day while
   // it is live and final after. A picked session maps onto last year's list through the session
@@ -125,13 +123,14 @@ export default function RetentionOverview() {
     priorYear,
     filterOptions
   )
-  const { data: prior, isPlaceholderData: priorPlaceholder } = useRetentionMetrics(
+  const priorRead = useRetentionMetrics(
     priorReady ? priorYear - 1 : 0,
     priorYear,
     priorFilter,
     effectiveTeenPipeline,
     { samePointOf: currentYear }
   )
+  const { data: prior, isPlaceholderData: priorPlaceholder } = priorRead
 
   // Build date lookup from API response (prior year sessions have start_date)
   const priorSessionDateLookup = useMemo(() => {
@@ -143,18 +142,24 @@ export default function RetentionOverview() {
   }, [data?.by_prior_session])
 
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
-  // against last year, so the page waits for the map rather than pair by name.
+  // against last year, so the page waits for the map rather than pair by name, unless last year was never read.
   const lineages = useSessionLineages()
+  const failed = failedReads({
+    main: thisRead,
+    compare: priorRead,
+    compareName: `${String(priorYear)}'s retention`,
+    pairing: [lineages],
+  })
 
-  if (isLoading || lineages.isLoading) {
-    return <LoadingBlock variant="page">Loading retention data...</LoadingBlock>
+  if (isLoading || (lineages.isLoading && !failed.compareUnread)) {
+    return <LoadingBlock>Loading retention data...</LoadingBlock>
   }
 
-  if (error) {
-    return <LoadError label="retention" error={error} onRetry={() => void refetch()} />
+  if (error && !data) {
+    return <LoadError label="retention" error={error} onRetry={failed.retry} />
   }
 
-  if (lineages.error || !lineages.data) {
+  if (!lineages.data && !failed.compareUnread) {
     return (
       <LoadError
         label="session pairing"
@@ -165,11 +170,7 @@ export default function RetentionOverview() {
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No retention data available
-      </StateLine>
-    )
+    return <EmptyPanel title="No retention data available" />
   }
 
   const didNotReturn = data.base_year_total - data.returned_count
@@ -199,8 +200,8 @@ export default function RetentionOverview() {
     compare ? withPriorRates(bars, priorBars, keyCurrent, keyPrior) : bars
   // This year's sessions against last year's (by_session), and last year's base-season sessions
   // against the season before (by_prior_session): each side's bars belong to its own season.
-  const bySession = sessionPairKeys(lineages.data, currentYear, priorYear)
-  const byPriorSession = sessionPairKeys(lineages.data, priorYear, priorYear - 1)
+  const bySession = lineages.data && sessionPairKeys(lineages.data, currentYear, priorYear)
+  const byPriorSession = lineages.data && sessionPairKeys(lineages.data, priorYear, priorYear - 1)
 
   // Pre-sort session data chronologically before converting to bar data
   const genderPieData = genderToPieData(data.by_gender)
@@ -212,16 +213,16 @@ export default function RetentionOverview() {
   const sessionBars = pair(
     sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup)),
     sessionToBarData(prior?.by_session),
-    bySession.current,
-    bySession.prior
+    bySession?.current,
+    bySession?.prior
   )
   const priorSessionBars = pair(
     priorSessionToBarData(
       sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
     ),
     priorSessionToBarData(prior?.by_prior_session),
-    byPriorSession.current,
-    byPriorSession.prior
+    byPriorSession?.current,
+    byPriorSession?.prior
   )
   const summerYearsBars = pair(
     summerYearsToBarData(data.by_summer_years),
@@ -256,7 +257,13 @@ export default function RetentionOverview() {
   const regionOutliers = computeRetentionOutliers(regionBars, data.overall_retention_rate)
 
   return (
-    <Busy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData || priorPlaceholder === true || failed.askingAgain}
+      what={String(failed.askingAgain ? priorYear : currentYear)}
+      refreshFailed={failed.error !== null}
+      failedWords={failed.words}
+      onRetry={failed.retry}
+    >
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}
         {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
@@ -411,7 +418,13 @@ export default function RetentionOverview() {
               onSegmentClick={(filter) =>
                 setFilter({
                   ...filter,
-                  retentionContext: { baseYear: priorYear, compareYear: currentYear },
+                  // The slices count the campers who returned, so the list holds only them and says so
+                  label: `Returning ${filter.label}`,
+                  retentionContext: {
+                    baseYear: priorYear,
+                    compareYear: currentYear,
+                    returnedOnly: true,
+                  },
                 })
               }
             />
@@ -422,7 +435,9 @@ export default function RetentionOverview() {
               title="Retention by Grade"
               tooltipLabelPrefix="Grade "
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('grade', item, 'Grade '))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('grade', item, item.id === 'null' ? '' : 'Grade '))
+              }
             />
           )}
         </div>
@@ -446,7 +461,7 @@ export default function RetentionOverview() {
               title={`Retention by ${currentYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
               onBarClick={(item) => setFilter(makeRetentionFilter('retention_session', item))}
             />
@@ -457,7 +472,7 @@ export default function RetentionOverview() {
               title={`Retention by ${priorYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
             />
           )}
@@ -470,7 +485,12 @@ export default function RetentionOverview() {
               data={summerYearsBars}
               title="Retention by Summers at Camp"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('summer_years', item))}
+              onDotClick={(item) =>
+                setFilter({
+                  ...makeRetentionFilter('summer_years', item),
+                  label: summerYearsLabel(Number(item.id)),
+                })
+              }
             />
           )}
           {firstSummerYearBars.length > 0 && (
@@ -478,7 +498,9 @@ export default function RetentionOverview() {
               data={firstSummerYearBars}
               title="Retention by First Summer Year"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('first_summer_year', item))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('first_summer_year', item, 'First Summer '))
+              }
             />
           )}
         </div>
@@ -512,7 +534,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={schoolChartName}
+                axisNames={schoolAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('school', item))}
               />
             </div>
@@ -531,7 +553,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={synagogueChartName}
+                axisNames={synagogueAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('synagogue', item))}
               />
             </div>
@@ -571,7 +593,7 @@ export default function RetentionOverview() {
         />
 
         {/* Drilldown Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </div>
     </Busy>
   )

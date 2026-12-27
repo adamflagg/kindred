@@ -25,6 +25,7 @@ import { BunkingLegendButton } from '../BunkingLegend'
 import ModeBadge from '../ModeBadge'
 import OptimizeBunksButton from '../OptimizeBunksButton'
 import { Chip } from '../../kit/Chip'
+import { FailedLine } from '../../kit/QueryGuard'
 import { SessionHead } from '../../kit/SessionHead'
 import { TitleSwitcher } from '../../kit/TitleSwitcher'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -44,6 +45,9 @@ export interface SessionHeaderProps {
   scenarios: Array<{ id: string; name: string }>
   /** Whether scenarios are loading */
   scenarioLoading: boolean
+  /** The list could not be read: `scenarios` is empty for want of an answer. */
+  scenariosFailed?: boolean
+  onRetryScenarios?: (() => void) | undefined
   /** Whether solver is currently running */
   isSolving: boolean
   /** Whether solver results are being applied */
@@ -58,6 +62,8 @@ export interface SessionHeaderProps {
   respectLocks: boolean
   /** Callback when respectLocks toggle changes */
   onRespectLocksChange: (value: boolean) => void
+  /** The locked cabins, for Pre-Check */
+  lockedBunkCmIds?: number[]
   /** Number of currently locked cabins (0 = full solve, >0 = partial re-solve) */
   lockedCount?: number
   /** Number of unlocked cabins that will be re-solved */
@@ -82,6 +88,8 @@ export default function SessionHeader({
   currentScenario,
   scenarios,
   scenarioLoading,
+  scenariosFailed = false,
+  onRetryScenarios,
   isSolving,
   isApplyingResults,
   capturedScenarioId,
@@ -89,6 +97,7 @@ export default function SessionHeader({
   onRunSolver,
   respectLocks,
   onRespectLocksChange,
+  lockedBunkCmIds,
   lockedCount,
   unlockedCount,
   onShowClearDialog,
@@ -121,6 +130,8 @@ export default function SessionHeader({
             <PreValidateRequestsButton
               sessionCmId={session.cm_id}
               year={currentYear}
+              scenarioId={currentScenario?.id ?? null}
+              {...(lockedBunkCmIds && { lockedBunkCmIds })}
               className="px-3 py-2 text-sm"
             />
           )}
@@ -206,12 +217,18 @@ export default function SessionHeader({
             {showPulse && (
               <Chip
                 as="div"
-                shape="full-0x0-inherit+animate-pulse+h-2.5+w-2.5"
-                tone="primary.noink.nodark"
+                shape="dot-pulse-lg"
+                tone="dot-solver"
                 className="absolute -top-1.5 -right-1.5"
               />
             )}
           </div>
+
+          {scenariosFailed && (
+            <FailedLine onRetry={onRetryScenarios} className="">
+              Couldn&apos;t load the scenarios.
+            </FailedLine>
+          )}
 
           <button
             onClick={onShowScenarioManagement}

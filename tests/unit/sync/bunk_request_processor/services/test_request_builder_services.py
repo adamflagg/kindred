@@ -334,8 +334,8 @@ class TestEnrollmentDispositionStatus:
         assert reason == "requester_not_attending"
         assert "inactive enrollment" in metadata.get("declined_reason", "")
 
-    def test_waitlisted_target_stays_pending(self):
-        """target_waitlisted=True → PENDING even with high confidence."""
+    def test_waitlisted_target_is_declined(self):
+        """target_waitlisted=True → DECLINED even with high confidence (owner ruling, 2026-12-23)."""
         builder = RequestBuilder(
             temporal_name_cache=None,
             year=2026,
@@ -362,8 +362,8 @@ class TestEnrollmentDispositionStatus:
 
         status, reason = builder.determine_request_status(parsed_req, resolution_info, metadata)
 
-        assert status == RequestStatus.PENDING
-        assert reason == "target_waitlisted"
+        assert status == RequestStatus.DECLINED
+        assert reason == "target_not_attending"
 
 
 class TestBunkRequestDispositionFields:

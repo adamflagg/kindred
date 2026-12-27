@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
+import { maxGap } from '../../../utils/sessionMax'
 
 const LOOK = TABLE_LOOK.forecast
 
@@ -16,6 +17,8 @@ export interface ForecastRead {
   readonly hasPriorDay: boolean
   /** The session length picked. Rows of any other length are out of view. */
   readonly picked: string | null
+  /** The short name of a session the answer lists by name alone, in any of its seasons. */
+  readonly short: (name: string) => string
 }
 
 export function ForecastFrame({ children }: { children: ReactNode }) {
@@ -109,6 +112,11 @@ export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: str
     </Fragment>
   ))
 }
+
+/** No Max typed: said in words, in no colour, never as open space (#2942). */
+export const NoMax = () => (
+  <span className="text-muted-foreground text-xs font-normal">{maxGap()}</span>
+)
 
 /** A note's lead term. */
 export const Term = ({ children }: { children: ReactNode }) => (

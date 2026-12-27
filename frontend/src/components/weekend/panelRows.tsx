@@ -10,7 +10,7 @@
  * keys it on CampMinder `source_field`s, the adult panel on its own rows.
  *
  * The row label is deliberately NOT the section heading's uppercase/tracked
- * style, which `PanelSection`'s `Section` already spends above these rows.
+ * style, which `PanelFold`'s band already spends above these rows.
  * Repeating it would make a row read as a peer of its section rather than a
  * child of it.
  */
@@ -31,7 +31,7 @@ export const NOTE_ICON_FRAME = `${ROW_ICON_FRAME} ${NOTE_CHIP_CLASS}`
  * Every text under a row (mockup `.mksay`): plain, 30px-indented, italic,
  * `opacity-85`, no rail. `break-words` is the one addition beyond the
  * mockup's literal CSS — the longest single 2026 answer is 680 characters in
- * a 416px panel, and an unbroken token (an email address, a URL) would
+ * a 448px panel, and an unbroken token (an email address, a URL) would
  * otherwise push the panel into a horizontal scroll; `whitespace-pre-wrap`
  * keeps a family's own line breaks.
  */

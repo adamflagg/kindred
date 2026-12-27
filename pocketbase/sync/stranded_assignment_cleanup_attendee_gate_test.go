@@ -33,6 +33,7 @@ func addStrandedSyncRunsCollection(t *testing.T, app core.App) {
 	runs.Fields.Add(&core.NumberField{Name: "rejected_count"})
 	runs.Fields.Add(&core.NumberField{Name: "deleted_count"})
 	runs.Fields.Add(&core.DateField{Name: "started"})
+	runs.Fields.Add(&core.JSONField{Name: "sub_stats"})
 	if err := app.Save(runs); err != nil {
 		t.Fatalf("create sync_runs: %v", err)
 	}
@@ -45,6 +46,7 @@ type attendeeSyncRunSeed struct {
 	Started                   string
 	Status                    string
 	DryRun                    bool
+	Hourly                    bool // else the nightly
 	Errors, Rejected, Deleted int
 }
 
@@ -54,8 +56,12 @@ func addAttendeeSyncRun(t *testing.T, app core.App, seed attendeeSyncRunSeed) {
 	if status == "" {
 		status = statusSuccess
 	}
+	trigger := triggerDaily
+	if seed.Hourly {
+		trigger = triggerHourly
+	}
 	saveRec(t, app, syncRunsCollection, map[string]any{
-		"service": serviceNameAttendees, "year": seed.Year, "status": status, "trigger": triggerDaily,
+		"service": serviceNameAttendees, "year": seed.Year, "status": status, "trigger": trigger,
 		"dry_run": seed.DryRun, "errors_count": seed.Errors, "rejected_count": seed.Rejected,
 		"deleted_count": seed.Deleted, "started": seed.Started,
 	})

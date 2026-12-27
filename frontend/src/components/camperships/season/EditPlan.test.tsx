@@ -256,7 +256,7 @@ describe('Edit Plan… (spec §5.2 B)', () => {
     expect(setNotice).not.toHaveBeenCalledWith(expect.stringMatching(/^Saved to the rules draft/))
   })
 
-  it("keeps the typing on a 409, in the editor's words", async () => {
+  it('keeps the boxes as typed on a 409, and says how to see the other change', async () => {
     save.mockImplementation((_vars, { onError }) => onError(conflict()))
     render(<Harness />)
     await userEvent.clear(screen.getByLabelText('Total'))
@@ -264,7 +264,7 @@ describe('Edit Plan… (spec §5.2 B)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save to Rules Draft' }))
     expect(
       screen.getByText(
-        /Someone else changed the rules draft since you opened this section\. Nothing was saved; your typing is kept\./
+        'Someone else changed the rules draft. Nothing was saved: Cancel, then Edit Plan… again to see their change.'
       )
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Total')).toHaveValue('1010000')

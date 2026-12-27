@@ -84,6 +84,7 @@ export function sessionToBarData(data: RetentionBySession[] | undefined): Retent
   if (!data?.length) return []
   return data.map((d) => ({
     name: d.session_name,
+    sessionType: d.session_type,
     retentionRate: d.retention_rate,
     baseCount: d.base_count,
     returnedCount: d.returned_count,
@@ -179,6 +180,7 @@ export function priorSessionToBarData(
   if (!data?.length) return []
   return data.map((d) => ({
     name: d.prior_session,
+    sessionType: d.session_type,
     retentionRate: d.retention_rate,
     baseCount: d.base_count,
     returnedCount: d.returned_count,

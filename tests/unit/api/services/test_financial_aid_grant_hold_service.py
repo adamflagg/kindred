@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +20,7 @@ from api.services.financial_aid_grant_hold import GRANT_NOT_ATTACHED, GrantHoldF
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
 from api.services.financial_aid_scenario_pricing import capture_season, decode_snapshot, encode_snapshot, price_document
+from bunking.financial_aid.decisions import DecisionEvent
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     FakeDecisionsStore,
@@ -169,6 +171,70 @@ async def test_a_grant_recorded_after_the_familys_first_post_does_not_hold_a_lat
     assert GRANT_NOT_ATTACHED not in _codes(rows[LIAM])
     held = await _rows(store, [_unattached(recorded_at=FEB)])
     assert GRANT_NOT_ATTACHED in _codes(held[LIAM])
+
+
+# --- a sibling whose Round 1 is only the camp's match -----------------------------------------------------------
+
+DEC = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)  # the ledger sync posted the sibling's match
+
+
+def _match_only_sibling(store: FakeDecisionsStore) -> None:
+    """Liam's request exists only for the camp's match CampMinder posted (`_match_only_round1`'s two rows)."""
+    seed_request(store, LIAM, person=1000021, session=1000102)
+    request = store.requests[LIAM]
+    store.requests[LIAM] = replace(request, program_option_key=f"match:{request.session_cm_id}")
+    amount = Decimal(400)
+    for kind, lock_source, snapshot in (
+        ("match", "", {"fund": "camp_match", "source": "campminder"}),
+        (
+            "post",
+            "campminder_added",
+            {"round": 1, "result": None, "inputs": None, "match": "400", "match_fund": "camp_match"},
+        ),
+    ):
+        store.events.append(
+            DecisionEvent(
+                id=f"ev{len(store.events):013d}",
+                request_id=LIAM,
+                round=1,
+                kind=kind,  # type: ignore[arg-type]
+                created=DEC,
+                amount=amount,
+                effective_on=date(2026, 12, 10) if kind == "post" else None,
+                lock_source=lock_source,
+                snapshot=snapshot,
+            )
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recorded", [datetime(2026, 12, 1, 18, 0, tzinfo=UTC), FEB])
+async def test_a_siblings_match_only_round_1_is_not_the_familys_first_offer(recorded: datetime) -> None:
+    """Nobody offered the family anything yet, so a grant on file on either side of the match's post holds Emma. The
+    match-only request itself is never held."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _match_only_sibling(store)
+    rows = await _rows(store, [_unattached(recorded_at=recorded)])
+    assert rows[LIAM].match_only is True
+    assert (GRANT_NOT_ATTACHED in _codes(rows[EMMA]), rows[EMMA].rounds[0].status) == (True, "held")
+    assert (GRANT_NOT_ATTACHED in _codes(rows[LIAM]), rows[LIAM].rounds[0].status) == (False, "posted")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recorded", [datetime(2026, 12, 1, 18, 0, tzinfo=UTC), FEB])
+async def test_a_past_date_reads_a_siblings_match_only_round_1_the_same_way(recorded: datetime) -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _match_only_sibling(store)
+    for request_id, request in store.requests.items():
+        store.requests[request_id] = replace(request, equity=UNKNOWN_EQUITY)
+    log_seeded(store, SEEDED)
+    row = _unattached(recorded_at=recorded)
+    _placed(store, row, recorded)
+    rows = await _past_rows(store, [row], date(2027, 3, 1))
+    assert (GRANT_NOT_ATTACHED in _codes(rows[EMMA]), rows[EMMA].rounds[0].status) == (True, "held")
+    assert GRANT_NOT_ATTACHED not in _codes(rows[LIAM])
 
 
 @pytest.mark.asyncio

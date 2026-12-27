@@ -94,6 +94,31 @@ describe('getCityCoords (regression)', () => {
   })
 })
 
+describe('getCityCoords keeps the state in the name', () => {
+  it('has Ventura where the city is, under the name families use', () => {
+    const [lat, lng] = getCityCoords('Ventura, CA') ?? []
+    expect(lat).toBeCloseTo(34.27, 1)
+    expect(lng).toBeCloseTo(-119.23, 1)
+    expect(getCityCoords('Ventura, IA')).not.toEqual([lat, lng])
+  })
+
+  it('has no spot for a town listed only in other states', () => {
+    // Woodland Hills is listed in Kentucky, Nebraska and Utah
+    expect(getCityCoords('Woodland Hills, CA')).toBeUndefined()
+    expect(getCityCoords('Venice, CA')).toBeUndefined()
+  })
+
+  it('does not put an out-of-state town on the Bay Area town of the same name', () => {
+    expect(getCityCoords('Concord, MA')).toBeUndefined()
+    expect(getCityCoords('Belmont, MA')).toBeUndefined()
+  })
+
+  it('still finds a California town that only the short California list has', () => {
+    expect(getCityCoords('Carmel, CA')).toEqual(getCityCoords('Carmel'))
+    expect(getCityCoords('redwood shores, ca')).toEqual(getCityCoords('Redwood Shores'))
+  })
+})
+
 describe('getCityRegion (regression)', () => {
   it('returns correct regions for known cities', () => {
     expect(getCityRegion('San Rafael')).toBe('marin')

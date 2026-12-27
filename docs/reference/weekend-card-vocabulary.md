@@ -28,10 +28,28 @@ the code around it.
 2026-12-23). Both draw them from `PartyMarks.tsx`, so a mark changed there
 changes on both. The table's own differences: no glow or breathe on the share
 marks, a 16px Returning/First-time icon beside the name, and four icons the
-card does not have: Accommodation, the staff's Bunking Notes, the adult form's
-Infant in party, and a pink `Cake` after the Returning/First-time icon for
-Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
-The family panel shows the same cake and the whole answer under **Party**.
+card does not have: Accommodation, a tent for the staff's Bunking Notes and
+Internal Bunk Notes (each named on hover), the adult form's Infant in party, and
+a pink `Cake` after the Returning/First-time icon for Family Camp's special
+occasion answer (owner, 2026-12-23), the answer on hover.
+The family panel shows the same cake and the whole answer under **Family**. A
+family's two form notes each get their own cut line in Requests, labelled
+**Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
+first note hid the second. On 2024 and 2025 weekends **Reg Form** comes from the
+registration form's earlier box (owner, 2026-12-24), in the side panel's order and
+in the share icon's hover text too (owner, 2026-12-26). When both are blank, the
+bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
+**Reg Form Bunk Notes**, **Fam Info Form Bunk Notes**, **Bunk Request Form**. Both
+come from one map, `noteLabels.ts`; a family's note never shows CampMinder's
+field name.
+
+**What a family or staff member wrote needs `bunking.manage`** (owner,
+2026-12-24), the same as summer's private camper notes: form notes, "Anything
+else", "Additional adults", the special occasion (so the cake too), the arrival
+time, staff notes, a write-in's note and the hover text on the share marks. The
+server leaves them out of `/api/lodging/roster` for anyone else, and the pages
+show no message, as summer's camper page does. Names, cabins, counts, the share
+marks and the need marks are for every signed-in user.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.
@@ -51,6 +69,7 @@ the home for _divergences_; this file is the home for _vocabulary_.
 | `Inactive`                            | unit meta                     | deactivated but still occupied                                         | kept for the unlikely case; hiding it would drop whoever is in it                                                                                                                                                                                                                                                                | pending staff       |
 | Consent warning                       | own line                      | a household declined sharing, or has not answered                      | the sentence that survived the _N families_ cut                                                                                                                                                                                                                                                                                  | pending staff       |
 | Occupant write-in card                | the well, above the parties   | somebody in the room who is not on the roster                          | carries its **own always-visible** 18px edit and remove. Solid border, not dashed                                                                                                                                                                                                                                                | 2026-08-19          |
+| Room line                             | the well, above the name      | which room of a building drawn as one card this occupant is in         | kindred#2458, 2026-12-23. Families, guests and write-ins alike; both rooms when one has two. Nothing for a lone occupant, on a single room, or for one holding the whole building (§3). Registry names, from `roomNamerFor` in `boardLayout.ts`                                                                                  |
 | `Assign` · `Swap` · `Merge` · `Split` | **footer row**                | the controls                                                           | moved out of the meta row. `Swap` (kindred#3667) only where somebody is in the space                                                                                                                                                                                                                                             | 2026-08-19          |
 | — `Assign` opens a **modal**          | pill on the card              | place a family, or write one in                                        | AS2. Supersedes the 2026-08-09 "not a popover and not a second surface" ruling **for this control only** — the width is what buys it: a candidate row carries party size against the beds left, the need glyphs coloured against this room, last year's cabin and a fit verdict. It also collapses ~82 mounted comboboxes to one | AS2                 |
 | — the modal's header                  | modal                         | beds **free**, not placed-of-capacity                                  | see §5a. The card's `N/M` is unchanged; two framings of one arithmetic, neither redefined                                                                                                                                                                                                                                        | 2026-08-19          |
@@ -252,21 +271,27 @@ resolved by an implementer without guessing.
   summer's"). Line 1: the name, `· 34` through `displayCampMinderAge` (months
   drop at 21+), and last year's cabin right-anchored. Line 2: the marks, then
   Returning / First-time bottom-right. When line 1 is tight the cabin is cut
-  short first, with its full name in a tooltip. Marks that do not fit wrap; none
-  is hidden. No headcount badge. A null age or an absent cabin draws nothing,
-  dot included. Deliberately neither summer's card nor the family's. The gate is
+  short first; it and a guest's name too long for the card each show whole when
+  pointed at. Marks that do not fit wrap; none is hidden. No headcount badge. A
+  null age or an absent cabin draws nothing, dot included. Deliberately neither
+  summer's card nor the family's. The gate is
   `isAdultSessionType(sessionType)`: a lone Adult Reg adult on a Family Camp
   board keeps `Age N` and last year's cabin on a line 2 of their own.
+- **A click anywhere on a card opens the party**, except on its marks and its
+  note corner, which answer for themselves. One rule for family and guest cards.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**
   (kindred#2766, owner ruling 2026-09-23): Adult-Bathroom, Adult-CPAP, Housing
-  Accomodation and Adult-Opt Out, read by an explicit allowlist and parsed by
+  Accomodation, Adult-Opt Out and Adult-Infant, read by an explicit allowlist and parsed by
   ports of the ingest's rules (`api/services/adult_need_answers.py`) — never
   from the household's registration row. The marks are identical to the family
   boards, so a bathroom-flagged guest in a camper cabin shows the same red _No
   bathroom in unit_ a family would; that steers them to the houses and rooms
-  that have one. No fridge, step-free or infant mark: the adult form asks no
-  question for the first two, and Adult-Infant's only non-"No" answer is
-  _I'm attending Men's Weekend_.
+  that have one. No fridge or step-free mark: the adult form asks neither. A
+  _Yes_ to Adult-Infant shows the infant icon on the Roster tab and matches its
+  _Infant in party_ filter; the board card draws no mark for it. _I'm attending
+  Men's Weekend_ is not a Yes (owner ruling 2026-12-23). The other direction
+  holds too: these answers never mark the guest's household on a Family Camp
+  board (`pocketbase/sync/family_camp_adult_weekend_answers.go`).
 - **An adult-weekend guest's Jotform bunking request takes the share-mark
   slot** (kindred#2759, owner picks locked in the adult-request lab
   2026-09-24). ONE `Handshake` anchor in the family anchor's own tones
@@ -280,6 +305,11 @@ resolved by an implementer without guessing.
   `isAdultSessionType(sessionType)` — never inferred from grain — and only when
   the payload carries `bunking_request` (a `bunking.manage` caller); a family
   weekend's card is unchanged. Module: `components/weekend/bunkingRequest.ts`.
+  A write-in linked to forms from several people (first and last name, folded)
+  draws one mark for all of them: solid when anyone asked, the dot only when
+  one person's own forms changed. Its tooltip and its panel give each person's
+  request by name, and each "coming with" icon's tooltip names who ticked it
+  (owner, 2026-12-26).
 - **A last-year cabin needs enrolled attendance that year behind it**
   (kindred#2767, folding in the FC5 staff report). The cabin string survives a
   cancellation; the card now agrees with the journey (kindred#2618) on which

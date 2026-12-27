@@ -288,10 +288,10 @@ export function RegisterTab({ view }: { view: AidView }) {
         render: (r) => {
           const figure = r.is_reversed ? (
             <s>
-              <Money value={r.amount} />
+              <Money exact value={r.amount} />
             </s>
           ) : (
-            <Money value={r.amount} />
+            <Money exact value={r.amount} />
           )
           return countsInTotal(r, needsCamper) ? figure : <span className={OUT}>{figure}</span>
         },
@@ -299,6 +299,7 @@ export function RegisterTab({ view }: { view: AidView }) {
         mark: amountMark,
         // ⚠ P-15: only the rows the server counts.
         total: (rows) => registerTotal(rows, needsCamper),
+        totalFormat: 'exact-money',
         footerTitle: () => 'The lines the total counts',
       },
       {
@@ -356,9 +357,10 @@ export function RegisterTab({ view }: { view: AidView }) {
   return (
     <QueryGuard
       isLoading={grants.isLoading}
-      error={grants.data ? null : grants.error}
+      error={grants.error}
       data={grants.data}
       label="Grants"
+      onRetry={() => void grants.refetch()}
     >
       {(data) => {
         const rows = filterRegister(data.grants, filters, needsCamper)

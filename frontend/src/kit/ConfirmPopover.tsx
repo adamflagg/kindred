@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { trapTab } from './focusTrap'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
-import { KIT_POPEN_META } from './tokens'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER, KIT_POPEN_META } from './tokens'
 import { useAnchoredOverlay } from './useAnchoredOverlay'
 
 export interface ConfirmPopoverProps {
@@ -91,8 +91,6 @@ export function ConfirmPopover({
 
   if (!isOpen) return null
 
-  const isApprove = tone === 'approve'
-
   return createPortal(
     <div
       ref={popoverRef}
@@ -126,12 +124,7 @@ export function ConfirmPopover({
         </ul>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          aria-label="Cancel"
-          onClick={onCancel}
-          className="text-muted-foreground hover:bg-muted rounded px-3 py-1.5 text-xs font-medium transition-colors"
-        >
+        <button type="button" aria-label="Cancel" onClick={onCancel} className={KIT_BTN2}>
           Cancel
         </button>
         <button
@@ -139,11 +132,7 @@ export function ConfirmPopover({
           type="button"
           aria-label="Confirm"
           onClick={onConfirm}
-          className={
-            isApprove
-              ? 'bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600 rounded px-3 py-1.5 text-xs font-medium text-white transition-colors'
-              : 'rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
-          }
+          className={tone === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
         >
           {confirmLabel}
         </button>

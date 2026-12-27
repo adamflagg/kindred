@@ -22,6 +22,7 @@ import {
   overlappingPartyKeys,
   partySize,
   placementUnitNamer,
+  roomNamerFor,
   slotOccupancy,
   wholeBuildingHolders,
 } from './boardLayout'
@@ -1886,6 +1887,44 @@ describe('boardPlacementNamer — a placement is named as the board draws it', (
     // lets the compare modal fall back to the roster's own label instead of
     // rendering a blank where a cabin belongs.
     expect(boardPlacementNamer(deltaHouse(true))(['larkspur-9'])).toBe('')
+  })
+})
+
+describe('roomNamerFor — the rooms of ONE card a placement names (kindred#2458)', () => {
+  const house = unit({ code: 'delta-house', name: 'Delta House', is_container: true })
+  const upstairs = unit({
+    code: 'delta-up',
+    name: 'Delta Upstairs',
+    is_container: true,
+    parent_code: 'delta-house',
+  })
+  const units = [
+    house,
+    upstairs,
+    unit({ code: 'delta-1', name: 'Delta 1', parent_code: 'delta-house' }),
+    unit({ code: 'delta-3', name: 'Delta 3', parent_code: 'delta-up' }),
+    unit({ code: 'cedar-1', name: 'Cedar 1' }),
+  ]
+
+  it('names a room at any depth beneath the card, and a floor by its own name', () => {
+    const name = roomNamerFor(house, units)
+    expect(name(['delta-1', 'delta-3'])).toBe('Delta 1 + Delta 3')
+    expect(name(['delta-up'])).toBe('Delta Upstairs')
+  })
+
+  it('leaves out a room in some other building', () => {
+    expect(roomNamerFor(house, units)(['delta-1', 'cedar-1'])).toBe('Delta 1')
+  })
+
+  it('says nothing for the card itself, or for a building above it', () => {
+    expect(roomNamerFor(house, units)(['delta-house'])).toBe('')
+    expect(roomNamerFor(house, units)(['delta-house', 'delta-1'])).toBe('')
+    expect(roomNamerFor(upstairs, units)(['delta-house'])).toBe('')
+  })
+
+  it('says nothing on a single room, and for a code the registry has never heard of', () => {
+    expect(roomNamerFor(units[2]!, units)(['delta-1'])).toBe('')
+    expect(roomNamerFor(house, units)(['nowhere', ''])).toBe('')
   })
 })
 

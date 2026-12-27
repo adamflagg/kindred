@@ -17,9 +17,6 @@ import pandas as pd
 import psutil
 import requests
 
-# Enable pandas Copy-on-Write for pandas 3.0 compatibility
-pd.options.mode.copy_on_write = True
-
 # Add project root to path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))

@@ -13,7 +13,12 @@ SERVICES = Path(__file__).resolve().parents[4] / "api" / "services"
 
 # The relation each PocketBase-repository expand names, and the table it reads. An expand of a relation missing here
 # fails the expand test below, so a new one has to be declared (and its table listed) before it ships.
-EXPANDED_TABLES = {"person": collections.PERSONS, "session": collections.CAMP_SESSIONS, "bunk": collections.BUNKS}
+EXPANDED_TABLES = {
+    "person": collections.PERSONS,
+    "session": collections.CAMP_SESSIONS,
+    "bunk": collections.BUNKS,
+    "household": collections.HOUSEHOLDS,
+}
 
 
 def test_every_collection_the_pocketbase_repository_reads_is_declared() -> None:

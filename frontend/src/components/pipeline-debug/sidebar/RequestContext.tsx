@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { History, AlertTriangle } from 'lucide-react'
+import { History, AlertTriangle, RotateCcw } from 'lucide-react'
 import type { TraceData } from '../types'
 import { parsedIntentForTab } from '../parsedIntents'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
 import { DialogFrame } from '../../../kit/DialogFrame'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+  KIT_QUIET_LINK_SM,
+} from '../../../kit/tokens'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -33,15 +39,15 @@ const FIELD_LABELS: Record<string, string> = {
 function resultTone(status: string): ChipTone {
   switch (status.toUpperCase()) {
     case 'RESOLVED':
-      return 'green-600.white.nodark'
+      return 'ok'
     case 'PENDING':
-      return 'amber-500.white.nodark'
+      return 'amber'
     case 'DECLINED':
-      return 'red-600.white.nodark'
+      return 'red'
     case 'DEDUPED':
-      return 'gray-500.white.nodark'
+      return 'stone'
     default:
-      return 'gray-500.white.nodark'
+      return 'stone'
   }
 }
 
@@ -63,9 +69,7 @@ export function RequestContext({
 
   return (
     <div className="space-y-3">
-      <p className="text-primary text-[10px] font-semibold tracking-widest uppercase">
-        Request Context
-      </p>
+      <p className={KIT_PANEL_HEAD}>Request Context</p>
 
       {/* Requester */}
       <div>
@@ -77,9 +81,7 @@ export function RequestContext({
 
       {/* Original text */}
       <div>
-        <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-          Original
-        </p>
+        <p className={KIT_PANEL_HEAD}>Original</p>
         <div className="border-primary bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
           <p className="text-foreground text-xs leading-relaxed break-words">
             {original_text || <em className="text-muted-foreground">empty</em>}
@@ -92,9 +94,7 @@ export function RequestContext({
         <div>
           {activeIntent && (
             <>
-              <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                This BR&apos;s Fragment
-              </p>
+              <p className={KIT_PANEL_HEAD}>This BR&apos;s Fragment</p>
               <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
                 <p className="text-foreground text-xs font-medium">
                   &quot;{activeIntent.target_name}&quot;
@@ -118,11 +118,9 @@ export function RequestContext({
       {/* Final result */}
       {activeBR && (
         <div className="border-border border-t pt-2">
-          <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-            Result
-          </p>
+          <p className={KIT_PANEL_HEAD}>Result</p>
           <div className="mt-1 flex items-center gap-2">
-            <Chip shape="md-1.5x0.5-10-sb+f" tone={resultTone(activeBR.status)}>
+            <Chip shape="mark" tone={resultTone(activeBR.status)}>
               {activeBR.status}
             </Chip>
             <span className="text-muted-foreground text-xs">{activeBR.confidence}</span>
@@ -145,7 +143,7 @@ export function RequestContext({
           {onViewAllTraces && (
             <button
               onClick={() => onViewAllTraces(requester_info.cm_id)}
-              className={BUTTON_LOOK.primaryTextXsRequestContext}
+              className={`${KIT_LINK_SM} inline-flex items-center gap-1`}
             >
               <History className="h-3 w-3" />
               View all traces
@@ -155,9 +153,9 @@ export function RequestContext({
             <button
               onClick={() => setShowReprocessConfirm(true)}
               disabled={isReprocessing}
-              className={BUTTON_LOOK.amberTextXsRequestContext}
+              className={`${KIT_QUIET_LINK_SM} inline-flex items-center gap-1`}
             >
-              <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
+              {isReprocessing ? <Spinner size="3" /> : <RotateCcw className="h-3 w-3" />}
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
             </button>
           )}
@@ -178,10 +176,7 @@ export function RequestContext({
             row and write them to production.
           </p>
           <div className="flex justify-end gap-2">
-            <button
-              onClick={() => setShowReprocessConfirm(false)}
-              className={BUTTON_LOOK.mutedTextXsRequestContext}
-            >
+            <button onClick={() => setShowReprocessConfirm(false)} className={KIT_BTN2}>
               Cancel
             </button>
             <button
@@ -189,7 +184,7 @@ export function RequestContext({
                 setShowReprocessConfirm(false)
                 onReprocess?.()
               }}
-              className={BUTTON_LOOK.amberXs}
+              className={KIT_BTN}
             >
               Confirm
             </button>

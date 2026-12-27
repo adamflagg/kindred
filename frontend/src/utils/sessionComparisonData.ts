@@ -19,7 +19,8 @@ export interface ComparePoint {
  * session lineage (epic #3207, D-SESSION-MATCH) instead of by display name. Both years' TLI rows roll into one line first.
  * Each current row and the prior row(s) it pairs with share a `pairKey`; render the table with
  * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
- * no pair keeps its own key and shows as GONE. Order is the chart order of each year.
+ * no pair keeps its own key and shows as GONE. Order is the chart order of each year. A session that ran
+ * with nobody in it comes in as a row at 0 (`sessionsAtZero`), so it pairs instead of reading NEW or GONE.
  */
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
@@ -111,11 +112,8 @@ export function buildSessionComparisonData(
       if (row.partOfLead) {
         Object.assign(point, { skipChange: true })
         compareByKey.delete(key)
-      } else if (
-        row.priorEnrolled != null &&
-        // Its own session may have had nobody yet that day, and only the one added to it some
-        (row.together || row.priorEnrolled > 0 || compareByKey.has(key))
-      ) {
+      } else if (row.priorEnrolled != null) {
+        // At 0 too: a session last year had with nobody in it yet that day is a match, not a new session
         const existing = compareByKey.get(key)
         compareByKey.set(key, {
           ...(existing ?? point),

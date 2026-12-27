@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidHistoryOperation } from '../../services/camperships/aidApi'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -22,6 +21,5 @@ export function useAidHistoryOperation(
     queryKey: queryKeys.aidHistoryOperation(year, operationId),
     queryFn: () => fetchAidHistoryOperation(fetchWithAuth, year, operationId),
     enabled: enabled && year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
-    retry: aidRetry,
   })
 }
