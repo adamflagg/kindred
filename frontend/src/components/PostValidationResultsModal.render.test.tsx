@@ -2247,7 +2247,7 @@ describe('PostValidationResultsModal — Cabins to review section (Task 6)', () 
     expect(dot?.className).toContain('bg-red-600')
   })
 
-  it("keeps a cabin row's labels readable in dark mode: the row stays white", () => {
+  it("keeps a cabin row's labels readable in dark mode: the row turns dark, and they with it", () => {
     const issues = [
       {
         type: 'capacity_violation',
@@ -2271,10 +2271,10 @@ describe('PostValidationResultsModal — Cabins to review section (Task 6)', () 
       />
     )
     const row = screen.getByTestId('cabin-review-row')
-    expect(row).toHaveClass('bg-white')
+    expect(row).toHaveClass('bg-white', 'dark:bg-card')
     const chips = row.querySelectorAll('span.rounded-full.truncate')
     expect(chips).toHaveLength(2)
-    for (const chip of chips) expect(chip.className).not.toMatch(/dark:/)
+    for (const chip of chips) expect(chip.className).toMatch(/dark:bg-.* dark:text-/)
   })
 
   it('sorts cabin rows red-bunks-first (Fix 2)', () => {

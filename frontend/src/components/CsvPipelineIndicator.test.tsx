@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { render, screen, fireEvent } from '@testing-library/react'
 import CsvPipelineIndicator from './CsvPipelineIndicator'
 import type { PipelinePhase } from '../services/csvPipelineStatus'
+import { unpairedLight } from '../test/unpairedLight'
 
 const mockToast = { success: vi.fn() }
 vi.mock('react-hot-toast', () => ({
@@ -260,5 +261,24 @@ describe('CsvPipelineIndicator', () => {
     expect(screen.getByRole('region', { name: /pipeline detail/i })).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: /pipeline detail/i })).not.toBeInTheDocument()
+  })
+
+  it.each<PipelinePhase>([
+    { phase: 'queued' },
+    { phase: 'importing', startedAt: '2026-06-01T12:00:00Z' },
+    { phase: 'matching', startedAt: '2026-06-01T12:00:00Z' },
+    {
+      phase: 'done',
+      runId: 'r1',
+      finishedAt: '2026-06-01T12:00:00Z',
+      counts: { total: 4, autoMatched: 3, needReview: 1 },
+    },
+    { phase: 'error', finishedAt: '2026-06-01T12:00:00Z', message: 'No requests in the file.' },
+  ])('gives the note and its box dark colours while $phase', (data) => {
+    setData(data)
+    const { container } = render(<CsvPipelineIndicator />)
+    fireEvent.click(screen.getByRole('button', { name: /CSV pipeline status/i }))
+    expect(screen.getByRole('region', { name: /pipeline detail/i })).toBeInTheDocument()
+    expect(unpairedLight(container)).toEqual([])
   })
 })

@@ -265,12 +265,12 @@ const GRID = {
 /** The solver diagnostics modals: a stone palette, collapsed borders, 12px. */
 const DIAGNOSTICS = {
   table: 'w-full border-collapse text-xs',
-  thead: 'bg-stone-100',
-  th: 'border-b border-stone-300 px-2 py-1 text-left font-semibold',
-  row: 'border-b border-stone-200',
+  thead: 'bg-stone-100 dark:bg-muted',
+  th: 'border-b border-stone-300 px-2 py-1 text-left font-semibold dark:border-border',
+  row: 'border-b border-stone-200 dark:border-border',
   td: 'px-2 py-1',
-  tdMuted: 'px-2 py-1 text-stone-600',
-  tdMutedNowrap: 'px-2 py-1 whitespace-nowrap text-stone-600',
+  tdMuted: 'px-2 py-1 text-stone-600 dark:text-muted-foreground',
+  tdMutedNowrap: 'px-2 py-1 whitespace-nowrap text-stone-600 dark:text-muted-foreground',
 } as const
 
 /** The request review list: a forest head band over `.request-table-grid` (that CSS class stays in index.css). */

@@ -203,7 +203,7 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'diagnostics',
     'w-full border-collapse text-xs',
-    'border-b border-stone-300 px-2 py-1 text-left font-semibold',
+    'border-b border-stone-300 px-2 py-1 text-left font-semibold dark:border-border',
     'px-2 py-1',
   ],
   [

@@ -34,7 +34,8 @@ const PANEL: Readonly<Record<Exclude<MenuPanelVariant, 'scenario' | 'scenario-ed
     'border-border bg-card shadow-lodge-md absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-xl border',
   'graph-filter':
     'border-border bg-background absolute top-full right-0 z-30 mt-1 w-80 overflow-hidden rounded-lg border shadow-lg',
-  'csv-pipeline': 'absolute top-full right-0 z-50 mt-1 w-72 rounded border bg-white p-3 shadow-lg',
+  'csv-pipeline':
+    'absolute top-full right-0 z-50 mt-1 w-72 rounded border bg-white p-3 shadow-lg dark:border-border dark:bg-card',
   'context-submenu':
     'card-lodge shadow-lodge-lg animate-scale-in absolute left-full ml-1 min-w-[160px] p-1',
   'solver-columns':

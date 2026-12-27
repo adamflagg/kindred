@@ -27,8 +27,8 @@ export const BUTTON_LOOK = {
   lodgeSecondaryNav: 'btn-secondary nav-btn-icon-only px-4 py-2',
   lodgePrimaryNav: 'btn-primary nav-btn-icon-only px-4 py-2',
   plainTextXs:
-    'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100',
-  plainIconXxs: 'rounded p-0.5 hover:bg-gray-200',
+    'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100 dark:hover:bg-muted',
+  plainIconXxs: 'rounded p-0.5 hover:bg-gray-200 dark:hover:bg-muted',
   // The ✕ on a queued sync, inside its amber box; it always shows (owner, 2026-12-26).
   amberIconXxs:
     'rounded p-0.5 text-amber-600 transition-colors hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
@@ -56,7 +56,8 @@ export const BUTTON_LOOK = {
   solidTextSm:
     'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
   foldRowIconXs: 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left',
-  stoneNameRed: 'cursor-pointer font-medium text-stone-900 hover:text-red-700',
+  stoneNameRed:
+    'cursor-pointer font-medium text-stone-900 hover:text-red-700 dark:text-foreground dark:hover:text-red-300',
   detailsFoldRow:
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
   nameLinkCut:

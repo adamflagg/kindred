@@ -72,7 +72,7 @@ export default function SolverDiagnosticsModal({
     >
       <div className="space-y-5 px-5 py-4">
         {!hasAny && (
-          <div className="rounded-md bg-stone-50 p-3 text-sm text-stone-600">
+          <div className="dark:bg-muted/30 dark:text-muted-foreground rounded-md bg-stone-50 p-3 text-sm text-stone-600">
             No diagnostic detail is available for this run — it may have been cleared by a page
             refresh. Re-run the solver to regenerate it.
           </div>
@@ -81,15 +81,19 @@ export default function SolverDiagnosticsModal({
         {/* Why the solve failed */}
         {(infeasibilityCause || (localization?.campers.length ?? 0) > 0) && (
           <section>
-            <h3 className="mb-1 text-sm font-bold text-red-800">Why the solve failed</h3>
+            <h3 className="mb-1 text-sm font-bold text-red-800 dark:text-red-200">
+              Why the solve failed
+            </h3>
             {infeasibilityCause && (
-              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
                 {infeasibilityCause}
               </p>
             )}
             {localization && localization.campers.length > 0 && (
-              <div className="mt-2 rounded-md border border-red-200 bg-white p-3">
-                <p className="text-xs text-stone-600">{localization.notes}</p>
+              <div className="dark:bg-card mt-2 rounded-md border border-red-200 bg-white p-3 dark:border-red-900">
+                <p className="dark:text-muted-foreground text-xs text-stone-600">
+                  {localization.notes}
+                </p>
                 <ul className="mt-2 space-y-1">
                   {localization.campers.map((c) => (
                     <li key={c.cm_id} className="text-sm">
@@ -99,7 +103,7 @@ export default function SolverDiagnosticsModal({
                         onSelect={setSelectedCamperId}
                         disabled={sessionCmId === null}
                       />{' '}
-                      <span className="text-stone-500">
+                      <span className="dark:text-muted-foreground text-stone-500">
                         ({c.cm_id}
                         {c.grade != null ? `/g${c.grade}` : ''}
                         {c.gender ? `/${c.gender}` : ''})
@@ -115,7 +119,7 @@ export default function SolverDiagnosticsModal({
         {/* Requests that can never be satisfied */}
         {impossibilityReport && impossibilityReport.flat.length > 0 && (
           <section>
-            <h3 className="mb-1 text-sm font-bold text-stone-700">
+            <h3 className="dark:text-foreground mb-1 text-sm font-bold text-stone-700">
               Requests that can never be satisfied ({impossibilityReport.total_impossible})
             </h3>
             <table className={LOOK.table}>

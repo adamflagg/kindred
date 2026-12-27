@@ -542,8 +542,8 @@ export default function PreValidationResultsModal({
                         <span
                           className={
                             statistics.capacity_breakdown.boys.sufficient
-                              ? 'text-forest-600'
-                              : 'text-amber-600'
+                              ? 'text-forest-600 dark:text-forest-300'
+                              : 'text-amber-600 dark:text-amber-400'
                           }
                         >
                           {statistics.capacity_breakdown.boys.sufficient
@@ -568,8 +568,8 @@ export default function PreValidationResultsModal({
                         <span
                           className={
                             statistics.capacity_breakdown.girls.sufficient
-                              ? 'text-forest-600'
-                              : 'text-amber-600'
+                              ? 'text-forest-600 dark:text-forest-300'
+                              : 'text-amber-600 dark:text-amber-400'
                           }
                         >
                           {statistics.capacity_breakdown.girls.sufficient
@@ -597,8 +597,8 @@ export default function PreValidationResultsModal({
                             <span
                               className={
                                 statistics.capacity_breakdown.ag.sufficient
-                                  ? 'text-forest-600'
-                                  : 'text-amber-600'
+                                  ? 'text-forest-600 dark:text-forest-300'
+                                  : 'text-amber-600 dark:text-amber-400'
                               }
                             >
                               {statistics.capacity_breakdown.ag.sufficient

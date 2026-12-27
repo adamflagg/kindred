@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import SolverDiagnosticsModal from './SolverDiagnosticsModal'
 import type { SolverDiagnostics } from '../services/solver'
+import { unpairedLight } from '../test/unpairedLight'
 
 // Light stand-ins so selecting a camper doesn't pull in the real lazy panel /
 // BunkRequestProvider (which need a query client + network).
@@ -226,5 +227,23 @@ describe('SolverDiagnosticsModal — off-roster requester (kindred#2689)', () =>
     expect(screen.getByRole('button', { name: /#999/ })).toBeInTheDocument()
     // The modal portals out of the render container, so query the document.
     expect(document.body.textContent ?? '').not.toMatch(/undefined/)
+  })
+})
+
+describe('SolverDiagnosticsModal in dark mode', () => {
+  it.each([
+    ['with a cause, campers and requests', diagnostics],
+    ['with nothing to show', {} as SolverDiagnostics],
+  ])('gives every box and word a dark colour, %s', (_, shown) => {
+    render(
+      <SolverDiagnosticsModal
+        isOpen
+        onClose={() => {}}
+        diagnostics={shown}
+        sessionCmId={1000001}
+        year={2026}
+      />
+    )
+    expect(unpairedLight(screen.getByRole('dialog'))).toEqual([])
   })
 })

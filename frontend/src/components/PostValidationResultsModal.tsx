@@ -347,16 +347,16 @@ function SatisfactionRing({ rate, size = 120 }: { rate: number; size?: number })
     if (rate >= 0.8)
       return {
         stroke: 'stroke-forest-500',
-        text: 'text-forest-600',
+        text: 'text-forest-600 dark:text-forest-300',
         bg: 'bg-forest-500',
       }
     if (rate >= 0.6)
       return {
         stroke: 'stroke-amber-500',
-        text: 'text-amber-600',
+        text: 'text-amber-600 dark:text-amber-400',
         bg: 'bg-amber-500',
       }
-    return { stroke: 'stroke-red-500', text: 'text-red-600', bg: 'bg-red-500' }
+    return { stroke: 'stroke-red-500', text: 'text-red-600 dark:text-red-400', bg: 'bg-red-500' }
   }
 
   const colors = getColor()
@@ -468,9 +468,9 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
   const badgeTone = (): ChipTone => {
     switch (parsed.badgeColor) {
       case 'red':
-        return 'red-on-light'
+        return 'red'
       case 'amber':
-        return 'amber-on-light'
+        return 'amber'
       default:
         return 'stone'
     }
@@ -525,14 +525,14 @@ function IssueGroup({
           bg: 'bg-red-500/8',
           border: 'border-red-500/20',
           icon: 'text-red-500',
-          badgeTone: 'red-on-light' as ChipTone,
+          badgeTone: 'red' as ChipTone,
         }
       case 'warning':
         return {
           bg: 'bg-amber-500/8',
           border: 'border-amber-500/20',
           icon: 'text-amber-500',
-          badgeTone: 'amber-on-light' as ChipTone,
+          badgeTone: 'amber' as ChipTone,
         }
       default:
         return {
@@ -786,7 +786,9 @@ export function PostCheckContents({
           detail = sub.targetName ? (
             <span>
               Wanted {sub.targetName} ·{' '}
-              <em className="text-stone-500">&ldquo;{sub.rawText}&rdquo;</em>
+              <em className="dark:text-muted-foreground text-stone-500">
+                &ldquo;{sub.rawText}&rdquo;
+              </em>
             </span>
           ) : (
             <span>{sub.detail}</span>
@@ -1005,7 +1007,7 @@ export function PostCheckContents({
               {/* Tile 1: got ≥1 request */}
               <div className="flex items-center gap-2">
                 <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Check className="text-forest-600 h-4 w-4" />
+                  <Check className="text-forest-600 dark:text-forest-300 h-4 w-4" />
                 </div>
                 <div>
                   <p className="text-foreground text-lg leading-tight font-semibold">
@@ -1019,7 +1021,7 @@ export function PostCheckContents({
               {/* Tile 2: got all requests */}
               <div className="flex items-center gap-2">
                 <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Star className="text-forest-600 h-4 w-4" />
+                  <Star className="text-forest-600 dark:text-forest-300 h-4 w-4" />
                 </div>
                 <div>
                   <p className="text-foreground text-lg leading-tight font-semibold">
@@ -1033,7 +1035,7 @@ export function PostCheckContents({
               {/* Tile 3: assigned */}
               <div className="flex items-center gap-2">
                 <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Users className="text-forest-600 h-4 w-4" />
+                  <Users className="text-forest-600 dark:text-forest-300 h-4 w-4" />
                 </div>
                 <div>
                   <p className="text-foreground text-lg leading-tight font-semibold">
@@ -1052,11 +1054,13 @@ export function PostCheckContents({
           All rows sorted grade-first, name tiebreak. */}
           {familyRows.length > 0 && (
             <div className="px-5 pt-4">
-              <div className="rounded-xl border border-red-200 bg-red-50/40 p-4">
+              <div className="rounded-xl border border-red-200 bg-red-50/40 p-4 dark:border-red-900 dark:bg-red-950/40">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-red-900">Families to contact</h3>
-                    <p className="mt-0.5 text-xs text-red-800/80">
+                    <h3 className="text-sm font-semibold text-red-900 dark:text-red-200">
+                      Families to contact
+                    </h3>
+                    <p className="mt-0.5 text-xs text-red-800/80 dark:text-red-200/80">
                       {familyCount} follow-up call{familyCount === 1 ? '' : 's'} recommended
                     </p>
                   </div>
@@ -1064,7 +1068,7 @@ export function PostCheckContents({
                     {familyCount}
                   </Chip>
                 </div>
-                <div className="mt-3 divide-y divide-red-100 text-sm">
+                <div className="mt-3 divide-y divide-red-100 text-sm dark:divide-red-900/60">
                   {sortedFamilyRows.map((row) => {
                     const sev = rowSeverityMap.get(row.key) ?? 'red'
                     return (
@@ -1081,7 +1085,7 @@ export function PostCheckContents({
                             {row.name}
                           </button>
                           {row.grade > 0 && (
-                            <span className="text-xs text-stone-500">
+                            <span className="dark:text-muted-foreground text-xs text-stone-500">
                               · {row.grade}
                               {['th', 'st', 'nd', 'rd'][((row.grade % 100) - 20) % 10] ||
                                 ['th', 'st', 'nd', 'rd'][row.grade % 100] ||
@@ -1095,7 +1099,7 @@ export function PostCheckContents({
                             <div
                               key={`${row.key}-${i}`}
                               data-testid={`family-subrow-${row.key}-${i}`}
-                              className="text-xs text-stone-600"
+                              className="dark:text-muted-foreground text-xs text-stone-600"
                             >
                               {sub.detail}
                             </div>
@@ -1111,7 +1115,7 @@ export function PostCheckContents({
 
           {preCheckError && !impossibilityReport && (
             <div className="px-5 py-2">
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 Pre-check unavailable — couldn&rsquo;t load the impossibility cohort. Re-run
                 Pre-Check to see it.
               </div>
@@ -1123,9 +1127,11 @@ export function PostCheckContents({
           {impossibilityReport &&
             Object.values(impossibilityReport.by_reason).some((items) => items.length > 0) && (
               <div className="px-5 pt-3">
-                <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                  <h3 className="text-sm font-semibold text-stone-900">Impossible by reason</h3>
-                  <p className="mt-0.5 text-xs text-stone-500">
+                <div className="dark:border-border dark:bg-muted/30 rounded-xl border border-stone-200 bg-stone-50 p-4">
+                  <h3 className="dark:text-foreground text-sm font-semibold text-stone-900">
+                    Impossible by reason
+                  </h3>
+                  <p className="dark:text-muted-foreground mt-0.5 text-xs text-stone-500">
                     Every impossible request grouped by cause — summary only
                   </p>
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -1137,7 +1143,7 @@ export function PostCheckContents({
                       return (
                         <li
                           key={code}
-                          className="flex flex-col rounded-lg bg-white px-3 py-2 text-center"
+                          className="dark:bg-card flex flex-col rounded-lg bg-white px-3 py-2 text-center"
                         >
                           <span className="text-foreground text-lg font-bold">{items.length}</span>
                           <span className="text-muted-foreground text-xs">
@@ -1154,9 +1160,13 @@ export function PostCheckContents({
           {/* Placed by gender */}
           {placedRows.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <h3 className="text-sm font-semibold text-stone-900">Placed by gender</h3>
-                <p className="mt-0.5 text-xs text-stone-500">Enrolled campers who have a cabin</p>
+              <div className="dark:border-border dark:bg-muted/30 rounded-xl border border-stone-200 bg-stone-50 p-4">
+                <h3 className="dark:text-foreground text-sm font-semibold text-stone-900">
+                  Placed by gender
+                </h3>
+                <p className="dark:text-muted-foreground mt-0.5 text-xs text-stone-500">
+                  Enrolled campers who have a cabin
+                </p>
                 <div className="mt-2">
                   {placedRows.map(({ label, placed, enrolled }) => (
                     <div
@@ -1164,13 +1174,15 @@ export function PostCheckContents({
                       data-testid="placed-by-area"
                       className="flex items-center gap-2 py-1.5"
                     >
-                      <span className="w-16 text-xs font-medium text-stone-700">{label}</span>
+                      <span className="dark:text-foreground w-16 text-xs font-medium text-stone-700">
+                        {label}
+                      </span>
                       <TrackBar
                         variant="capacity"
                         pct={enrolled > 0 ? (placed / enrolled) * 100 : 0}
                         tone={placed < enrolled ? 'amber' : 'emerald'}
                       />
-                      <span className="min-w-[104px] text-right text-xs text-stone-600">
+                      <span className="dark:text-muted-foreground min-w-[104px] text-right text-xs text-stone-600">
                         {placed} of {enrolled} placed
                       </span>
                     </div>
@@ -1185,11 +1197,13 @@ export function PostCheckContents({
           Replaces the former "Bunks needing attention" + "Other issues" sections. */}
           {issuesByBunk.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
+              <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 dark:border-orange-900 dark:bg-orange-950/40">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-orange-900">Cabins to review</h3>
-                    <p className="mt-0.5 text-xs text-orange-800/80">
+                    <h3 className="text-sm font-semibold text-orange-900 dark:text-orange-200">
+                      Cabins to review
+                    </h3>
+                    <p className="mt-0.5 text-xs text-orange-800/80 dark:text-orange-200/80">
                       {cabinCount} {cabinCount === 1 ? 'cabin' : 'cabins'} with warnings
                     </p>
                   </div>
@@ -1202,20 +1216,22 @@ export function PostCheckContents({
                     <li
                       key={bunkName}
                       data-testid="cabin-review-row"
-                      className="rounded-lg bg-white px-3 py-2"
+                      className="dark:bg-card rounded-lg bg-white px-3 py-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`inline-block h-2 w-2 rounded-full ${severity === 'red' ? 'bg-red-600' : 'bg-amber-500'}`}
                         />
-                        <span className="font-medium text-stone-900">{bunkName}</span>
+                        <span className="dark:text-foreground font-medium text-stone-900">
+                          {bunkName}
+                        </span>
                         {bunkIssues.map((iss, idx) => {
                           const issueSev = ISSUE_SEVERITY[iss.type] ?? 'amber'
                           return (
                             <Chip
                               key={idx}
                               shape="pill"
-                              tone={issueSev === 'red' ? 'red-on-light' : 'amber-on-light'}
+                              tone={issueSev === 'red' ? 'red' : 'amber'}
                             >
                               {getIssueTypeLabel(iss.type)}
                             </Chip>
@@ -1224,7 +1240,10 @@ export function PostCheckContents({
                       </div>
                       <div className="mt-1 space-y-0.5 pl-3">
                         {bunkIssues.map((iss, idx) => (
-                          <div key={idx} className="text-xs text-stone-600">
+                          <div
+                            key={idx}
+                            className="dark:text-muted-foreground text-xs text-stone-600"
+                          >
                             {formatBunkIssueDetail(iss)}
                           </div>
                         ))}
@@ -1255,11 +1274,13 @@ export function PostCheckContents({
           (e.g. level_regression). Kept so no issue type silently disappears. */}
           {groupedOtherIssues.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+              <div className="dark:border-border dark:bg-muted/30 rounded-xl border border-stone-200 bg-stone-50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-stone-900">Other issues</h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
+                    <h3 className="dark:text-foreground text-sm font-semibold text-stone-900">
+                      Other issues
+                    </h3>
+                    <p className="dark:text-muted-foreground mt-0.5 text-xs text-stone-500">
                       Items not covered by Families to contact or Cabins to review
                     </p>
                   </div>
@@ -1345,7 +1366,7 @@ export function PostCheckContents({
                   {/* Capacity info */}
                   {statistics.bunks_over_capacity > 0 && (
                     <div className="text-muted-foreground mt-3 rounded-lg border border-amber-500/10 bg-amber-500/5 p-2 text-xs">
-                      <span className="font-medium text-amber-600">Note:</span>{' '}
+                      <span className="font-medium text-amber-600 dark:text-amber-400">Note:</span>{' '}
                       {statistics.bunks_over_capacity} bunk
                       {statistics.bunks_over_capacity > 1 ? 's are' : ' is'} over capacity
                     </div>
@@ -1353,7 +1374,7 @@ export function PostCheckContents({
 
                   {statistics.unassigned_campers > 0 && (
                     <div className="text-muted-foreground rounded-lg border border-red-500/10 bg-red-500/5 p-2 text-xs">
-                      <span className="font-medium text-red-600">Note:</span>{' '}
+                      <span className="font-medium text-red-600 dark:text-red-400">Note:</span>{' '}
                       {statistics.unassigned_campers} camper
                       {statistics.unassigned_campers > 1 ? 's need' : ' needs'} bunk assignment
                     </div>

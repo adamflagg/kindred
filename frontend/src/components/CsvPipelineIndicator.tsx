@@ -89,7 +89,7 @@ export default function CsvPipelineIndicator() {
         )}
         {data.phase === 'done' && (
           <>
-            <CheckCircle className="h-3 w-3 text-green-600" />
+            <CheckCircle className="h-3 w-3 text-green-600 dark:text-green-400" />
             <span>
               Import complete · {data.counts.total} new
               {data.counts.needReview > 0 ? <> · ⚠ {data.counts.needReview} review</> : null}
@@ -98,7 +98,7 @@ export default function CsvPipelineIndicator() {
         )}
         {data.phase === 'error' && (
           <>
-            <AlertCircle className="h-3 w-3 text-red-600" />
+            <AlertCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
             <span>Import failed. Click for details.</span>
           </>
         )}
@@ -144,13 +144,15 @@ export default function CsvPipelineIndicator() {
                   </li>
                 )}
               </ul>
-              <p className="text-xs text-gray-600">{formatTimestamp(data.finishedAt)}</p>
+              <p className="dark:text-muted-foreground text-xs text-gray-600">
+                {formatTimestamp(data.finishedAt)}
+              </p>
             </div>
           )}
           {data.phase === 'error' && (
             <div className="space-y-1 text-sm">
-              <p className="font-medium text-red-700">Import failed</p>
-              <p className="text-xs text-gray-700">{data.message}</p>
+              <p className="font-medium text-red-700 dark:text-red-400">Import failed</p>
+              <p className="dark:text-muted-foreground text-xs text-gray-700">{data.message}</p>
             </div>
           )}
         </MenuPanel>

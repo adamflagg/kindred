@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import PreValidationResultsModal from './PreValidationResultsModal'
 import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
 import { makeImpossibilityReport } from '../test/impossibilityReport'
+import { unpairedLight } from '../test/unpairedLight'
 
 vi.mock('./CamperDetailsPanel', () => ({
   default: ({ camperId, onClose }: { camperId: string; onClose: () => void }) => (
@@ -1121,5 +1122,33 @@ describe('PreValidationResultsModal: too few beds', () => {
     expect(screen.getByText('1 over').className).toContain('amber')
     expect(screen.getByText('97 / 96')).toBeInTheDocument()
     expect(screen.queryByText(/must be resolved/)).not.toBeInTheDocument()
+  })
+})
+
+describe('PreValidationResultsModal in dark mode', () => {
+  it('gives the tick and the count over, beside each area, a dark colour', () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          ...resultsWithImpossibility,
+          statistics: {
+            ...baseStatistics,
+            capacity_breakdown: {
+              boys: { campers: 97, beds: 96, sufficient: false },
+              girls: { campers: 10, beds: 12, sufficient: true },
+              ag: { campers: 4, beds: 6, sufficient: true },
+            },
+          },
+        }}
+        sessionLookup={noopSessionLookup}
+      />
+    )
+    fireEvent.click(screen.getByText('Details for nerds'))
+    const marks = [...screen.getAllByText('✓'), screen.getByText('1 over')]
+    expect(marks).toHaveLength(3)
+    expect(marks.flatMap(unpairedLight)).toEqual([])
   })
 })
