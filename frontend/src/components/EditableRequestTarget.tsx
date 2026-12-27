@@ -7,7 +7,7 @@ import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
-import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
+import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
 import { StateLine } from '../kit/States'
 import { requestTargetText } from './requestEditableHelpers'
 
@@ -128,7 +128,12 @@ export default function EditableRequestTarget({
   }, [isOpen, calculatePosition])
 
   // Fetch session campers for person selection
-  const { data: camperPersons = [] } = useSessionCamperPersons(sessionId, year, {
+  const {
+    data: camperPersons = [],
+    isLoading,
+    isLoadingError,
+    refetch,
+  } = useSessionCamperPersons(sessionId, year, {
     enabled: requestType !== 'age_preference' && isOpen,
   })
 
@@ -340,7 +345,20 @@ export default function EditableRequestTarget({
 
           {/* Camper list */}
           <div className="max-h-64 overflow-y-auto">
-            {filteredCampers.length === 0 ? (
+            {isLoading ? (
+              <StateLine as="div" className="px-3 py-4 text-center">
+                Loading campers...
+              </StateLine>
+            ) : isLoadingError ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-4">
+                <StateLine as="span" tone="error">
+                  Couldn't load campers.
+                </StateLine>
+                <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+                  Try again
+                </button>
+              </div>
+            ) : filteredCampers.length === 0 ? (
               <StateLine as="div" className="px-3 py-4 text-center">
                 {searchQuery ? 'No campers match your search' : 'No campers found'}
               </StateLine>

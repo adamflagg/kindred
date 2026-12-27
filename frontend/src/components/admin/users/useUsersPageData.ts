@@ -43,6 +43,8 @@ export function useUsersPageData() {
       ),
     [users, userRoles, roleLikes]
   )
+  // Only a read that has nothing to show counts as failed: a later refresh that fails keeps the page.
+  const failed = [usersQ, rolesQ, linksQ].find((q) => q.isLoadingError)
   return {
     users,
     roles,
@@ -50,7 +52,7 @@ export function useUsersPageData() {
     userRoles,
     held,
     isLoading: usersQ.isLoading || rolesQ.isLoading || linksQ.isLoading,
-    error: usersQ.error ?? rolesQ.error ?? linksQ.error,
+    error: failed?.error ?? null,
     refetch: () => {
       void usersQ.refetch()
       void rolesQ.refetch()

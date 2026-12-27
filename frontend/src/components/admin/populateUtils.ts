@@ -185,6 +185,12 @@ function heldOf(value: unknown, keys: readonly string[]): Record<string, unknown
   return isEmptyValue(held) ? null : held
 }
 
+/** A row's value as every page reads it: a Max of 0 is a blank, except an all-gender cabin's, which is no places. */
+function withoutBlankMax(value: unknown, cabin: boolean): unknown {
+  const row = keysOf(value)
+  return row['capacity_override'] === 0 && !cabin ? { ...row, capacity_override: null } : value
+}
+
 /** How carried grades, or a carried Max, meet this year's row: set when it holds that value, whatever else it holds. */
 function figureTarget(
   existing: ConfigRecordLike | undefined,
@@ -243,7 +249,9 @@ export function leftOutPairs(
 ): Record<'caps' | 'goals', Map<PreviewSessionItem, number>> {
   const goals = new Map(
     budgetItems.flatMap((i) =>
-      i.existingValue === null && i.against && itemGoal(i) > i.against ? [[i, i.against]] : []
+      i.existingValue === null && i.against !== undefined && itemGoal(i) > i.against
+        ? [[i, i.against]]
+        : []
     )
   )
   const copied = new Map(
@@ -497,17 +505,19 @@ export function buildPreview(
   /** List what last year's row holds: its grades, its Max, both or neither. */
   const addFigures = (
     prevValue: unknown,
+    cabin: boolean,
     target: Pick<
       PreviewSessionItem,
       'sessionName' | 'matchType' | 'previousSessionName' | 'newConfigKey'
     >
   ) => {
-    const existing = curGradeConfig.find((c) => c.config_key === target.newConfigKey)
+    const found = curGradeConfig.find((c) => c.config_key === target.newConfigKey)
+    const existing = found && { ...found, value: withoutBlankMax(found.value, cabin) }
     for (const [items, keys] of [
       [gradeItems, GRADE_KEYS],
       [capItems, CAP_KEYS],
     ] as const) {
-      const carried = heldOf(prevValue, keys)
+      const carried = heldOf(withoutBlankMax(prevValue, cabin), keys)
       if (carried !== null)
         items.push({
           ...target,
@@ -520,10 +530,14 @@ export function buildPreview(
   let threshold: PreviewThreshold | undefined
   const goalKey = (key: string) => (key.startsWith(TEEN_KEY_PREFIX) ? key : `session_${key}`)
   /** One figure this year's row holds, or undefined. */
-  const figureNow = (records: ConfigRecordLike[], key: string, figure: string) => {
-    const value = keysOf(records.find((c) => c.config_key === key)?.value)[figure]
+  const figureNow = (records: ConfigRecordLike[], key: string, figure: string, cabin = false) => {
+    const stored = records.find((c) => c.config_key === key)?.value
+    const value = keysOf(withoutBlankMax(stored, cabin))[figure]
     return typeof value === 'number' ? value : undefined
   }
+  /** This year's Max, or undefined when it is blank. */
+  const maxNow = (key: string, cabin: boolean) =>
+    figureNow(curGradeConfig, key, 'capacity_override', cabin)
 
   for (const prev of prevGradeConfig) {
     // Handle threshold separately
@@ -545,7 +559,7 @@ export function buildPreview(
 
     if (!match?.previousSession) continue
 
-    addFigures(prev.value, {
+    addFigures(prev.value, match.currentSession.session_type === 'ag', {
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
@@ -556,7 +570,7 @@ export function buildPreview(
   // Teen grade ranges and caps (per session_type, keyed `type_<name>` like the teen goals below: no cm_id remap).
   for (const prev of prevGradeConfig) {
     if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
-    addFigures(prev.value, {
+    addFigures(prev.value, false, {
       sessionName: typeName(prev.config_key),
       matchType: 'cm_id',
       previousSessionName: null,
@@ -590,7 +604,7 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
-      against: figureNow(curGradeConfig, newKey.replace(/^session_/, ''), 'capacity_override'),
+      against: maxNow(newKey.replace(/^session_/, ''), match.currentSession.session_type === 'ag'),
     })
   }
 
@@ -611,7 +625,7 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
-      against: figureNow(curGradeConfig, newKey.replace(/^session_/, ''), 'capacity_override'),
+      against: maxNow(newKey, false),
     })
   }
 

@@ -635,6 +635,36 @@ describe('problems', () => {
     expect(after(saved(100, 90), 'max_grade', 5)).toBeNull()
   })
 
+  it("counts an all-gender cabin's Max of 0, which is no places (owner, 2026-12-26)", () => {
+    const saved = (goal: number | null, max: number | null) =>
+      rowsOf([], false, [
+        { id: 'g', config_key: 'session_2001', value: { participant_goal: goal } },
+        { id: 'm', config_key: '2001', value: { capacity_override: max } },
+      ])
+    const after = (rows: SetupRow[], field: RowField, value: number | null) =>
+      problem(rows, type(rows, {}, 'session_2001', field, value), 'session_2001')
+    const words = "Max can't be below the goal"
+    expect(after(saved(8, null), 'capacity_override', 0)).toBe(words)
+    expect(after(saved(null, 0), 'participant_goal', 8)).toBe(words)
+    expect(after(saved(0, null), 'capacity_override', 0)).toBeNull()
+    expect(after(saved(null, null), 'capacity_override', 0)).toBeNull()
+  })
+
+  it('a not-running row takes no edit, but an all-gender cabin takes its Max and goal', () => {
+    const off = { not_running: true }
+    const edited = (prices: Price[], key: string) => {
+      const rows = rowsOf(prices)
+      const edits = (
+        ['min_grade', 'capacity_override', 'participant_goal'] as const
+      ).reduce<SeasonEdits>((all, field) => type(rows, all, key, field, 4), {})
+      const { values } = row(shownRows(rows, edits), key)
+      return [values.min_grade, values.capacity_override, values.participant_goal]
+    }
+    expect(edited([price(1002, off)], 'session_1002')).toEqual([null, null, null])
+    expect(edited([price(2001, off)], 'session_2001')).toEqual([null, 4, 4])
+    expect(edited([price(2001, { cancelled: true })], 'session_2001')).toEqual([null, null, null])
+  })
+
   it('a fee of 0 reads as blank', () => {
     const rows = rowsOf()
     const edits = type(rows, {}, 'session_6001', 'price', 0)

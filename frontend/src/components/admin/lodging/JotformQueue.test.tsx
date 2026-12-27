@@ -14,7 +14,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { JotformQueue } from './JotformQueue'
 
 const act = { mutate: vi.fn(), isPending: false }
-const queue = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const queue = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
 vi.mock('../../../hooks/useJotformAdmin', () => ({
   // The tab reads one weekend at a time; the fixture holds two weekends so the
   // per-weekend filtering stays pinned whatever the server scopes.
@@ -28,6 +33,7 @@ function renderQueue(sessionCmId = 1000002) {
 
 beforeEach(() => {
   act.mutate.mockReset()
+  queue.error = null
   queue.data = {
     year: 2026,
     unmatched: [
@@ -315,6 +321,26 @@ describe('JotformQueue — the Requests tab queue', () => {
     expect(screen.queryByRole('button', { name: 'Unlink Liam Riley' })).not.toBeInTheDocument()
     expect(screen.getByTestId('jotform-duplicate-1000008')).toBeInTheDocument()
     expect(screen.queryByTestId('jotform-duplicate-1000004')).not.toBeInTheDocument()
+  })
+})
+
+describe('JotformQueue — when the queue cannot be read', () => {
+  it('says so and offers Try again', () => {
+    queue.data = undefined
+    queue.error = new Error('read timed out')
+    renderQueue()
+    expect(
+      screen.getByText('Failed to load Jotform queue data: read timed out')
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(queue.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the queue on screen when only a later refresh fails', () => {
+    queue.error = new Error('read timed out')
+    renderQueue()
+    expect(screen.getByText('Emma Ohnson')).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument()
   })
 })
 
