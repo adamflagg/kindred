@@ -4,7 +4,6 @@ import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { ChartCard } from '../../components/metrics/ChartCard'
-import { GeoSummaryCards } from '../../components/metrics/geo/GeoSummaryCards'
 import { MetricCard } from '../../components/metrics/MetricCard'
 import { SessionFlowSankey } from '../../components/metrics/SessionFlowSankey'
 import SessionStatsCompact from '../../components/SessionStatsCompact'
@@ -91,32 +90,6 @@ describe('tile capture: MetricCard', () => {
   it('metric-open', () => {
     const { container } = render(<MetricCard title="Enrolled" value={128} onClick={vi.fn()} />)
     expectFixture('tile', 'metric-open', normalisedHtml(container))
-  })
-})
-
-describe('tile capture: Geo summary', () => {
-  it('geo-summary', () => {
-    const { container } = render(
-      <GeoSummaryCards
-        cityCount={42}
-        schoolCount={17}
-        synagogueCount={9}
-        topLocation={{
-          name: 'Riverside Elementary',
-          count: 21,
-          percentage: 12.5,
-          category: 'school',
-        }}
-      />
-    )
-    expectFixture('tile', 'geo-summary', normalisedHtml(container))
-  })
-
-  it('geo-summary-no-top', () => {
-    const { container } = render(
-      <GeoSummaryCards cityCount={42} schoolCount={17} synagogueCount={9} />
-    )
-    expectFixture('tile', 'geo-summary-no-top', normalisedHtml(container))
   })
 })
 

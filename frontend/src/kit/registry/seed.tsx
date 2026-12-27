@@ -39,6 +39,7 @@ import { NumberBox } from '../NumberBox'
 import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
+import { RankList } from '../RankList'
 import { RegStatusMark } from '../RegStatusMark'
 import { RetiredMark } from '../RetiredMark'
 import { RowAction } from '../RowAction'
@@ -356,6 +357,27 @@ export const entries: KitEntry[] = [
             ]}
           />
         }
+      />
+    )
+  ),
+  make(
+    'chart.rank-list',
+    'chart',
+    'RankList',
+    'ranked places: the bar lies behind the name, count and share at the right; one row picked',
+    ['chart.meter'],
+    () => (
+      <RankList
+        label="Cities"
+        tone="blue"
+        rows={[
+          { name: 'Riverside, CA', count: 32, percentage: 53.3 },
+          { name: 'Hillcrest, OR', count: 20, percentage: 33.3 },
+          { name: 'Springfield, IL', count: 8, percentage: 13.3 },
+        ]}
+        empty="No cities on file for 2026."
+        onPick={noop}
+        selected="Hillcrest, OR"
       />
     )
   ),

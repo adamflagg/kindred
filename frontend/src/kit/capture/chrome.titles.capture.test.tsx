@@ -66,8 +66,7 @@ vi.mock('../../hooks/useMetricsSession', () => ({
 }))
 vi.mock('../../components/metrics/geo', () => ({
   GeoMap: () => null,
-  GeoSummaryCards: () => null,
-  GeoDetailList: () => null,
+  GeoRanking: () => null,
   GeoLayerToggles: () => null,
   GeoComparisonDetailList: () => null,
 }))
