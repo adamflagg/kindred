@@ -31,11 +31,6 @@ export interface ShowEdgesSettings {
   [key: string]: boolean
 }
 
-/** Options for getCytoscapeStyles */
-export interface CytoscapeStyleOptions {
-  showLabels: boolean
-}
-
 /** The other half of `edge[?multi]`: same curve, opposite side. */
 export const BOW_LEFT_STYLE: StylesheetStyle = {
   selector: 'edge[?bow_left]',
@@ -76,7 +71,7 @@ export function resolveEdgeColor(ele: { data: (key: string) => unknown }): strin
 /**
  * Get Cytoscape stylesheet for the social network graph
  */
-export function getCytoscapeStyles({ showLabels }: CytoscapeStyleOptions): StylesheetStyle[] {
+export function getCytoscapeStyles(): StylesheetStyle[] {
   return [
     // Camper nodes (exclude parent compound nodes)
     {
@@ -94,7 +89,7 @@ export function getCytoscapeStyles({ showLabels }: CytoscapeStyleOptions): Style
           const centrality = ele.data('centrality') ?? 0
           return 10 + centrality * 40 // 10-50px range
         },
-        label: showLabels ? 'data(label)' : '',
+        label: 'data(label)',
         // Responsive font size: larger base for mobile readability
         'font-size': '12px',
         color: '#f5f5f5',
