@@ -258,8 +258,8 @@ export default function RetentionOverview() {
 
   return (
     <Busy
-      busy={isPlaceholderData || priorPlaceholder === true}
-      what={String(currentYear)}
+      busy={isPlaceholderData || priorPlaceholder === true || failed.askingAgain}
+      what={String(failed.askingAgain ? priorYear : currentYear)}
       refreshFailed={failed.error !== null}
       failedWords={failed.words}
       onRetry={failed.retry}

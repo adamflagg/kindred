@@ -843,6 +843,26 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     }
   )
 
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      ...answer(year),
+      ...(year === 2025
+        ? { data: undefined, isLoading: true, isFetched: true, error: null, refetch: vi.fn() }
+        : {}),
+    }))
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText('Waitlist by Session')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
   it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
     comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
     const retrySessionsRun = vi.fn()

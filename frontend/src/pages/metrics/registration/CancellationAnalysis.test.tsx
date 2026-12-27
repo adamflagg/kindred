@@ -449,6 +449,34 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
     }
   )
 
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      },
+      comparison: {
+        data: undefined,
+        isLoading: true,
+        isFetched: true,
+        error: null,
+        refetch: vi.fn(),
+      },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Cancellations by Session')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
   it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
     comparingWith([sessionRow({})], [sessionRow({})], [])
     const retrySessionsRun = vi.fn()

@@ -17,8 +17,8 @@ export function failedReads({
   pairing = [],
 }: {
   main: Read
-  /** The other year's figures; null when nothing is compared. */
-  compare: Read | null
+  /** The other year's figures; null when nothing is compared. `isFetched`: asked at least once, answered or not. */
+  compare: (Read & { isFetched?: boolean }) | null
   /** What the line calls them: "2025". */
   compareName: string | number | null
   /** What a comparison needs beside its figures: the session lineage map, both seasons' session lists. */
@@ -26,23 +26,34 @@ export function failedReads({
 }): {
   error: Error | null
   words: string | undefined
-  /** The other year failed and was never read. There is nothing to pair, so `pairing` holds the page up no more. */
+  /**
+   * The other year failed and was never read. There is nothing to pair, so `pairing` holds the page up no more, also
+   * while Try again waits for its answer: a read asked again with no data loses its error, as on its first load.
+   */
   compareUnread: boolean
+  /** Try again is waiting for that year: the page stays, under the busy cue. */
+  askingAgain: boolean
   retry: () => void
 } {
   const failed = [main, compare, ...pairing].filter((read) => read?.error)
   const stale = failed.find((read) => read?.data !== undefined)
-  const compareUnread = Boolean(compare?.error) && compare?.data === undefined
-  const unread = compareUnread
-    ? `Couldn't load ${String(compareName)}, so nothing is compared.`
-    : undefined
+  const compareUnread =
+    compare !== null &&
+    compare.data === undefined &&
+    (compare.error !== null || compare.isFetched === true)
+  const askingAgain = compareUnread && compare.error === null
+  const unread =
+    compareUnread && !askingAgain
+      ? `Couldn't load ${String(compareName)}, so nothing is compared.`
+      : undefined
   return {
-    error: main.error ?? (compareUnread ? compare?.error : stale?.error) ?? null,
+    error: main.error ?? (compareUnread ? compare.error : null) ?? stale?.error ?? null,
     words:
       unread && main.error
         ? `${unread} The last refresh failed, so this may be out of date.`
         : unread,
     compareUnread,
+    askingAgain,
     retry: () => failed.forEach((read) => void read?.refetch()),
   }
 }

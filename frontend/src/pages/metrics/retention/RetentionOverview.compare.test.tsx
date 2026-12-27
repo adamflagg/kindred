@@ -121,7 +121,7 @@ let prior: RetentionMetrics | undefined = priorLive
 let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
 const refresh = { error: null as Error | null, refetch: vi.fn() }
-const priorRefresh = { error: null as Error | null, refetch: vi.fn() }
+const priorRefresh = { error: null as Error | null, refetch: vi.fn(), isFetched: true }
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => {
     useRetentionMetricsMock(...args)
@@ -132,6 +132,7 @@ vi.mock('../../../hooks/useMetrics', () => ({
         isLoading: prior === undefined,
         error: priorRefresh.error,
         refetch: priorRefresh.refetch,
+        isFetched: priorRefresh.isFetched,
         isPlaceholderData: priorPlaceholder,
       }
     return { data: current, isLoading: false, error: refresh.error, refetch: refresh.refetch }
@@ -489,6 +490,19 @@ describe('a refresh that fails after the page is up', () => {
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps this season's retention, waiting, while Try again asks for last year's and the lineage map", () => {
+    prior = undefined
+    lineagesState.value = { data: undefined, isLoading: true, error: null, refetch: vi.fn() }
+    try {
+      render(<RetentionOverview />)
+      expect(screen.queryByText('Loading retention data...')).toBeNull()
+      expect(charts.size).toBeGreaterThan(0)
+      expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    } finally {
+      prior = priorLive
+    }
   })
 
   it.each([false, true])(

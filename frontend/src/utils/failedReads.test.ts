@@ -1,3 +1,4 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { failedReads } from './failedReads'
 
@@ -71,5 +72,41 @@ describe('failedReads', () => {
   it('has no other year to speak of with none picked', () => {
     const failed = failedReads({ main: read(), compare: null, compareName: null })
     expect(failed).toMatchObject({ error: null, words: undefined, compareUnread: false })
+  })
+
+  // A real query: asked again with no data it is pending and its error is gone, as on its very first load.
+  it('still counts the other year as unread while Try again waits for it, and not on its first load', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let settle: { ok: (data: unknown) => void; fail: (error: Error) => void } | undefined
+    const other = new QueryObserver(client, {
+      queryKey: ['other year'],
+      queryFn: () =>
+        new Promise<unknown>((resolve, reject) => {
+          settle = { ok: resolve, fail: reject }
+        }),
+    })
+    const stop = other.subscribe(() => {})
+    const now = () =>
+      failedReads({ main: read(), compare: other.getCurrentResult(), compareName: 2025 })
+    try {
+      expect(now()).toMatchObject({ error: null, compareUnread: false, askingAgain: false })
+      settle?.fail(down)
+      await vi.waitFor(() => expect(now().error).toBe(down))
+      expect(now()).toMatchObject({ compareUnread: true, askingAgain: false })
+      now().retry()
+      await vi.waitFor(() => expect(other.getCurrentResult().isLoading).toBe(true))
+      expect(now()).toMatchObject({
+        error: null,
+        words: undefined,
+        compareUnread: true,
+        askingAgain: true,
+      })
+      settle?.ok({})
+      await vi.waitFor(() => expect(other.getCurrentResult().data).toBeDefined())
+      expect(now()).toMatchObject({ compareUnread: false, askingAgain: false })
+    } finally {
+      stop()
+      client.clear()
+    }
   })
 })

@@ -282,6 +282,30 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     }
   )
 
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparing()
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: mockData, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: {
+        data: undefined,
+        isLoading: true,
+        isFetched: true,
+        error: null,
+        refetch: vi.fn(),
+      },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    expect(screen.queryByText('Loading registration data...')).toBeNull()
+    expect(screen.getByText('1,134')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
   it('asks for the session lists that failed, not only for a map that is already here', () => {
     comparing()
     const retrySessionsRun = vi.fn()

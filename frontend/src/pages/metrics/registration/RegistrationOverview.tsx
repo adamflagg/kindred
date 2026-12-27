@@ -476,7 +476,7 @@ export default function RegistrationOverview() {
 
   return (
     <Busy
-      busy={busy}
+      busy={busy || failed.askingAgain}
       what={String(busyYear)}
       refreshFailed={failed.error !== null}
       failedWords={failed.words}

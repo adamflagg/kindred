@@ -303,7 +303,7 @@ export default function CancellationAnalysis() {
   return (
     <QueryGuard
       onRetry={failed.retry}
-      isPlaceholderData={busy}
+      isPlaceholderData={busy || failed.askingAgain}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
       error={failed.error}
