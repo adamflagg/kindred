@@ -16,8 +16,6 @@ import {
   BandFigure,
   IconTile,
   LoudCard,
-  ScoreFigure,
-  ScorePanel,
   StatDivider,
   StatItem,
   StatStrip,
@@ -32,8 +30,6 @@ const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
 const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
-const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
-const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
 const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
@@ -44,7 +40,6 @@ const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
 const CHART_CARD = 'frontend/src/components/metrics/ChartCard.tsx'
 const CSS_BARS = 'frontend/src/kit/charts/VerticalBarChart.tsx'
 const PACE_CARD = 'frontend/src/components/velocity/VelocityPaceCard.tsx'
-const PUSH = 'frontend/src/components/weekend/PushWriteInsModal.tsx'
 
 function make(
   id: string,
@@ -375,7 +370,7 @@ export const entries: KitEntry[] = [
     ...make(
       'tile.metric',
       'metric',
-      [METRICS, CANCEL, SCENARIO],
+      [METRICS, CANCEL],
       ['tile.compact', 'card.fold-card'],
       'the standard tile: 14px label (a small grey icon before it is optional), 24px figure, trend chip, › cue when it opens a list; C2 merged the boxed and icon-on-top tiles into it',
       () => (
@@ -399,22 +394,6 @@ export const entries: KitEntry[] = [
     () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
   ),
   make(
-    'tile.caps',
-    'caps',
-    [COMPARE, PUSH],
-    ['tile.caps-row', 'tile.compact'],
-    'rounded-2xl border-2 verdict tone, uppercase label',
-    () => <StatTile variant="caps" toneClass="" label="Same cabin" value={12} />
-  ),
-  make(
-    'tile.caps-row',
-    'caps-row',
-    [PUSH],
-    ['tile.caps'],
-    'caps tile with label and figure on one baseline row, optional truncating summary',
-    () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
-  ),
-  make(
     'tile.icon-toggle',
     'toggle',
     [GEO_ADMIN],
@@ -431,29 +410,6 @@ export const entries: KitEntry[] = [
       />
     ),
     'IconTile'
-  ),
-  make(
-    'tile.score-panel',
-    'tone',
-    [SCENARIO],
-    ['tile.metric', 'card.fold-card'],
-    'border-2 tinted panel; dashed amber = live snapshot',
-    () => (
-      <ScorePanel title="Baseline" tone="production">
-        <ScoreFigure label="Staff requests" value="90%" ink="good" aside="(9/10)" />
-        <ScoreFigure label="Isolated campers" value={2} ink="warn" />
-      </ScorePanel>
-    ),
-    'ScorePanel'
-  ),
-  make(
-    'tile.score-figure',
-    '',
-    [SCENARIO],
-    ['tile.caps'],
-    'uppercase label over a 20px threshold-inked figure',
-    () => <ScoreFigure label="Families to call" value={0} ink="good" />,
-    'ScoreFigure'
   ),
   make(
     'tile.strip',

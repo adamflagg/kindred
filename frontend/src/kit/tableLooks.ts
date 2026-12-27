@@ -243,17 +243,17 @@ const REPORT_MID = {
 
 // ── Summer ────────────────────────────────────────────────────────────────────
 
-/** Scenario comparison's changes: an uppercase tracked header, a divided body. */
+/** Scenario comparison's changes: no box, the table stands on the page beside its figures; 34px rows under a rule. */
 const SCENARIO_CHANGES = {
-  table: 'w-full',
-  thead: 'bg-muted/50',
-  th: 'text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase',
+  table: 'w-full text-sm',
+  thead: 'border-border border-b',
+  th: 'text-muted-foreground px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
   tbody: 'divide-border divide-y',
-  row: 'hover:bg-muted/30',
-  tdLabel: 'px-4 py-3 font-medium',
-  tdMuted: 'text-muted-foreground px-4 py-3 text-sm',
-  td: 'px-4 py-3',
-  tdText: 'px-4 py-3 text-sm',
+  row: 'hover:bg-muted/60',
+  tdLabel: 'px-2 py-[7px] font-medium',
+  tdMuted: 'text-muted-foreground px-2 py-[7px]',
+  td: 'px-2 py-[7px]',
+  tdText: 'px-2 py-[7px]',
 } as const
 
 const GRID_CELL = `${TD} ${CELL_BG} whitespace-nowrap`

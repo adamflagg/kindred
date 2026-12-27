@@ -162,7 +162,7 @@
     "kit/SlideInPanel.tsx": 2,
     "kit/tableLooks.ts": 5,
     "kit/Tick.tsx": 2,
-    "kit/Tiles.tsx": 10,
+    "kit/Tiles.tsx": 9,
     "kit/Toggle.tsx": 1,
     "kit/ToolbarSearch.tsx": 3,
     "layouts/AppLayout.tsx": 1,
@@ -386,7 +386,7 @@
     "kit/registry/tabs.tsx#switch": 6,
     "kit/registry/tiles.tsx#card": 22,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 12,
+    "kit/registry/tiles.tsx#tile": 8,
     "kit/registry/toolbars.tsx#toolbar": 63
   },
   "capturedFamilies": [
