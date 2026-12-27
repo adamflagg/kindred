@@ -3,6 +3,8 @@
  * that picks it (owner, 2026-12-26, look review 4: "The list says it").
  */
 
+import type { CSSProperties } from 'react'
+
 import { RankList, type RankTone } from '../../../kit/RankList'
 import { Segmented } from '../../../kit/Segmented'
 import type { DrilldownFilter } from '../../../types/metrics'
@@ -36,6 +38,8 @@ export interface GeoRankingProps {
   onItemClick: (name: string) => void
   /** Opens the campers behind a place. A region opens nothing. */
   onDrilldown: (filter: DrilldownFilter) => void
+  /** The map's height in pixels: beside it, the files under the list end on its bottom edge. */
+  mapHeight: number
 }
 
 export function GeoRanking({
@@ -46,6 +50,7 @@ export function GeoRanking({
   selectedItem,
   onItemClick,
   onDrilldown,
+  mapHeight,
 }: GeoRankingProps) {
   const rows = data[category]
   const plural = CATEGORY_PLURALS[category]
@@ -58,7 +63,10 @@ export function GeoRanking({
         }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
+    <div
+      className="flex min-w-0 flex-col gap-2.5 lg:h-(--map-height) lg:print:h-auto"
+      style={{ '--map-height': `${String(mapHeight)}px` } as CSSProperties}
+    >
       <div data-app-chrome>
         <Segmented
           label="Ranking"
@@ -75,8 +83,11 @@ export function GeoRanking({
       <p data-testid="ranking-print-head" className="hidden text-sm font-semibold print:block">
         {plural} ({formatCount(rows.length)})
       </p>
-      {/* As tall as the map beside it, with the switch above and the files below; another kind opens at its top */}
-      <div key={category} className="max-h-[516px] overflow-y-auto pr-1">
+      {/* Beside the map the list takes the room between the switch and the files; another kind opens at its top */}
+      <div
+        key={category}
+        className="max-h-[516px] min-h-0 overflow-y-auto pr-1 lg:max-h-none lg:flex-1"
+      >
         <RankList
           label={plural}
           rows={rows}

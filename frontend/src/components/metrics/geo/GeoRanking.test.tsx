@@ -33,6 +33,7 @@ const base = {
   selectedItem: null,
   onItemClick: vi.fn(),
   onDrilldown: vi.fn(),
+  mapHeight: 600,
 }
 
 const names = () => screen.getAllByRole('listitem').map((li) => li.textContent)
@@ -81,6 +82,26 @@ describe('GeoRanking', () => {
     expect(box().scrollTop).toBe(400)
     rerender(<GeoRanking {...base} category="school" />)
     expect(box().scrollTop).toBe(0)
+  })
+
+  it('beside the map is exactly as tall as it, whatever the list, so the files end on its bottom edge', () => {
+    for (const category of ['city', 'region'] as const) {
+      const view = render(<GeoRanking {...base} category={category} mapHeight={480} />)
+      const column = view.container.firstElementChild as HTMLElement
+      expect(column.style.getPropertyValue('--map-height')).toBe('480px')
+      expect(column).toHaveClass('flex', 'flex-col', 'lg:h-(--map-height)')
+      // The list takes the room between the switch and the files, and scrolls in it
+      const box = screen.getByRole('list').parentElement
+      expect(box).toHaveClass('lg:flex-1', 'lg:max-h-none', 'min-h-0', 'overflow-y-auto')
+      view.unmount()
+    }
+  })
+
+  it('under the map, in a narrow window, and on paper is as tall as its list', () => {
+    const { container } = render(<GeoRanking {...base} />)
+    expect(container.firstElementChild).toHaveClass('lg:print:h-auto')
+    expect(container.firstElementChild?.className).not.toMatch(/(^| )h-/)
+    expect(screen.getByRole('list').parentElement).toHaveClass('max-h-[516px]')
   })
 
   it('opens the campers of a place, and marks it on the map', async () => {

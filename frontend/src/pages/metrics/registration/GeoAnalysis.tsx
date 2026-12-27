@@ -39,6 +39,9 @@ import { noProgramIn } from '../../../utils/noProgramIn'
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
 
+/** The map's height in pixels, and the ranking's beside it */
+const MAP_HEIGHT = 600
+
 export default function GeoAnalysis() {
   const { currentYear } = useCurrentYear()
   const { data: overrideCoords } = useGeoOverrideCoords(currentYear)
@@ -310,7 +313,7 @@ export default function GeoAnalysis() {
                       selectedItem={selectedItem}
                       onMarkerClick={handleItemClick}
                       onDrilldown={setFilter}
-                      height={600}
+                      height={MAP_HEIGHT}
                       showRegions={showRegions}
                       overrideCoords={overrideCoords}
                     />
@@ -324,6 +327,7 @@ export default function GeoAnalysis() {
                       selectedItem={selectedItem}
                       onItemClick={handleItemClick}
                       onDrilldown={setFilter}
+                      mapHeight={MAP_HEIGHT}
                     />
                   </div>
                 </div>

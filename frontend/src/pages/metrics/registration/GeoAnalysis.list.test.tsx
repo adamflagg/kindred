@@ -94,6 +94,14 @@ describe('GeoAnalysis, one season', () => {
     expect(rows()).toEqual(['Riverside, CA2562.5%', 'Hillcrest, OR1537.5%'])
   })
 
+  it('gives the ranking the height of the map beside it', () => {
+    show(query(DATA))
+    const height = maps.at(-1)?.height
+    expect(height).toBe(600)
+    const column = document.querySelector<HTMLElement>('[data-tour="reg-geo-details"] > *')
+    expect(column?.style.getPropertyValue('--map-height')).toBe(`${String(height)}px`)
+  })
+
   it('says each count once, on the switch', () => {
     show(query(DATA))
     expect(
