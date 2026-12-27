@@ -17,6 +17,7 @@ import (
 const (
 	pausedPrimary = 2027
 	pausedPrior   = 2026
+	pausedOlder   = 2024
 )
 
 // pinPausedExport is the live container with the switch left out of its environment, in the
@@ -70,7 +71,7 @@ func TestAPausedExportNeverRunsByItself(t *testing.T) {
 		_ = o.RunDailySync(ctx)
 		_ = o.RunWeeklySync(ctx)
 		_ = o.RunCustomValuesSync(ctx)
-		for _, year := range []int{0, pausedPrior, 2024} {
+		for _, year := range []int{0, pausedPrior, pausedOlder} {
 			if err := o.RunSyncWithOptions(ctx, Options{Year: year}); err != nil {
 				t.Fatal(err)
 			}
@@ -142,6 +143,7 @@ func exportPresses() map[string]exportPress {
 		"the card, prior season":  {"/?year=2026", handleMultiWorkbookExport, pausedPrior, false},
 		"Run Sync":                {"/?year=2027" + runSync, handleUnifiedSync, pausedPrimary, true},
 		"Run Sync, prior season":  {"/?year=2026" + runSync, handleUnifiedSync, pausedPrior, false},
+		"Run Sync, older season":  {"/?year=2024" + runSync, handleUnifiedSync, pausedOlder, false},
 		"Run Phase":               {"/?year=2027" + runPhase, handleRunPhase, pausedPrimary, true},
 		"Run Phase, prior season": {"/?year=2026" + runPhase, handleRunPhase, pausedPrior, false},
 	}
@@ -214,6 +216,7 @@ func TestAPausedExportByHandCatchesUpOnEverything(t *testing.T) {
 				{"workbook_type": workbookTypeGlobals, "spreadsheet_id": "old-globals"},
 				{"workbook_type": workbookTypeYear, "year": pausedPrimary, "spreadsheet_id": "old-2027"},
 				{"workbook_type": workbookTypeYear, "year": pausedPrior, "spreadsheet_id": "old-2026"},
+				{"workbook_type": workbookTypeYear, "year": pausedOlder, "spreadsheet_id": "old-2024"},
 			} {
 				row["status"], row["tab_count"] = workbookStatusOK, 5
 				saveTestRow(t, app, sheetsWorkbooksCollection, row)
