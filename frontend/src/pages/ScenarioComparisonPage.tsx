@@ -6,14 +6,11 @@ import {
   ArrowRight,
   GitCompare,
   ArrowLeftRight,
-  Users,
-  UserCheck,
   Home,
   LayoutGrid,
   Filter,
   AlertTriangle,
   CheckCircle2,
-  Percent,
   Table2,
   type LucideIcon,
 } from 'lucide-react'
@@ -45,6 +42,7 @@ import type {
 import { useYear } from '../hooks/useCurrentYear'
 import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
+import { useAppChromeHeight } from '../hooks/useAppChromeHeight'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { needsBed } from '../utils/friendGroupRules'
@@ -55,6 +53,7 @@ import { useSessionForSeason } from '../hooks/useSessionForSeason'
 import { boardYearSessionsQuery, childPlanCountsQuery } from '../hooks/session/boardYearSessions'
 import { getAgSessions } from '../hooks/session/useSessionHierarchy'
 import { isMainOrEmbedded } from '../utils/sessionTypePredicates'
+import { HowTheyCompare } from '../components/HowTheyCompare'
 import { SessionMissing } from '../components/SessionMissing'
 import {
   compareCamperByName,
@@ -65,9 +64,7 @@ import {
 } from '../utils/scenarioComparisonUtils'
 import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
-export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
-import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import {
   buildChangeRows,
@@ -212,7 +209,7 @@ interface BunkComparison {
   movedOut: Array<{ camper: CamperAssignment; toBunk: string }>
 }
 
-export interface ValidationResult {
+interface ValidationResult {
   statistics: ValidationStatistics
   issues: Array<{ severity: string; type: string; message: string }>
 }
@@ -299,6 +296,7 @@ export default function ScenarioComparisonPage() {
   const currentYear = useYear()
   const { user, isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
+  const chromeHeight = useAppChromeHeight()
 
   // State for scenario selection
   const [leftScenarioId, setLeftScenarioId] = useState<string>('production')
@@ -489,6 +487,7 @@ export default function ScenarioComparisonPage() {
   ]
   const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
   const failedRefresh = comparedReads.find(({ read }) => read.isRefetchError)
+  const isCompared = comparedReads.every(({ read }) => !read.isPending && !read.isLoadingError)
   const retryFailedReads = () => {
     for (const { read } of comparedReads) if (read.isError) void read.refetch()
   }
@@ -880,7 +879,11 @@ export default function ScenarioComparisonPage() {
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <div
+      className="bg-background min-h-screen"
+      // The pickers stick under the app header, and the figures under the pickers.
+      style={{ '--app-chrome-h': `${String(chromeHeight)}px` } as React.CSSProperties}
+    >
       {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
       <BackBand
         backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
@@ -909,7 +912,10 @@ export default function ScenarioComparisonPage() {
       />
 
       {/* Scenario Selectors */}
-      <div className="bg-background border-border sticky top-0 z-10 mt-4 border-b">
+      <div
+        data-testid="compare-pickers"
+        className="bg-background border-border z-10 mt-4 border-b lg:sticky lg:top-[var(--app-chrome-h)]"
+      >
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:gap-8">
             {/* Left Scenario */}
@@ -1005,405 +1011,208 @@ export default function ScenarioComparisonPage() {
             }
           />
         ) : (
-          <>
-            {/* Validation Score Comparison - Detailed breakdown */}
-            <ValidationSection
-              isLoading={isValidationLoading}
-              error={validationError}
-              onRetry={() => {
-                if (leftValidationError) void refetchLeftValidation()
-                if (rightValidationError) void refetchRightValidation()
-              }}
-              leftValidation={leftValidation}
-              rightValidation={rightValidation}
-              leftScenarioName={leftScenarioName}
-              rightScenarioName={rightScenarioName}
-              leftScenarioId={leftScenarioId}
-              rightScenarioId={rightScenarioId}
-            />
+          <div className="grid gap-9 lg:grid-cols-[312px_minmax(0,1fr)]">
+            <aside className="self-start lg:sticky lg:top-[calc(var(--app-chrome-h)+7.75rem)]">
+              <HowTheyCompare
+                isLoading={isValidationLoading}
+                error={validationError}
+                onRetry={() => {
+                  if (leftValidationError) void refetchLeftValidation()
+                  if (rightValidationError) void refetchRightValidation()
+                }}
+                before={leftValidation?.statistics}
+                after={rightValidation?.statistics}
+                moves={isCompared ? comparison.metrics : undefined}
+                sayMoves={viewMode === 'split'}
+              />
+            </aside>
 
-            <QueryGuard
-              isLoading={!failedRead && comparedReads.some(({ read }) => read.isPending)}
-              error={(failedRead ?? failedRefresh)?.read.error ?? null}
-              data={failedRead ? undefined : comparison}
-              label={failedRead?.what ?? 'cabin'}
-              onRetry={retryFailedReads}
-            >
-              {() => (
-                <>
-                  {/* Metrics Summary */}
-                  <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-                    <StatTile
-                      variant="metric"
-                      label="Total Campers"
-                      value={comparison.metrics.totalCampers.right}
-                      subtitle={`${comparison.metrics.totalCampers.left} before`}
-                      icon={Users}
-                    />
-                    <StatTile
-                      variant="metric"
-                      label="Moved"
-                      value={comparison.metrics.movedCount}
-                      icon={ArrowLeftRight}
-                    />
-                    <StatTile
-                      variant="metric"
-                      label="Change Rate"
-                      value={`${comparison.metrics.changePercentage}%`}
-                      subtitle={`${comparison.metrics.unchangedCount} unchanged`}
-                      icon={UserCheck}
-                    />
-                    <StatTile
-                      variant="metric"
-                      label="New Assignments"
-                      value={comparison.metrics.newlyAssignedCount}
-                      subtitle={
-                        comparison.metrics.newlyUnassignedCount > 0
-                          ? `${comparison.metrics.newlyUnassignedCount} unassigned`
-                          : undefined
-                      }
-                      icon={Percent}
-                    />
-                  </div>
-
-                  {/* Area Filter (for split view) */}
-                  {viewMode === 'split' && (
-                    <ToolbarRow variant="scenarioFilter">
-                      <Filter className="text-muted-foreground h-4 w-4" />
-                      <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
-                      <Segmented
-                        label="Area"
-                        value={effectiveBunkArea}
-                        options={availableBunkAreas.map((area) => ({
-                          value: area,
-                          label: BUNK_AREA_LABEL[area],
-                        }))}
-                        onChange={setSelectedBunkArea}
-                      />
-                    </ToolbarRow>
-                  )}
-
-                  {/* Change Filter (for changes view) */}
-                  {viewMode === 'changes' && (
-                    <ToolbarRow variant="scenarioFilterWrap">
-                      <Filter className="text-muted-foreground h-4 w-4" />
-                      <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
-                      <Segmented
-                        label="Show"
-                        wrap
-                        value={changeFilter}
-                        options={[
-                          { value: 'all', label: 'All Changes' },
-                          { value: 'moved', label: `Moved (${comparison.metrics.movedCount})` },
-                          {
-                            value: 'newly-assigned',
-                            label: `New (${comparison.metrics.newlyAssignedCount})`,
-                          },
-                          {
-                            value: 'newly-unassigned',
-                            label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
-                          },
-                        ]}
-                        onChange={setChangeFilter}
-                      />
-                      {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
-                      {(changeFilter === 'moved' || changeFilter === 'all') &&
-                        listedChanges.length > 0 && (
-                          <CsvButton
-                            className="ml-auto"
-                            label={getExportButtonLabel(changeFilter)}
-                            title={getExportButtonTitle(changeFilter)}
-                            onDownload={() => {
-                              const [kind, csv] =
-                                changeFilter === 'all'
-                                  ? ([
-                                      'changes',
-                                      buildCsvContent(
-                                        [...CHANGES_CSV_HEADERS],
-                                        buildChangeRows(listedChanges)
-                                      ),
-                                    ] as const)
-                                  : ([
-                                      'moved',
-                                      buildCsvContent(
-                                        [...MOVED_CSV_HEADERS],
-                                        buildMovedRows(listedChanges)
-                                      ),
-                                    ] as const)
-                              const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
-                              downloadCsv(
-                                csv,
-                                `scenario-${kind}-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
-                              )
-                            }}
-                          />
-                        )}
-                    </ToolbarRow>
-                  )}
-
-                  {/* Split View */}
-                  {viewMode === 'split' && (
-                    <div className="space-y-4">
-                      {bunkComparisons.map((bunkComp) => (
-                        <BunkComparisonCard
-                          key={bunkComp.bunkId}
-                          comparison={bunkComp}
-                          leftLabel={leftScenarioName}
-                          rightLabel={rightScenarioName}
-                          leftGroupMap={leftGroupMap}
-                          rightGroupMap={rightGroupMap}
-                          leftCamperById={leftByPerson}
-                          rightCamperById={rightByPerson}
+            <div className="min-w-0">
+              <QueryGuard
+                isLoading={!failedRead && !isCompared}
+                error={(failedRead ?? failedRefresh)?.read.error ?? null}
+                data={failedRead ? undefined : comparison}
+                label={failedRead?.what ?? 'cabin'}
+                onRetry={retryFailedReads}
+              >
+                {() => (
+                  <>
+                    {/* Area Filter (for split view) */}
+                    {viewMode === 'split' && (
+                      <ToolbarRow variant="scenarioFilter">
+                        <Filter className="text-muted-foreground h-4 w-4" />
+                        <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
+                        <Segmented
+                          label="Area"
+                          value={effectiveBunkArea}
+                          options={availableBunkAreas.map((area) => ({
+                            value: area,
+                            label: BUNK_AREA_LABEL[area],
+                          }))}
+                          onChange={setSelectedBunkArea}
                         />
-                      ))}
-                    </div>
-                  )}
+                      </ToolbarRow>
+                    )}
 
-                  {/* Changes Table View */}
-                  {viewMode === 'changes' && (
-                    <Card className="overflow-hidden">
-                      <table className={LOOK.table}>
-                        <thead className={LOOK.thead}>
-                          <tr>
-                            <th className={LOOK.th}>Camper</th>
-                            <th className={LOOK.th}>Grade</th>
-                            <th className={LOOK.th}>Change</th>
-                            <th className={LOOK.th}>From</th>
-                            <th className={LOOK.th}>To</th>
-                          </tr>
-                        </thead>
-                        <tbody className={LOOK.tbody}>
-                          {filteredChanges.moved.map((change) => (
-                            <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
-                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                              <td className={LOOK.tdMuted}>
-                                {formatGradeOrdinal(change.camper.grade)}
-                              </td>
-                              <td className={LOOK.td}>
-                                <Chip shape="pill" tone="amber">
-                                  <ArrowLeftRight className="h-3 w-3" />
-                                  Moved
-                                </Chip>
-                              </td>
-                              <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                              <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                    {/* Change Filter (for changes view) */}
+                    {viewMode === 'changes' && (
+                      <ToolbarRow variant="scenarioFilterWrap">
+                        <Filter className="text-muted-foreground h-4 w-4" />
+                        <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
+                        <Segmented
+                          label="Show"
+                          wrap
+                          value={changeFilter}
+                          options={[
+                            { value: 'all', label: 'All Changes' },
+                            { value: 'moved', label: `Moved (${comparison.metrics.movedCount})` },
+                            {
+                              value: 'newly-assigned',
+                              label: `New (${comparison.metrics.newlyAssignedCount})`,
+                            },
+                            {
+                              value: 'newly-unassigned',
+                              label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
+                            },
+                          ]}
+                          onChange={setChangeFilter}
+                        />
+                        {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
+                        {(changeFilter === 'moved' || changeFilter === 'all') &&
+                          listedChanges.length > 0 && (
+                            <CsvButton
+                              className="ml-auto"
+                              label={getExportButtonLabel(changeFilter)}
+                              title={getExportButtonTitle(changeFilter)}
+                              onDownload={() => {
+                                const [kind, csv] =
+                                  changeFilter === 'all'
+                                    ? ([
+                                        'changes',
+                                        buildCsvContent(
+                                          [...CHANGES_CSV_HEADERS],
+                                          buildChangeRows(listedChanges)
+                                        ),
+                                      ] as const)
+                                    : ([
+                                        'moved',
+                                        buildCsvContent(
+                                          [...MOVED_CSV_HEADERS],
+                                          buildMovedRows(listedChanges)
+                                        ),
+                                      ] as const)
+                                const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
+                                downloadCsv(
+                                  csv,
+                                  `scenario-${kind}-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
+                                )
+                              }}
+                            />
+                          )}
+                      </ToolbarRow>
+                    )}
+
+                    {/* Split View */}
+                    {viewMode === 'split' && (
+                      <div className="space-y-4">
+                        {bunkComparisons.map((bunkComp) => (
+                          <BunkComparisonCard
+                            key={bunkComp.bunkId}
+                            comparison={bunkComp}
+                            leftLabel={leftScenarioName}
+                            rightLabel={rightScenarioName}
+                            leftGroupMap={leftGroupMap}
+                            rightGroupMap={rightGroupMap}
+                            leftCamperById={leftByPerson}
+                            rightCamperById={rightByPerson}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Changes Table View */}
+                    {viewMode === 'changes' && (
+                      <>
+                        <table className={LOOK.table}>
+                          <thead className={LOOK.thead}>
+                            <tr>
+                              <th className={LOOK.th}>Camper</th>
+                              <th className={LOOK.th}>Grade</th>
+                              <th className={LOOK.th}>Change</th>
+                              <th className={LOOK.th}>From</th>
+                              <th className={LOOK.th}>To</th>
                             </tr>
-                          ))}
-                          {filteredChanges.newlyAssigned.map((change) => (
-                            <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
-                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                              <td className={LOOK.tdMuted}>
-                                {formatGradeOrdinal(change.camper.grade)}
-                              </td>
-                              <td className={LOOK.td}>
-                                <Chip shape="pill" tone="ok">
-                                  <CheckCircle2 className="h-3 w-3" />
-                                  Assigned
-                                </Chip>
-                              </td>
-                              <td className={LOOK.tdMuted}>—</td>
-                              <td className={LOOK.tdText}>{change.toBunk.name}</td>
-                            </tr>
-                          ))}
-                          {filteredChanges.newlyUnassigned.map((change) => (
-                            <tr key={`unassigned-${change.camper.personCmId}`} className={LOOK.row}>
-                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                              <td className={LOOK.tdMuted}>
-                                {formatGradeOrdinal(change.camper.grade)}
-                              </td>
-                              <td className={LOOK.td}>
-                                <Chip shape="pill" tone="stone">
-                                  <AlertTriangle className="h-3 w-3" />
-                                  Unassigned
-                                </Chip>
-                              </td>
-                              <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                              <td className={LOOK.tdMuted}>—</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {filteredChanges.moved.length === 0 &&
-                        filteredChanges.newlyAssigned.length === 0 &&
-                        filteredChanges.newlyUnassigned.length === 0 && (
-                          <EmptyPanel frame={false} title="No changes to display" />
-                        )}
-                    </Card>
-                  )}
-                </>
-              )}
-            </QueryGuard>
-          </>
+                          </thead>
+                          <tbody className={LOOK.tbody}>
+                            {filteredChanges.moved.map((change) => (
+                              <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="amber">
+                                    <ArrowLeftRight className="h-3 w-3" />
+                                    Moved
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                              </tr>
+                            ))}
+                            {filteredChanges.newlyAssigned.map((change) => (
+                              <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="ok">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    Assigned
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdMuted}>—</td>
+                                <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                              </tr>
+                            ))}
+                            {filteredChanges.newlyUnassigned.map((change) => (
+                              <tr
+                                key={`unassigned-${change.camper.personCmId}`}
+                                className={LOOK.row}
+                              >
+                                <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                                <td className={LOOK.tdMuted}>
+                                  {formatGradeOrdinal(change.camper.grade)}
+                                </td>
+                                <td className={LOOK.td}>
+                                  <Chip shape="pill" tone="stone">
+                                    <AlertTriangle className="h-3 w-3" />
+                                    Unassigned
+                                  </Chip>
+                                </td>
+                                <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                                <td className={LOOK.tdMuted}>—</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {filteredChanges.moved.length === 0 &&
+                          filteredChanges.newlyAssigned.length === 0 &&
+                          filteredChanges.newlyUnassigned.length === 0 && (
+                            <EmptyPanel frame={false} title="No changes to display" />
+                          )}
+                      </>
+                    )}
+                  </>
+                )}
+              </QueryGuard>
+            </div>
+          </div>
         )}
       </main>
     </div>
   )
-}
-
-// ValidationSection — QueryGuard boundary for validation score comparison.
-// Handles loading / error / empty / success states so that ValidationScoreCard
-// only needs to render the success case.
-
-export interface ValidationSectionProps {
-  isLoading: boolean
-  error: Error | null
-  onRetry?: () => void
-  leftValidation: ValidationResult | null | undefined
-  rightValidation: ValidationResult | null | undefined
-  leftScenarioName: string
-  rightScenarioName: string
-  leftScenarioId?: string
-  rightScenarioId?: string
-}
-
-export function ValidationSection({
-  isLoading,
-  error,
-  onRetry,
-  leftValidation,
-  rightValidation,
-  leftScenarioName,
-  rightScenarioName,
-  leftScenarioId,
-  rightScenarioId,
-}: ValidationSectionProps) {
-  return (
-    <div className="mb-6">
-      <QueryGuard
-        isLoading={isLoading}
-        error={error}
-        data={
-          // One side's score alone is no comparison
-          error && !(leftValidation && rightValidation)
-            ? undefined
-            : (leftValidation ?? rightValidation)
-        }
-        label="validation"
-        onRetry={onRetry}
-        emptyMessage="No validation data available"
-      >
-        {() => (
-          <Card className="overflow-hidden">
-            {/* Tinted header band — matches SolverProgressModal pattern */}
-            <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-              <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-              <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-                Validation Details
-              </h3>
-            </div>
-            <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-              {/* Left Scenario Score */}
-              <ValidationScoreCard
-                label={leftScenarioName}
-                validation={leftValidation}
-                side="left"
-                isProduction={leftScenarioId === 'production'}
-              />
-              {/* Right Scenario Score */}
-              <ValidationScoreCard
-                label={rightScenarioName}
-                validation={rightValidation}
-                side="right"
-                isProduction={rightScenarioId === 'production'}
-              />
-            </div>
-          </Card>
-        )}
-      </QueryGuard>
-    </div>
-  )
-}
-
-// Validation Score Card Component - detailed validation stats
-export interface ValidationScoreCardProps {
-  label: string
-  validation: ValidationResult | null | undefined
-  side: 'left' | 'right'
-  /** When true, applies a dashed-amber border to signal this is the live CampMinder snapshot. */
-  isProduction?: boolean
-}
-
-export function ValidationScoreCard({
-  label,
-  validation,
-  side,
-  isProduction = false,
-}: ValidationScoreCardProps) {
-  // Note: loading / error / empty states are handled by the parent ValidationSection
-  // (QueryGuard boundary). This component only renders in the success path.
-  // null/undefined validation means the individual side has no data yet — render
-  // a neutral placeholder within the already-visible success card.
-  if (!validation) {
-    return (
-      <ScorePanel title={label} tone="missing">
-        Not available
-      </ScorePanel>
-    )
-  }
-
-  const stats = validation.statistics
-
-  // Camper-level two-tier MP coverage (TG-6).
-  const mpTotal = stats.mp_campers_total ?? 0
-  const atLeastOnePct =
-    mpTotal > 0
-      ? Math.round(((stats.mp_campers_with_at_least_one_satisfied ?? 0) / mpTotal) * 100)
-      : 0
-  const allMpPct =
-    mpTotal > 0 ? Math.round(((stats.mp_campers_with_all_satisfied ?? 0) / mpTotal) * 100) : 0
-
-  const staffPct = Math.round((stats.staff_request_satisfaction_rate ?? 0) * 100)
-
-  return (
-    <ScorePanel
-      title={label}
-      tone={isProduction ? 'production' : side === 'left' ? 'bark' : 'forest'}
-    >
-      {/* Two-tier camper-level MP coverage — hero tiles */}
-      <ScoreFigure
-        label="At least one request"
-        value={`${atLeastOnePct}%`}
-        ink={pctInk(atLeastOnePct)}
-        aside={`${stats.mp_campers_with_at_least_one_satisfied ?? 0} / ${mpTotal} campers`}
-      />
-      <ScoreFigure
-        label="All requests"
-        value={`${allMpPct}%`}
-        ink={pctInk(allMpPct)}
-        aside={`${stats.mp_campers_with_all_satisfied ?? 0} / ${mpTotal} campers`}
-      />
-      {/* Staff requests */}
-      <ScoreFigure
-        label="Staff requests"
-        value={`${staffPct}%`}
-        ink={pctInk(staffPct)}
-        aside={
-          <>
-            ({stats.satisfied_staff_requests ?? 0}/{stats.staff_requests ?? 0})
-          </>
-        }
-      />
-      {/* Families to call (negative request violations) */}
-      <ScoreFigure
-        label="Families to call"
-        value={stats.negative_request_violations ?? 0}
-        ink={(stats.negative_request_violations ?? 0) > 0 ? 'bad' : 'good'}
-      />
-      {/* Isolated campers */}
-      <ScoreFigure
-        label="Isolated campers"
-        value={stats.isolation_risks ?? 0}
-        ink={(stats.isolation_risks ?? 0) > 0 ? 'warn' : 'good'}
-      />
-    </ScorePanel>
-  )
-}
-
-// Threshold -> ink for a satisfaction percentage.
-function pctInk(pct: number): 'good' | 'warn' | 'bad' {
-  if (pct >= 80) return 'good'
-  if (pct >= 60) return 'warn'
-  return 'bad'
 }
 
 // Bunk Comparison Card (Split View)

@@ -176,7 +176,9 @@ async function compare(after = 'Draft A', before?: string, session = '1000002') 
   }
   await screen.findByRole('button', { name: 'Export All' })
 }
-const tile = (label: string) => screen.getByText(label).parentElement!.parentElement!.textContent
+/** Campers placed, before then after, in the column beside the list. */
+const campersPlaced = () =>
+  [...screen.getByTestId('compare-placed').children].slice(1).map((cell) => cell.textContent)
 const names = () =>
   screen
     .getAllByRole('row')
@@ -194,8 +196,10 @@ it('shows a camper who moved into the all-gender cabin and one who moved out as 
   expect(screen.getByRole('button', { name: 'New (0)' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Gone (0)' })).toBeInTheDocument()
   expect(names()).toEqual(['Pilar Birdsong7thMovedG-1AG-8', 'Shiloh Achterberg7thMovedAG-8G-1'])
-  expect(tile('Total Campers')).toContain('44 before')
-  expect(tile('Change Rate')).toContain('50%2 unchanged')
+  expect(campersPlaced()).toEqual(['4', '4'])
+  expect(screen.getByTestId('compare-moves')).toHaveTextContent(
+    '50% of campers change. 2 stay in the same cabin.'
+  )
 })
 
 it('puts them in both files, and staff in neither', async () => {
@@ -215,7 +219,7 @@ it('covers them between two scenarios too, a camper left without a cabin include
   await compare('Draft B', 'Draft A')
   expect(await screen.findByRole('button', { name: 'Moved (1)' })).toBeInTheDocument()
   expect(names()).toEqual(['Pilar Birdsong7thMovedAG-8G-1', 'Shiloh Achterberg7thUnassignedG-1—'])
-  expect(tile('Total Campers')).toContain('34 before')
+  expect(campersPlaced()).toEqual(['4', '3'])
 })
 
 it('lists the all-gender cabin in Split View, with its own area button', async () => {
@@ -230,6 +234,8 @@ it('lists the all-gender cabin in Split View, with its own area button', async (
   const card = cabins[0]!.parentElement!.parentElement!.parentElement!
   expect(within(card).getByText('2 → 2 campers')).toBeInTheDocument()
   expect(within(card).queryByText(/Ravenscroft/)).not.toBeInTheDocument()
+  // Split View has no Moved, New and Gone filter, so the column beside it counts them.
+  expect(screen.getByTestId('compare-moves')).toHaveTextContent('2 moved, 0 new, 0 gone')
 })
 
 it('leaves out an all-gender session with no cabins planned, as the board does', async () => {
@@ -244,7 +250,7 @@ it('keeps the all-gender campers when the planned cabins cannot be read, as the 
   state.failing = 'bunk_plans'
   await compare()
   expect(await screen.findByRole('button', { name: 'Moved (2)' })).toBeInTheDocument()
-  expect(tile('Total Campers')).toContain('44 before')
+  expect(campersPlaced()).toEqual(['4', '4'])
 })
 
 it("does not bring another session's all-gender campers into a session that has no such part", async () => {
@@ -253,5 +259,5 @@ it("does not bring another session's all-gender campers into a session that has 
   data['attendees'] = [enrolled(QUIANA, 's3'), enrolled(MARLOWE, 'ag2')]
   await compare('Draft A', undefined, '1000003')
   expect(names()).toEqual(['Quiana Voss7thMovedG-1G-2'])
-  expect(tile('Total Campers')).toContain('11 before')
+  expect(campersPlaced()).toEqual(['1', '1'])
 })
