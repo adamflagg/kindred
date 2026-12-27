@@ -115,9 +115,10 @@ function WeekColumn({
       {extra}
       <QueryGuard
         isLoading={week.isLoading}
-        error={week.data ? null : week.error}
+        error={week.error}
         data={week.data}
         label="this week"
+        onRetry={() => void week.refetch()}
       >
         {(data) => (
           <WeekCard
@@ -245,9 +246,10 @@ function TodayShell({
       />
       <QueryGuard
         isLoading={today.isLoading}
-        error={today.data ? null : today.error}
+        error={today.error}
         data={today.data}
         label="Today"
+        onRetry={() => void today.refetch()}
       >
         {(data) => (
           <div className="space-y-2.5">
@@ -336,9 +338,10 @@ function FinanceBody({
     <>
       <QueryGuard
         isLoading={budget.isLoading}
-        error={budget.data ? null : budget.error}
+        error={budget.error}
         data={budget.data}
         label="the budget"
+        onRetry={() => void budget.refetch()}
       >
         {(data) => <FinanceHero budget={data} view={view} />}
       </QueryGuard>
@@ -490,9 +493,10 @@ function DevelopmentBody({
     <>
       <QueryGuard
         isLoading={dev.isLoading}
-        error={dev.data ? null : dev.error}
+        error={dev.error}
         data={dev.data}
         label="the funder totals"
+        onRetry={() => void dev.refetch()}
       >
         {(data) => (
           <DevelopmentHero

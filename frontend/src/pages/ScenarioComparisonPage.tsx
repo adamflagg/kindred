@@ -488,8 +488,9 @@ export default function ScenarioComparisonPage() {
     { what: 'enrollment', read: enrolledRead },
   ]
   const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
+  const failedRefresh = comparedReads.find(({ read }) => read.isRefetchError)
   const retryFailedReads = () => {
-    for (const { read } of comparedReads) if (read.isLoadingError) void read.refetch()
+    for (const { read } of comparedReads) if (read.isError) void read.refetch()
   }
 
   // PocketBase session ID (needed for locked-group queries)
@@ -508,6 +509,7 @@ export default function ScenarioComparisonPage() {
     data: leftValidation,
     isLoading: isLeftValidationLoading,
     error: leftValidationError,
+    refetch: refetchLeftValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(leftScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -528,6 +530,7 @@ export default function ScenarioComparisonPage() {
     data: rightValidation,
     isLoading: isRightValidationLoading,
     error: rightValidationError,
+    refetch: refetchRightValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(rightScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -1007,6 +1010,10 @@ export default function ScenarioComparisonPage() {
             <ValidationSection
               isLoading={isValidationLoading}
               error={validationError}
+              onRetry={() => {
+                if (leftValidationError) void refetchLeftValidation()
+                if (rightValidationError) void refetchRightValidation()
+              }}
               leftValidation={leftValidation}
               rightValidation={rightValidation}
               leftScenarioName={leftScenarioName}
@@ -1017,8 +1024,8 @@ export default function ScenarioComparisonPage() {
 
             <QueryGuard
               isLoading={!failedRead && comparedReads.some(({ read }) => read.isPending)}
-              error={failedRead?.read.error ?? null}
-              data={comparison}
+              error={(failedRead ?? failedRefresh)?.read.error ?? null}
+              data={failedRead ? undefined : comparison}
               label={failedRead?.what ?? 'cabin'}
               onRetry={retryFailedReads}
             >
@@ -1240,6 +1247,7 @@ export default function ScenarioComparisonPage() {
 export interface ValidationSectionProps {
   isLoading: boolean
   error: Error | null
+  onRetry?: () => void
   leftValidation: ValidationResult | null | undefined
   rightValidation: ValidationResult | null | undefined
   leftScenarioName: string
@@ -1251,6 +1259,7 @@ export interface ValidationSectionProps {
 export function ValidationSection({
   isLoading,
   error,
+  onRetry,
   leftValidation,
   rightValidation,
   leftScenarioName,
@@ -1263,8 +1272,14 @@ export function ValidationSection({
       <QueryGuard
         isLoading={isLoading}
         error={error}
-        data={leftValidation ?? rightValidation}
+        data={
+          // One side's score alone is no comparison
+          error && !(leftValidation && rightValidation)
+            ? undefined
+            : (leftValidation ?? rightValidation)
+        }
         label="validation"
+        onRetry={onRetry}
         emptyMessage="No validation data available"
       >
         {() => (

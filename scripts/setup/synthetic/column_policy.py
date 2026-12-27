@@ -12,11 +12,13 @@ The fixture is public, so this is an allowlist:
 
 Dispositions:
 
-- ``KEEP``: copied as is. Camp structure (sessions, cabins, divisions, config), status codes,
-  PocketBase record ids and timestamps, and the attributes the metrics suites count by (gender,
-  grade, years at camp, enrolment dates). The record ids and times of the people tables
-  (``PEOPLE_TABLES``) are the exception: ``remap_record_ids`` replaces them, since a source
-  row's record id or creation time is a key back to that row.
+- ``KEEP``: copied as is. Labels and settings of the camp's structure (sessions, cabins,
+  divisions, config), CampMinder's code lists (``CODE_LIST_COLUMNS``), PocketBase record ids and
+  timestamps, and the attributes the metrics suites count by (gender, grade, years at camp,
+  enrolment dates). The record ids and times of the people tables (``PEOPLE_TABLES``) and the
+  structure tables (``STRUCTURE_TABLES``) are the exception: ``remap_record_ids`` and
+  ``remap_structure`` replace them, since a source row's record id or creation time is a key back
+  to that row.
 - ``BLANK``: reset to the column's declared default.
 - ``FAKE``: rewritten by the anonymizer (``anonymizer.PERSONS_SPEC`` / ``HOUSEHOLDS_SPEC``).
 - ``PERSON_ID`` / ``HOUSEHOLD_ID`` / ``ASSIGNMENT_ID``: a CampMinder id that points at a person,
@@ -24,14 +26,21 @@ Dispositions:
   random id in its kind's fictional band, one mapping per kind across every table, so joins hold.
   The bands sit far above any real CampMinder id, so ``scan_leaks`` can check them with no
   source DB.
+- ``SESSION_ID`` / ``BUNK_ID`` / ... (``STRUCTURE_BANDS``): a CampMinder id of the camp's own
+  structure. ``remap_structure`` numbers each kind 1, 2, 3... from the start of its fictional
+  band, in every table and in the session-keyed ``config`` rows. Nothing is random, so a rebuild
+  gives the same ids and a test may name one.
 
 PocketBase's own ``_``-prefixed tables are outside this policy; the builder scrubs them itself.
 """
 
 import json
 import random
+import re
 import sqlite3
 import string
+from collections.abc import Callable
+from itertools import count
 
 KEEP = "keep"
 BLANK = "blank"
@@ -47,6 +56,38 @@ ID_BANDS: dict[str, int] = {
     ASSIGNMENT_ID: 930_000_000,
 }
 ID_BAND_SIZE = 10_000_000
+
+SESSION_ID = "session_id"
+BUNK_ID = "bunk_id"
+AREA_ID = "area_id"
+BUNK_PLAN_ID = "bunk_plan_id"
+DIVISION_ID = "division_id"
+SESSION_GROUP_ID = "session_group_id"
+STAFF_POSITION_ID = "staff_position_id"
+PROGRAM_AREA_ID = "program_area_id"
+ORG_CATEGORY_ID = "org_category_id"
+
+# Fictional id bands of the camp's structure, one per kind. The ids run from band + 1 with no gap,
+# so ``band + real id`` cannot pass for a made-up one.
+STRUCTURE_BANDS: dict[str, int] = {
+    SESSION_ID: 940_000_000,
+    BUNK_ID: 941_000_000,
+    AREA_ID: 942_000_000,
+    BUNK_PLAN_ID: 943_000_000,
+    DIVISION_ID: 944_000_000,
+    SESSION_GROUP_ID: 945_000_000,
+    STAFF_POSITION_ID: 946_000_000,
+    PROGRAM_AREA_ID: 947_000_000,
+    ORG_CATEGORY_ID: 948_000_000,
+}
+STRUCTURE_BAND_SIZE = 1_000_000
+
+# Kept ``*_id`` columns: values of CampMinder's own code lists, the same for every camp. The code
+# reads them by value (``status_id`` 2 is "enrolled").
+CODE_LIST_COLUMNS = frozenset({"start_grade_id", "end_grade_id", "gender_id", "partition_id", "status_id"})
+
+# A session-keyed config row: ``session_<cm_id>`` (budget) or a bare ``<cm_id>`` (availability).
+SESSION_CONFIG_KEY_RE = re.compile(r"^(session_)?(\d+)$")
 
 # Re-keyed PocketBase record ids start with this, so scan_leaks can tell one from a copied id with
 # no source DB. PocketBase record ids are 15 characters of [a-z0-9].
@@ -151,12 +192,10 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
         **_keep("year", "bunk", "bunk_plan", "person", "session"),
         "cm_id": ASSIGNMENT_ID,
     },
-    # Camp structure: relabelled and moved into fictional session ids by debrand.
+    # Camp structure: relabelled by debrand, its ids made up by remap_structure.
     "camp_sessions": {
         **_RECORD,
         **_keep(
-            "cm_id",
-            "parent_id",
             "year",
             "retired_at",
             "name",
@@ -174,20 +213,30 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
             "is_for_children",
             "is_residential",
         ),
+        "cm_id": SESSION_ID,
+        "parent_id": SESSION_ID,
         "description": BLANK,
         # Real prices are production figures; the fixture carries none.
         "price": BLANK,
         "family_rate_standard": BLANK,
         "family_rate_infant": BLANK,
     },
-    "bunk_plans": {**_RECORD, **_keep("bunk", "cm_id", "code", "is_active", "name", "session", "year")},
-    "bunks": {**_RECORD, **_keep("area_id", "cm_id", "gender", "is_active", "name", "sort_order", "year")},
+    "bunk_plans": {
+        **_RECORD,
+        **_keep("bunk", "code", "is_active", "name", "session", "year"),
+        "cm_id": BUNK_PLAN_ID,
+    },
+    "bunks": {
+        **_RECORD,
+        **_keep("gender", "is_active", "name", "sort_order", "year"),
+        "cm_id": BUNK_ID,
+        "area_id": AREA_ID,
+    },
     "divisions": {
         **_RECORD,
         **_keep(
             "assign_on_enrollment",
             "capacity",
-            "cm_id",
             "description",
             "end_grade_id",
             "gender_id",
@@ -196,11 +245,16 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
             "start_grade_id",
             "parent_division",
         ),
+        "cm_id": DIVISION_ID,
     },
-    "session_groups": {**_RECORD, **_keep("cm_id", "description", "is_active", "name", "sort_order", "year")},
-    "staff_positions": {**_RECORD, **_keep("cm_id", "name", "program_area")},
-    "staff_program_areas": {**_RECORD, **_keep("cm_id", "name")},
-    "staff_org_categories": {**_RECORD, **_keep("cm_id", "name")},
+    "session_groups": {
+        **_RECORD,
+        **_keep("description", "is_active", "name", "sort_order", "year"),
+        "cm_id": SESSION_GROUP_ID,
+    },
+    "staff_positions": {**_RECORD, **_keep("name", "program_area"), "cm_id": STAFF_POSITION_ID},
+    "staff_program_areas": {**_RECORD, **_keep("name"), "cm_id": PROGRAM_AREA_ID},
+    "staff_org_categories": {**_RECORD, **_keep("name"), "cm_id": ORG_CATEGORY_ID},
     # Admin settings and role definitions: no camper data.
     "config": {**_RECORD, **_keep("category", "config_key", "description", "metadata", "subcategory", "value")},
     "config_sections": {
@@ -217,6 +271,20 @@ ID_KINDS = frozenset(ID_BANDS)
 PEOPLE_TABLES: tuple[str, ...] = tuple(
     sorted(t for t, cols in TABLE_POLICY.items() if any(kind in ID_KINDS for kind in cols.values()))
 )
+
+# The tables that hold the camp's structure, each with the four letters its made-up record ids carry:
+# ``synth`` + letters + a six-digit row number.
+STRUCTURE_RECORD_CODES: dict[str, str] = {
+    "bunk_plans": "plan",
+    "bunks": "bunk",
+    "camp_sessions": "sess",
+    "divisions": "divn",
+    "session_groups": "grup",
+    "staff_org_categories": "orgc",
+    "staff_positions": "posn",
+    "staff_program_areas": "area",
+}
+STRUCTURE_TABLES: tuple[str, ...] = tuple(STRUCTURE_RECORD_CODES)
 
 
 def data_tables(conn: sqlite3.Connection) -> list[str]:
@@ -266,16 +334,25 @@ def apply_policy(conn: sqlite3.Connection) -> list[tuple[str, str]]:
     return unclassified
 
 
-def id_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
-    """(table, column, kind) for each people-id column present in the DB."""
+def _kind_columns(conn: sqlite3.Connection, kinds: frozenset[str]) -> list[tuple[str, str, str]]:
     present = set(data_tables(conn))
     out: list[tuple[str, str, str]] = []
     for table, policy in TABLE_POLICY.items():
         if table not in present:
             continue
         cols = {c for c, _ in columns_with_defaults(conn, table)}
-        out.extend((table, col, kind) for col, kind in policy.items() if kind in ID_KINDS and col in cols)
+        out.extend((table, col, kind) for col, kind in policy.items() if kind in kinds and col in cols)
     return out
+
+
+def id_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
+    """(table, column, kind) for each people-id column present in the DB."""
+    return _kind_columns(conn, ID_KINDS)
+
+
+def structure_id_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
+    """(table, column, kind) for each structure-id column present in the DB."""
+    return _kind_columns(conn, frozenset(STRUCTURE_BANDS))
 
 
 def remap_people_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
@@ -337,58 +414,135 @@ def _fresh_record_id(rng: random.Random, taken: set[str]) -> str:
     while True:
         new = RECORD_ID_PREFIX + "".join(rng.choice(alphabet) for _ in range(RECORD_ID_LENGTH - len(RECORD_ID_PREFIX)))
         if new not in taken:
-            taken.add(new)
             return new
 
 
-def _follow(mapping: dict[str, str], taken: set[str], rng: random.Random, old: str) -> str:
-    """The re-keyed id a relation value moves to. A row the subset did not keep (another year's
-    household, say) is still named by its source record id, so it gets a fresh id too: the same one
-    wherever that row is named."""
-    if not old:
-        return old
-    if old not in mapping:
-        mapping[old] = _fresh_record_id(rng, taken)
-    return mapping[old]
+def relation_record_ids(value: object) -> list[str]:
+    """The record ids in one relation cell, single- or multi-valued."""
+    if isinstance(value, str) and value.startswith("["):
+        return [str(v) for v in json.loads(value) if v]
+    return [str(value)] if value else []
+
+
+def _rekey_table(
+    conn: sqlite3.Connection,
+    table: str,
+    relations: list[tuple[str, str, str]],
+    new_id: Callable[[str, set[str]], str],
+) -> int:
+    """Give every row of ``table`` the record id ``new_id(old id, ids in use)`` returns and the time
+    ``FIXED_RECORD_TIME``, and rewrite every relation that points at one. A relation naming a row the DB
+    does not hold (another year's household, say) moves too, to the same new id wherever that row is
+    named, so no source record id survives. Returns the number of rows."""
+    present = set(data_tables(conn))
+    if table not in present:
+        return 0
+    old_ids = [i for (i,) in conn.execute(f"SELECT id FROM [{table}] ORDER BY rowid")]
+    cells: list[tuple[str, str, int, str, list[str]]] = []
+    for source, col, target in relations:
+        if target != table or source not in present or col not in {c for c, _ in columns_with_defaults(conn, source)}:
+            continue
+        for rowid, value in conn.execute(f"SELECT rowid, [{col}] FROM [{source}] WHERE [{col}] != '' ORDER BY rowid"):
+            cells.append((source, col, rowid, value, relation_record_ids(value)))
+    named = [i for *_, ids in cells for i in ids]
+    taken = {*old_ids, *named}
+    mapping: dict[str, str] = {}
+    for old in [*old_ids, *named]:
+        if old not in mapping:
+            mapping[old] = new_id(old, taken)
+            taken.add(mapping[old])
+    cols = {c for c, _ in columns_with_defaults(conn, table)}
+    stamps = [c for c in ("created", "updated") if c in cols]
+    sets = ", ".join(["[id] = ?", *(f"[{c}] = ?" for c in stamps)])
+    conn.executemany(
+        f"UPDATE [{table}] SET {sets} WHERE [id] = ?",
+        [(mapping[old], *([FIXED_RECORD_TIME] * len(stamps)), old) for old in old_ids],
+    )
+    for source, col, rowid, value, ids in cells:
+        moved = [mapping[i] for i in ids]
+        if moved != ids:
+            new_value = json.dumps(moved, separators=(",", ":")) if value.startswith("[") else moved[0]
+            conn.execute(f"UPDATE [{source}] SET [{col}] = ? WHERE rowid = ?", (new_value, rowid))
+    return len(old_ids)
 
 
 def remap_record_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
     """Give every row of ``PEOPLE_TABLES`` a fresh random PocketBase record id (``RECORD_ID_PREFIX``
-    plus random characters) and the created/updated time ``FIXED_RECORD_TIME``, and rewrite every
-    relation that points at one, single- or multi-valued, in any table. A relation naming a people
-    row the DB does not hold gets a fresh id as well, so no source record id survives. Relations are read from
-    ``_collections``; without it this refuses rather than guess. Returns the number of rows moved."""
-    present = set(data_tables(conn))
+    plus random characters), and move every relation that points at one with it (``_rekey_table``).
+    Relations are read from ``_collections``; without it this refuses rather than guess. Returns the
+    number of rows moved."""
     relations = relation_columns(conn)
-    moved = 0
-    for table in PEOPLE_TABLES:
-        if table not in present:
-            continue
-        old_ids = [i for (i,) in conn.execute(f"SELECT id FROM [{table}]")]
-        taken = set(old_ids)
-        mapping = {old: _fresh_record_id(rng, taken) for old in old_ids}
-        cols = {c for c, _ in columns_with_defaults(conn, table)}
-        stamps = [c for c in ("created", "updated") if c in cols]
-        sets = ", ".join(["[id] = ?", *(f"[{c}] = ?" for c in stamps)])
+    return sum(
+        _rekey_table(conn, table, relations, lambda _old, taken: _fresh_record_id(rng, taken))
+        for table in PEOPLE_TABLES
+    )
+
+
+def session_config_rows(conn: sqlite3.Connection) -> list[tuple[int, str, int]]:
+    """(row number, key prefix, session id) for each session-keyed ``config`` row."""
+    if "config" not in data_tables(conn) or "config_key" not in {c for c, _ in columns_with_defaults(conn, "config")}:
+        return []
+    rows = []
+    for rowid, key in conn.execute("SELECT rowid, config_key FROM config ORDER BY rowid"):
+        if (m := SESSION_CONFIG_KEY_RE.match(str(key or ""))) and int(m.group(2)):
+            rows.append((rowid, m.group(1) or "", int(m.group(2))))
+    return rows
+
+
+def structure_ids(conn: sqlite3.Connection) -> dict[str, set[int]]:
+    """The distinct ids of each structure kind, wherever the DB names one. Zero ("none") is not an id."""
+    ids: dict[str, set[int]] = {kind: set() for kind in STRUCTURE_BANDS}
+    for table, col, kind in structure_id_columns(conn):
+        ids[kind].update(int(v) for (v,) in conn.execute(f"SELECT DISTINCT [{col}] FROM [{table}]") if v)
+    ids[SESSION_ID].update(cm_id for _, _, cm_id in session_config_rows(conn))
+    return ids
+
+
+def is_structure_record_id(table: str, record_id: str) -> bool:
+    return re.fullmatch(rf"{RECORD_ID_PREFIX}{STRUCTURE_RECORD_CODES[table]}\d{{6}}", record_id) is not None
+
+
+def _remap_structure_ids(conn: sqlite3.Connection) -> None:
+    mapping: dict[str, dict[int, int]] = {}
+    for kind, ids in structure_ids(conn).items():
+        band = STRUCTURE_BANDS[kind]
+        # The ids already in the band come first, so a refresh numbers a new row after them.
+        ordered = sorted(ids, key=lambda i: (not band < i < band + STRUCTURE_BAND_SIZE, i))
+        mapping[kind] = {old: band + n for n, old in enumerate(ordered, start=1)}
+    for table, col, kind in structure_id_columns(conn):
+        # By way of the negative number: a new id may still be another row's old one.
         conn.executemany(
-            f"UPDATE [{table}] SET {sets} WHERE [id] = ?",
-            [(new, *([FIXED_RECORD_TIME] * len(stamps)), old) for old, new in mapping.items()],
+            f"UPDATE [{table}] SET [{col}] = ? WHERE [{col}] = ?", [(-n, o) for o, n in mapping[kind].items()]
         )
-        for source, col, target in relations:
-            if target != table or source not in present:
-                continue
-            if col not in {c for c, _ in columns_with_defaults(conn, source)}:
-                continue
-            updates: list[tuple[str, int]] = []
-            for rowid, value in conn.execute(f"SELECT rowid, [{col}] FROM [{source}] WHERE [{col}] != ''"):
-                if isinstance(value, str) and value.startswith("["):
-                    new_value = json.dumps(
-                        [_follow(mapping, taken, rng, v) for v in json.loads(value)], separators=(",", ":")
-                    )
-                else:
-                    new_value = _follow(mapping, taken, rng, value)
-                if new_value != value:
-                    updates.append((new_value, rowid))
-            conn.executemany(f"UPDATE [{source}] SET [{col}] = ? WHERE rowid = ?", updates)
-        moved += len(old_ids)
-    return moved
+        conn.execute(f"UPDATE [{table}] SET [{col}] = -[{col}] WHERE [{col}] < 0")
+    rows = session_config_rows(conn)
+    if not rows:
+        return
+    conn.executemany(
+        "UPDATE config SET config_key = ? WHERE rowid = ?", [(f"moving_{rowid}", rowid) for rowid, _, _ in rows]
+    )
+    conn.executemany(
+        "UPDATE config SET config_key = ? WHERE rowid = ?",
+        [(f"{prefix}{mapping[SESSION_ID][cm_id]}", rowid) for rowid, prefix, cm_id in rows],
+    )
+
+
+def remap_structure(conn: sqlite3.Connection) -> None:
+    """Make up every id of the camp's structure, in place: the CampMinder ids (``STRUCTURE_BANDS``) and
+    the PocketBase record ids and times of ``STRUCTURE_TABLES``, with every relation that points at one.
+    The same rows always get the same ids, and running it again changes nothing. A row added since gets the
+    next number. When a row went away, the later CampMinder ids of its kind move down to close the gap
+    (``scan_leaks`` refuses one), so a test that names an id must follow."""
+    relations = relation_columns(conn)
+    _remap_structure_ids(conn)
+    for table, code in STRUCTURE_RECORD_CODES.items():
+        numbers = count(1)
+
+        def new_id(
+            old: str, taken: set[str], table: str = table, code: str = code, numbers: count[int] = numbers
+        ) -> str:
+            if is_structure_record_id(table, old):
+                return old
+            return next(i for n in numbers if (i := f"{RECORD_ID_PREFIX}{code}{n:06d}") not in taken)
+
+        _rekey_table(conn, table, relations, new_id)

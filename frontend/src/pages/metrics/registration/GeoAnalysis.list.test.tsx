@@ -201,6 +201,40 @@ describe('GeoAnalysis, two seasons', () => {
   })
 })
 
+describe('GeoAnalysis, a later refresh that fails', () => {
+  const down = { error: new Error('down') }
+  const LINE = /The last refresh failed/
+
+  it('of the season on screen keeps the map, the ranking and the tick boxes under one line', async () => {
+    const primary = query(DATA, down)
+    show(primary)
+    expect(screen.getAllByText(LINE)).toHaveLength(1)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(rows()).toHaveLength(2)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(primary.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('of the other year says so in one line over both, and Try again asks for that year alone', async () => {
+    const primary = query(DATA)
+    const comparison = query(COMPARED, down)
+    show(primary, comparison)
+    expect(screen.getAllByText(LINE)).toHaveLength(1)
+    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(comparison.refetch).toHaveBeenCalledOnce()
+    expect(primary.refetch).not.toHaveBeenCalled()
+  })
+
+  it('beside another year never read: the page names that year, and shows no tick boxes', () => {
+    show(query(DATA, down), query(undefined, { error: new Error('gone') }))
+    expect(screen.getByText('Failed to load 2025 geographic data: gone')).toBeInTheDocument()
+    expect(screen.queryByText(LINE)).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
 describe('the Geographic tour', () => {
   it('finds every one of its stops, with one season and with two', () => {
     for (const comparison of [null, query(COMPARED)]) {

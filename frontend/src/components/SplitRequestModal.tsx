@@ -8,6 +8,7 @@ import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { Spinner, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
@@ -49,6 +50,9 @@ interface SplitRequestModalProps {
   isLoadingSourceLinks?: boolean
   /** The merged requests could not be read, so `sourceLinks` holds only the one being split. */
   sourceLinksFailed?: boolean
+  /** The kept request's own source could not be read, and nothing else tells it. */
+  ownSourceFailed?: boolean
+  onRetrySources?: (() => void) | undefined
   onSplitComplete: () => void
   /**
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538). The
@@ -104,6 +108,8 @@ function SplitRequestForm({
   sourceLinks,
   isLoadingSourceLinks = false,
   sourceLinksFailed = false,
+  ownSourceFailed = false,
+  onRetrySources,
   onSplitComplete,
 }: SplitRequestFormProps) {
   const queryClient = useQueryClient()
@@ -370,8 +376,11 @@ function SplitRequestForm({
             </StateLine>
           )}
 
-          {sourceLinksFailed && (
-            <StateLine tone="error">Couldn&apos;t load the merged requests.</StateLine>
+          {(sourceLinksFailed || ownSourceFailed) && (
+            <FailedLine onRetry={onRetrySources} className="mt-2">
+              Couldn&apos;t load{' '}
+              {sourceLinksFailed ? 'the merged requests' : "this request's own source"}.
+            </FailedLine>
           )}
 
           {!isLoadingSourceLinks && !sourceLinksFailed && sourceLinks.length === 0 && (

@@ -433,7 +433,7 @@ Validate current bunking assignments for a session, checking for constraint viol
         "bunk_id": "101",
         "bunk_name": "Cabin A"
       },
-      "affected_ids": ["4261"]
+      "affected_ids": ["101"]
     }
   ],
   "validated_at": "2025-01-28T10:30:00Z",

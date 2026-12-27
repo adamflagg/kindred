@@ -388,6 +388,18 @@ describe('MetricsLayout', () => {
       expect(refetch).toHaveBeenCalled()
     })
 
+    it('keeps the page when only a later recount of the season fails', () => {
+      mockSeasonRows.mockReturnValue({
+        hasRows: true,
+        isLoading: false,
+        error: new Error('boom'),
+        refetch: vi.fn(),
+      })
+      renderWithRouter('/analytics/registration/overview')
+      expect(screen.getByTestId('child')).toBeInTheDocument()
+      expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument()
+    })
+
     it('shows no page and no empty state while the count loads, so no zeros flash', () => {
       mockSeasonRows.mockReturnValue({ hasRows: undefined, isLoading: true })
       renderWithRouter('/analytics/registration/overview')

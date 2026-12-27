@@ -447,10 +447,14 @@ export function FundersTab({ view }: { view: AidView }) {
   return (
     <QueryGuard
       isLoading={sources.isLoading || funds.isLoading}
-      // Owner ruling Group 5: a failed background refetch keeps what loaded.
-      error={sources.data && funds.data ? null : (sources.error ?? funds.error)}
+      // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+      error={sources.error ?? funds.error}
       data={rows ?? undefined}
       label="funders"
+      onRetry={() => {
+        if (sources.error) void sources.refetch()
+        if (funds.error) void funds.refetch()
+      }}
     >
       {(tableRows) => (
         <div className="space-y-3">

@@ -343,10 +343,11 @@ export function ToPlaceTab({
     <div className="space-y-3">
       <QueryGuard
         isLoading={toPlace.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={toPlace.data ? null : toPlace.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={toPlace.error}
         data={toPlace.data}
         label="To place"
+        onRetry={() => void toPlace.refetch()}
       >
         {(data) =>
           data.skipped ? (

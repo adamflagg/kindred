@@ -29,6 +29,7 @@ import {
 } from '../../../components/metrics/geo'
 import { GEO_CATEGORIES } from '../../../components/metrics/geo/geoCategory'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
@@ -83,6 +84,7 @@ export default function GeoAnalysis() {
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const beside = failedRefresh(comparison)
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
@@ -170,11 +172,10 @@ export default function GeoAnalysis() {
   const comparing = compareYear !== null && compGeoData !== null
   const anyData =
     geoData.city.length > 0 || geoData.school.length > 0 || geoData.synagogue.length > 0
-  // A later refresh of the other year that fails keeps the numbers already here: only a year never read fails the page
-  const compareFailed = comparison?.data ? null : (comparison?.error ?? null)
-  const failed = error ?? compareFailed
-  const guardLabel =
-    compareFailed && !error && !isLoading ? `${String(compareYear)} geographic` : 'geographic'
+  // Another year never read fails the page and is named: this season alone would pass for the comparison. A later
+  // refresh of either season that fails keeps the page under QueryGuard's one line.
+  const unreadYear =
+    !isLoading && (data || !error) && !comparison?.data ? (comparison?.error ?? null) : null
   const category = pickedCategory ?? GEO_CATEGORIES.find((c) => geoData[c].length > 0) ?? 'city'
 
   // Compute visible categories for row-pair expand sync
@@ -267,20 +268,21 @@ export default function GeoAnalysis() {
         variant="geo"
         icon={Globe}
         title="Where campers come from"
-        action={anyData && !comparing && !isLoading && !failed && layerToggles}
+        action={anyData && !comparing && !isLoading && !unreadYear && layerToggles}
       />
 
       <QueryGuard
         onRetry={() => {
-          void refetch()
-          if (comparison) void comparison.refetch()
+          if (error || unreadYear) void refetch()
+          if (unreadYear) void comparison?.refetch()
+          beside.retry()
         }}
         isPlaceholderData={busy}
         loadingLabel={String(busyYear)}
         isLoading={isLoading}
-        error={failed}
-        data={data}
-        label={guardLabel}
+        error={unreadYear ?? error ?? beside.error}
+        data={unreadYear ? undefined : data}
+        label={unreadYear ? `${String(compareYear)} geographic` : 'geographic'}
       >
         {(_queryData) => {
           if (!anyData) {

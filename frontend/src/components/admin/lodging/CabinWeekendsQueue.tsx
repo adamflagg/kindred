@@ -49,7 +49,7 @@ function AttributionRow({
 }
 
 export function CabinWeekendsQueue() {
-  const { isLoading, error, data, confirm, isConfirming } = useSessionAttributionQueue()
+  const { isLoading, error, refetch, data, confirm, isConfirming } = useSessionAttributionQueue()
   const [showStale, setShowStale] = useState(false)
 
   return (
@@ -58,6 +58,7 @@ export function CabinWeekendsQueue() {
       error={error}
       data={data}
       label="cabin weekends"
+      onRetry={refetch}
       emptyMessage={NOTHING_WAITING}
     >
       {(items) => {

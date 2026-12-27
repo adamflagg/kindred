@@ -572,6 +572,11 @@ def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_m
 # ---------------------------------------------------------------------------
 
 
+# Invented ids in the band column_policy numbers the fixture's sessions from.
+FICTIONAL_SESSION = 940_000_002
+FICTIONAL_PARENT_SESSION = 940_000_001
+
+
 def _make_db_with_sessions(
     path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000, goal: int = 100
 ) -> None:
@@ -596,29 +601,35 @@ def test_flags_a_session_id_below_the_fictional_range(tmp_path, scan_module):
     assert "1000404" not in str(violations[0]), "the detail must not echo the id"
 
 
+def test_flags_a_seven_digit_session_id_whatever_its_first_digit(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_db_with_sessions(db, cm_id=9_000_404)
+    assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
+
+
 def test_flags_a_parent_session_id_below_the_fictional_range(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_405, parent_id=1_000_404)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, parent_id=1_000_404)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
 
 
 @pytest.mark.parametrize("key", ["session_1000404", "1000404"])
 def test_flags_a_session_keyed_config_row_below_the_fictional_range(tmp_path, scan_module, key):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key=key)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=key)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]
 
 
 def test_flags_a_budget_fee_off_the_fictional_ladder(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", fee=6123)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=f"session_{FICTIONAL_SESSION}", fee=6123)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_fee"]
 
 
 def test_flags_a_participant_goal_off_the_fictional_ladder(tmp_path, scan_module):
     """The builder invents the goal as well as the fee, so the scan holds the artifact to both."""
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", goal=187)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=f"session_{FICTIONAL_SESSION}", goal=187)
     violations = scan_module.scan(str(db))
     assert [v.category for v in violations] == ["real_session_goal"], violations
     assert "187" not in str(violations[0]), "the detail must not echo the figure"
@@ -628,13 +639,19 @@ def test_flags_a_participant_goal_off_the_fictional_ladder(tmp_path, scan_module
 def test_flags_a_fee_on_a_budget_row_keyed_by_session_type(tmp_path, scan_module, key):
     """Teen programs keep their budget under a session-type key, not a session id; their figures are just as real."""
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, config_key=key, fee=6123, goal=187)
+    _make_db_with_sessions(db, cm_id=FICTIONAL_SESSION, config_key=key, fee=6123, goal=187)
     assert sorted(v.category for v in scan_module.scan(str(db))) == ["real_session_fee", "real_session_goal"]
 
 
 def test_fictional_session_ids_and_fees_pass(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
-    _make_db_with_sessions(db, cm_id=9_000_404, parent_id=9_000_400, config_key="session_9000404", fee=5000)
+    _make_db_with_sessions(
+        db,
+        cm_id=FICTIONAL_SESSION,
+        parent_id=FICTIONAL_PARENT_SESSION,
+        config_key=f"session_{FICTIONAL_SESSION}",
+        fee=5000,
+    )
     assert scan_module.scan(str(db)) == []
 
 

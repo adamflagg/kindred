@@ -21,6 +21,8 @@ export interface UseOriginalBunkDataResult {
   isLoading: boolean
   /** Set only when nothing was read; a later refresh that fails keeps what is on screen. */
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
 }
 
 export function useOriginalBunkData(
@@ -32,6 +34,7 @@ export function useOriginalBunkData(
     isLoading,
     error,
     isLoadingError,
+    isRefetchError,
   } = useQuery({
     queryKey: queryKeys.originalBunkRequestsByRequesterCmId(personCmId, currentYear),
     queryFn: async (): Promise<OriginalBunkData | null> => {
@@ -111,5 +114,6 @@ export function useOriginalBunkData(
     originalBunkData,
     isLoading,
     error: isLoadingError ? error : null,
+    refreshFailed: isRefetchError,
   }
 }

@@ -433,6 +433,14 @@ describe('TrendsOverview — while a read is still on its way', () => {
     expect(row()).not.toHaveTextContent(/▼|▲/)
   })
 
+  it('keeps the seasons under one line when a later refresh fails', () => {
+    const refetch = vi.fn()
+    show({ data: SAME_DAY }, { error: new Error('timed out'), refetch })
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(row()).toHaveTextContent('1,927')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
   it('shows it once the read is in', () => {
     show({ data: SAME_DAY })
     expect(row()).toHaveTextContent('▼ −38')

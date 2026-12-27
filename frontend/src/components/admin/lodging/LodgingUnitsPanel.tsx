@@ -362,6 +362,7 @@ export function LodgingUnitsPanel() {
         // warning on `UseLodgingUnitsResult.data` in useLodgingUnits.ts.
         data={unitsQuery.data}
         label="lodging units"
+        onRetry={unitsQuery.refetch}
         emptyMessage="No lodging units yet."
       >
         {(units) =>

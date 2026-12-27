@@ -1,6 +1,6 @@
 /** A request list that could not be read says so and offers a retry: never "no requests match". */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -75,6 +75,17 @@ describe('RequestReviewPanel when the list cannot be read', () => {
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   })
 
+  it('shows no total while the list loads, never "0 total"', async () => {
+    let answer = (_: unknown[]) => {}
+    reads.requests.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    renderPanel()
+    expect(await screen.findByText('Loading requests...')).toBeInTheDocument()
+    expect(screen.queryByText(/\d+ total/)).not.toBeInTheDocument()
+
+    answer([REQUEST])
+    expect(await screen.findByText('1 total')).toBeInTheDocument()
+  })
+
   it('still says nothing matches when the read worked and brought nothing', async () => {
     reads.requests.mockResolvedValue([])
     renderPanel()
@@ -91,8 +102,13 @@ describe('RequestReviewPanel when the list cannot be read', () => {
     await act(() => client.invalidateQueries({ queryKey: ['bunk-requests'] }))
 
     expect(reads.requests).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
     expect(screen.getByText('1 total')).toBeInTheDocument()
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+
+    reads.requests.mockResolvedValue([REQUEST])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 
   it("says a merged request's sources could not be read, not that there are none", async () => {

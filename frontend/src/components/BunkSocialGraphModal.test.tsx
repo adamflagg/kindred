@@ -114,7 +114,7 @@ describe("'Show other bunks' cross-scope default (#1745)", () => {
 
 describe('buildBunksFilter', () => {
   it('always includes a year clause', () => {
-    const filter = buildBunksFilter([4267, 4268], 2026)
+    const filter = buildBunksFilter([941000001, 941000002], 2026)
     expect(filter).toContain('year = 2026')
   })
 
