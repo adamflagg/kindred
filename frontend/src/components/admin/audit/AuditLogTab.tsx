@@ -354,7 +354,13 @@ export function AuditLogTab() {
         values.
       </ToolbarText>
 
-      <QueryGuard isLoading={log.isLoading} error={log.error} data={log.data} label="audit log">
+      <QueryGuard
+        isLoading={log.isLoading}
+        error={log.error}
+        data={log.data}
+        label="audit log"
+        onRetry={() => void log.refetch()}
+      >
         {(page) => (
           <>
             <ToolbarRow variant="auditCountLine">
