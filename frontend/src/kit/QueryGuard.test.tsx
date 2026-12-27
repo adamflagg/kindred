@@ -332,6 +332,23 @@ describe('QueryGuard, a refresh that failed after the page was up', () => {
     expect(screen.queryByText(FAILED)).toBeNull()
   })
 
+  it('says it in the words of the page when it has its own', () => {
+    render(
+      <QueryGuard
+        isLoading={false}
+        error={new Error('down')}
+        data={{ n: 1 }}
+        label="session"
+        failedWords="Couldn't load 2025, so nothing is compared."
+      >
+        {() => <Row />}
+      </QueryGuard>
+    )
+    expect(screen.getByText("Couldn't load 2025, so nothing is compared.")).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
+    expect(screen.getByText('row closed')).toBeInTheDocument()
+  })
+
   it('offers no Try again when the page cannot refetch', () => {
     render(page(new Error('down')))
     expect(screen.getByText(FAILED)).toBeInTheDocument()

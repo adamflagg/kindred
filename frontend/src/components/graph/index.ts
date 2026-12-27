@@ -35,13 +35,7 @@ export {
 } from './bubbleRenderer'
 
 // Graph interaction utilities
-export {
-  adjustLabelPositions,
-  updateEdgeVisibility,
-  setupZoomBasedLabels,
-  setupNodeHover,
-  setupTapToReveal,
-} from './graphInteractions'
+export { adjustLabelPositions, updateEdgeVisibility } from './graphInteractions'
 
 // Graph layout utilities
 export {

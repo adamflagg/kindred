@@ -1,0 +1,34 @@
+=== AGE PREFERENCE RULES ===
+
+An age_preference is a wish for OLDER kids or for YOUNGER kids. Set age_direction to "older" or
+"younger" and leave target_name null.
+- "prefers older kids", "same age or older", "own grade/older", "own grade and one grade up" -> "older"
+- "bunk younger", "same age or younger", "own grade/younger" -> "younger"
+- a grade named with no "older" or "younger": compare it with the camper's Grade above. A grade above the
+  camper's own, alone or beside it, -> "older"; a grade below, alone or beside it, -> "younger". For a 6th
+  grader "7th graders" and "6th/7th" are "older"; "5th graders" and "5th/6th" are "younger".
+- kids or a grade the text does NOT want give the other direction. "not with younger kids", "no younger",
+  "not with the youngest kids", "no 5th graders" for a 6th grader -> "older"; "not with older kids",
+  "no older", "not with the oldest kids", "no 7th graders" for a 6th grader -> "younger"
+- the camper was the oldest and does not want that again -> "older"; the camper was the youngest and does
+  not want that again -> "younger"
+- When a family and staff want different directions, use the one the staff note settles on.
+
+These make NO age_preference request, because every cabin already has kids of the camper's own age:
+- own age or own grade: "own age", "own grade", "kids his age", "similar age", "age-appropriate"
+- only the camper's own grade is named: "6th graders" for a 6th grader
+- grades both below and above the camper's own: "5th/6th/7th" for a 6th grader
+- the grade only says who a named person is: "Emma Wilson and Mia Chen, both 7th graders"
+- both directions are fine: "younger or older", "no preference about age"
+- a cabin or unit placement: "put in the 4th/5th cabin", "keep in unit with 9th/10th"
+
+If that is all the text says, return an empty requests array. If the text also names a person to be
+with or apart from, still return the request for that person: "Emma Wilson, and kids her own grade"
+is 1 bunk_with request for "Emma Wilson" and nothing else.
+
+Leave age_direction null ONLY when you cannot tell older from younger, so that staff read it. Never use
+null for the cases above. That is:
+- the text plainly asks for older or for younger kids but is cut off or garbled
+- a grade is named with no "older" or "younger" and the camper's Grade is missing, 0 or below. Do not
+  guess, not even for "1st graders": 0 is stored for kindergarten and also for "no grade". Only
+  "kindergarten" itself beside Grade 0 is the camper's own grade.

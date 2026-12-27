@@ -172,6 +172,13 @@ class Phase1ParseService:
         total = len(requests)
         succeeded = total - len(all_failed)
 
+        # A good parse, but a missed name looks the same, so say which answers these were.
+        empty = [r.parse_request for r in results if r.is_valid and not r.parsed_requests and r.parse_request]
+        if empty:
+            shown = ", ".join(f"field={req.field_name} cm_id={req.requester_cm_id}" for req in empty[:10])
+            more = f", and {len(empty) - 10} more" if len(empty) > 10 else ""
+            logger.info(f"Phase 1: {len(empty)} of {total} answers had no request in them: {shown}{more}")
+
         if not all_failed:
             logger.info(f"Phase 1 reconciliation: {total}/{total} parsed successfully")
             return

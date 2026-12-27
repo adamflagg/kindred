@@ -15,7 +15,7 @@ import {
 } from '../../services/sessionUploadChanges'
 import type { Bunk, Camper } from '../../types/app-types'
 import { emptyCamperSatisfaction, type CamperSatisfaction } from '../../types/satisfaction'
-import { formatReason, shouldShowReasonInStatus } from '../../utils/dispositionColors'
+import { reasonInStatus } from '../../utils/dispositionColors'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { safeSourceFromField } from '../../utils/sourceFromField'
 
@@ -140,10 +140,9 @@ function CamperGroup({
             <span className={`${KIT_SMALL} whitespace-nowrap`}>staff note</span>
           )}
           <span className="ml-auto flex flex-none items-baseline gap-2">
-            {r.disposition_reason !== 'needs_review' &&
-              shouldShowReasonInStatus(r.status, r.disposition_reason) && (
-                <span className={KIT_SMALL}>{formatReason(r.disposition_reason)}</span>
-              )}
+            {r.disposition_reason !== 'needs_review' && reasonInStatus(r) && (
+              <span className={KIT_SMALL}>{reasonInStatus(r)}</span>
+            )}
             <Reading request={r} />
           </span>
         </div>

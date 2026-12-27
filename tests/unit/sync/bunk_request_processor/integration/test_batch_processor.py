@@ -379,7 +379,7 @@ class TestConvertToParseResult:
         assert result.metadata["ai_provider"] == "openai"
 
     def test_convert_empty_response(self):
-        """Empty response creates failed result."""
+        """The model read the text and found no request in it ("own grade"): a good parse with nothing in it."""
         mock_provider = Mock()
         processor = BatchProcessor(ai_provider=mock_provider)
 
@@ -390,8 +390,9 @@ class TestConvertToParseResult:
 
         result = processor._convert_to_parse_result(parse_request, parsed_response)
 
-        assert result.is_valid is False
-        assert "failure_reason" in result.metadata
+        assert result.is_valid is True
+        assert result.parsed_requests == []
+        assert "failure_reason" not in result.metadata
 
     def test_convert_multiple_requests(self):
         """Multiple requests in response are all included."""
@@ -430,8 +431,20 @@ class TestConvertToParseResult:
         assert result.is_valid is False
         assert result.metadata["error_type"] == "NotFoundError"
 
+    def test_a_failed_call_with_no_message_is_still_a_failed_parse(self):
+        """Some exceptions print as "": the answer was not read, so it must not pass for an empty one."""
+        processor = BatchProcessor(ai_provider=Mock())
+        parsed_response = Mock()
+        parsed_response.requests = []
+        parsed_response.metadata = {"error": "", "error_type": "ValueError"}
+
+        result = processor._convert_to_parse_result(Mock(), parsed_response)
+
+        assert result.is_valid is False
+        assert result.metadata["error_type"] == "ValueError"
+
     def test_a_model_that_answered_with_nothing_carries_no_error_type(self):
-        """'No valid parsed requests' is the model's answer, not a failed call: it is processed as usual."""
+        """Finding no request is the model's answer, not a failed call: it is processed as usual."""
         processor = BatchProcessor(ai_provider=Mock())
         parsed_response = Mock()
         parsed_response.requests = []
@@ -439,7 +452,7 @@ class TestConvertToParseResult:
 
         result = processor._convert_to_parse_result(Mock(), parsed_response)
 
-        assert result.is_valid is False
+        assert result.is_valid is True
         assert "error_type" not in result.metadata
 
     def test_a_reasoning_summary_reaches_the_parse_result(self):

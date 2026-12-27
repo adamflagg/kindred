@@ -619,42 +619,37 @@ class BatchProcessor:
         return result
 
     def _convert_response(self, parse_request: ParseRequest, parsed_response: ParsedResponse) -> ParseResult:
-        if parsed_response.requests:
-            # Process ALL requests, not just the first one
-            parsed_requests = []
-
-            for parsed in parsed_response.requests:
-                # Ensure source field is set for each request
-                parsed.source_field = parse_request.field_name
-                parsed_requests.append(parsed)
-
-            return ParseResult(
-                parsed_requests=parsed_requests,
-                needs_historical_context=parsed_response.metadata.get("needs_historical_context", False),
-                is_valid=True,
-                parse_request=parse_request,
-                metadata={
-                    "ai_provider": parsed_response.metadata.get("provider", "unknown"),
-                    "ai_model": parsed_response.metadata.get("model", "unknown"),
-                    "historical_reason": parsed_response.metadata.get("historical_context_reason"),
-                    "parse_confidence": parsed_requests[0].confidence if parsed_requests else 0.0,
-                    "request_count": len(parsed_requests),
-                },
-            )
-        else:
-            # No valid response - check for error details in metadata
-            error = parsed_response.metadata.get("error")
-            error_type = parsed_response.metadata.get("error_type")
-            is_transient = parsed_response.metadata.get("transient_error", False)
-            reason = f"AI parse failed ({error_type}): {error}" if error else "AI returned no valid parsed requests"
-
-            result = self._create_failed_result(parse_request, reason)
-            if error:
-                # The call itself failed, so the answer was never read: the orchestrator holds it back.
-                result.metadata["error_type"] = error_type or "unknown"
+        error = parsed_response.metadata.get("error")
+        error_type = parsed_response.metadata.get("error_type")
+        is_transient = parsed_response.metadata.get("transient_error", False)
+        if not parsed_response.requests and (error or error_type or is_transient):
+            # The call itself failed, so the answer was never read: the orchestrator holds it back.
+            result = self._create_failed_result(parse_request, f"AI parse failed ({error_type}): {error}")
+            result.metadata["error_type"] = error_type or "unknown"
             if is_transient:
                 result.metadata["transient_error"] = True
             return result
+
+        # An empty list is a good answer: the text asks for nothing ("own grade").
+        parsed_requests = []
+        for parsed in parsed_response.requests:
+            # Ensure source field is set for each request
+            parsed.source_field = parse_request.field_name
+            parsed_requests.append(parsed)
+
+        return ParseResult(
+            parsed_requests=parsed_requests,
+            needs_historical_context=parsed_response.metadata.get("needs_historical_context", False),
+            is_valid=True,
+            parse_request=parse_request,
+            metadata={
+                "ai_provider": parsed_response.metadata.get("provider", "unknown"),
+                "ai_model": parsed_response.metadata.get("model", "unknown"),
+                "historical_reason": parsed_response.metadata.get("historical_context_reason"),
+                "parse_confidence": parsed_requests[0].confidence if parsed_requests else 0.0,
+                "request_count": len(parsed_requests),
+            },
+        )
 
     def _create_failed_result(self, parse_request: ParseRequest, reason: str) -> ParseResult:
         """Create a failed parse result"""

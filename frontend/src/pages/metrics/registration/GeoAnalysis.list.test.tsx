@@ -180,18 +180,29 @@ describe('GeoAnalysis, two seasons', () => {
     expect(screen.queryByText(/Showing comparison tables below/)).toBeNull()
   })
 
-  it('says the other year failed, and Try again reads both', async () => {
+  it('keeps this season as one season when the other year was never read, and Try again asks for that year alone', async () => {
     const primary = query(DATA)
     const comparison = query(undefined, { error: new Error('down') })
     show(primary, comparison)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+    expect(screen.getByTestId('geo-map')).toBeInTheDocument()
+    expect(rows()).toHaveLength(2)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(comparison.refetch).toHaveBeenCalledOnce()
+    expect(primary.refetch).not.toHaveBeenCalled()
+  })
+
+  it('fails the page when this season was never read either, and Try again asks for both', async () => {
+    const primary = query(undefined, { error: new Error('gone') })
+    const comparison = query(undefined, { error: new Error('down') })
+    show(primary, comparison)
+    expect(screen.getByText('Failed to load geographic data: gone')).toBeInTheDocument()
+    expect(screen.queryByText(/nothing is compared/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(primary.refetch).toHaveBeenCalledOnce()
     expect(comparison.refetch).toHaveBeenCalledOnce()
-  })
-
-  it('names the year that failed', () => {
-    show(query(DATA), query(undefined, { error: new Error('down') }))
-    expect(screen.getByText('Failed to load 2025 geographic data: down')).toBeInTheDocument()
   })
 
   it('keeps both years on screen when only a later refresh of the other year fails', () => {
@@ -227,11 +238,12 @@ describe('GeoAnalysis, a later refresh that fails', () => {
     expect(primary.refetch).not.toHaveBeenCalled()
   })
 
-  it('beside another year never read: the page names that year, and shows no tick boxes', () => {
+  it('beside another year never read: one line says both, over the season kept', () => {
     show(query(DATA, down), query(undefined, { error: new Error('gone') }))
-    expect(screen.getByText('Failed to load 2025 geographic data: gone')).toBeInTheDocument()
-    expect(screen.queryByText(LINE)).toBeNull()
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getAllByText(LINE)).toHaveLength(1)
+    expect(screen.getByText(LINE)).toHaveTextContent("Couldn't load 2025, so nothing is compared.")
+    expect(rows()).toHaveLength(2)
   })
 })
 
