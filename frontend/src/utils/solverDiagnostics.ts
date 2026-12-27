@@ -20,7 +20,9 @@ function namesOn(board: readonly NamedCamper[]) {
     const camper = byId.get(cm)
     return [camper?.first_name, camper?.last_name].filter(Boolean).join(' ') || `Camper ${cm}`
   }
-  return { full, first: (cm: number) => byId.get(cm)?.first_name ?? full(cm) }
+  // `||`: a missing first name is stored as '' (see `resolveCamperName`).
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  return { full, first: (cm: number) => byId.get(cm)?.first_name || full(cm) }
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })

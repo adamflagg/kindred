@@ -78,6 +78,14 @@ describe('naming what a run set aside', () => {
     ])
   })
 
+  it('gives the last name of who it gave way for when no first name is on file', () => {
+    const raw = [{ subject_cm: 1, target_cm: 6, bunk_name: 'G-2', protected_camper_cm: 6 }]
+    const board = [...CAMPERS, { person_cm_id: 6, first_name: '', last_name: 'Rook' }]
+    expect(nameBrokenKeepAparts(raw, board)).toEqual([
+      { names: ['Pilar Birdsong', 'Rook'], cabin: 'G-2', gaveWayFor: 'Rook' },
+    ])
+  })
+
   it('names each camper in cabin order, then by name', () => {
     const raw = [
       { person_cm: 1, bunk_name: 'G-10' },

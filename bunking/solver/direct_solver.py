@@ -24,7 +24,8 @@ from bunking.models_v2 import (
 )
 from bunking.satisfaction import weight_for
 from bunking.satisfaction.batch import satisfied_request_ids_by_person, staff_separations_broken
-from bunking.satisfaction.bucket import RequestBucket, is_counted_request
+from bunking.satisfaction.bucket import RequestBucket, is_counted_request, is_material_parent_request
+from bunking.satisfaction.predicate import is_request_satisfied
 from bunking.sync.bunk_request_processor.core.models import RequestType
 
 from .callbacks import BestBoundCallback, SolverProgressCallback
@@ -1655,6 +1656,19 @@ class DirectBunkingSolver:
                     if requester is not None and requester.session_cm_id in ag_session_ids:
                         ag_suppressed_request_ids.add(r.id)
 
+        # The working set drops every request toward a camper in a locked cabin, but a family's do-not-bunk
+        # toward one is met by these cabins, so its camper is not one who got no family request.
+        working_ids = {r.id for r in self.input.requests}
+        met_by_locked_cabin = {
+            r.requester_person_cm_id
+            for r in self._full_input.requests
+            if r.id not in working_ids
+            and r.request_type == "not_bunk_with"
+            and r.status == "resolved"
+            and is_material_parent_request(r)
+            and is_request_satisfied(r.model_dump(), person_to_bunk)
+        }
+
         for person_cm_id, requests in self.input.requests_by_person.items():
             # Frozen locked-roster campers are removed from the working set, so
             # they have no row in person_to_bunk; skip them. The must-place
@@ -1696,7 +1710,9 @@ class DirectBunkingSolver:
                 if any(r.id in satisfied_ids_for_person for r in resolved_possible_mp):
                     mp_campers_satisfied += 1
                 # One nobody could promise can still come true in the final cabins, and that counts as met.
-                elif not any(r.id in satisfied_ids_for_person for r in resolved_mp):
+                elif person_cm_id not in met_by_locked_cabin and not any(
+                    r.id in satisfied_ids_for_person for r in resolved_mp
+                ):
                     without_family_request.append(
                         {"person_cm": person_cm_id, "bunk_name": bunk_names[person_to_bunk[person_cm_id]]}
                     )

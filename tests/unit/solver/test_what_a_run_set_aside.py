@@ -39,7 +39,7 @@ def _solve(solver_input: DirectSolverInput, config: Any) -> DirectSolverOutput:
 
 
 def _cabins(output: DirectSolverOutput) -> dict[int, str]:
-    return {a.person_cm_id: {2001: "G-1", 2002: "G-2"}[a.bunk_cm_id] for a in output.assignments}
+    return {a.person_cm_id: {2001: "G-1", 2002: "G-2", 2003: "G-3"}[a.bunk_cm_id] for a in output.assignments}
 
 
 def _staff_apart(req_id: str, one: int, other: int, source_field: str = "staff_not_bunk_with") -> Any:
@@ -204,6 +204,28 @@ class TestCampersWithoutFamilyRequest:
         solver_input.locked_bunks = {2001: [A, *(1000 + i for i in range(7))]}
 
         assert _left_out(_solve(solver_input, config)) == []
+
+    def test_a_do_not_bunk_toward_a_camper_in_a_locked_cabin_counts_as_met(self, config: Any) -> None:
+        """The ring again, but each family also asked to avoid X, who is locked into a third cabin: nobody missed out."""
+        persons, bunks = _two_cabins()
+        x = 400
+        ring = {A: B, B: C, C: A}
+        requests = [_staff_apart(f"{one}", one, other, "bunk_request_form") for one, other in ring.items()]
+        requests += [_staff_apart(f"{one}_x", one, x, "bunk_request_form") for one in ring]
+        # X's own wish leaves the working set too, and is nobody else's.
+        requests.append(
+            make_request(
+                "x_age", requester=x, requestee=None, request_type="age_preference", age_preference_target="older"
+            )
+        )
+        solver_input = make_input([*persons, make_person(x)], [*bunks, make_bunk(2003, name="G-3")], requests)
+        solver_input.locked_bunks = {2003: [x]}
+
+        output = _solve(solver_input, config)
+
+        assert output.break_glass_used is True
+        assert all(f"{one}_x" in output.satisfied_requests[one] for one in ring)
+        assert _left_out(output) == []
 
     def test_a_request_nobody_could_promise_that_came_true_counts_as_met(self, config: Any) -> None:
         """Camper 1 asked for a much older friend and to avoid camper 3. With one cabin the friend is there."""
