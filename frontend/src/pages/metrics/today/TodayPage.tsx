@@ -19,6 +19,7 @@ import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
 import { DefRef, DefinitionNotes } from '../../../kit/DefinitionNotes'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { RatioBar } from '../../../kit/charts/Bars'
 import { HeroKeyButton, HeroKeyRow } from '../../../kit/Legend'
@@ -43,6 +44,7 @@ import { CardState, Change } from './todayParts'
 import {
   basisWords,
   fillBasisOf,
+  neverLoaded,
   noProgramWords,
   noteNumber,
   priorBasisOf,
@@ -390,7 +392,7 @@ export default function TodayPage() {
       basis === 'same_point' &&
       (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
     fill,
-    fillFailed: sessions.error !== null,
+    fillFailed: sessions.error !== null && sessions.data === undefined,
     recent: recentShown,
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
@@ -436,7 +438,11 @@ export default function TodayPage() {
         <CardState
           label="enrollment"
           query={{
-            data: primary.data,
+            // A part whose first read failed leaves the hero unread; one whose later refresh failed keeps it
+            data:
+              neverLoaded(comparison) || (heroReadsFill && neverLoaded(sessions))
+                ? undefined
+                : primary.data,
             isLoading: primary.isLoading || (heroReadsFill && sessions.isLoading),
             // ti:P-36: the one-session or one-length headline reads Session fill, so its failure is the hero's
             // (never last year's unfolded count in its place); with neither picked the hero does not read it
@@ -517,7 +523,7 @@ export default function TodayPage() {
                 label="pace"
                 frame={false}
                 query={{
-                  data: velocity.data,
+                  data: byLength && neverLoaded(sessions) ? undefined : velocity.data,
                   // With a length picked, only Session fill knows whether each season ran it
                   isLoading: velocity.isLoading || (byLength && sessions.isLoading),
                   error: velocity.error ?? (byLength ? sessions.error : null),
@@ -535,7 +541,10 @@ export default function TodayPage() {
             </div>
           </Card>
 
-          {recentError ? (
+          {recentError && recentData && recentShown && (
+            <FailedLine className="-mb-1" onRetry={() => void recent.refetch()} />
+          )}
+          {recentError && !recentData ? (
             <Card as="section" surface="flat">
               <CardState
                 label="newly enrolled"

@@ -54,6 +54,7 @@ import {
 } from '../../../utils/sessionUtils'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -243,7 +244,10 @@ export default function CancellationAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
-  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
+  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -275,23 +279,29 @@ export default function CancellationAnalysis() {
     [compData]
   )
 
-  if (pairingError && !isLoading && !error) {
+  if (pairingError && !isLoading && !(error && !data)) {
     return (
       <LoadError
         label="session pairing"
         error={pairingError}
-        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
 
   return (
     <QueryGuard
-      onRetry={() => void refetch()}
+      onRetry={() => {
+        if (error) void refetch()
+        beside.retry()
+      }}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
-      error={error}
+      error={error ?? beside.error}
       data={data}
       label="cancellations"
     >

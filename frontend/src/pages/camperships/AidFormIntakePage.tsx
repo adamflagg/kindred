@@ -726,10 +726,11 @@ export default function AidFormIntakePage() {
       />
       <QueryGuard
         isLoading={forms.isLoading}
-        // A failed background refetch keeps what loaded.
-        error={forms.data ? null : forms.error}
+        // A failed background refetch keeps what loaded, and the guard says so.
+        error={forms.error}
         data={forms.data}
         label="Form intake"
+        onRetry={() => void forms.refetch()}
       >
         {(data) => <IntakeBody data={data} view={view} />}
       </QueryGuard>

@@ -1,7 +1,8 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, StateLine } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import {
   ExternalLink,
   RefreshCw,
@@ -116,7 +117,7 @@ function WorkbookMobileCard({ workbook }: { workbook: SheetsWorkbook }) {
 
 export function SheetsTab() {
   const currentYear = useYear()
-  const { data: workbooks, isLoading, error } = useSheetsWorkbooks()
+  const { data: workbooks, isLoading, error, refetch } = useSheetsWorkbooks()
   const multiExport = useMultiWorkbookExport()
 
   const handleFullExport = () => {
@@ -139,7 +140,16 @@ export function SheetsTab() {
   // Only a first load that failed has nothing to show. The list refreshes every 30 seconds, and a
   // failed refresh keeps the workbooks already loaded (below).
   if (error && !workbooks) {
-    return <ErrorPanel title={<>Failed to load workbooks: {errorText}</>} />
+    return (
+      <ErrorPanel
+        title={<>Failed to load workbooks: {errorText}</>}
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+            Try again
+          </button>
+        }
+      />
+    )
   }
 
   return (
@@ -167,11 +177,7 @@ export function SheetsTab() {
         </div>
       </div>
 
-      {error && (
-        <StateLine tone="error">
-          Failed to refresh workbooks: {errorText}. This list may be out of date.
-        </StateLine>
-      )}
+      {error && <FailedLine onRetry={() => void refetch()} />}
 
       {/* Loading State */}
       {isLoading && <LoadingBlock />}

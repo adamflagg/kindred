@@ -166,6 +166,7 @@ export function makeProps(
       userRoles: LINKS,
       held,
       isLoading: false,
+      loaded: true,
       error: null,
       refetch: vi.fn(),
     },

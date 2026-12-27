@@ -125,6 +125,7 @@ describe('AllCampersView when a read fails', () => {
     await act(() => client.invalidateQueries({ queryKey: ['all-campers'] }))
 
     expect(reads.attendees).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
     expect(screen.getByText('1 assigned')).toBeInTheDocument()
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   })

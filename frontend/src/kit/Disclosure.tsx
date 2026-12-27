@@ -170,9 +170,13 @@ export function DisclosureDetails({
       </details>
     )
   }
+  // The red and amber cards stay pale in dark mode, so their text keeps the light theme's dark ink there.
   if (variant === 'danger') {
     return (
-      <details open={open} className="rounded-lg border border-red-200 bg-red-50 p-3">
+      <details
+        open={open}
+        className="dark:text-forest-900 rounded-lg border border-red-200 bg-red-50 p-3"
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
           <span>{summary}</span>
           <Chip shape="pill" tone="red-on-light">
@@ -184,7 +188,10 @@ export function DisclosureDetails({
     )
   }
   return (
-    <details open={open} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+    <details
+      open={open}
+      className="dark:text-forest-900 rounded-lg border border-amber-200 bg-amber-50 p-3"
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
         <span>{summary}</span>
         <Chip shape="pill" tone="amber-on-light">

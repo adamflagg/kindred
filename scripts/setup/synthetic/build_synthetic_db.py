@@ -10,7 +10,8 @@ Pipeline (never mutates the real DB — copies it via SQLite's backup API):
   5. apply the column policy (column_policy): empty every table it does not list, blank every
      column it does not keep, and REFUSE if a kept table has a column nobody classified; move
      every person/household/bunk-assignment id to a random fictional one, and give those rows fresh
-     PocketBase record ids and one fixed created/updated time; anonymize PII
+     PocketBase record ids and one fixed created/updated time; number the camp's structure ids
+     (sessions, cabins, bunk plans, divisions, ...) and those rows' record ids 1, 2, 3...; anonymize PII
      (anonymizer, with a per-build secret salt); relabel + token-scrub brand language (debrand)
   6. scrub _params (camp name / SMTP sender), clear every auth collection's OAuth2
      providers and rotate its token signing secrets, and strip brand-token schema columns
@@ -21,7 +22,7 @@ Pipeline (never mutates the real DB — copies it via SQLite's backup API):
      ABORT and write nothing if any violation is found
   9. gzip -> tests/fixtures/synthetic_pb/data.db.gz + MANIFEST.json
 
-The artifact is not reproducible from the source DB, on purpose: the id assignment and the
+The people in the artifact are not reproducible from the source DB, on purpose: their id assignment and the
 salt are drawn per build and never written down, so nothing in the repository maps a fixture row
 back to a real id, school or city.
 
@@ -278,7 +279,7 @@ def _strip_brand_schema_columns(conn: sqlite3.Connection) -> None:
 
 
 def sanitize(db_path: Path) -> list[str]:
-    """Apply the column policy, move the people ids to fictional ones and anonymize, in place.
+    """Apply the column policy, move the people and structure ids to fictional ones and anonymize, in place.
     Returns ``table.column`` for each column of a kept table the policy does not classify; the
     caller must refuse to write an artifact while any remain (they are blanked meanwhile).
 
@@ -294,6 +295,7 @@ def sanitize(db_path: Path) -> list[str]:
         rng = random.SystemRandom()
         column_policy.remap_people_ids(conn, rng)
         column_policy.remap_record_ids(conn, rng)
+        column_policy.remap_structure(conn)
         conn.commit()
     finally:
         conn.close()
@@ -339,7 +341,7 @@ def unclassified_message(columns: list[str]) -> str:
     return (
         "these columns have no disposition in scripts/setup/synthetic/column_policy.py TABLE_POLICY:\n"
         f"{listing}\n"
-        "Classify each (KEEP, BLANK, FAKE or a people-id kind) and run again. Until then nothing is written."
+        "Classify each (KEEP, BLANK, FAKE, or a people-id or structure-id kind) and run again. Until then nothing is written."
     )
 
 
@@ -469,14 +471,13 @@ def _build_in(
     conn.commit()
     conn.close()
 
-    print("[5/9] column policy, fictional people ids, anonymizing PII")
+    print("[5/9] column policy, fictional ids, anonymizing PII")
     unclassified = sanitize(scratch)
     if unclassified:
         print(f"ERROR: {unclassified_message(unclassified)}", file=sys.stderr)
         return 1
     print("[5/9] de-branding (relabel + token scrub)")
     debrand.relabel_db(str(scratch))
-    debrand.remap_session_ids(str(scratch))
     debrand.fictionalize_session_budgets(str(scratch))
     # Branding-derived brand strings + the staff_applications field identifiers; the
     # latter renames the field name inside PB's _collections JSON metadata.

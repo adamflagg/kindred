@@ -19,6 +19,8 @@ export interface UseAllBunkRequestsResult {
   allBunkRequests: EnhancedBunkRequest[]
   isLoading: boolean
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
 }
 
 export function useAllBunkRequests(
@@ -29,6 +31,7 @@ export function useAllBunkRequests(
     data: allBunkRequests = [],
     isLoading,
     error,
+    isRefetchError,
   } = useQuery<EnhancedBunkRequest[]>({
     queryKey: queryKeys.personAllBunkRequests(personCmId, currentYear),
     queryFn: async () => {
@@ -90,5 +93,6 @@ export function useAllBunkRequests(
     allBunkRequests,
     isLoading,
     error: error,
+    refreshFailed: isRefetchError,
   }
 }

@@ -50,7 +50,7 @@ import { SubjectNotesScope } from './notes/SubjectNotesScope'
 import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
-import { LoadError } from '../kit/QueryGuard'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 import type { Bunk, Camper } from '../types/app-types'
 
@@ -74,6 +74,8 @@ export default function SessionView() {
     selectScenario,
     isLoading: scenarioIsLoading,
     isMutating: scenarioIsMutating,
+    loadError: scenariosError,
+    reloadScenarios,
   } = useScenario()
   const scenarioLoading = scenarioIsLoading || scenarioIsMutating
   const { setSessionPbId: setLockGroupSessionPbId } = useLockGroupContext()
@@ -230,15 +232,16 @@ export default function SessionView() {
   })
   const campers = loadedCampers ?? NO_CAMPERS
 
-  // Nothing to draw because a read failed. A later refresh that fails keeps the board it had.
+  // Nothing to draw because a read failed. A later refresh that fails keeps the board it had, under one line.
   const boardError = (campersFailed ? campersError : null) ?? (bunksFailed ? bunksError : null)
   const retryBoard = () => {
-    if (campersFailed) void refetchCampers()
-    if (bunksFailed) void refetchBunks()
+    if (campersError) void refetchCampers()
+    if (bunksError) void refetchBunks()
   }
   // Or because it is not here yet: the first try, or the quiet second one after a failure.
   const boardLoading = !boardError && !(loadedCampers && loadedBunks)
   const boardReady = !boardError && !boardLoading
+  const boardRefreshFailed = boardReady && Boolean(campersError ?? bunksError)
 
   // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
@@ -405,6 +408,8 @@ export default function SessionView() {
         currentScenario={currentScenario}
         scenarios={scenarios}
         scenarioLoading={scenarioLoading}
+        scenariosFailed={Boolean(scenariosError)}
+        onRetryScenarios={reloadScenarios}
         isSolving={isSolving}
         isApplyingResults={isApplyingResults}
         capturedScenarioId={capturedScenarioId}
@@ -470,6 +475,9 @@ export default function SessionView() {
         )}
         {boardLoading && (activeTab === 'bunks' || activeTab === 'campers') && (
           <LoadingBlock>Loading the board...</LoadingBlock>
+        )}
+        {boardRefreshFailed && (activeTab === 'bunks' || activeTab === 'campers') && (
+          <FailedLine onRetry={retryBoard} />
         )}
 
         {/* Bunks Tab - preserves drag state and complex board state */}

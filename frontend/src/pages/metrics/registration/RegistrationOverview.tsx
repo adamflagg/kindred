@@ -90,6 +90,7 @@ import type {
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
+import { failedRefresh } from '../../../utils/failedRefresh'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
@@ -279,13 +280,16 @@ export default function RegistrationOverview() {
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
-  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
+  const pairingError = lineagesNeeded
+    ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
+    : null
+  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock>Loading registration data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
   }
 
@@ -294,7 +298,10 @@ export default function RegistrationOverview() {
       <LoadError
         label="session pairing"
         error={pairingError}
-        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
+        onRetry={() => {
+          if (lineages.error) void lineages.refetch()
+          if (sessionsRunError) retrySessionsRun()
+        }}
       />
     )
   }
@@ -460,7 +467,15 @@ export default function RegistrationOverview() {
   )
 
   return (
-    <Busy busy={busy} what={String(busyYear)}>
+    <Busy
+      busy={busy}
+      what={String(busyYear)}
+      refreshFailed={(error ?? beside.error) !== null}
+      onRetry={() => {
+        if (error) void refetch()
+        beside.retry()
+      }}
+    >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <CompareBasisLine
           basis={compareBasis}

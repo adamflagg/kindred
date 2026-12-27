@@ -193,11 +193,15 @@ describe('SessionView when a read fails', () => {
   })
 
   it('keeps the board on screen when only a later refresh failed', () => {
-    reads.campers = { ...failed(), data: [], isLoadingError: false }
+    const campers = { ...failed(), data: [], isLoadingError: false }
+    reads.campers = campers
     renderTab('bunks')
 
     expect(screen.getByText('the board')).toBeVisible()
     expect(screen.queryByText(ERROR)).not.toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(campers.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows no number on a tab whose count could not be read, never 0', () => {

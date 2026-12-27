@@ -136,6 +136,8 @@ export interface SessionAttributionQueueItem {
 export interface UseSessionAttributionQueueResult {
   isLoading: boolean
   error: Error | null
+  /** Ask the primary queue query again. */
+  refetch: () => void
   /** `undefined` until the primary queue query settles — for `QueryGuard`. */
   data: SessionAttributionQueueItem[] | undefined
   /** `data ?? []` — the coercion every render site would otherwise repeat. */
@@ -339,6 +341,7 @@ export function useSessionAttributionQueue({
   return {
     isLoading,
     error: queueQuery.error,
+    refetch: () => void queueQuery.refetch(),
     data,
     items: data ?? [],
     confirm,

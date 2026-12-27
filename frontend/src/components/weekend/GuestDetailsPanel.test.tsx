@@ -31,6 +31,8 @@ interface Journey {
   counts: { summers: number; familyWeekends: number; adultWeekends: number }
   isLoading: boolean
   error: Error | null
+  refreshFailed?: boolean
+  retry?: () => void
 }
 const LOADED: Journey = {
   history: [
@@ -451,6 +453,17 @@ describe('GuestDetailsPanel — the sections', () => {
     journey = { ...NOTHING_YET, isLoading: false, error: new Error('boom') }
     show()
     expect(screen.getByText("Couldn't load past years")).toBeInTheDocument()
+  })
+
+  it('keeps the journey under one line when only a later refresh fails', () => {
+    const retry = vi.fn()
+    journey = { ...LOADED, refreshFailed: true, retry }
+    show()
+    const rows = within(screen.getByTestId('journey-rows'))
+    expect(rows.getByText('River F')).toBeInTheDocument()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalledTimes(1)
   })
 })
 

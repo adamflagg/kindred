@@ -136,11 +136,13 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
     data: retentionData,
     isLoading: retLoading,
     error: retError,
+    refetch: refetchRetention,
   } = useRetentionMetrics(priorYear, currentYear)
   const {
     data: bunkStaffData,
     isLoading: staffLoading,
     error: staffError,
+    refetch: refetchStaff,
   } = useBunkStaff(priorYear)
 
   const result = useMemo(() => {
@@ -155,5 +157,9 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
     bunkStaff: bunkStaffData ?? new Map(),
     isLoading: retLoading || staffLoading,
     error: retError ?? staffError,
+    refetch: () => {
+      if (retError) void refetchRetention()
+      if (staffError) void refetchStaff()
+    },
   }
 }
