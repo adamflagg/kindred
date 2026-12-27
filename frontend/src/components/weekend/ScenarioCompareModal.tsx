@@ -23,8 +23,18 @@
  *
  * §5.4. Agreement on a cabin and agreement that nobody has been given one are
  * two different kinds of agreement, and one green number over the pair hides a
- * scenario nobody has worked. The server splits the count; this screen renders
- * five tiles over four verdicts and never sums the pair back together.
+ * scenario nobody has worked. So the matching group's heading, which counts the
+ * whole group, always splits it: how many share a cabin, how many have none in
+ * either.
+ *
+ * ## The list says it (owner, 2026-12-26, look review 4)
+ *
+ * Five tiles used to count the verdicts, every row repeated its verdict in a
+ * pill, and an arrow between two cabins never said which side was which. Now
+ * the families stand in groups, each group's coloured heading has its count,
+ * and the two sides are named once over their columns (`kit/SidesList.tsx`,
+ * shared with `PushWriteInsModal`). Matches stay folded: this screen's job is
+ * to surface disagreement.
  *
  * ## The footer states the mirror's age, and that is not decoration
  *
@@ -86,16 +96,17 @@
  * occupies -- expanding a container to the rooms beneath it, since the mirror is
  * written in rooms (CampMinder's alias table) and the scenario in whatever card
  * staff dropped onto. A house against its COMPLETE room set is therefore one
- * placement and reads `Same cabin`. A house against a PARTIAL one still
+ * placement and is the same in both. A house against a PARTIAL one still
  * conflicts: the family holds a different amount of the building on each side.
  *
  * That leaves the display collision this file DOES own. A partial conflict rolls
- * both halves onto the one card the board draws, so the row read `Delta House ->
- * Delta House · Different cabin` -- same name on both sides under a pill saying
- * they differ. Owner ruling: disambiguate the DISPLAY. A row whose two rolled-up
- * labels collide states the units each side actually names beside the card that
- * represents them; nothing else moves -- no verdict, no count, and no
- * parenthetical on the conflicts that already read clearly. See `withDetail`.
+ * both halves onto the one card the board draws, so the row read `Delta House`
+ * against `Delta House` under `Different cabin` -- same name on both sides of a
+ * group that says they differ. Owner ruling: disambiguate the DISPLAY. A row
+ * whose two rolled-up labels collide states the units each side actually names
+ * beside the card that represents them; nothing else moves -- no verdict, no
+ * count, and no parenthetical on the conflicts that already read clearly. See
+ * `withDetail`.
  *
  * ## staleTime 0, opted down from the app's 30-minute default
  *
@@ -108,7 +119,7 @@
  */
 import { formatDateLook } from '../../kit/dateFormats'
 import { useQuery } from '@tanstack/react-query'
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { useWeekendRoster } from '../../hooks/useWeekendRoster'
@@ -118,24 +129,15 @@ import { displayTruncatedAge } from '../../utils/age'
 import { queryKeys } from '../../utils/queryKeys'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../kit/QueryGuard'
-import { Chip } from '../../kit/Chip'
 import { Modal } from '../../kit/Modal'
-import { StatTile } from '../../kit/Tiles'
+import { SidesGroup, SidesList, SidesRow } from '../../kit/SidesList'
 import { boardPlacementNamer, placementUnitNamer } from './boardLayout'
 import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
-import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
-import { KIT_LINK_SM } from '../../kit/tokens'
-
-/**
- * The five overview buckets. `both_unassigned` is not a fifth VERDICT — it is
- * the half of `match` §5.4 rules must be counted apart — so it borrows
- * `match`'s neutral tone rather than claiming a colour of its own.
- */
-type CountBucket = 'match' | 'both_unassigned' | 'conflict' | 'add' | 'remove'
+import { PLAN_AND_CAMPMINDER, VERDICT_ORDER, VERDICT_TONE, type Verdict } from './verdictTone'
 
 /**
  * One classified write-in building, taken off the compare payload rather than
@@ -145,50 +147,28 @@ type CountBucket = 'match' | 'both_unassigned' | 'conflict' | 'add' | 'remove'
  */
 type CompareWriteIn = NonNullable<ScenarioCompare['write_ins']>[number]
 
-const BUCKET_META: Record<CountBucket, { label: string; tone: string }> = {
-  match: { label: 'Same cabin', tone: VERDICT_TONE.match },
-  both_unassigned: { label: 'Both unassigned', tone: VERDICT_TONE.match },
-  conflict: { label: 'Different cabin', tone: VERDICT_TONE.conflict },
-  add: { label: 'Only in this plan', tone: VERDICT_TONE.add },
-  remove: { label: 'Only in CampMinder', tone: VERDICT_TONE.remove },
-}
-
-const BUCKET_ORDER: readonly CountBucket[] = [
-  'match',
-  'both_unassigned',
-  'conflict',
-  'add',
-  'remove',
-]
-
 /**
- * What a differing row is CALLED. Names the direction rather than the action,
- * because there is no action: "Only in this plan" is a statement about the two
- * boards, where "Will add" would be a promise this screen cannot keep.
+ * What a group is CALLED. Names the direction rather than the action, because
+ * there is no action: "Only in this plan" is a statement about the two boards,
+ * where "Will add" would be a promise this screen cannot keep.
  */
-const ROW_LABEL: Record<Verdict, string> = {
-  match: 'Same cabin',
+const FAMILY_TITLE: Record<Verdict, string> = {
   conflict: 'Different cabin',
   add: 'Only in this plan',
   remove: 'Only in CampMinder',
+  match: 'The same in both',
 }
 
-function CountTile({ bucket, value }: { bucket: CountBucket; value: number }) {
-  const meta = BUCKET_META[bucket]
-  return (
-    <StatTile
-      variant="caps"
-      toneClass={meta.tone}
-      label={meta.label}
-      value={value}
-      testId={`compare-tile-${bucket}`}
-    />
-  )
-}
+/** The same four for write-ins, where the cabin is the line and the guests are what differs. */
+const WRITE_IN_TITLE: Record<Verdict, string> = { ...FAMILY_TITLE, conflict: 'Different write-in' }
 
-/** "—" for a side that holds nobody, so an empty cell never reads as a name
- * that failed to render. */
-function UnitLabel({ label }: { label: string }) {
+/**
+ * One side of a family's line. NO CODES is genuinely unplaced and says so. A
+ * placement nobody can name (its registry row is gone, and the roster has no
+ * label either) is a dash: "no cabin" would be false.
+ */
+function Place({ label, placed }: { label: string; placed: boolean }) {
+  if (!placed) return <span className="text-muted-foreground">no cabin</span>
   return label === '' ? (
     <span className="text-muted-foreground">&mdash;</span>
   ) : (
@@ -231,7 +211,7 @@ function partyLabel(party: CompareParty): string {
  * label. See the module doc's "THE BOARD NAMES THE PLACEMENTS" section.
  *
  * The empty-codes case returns "" BEFORE asking the board, and the two are not
- * the same "": no codes is genuinely unplaced -- `UnitLabel`'s em-dash -- where
+ * the same "": no codes is genuinely unplaced -- `Place`'s "no cabin" -- where
  * an empty answer from the namer means the registry could not place the codes
  * and the roster's label is the better thing to show.
  */
@@ -252,9 +232,9 @@ function sideLabel(
  * consequence. A family the mirror holds in ONE room and the scenario holds in
  * their whole combined house is a `conflict` -- a real difference in how much of
  * the building they have -- but both sides roll up to the one card the board
- * draws, so the row read `Delta House -> Delta House · Different cabin`. Same
- * name on both halves under a pill saying they differ, which looks like a bug
- * and is not one.
+ * draws, so the row read `Delta House` against `Delta House` under `Different
+ * cabin`. Same name on both sides of a group that says they differ, which looks
+ * like a bug and is not one.
  *
  * ⚠️ THE COMPLETE room set is NOT this case and never reaches here: the server
  * compares the rooms each side occupies, so a house against all of its rooms is
@@ -281,36 +261,18 @@ function withDetail(label: string, detail: string): string {
 }
 
 /**
- * AN ARROW MEANS THE TWO SIDES DIFFER, so a `match` does not get one.
+ * A MATCH SAYS ONE NAME ON BOTH SIDES, the plan's.
  *
- * A match rendered `Alpha 1 -> Alpha 1 · Same cabin`, pointing an arrow at
- * itself and spending the row's width restating the pill. Agreement on a unit
- * IS what the verdict means, so the row states the unit once and lets the pill
- * carry the rest. `scenario || mirror` picks the side that has it, the same way
- * `WriteInRow` below picks `draft || live`, and when neither side placed the
- * family both are "" and `UnitLabel`'s em-dash stands in, under a `Both
- * unassigned` pill.
- *
- * ⚠️ A MATCH NO LONGER MEANS THE TWO SIDES NAMED THE SAME CODES, and this
- * comment used to say it did. Since 2026-09-01 `_placement_verdict` compares
- * the ROOMS each side occupies, so a mirror naming a house's complete room set
- * and a scenario naming the house above them is a `match` with two different
- * `unit_codes`. Stating ONE label is still right, and for a stronger reason
- * than "they are equal": they are the same physical space, and the roll-up
- * resolves both to the one card the board draws, so the two labels coincide
- * anyway whenever the registry is loaded.
- *
- * On a COLD OPEN they do not coincide -- `sideLabel` falls back to each side's
+ * ⚠️ A match does not mean the two sides named the same codes. Since 2026-09-01
+ * `_placement_verdict` compares the ROOMS each side occupies, so a mirror naming
+ * a house's complete room set and a scenario naming the house above them is a
+ * `match` with two different `unit_codes`. The roll-up resolves both to the one
+ * card the board draws, so the two labels coincide whenever the registry is
+ * loaded. On a COLD OPEN they do not -- `sideLabel` falls back to each side's
  * roster label, and `Delta House` against `Delta 1 + Delta 2` are two spellings
- * of one space. The scenario's wins, which is the right half to keep: it is the
- * plan staff are working in, and the pill has already said the two agree. This
- * row deliberately does NOT borrow `withDetail` for that case -- a footnote
- * exists to explain a `Different cabin` whose halves look identical, and
- * spelling out rooms under `Same cabin` would answer a question nobody asked.
- *
- * `add` and `remove` KEEP the arrow, and that is not an inconsistency: their
- * em-dash is the half of the comparison holding nobody, and it only reads as an
- * absence next to the side that does.
+ * of one space, which under "The same in both" would read as a disagreement. So
+ * the plan's goes on both: it is the half staff are working in. This row
+ * deliberately does NOT borrow `withDetail` for that case.
  */
 function PartyRow({
   party,
@@ -339,50 +301,26 @@ function PartyRow({
   const mirrorText = collides
     ? withDetail(mirror, sideLabel(party.mirror_unit_codes, party.mirror_unit_label, nameUnits))
     : mirror
+  const agreed = scenarioText || mirrorText
+  const [plan, campMinder] = verdict === 'match' ? [agreed, agreed] : [scenarioText, mirrorText]
   return (
-    <div
-      data-testid={testId}
-      className="border-border/60 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b py-2 last:border-b-0"
-    >
-      <span className="min-w-48 flex-1 text-sm font-semibold">{partyLabel(party)}</span>
-      <span className="flex items-baseline gap-2 text-sm">
-        {verdict === 'match' ? (
-          <UnitLabel label={scenarioText || mirrorText} />
-        ) : (
-          <>
-            <UnitLabel label={scenarioText} />
-            <span className="text-muted-foreground">&rarr;</span>
-            <UnitLabel label={mirrorText} />
-          </>
-        )}
-      </span>
-      <Chip shape="pill" tone={VERDICT_CHIP_TONE[verdict]}>
-        {party.both_unassigned === true ? 'Both unassigned' : ROW_LABEL[verdict]}
-      </Chip>
-    </div>
+    <SidesRow
+      testId={testId}
+      lead={partyLabel(party)}
+      sides={[
+        <Place key="plan" label={plan} placed={(party.scenario_unit_codes ?? []).length > 0} />,
+        <Place
+          key="campminder"
+          label={campMinder}
+          placed={(party.mirror_unit_codes ?? []).length > 0}
+        />,
+      ]}
+    />
   )
 }
 
 /**
- * The write-in half, straight from `preview_push` (§5.4). It costs nothing to
- * build and can never disagree with the Push Write-Ins review screen, because
- * it is literally the same classifier over the same rows — which is the whole
- * reason it is here rather than a second diff of our own.
- */
-/**
  * One write-in building's occupants, as text.
- *
- * WHICH SIDE depends on the verdict, the same way `PushWriteInsModal`'s
- * `writtenRows` picks one: an `add` exists only in the scenario's draft, a
- * `remove` only on the live board, and a `match` is the same row either way. A
- * `conflict` is the only one with two answers, so it is the only one that
- * renders an arrow.
- *
- * That is the SAME rule `PartyRow` follows on a match -- neither half points an
- * arrow at itself. The two part company on `add`/`remove`: a family row still
- * arrows to an em-dash there, because the unit is the thing being compared and
- * the absence has to be shown; a write-in already carries its building in its
- * own column, so the occupants have nothing to be absent from.
  *
  * `party_size` is OMITTED when null rather than printed as 0: null means
  * "occupies wholesale, never zero" (kindred#2540), and a 0 on screen would be a
@@ -424,46 +362,18 @@ function markedOccupantsOf(rows: NonNullable<CompareWriteIn['draft']>): ReactNod
   })
 }
 
-function WriteInRow({ building, isAdult }: { building: CompareWriteIn; isAdult: boolean }) {
-  const draftText = occupantsOf(building.draft ?? [])
-  const liveText = occupantsOf(building.live ?? [])
-  // Family Camp keeps the plain strings, exactly as before; an adult weekend
-  // draws the same text with the linked write-ins marked.
-  const draft: ReactNode =
-    isAdult && draftText !== '' ? markedOccupantsOf(building.draft ?? []) : draftText
-  const live: ReactNode =
-    isAdult && liveText !== '' ? markedOccupantsOf(building.live ?? []) : liveText
-  return (
-    <div
-      data-testid="compare-write-in-row"
-      className="border-border/60 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b py-2 last:border-b-0"
-    >
-      {/* The OCCUPANTS lead, where a family row carries the family. A cabin
-          name on its own says nothing: "Gamma 1 — Only in this plan" does not
-          tell staff who the scenario put there. */}
-      <span className="min-w-48 flex-1 text-sm font-semibold">
-        {building.cls === 'conflict' && draftText !== '' && liveText !== '' ? (
-          <>
-            {draft} <span className="text-muted-foreground font-normal">&rarr;</span> {live}
-          </>
-        ) : (
-          <>
-            {draftText !== '' ? (
-              draft
-            ) : liveText !== '' ? (
-              live
-            ) : (
-              <span className="text-muted-foreground">&mdash;</span>
-            )}
-          </>
-        )}
-      </span>
-      <span className="text-sm">{building.label}</span>
-      <Chip shape="pill" tone={VERDICT_CHIP_TONE[building.cls]}>
-        {ROW_LABEL[building.cls]}
-      </Chip>
-    </div>
-  )
+/** Who one side has in the cabin. Family Camp gets plain text; an adult weekend marks its Jotform-linked write-ins. */
+function Occupants({
+  rows,
+  isAdult,
+}: {
+  rows: NonNullable<CompareWriteIn['draft']>
+  isAdult: boolean
+}) {
+  if (rows.length === 0) return <span className="text-muted-foreground">nobody</span>
+  const text = occupantsOf(rows)
+  if (text === '') return <span className="text-muted-foreground">&mdash;</span>
+  return <span className="font-semibold">{isAdult ? markedOccupantsOf(rows) : text}</span>
 }
 
 /**
@@ -472,9 +382,8 @@ function WriteInRow({ building, isAdult }: { building: CompareWriteIn; isAdult: 
  * review screen, because it is literally the same classifier over the same
  * rows.
  *
- * MATCHING BUILDINGS COLLAPSE, exactly as matching families do above. A matched
- * write-in is agreement, and a screen whose job is to surface disagreement
- * should not make you scroll past the agreement to find it.
+ * A line is a CABIN, because that is what the classifier decides on, and the
+ * heading counts cabins. MATCHING ONES FOLD, exactly as matching families do.
  */
 function WriteInSection({
   buildings,
@@ -483,46 +392,42 @@ function WriteInSection({
   buildings: readonly CompareWriteIn[]
   isAdult: boolean
 }) {
-  const [showMatches, setShowMatches] = useState(false)
   if (buildings.length === 0) return null
-  const differing = buildings.filter((b) => b.cls !== 'match')
-  const matching = buildings.filter((b) => b.cls === 'match')
   return (
-    <section data-testid="compare-write-ins" className="flex flex-col gap-2">
-      <h3 className="text-muted-foreground text-xs font-bold tracking-wider uppercase">
-        Write-ins
-      </h3>
-      {differing.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          Every write-in in this plan is already on the board.
-        </p>
-      ) : (
-        <div className="flex flex-col">
-          {differing.map((building) => (
-            <WriteInRow key={building.key} building={building} isAdult={isAdult} />
-          ))}
-        </div>
-      )}
-      {matching.length > 0 && (
-        <>
-          <button
-            type="button"
-            className={`${KIT_LINK_SM} self-start`}
-            onClick={() => {
-              setShowMatches((open) => !open)
-            }}
-          >
-            {`${showMatches ? 'Hide' : 'Show'} ${String(matching.length)} matching write-in${matching.length === 1 ? '' : 's'}`}
-          </button>
-          {showMatches && (
-            <div className="flex flex-col">
-              {matching.map((building) => (
-                <WriteInRow key={building.key} building={building} isAdult={isAdult} />
+    <section data-testid="compare-write-ins">
+      <SidesList heading="Write-ins, by cabin" sides={PLAN_AND_CAMPMINDER}>
+        {buildings.every((b) => b.cls === 'match') && (
+          <p className="text-muted-foreground pl-2.5">
+            Every write-in in this plan is already on the board.
+          </p>
+        )}
+        {VERDICT_ORDER.map((verdict) => {
+          const mine = buildings.filter((b) => b.cls === verdict)
+          if (mine.length === 0) return null
+          return (
+            <SidesGroup
+              key={verdict}
+              tone={VERDICT_TONE[verdict]}
+              count={mine.length}
+              title={WRITE_IN_TITLE[verdict]}
+              startsClosed={verdict === 'match'}
+              testId={`compare-write-in-group-${verdict}`}
+            >
+              {mine.map((building) => (
+                <SidesRow
+                  key={building.key}
+                  testId="compare-write-in-row"
+                  lead={building.label}
+                  sides={[
+                    <Occupants key="plan" rows={building.draft ?? []} isAdult={isAdult} />,
+                    <Occupants key="campminder" rows={building.live ?? []} isAdult={isAdult} />,
+                  ]}
+                />
               ))}
-            </div>
-          )}
-        </>
-      )}
+            </SidesGroup>
+          )
+        })}
+      </SidesList>
     </section>
   )
 }
@@ -572,76 +477,58 @@ function CompareScreen({
   /** The weekend's `session_type`: the noun, and the Jotform marks on an adult one. */
   sessionType: string | undefined
 }) {
-  const [showMatches, setShowMatches] = useState(false)
   const parties = compare.parties ?? []
-  const counts = compare.counts ?? {}
-  const differing = parties.filter((party) => party.cls !== 'match')
-  const matching = parties.filter((party) => party.cls === 'match')
+  const unhoused = parties.filter((party) => party.both_unassigned === true).length
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {BUCKET_ORDER.map((bucket) => (
-          <CountTile key={bucket} bucket={bucket} value={counts[bucket] ?? 0} />
-        ))}
-      </div>
-
+    <div className="flex flex-col gap-3">
       {/* THE BODY SCROLLS, NOT THE OVERLAY. A real weekend runs to a list
           taller than the viewport, and `ui/Modal`'s top-anchored wrapper is
           itself the scroll container -- so without a bound here the whole
           dialog grew past the screen and the page scrolled behind it.
-          Bounding the body keeps the tiles above and the footer below in
-          view, which matters most for the footer: it is the line that says
-          how old the mirror is, and a stale diff read as a live one is the
-          failure this screen exists to prevent. */}
+          Bounding the body keeps the footer below in view, and the footer is
+          the line that says how old the mirror is: a stale diff read as a live
+          one is the failure this screen exists to prevent. */}
       <div
         data-testid="compare-scroll"
-        className="-mr-2 flex max-h-[55vh] flex-col gap-4 overflow-y-auto pr-2"
+        className="-mr-2 flex max-h-[62vh] flex-col gap-4 overflow-y-auto pr-2"
       >
-        {differing.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {`Every ${partyNoun(sessionType)} is in the same place in this plan and in CampMinder.`}
-          </p>
-        ) : (
-          <section className="flex flex-col">
-            {differing.map((party) => (
-              <PartyRow
-                key={partyKey(party)}
-                party={party}
-                testId="compare-difference-row"
-                nameOnBoard={nameOnBoard}
-                nameUnits={nameUnits}
-              />
-            ))}
-          </section>
-        )}
-
-        {matching.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <button
-              type="button"
-              className={`${KIT_LINK_SM} self-start`}
-              onClick={() => {
-                setShowMatches((open) => !open)
-              }}
-            >
-              {`${showMatches ? 'Hide' : 'Show'} ${String(matching.length)} matching ${partyNoun(sessionType, matching.length)}`}
-            </button>
-            {showMatches && (
-              <div className="flex flex-col">
-                {matching.map((party) => (
+        <SidesList sides={PLAN_AND_CAMPMINDER}>
+          {parties.every((party) => party.cls === 'match') && (
+            <p className="text-muted-foreground pl-2.5">
+              {`Every ${partyNoun(sessionType)} is in the same place in this plan and in CampMinder.`}
+            </p>
+          )}
+          {VERDICT_ORDER.map((verdict) => {
+            const mine = parties.filter((party) => party.cls === verdict)
+            if (mine.length === 0) return null
+            return (
+              <SidesGroup
+                key={verdict}
+                tone={VERDICT_TONE[verdict]}
+                count={mine.length}
+                title={FAMILY_TITLE[verdict]}
+                aside={
+                  verdict === 'match' && unhoused > 0
+                    ? `${String(mine.length - unhoused)} in the same cabin, ${String(unhoused)} with no cabin in either`
+                    : undefined
+                }
+                startsClosed={verdict === 'match'}
+                testId={`compare-group-${verdict}`}
+              >
+                {mine.map((party) => (
                   <PartyRow
                     key={partyKey(party)}
                     party={party}
-                    testId="compare-match-row"
+                    testId={verdict === 'match' ? 'compare-match-row' : 'compare-difference-row'}
                     nameOnBoard={nameOnBoard}
                     nameUnits={nameUnits}
                   />
                 ))}
-              </div>
-            )}
-          </section>
-        )}
+              </SidesGroup>
+            )
+          })}
+        </SidesList>
 
         <WriteInSection
           buildings={compare.write_ins ?? []}
@@ -717,7 +604,7 @@ export function ScenarioCompareModal({
       size="xl"
       // `top` for the same defect `PushWriteInsModal` cites: the disclosure
       // changes the content's height, and a centred card would re-centre the
-      // tiles and the whole differing list under the cursor that opened it.
+      // whole differing list under the cursor that opened it.
       anchor="top"
     >
       <QueryGuard<ScenarioCompare>

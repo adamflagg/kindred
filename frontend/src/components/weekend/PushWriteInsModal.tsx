@@ -6,7 +6,7 @@
  * ## The report vs. the deck vs. done
  *
  * Four stages tracked by `PushStage`, one component: `'report'` (this file,
- * the four class tiles), `'deck'` (this file wires `PushDecisionDeck.tsx` —
+ * the four groups of cabins), `'deck'` (this file wires `PushDecisionDeck.tsx` —
  * one card per building that needs a verdict), and `'done'` (what the push,
  * and then the unpush, actually did — Task 10). Kept in ONE component rather
  * than several, because the stages share the same preview fetch and the same
@@ -61,16 +61,17 @@ import {
   type PushBuildingReport,
   type PushPreview,
   type PushResult,
+  type PushRowPayload,
 } from '../../services/lodgingApi'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
 import { EmptyPanel } from '../../kit/States'
-import { StatTile } from '../../kit/Tiles'
+import { SidesGroup, SidesList, SidesRow, type SidesTone } from '../../kit/SidesList'
 import { NoSizeMark } from './NoSizeMark'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows, writtenRows } from './pushCounts'
-import { VERDICT_TONE } from './verdictTone'
+import { PLAN_AND_CAMPMINDER, VERDICT_ORDER, VERDICT_TONE } from './verdictTone'
 import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 /** Which screen the modal is showing. */
@@ -146,90 +147,85 @@ export interface PushWriteInsModalProps {
   sessionType?: string | undefined
 }
 
-const CLASS_ORDER: ReadonlyArray<PushBuildingReport['cls']> = ['add', 'match', 'conflict', 'remove']
-
 /**
- * Label per class. The accent comes from `verdictTone.ts` — shared with the
- * scenario-vs-CampMinder compare (kindred#2478 §5), which renders the same
- * four verdicts one grain over and must not drift onto a second palette for
- * them. `'remove'` reads "Not in scenario"
- * rather than "Will remove": the scenario never asked to remove anything —
- * it simply carries no draft row for a building the live board still holds
- * one for, and pushing is what would turn that absence into a removal.
+ * What each group is called. `'remove'` reads "Not in scenario" rather than
+ * "Will remove": the scenario never asked to remove anything — it simply
+ * carries no draft row for a building the live board still holds one for, and
+ * pushing is what would turn that absence into a removal.
  */
-const TILE_META: Record<PushBuildingReport['cls'], { label: string; className: string }> = {
-  add: { label: 'Will add', className: VERDICT_TONE.add },
-  match: { label: 'Already matches', className: VERDICT_TONE.match },
-  conflict: { label: 'Conflicts', className: VERDICT_TONE.conflict },
-  remove: { label: 'Not in scenario', className: VERDICT_TONE.remove },
+const CLASS_TITLE: Record<PushBuildingReport['cls'], string> = {
+  add: 'Will add',
+  match: 'Already matches',
+  conflict: 'Conflicts',
+  remove: 'Not in scenario',
 }
 
+const counted = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 's'}`
+
 /**
- * `add`/`remove` tiles name the occupant the push will create or delete,
- * not just the building — owner ruling 2026-08-24 (visual round 2, item 5):
- * staff approving an add or a removal need to see WHO, not just WHERE. A
- * building can carry more than one row (kindred#2477's fixture: two
- * write-ins added to one building), so this is per-ROW, not per-building,
- * and so is the tile's count (kindred#2806) — it agrees with the Push button.
- * One line each, wrapping instead of taking the tile's one-line cut: a "no
- * size" mark past the cut would warn nobody.
+ * Who one side has in the cabin, a line each (owner ruling 2026-08-24: staff
+ * approving an add or a removal need to see WHO, not just WHERE). `sized` marks
+ * a write-in with no headcount, on the rows a push writes.
  */
-function WriteInSummary({
-  cls,
-  buildings,
-}: {
-  cls: 'add' | 'remove'
-  buildings: readonly PushBuildingReport[]
-}) {
-  const entries = buildings.flatMap((building) =>
-    writtenRows(building).map((row) => ({ row, label: building.label }))
-  )
-  const cabins = buildings.length
+function Occupants({ rows, sized }: { rows: readonly PushRowPayload[]; sized: boolean }) {
+  if (rows.length === 0) return <span className="text-muted-foreground">nobody</span>
   return (
-    <span data-testid={`push-summary-${cls}`} className="flex flex-col gap-0.5 whitespace-normal">
-      <span className="font-semibold">
-        {`${String(entries.length)} write-in${entries.length === 1 ? '' : 's'} in ${String(cabins)} cabin${cabins === 1 ? '' : 's'}`}
-      </span>
-      {entries.map(({ row, label }, index) => (
-        <span key={`${row.unit_id}-${String(index)}`}>
-          {`${row.occupant_name} — ${label}`}
-          {row.party_size === null && ' '}
-          <NoSizeMark row={row} />
+    <>
+      {rows.map((row, index) => (
+        <span key={`${row.unit_id}-${String(index)}`} className="block font-semibold">
+          {row.occupant_name}
+          {sized && row.party_size === null && ' '}
+          {sized && <NoSizeMark row={row} />}
         </span>
       ))}
-    </span>
+    </>
   )
 }
 
-function ReportTile({
+/**
+ * One class of cabins. An add or a removal counts write-ins, as the Push button
+ * does (kindred#2806), and says in how many cabins; a match or a conflict counts
+ * cabins, because a deck card settles a whole building.
+ */
+function ReportGroup({
   cls,
   buildings,
 }: {
   cls: PushBuildingReport['cls']
   buildings: readonly PushBuildingReport[]
 }) {
-  const meta = TILE_META[cls]
-  const empty = buildings.length === 0
-  // `match`/`conflict` are audit-only here and stay per cabin, count and list
-  // both: a deck card settles a whole building, and names its occupants.
+  if (buildings.length === 0) return null
   const byWriteIn = cls === 'add' || cls === 'remove'
   const count = byWriteIn
     ? buildings.reduce((total, building) => total + writtenRows(building).length, 0)
     : buildings.length
   return (
-    <StatTile
-      variant="caps-row"
-      toneClass={meta.className}
-      label={meta.label}
-      value={count}
-      summary={
-        empty ? undefined : byWriteIn ? (
-          <WriteInSummary cls={cls} buildings={buildings} />
-        ) : (
-          buildings.map((b) => b.label).join(', ')
-        )
+    <SidesGroup
+      tone={VERDICT_TONE[cls]}
+      count={count}
+      title={CLASS_TITLE[cls]}
+      aside={
+        byWriteIn
+          ? `${counted(count, 'write-in')} in ${counted(buildings.length, 'cabin')}`
+          : cls === 'match'
+            ? buildings.map((b) => b.label).join(', ')
+            : undefined
       }
-    />
+      startsClosed={cls === 'match'}
+      testId={`push-group-${cls}`}
+    >
+      {buildings.map((building) => (
+        <SidesRow
+          key={building.key}
+          testId="push-row"
+          lead={building.label}
+          sides={[
+            <Occupants key="plan" rows={building.draft} sized={byWriteIn} />,
+            <Occupants key="campminder" rows={building.live} sized={byWriteIn} />,
+          ]}
+        />
+      ))}
+    </SidesGroup>
   )
 }
 
@@ -254,14 +250,6 @@ function ReportScreen({
     )
   }
 
-  const byClass: Record<PushBuildingReport['cls'], PushBuildingReport[]> = {
-    add: [],
-    match: [],
-    conflict: [],
-    remove: [],
-  }
-  for (const building of preview.buildings) byClass[building.cls].push(building)
-
   // Both from `pushCounts.ts`, which the board's badge counts with too — one
   // definition of what needs deciding and what a decision-free push writes,
   // rather than the same arithmetic spelled out on either side of the modal
@@ -273,10 +261,17 @@ function ReportScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {CLASS_ORDER.map((cls) => (
-          <ReportTile key={cls} cls={cls} buildings={byClass[cls]} />
-        ))}
+      {/* The list scrolls, not the dialog, so the button under it stays in view (as in ScenarioCompareModal). */}
+      <div data-testid="push-scroll" className="-mr-2 max-h-[62vh] overflow-y-auto pr-2">
+        <SidesList heading="Cabin" sides={PLAN_AND_CAMPMINDER}>
+          {VERDICT_ORDER.map((cls) => (
+            <ReportGroup
+              key={cls}
+              cls={cls}
+              buildings={preview.buildings.filter((b) => b.cls === cls)}
+            />
+          ))}
+        </SidesList>
       </div>
       <div className="flex justify-end">
         {decisionCount > 0 ? (
@@ -297,43 +292,15 @@ function ReportScreen({
 
 type ResultField = 'added' | 'removed' | 'replaced' | 'kept' | 'matched'
 
-/** Reuses the report tiles' semantic colors — added~add, removed~remove,
- * replaced~conflict (a replace IS a resolved conflict), kept/matched share
- * the report's neutral "nothing to decide" look. */
-const RESULT_TILE_META: Record<ResultField, { label: string; className: string }> = {
-  added: { label: 'Added', className: TILE_META.add.className },
-  removed: { label: 'Removed', className: TILE_META.remove.className },
-  replaced: { label: 'Replaced', className: TILE_META.conflict.className },
-  kept: { label: 'Kept', className: TILE_META.match.className },
-  matched: { label: 'Matched', className: TILE_META.match.className },
-}
-
-const RESULT_FIELDS: readonly ResultField[] = ['added', 'removed', 'replaced', 'kept', 'matched']
-
-function ResultTile({ field, value }: { field: ResultField; value: number }) {
-  const meta = RESULT_TILE_META[field]
-  return <StatTile variant="caps" toneClass={meta.className} label={meta.label} value={value} />
-}
-
-/** One label + names group under the result tiles — owner ruling 2026-08-24
- * (visual round 2, item 5): staff see WHO was added and WHO was removed,
- * not just the counts. One line per person, no group when there's nobody
- * to name. */
-function NameList({ label, names }: { label: string; names: readonly string[] }) {
-  if (names.length === 0) return null
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-muted-foreground text-xs font-bold tracking-wider uppercase opacity-80">
-        {label}
-      </span>
-      {names.map((name, i) => (
-        <p key={`${name}-${String(i)}`} className="text-sm">
-          {name}
-        </p>
-      ))}
-    </div>
-  )
-}
+/** The report's colours: added~add, removed~remove, replaced~conflict (a
+ * replace IS a resolved conflict), and nothing happened for the last two. */
+const RESULT_GROUPS: ReadonlyArray<readonly [ResultField, string, SidesTone]> = [
+  ['added', 'Added', VERDICT_TONE.add],
+  ['removed', 'Removed', VERDICT_TONE.remove],
+  ['replaced', 'Replaced', VERDICT_TONE.conflict],
+  ['kept', 'Kept', VERDICT_TONE.match],
+  ['matched', 'Matched', VERDICT_TONE.match],
+]
 
 function PushSuccessScreen({
   result,
@@ -356,20 +323,26 @@ function PushSuccessScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {RESULT_FIELDS.map((field) => (
-          <ResultTile key={field} field={field} value={result[field]} />
-        ))}
+      {/* Who was added and who was removed, under their counts (owner ruling 2026-08-24). */}
+      <div className="-mr-2 max-h-[62vh] overflow-y-auto pr-2">
+        <SidesList>
+          {RESULT_GROUPS.filter(([field]) => result[field] > 0).map(([field, title, tone]) => (
+            <SidesGroup
+              key={field}
+              tone={tone}
+              count={result[field]}
+              title={title}
+              testId={`push-result-${field}`}
+            >
+              {(field === 'added' ? addedNames : field === 'removed' ? removedNames : []).map(
+                (name, i) => (
+                  <SidesRow key={`${name}-${String(i)}`} testId="push-row" lead={name} />
+                )
+              )}
+            </SidesGroup>
+          ))}
+        </SidesList>
       </div>
-      {(addedNames.length > 0 || removedNames.length > 0) && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
-          {/* "Occupants added/removed", not the bare "Added"/"Removed" the
-              tiles above already use — a duplicate label would make every
-              `getByText('Added')` query in this screen ambiguous. */}
-          <NameList label="Occupants added" names={addedNames} />
-          <NameList label="Occupants removed" names={removedNames} />
-        </div>
-      )}
       <p className="text-muted-foreground text-xs">
         One event: the push records its adds and removes together, so Unpush deletes what it added
         and restores what it removed.
@@ -555,10 +528,8 @@ export function PushWriteInsModal({
       onClose={onClose}
       title="Push write-ins"
       // Dropped one step (owner ruling 2026-08-24, visual round 2, item 1):
-      // "2xl" (max-w-6xl) read too wide for a screen whose content is four
-      // small tiles or a single deck card. "xl" (max-w-4xl) still fits the
-      // report tiles (they wrap 2x2 at this width, which is fine) and the
-      // deck card comfortably.
+      // "2xl" (max-w-6xl) read too wide for this screen. "xl" (max-w-4xl) fits
+      // the report's three columns and the deck card comfortably.
       size="xl"
       // spec §7: the three stages (report, deck, done) change content
       // height — exactly the defect `anchor="top"` exists for (`ui/Modal`'s

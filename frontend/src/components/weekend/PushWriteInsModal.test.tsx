@@ -169,6 +169,14 @@ beforeEach(() => {
   mockInvalidateLodgingRegistryQueries.mockReset()
 })
 
+/** A group of the report or the result: its heading's words, and its lines cell by cell. */
+const heading = async (group: string) =>
+  within(await screen.findByTestId(group)).getByRole('heading').textContent
+const lines = (group: string) =>
+  within(screen.getByTestId(group))
+    .queryAllByTestId('push-row')
+    .map((line) => [...line.children].map((cell) => cell.textContent))
+
 /** A decision-free preview — one `add` building, straight to a push button
  * with no deck detour — so the push-execution tests below aren't also
  * exercising the deck (Task 9's file covers that). */
@@ -188,11 +196,21 @@ const PUSH_RESULT: PushResult = {
 }
 
 describe('PushWriteInsModal — report screen', () => {
-  it('report shows the four class counts and queues only decisions', async () => {
+  it('groups the cabins by what a push does, both sides named, and queues only decisions', async () => {
     renderModal(PREVIEW)
 
-    expect(await screen.findByText('Will add')).toBeInTheDocument()
-    // counts: 1 add, 1 match, 1 conflict, 1 remove
+    expect(await heading('push-group-conflict')).toBe('1Conflicts')
+    expect(await heading('push-group-add')).toBe('1Will add1 write-in in 1 cabin')
+    expect(await heading('push-group-remove')).toBe('1Not in scenario1 write-in in 1 cabin')
+    expect(await heading('push-group-match')).toBe('1Already matchesFern 1')
+    expect(screen.getAllByTestId(/^push-group-/).map((g) => g.dataset['testid'])).toEqual([
+      'push-group-conflict',
+      'push-group-add',
+      'push-group-remove',
+      'push-group-match',
+    ])
+    const head = screen.getByText('In this plan').parentElement as HTMLElement
+    expect(head).toHaveTextContent('CabinIn this planIn CampMinder')
     expect(screen.getByRole('button', { name: /review 2 decisions/i })).toBeInTheDocument()
   })
 
@@ -203,17 +221,30 @@ describe('PushWriteInsModal — report screen', () => {
     expect(screen.queryByRole('button', { name: /review/i })).not.toBeInTheDocument()
   })
 
-  // Owner ruling 2026-08-24 (visual round 2, item 5): the "Will add" and "Not
-  // in scenario" tiles must name the occupant, not just list the building —
-  // staff approving an add or a removal need to see WHO, not just WHERE.
-  it('the "Will add" tile names the occupant, not just the building', async () => {
+  // Owner ruling 2026-08-24 (visual round 2, item 5): staff approving an add
+  // or a removal need to see WHO, not just WHERE. Since 2026-12-26 a conflict
+  // names both of its sides too.
+  it('says who each side has in the cabin', async () => {
     renderModal(PREVIEW)
-    expect(await screen.findByText(/Kitchen crew — Yurt 5/)).toBeInTheDocument()
+    await screen.findByTestId('push-group-add')
+    expect(lines('push-group-add')).toEqual([['Yurt 5', 'Kitchen crew no size', 'nobody']])
+    expect(lines('push-group-remove')).toEqual([['Aspen 5', 'nobody', 'F. Moreau no size']])
+    expect(lines('push-group-conflict')).toEqual([['Cedar 9', 'H. Osei', 'G. Whitfield']])
   })
 
-  it('the "Not in scenario" tile names the occupant being removed', async () => {
+  it('folds what already matches, its cabins named in the heading', async () => {
     renderModal(PREVIEW)
-    expect(await screen.findByText(/F\. Moreau — Aspen 5/)).toBeInTheDocument()
+    const match = await screen.findByTestId('push-group-match')
+    expect(lines('push-group-match')).toEqual([])
+    await userEvent.click(within(match).getByRole('button'))
+    expect(lines('push-group-match')).toEqual([['Fern 1', 'E. Sandoval', 'E. Sandoval']])
+  })
+
+  it('scrolls a long report inside the dialog, leaving the button put', async () => {
+    renderModal(PREVIEW)
+    const region = await screen.findByTestId('push-scroll')
+    expect(region).toHaveClass('max-h-[62vh]', 'overflow-y-auto')
+    expect(within(region).queryByRole('button', { name: /review/i })).toBeNull()
   })
 
   // Owner ruling 2026-08-24 (visual round 2, item 2): "live" is banned from
@@ -256,10 +287,8 @@ describe('PushWriteInsModal — report screen', () => {
     expect(screen.queryByRole('button', { name: /push 3 write-ins/i })).not.toBeInTheDocument()
   })
 
-  // kindred#2806: the tiles counted cabins while the button counted write-ins.
-  const tile = (label: string) => screen.getByText(label).parentElement?.parentElement
-
-  it('the add and remove tiles count write-ins in cabins, agreeing with the button', async () => {
+  // kindred#2806: the counts were cabins while the button counted write-ins.
+  it('counts write-ins to add or remove, agreeing with the button', async () => {
     renderModal({
       ...PREVIEW,
       buildings: [
@@ -273,16 +302,15 @@ describe('PushWriteInsModal — report screen', () => {
       ],
     })
     expect(await screen.findByRole('button', { name: 'Push 2 write-ins' })).toBeInTheDocument()
-    expect(tile('Will add')).toHaveTextContent('2 write-ins in 1 cabin')
-    expect(tile('Will add')).not.toHaveTextContent('1 cabins')
-    // The phrase is its own line: in the heading it wraps, and squeezes the label.
-    expect(screen.getByText('Will add').nextElementSibling).toHaveTextContent(/^2$/)
-    expect(screen.getByText('2 write-ins in 1 cabin')).toBeInTheDocument()
-    // Nothing of a class is just 0, not "0 write-ins in 0 cabins".
-    expect(tile('Not in scenario')).toHaveTextContent(/^Not in scenario0$/)
+    expect(await heading('push-group-add')).toBe('2Will add2 write-ins in 1 cabin')
+    // One cabin is one line, each write-in on a line of its own inside it.
+    expect(lines('push-group-add')).toHaveLength(1)
+    expect(screen.getByText(/^Second write-in/)).not.toHaveTextContent('Kitchen crew')
+    // Nothing of a class has no group, not "0 write-ins in 0 cabins".
+    expect(screen.queryByTestId('push-group-remove')).toBeNull()
   })
 
-  it('the remove tile counts live rows; match and conflict tiles still count cabins', async () => {
+  it('counts live rows to remove; a match and a conflict still count cabins', async () => {
     renderModal({
       ...PREVIEW,
       buildings: [
@@ -309,10 +337,9 @@ describe('PushWriteInsModal — report screen', () => {
         })),
       ],
     })
-    expect(await screen.findByText('Not in scenario')).toBeInTheDocument()
-    expect(tile('Not in scenario')).toHaveTextContent('4 write-ins in 2 cabins')
-    expect(tile('Already matches')).toHaveTextContent(/^Already matches2fern-1, fern-2$/)
-    expect(tile('Conflicts')).toHaveTextContent(/^Conflicts1Cedar 9$/)
+    expect(await heading('push-group-remove')).toBe('4Not in scenario4 write-ins in 2 cabins')
+    expect(await heading('push-group-match')).toBe('2Already matchesfern-1, fern-2')
+    expect(await heading('push-group-conflict')).toBe('1Conflicts')
   })
 
   it('marks an unsized add or remove row "no size", and only those', async () => {
@@ -345,11 +372,11 @@ describe('PushWriteInsModal — report screen', () => {
         },
       ],
     })
-    const add = within(await screen.findByTestId('push-summary-add'))
+    const add = within(await screen.findByTestId('push-group-add'))
     expect(add.getAllByText('no size')).toHaveLength(1)
     expect(add.getByText(/Ask about the ramp/)).toHaveTextContent(/no size/)
     expect(add.getByText(/Kitchen crew/)).not.toHaveTextContent(/no size/)
-    const remove = within(screen.getByTestId('push-summary-remove'))
+    const remove = within(screen.getByTestId('push-group-remove'))
     expect(remove.getAllByText('no size')).toHaveLength(1)
     expect(remove.getByText(/F\. Moreau/)).toHaveTextContent(/no size/)
     // The match row above is unsized too, and is audit only.
@@ -422,8 +449,8 @@ describe('PushWriteInsModal — push execution (Task 10)', () => {
       digest: ADD_ONLY_PREVIEW.digest,
       decisions: {},
     })
-    // Success screen — the applied summary.
-    expect(await screen.findByText('Added')).toBeInTheDocument()
+    // Success screen: what was applied, counted in its headings.
+    expect(await heading('push-result-added')).toBe('1Added')
     expect(mockInvalidateLodgingRegistryQueries).toHaveBeenCalledTimes(1)
   })
 
@@ -437,7 +464,7 @@ describe('PushWriteInsModal — push execution (Task 10)', () => {
     expect(
       await screen.findByText(/nothing to push.*every write-in already matches/i)
     ).toBeInTheDocument()
-    expect(screen.queryByText('Added')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('push-result-added')).not.toBeInTheDocument()
   })
 
   it('a 409 stale response re-renders the report, not an error toast', async () => {
@@ -506,9 +533,21 @@ describe('PushWriteInsModal — push execution (Task 10)', () => {
     await user.click(await screen.findByRole('button', { name: /review 1 decision/i }))
     await user.click(screen.getByRole('button', { name: 'Push' }))
 
-    expect(await screen.findByText('Added')).toBeInTheDocument()
-    expect(screen.getByText('Kitchen crew')).toBeInTheDocument()
-    expect(screen.getByText('F. Moreau')).toBeInTheDocument()
+    expect(await heading('push-result-added')).toBe('1Added')
+    expect(lines('push-result-added')).toEqual([['Kitchen crew']])
+    expect(await heading('push-result-removed')).toBe('1Removed')
+    expect(lines('push-result-removed')).toEqual([['F. Moreau']])
+    // What did not happen has no line.
+    expect(screen.queryByTestId('push-result-kept')).toBeNull()
+  })
+
+  it('success screen counts what was replaced, kept and matched', async () => {
+    mockExecuteWriteInPush.mockResolvedValue({ ...PUSH_RESULT, replaced: 2, kept: 3, matched: 4 })
+    renderModal(ADD_ONLY_PREVIEW)
+    await userEvent.click(await screen.findByRole('button', { name: /push 1 write-in/i }))
+    expect(await heading('push-result-replaced')).toBe('2Replaced')
+    expect(await heading('push-result-kept')).toBe('3Kept')
+    expect(await heading('push-result-matched')).toBe('4Matched')
   })
 
   // The push's own `invalidateLodgingRegistryQueries` now reaches the
