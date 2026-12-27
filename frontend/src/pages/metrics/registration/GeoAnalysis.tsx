@@ -322,7 +322,9 @@ export default function GeoAnalysis() {
                 onPick={openPlace}
               />
               {compareBasis && compareBasis.notes.length > 0 && (
-                <DefinitionNotes notes={compareBasis.notes} />
+                <div className="pt-3">
+                  <DefinitionNotes notes={compareBasis.notes} />
+                </div>
               )}
             </div>
           )

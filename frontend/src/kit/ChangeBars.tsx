@@ -159,8 +159,9 @@ function SameLine({
             </button>
           ) : (
             <span>{row.name}</span>
-          )}{' '}
-          {formatCount(row.now)}
+          )}
+          {/* Never parted from its name at the end of a line */}
+          {`\u00a0${formatCount(row.now)}`}
         </Fragment>
       ))}
       {more > 0 && (
@@ -202,6 +203,7 @@ export function ChangeBars({
   const same = rows.filter((row) => row.now === row.then)
   const top = Math.max(...rows.map((row) => Math.abs(change(row))), 1)
   const longest = Math.max(sides.Fewer.length, sides.More.length)
+  const both = sides.Fewer.length > 0 && sides.More.length > 0
   const count = (n: number) => `${formatCount(n)} ${n === 1 ? noun.one : noun.many}`
   // Both sides share one set of lines, so a name on two lines never puts them out of step
   const lines = {
@@ -213,7 +215,7 @@ export function ChangeBars({
       className={`flex flex-wrap items-baseline gap-x-2 px-2 pb-1.5 ${side === 'Fewer' ? 'justify-end' : ''}`}
     >
       {sides[side].length === 0 ? (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-muted-foreground text-sm leading-7">
           No {noun.one} has {side.toLowerCase()}
         </span>
       ) : (
@@ -256,8 +258,10 @@ export function ChangeBars({
         <div className="text-center">
           <button type="button" className={KIT_LINK_CELL} onClick={() => setAll(!all)}>
             {all
-              ? `Show the first ${String(SIDE_SHOWN)} on each side`
-              : `Show all: ${formatCount(sides.Fewer.length)} with fewer, ${formatCount(sides.More.length)} with more`}
+              ? `Show the first ${String(SIDE_SHOWN)}${both ? ' on each side' : ''}`
+              : both
+                ? `Show all: ${formatCount(sides.Fewer.length)} with fewer, ${formatCount(sides.More.length)} with more`
+                : `Show all ${formatCount(longest)}`}
           </button>
         </div>
       )}

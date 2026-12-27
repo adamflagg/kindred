@@ -102,6 +102,13 @@ describe('ChangeBars', () => {
     expect(texts('Fewer')).toHaveLength(14)
   })
 
+  it('names only the side that has any when it shows all or fewer', async () => {
+    show(many(20, 1, 3, 'Up'))
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 20' }))
+    expect(texts('More')).toHaveLength(20)
+    expect(screen.getByRole('button', { name: 'Show the first 14' })).toBeInTheDocument()
+  })
+
   it('has nothing to show more of at 14 a side', () => {
     show([...many(14, 3, 1, 'Down'), ...many(14, 1, 3, 'Up')])
     expect(screen.queryByRole('button', { name: /Show/ })).toBeNull()

@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 
 import { ChangeBars, type ChangeRow } from '../../../kit/ChangeBars'
 import { Segmented } from '../../../kit/Segmented'
-import { KIT_FIELD_LABEL } from '../../../kit/tokens'
+import { ToolbarText } from '../../../kit/ToolbarParts'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
 import { csvFilename } from '../exportFilename'
 import { TableExportButtons } from '../TableExportButtons'
@@ -106,7 +106,7 @@ export function GeoChanges({
           />
           {rows.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className={KIT_FIELD_LABEL}>Order</span>
+              <ToolbarText variant="flabel">Order</ToolbarText>
               <Segmented
                 label="Order"
                 value={order}
