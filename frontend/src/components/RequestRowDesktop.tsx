@@ -5,8 +5,7 @@ import EditableRequestType from './EditableRequestType'
 import EditableRequestTarget from './EditableRequestTarget'
 import { computeTypeUpdate, computeTargetUpdate } from './requestEditableHelpers'
 import {
-  formatReason,
-  shouldShowReasonInStatus,
+  reasonInStatus,
   CONFIDENCE_AUTO_ACCEPT,
   CONFIDENCE_RESOLVED,
 } from '../utils/dispositionColors'
@@ -141,6 +140,8 @@ function RequestRowDesktop({
     [onSelectCamper]
   )
 
+  const statusReason = reasonInStatus(request)
+
   const handleSplit = useCallback(() => {
     onSplit(request)
   }, [onSplit, request])
@@ -236,12 +237,12 @@ function RequestRowDesktop({
       </div>
       <div className={LOOK.cellStack}>
         {getStatusBadge(request.status)}
-        {shouldShowReasonInStatus(request.status, request.disposition_reason) && (
+        {statusReason && (
           <span
             data-testid="status-reason-line"
             className="text-muted-foreground max-w-full truncate text-[11px]"
           >
-            {formatReason(request.disposition_reason)}
+            {statusReason}
           </span>
         )}
       </div>

@@ -558,6 +558,25 @@ describe('BunkRequestRow — what became of the request', () => {
   })
 
   it.each(['bunk_with', 'not_bunk_with'] as const)(
+    'drops "Unclear age preference" once staff have made the request a %s',
+    (request_type) => {
+      // Changing the type puts the row back to pending and leaves its old reason.
+      const { container } = render(
+        <BunkRequestRow
+          request={makeRequest({
+            request_type,
+            requestee_id: 200,
+            status: 'pending',
+            disposition_reason: 'undirected_preference',
+          })}
+          targetPerson={makePerson()}
+        />
+      )
+      expect(container).toHaveTextContent(/· Pending$/)
+    }
+  )
+
+  it.each(['bunk_with', 'not_bunk_with'] as const)(
     'gives a %s row its status before the reason too',
     (request_type) => {
       const { container } = render(

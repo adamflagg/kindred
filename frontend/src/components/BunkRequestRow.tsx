@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import CamperLink from './CamperLink'
 import { Chip } from '../kit/Chip'
-import { formatReason, shouldShowReasonInStatus } from '../utils/dispositionColors'
+import { reasonInStatus } from '../utils/dispositionColors'
 import { hasMatchedRequestTarget } from '../utils/bunkRequest'
 import { sentenceCase } from '../kit/words'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
@@ -89,18 +89,14 @@ function typeDot(requestType: string) {
 }
 
 // What became of a request that isn't approved, and why. A reason left over from
-// before staff decided ("Matched" on a declined row) is not shown, nor is "Unclear age
-// preference" once they picked older or younger: saving the pick leaves the reason as it was.
+// before staff decided ("Matched" on a declined row) is not shown.
 function StatusNote({ request }: { request: BunkRequestsResponse }) {
   if (request.status === 'resolved') return null
-  const directionPicked =
-    request.disposition_reason === 'undirected_preference' && !!request.age_preference_target
+  const reason = reasonInStatus(request)
   return (
     <span className="text-muted-foreground truncate text-[11px]">
       · {sentenceCase(request.status)}
-      {!directionPicked &&
-        shouldShowReasonInStatus(request.status, request.disposition_reason) &&
-        ` · ${formatReason(request.disposition_reason)}`}
+      {reason && ` · ${reason}`}
     </span>
   )
 }
