@@ -15,15 +15,15 @@ const h = vi.hoisted(() => ({
   query: vi.fn(),
   agSessionCmId: null as number | null,
   agBunks: undefined as Record<number, string> | undefined,
+  bunks: { 901: '', 902: '' },
 }))
 
 vi.mock('../hooks/useScopedGraphData', () => ({
   useScopedGraphData: (...args: unknown[]) => h.query(...args) as unknown,
 }))
-const BUNKS = { 901: 'B-5', 902: 'B-6' }
 vi.mock('../hooks/useBunkNames', () => ({
   useBunkNames: (sessionCmId: number) => ({
-    data: sessionCmId === 1000002 ? h.agBunks : BUNKS,
+    data: sessionCmId === 1000002 ? h.agBunks : h.bunks,
   }),
 }))
 vi.mock('../hooks/useLinkedAgSession', () => ({
@@ -35,8 +35,9 @@ vi.mock('./graph/bubbleRenderer', () => ({ drawBunkBubbles: vi.fn(), clearBubble
 vi.mock('cytoscape', async (importOriginal) => {
   const real = (await importOriginal<{ default: (o: CytoscapeOptions) => Core }>()).default
   function cytoscape(options: CytoscapeOptions) {
-    const { container: _container, ...rest } = options
-    const cy = real({ ...rest, headless: true, styleEnabled: true })
+    const offScreen = { ...options, headless: true, styleEnabled: true }
+    delete offScreen.container
+    const cy = real(offScreen)
     h.graphs.push(cy)
     return cy
   }
@@ -54,7 +55,7 @@ class InstantWorker {
   removeEventListener(_type: string, fn: (event: MessageEvent) => void) {
     this.listeners.delete(fn)
   }
-  postMessage(job: { nodes: { data: { id: string } }[]; token: number }) {
+  postMessage(job: { nodes: Array<{ data: { id: string } }>; token: number }) {
     const positions = Object.fromEntries(
       job.nodes.map((n, i) => [n.data.id, { x: i * 100, y: (i % 3) * 100 }])
     )
@@ -143,6 +144,7 @@ beforeEach(() => {
   h.graphs.length = 0
   h.agSessionCmId = null
   h.agBunks = { 903: 'AG-8' }
+  h.bunks = { 901: 'B-5', 902: 'B-6' }
   vi.stubGlobal('Worker', InstantWorker)
 })
 afterEach(() => {
@@ -240,6 +242,31 @@ describe('the switch when a choice has nothing to draw', () => {
     await userEvent.click(screen.getByRole('button', { name: 'AG' }))
     await screen.findByText(/server is down/)
     expect(screen.getByRole('button', { name: 'All' })).toBeTruthy()
+  })
+
+  // The empty AG answer stands in while the boys are fetched. It is not theirs, so it must not count as "no boys".
+  it('goes from an empty AG to Boys without saying there are no boys', async () => {
+    let boys: unknown = { ...loaded(EMPTY), isFetching: true, isPlaceholderData: true }
+    h.agSessionCmId = 1000002
+    h.bunks = { 901: 'B-5', 902: 'G-6' }
+    h.query.mockImplementation((sessionCmId: number, scope: { bunks: string[] }) => {
+      if (sessionCmId === 1000002) return loaded(EMPTY)
+      return scope.bunks.length > 0 ? boys : loaded(GRAPH)
+    })
+    renderCapture(<Page />)
+    await settled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await screen.findByText(EMPTY_NOTE)
+    await userEvent.click(screen.getByRole('button', { name: 'Boys' }))
+    expect(screen.queryByText(/No boys bunked/)).toBeNull()
+    expect(screen.getByText(/Loading social network/)).toBeTruthy()
+
+    const justBoys = { ...GRAPH, nodes: GRAPH.nodes.filter((n) => n.bunk_cm_id === 901), edges: [] }
+    boys = loaded(justBoys)
+    act(() => dataArrives())
+    await waitFor(() => expect(camperNames()).toHaveLength(justBoys.nodes.length))
+    expect(screen.queryByText(/No boys bunked/)).toBeNull()
   })
 
   it('says it is loading, not that there are no requests, while the next choice is on its way', async () => {

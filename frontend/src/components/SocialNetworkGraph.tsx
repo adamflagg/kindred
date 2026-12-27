@@ -234,14 +234,15 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       !degraded &&
       shouldDegrade({
         scopeActive: resolved.active,
-        isLoading,
+        // The last choice's answer standing in says nothing about this one: an empty AG is not "no boys".
+        isLoading: isLoading || isPlaceholderData,
         hasError: error != null,
         nodeCount: graphData?.nodes.length ?? 0,
       })
     ) {
       setDegraded(true)
     }
-  }, [degraded, resolved.active, isLoading, error, graphData])
+  }, [degraded, resolved.active, isLoading, isPlaceholderData, error, graphData])
 
   const degradeBanner = degraded ? genderBannerText(gender) : ''
 
@@ -318,12 +319,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     const targetContainer = containerRef.current
     if (!targetContainer || !graphData) return
 
-    // Note: we no longer wait for bunksData here. Parent (bunk) compound nodes
-    // are created with placeholder labels (`Bunk {id}`) and patched in a
-    // separate effect once bunksData arrives. This avoids a full graph
-    // rebuild + worker re-run when bunk names finish loading after the
-    // graph data — a major source of stale-token spinner stalls under
-    // StrictMode (where each effect already double-invokes).
+    // Don't wait for bunksData here: the cabin boxes it names draw no text of their own, and the coloured labels
+    // are drawn by the bubble effect below once it arrives. Waiting would rebuild the graph and run the layout again.
 
     // Destroy existing instance when switching views
     if (cyRef.current) {
@@ -559,30 +556,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     // The closure reads showBubbles at effect-creation time to restore bubbles
     // after graph rebuilds triggered by other deps.
     //
-    // bunksData intentionally excluded: it only supplies display names for
-    // parent (bunk) compound nodes. A separate effect patches those labels
-    // in place once bunksData arrives, avoiding a full graph rebuild +
-    // worker re-run that previously caused stale-token spinner stalls.
+    // bunksData intentionally excluded: only the coloured cabin labels need it, and the bubble effect below draws
+    // them when it arrives. Including it would rebuild the graph and run the layout again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graphData, bubbleRefs])
-
-  // Patch parent (bunk) compound node labels when bunksData arrives, without
-  // tearing down the cytoscape instance or restarting the layout. Parent nodes
-  // are initially created with `Bunk {id}` placeholders in createGraphElements;
-  // here we replace those with real bunk names.
-  useEffect(() => {
-    const cy = cyRef.current
-    if (!cy || cy.destroyed() || !bunksData) return
-    cy.batch(() => {
-      cy.nodes()
-        .filter((n) => n.data('isBunkParent'))
-        .forEach((node) => {
-          const bunkId = node.data('bunk_cm_id')
-          const name = bunksData[bunkId]
-          if (name) node.data('label', name)
-        })
-    })
-  }, [bunksData])
 
   // Resize+fit the graph whenever the user toggles fullscreen. The init
   // effect's worker handler already does the initial resize+fit on first
