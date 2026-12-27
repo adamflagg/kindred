@@ -16,8 +16,8 @@
  * `user_roles` first, ahead of the `_superusers` check.
  */
 import { formatDateLook } from '../../../kit/dateFormats'
-import { formatLongDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatCampTime, formatLongDate } from '../../../kit/dates'
+import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -137,7 +137,7 @@ function viewAsSentence(entry: AuditEntry): SentencePart[] {
   return [
     t('previewed as '),
     chip(persona),
-    t(`, from ${clockTime(entry.created)} (no end recorded)`),
+    t(`, from ${formatCampTime(entry.created)} (no end recorded)`),
   ]
 }
 
@@ -189,8 +189,9 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
 
 /** "2027-03-15" → "Mar 15, 2027". */
 const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+/** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
 const feeWords = (value: unknown): string | null =>
-  typeof value === 'number' ? formatMoney(value) : null
+  typeof value === 'number' ? formatExactMoney(value) : null
 
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
@@ -242,8 +243,40 @@ function deadlineSentence(entry: AuditEntry): SentencePart[] {
   return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
 }
 
+const GEO_ACTIONS: ReadonlySet<string> = new Set(['geo_save', 'geo_undo'])
+
+const GEO_DID: Readonly<Record<string, string>> = {
+  merge: 'merged',
+  mapping: 'mapped',
+  rename: 'renamed',
+  approval: 'approved',
+  rejection: 'rejected',
+}
+
+/** An approval and a rejection keep the name they are about, so there is no second name to show. */
+const keepsName = (entry: AuditEntry) =>
+  ['approval', 'rejection'].includes(str(detailOf(entry)['kind']))
+
+/** "merged the school Oakwood Academy into Oakwood Day School (2026)", and "undid the school merge of ...". */
+function geoSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const kind = firstText(str(d['kind']), 'change')
+  const undo = entry.action === 'geo_undo'
+  const becomes = firstText(str((undo ? entry.before : entry.after)?.['becomes']), 'another name')
+  const did = undo
+    ? `undid the ${str(d['category'])} ${kind} of `
+    : `${GEO_DID[kind] ?? 'changed'} the ${str(d['category'])} `
+  return [
+    t(did),
+    b(firstText(entry.target_label, entry.record_id)),
+    ...(keepsName(entry) ? [] : [t(kind === 'merge' ? ' into ' : ' to '), b(becomes)]),
+    t(` (${str(d['year'])})`),
+  ]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (GEO_ACTIONS.has(entry.action)) return geoSentence(entry)
   if (entry.action === 'session_fee') return feeSentence(entry)
   if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
@@ -392,7 +425,9 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   const after = entry.after ?? {}
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
-  return (entry.fields ?? []).map((field) => {
+  const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
+  const fields = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  return fields.map((field) => {
     const nameKeys = isUserRoleUpdate ? USER_ROLE_NAME_KEYS[field] : undefined
     if (nameKeys) {
       return {
@@ -440,22 +475,17 @@ export function sentenceText(parts: SentencePart[]): string {
 
 // ── Time ──────────────────────────────────────────────────────────────────────
 
-/** "16:20", West Coast time. */
-export function clockTime(iso: string): string {
-  return formatDateLook(new Date(iso), 'usClock24')
-}
-
-/** The When cell: "Fri, Sep 25 16:20". */
+/** The When cell: "Fri, Sep 25, 4:20 PM". */
 export function whenLabel(iso: string): string {
   const date = new Date(iso)
   const day = formatDateLook(date, 'usWeekdayMonthDay')
-  return `${day} ${clockTime(iso)}`
+  return `${day}, ${formatCampTime(iso)}`
 }
 
 /** The When cell's hover: full date, seconds and IP. */
 export function whenTitle(entry: AuditEntry): string {
   const date = new Date(entry.created)
   const day = formatDateLook(date, 'usWeekdayYearMonthDay')
-  const time = formatDateLook(date, 'usClock24Seconds')
-  return entry.ip ? `${day} ${time} · IP ${entry.ip}` : `${day} ${time}`
+  const time = formatDateLook(date, 'usClockSeconds')
+  return entry.ip ? `${day}, ${time} · IP ${entry.ip}` : `${day}, ${time}`
 }

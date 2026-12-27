@@ -17,8 +17,11 @@ from importlib.resources import files
 from typing import Any
 
 import httpx
+from pocketbase.errors import ClientResponseError
+from pocketbase.models.record import Record
 
 from api.constants.collections import (
+    ADMIN_AUDIT_LOG,
     ATTENDEES,
     CAMP_SESSIONS,
     GEO_OVERRIDES,
@@ -33,19 +36,28 @@ from api.schemas.geo import (
     OverrideCreate,
     OverrideResponse,
     PlaceCoords,
+    SavedNameItem,
     SourceItem,
     SourcesResponse,
 )
+from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items
+from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
+from api.services.season_facts_repository import Editor
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
 from bunking.clear_guard import ClearGuard
+from bunking.geo_normalizer.known_schools import rename_listed_schools
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
+
+# PocketBase's routes for a choice about a name, open to Kindred's service account only.
+SAVE_NAME_ROUTE = "/api/custom/geo/save-name"
+UNDO_SAVED_NAME_ROUTE = "/api/custom/geo/undo-saved-name"
 
 
 # ============================================================================
@@ -72,6 +84,8 @@ def _load_json_file(category: str) -> dict[str, Any]:
 
     data_file = files("bunking.geo_normalizer.data").joinpath(filename)
     data: dict[str, Any] = json.loads(data_file.read_text())
+    if category == "school":
+        rename_listed_schools(data)
     _STATIC_CACHE[category] = data
     return data
 
@@ -849,12 +863,60 @@ class GeoService:
         )
         return [_override_to_response(r) for r in records]
 
-    async def create_override(self, data: OverrideCreate) -> OverrideResponse:
+    async def list_saved_names(self, category: str, year: int) -> list[SavedNameItem]:
+        """What staff chose about names up to `year`, newest first, and what undoing each changes."""
+        synced = await synced_season_years(self.pb)
+        saved: tuple[list[Any], list[Any]] = await asyncio.gather(
+            asyncio.to_thread(
+                self.pb.collection(GEO_OVERRIDES).get_full_list,
+                query_params=self._overrides_query(category, max(year, *synced)),
+            ),
+            asyncio.to_thread(
+                self.pb.collection(ADMIN_AUDIT_LOG).get_full_list,
+                query_params={"filter": 'action = "geo_save"', "sort": "created"},
+            ),
+        )
+        rows, log = saved
+        return list_items(
+            rows,
+            viewed=year,
+            synced=synced,
+            listed=set(_load_static_lookup(category).values()),
+            located=_load_static_coords(category).keys(),
+            savers={line.record_id: line.actor_name or line.actor_email for line in log},
+        )
+
+    async def undo_saved_name(self, override_id: str, becomes: str, editor: Editor) -> None:
+        """Take away one saved choice. It moves no camper: the Normalize Geo sync works every name out again from what
+        families wrote.
+        """
+        try:
+            await self._send_choice(UNDO_SAVED_NAME_ROUTE, {"id": override_id, "becomes": becomes}, editor)
+        except ClientResponseError as exc:
+            if exc.status == 404:
+                raise SavedNameGoneError from exc
+            if exc.status == 409:
+                raise SavedNameChangedError from exc
+            raise
+
+    async def _send_choice(self, route: str, body: dict[str, Any], editor: Editor) -> Any:
+        """Call one of PocketBase's own routes (`pocketbase/geonames`), which change the row and write the Audit Log
+        line that names the person in one transaction."""
+        request = {
+            "method": "POST",
+            "body": {**body, "by": editor.email},
+            "headers": {"X-Real-IP": editor.ip},  # what PocketBase logs as the address, as Caddy sends it
+        }
+        return await asyncio.to_thread(self.pb.send, route, request)
+
+    async def create_override(self, data: OverrideCreate, editor: Editor) -> OverrideResponse:
         """Save a geo override, and move the season's campers to the name it gives them.
 
         For canonical overrides with city+state, attempts Nominatim geocoding. A `raw_value` is
         the name being resolved: the one a group is listed under, or one typed spelling of it.
         Resolving it a second time in a season corrects the saved mapping.
+
+        A spot typed for a place chooses no name, so it isn't logged.
         """
         body: dict[str, Any] = {
             "category": data.category,
@@ -883,31 +945,17 @@ class GeoService:
             body["lat"] = data.lat
             body["lng"] = data.lng
 
-        overrides = self.pb.collection(GEO_OVERRIDES)
-        existing = await self._find_alias(data) if data.override_type == "alias" and data.raw_value else None
-        if existing:
-            record = await asyncio.to_thread(overrides.update, existing.id, body)
+        record: Any
+        if data.override_type == "canonical" and not data.raw_value and "lat" in body:
+            record = await asyncio.to_thread(self.pb.collection(GEO_OVERRIDES).create, body)
         else:
-            record = await asyncio.to_thread(overrides.create, body)
+            record = Record(await self._send_choice(SAVE_NAME_ROUTE, body, editor))
 
         if data.raw_value and data.raw_value != data.canonical_name:
             listed_as = f'normalized_value = "{pb_escape(data.raw_value)}"'
             typed_as = f'original_value = "{pb_escape(data.raw_value)}"'
             await self._move_mappings(data.category, data.year, f"({listed_as} || {typed_as})", data.canonical_name)
         return _override_to_response(record)
-
-    async def _find_alias(self, data: OverrideCreate) -> Any | None:
-        """The season's alias for this name, if there is one: the table takes one per category, name and year."""
-        rows: list[Any] = await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).get_full_list,
-            query_params={
-                "filter": (
-                    f'category = "{pb_escape(data.category)}" && year = {data.year}'
-                    f' && override_type = "alias" && raw_value = "{pb_escape(data.raw_value or "")}"'
-                )
-            },
-        )
-        return rows[0] if rows else None
 
     async def _move_mappings(self, category: str, year: int, which: str, target_name: str) -> int:
         """Point one season's mappings that match `which` at `target_name`; returns how many."""
@@ -947,14 +995,9 @@ class GeoService:
         )
         return _override_to_response(record)
 
-    async def delete_override(self, override_id: str) -> None:
-        """Delete a geo override record."""
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).delete,
-            override_id,
-        )
-
-    async def merge_canonical(self, source_name: str, target_name: str, category: str, year: int) -> int:
+    async def merge_canonical(
+        self, source_name: str, target_name: str, category: str, year: int, editor: Editor
+    ) -> int:
         """Merge source canonical into target.
 
         1. Create merge override (geo_overrides with override_type="merge")
@@ -962,8 +1005,8 @@ class GeoService:
         3. Return count of updated mappings
         """
         # Create merge override
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "merge",
@@ -971,6 +1014,7 @@ class GeoService:
                 "merged_into": target_name,
                 "year": year,
             },
+            editor,
         )
 
         return await self._move_mappings(category, year, f'normalized_value = "{pb_escape(source_name)}"', target_name)
@@ -980,13 +1024,14 @@ class GeoService:
         canonical_name: str,
         category: str,
         year: int,
+        editor: Editor,
         city: str = "",
         state: str = "",
         country: str = "",
     ) -> None:
         """Approve a suggested canonical by creating a canonical override."""
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "canonical",
@@ -996,6 +1041,7 @@ class GeoService:
                 "address_country": country,
                 "year": year,
             },
+            editor,
         )
 
     async def reject_suggested(
@@ -1003,6 +1049,7 @@ class GeoService:
         canonical_name: str,
         category: str,
         year: int,
+        editor: Editor,
     ) -> int:
         """Reject a suggested canonical by writing a durable rejection override.
 
@@ -1012,14 +1059,15 @@ class GeoService:
            for immediate effect.
         """
         # Write durable rejection record
-        await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
+        await self._send_choice(
+            SAVE_NAME_ROUTE,
             {
                 "category": category,
                 "override_type": "rejected",
                 "canonical_name": canonical_name,
                 "year": year,
             },
+            editor,
         )
 
         # Also delete existing mappings so suggestion disappears immediately

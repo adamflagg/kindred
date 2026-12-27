@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const graph = vi.hoisted(() => ({ mode: 'never' }))
@@ -15,7 +15,9 @@ vi.mock('../../services/socialGraph', () => ({
         ? new Promise(() => {})
         : graph.mode === 'fail'
           ? Promise.reject(new Error('Boom'))
-          : Promise.resolve({ nodes: [], edges: [], metadata: {} }),
+          : graph.mode === 'none'
+            ? Promise.resolve(null)
+            : Promise.resolve({ nodes: [], edges: [], metadata: {} }),
   },
 }))
 vi.mock('../../lib/pocketbase', () => ({
@@ -92,9 +94,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunk-social-graph-modal-loading',
-      normalisedOuterHtml(
-        screen.getByText('Loading bunk social network...').parentElement as Element
-      )
+      stateOuterHtml(screen.getByText('Loading bunk social network...').parentElement as Element)
     )
   })
   it('BunkSocialGraphModal empty', async () => {
@@ -104,18 +104,32 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunk-social-graph-modal-empty',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
+      stateOuterHtml((el.parentElement as Element).parentElement as Element)
     )
   })
   // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
-  it('BunkSocialGraphModal no data', async () => {
+  it('BunkSocialGraphModal failed', async () => {
     graph.mode = 'fail'
+    modal()
+    const el = await screen.findByText(
+      'Failed to load bunk graph data: Boom',
+      undefined,
+      CAPTURE_WAIT
+    )
+    expectFixture(
+      'state',
+      'bunk-social-graph-modal-failed',
+      stateOuterHtml(el.parentElement as Element)
+    )
+  })
+  it('BunkSocialGraphModal no data', async () => {
+    graph.mode = 'none'
     modal()
     const el = await screen.findByText('No social network data available', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'bunk-social-graph-modal-no-data',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('BunkingBoardByArea no bunks', () => {
@@ -134,7 +148,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunking-board-by-area-no-bunks',
-      normalisedOuterHtml(screen.getByText('No bunks in this area').parentElement as Element)
+      stateOuterHtml(screen.getByText('No bunks in this area').parentElement as Element)
     )
   })
 })

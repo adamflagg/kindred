@@ -9,7 +9,7 @@ import { describe, it, vi } from 'vitest'
 import { ParseAnalysisDetail } from '../../components/debug/ParseAnalysisDetail'
 import { PipelineRunSelector } from '../../components/pipeline-debug/PipelineRunSelector'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 vi.mock('../../hooks/useCurrentYear', () => ({
   useYear: () => 2026,
@@ -83,11 +83,7 @@ describe('state capture (07b residue): debug tools', () => {
       </QueryClientProvider>
     )
     const words = screen.getByText('Select a pipeline run above to view the batch summary.')
-    expectFixture(
-      'state',
-      'pipeline-debug-page-select-run',
-      normalisedOuterHtml(words.parentElement!)
-    )
+    expectFixture('state', 'pipeline-debug-page-select-run', stateOuterHtml(words.parentElement!))
   })
 
   it('PipelineRunSelector no runs is unchanged', () => {
@@ -103,7 +99,7 @@ describe('state capture (07b residue): debug tools', () => {
     expectFixture(
       'state',
       'pipeline-run-selector-no-runs',
-      normalisedOuterHtml(container.firstElementChild!)
+      stateOuterHtml(container.firstElementChild!)
     )
   })
 
@@ -118,9 +114,9 @@ describe('state capture (07b residue): debug tools', () => {
       />
     )
     const words = screen.getByText('Select a camper to view their fields')
-    const box = words.closest('div.card-lodge')
+    const box = words.closest('[data-kit-state]')
     if (!box) throw new Error('empty box not found')
-    expectFixture('state', 'parse-analysis-detail-no-camper', normalisedOuterHtml(box))
+    expectFixture('state', 'parse-analysis-detail-no-camper', stateOuterHtml(box))
   })
 
   it('ParseAnalysisDetail no intents is unchanged', () => {
@@ -144,7 +140,7 @@ describe('state capture (07b residue): debug tools', () => {
     expectFixture(
       'state',
       'parse-analysis-detail-no-intents',
-      normalisedOuterHtml(screen.getByText('No intents parsed'))
+      stateOuterHtml(screen.getByText('No intents parsed'))
     )
   })
 })

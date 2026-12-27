@@ -10,6 +10,7 @@ import {
   SYNC_DISPLAY_NAMES,
 } from './useSyncCompletionToasts'
 import type { SyncStatusResponse } from './useSyncStatusAPI'
+import { SYNC_TYPES } from '../components/admin/syncTypes'
 import { getBackendSyncJobIds } from '../test/backendSyncJobIds'
 import { invalidateSyncData } from '../utils/queryClient'
 
@@ -314,6 +315,10 @@ describe('SYNC_DISPLAY_NAMES backend coverage (kindred#2593)', () => {
     const backendIds = getBackendSyncJobIds().slice().sort()
     const displayNameIds = Object.keys(SYNC_DISPLAY_NAMES).sort()
     expect(displayNameIds).toEqual(backendIds)
+  })
+
+  it("calls each job by its card's name", () => {
+    expect(SYNC_DISPLAY_NAMES).toEqual(Object.fromEntries(SYNC_TYPES.map((t) => [t.id, t.name])))
   })
 })
 

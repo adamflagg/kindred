@@ -248,6 +248,23 @@ async def test_an_overdue_item_is_stamped_the_day_the_line_goes_overdue() -> Non
 
 
 @pytest.mark.asyncio
+async def test_an_overdue_item_says_it_has_a_day_and_no_hour() -> None:
+    """Going overdue has a day but no hour, so the card must not read its camp midnight as a time. Something that
+    really happened at camp midnight that same day keeps its time: the item says which it is, never the clock."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqgarcia000001", household=1000002, person=1000012)
+    _posted_on(store, "reqjohnson00001", _at(4, 1), date(2031, 4, 1))  # overdue from Wed 4/16, today
+    _event(store, "reqgarcia000001", "accept", datetime(2031, 4, 16, 7, tzinfo=UTC))  # 00:00 camp time (PDT)
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=False, development=False)
+    at_midnight = datetime(2031, 4, 16, 7, tzinfo=UTC)
+    assert {f.kind: (f.at, f.day_only) for f in week.feed} == {
+        "overdue": (at_midnight, True),
+        "accepted": (at_midnight, False),
+    }
+
+
+@pytest.mark.asyncio
 async def test_an_overdue_item_later_than_now_is_not_shown() -> None:
     """CampMinder posted it Apr 2: the line counts it overdue from Apr 17, tomorrow."""
     store = _Store()
@@ -1002,3 +1019,17 @@ async def test_a_household_grant_stays_out_of_the_registrars_feed_and_grants_ent
     assert _week_figures(week)["grants"] == (0, 0)
     assert [f for f in week.feed if f.kind == "grant"] == []
     assert _outside_in(week) == (800, 0)
+
+
+@pytest.mark.asyncio
+async def test_the_feed_reads_money_in_whole_dollars() -> None:
+    """Owner 2026-12-24: Camperships shows whole dollars. The lock and the grant keep their cents."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    _event(store, "reqjohnson00001", "post", _at(4, 15), amount="864.72")
+    grants = _Grants([replace(row, amount=row.amount + Decimal("0.72")) for row in _register()])
+    service = _service(store, grants)
+    week = await service.read(2031, casework=True, finance=True, development=False)
+    assert [f.words for f in week.feed if f.kind == "posted"] == ["Johnson · R1 $865"]
+    dev = await service.read(2031, casework=False, finance=False, development=True)
+    assert [f.words for f in dev.feed if f.kind == "grant"] == ["Regional Fund grant · $801 posted"]

@@ -89,26 +89,64 @@ export function changeCaption(request: BunkingRequest): string {
   return `Changed · ${span}`
 }
 
+/** Whose answer it is, where one write-in holds several people's forms. */
+export function filerName(name: string | undefined): string {
+  return name?.trim() ? name : 'No name on the form'
+}
+
+function withChange(text: string, request: BunkingRequest): string {
+  if (!requestChanged(request)) return text
+  return `${text} · Changed across ${String((request.versions ?? []).length)} submissions`
+}
+
+/**
+ * What the anchor says. A write-in for several people gets one line for each who asked, or whose request
+ * changed, by name (owner, 2026-12-26): their forms are separate requests, not one person's change.
+ */
+function anchorTooltip(request: BunkingRequest): string | string[] {
+  const people = request.people ?? []
+  if (people.length > 0) {
+    return [
+      request.state === 'request' ? 'Bunking requests' : BUNKING_ANCHOR_LABEL[request.state],
+      ...people
+        .filter(({ request: own }) => own.state === 'request' || requestChanged(own))
+        .map(({ name, request: own }) => {
+          const asked = own.state === 'request' ? (own.current_text ?? '') : 'no request'
+          return withChange(`${filerName(name)}: ${asked}`, own)
+        }),
+    ]
+  }
+  return withChange(
+    request.state === 'request'
+      ? `Bunking request: ${request.current_text ?? ''}`
+      : BUNKING_ANCHOR_LABEL[request.state],
+    request
+  )
+}
+
+/** What a "coming with" icon says: on a write-in for several people, also who ticked it, by name. */
+function comingWithTooltip(token: ComingWith, request: BunkingRequest): string {
+  const names = (request.people ?? [])
+    .filter(({ request: own }) => own.coming_with?.includes(token))
+    .map(({ name }) => filerName(name))
+  const label = comingWithLabel([token])
+  return names.length > 0 ? `${label}: ${names.join(', ')}` : label
+}
+
 export function resolveBunkingRequestRuns(request: BunkingRequest): MarkRunSpec[] {
   const state = request.state
-  const changed = requestChanged(request)
-  const base =
-    state === 'request'
-      ? `Bunking request: ${request.current_text ?? ''}`
-      : BUNKING_ANCHOR_LABEL[state]
-  const filings = (request.versions ?? []).length
   const runs: MarkRunSpec[] = [
     {
       key: 'bunking-anchor',
       // Only a non-empty request glows; muted and dotted never do.
       hot: state === 'request',
-      dotTestId: changed ? 'bunking-request-changed-dot' : undefined,
+      dotTestId: requestChanged(request) ? 'bunking-request-changed-dot' : undefined,
       marks: [
         {
           key: 'anchor',
           Icon: Handshake,
           className: BUNKING_ANCHOR_CLASS[state],
-          tooltip: changed ? `${base} · Changed across ${String(filings)} submissions` : base,
+          tooltip: anchorTooltip(request),
           ariaLabel: `Jotform: ${BUNKING_ANCHOR_LABEL[state]}`,
         },
       ],
@@ -124,7 +162,7 @@ export function resolveBunkingRequestRuns(request: BunkingRequest): MarkRunSpec[
         key: token,
         Icon: COMING_WITH_ICON[token],
         className: COMING_WITH_CLASS,
-        tooltip: comingWithLabel([token]),
+        tooltip: comingWithTooltip(token, request),
         ariaLabel: comingWithLabel([token]),
       })),
     })

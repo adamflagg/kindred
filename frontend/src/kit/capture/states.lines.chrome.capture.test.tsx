@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { stubWindowReportError } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const perm = vi.hoisted(() => ({ throws: true }))
@@ -63,7 +63,7 @@ describe('state capture: boundary and layout', () => {
     expectFixture(
       'state',
       'error-boundary-default',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
   it('ErrorBoundary chunk update', () => {
@@ -75,7 +75,7 @@ describe('state capture: boundary and layout', () => {
     expectFixture(
       'state',
       'error-boundary-chunk-update',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
   it('ManageLayout fallback', () => {
@@ -87,17 +87,13 @@ describe('state capture: boundary and layout', () => {
     expectFixture(
       'state',
       'manage-layout-fallback',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
   it('LoginPage failed', async () => {
     renderCapture(<LoginPage />, { auth: { user: null } })
     const el = await screen.findByText('Authentication Error', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'login-page-failed',
-      normalisedOuterHtml(el.closest('.rounded-xl') as Element)
-    )
+    expectFixture('state', 'login-page-failed', stateOuterHtml(el))
   })
   it('LoginPage no providers', async () => {
     authMethods.empty = true
@@ -107,10 +103,6 @@ describe('state capture: boundary and layout', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture(
-      'state',
-      'login-page-no-providers',
-      normalisedOuterHtml(el.parentElement as Element)
-    )
+    expectFixture('state', 'login-page-no-providers', stateOuterHtml(el.parentElement as Element))
   })
 })

@@ -17,6 +17,7 @@ import {
   fieldChanges,
   formatValue,
   sentenceText,
+  whenLabel,
   whenTitle,
   type SentencePart,
 } from './auditSentences'
@@ -82,6 +83,56 @@ function deadlineSave(before: string | null, after: string | null): AuditEntry {
 const rates = (standard: number | null, infant: number | null): Side => ({
   family_rate_infant: infant,
   family_rate_standard: standard,
+})
+
+/** An undone choice about a name as pocketbase/geonames logs it. */
+function geoUndo(kind: string, category: string, extra: Side = {}): AuditEntry {
+  const before = { becomes: 'Oakwood Day School', ...extra }
+  return entry({
+    action: 'geo_undo',
+    collection: 'geo_overrides',
+    record_id: 'geooverride0001',
+    target_label: 'Oakwood Academy',
+    fields: Object.keys(before),
+    before,
+    after: Object.fromEntries(Object.keys(before).map((key) => [key, null])),
+    detail: { kind, category, year: 2026 },
+  })
+}
+
+describe('an undone name on Geo Data', () => {
+  it.each([
+    [
+      'merge',
+      'school',
+      'undid the school merge of *Oakwood Academy* into *Oakwood Day School* (2026)',
+    ],
+    [
+      'mapping',
+      'city',
+      'undid the city mapping of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+    [
+      'rename',
+      'congregation',
+      'undid the congregation rename of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+  ])('says which %s and what it had become', (kind, category, sentence) => {
+    expect(said(geoUndo(kind, category))).toBe(sentence)
+  })
+
+  it('shows all the row held, now gone', () => {
+    expect(fieldChanges(geoUndo('rename', 'school', { city: 'Riverbank', lat: 37.5 }))).toEqual([
+      { field: 'becomes', before: 'Oakwood Day School', after: null },
+      { field: 'city', before: 'Riverbank', after: null },
+      { field: 'lat', before: '37.5', after: null },
+    ])
+  })
+
+  it('an approval kept its name, so there is no value to show', () => {
+    const undone = geoUndo('approval', 'school', { becomes: 'Oakwood Academy', city: 'Riverbank' })
+    expect(fieldChanges(undone)).toEqual([{ field: 'city', before: 'Riverbank', after: null }])
+  })
 })
 
 describe('describeEntry', () => {
@@ -565,7 +616,7 @@ describe('describeEntry', () => {
         ended: null,
       })
     )
-    expect(got).toMatch(/^previewed as \[Registrar\], from \d\d:\d\d \(no end recorded\)$/)
+    expect(got).toMatch(/^previewed as \[Registrar\], from \d{1,2}:\d\d [AP]M \(no end recorded\)$/)
   })
 })
 
@@ -738,7 +789,13 @@ describe('fieldChanges', () => {
 
 describe('whenTitle', () => {
   it('carries the seconds and the IP', () => {
-    const title = whenTitle(entry({ ip: '10.0.20.5' }))
-    expect(title).toMatch(/\d\d:\d\d:07 · IP 10\.0\.20\.5$/)
+    const at = entry({ created: '2026-09-25T23:20:07Z', ip: '10.0.20.5' })
+    expect(whenTitle(at)).toBe('Fri, Sep 25, 2026, 4:20:07 PM · IP 10.0.20.5')
+  })
+})
+
+describe('whenLabel', () => {
+  it('is the West Coast day and 12-hour clock', () => {
+    expect(whenLabel('2026-09-25T23:20:07Z')).toBe('Fri, Sep 25, 4:20 PM')
   })
 })

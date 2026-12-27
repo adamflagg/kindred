@@ -165,12 +165,25 @@ describe('SeasonSetupCard lists every running session, by section', () => {
       expect(box(`${name} Infant fee`)).toBeDisabled()
     }
     expect(box('Family Weekend 5 Fee')).toHaveValue('400')
-    // A not-running summer row is read-only whole: its grades, cap and goal too.
+    expect(box('Family Weekend 1 Fee')).toBeEnabled()
+  })
+
+  it('a not-running all-gender cabin still takes a Max and a goal, so its 0 can be typed', async () => {
+    // Owner, 2026-12-26: with none its session's Max stays "not set". A 0 is no places.
+    const user = userEvent.setup()
+    renderSeasonSetup()
+    await screen.findByText('Adult Weekend')
     expect(rowOf('session_2001').getByText('Not running')).toBeInTheDocument()
     expect(gradePicker('AG 1 Min Grade')).toBeDisabled()
-    expect(box('AG 1 Goal')).toBeDisabled()
-    expect(box('AG 1 Cap')).toBeDisabled()
-    expect(box('Family Weekend 1 Fee')).toBeEnabled()
+    expect(box('AG 1 Goal')).toBeEnabled()
+    await user.type(box('AG 1 Max'), '0')
+    await user.click(saveButton())
+    await waitFor(() =>
+      expect(configWrites()).toMatchObject([
+        { config_key: '2001', value: { min_grade: null, max_grade: null, capacity_override: 0 } },
+      ])
+    )
+    expect(pricePuts()).toEqual([])
   })
 
   it('never writes a read-only row on Save', async () => {
@@ -237,7 +250,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Winter Retreat Fee')).toBeInTheDocument()
     for (const name of ['Family Weekend 1', 'Adult Weekend', 'B\\*Mitzvah', 'Fall Teen Interns']) {
       expect(screen.queryByRole('button', { name: new RegExp(`${name}.*Grade`) })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*Cap`) })).toBeNull()
+      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*Max`) })).toBeNull()
     }
   })
 

@@ -70,7 +70,15 @@ export function MarkRun({
         return (
           <Tooltip
             key={mark.key}
-            content={mark.tooltip}
+            content={
+              typeof mark.tooltip === 'string'
+                ? mark.tooltip
+                : mark.tooltip.map((line, lineIndex) => (
+                    <p key={`${String(lineIndex)}-${line}`} className="not-first:mt-1">
+                      {line}
+                    </p>
+                  ))
+            }
             inButton={inButton}
             aria-label={mark.ariaLabel}
             className={`${FRAME} ${mark.className} ${CAP_CLASSES[clusterCap(index, run.marks.length)]}`}

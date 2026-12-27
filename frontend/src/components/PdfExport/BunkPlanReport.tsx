@@ -10,6 +10,7 @@ import { CabinRosterPages } from './CabinRosterPages'
 import type { CabinRosters } from './cabinRosters'
 import { buildFamilyRows, cohortLabel } from './familyRows'
 import { leaveOutKeepAparts } from './keepAparts'
+import { placedByAreaRows } from '../../utils/placedByArea'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
   SUPPRESSED_ISSUE_TYPES,
@@ -220,6 +221,7 @@ export function BunkPlanReport({
     checked.statistics,
     checked.impossibilityReport
   )
+  const placedRows = placedByAreaRows(statistics)
   const mpRate = statistics.material_parent_request_satisfaction_rate
   const mpTotal = statistics.material_parent_requests ?? 0
   const mpSatisfied = statistics.satisfied_material_parent_requests ?? 0
@@ -323,23 +325,23 @@ export function BunkPlanReport({
           </>
         )}
 
-        {/* Capacity by gender */}
-        {statistics.capacity_by_gender && (
+        {/* Placed by gender */}
+        {placedRows.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Capacity by Gender</Text>
+            <Text style={styles.sectionTitle}>Placed by Gender</Text>
             <View style={styles.tableHead}>
               <Text style={{ flex: 2 }}>Gender</Text>
-              <Text style={{ width: 60, textAlign: 'right' }}>Assigned</Text>
-              <Text style={{ width: 60, textAlign: 'right' }}>Capacity</Text>
+              <Text style={{ width: 60, textAlign: 'right' }}>Placed</Text>
+              <Text style={{ width: 60, textAlign: 'right' }}>Enrolled</Text>
             </View>
-            {Object.entries(statistics.capacity_by_gender).map(([gender, data], i) => (
+            {placedRows.map(({ label, placed, enrolled }, i) => (
               <View
-                key={`cap-${gender}`}
+                key={`placed-${label}`}
                 style={i % 2 === 0 ? styles.tableRow : styles.tableRowAlt}
               >
-                <Text style={{ flex: 2, fontSize: 8, textTransform: 'capitalize' }}>{gender}</Text>
-                <Text style={{ width: 60, textAlign: 'right', fontSize: 8 }}>{data.assigned}</Text>
-                <Text style={{ width: 60, textAlign: 'right', fontSize: 8 }}>{data.capacity}</Text>
+                <Text style={{ flex: 2, fontSize: 8 }}>{label}</Text>
+                <Text style={{ width: 60, textAlign: 'right', fontSize: 8 }}>{placed}</Text>
+                <Text style={{ width: 60, textAlign: 'right', fontSize: 8 }}>{enrolled}</Text>
               </View>
             ))}
           </>

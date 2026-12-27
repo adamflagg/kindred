@@ -213,10 +213,7 @@ function WeekendRow({
 
             <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
-                <Chip
-                  shape="lg-2x1-xs-sb+f+gap-1"
-                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                >
+                <Chip shape="row" tone="amber">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
                 </Chip>
@@ -235,18 +232,11 @@ function WeekendRow({
           >
             {short}
           </h3>
-          <Chip
-            shape="full-2x0.5-xs-sb"
-            tone={
-              isAdult
-                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
-                : 'forest-100.forest-700.d-forest-900_50.forest-300'
-            }
-          >
+          <Chip shape="pill" tone={isAdult ? 'amber' : 'ok'}>
             {isAdult ? 'Adult' : 'Family'}
           </Chip>
           {status === 'in-progress' && (
-            <Chip shape="full-2x0.5-xs-sb" tone="green-100.green-700.d-green-900_50.green-300">
+            <Chip shape="pill" tone="ok">
               LIVE
             </Chip>
           )}
@@ -254,7 +244,7 @@ function WeekendRow({
                 deep-linked row read on its own must still say the weekend is
                 off, and the section header scrolls away on a long year. */}
           {isCancelled && (
-            <Chip shape="full-2x0.5-xs-sb" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+            <Chip shape="pill" tone="amber">
               CANCELLED
             </Chip>
           )}
@@ -350,14 +340,14 @@ export default function WeekendSessionList() {
 
       <QueryGuard
         isLoading={summaryQuery.isLoading}
-        error={summaryQuery.error}
+        error={summaryQuery.data ? null : summaryQuery.error}
         data={summaryQuery.data}
         label="weekend sessions"
+        onRetry={() => void summaryQuery.refetch()}
       >
         {() =>
           sessions.length === 0 ? (
             <EmptyPanel
-              variant="weekends"
               icon={Home}
               title="No weekends found"
               detail="Family and adult weekends appear here once sessions sync from CampMinder."

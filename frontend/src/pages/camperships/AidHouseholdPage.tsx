@@ -5,7 +5,7 @@ import { useLocation, useParams } from 'react-router'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { KIT_EMPTY } from '../../kit/tokens'
+import { EmptyPanel } from '../../kit/States'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,
@@ -14,6 +14,7 @@ import { needsCamperOnPage } from '../../components/camperships/grants/placeMode
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
 import { GrantHoldFix } from '../../components/camperships/household/GrantHoldFix'
 import { FormsHoldActions, HoldActions } from '../../components/camperships/household/HoldActions'
+import { FamilyNotes } from '../../components/camperships/household/FamilyNotes'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
@@ -109,6 +110,7 @@ function HouseholdBody({
             : undefined
         }
       />
+      <FamilyNotes page={page} />
       {page.requests.map((request) => (
         <WorkingRequestCard
           key={request.row.request_id}
@@ -263,9 +265,9 @@ export default function AidHouseholdPage() {
         </p>
       )}
       {missing ? (
-        <div className={KIT_EMPTY}>
-          {`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
-        </div>
+        <EmptyPanel
+          title={`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
+        />
       ) : (
         <QueryGuard
           isLoading={page.isLoading}

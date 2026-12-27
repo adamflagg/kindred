@@ -1,7 +1,7 @@
 import { Fragment, useState, useCallback, useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../utils/programUrls'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   X,
   Calendar,
@@ -90,7 +90,8 @@ import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
-import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
+import { LoadError } from '../kit/QueryGuard'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
@@ -124,6 +125,13 @@ interface ExpandedSession {
 interface ExpandedBunk {
   cm_id?: number
   name?: string
+}
+
+/** The read worked and there is no such person: "not found", where any other error is "failed to load". */
+class PersonNotFound extends Error {
+  constructor() {
+    super('Person not found')
+  }
 }
 
 // Animation state machine - replaces isOpen/isClosing booleans
@@ -274,6 +282,7 @@ export default function CamperDetailsPanel({
   const [isClosing, setIsClosing] = useState(false)
   const animationPhase: AnimationPhase = requestClose || isClosing ? 'exiting' : 'entering'
   const currentYear = useYear()
+  const queryClient = useQueryClient()
 
   // Collapsible section states
   const [expandedSections, setExpandedSections] = useState({
@@ -306,7 +315,13 @@ export default function CamperDetailsPanel({
   )
 
   // Fetch camper details + all current-year enrollments
-  const { data: camperData, isLoading: camperLoading } = useQuery({
+  const {
+    data: camperData,
+    isLoading: camperLoading,
+    error: camperError,
+    isLoadingError: camperFailed,
+    refetch: refetchCamper,
+  } = useQuery({
     queryKey: queryKeys.camperDetails(camperId, currentYear),
     queryFn: async () => {
       const personId = parseInt(camperId)
@@ -314,7 +329,7 @@ export default function CamperDetailsPanel({
         filter: `cm_id = ${personId} && year = ${currentYear}`,
       })
 
-      if (persons.length === 0) throw new Error('Person not found')
+      if (persons.length === 0) throw new PersonNotFound()
       const person = persons[0] as PersonsResponse
 
       const sessionTypeFilter = buildSummerSessionTypeFilter()
@@ -527,7 +542,11 @@ export default function CamperDetailsPanel({
     )
 
   // Fetch person data for siblings query
-  const { data: person } = useQuery({
+  const {
+    data: person,
+    isLoadingError: personFailed,
+    refetch: refetchPerson,
+  } = useQuery({
     queryKey: queryKeys.personForSiblings(camperId, currentYear),
     queryFn: async () => {
       const personId = parseInt(camperId)
@@ -540,7 +559,7 @@ export default function CamperDetailsPanel({
   })
 
   // Fetch bunk requests
-  const { data: bunkRequests = [] } = useQuery<PanelBunkRequest[]>({
+  const { data: bunkRequests = [], isLoadingError: requestsFailed } = useQuery<PanelBunkRequest[]>({
     queryKey: queryKeys.personBunkRequests(camper?.person_cm_id, currentYear),
     queryFn: async (): Promise<PanelBunkRequest[]> => {
       if (!camper?.person_cm_id) throw new Error('No camper person ID')
@@ -593,7 +612,11 @@ export default function CamperDetailsPanel({
   // Siblings by the camper record's rule (owner ruling 2026-09-22): enrolled
   // only, every kid program including family camp and TLI/SCIT, no grade
   // filter, and no family-camp day group shown as a cabin.
-  const { siblings } = useSiblings(
+  const {
+    siblings,
+    error: siblingsError,
+    refetch: refetchSiblings,
+  } = useSiblings(
     person?.household_id,
     camperId ? parseInt(camperId, 10) : null,
     currentYear,
@@ -810,7 +833,7 @@ export default function CamperDetailsPanel({
   // Loading state
   if (camperLoading) {
     return embedded ? (
-      <LoadingBlock variant="lodgeCard" />
+      <LoadingBlock />
     ) : (
       <SlideOverFrame
         layout="center"
@@ -819,15 +842,37 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <SpinnerRing variant="lodge" />
+        <LoadingBlock />
       </SlideOverFrame>
     )
   }
 
-  // Not found state
+  // The reads behind the panel usually fail together, so one press brings all of them back.
+  const retryPanel = () => {
+    void refetchCamper()
+    if (personFailed) void refetchPerson()
+    if (siblingsError) void refetchSiblings()
+    if (journeyError) {
+      const personCmId = journeyPersonCmId ?? 0
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.camperJourney(personCmId, currentYear),
+      })
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.enrolledCampers(personCmId, currentYear),
+      })
+    }
+  }
+
+  // Not found, or not read
   if (!camper) {
+    const note =
+      camperFailed && !(camperError instanceof PersonNotFound) ? (
+        <LoadError frame={embedded} label="camper" error={camperError} onRetry={retryPanel} />
+      ) : (
+        <EmptyPanel frame={embedded} title="Camper not found" />
+      )
     return embedded ? (
-      <EmptyPanel variant="camper" title="Camper not found" />
+      <div className="m-4">{note}</div>
     ) : (
       <SlideOverFrame
         layout="padded"
@@ -836,9 +881,7 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <StateLine tone="muted" as="div" className="text-center">
-          Camper not found
-        </StateLine>
+        {note}
       </SlideOverFrame>
     )
   }
@@ -902,11 +945,7 @@ export default function CamperDetailsPanel({
                   <span>
                     {getEnrollmentShortName(enrollment)}
                     {indicator ? (
-                      <Chip
-                        shape="r-1x0.5-9-b+f+leading-none"
-                        tone={indicator.tone}
-                        className="ml-1.5"
-                      >
+                      <Chip shape="mark" tone={indicator.tone} className="ml-1.5">
                         {indicator.letter}
                       </Chip>
                     ) : enrollment.bunkName ? (
@@ -938,11 +977,7 @@ export default function CamperDetailsPanel({
               <Calendar className="text-forest-300 h-3 w-3" />
               <span>
                 {getSessionShortName()}
-                <Chip
-                  shape="r-1x0.5-9-b+f+leading-none"
-                  tone={singleIndicator.tone}
-                  className="ml-1.5"
-                >
+                <Chip shape="mark" tone={singleIndicator.tone} className="ml-1.5">
                   {singleIndicator.letter}
                 </Chip>
               </span>
@@ -1006,6 +1041,12 @@ export default function CamperDetailsPanel({
             selfDisplayName={camper.preferred_name?.trim() || camper.first_name || 'this camper'}
             hasMultipleEnrollments={currentEnrollments.length > 1}
           />
+        )}
+
+        {requestsFailed && (
+          <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
+            Couldn&apos;t load bunk requests. Try refreshing.
+          </StateLine>
         )}
 
         {/* Bunking Preferences - Compact view (R3: Parent → Staff → Age partition) */}
@@ -1093,7 +1134,12 @@ export default function CamperDetailsPanel({
           onToggle={() => toggleSection('history')}
         />
 
-        {/* Siblings */}
+        {/* Siblings, found through the household on the person's own record */}
+        {(siblingsError !== null || personFailed) && (
+          <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
+            Couldn&apos;t load siblings. Try refreshing.
+          </StateLine>
+        )}
         {siblings.length > 0 && (
           <section>
             <DisclosureButton
@@ -1201,17 +1247,20 @@ export default function CamperDetailsPanel({
             below so users can tell "still fetching" / "fetch failed" apart
             from "no parent input on file" (which silently shows nothing). */}
         {isLoadingOriginalBunkData && (
-          <LoadingBlock variant="parentInput" testId="original-bunk-data-loading">
+          <StateLine loading as="div" className="px-3 py-2" testId="original-bunk-data-loading">
             Loading parent input…
-          </LoadingBlock>
+          </StateLine>
         )}
         {errorOriginalBunkData && !isLoadingOriginalBunkData && (
-          <ErrorPanel
-            variant="parentInput"
+          <StateLine
+            tone="error"
+            as="div"
             role="alert"
-            data={{ testid: 'original-bunk-data-error' }}
-            title={<>Couldn&apos;t load parent input. Try refreshing.</>}
-          />
+            className="px-3 py-2"
+            testId="original-bunk-data-error"
+          >
+            Couldn&apos;t load parent input. Try refreshing.
+          </StateLine>
         )}
 
         {/* Bunk Request Form — parent-sourced form input, expanded by default (quick-ref).
@@ -1353,13 +1402,13 @@ export default function CamperDetailsPanel({
                 <span>•</span>
                 <span>{ageText(camper, currentYear, ageSessionStart, formatAge)}</span>
                 <Chip
-                  shape="full-1.5x0.5-10-m"
+                  shape="pill"
                   tone={
                     camper.gender === 'M'
-                      ? 'sky-400_20.sky-200.nodark'
+                      ? 'sky-on-dark'
                       : camper.gender === 'F'
-                        ? 'pink-400_20.pink-200.nodark'
-                        : 'purple-400_20.purple-200.nodark'
+                        ? 'pink-on-dark'
+                        : 'purple-on-dark'
                   }
                   className="ml-1"
                 >

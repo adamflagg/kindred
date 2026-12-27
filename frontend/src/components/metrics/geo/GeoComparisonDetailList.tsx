@@ -81,7 +81,9 @@ export function GeoComparisonDetailList({
           <span className="text-foreground font-medium">{CATEGORY_PLURALS[category]}</span>
           <span className="text-muted-foreground ml-2 text-sm">(0)</span>
         </div>
-        <EmptyPanel variant="geoCompare" title="No data to compare" />
+        <div className="border-border border-t">
+          <EmptyPanel frame={false} title="No data to compare" />
+        </div>
       </Card>
     )
   }
@@ -174,17 +176,11 @@ export function GeoComparisonDetailList({
                       <td className={`${LOOK.tdDelta} ${changeClass}`}>
                         <span className="flex items-center justify-end gap-1">
                           {isNew ? (
-                            <Chip
-                              shape="r-1.5x0.5-xs-m"
-                              tone="forest-100.forest-700.d-forest-900_30.forest-300"
-                            >
+                            <Chip shape="pill" tone="ok">
                               NEW
                             </Chip>
                           ) : isGone ? (
-                            <Chip
-                              shape="r-1.5x0.5-xs-m"
-                              tone="red-100.red-700.d-red-900_30.red-400"
-                            >
+                            <Chip shape="pill" tone="red">
                               GONE
                             </Chip>
                           ) : (

@@ -92,7 +92,7 @@ import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
 import { OccupantRooms } from './OccupantRooms'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_FIELD, KIT_FIELD_MISSING } from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_ROW_BTN, KIT_ROW_BTN_MAIN } from '../../kit/tokens'
 
@@ -301,7 +301,7 @@ export function WriteInCard({
               setDraftName(event.target.value)
               setWantsName(false)
             }}
-            className={`${KIT_FIELD_LOOKS.weekendInlineFlag} w-full`}
+            className={`${KIT_FIELD} ${KIT_FIELD_MISSING} w-full`}
           />
           {/* ONE ROW, People then Note (owner ruling 2026-08-23), mirroring
               `AssignFamilyModal`'s write-in form exactly -- same control, same
@@ -317,7 +317,7 @@ export function WriteInCard({
               same em dash the card draws for an unsized write-in. */}
           <div data-testid="write-in-edit-fields" className="flex items-center gap-1.5">
             <NativeSelect
-              look="partySize"
+              look="field"
               className="w-[4.25rem] shrink-0"
               aria-label="People"
               value={draftPeople}
@@ -362,7 +362,7 @@ export function WriteInCard({
               onChange={(event) => {
                 setDraftNote(event.target.value)
               }}
-              className={`${KIT_FIELD_LOOKS.weekendInline} min-w-0 flex-1`}
+              className={`${KIT_FIELD} min-w-0 flex-1`}
             />
           </div>
           {wantsName && draftName.trim() === '' && (

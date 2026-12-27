@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from api.schemas.admin_audit_log import AuditLogEntry
-from bunking.camp_time import CAMP_TZ
+from bunking.camp_time import pacific_clock
 
 TYPE_LABEL: dict[str, str] = {
     "access": "Access",
@@ -49,6 +49,13 @@ _LINEAGE_EDIT: dict[str, tuple[str, str]] = {
     "mark_duplicate": ("marked", "as a duplicate"),
     "clear_marker": ("cleared the marker on", ""),
     "set_season": ("changed the season", "counts toward"),
+}
+_GEO_DID = {
+    "merge": "merged",
+    "mapping": "mapped",
+    "rename": "renamed",
+    "approval": "approved",
+    "rejection": "rejected",
 }
 _FEE_WORD = {"price": "fee", "family_rate_standard": "fee", "family_rate_infant": "infant fee"}
 
@@ -101,7 +108,7 @@ def _view_as(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     persona = _said(detail.get("persona")) or "a persona"
     started = datetime.fromisoformat(entry.created)
     if not entry.ended:
-        return f"previewed as {persona}, from {started.astimezone(CAMP_TZ):%H:%M} (no end recorded)"
+        return f"previewed as {persona}, from {pacific_clock(started)} (no end recorded)"
     # Halves round up, as the screen's Math.round does.
     minutes = math.floor((datetime.fromisoformat(entry.ended) - started).total_seconds() / 60 + 0.5)
     return f"previewed as {persona} for {'under a minute' if minutes < 1 else f'{minutes} min'}"
@@ -154,12 +161,25 @@ def _deadline(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     return f"{did} the {_said(detail.get('year'))} aid deadline {around}"
 
 
+def _geo(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
+    kind, category = _said(detail.get("kind")) or "change", _said(detail.get("category"))
+    did = (
+        f"undid the {category} {kind} of"
+        if entry.action == "geo_undo"
+        else f"{_GEO_DID.get(kind, 'changed')} the {category}"
+    )
+    to = "" if kind in ("approval", "rejection") else "into" if kind == "merge" else "to"
+    return f"{did} {entry.target_label or entry.record_id} {to} ({_said(detail.get('year'))})"
+
+
 def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     match entry.action:
         case "session_fee":
             return _fee(entry, detail)
         case "aid_deadline":
             return _deadline(entry, detail)
+        case "geo_save" | "geo_undo":
+            return _geo(entry, detail)
         case "sync_run":
             return _sync_run(detail)
         case "session_lineage":
@@ -221,12 +241,26 @@ def screen_words(entry: AuditLogEntry) -> str:
     return plain(f"{entry.actor_name or entry.actor_email or 'unknown'} {TYPE_LABEL[entry.type]} {_sentence(entry)}")
 
 
+_CLOCK = re.compile(r"\d{1,2}:\d")
+_CLOCK_AND_HALF = re.compile(r"(\d{1,2}:\d{2})\s*([ap]m)\b")
+
+
 def typed_words(q: str) -> list[tuple[re.Pattern[str], bool]]:
     """What was typed, a word at a time, without the punctuation around each, and whether it is a number.
-    A number matches only itself, so "session 2" is not every line that says 2027."""
-    words = {word.strip("\"'“”()[],;:.·—–?!") for word in plain(q).split()}
+    A number matches only itself, so "session 2" is not every line that says 2027, and "1:20" is not "11:20". A clock
+    keeps the am or pm typed after it: "am" on its own is inside every "example.com"."""
+    text = plain(q)
+    words = {f"{clock} {half}" for clock, half in _CLOCK_AND_HALF.findall(text)}
+    words |= {word.strip("\"'“”()[],;:.·—–?!") for word in _CLOCK_AND_HALF.sub(" ", text).split()}
     return [
-        (re.compile(rf"(?<!\d){re.escape(word)}(?!\d)" if word.isdecimal() else re.escape(word)), word.isdecimal())
+        (
+            re.compile(
+                (r"(?<!\d)" if word.isdecimal() or _CLOCK.match(word) else "")
+                + re.escape(word)
+                + (r"(?!\d)" if word.isdecimal() else "")
+            ),
+            word.isdecimal(),
+        )
         for word in sorted(words)
         if word
     ]

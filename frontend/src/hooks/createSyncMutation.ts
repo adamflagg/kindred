@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
+import { readSyncRefusal } from '../utils/syncRefusal'
+import { syncJobName, type SyncJobId } from '../components/admin/syncTypes'
 import toast from '../kit/toast'
 
 export const SYNC_STARTED_TOAST_OPTIONS = {
@@ -10,17 +12,20 @@ export const SYNC_STARTED_TOAST_OPTIONS = {
   style: { borderLeft: '4px solid hsl(160, 100%, 21%)' },
 } as const
 
+/**
+ * Why a sync press was refused, in words for staff. Refresh Bunking and Refresh Housing don't go
+ * through the PocketBase client; services/sync reads theirs into the same words.
+ *
+ * The PocketBase client puts the whole answer in `response`. The sync routes answer
+ * `{ error: "..." }`, which the client does not read: its own `message` is then "Something went
+ * wrong.", and stays so when the answer carries no reason. PocketBase's own refusals (sign-in,
+ * permission) answer `{ message: "..." }`, which is `error.message` already.
+ */
 export function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    const pbError = error as {
-      response?: { data?: { error?: string; message?: string }; message?: string }
-    }
-    if (pbError.response?.data?.error) return pbError.response.data.error
-    if (pbError.response?.data?.message) return pbError.response.data.message
-    if (pbError.response?.message) return pbError.response.message
-    return error.message
-  }
-  return 'Unknown error'
+  if (!(error instanceof Error)) return 'Unknown error'
+  const reason = (error as { response?: { error?: unknown } }).response?.error
+  const sent = typeof reason === 'string' && reason !== '' ? reason : error.message
+  return readSyncRefusal(sent)
 }
 
 interface SyncMutationConfig<TParams> {
@@ -71,7 +76,7 @@ export function createSyncMutation<TParams = void>(config: SyncMutationConfig<TP
               : config.displayName
           const status = (data as { status?: string } | null)?.status
           if (status === 'started') {
-            toast(`${name} started`, SYNC_STARTED_TOAST_OPTIONS)
+            toast(`${name} sync started`, SYNC_STARTED_TOAST_OPTIONS)
           } else {
             toast.success(`${name} complete`, { duration: 3000 })
           }
@@ -93,4 +98,14 @@ export function createSyncMutation<TParams = void>(config: SyncMutationConfig<TP
       },
     })
   }
+}
+
+/** The Run button of a card whose job has a route of its own and takes the season as `?year=`. */
+export function createJobSync(jobId: SyncJobId) {
+  const name = syncJobName(jobId)
+  return createSyncMutation<number>({
+    endpoint: (year) => `/api/custom/sync/${jobId.replace(/_/g, '-')}?year=${year}`,
+    displayName: name,
+    alreadyRunningMessage: `${name} sync is already running.`,
+  })
 }

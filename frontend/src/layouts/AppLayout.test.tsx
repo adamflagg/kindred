@@ -99,8 +99,12 @@ vi.mock('../components/BunkRequestsUpload', () => ({
   // The label goes in an ATTRIBUTE, not text: the fresh-login guard below
   // asserts that no /Requests/ text renders when sync end_times are absent,
   // and a mock that printed "Upload Requests" would break that unrelated test.
-  default: ({ label }: { label?: string }) => (
-    <div data-testid="bunk-requests-upload" data-label={label ?? '(default)'} />
+  default: ({ label, look }: { label?: string; look?: string }) => (
+    <div
+      data-testid="bunk-requests-upload"
+      data-label={label ?? '(default)'}
+      data-look={look ?? 'kit'}
+    />
   ),
 }))
 
@@ -718,7 +722,7 @@ describe('AppLayout requests upload label', () => {
       renderAppLayout()
       const line = screen.getByText(/^Assignments synced 6h ago$/)
       const hover = line.closest('[title]')?.getAttribute('title') ?? ''
-      expect(hover).toContain('Apr 22 05:00')
+      expect(hover).toContain('Apr 22, 5:00 AM')
       expect(hover).toContain('created 1')
     } finally {
       vi.useRealTimers()
@@ -1068,6 +1072,15 @@ describe('AppLayout weekend freshness stack', () => {
     const upload = screen.getByTestId('bunk-requests-upload')
     expect(upload.getAttribute('data-label')).toBe('Upload Bunk Notes')
   })
+
+  it.each(['/weekend/fc4', '/summer/sessions'])(
+    'draws the upload in the season bar look on %s',
+    (path) => {
+      // Owner question 120: Weekend's bar keeps its buttons until the Summer board header's look is picked.
+      renderAppLayout(path)
+      expect(screen.getByTestId('bunk-requests-upload').getAttribute('data-look')).toBe('seasonBar')
+    }
+  )
 
   it("leaves summer's upload label at its default", () => {
     renderAppLayout('/summer/sessions')
@@ -1512,7 +1525,7 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
 
 // A CSV is uploaded from this bar on any page, so the bar is what notices when its requests have been read.
 describe('when an uploaded CSV has been read', () => {
-  it('counts the pending requests again, whatever page is open', () => {
+  it("counts the pending requests and reads campers' own answers again, whatever page is open", () => {
     mockPerms = { hasPermission: () => true, isAdmin: false }
     const processing = (status: string) =>
       syncStatusSpy.mockImplementation(() => ({
@@ -1521,6 +1534,11 @@ describe('when an uploaded CSV has been read', () => {
     const client = new QueryClient()
     const count = queryKeys.bunkRequestsCount('1000002', 2026, 'pending', [1000002])
     client.setQueryData(count, 3)
+    const answers = queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)
+    client.setQueryData(answers, [])
+    // An open merged row's sources: reading a CSV can merge another answer into it.
+    const sources = [...queryKeys.expandedSourceLinksPrefix(), 'request-1']
+    client.setQueryData(sources, [])
     const page = () => (
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/summer/sessions']}>
@@ -1535,5 +1553,7 @@ describe('when an uploaded CSV has been read', () => {
     processing('success')
     rerender(page())
     expect(client.getQueryState(count)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(answers)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(sources)?.isInvalidated).toBe(true)
   })
 })

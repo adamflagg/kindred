@@ -1,8 +1,15 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { EmptyPanel, ErrorPanel, Spinner } from '../../kit/States'
-import { ExternalLink, FileSpreadsheet, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, StateLine } from '../../kit/States'
+import {
+  ExternalLink,
+  RefreshCw,
+  FileSpreadsheet,
+  CheckCircle,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react'
 import {
   useSheetsWorkbooks,
   useMultiWorkbookExport,
@@ -37,25 +44,25 @@ function StatusBadge({
     ok: {
       icon: CheckCircle,
       label: 'OK',
-      tone: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
+      tone: 'ok',
     },
     syncing: {
       icon: Clock,
       label: 'Syncing',
-      tone: 'amber-100.amber-700.d-amber-900_30.amber-300',
+      tone: 'amber',
       iconClass: 'animate-pulse',
     },
     error: {
       icon: AlertTriangle,
       label: 'Error',
-      tone: 'red-100.red-700.d-red-900_30.red-300',
+      tone: 'red',
     },
   }
   const badge = config[status]
   const Icon = badge.icon
   return (
     <Chip
-      shape="full-2x0.5-xs-m+f+gap-1"
+      shape="pill"
       tone={badge.tone}
       title={status === 'error' && errorMessage ? errorMessage : undefined}
     >
@@ -132,7 +139,7 @@ export function SheetsTab() {
   // Only a first load that failed has nothing to show. The list refreshes every 30 seconds, and a
   // failed refresh keeps the workbooks already loaded (below).
   if (error && !workbooks) {
-    return <ErrorPanel variant="sheets" title={<>Failed to load workbooks: {errorText}</>} />
+    return <ErrorPanel title={<>Failed to load workbooks: {errorText}</>} />
   }
 
   return (
@@ -154,30 +161,24 @@ export function SheetsTab() {
             </button>
           )}
           <button onClick={handleFullExport} disabled={multiExport.isPending} className={KIT_BTN}>
-            <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
+            {multiExport.isPending ? <Spinner size="3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <ErrorPanel
-          variant="sheets"
-          title={<>Failed to refresh workbooks: {errorText}. This list may be out of date.</>}
-        />
+        <StateLine tone="error">
+          Failed to refresh workbooks: {errorText}. This list may be out of date.
+        </StateLine>
       )}
 
       {/* Loading State */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-12">
-          <Spinner icon="refresh" size="6" tone="primary" />
-        </div>
-      )}
+      {isLoading && <LoadingBlock />}
 
       {/* No Workbooks State */}
       {!isLoading && workbooks?.length === 0 && (
         <EmptyPanel
-          variant="sheets"
           icon={FileSpreadsheet}
           title="No workbooks yet"
           action={

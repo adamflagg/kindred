@@ -17,11 +17,10 @@ export default function RequestsNotForDevelopment() {
   const to = (path: string) => aidHref(path, { year, asOf })
   return (
     <EmptyPanel
-      variant="held"
       className="mx-auto my-6 max-w-5xl"
-      title={
+      title={<>Requests isn&apos;t part of the development view.</>}
+      detail={
         <>
-          <b className="text-foreground">Requests isn&apos;t part of the development view.</b>{' '}
           Development works from{' '}
           <Link className={KIT_LINK} to={to('/aid/reports/development')}>
             Reports › Development

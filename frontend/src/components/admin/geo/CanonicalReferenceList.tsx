@@ -16,8 +16,8 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
+import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
@@ -91,32 +91,21 @@ export function CanonicalReferenceList({
           <Compass className="text-forest-500 h-4 w-4" />
           <span className="text-foreground text-sm font-medium">Canonical Entries</span>
           {data?.results && (
-            <Chip shape="full-1.5x0.5-xs" tone="forest-500_15.forest-600.nodark">
+            <Chip shape="pill" tone="ok">
               {data.results.length}
             </Chip>
           )}
           <div className="flex-1" />
           {/* Sort toggle */}
-          <div className={SWITCH_WELL.tint}>
-            <SwitchButton
-              look="tint-left"
-              type="button"
-              on={sortMode === 'popular'}
-              onClick={() => setSortMode('popular')}
-              icon={ArrowDownWideNarrow}
-            >
-              Popular
-            </SwitchButton>
-            <SwitchButton
-              look="tint-right"
-              type="button"
-              on={sortMode === 'alpha'}
-              onClick={() => setSortMode('alpha')}
-              icon={ArrowDownAZ}
-            >
-              A-Z
-            </SwitchButton>
-          </div>
+          <Segmented
+            label="Sort"
+            value={sortMode}
+            options={[
+              { value: 'popular', label: 'Popular', icon: ArrowDownWideNarrow },
+              { value: 'alpha', label: 'A-Z', icon: ArrowDownAZ },
+            ]}
+            onChange={setSortMode}
+          />
         </div>
       )}
 
@@ -140,13 +129,9 @@ export function CanonicalReferenceList({
 
       {/* Results */}
       {isLoading ? (
-        <div className="flex items-center justify-center px-4 py-8">
-          <StateLine tone="mutedSm" as="span">
-            Loading entries...
-          </StateLine>
-        </div>
+        <LoadingBlock>Loading entries...</LoadingBlock>
       ) : isError ? (
-        <ErrorPanel variant="geoDashed" title="Failed to load entries" />
+        <ErrorPanel title="Failed to load entries" />
       ) : results.length > 0 ? (
         <div className="space-y-1">
           {results.map((entry) => (
@@ -167,9 +152,9 @@ export function CanonicalReferenceList({
           ))}
         </div>
       ) : !hasData ? (
-        <EmptyPanel variant="geoDashed" title="No entries for this category" />
+        <EmptyPanel title="No entries for this category" />
       ) : (
-        <EmptyPanel variant="geoDashed" title="No results found" />
+        <EmptyPanel title="No results found" />
       )}
     </div>
   )
@@ -239,23 +224,16 @@ function CanonicalRow({
 
           {/* Location badge */}
           {(entry.city || entry.state || entry.country) && (
-            <Chip
-              shape={entry.source === 'suggested' ? 'r-1.5x0.5-xs+italic' : 'r-1.5x0.5-xs'}
-              tone="stone-100.stone-600.d-stone-800.stone-400"
-              className="shrink-0"
-            >
-              {formatLocation(entry.city, entry.state, entry.country, entry.canonical_name) ||
-                entry.state}
+            <Chip shape="pill" tone="stone">
+              <span className={entry.source === 'suggested' ? 'italic' : undefined}>
+                {formatLocation(entry.city, entry.state, entry.country, entry.canonical_name) ||
+                  entry.state}
+              </span>
             </Chip>
           )}
 
           {/* Source badge */}
-          <Chip
-            data-testid="source-badge"
-            shape="r-1.5x0.5-xs-m"
-            tone={geoSourceTone(entry.source)}
-            className="shrink-0"
-          >
+          <Chip data-testid="source-badge" shape="pill" tone={geoSourceTone(entry.source)}>
             {sourceLabel(entry.source)}
           </Chip>
         </button>

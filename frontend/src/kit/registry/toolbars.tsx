@@ -113,12 +113,6 @@ const ROWS: ReadonlyArray<
     'Solver debug filter row, text-sm',
   ],
   [
-    'pipelineFilters',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['card.tint-parchment', 'toolbar.row-users'],
-    'Pipeline batch filter row, wrapping gap-3; the parchment card around it is Card (tint parchment, pad 3)',
-  ],
-  [
     'roster',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.row-intro-actions'],
@@ -291,7 +285,6 @@ const TEXTS: ReadonlyArray<
   [
     'controlLabelXs',
     [
-      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
       'frontend/src/pages/metrics/trends/VelocityPage.tsx',
       'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ],
@@ -499,14 +492,8 @@ const SEARCHES: ReadonlyArray<
   [
     'parse',
     ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['toolbar.search-pipeline', 'toolbar.search-config'],
+    ['toolbar.search-config'],
     'Parse analysis search: bark border, rounded-xl, with clear button',
-  ],
-  [
-    'pipeline',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['toolbar.search-parse', 'toolbar.search-kit-fixed'],
-    'Pipeline batch search: compact xs box',
   ],
   [
     'config',
@@ -524,18 +511,21 @@ const SEARCHES: ReadonlyArray<
     'aliases',
     ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
     ['toolbar.search-canonical', 'toolbar.search-drill-down'],
-    'Lodging aliases filter: FIELD_INLINE restated, narrower',
+    'Lodging aliases filter: the old lodging field, narrower',
   ],
   [
     'kitForm',
-    ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
-    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline', 'table.data-table'],
-    'Camperships history search: a form carrying the grid search look',
+    [
+      'frontend/src/components/camperships/season/HistoryFilters.tsx',
+      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+    ],
+    ['toolbar.search-kit-fixed', 'table.data-table'],
+    'Camperships history and pipeline batch search: a form carrying the grid search look',
   ],
   [
     'kitFixed',
     ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
-    ['toolbar.search-kit-form', 'toolbar.search-pipeline', 'table.data-table'],
+    ['toolbar.search-kit-form', 'table.data-table'],
     'Camperships find-unlisted search: 220px box with the grid search look',
   ],
 ]
@@ -651,6 +641,20 @@ export const entries: KitEntry[] = [
     () => (
       <ToolbarLabel text="Round" plain>
         <span>R1</span>
+      </ToolbarLabel>
+    )
+  ),
+  make(
+    'toolbar.label-field',
+    'ToolbarLabel',
+    'field',
+    'final',
+    [],
+    ['toolbar.label-split'],
+    'the dark field label beside a filter (Pipeline Debug)',
+    () => (
+      <ToolbarLabel text="Status" variant="field">
+        <span>All</span>
       </ToolbarLabel>
     )
   ),

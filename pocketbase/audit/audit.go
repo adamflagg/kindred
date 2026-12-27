@@ -90,6 +90,8 @@ const (
 	ActionSessionLineage = "session_lineage"
 	ActionSessionFee     = "session_fee"
 	ActionAidDeadline    = "aid_deadline"
+	ActionGeoSave        = "geo_save"
+	ActionGeoUndo        = "geo_undo"
 )
 
 // Actor kinds.

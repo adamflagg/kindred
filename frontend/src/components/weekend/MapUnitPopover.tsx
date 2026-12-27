@@ -115,10 +115,7 @@ const NO_WHOLE_BUILDING_HOLDERS: Set<string> = new Set()
  */
 function WholeBuildingBadge() {
   return (
-    <Chip
-      shape="full-1.5x0.5-10-sb+f+gap-0.5+nowrap"
-      tone="indigo-100.indigo-800.d-indigo-950_50.indigo-300"
-    >
+    <Chip shape="pill" tone="indigo">
       <Home className="h-2.5 w-2.5 flex-shrink-0" />
       Whole building
     </Chip>
@@ -489,7 +486,7 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
       {(badge !== null || unit.is_active === false || unit.is_confirmed === false) && (
         <ul className="flex flex-wrap gap-1">
           {badge && (
-            <Chip as="li" shape="full-1.5x0.5-10-m" tone={badge.tone}>
+            <Chip as="li" shape="pill" tone={badge.tone}>
               {badge.label}
             </Chip>
           )}
@@ -497,20 +494,12 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
               still in it — `boardLayout`'s own note: "hiding it would drop
               them." So it must say so rather than read as bookable. */}
           {unit.is_active === false && (
-            <Chip
-              as="li"
-              shape="full-1.5x0.5-10-m"
-              tone="slate-200.slate-800.d-slate-800.slate-200"
-            >
+            <Chip as="li" shape="pill" tone="stone">
               Inactive
             </Chip>
           )}
           {unit.is_confirmed === false && (
-            <Chip
-              as="li"
-              shape="full-1.5x0.5-10-m"
-              tone="amber-100.amber-800.d-amber-950_40.amber-300"
-            >
+            <Chip as="li" shape="pill" tone="amber">
               Unconfirmed
             </Chip>
           )}
@@ -533,7 +522,7 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
       )}
       {sharing && (
         <div>
-          <Chip shape="full-1.5x0.5-xs-m" tone={sharing.tone}>
+          <Chip shape="pill" tone={sharing.tone}>
             {sharing.label}
           </Chip>
         </div>
@@ -557,13 +546,7 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
             </li>
           )}
           {tags.map((tag) => (
-            <Chip
-              as="li"
-              key={tag}
-              style={{ backgroundColor: hue }}
-              shape="full-1.5x0.5-xs-sb"
-              tone="nobg.white.nodark"
-            >
+            <Chip as="li" key={tag} style={{ backgroundColor: hue }} shape="pill" tone="on-hue">
               {tag}
             </Chip>
           ))}

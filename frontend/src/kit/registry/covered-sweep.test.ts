@@ -19,15 +19,14 @@ const DATE_LOOKS: Record<DateLook, true> = {
   usMonthDay: true,
   usWeekdayMonthDay: true,
   usWeekdayYearMonthDay: true,
-  usClock24: true,
-  usClock24Seconds: true,
+  usClockSeconds: true,
   usWeekdayLongMonthDay: true,
   usMonthDayYear: true,
   usLongMonthDayYear: true,
   fnsAgo: true,
 }
 /** The whole formatters 12c moved into kit/dateFormats.ts: each is one entry with no variant. */
-const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp', 'formatCampMoment'] as const
+const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp'] as const
 const DEF_REF_LOOKS: Record<Exclude<DefRefLook, 'kit'>, true> = {
   em80: true,
   chartTitle: true,
@@ -153,7 +152,7 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     }
   })
 
-  it('registers every DateLook key and the three moved formatters', () => {
+  it('registers every DateLook key and the two moved formatters', () => {
     expect(variantsOf('formatDateLook')).toEqual(new Set(Object.keys(DATE_LOOKS)))
     for (const e of entries.filter((x) => x.export === 'formatDateLook')) {
       expect(e.family, e.id).toBe('date')
@@ -165,7 +164,6 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     expect(moved.map((e) => [e.id, e.export])).toEqual([
       ['date.day-range', 'formatDayRange'],
       ['date.print-stamp', 'formatPrintStamp'],
-      ['date.camp-moment', 'formatCampMoment'],
     ])
     for (const e of moved) {
       expect(e.family, e.id).toBe('date')
@@ -218,6 +216,7 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
       ['date.short-date', 'formatShortDate'],
       ['date.long-date', 'formatLongDate'],
       ['date.camp-date-time', 'formatCampDateTime'],
+      ['date.camp-time', 'formatCampTime'],
     ])
     for (const e of finals) {
       expect(e.origin, e.id).toEqual([])

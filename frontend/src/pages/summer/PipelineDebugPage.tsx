@@ -32,7 +32,7 @@ import {
   type PipelinePhase,
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
-import { EmptyPanel, LoadingBlock } from '../../kit/States'
+import { EmptyPanel, StateLine } from '../../kit/States'
 import { KIT_BTN2, KIT_QUIET_LINK_CELL } from '../../kit/tokens'
 
 export default function PipelineDebugPage() {
@@ -272,7 +272,9 @@ export default function PipelineDebugPage() {
 
         {/* Running indicator */}
         {runFromPhase.isPending && (
-          <LoadingBlock variant="amberPaired">Running phase...</LoadingBlock>
+          <StateLine loading as="div">
+            Running phase...
+          </StateLine>
         )}
 
         <NewTraceModal
@@ -356,7 +358,6 @@ export default function PipelineDebugPage() {
       {/* Prompt to select a run */}
       {!selectedRunId && runsQuery.data && runsQuery.data.items.length > 0 && (
         <EmptyPanel
-          variant="pipeline"
           icon={GitGraph}
           title="Select a pipeline run above to view the batch summary."
         />

@@ -5,7 +5,7 @@ This router provides endpoints for merging and splitting bunk_requests.
 """
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pocketbase.errors import ClientResponseError
@@ -131,6 +131,35 @@ def _strongest_source_field(kept: BunkRequest, absorbed: list[BunkRequest]) -> s
     return max([kept, *absorbed], key=lambda r: SOURCE_FIELD_PRIORITY.get(r.source_field, 0)).source_field
 
 
+def _own_source_fields(kept: BunkRequest, merged_in: list[BunkRequest], links: SourceLinkRepository) -> list[str]:
+    """The source fields the kept request had before anything was merged into it. Raises if its links cannot be read.
+
+    A merge writes over ``source_field`` and adds to ``source_fields``. What no merged-in request brought is its own.
+    When they brought everything, its primary link tells: a merge moves the others' links in as non-primary. Without
+    one nothing stored tells, and the source it has now counts as its own.
+    """
+    brought = {field for request in merged_in for field in _source_fields(request)}
+    own = [field for field in _source_fields(kept) if field not in brought]
+    if own:
+        return own
+    primary = next((link.source_field for link in links.get_links(_record_id(kept)) if link.is_primary), "")
+    return [primary or kept.source_field]
+
+
+def _sources_left(kept: BunkRequest, own: list[str], still_merged_in: list[BunkRequest]) -> tuple[str, list[str]]:
+    """(source field, every source field) of the kept request after a split.
+
+    The source it has stays if it is still one of them. Otherwise the strongest one left counts, as in a merge, and a
+    tie goes to its own.
+    """
+    left = list(dict.fromkeys([*own, *(field for r in still_merged_in for field in _source_fields(r))]))
+    source_field = kept.source_field
+    if source_field not in left:
+        source_field = max(left, key=lambda field: SOURCE_FIELD_PRIORITY.get(field, 0))
+    listed = _source_fields(kept)
+    return source_field, [f for f in listed if f in left] + [f for f in left if f not in listed]
+
+
 def _pick_survivor(chosen: BunkRequest, others: list[BunkRequest], final_type: str) -> tuple[BunkRequest, str]:
     """The request that stays live, and its source field: the one staff chose, unless another already is the result.
 
@@ -223,32 +252,50 @@ def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_
                 "changed. Keep the request that already has the type you want, or pick another type."
             ),
         )
+    _refuse_unknown_pair(source_field, final_type, "Pick another type.")
+
+
+def _refuse_unknown_pair(source_field: str, request_type: str, way_out: str) -> None:
+    """Refuse a result the solver has no rule for."""
     try:
-        rule_for(source_field, final_type)
+        rule_for(source_field, request_type)
     except ValueError:
         raise HTTPException(
             status_code=400,
             detail=(
-                f"A request from this source can't be '{final_type.replace('_', ' ')}', so nothing was changed. "
-                "Pick another type."
+                f"A request from this source can't be '{request_type.replace('_', ' ')}', so nothing was changed. "
+                f"{way_out}"
             ),
         ) from None
 
 
-async def _save_together(writes: list[BatchRequest]) -> None:
-    """Send every write as one transaction. ``writes[0]`` is the request that stays live."""
+MERGE_WOULD_REPEAT = (
+    "This camper already has a request for the same person, with the same type and source, so nothing "
+    "was changed. Merge that one too, or pick another type. If you can't see it, it was merged away "
+    "earlier: split it off first."
+)
+SPLIT_WOULD_REPEAT = (
+    "Without that source, this request would be the same as another one this camper has: same person, type and "
+    "source. So nothing was changed. "
+)
+# Its own source comes back whatever else is split off, so only another type makes it differ.
+SPLIT_WOULD_REPEAT_AS_ITSELF = SPLIT_WOULD_REPEAT + "Change this request's type, then split again."
+SPLIT_WOULD_REPEAT_A_MERGED_ONE = SPLIT_WOULD_REPEAT + (
+    "If the other one is merged in here too, split it off as well. If not, change this request's type, then split "
+    "again."
+)
+
+
+async def _save_together(writes: list[BatchRequest], *, would_repeat: str) -> None:
+    """Send every write as one transaction. ``writes[0]`` is the request that stays live.
+
+    ``would_repeat`` is what staff read when that one would become the same as another request.
+    """
     try:
         await asyncio.to_thread(send_batch, pb, writes)
     except BatchRequestFailedError as error:
         if error.index == 0 and refused_as_not_unique(error):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "This camper already has a request for the same person, with the same type and source, so nothing "
-                    "was changed. Merge that one too, or pick another type. If you can't see it, it was merged away "
-                    "earlier: split it off first."
-                ),
-            ) from error
+            raise HTTPException(status_code=409, detail=would_repeat) from error
         raise batch_error_to_http(error) from error
     except BatchError as error:
         raise batch_error_to_http(error) from error
@@ -260,6 +307,9 @@ class MergeRequestsRequest(BaseModel):
     request_ids: list[PBRecordId]
     keep_target_from: PBRecordId
     final_type: str
+    # Sent when picking a camper led to the merge: that approves a request, so it approves the result. Left out, the
+    # result keeps the status of keep_target_from.
+    status: Literal["resolved"] | None = None
 
     @field_validator("request_ids")
     @classmethod
@@ -331,7 +381,7 @@ async def merge_requests(
     save: all of it lands or none does.
 
     Args:
-        request: Merge request with request_ids, keep_target_from, and final_type
+        request: Merge request with request_ids, keep_target_from, final_type, and optionally a status
 
     Returns:
         MergeRequestsResponse with the ID of the request that stays (another one than
@@ -423,8 +473,18 @@ async def merge_requests(
     combined_metadata["merge_timestamp"] = str(__import__("datetime").datetime.now().isoformat())
 
     # What staff decided about the request itself: its type and its status.
-    decided = {"request_type": request.final_type, "status": _merged_status(requests_to_merge, chosen)}
+    decided = {
+        "request_type": request.final_type,
+        "status": request.status or _merged_status(requests_to_merge, chosen),
+    }
     stored = {"request_type": kept.request_type.value, "status": kept.status.value}
+    staff_changes = {name: value for name, value in decided.items() if value != stored[name]}
+    # An approval takes the nightly job's note off, and the reason the job gave with it, as Approve on the row does
+    # (`releaseOnStaffSave` in pocketbase/bunk_requests/hooks.go).
+    if request.status:
+        note = combined_metadata.pop(SESSION_MOVE_KEY, None)
+        if note and kept.status == RequestStatus.DECLINED:
+            staff_changes["disposition_reason"] = ""
 
     try:
         link_writes = _source_link_writes(kept, absorbed, get_source_link_repository())
@@ -439,11 +499,12 @@ async def merge_requests(
                 confidence_score=max_confidence,
                 metadata=combined_metadata,
                 source_field=source_field,
-                staff_changes={name: value for name, value in decided.items() if value != stored[name]},
+                staff_changes=staff_changes,
             ),
             *(request_repo.absorb_write(absorbed_id, kept_id) for absorbed_id in absorbed_ids),
             *link_writes,
-        ]
+        ],
+        would_repeat=MERGE_WOULD_REPEAT,
     )
 
     logger.info(f"Merged {len(absorbed_ids)} requests into {kept_id}. Source fields: {combined_source_fields}")
@@ -462,9 +523,10 @@ async def split_requests(
 ) -> SplitRequestsResponse:
     """Split a merged bunk_request into separate requests.
 
-    Each request split off comes back as it was before the merge, and its source
-    field leaves the kept request. It is one save: all of it lands or none does.
-    Source links stay on the kept request.
+    Each request split off comes back as it was before the merge. The kept request
+    then names only the sources it still has: its own, and those of the requests
+    still merged into it. It is one save: all of it lands or none does. Source
+    links stay on the kept request.
 
     Args:
         request: Split request with request_id and split_sources config
@@ -516,13 +578,17 @@ async def split_requests(
 
     restored_request_ids = list(dict.fromkeys(c.original_request_id for c in request.split_sources))
 
-    # A source field goes with the requests split off, unless the kept request or one still merged into it has it too.
-    # A request that others had been merged into brought their fields as well.
-    leaving = {f for rid in restored_request_ids for f in _source_fields(merged_by_id[rid])}
-    staying = {kept_request.source_field} | {
-        f for rid, r in merged_by_id.items() if rid not in restored_request_ids for f in _source_fields(r)
-    }
-    updated_source_fields = [f for f in _source_fields(kept_request) if f in staying or f not in leaving]
+    try:
+        own_source_fields = _own_source_fields(kept_request, merged_requests, get_source_link_repository())
+    except ClientResponseError as error:
+        raise pb_error_to_http(error) from error
+    source_field, updated_source_fields = _sources_left(
+        kept_request, own_source_fields, [r for rid, r in merged_by_id.items() if rid not in restored_request_ids]
+    )
+    if source_field != kept_request.source_field:
+        _refuse_unknown_pair(
+            source_field, kept_request.request_type.value, "Change this request's type, then split again."
+        )
 
     metadata = kept_request.metadata or {}
     merged_from = metadata.get("merged_from", [])
@@ -535,9 +601,13 @@ async def split_requests(
                 kept_request.id,
                 source_fields=updated_source_fields,
                 metadata=metadata if merged_from else None,
+                source_field=source_field,
             ),
             *(request_repo.restore_write(rid) for rid in restored_request_ids),
-        ]
+        ],
+        would_repeat=(
+            SPLIT_WOULD_REPEAT_AS_ITSELF if source_field in own_source_fields else SPLIT_WOULD_REPEAT_A_MERGED_ONE
+        ),
     )
 
     logger.info(

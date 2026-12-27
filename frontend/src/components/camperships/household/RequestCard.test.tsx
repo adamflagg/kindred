@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { KIT_QUIET_LINK_SM_DOTTED } from '../../../kit/tokens'
 import { gridRow, roundOut, ROW_EMMA, ROW_OLIVIA, ROW_SAMUEL } from '../requests/gridFixtures'
 import {
   householdPage,
@@ -144,10 +145,50 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
     expect(screen.getByText('ask $1,200 · Apr 9')).toBeInTheDocument()
   })
 
+  it('keeps Posted to the cent beside a gap, so the line adds up, and whole once CampMinder agrees', () => {
+    const line = (in_campminder: number, status: 'over' | 'confirmed') =>
+      householdRequest({
+        ...ROW_SAMUEL,
+        total_decided: 864.72,
+        total_posted: 864.72,
+        confirmation: { ...ROW_SAMUEL.confirmation!, status, locked: 864.72, in_campminder },
+      })
+    const { unmount } = renderCard(line(865, 'over'))
+    expect(screen.getByText('CampMinder shows $865')).toBeInTheDocument()
+    expect(screen.getByText('over $0.28')).toBeInTheDocument()
+    // The same amount decided and posted: never "Decided $865 · Posted $864.72".
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Decided $864.72 · Posted $864.72')
+    unmount()
+    renderCard(line(864.72, 'confirmed'))
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Decided $865 · Posted $865')
+  })
+
   it('shows one money line for one payer, with the confirmation beside Posted (D59)', () => {
     renderCard(PAGE.requests[1])
     expect(screen.getByText('CampMinder shows $1,590')).toBeInTheDocument()
     expect(screen.getByText('short $210')).toBeInTheDocument()
+  })
+
+  it("keeps a payer's Decided to the cent with its Posted beside a gap", () => {
+    const share = { household_cm_id: 1000001, chip: 1, share_pct: 60, in_campminder: 1080 }
+    const request = householdRequest(ROW_SAMUEL, {
+      shares: [
+        { ...share, decided: 1080.28, posted: 1080.28, status: 'short' },
+        {
+          ...share,
+          household_cm_id: 1000003,
+          chip: 2,
+          decided: 720.28,
+          posted: 720.28,
+          in_campminder: 720.28,
+          status: 'confirmed',
+        },
+      ],
+    })
+    renderCard(request, SPLIT_PAGE)
+    const shares = screen.getByRole('table', { name: 'Payer shares' })
+    expect(within(shares).getAllByText('$1,080.28')).toHaveLength(2)
+    expect(within(shares).getAllByText('$720')).toHaveLength(2)
   })
 
   it('shows a share table for several payers, each with its own confirmation (D81)', () => {
@@ -696,6 +737,25 @@ describe('a C1 round on the decision panel', () => {
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent('without it: no price')
   })
 
+  it('draws a dotted line under "set by staff", so it shows it can be clicked', () => {
+    const row = {
+      ...ROW_EMMA,
+      cost: 900,
+      rules_cost: null,
+      cost_override: {
+        amount: 900,
+        reason_code: 'missing_catalog',
+        note: 'Agreed',
+        actor: 'registrar@example.com',
+        at: null,
+      },
+    }
+    renderCard(householdRequest(row), householdPage())
+    expect(screen.getByRole('button', { name: /^set by staff/ })).toHaveClass(
+      ...KIT_QUIET_LINK_SM_DOTTED.split(' ')
+    )
+  })
+
   it('hides the calculator note once a cost is set', () => {
     const note = {
       code: 'cost_unknown',
@@ -752,16 +812,13 @@ describe('a C1 round on the decision panel', () => {
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent('Set by Registrar, Oct 7:')
   })
 
-  describe('an added or rule-made request (PR 3; design rule 9)', () => {
+  describe('an added or match request (PR 3; design rule 9)', () => {
     const added = {
       addition_id: 'addemmatwr0001',
       origin: 'added' as const,
       added_by: 'registrar@example.com',
       added_at: '2027-03-03 18:00:00.000Z',
       added_reason: 'Asked at TWR registration; the form names one program',
-      reviewed: null,
-      reviewed_by: '',
-      reviewed_at: '',
       posted_rounds: [],
       live: true,
     }
@@ -778,40 +835,28 @@ describe('a C1 round on the decision panel', () => {
       )
     })
 
-    it('marks a rule-made request amber until it is reviewed, with no Added by line', () => {
+    it('marks one the retired registration rule left stored "added", in the words it was made with', () => {
+      const reason =
+        "CampMinder registration ask $290, typed 2027-09-30 at this session's registration"
       renderCard(
         householdRequest(ROW_EMMA, {
-          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: false },
+          addition: { ...added, added_by: 'system:registration_ask', added_reason: reason },
         })
       )
-      expect(screen.getByText('from registration · review')).toBeInTheDocument()
-      expect(screen.queryByTestId('added-by')).toBeNull()
-    })
-
-    it("says the family's ask changed since a rule-made request was made (OD-19 ruling 3)", () => {
-      renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: {
-            ...added,
-            origin: 'registration_ask',
-            added_reason: '',
-            reviewed: true,
-            ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
-          },
-        })
-      )
-      expect(screen.getByTestId('ask-changed')).toHaveTextContent(
-        'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
+      expect(screen.getByText('added')).toBeInTheDocument()
+      expect(screen.getByTestId('added-by')).toHaveTextContent(
+        `Added by Registration ask, Mar 3: “${reason}”`
       )
     })
 
-    it('says nothing of the ask when it has not changed', () => {
+    it('says a request made for a match was, in one line', () => {
       renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: true },
-        })
+        householdRequest(ROW_EMMA, { addition: { ...added, origin: 'match', added_reason: '' } })
       )
-      expect(screen.queryByTestId('ask-changed')).toBeNull()
+      expect(screen.getByText('match')).toBeInTheDocument()
+      expect(screen.getByTestId('origin-reason')).toHaveTextContent(
+        'Made Mar 3 for a match CampMinder posted. Change the match in CampMinder, not here.'
+      )
     })
 
     it('says who removed an added request, when and why, and that its decisions are kept (mock step 17)', () => {
@@ -836,6 +881,16 @@ describe('a C1 round on the decision panel', () => {
       ).toBeTruthy()
     })
 
+    it('a removed match request gives no instruction about its match', () => {
+      renderCard(
+        householdRequest(ROW_EMMA, {
+          addition: { ...added, origin: 'match', added_reason: '', live: false },
+        })
+      )
+      expect(screen.getByTestId('removed-by')).toBeInTheDocument()
+      expect(screen.queryByTestId('origin-reason')).toBeNull()
+    })
+
     it('draws no Removed by line on a live added request', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: added }))
       expect(screen.queryByTestId('removed-by')).toBeNull()
@@ -844,7 +899,8 @@ describe('a C1 round on the decision panel', () => {
     it('draws no mark on a request the form made', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: null }))
       expect(screen.queryByText('added')).toBeNull()
-      expect(screen.queryByText(/reg\. ask/)).toBeNull()
+      expect(screen.queryByText('check')).toBeNull()
+      expect(screen.queryByTestId('origin-reason')).toBeNull()
     })
   })
 })

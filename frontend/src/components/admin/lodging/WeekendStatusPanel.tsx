@@ -26,7 +26,7 @@
  * be a value addition, not a type migration); with two values a per-row button
  * is the honest control, and the day a third arrives this becomes a picker.
  */
-import { KIT_LINK_SM } from '../../../kit/tokens'
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, RotateCcw } from 'lucide-react'
 import toast from '../../../kit/toast'
@@ -35,11 +35,11 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useWeekendSessions } from '../../../hooks/useWeekendRoster'
 import { setWeekendSessionStatus } from '../../../services/lodgingCrud'
 import type { WeekendSession, WeekendSessionStatusValue } from '../../../types/lodging'
-import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
+import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { formatDayRange } from '../../../kit/dateFormats'
 import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner, StateLine } from '../../../kit/States'
+import { EmptyPanel, Spinner } from '../../../kit/States'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
@@ -76,6 +76,9 @@ export function WeekendStatusPanel() {
       // leave the lander calling a cancelled weekend "upcoming" for half an
       // hour. This helper carries all three weekend prefixes.
       invalidateLodgingRegistryQueries(queryClient)
+      // Manage › Registration takes no fee for a cancelled weekend. Every season's
+      // read, since Copy from last year reads two.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.seasonFactsPrefix() })
       toast.success(
         status === 'cancelled'
           ? `${session.name} marked cancelled`
@@ -106,9 +109,7 @@ export function WeekendStatusPanel() {
           const sessions = sortWeekendsByDate(data.sessions ?? [])
           if (sessions.length === 0) {
             return (
-              <StateLine tone="mutedSm">
-                No family or adult weekends in {currentYear} yet.
-              </StateLine>
+              <EmptyPanel title={`No family or adult weekends in ${String(currentYear)} yet.`} />
             )
           }
           return (
@@ -148,14 +149,11 @@ export function WeekendStatusPanel() {
                         </td>
                         <td className={LOOK.td}>
                           {isCancelled ? (
-                            <Chip
-                              shape="full-2x0.5-xs-m"
-                              tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                            >
+                            <Chip shape="pill" tone="amber">
                               Cancelled
                             </Chip>
                           ) : (
-                            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               Running
                             </Chip>
                           )}
@@ -177,7 +175,7 @@ export function WeekendStatusPanel() {
                             aria-label={
                               isCancelled ? `Reinstate ${session.name}` : `Cancel ${session.name}`
                             }
-                            className={`${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`}
+                            className={`${isCancelled ? KIT_LINK_SM : KIT_LINK_SM_DANGER} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`}
                           >
                             {pending ? (
                               <Spinner size="3.5" />

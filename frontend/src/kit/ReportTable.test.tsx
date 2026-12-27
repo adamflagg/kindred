@@ -11,7 +11,6 @@ import {
   countValue,
   moneyValue,
   pctValue,
-  wholeMoneyValue,
   textValue,
   type ReportColumn,
   type ReportRow,
@@ -19,6 +18,7 @@ import {
 import { KIT_BAND, KIT_CARD_HEADING } from './tokens'
 import { KIT_RULE_GROUP } from './kitStyles'
 import { ReportTable } from './ReportTable'
+import { EmptyPanel } from './States'
 import { useReportExport } from './useReportExport'
 
 const downloadCsv = vi.fn<(content: string, name: string) => void>()
@@ -1039,7 +1039,7 @@ describe('an empty body in place of the grid (approved final mock reports-yoy.ht
           rows={[]}
           csvFilename="x.csv"
           link="/l"
-          emptyBody="Nothing to count at Dec 1, 2026."
+          emptyBody={<EmptyPanel title="Nothing to count at Dec 1, 2026." />}
         />
       </MemoryRouter>
     )
@@ -1053,11 +1053,10 @@ describe('an empty body in place of the grid (approved final mock reports-yoy.ht
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it("draws the body as the mock's dashed empty box", () => {
+  it("draws the page's own empty panel where the grid was", () => {
     table()
     const body = screen.getByText('Nothing to count at Dec 1, 2026.')
-    expect(body.className).toContain('border-dashed')
-    expect(body.className).toContain('text-muted-foreground')
+    expect(body.parentElement).toHaveAttribute('data-kit-state', 'empty')
   })
 })
 
@@ -1160,20 +1159,20 @@ describe('the Statistics kit alignment (ux3 statistics)', () => {
     expect(label.closest('td')).toHaveAttribute('title', 'Weekend Programs subtotal')
   })
 
-  it('shows a whole-dollar figure on screen and keeps the cents in Copy and the CSV (statistics-6)', async () => {
+  it('shows whole dollars on screen and in Copy, and keeps the cents in the CSV (D74, amended 2026-12-24)', async () => {
     renderTable({
       rows: [
         {
           key: 'a',
           kind: 'body',
-          cells: [textValue('00010'), countValue(4), wholeMoneyValue(1337495.2)],
+          cells: [textValue('00010'), countValue(4), moneyValue(1337495.2)],
         },
       ],
     })
     expect(screen.getByText('$1,337,495')).toBeInTheDocument()
     expect(screen.queryByText('$1,337,495.20')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Copy/ }))
-    expect(writeText.mock.calls[0]?.[0]).toContain('00010\t4\t$1,337,495.20')
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/00010\t4\t\$1,337,495$/m)
     await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
     expect(downloadCsv.mock.calls[0]?.[0]).toContain('1337495.2')
   })

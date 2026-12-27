@@ -14,12 +14,12 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from bunking.financial_aid.money import dollars, pct_of
+from bunking.financial_aid.money import dollars_apart, pct_of
 from bunking.financial_aid.rules.groups import claims_sessions, group_of_class, group_of_pool
 from bunking.financial_aid.rules.lookup import (
     Round2TableNotListedError,
@@ -526,10 +526,11 @@ def _note_values_that_cannot_bind(
         if not decided:
             continue
         program, price = max(decided, key=lambda pair: pair[1])
-        award = pct_of(row.r1_pct, price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        award = pct_of(row.r1_pct, price)
+        money = dollars_apart((award, minimum))  # never "gets $108, so the $108 minimum applies"
         message = (
-            f"{_table_label(rules, name)}, tier {tier}: {program.label} at {dollars(price)} gets {dollars(award)}, "
-            f"so the {dollars(minimum)} minimum applies"
+            f"{_table_label(rules, name)}, tier {tier}: {program.label} at {money(price)} gets {money(award)}, "
+            f"so the {money(minimum)} minimum applies"
         )
         if len(routed) > 1 and len(decided) == len(routed):
             message += ", and to every cheaper program on this table"
@@ -762,12 +763,13 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
                 continue
             own, parent = rules.cost.tuition.get(ref.cm_id), rules.cost.tuition.get(ref.parent_id)
             if own is not None and parent is not None and own != parent:
+                money = dollars_apart((own, parent))
                 issues.warn(
                     "cost",
                     "ag_price_differs",
                     f"cost.tuition.{ref.cm_id}",
-                    f"{session_names.get(ref.cm_id) or f'Session {ref.cm_id}'} has its own tuition ({dollars(own)}), different "
-                    f"from its parent {session_names.get(ref.parent_id) or f'session {ref.parent_id}'}'s ({dollars(parent)}); "
+                    f"{session_names.get(ref.cm_id) or f'Session {ref.cm_id}'} has its own tuition ({money(own)}), different "
+                    f"from its parent {session_names.get(ref.parent_id) or f'session {ref.parent_id}'}'s ({money(parent)}); "
                     "AG sessions use their parent's price on screen",
                     [ref.cm_id],
                 )

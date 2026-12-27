@@ -184,7 +184,7 @@ describe('BunkRequestsUpload season', () => {
   })
 })
 
-// Owner 2026-12-23 (#3803): the summer season bar keeps its buttons until its header is settled; Weekend takes the kit's.
+// Owner 2026-12-23 (#3803): the season bar keeps its buttons until the board header is settled; Weekend's too (question 120).
 describe('BunkRequestsUpload look', () => {
   const trigger = () => screen.getByTitle('Camper report: API Bunking Info')
 
@@ -193,7 +193,7 @@ describe('BunkRequestsUpload look', () => {
     expect(trigger().className).toBe(`${KIT_BTN2} nav-btn-icon-only`)
   })
 
-  it('keeps the season bar look in Summer', () => {
+  it('keeps the season bar look where it is asked for', () => {
     renderUpload({ look: 'seasonBar' })
     expect(trigger().className).toBe(BUTTON_LOOK.lodgeSecondaryNav)
   })

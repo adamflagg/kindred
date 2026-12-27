@@ -18,7 +18,7 @@ import {
   User,
 } from 'lucide-react'
 import { Chip } from '../../kit/Chip'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { ParseIntentCard } from './ParseIntentCard'
 import { formatSourceField } from './types'
 import type {
@@ -27,7 +27,7 @@ import type {
   SourceViewMode,
   ParseResultData,
 } from './types'
-import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
+import { EmptyPanel, LoadingBlock, Spinner, StateLine } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { KIT_BTN } from '../../kit/tokens'
 
@@ -54,28 +54,15 @@ function SourceToggle({
   onChange: (mode: SourceViewMode) => void
 }) {
   return (
-    <div className={SWITCH_WELL.bark}>
-      <SwitchButton
-        look="tone-amber"
-        on={viewMode === 'debug'}
-        icon={FlaskConical}
-        type="button"
-        onClick={() => onChange('debug')}
-        disabled={!hasDebug}
-      >
-        Debug
-      </SwitchButton>
-      <SwitchButton
-        look="tone-forest"
-        on={viewMode === 'production'}
-        icon={Database}
-        type="button"
-        onClick={() => onChange('production')}
-        disabled={!hasProduction}
-      >
-        Prod
-      </SwitchButton>
-    </div>
+    <Segmented
+      label="Source"
+      value={viewMode}
+      options={[
+        { value: 'debug', label: 'Debug', icon: FlaskConical, disabled: !hasDebug },
+        { value: 'production', label: 'Prod', icon: Database, disabled: !hasProduction },
+      ]}
+      onChange={onChange}
+    />
   )
 }
 
@@ -187,7 +174,7 @@ function FieldRow({
           </h5>
           <div className="space-y-2">
             {intents.length === 0 ? (
-              <EmptyPanel variant="intents" title="No intents parsed" />
+              <StateLine as="div">No intents parsed</StateLine>
             ) : (
               intents.map((intent, idx) => (
                 <ParseIntentCard key={idx} intent={intent} index={idx} />
@@ -245,7 +232,7 @@ export function ParseAnalysisDetail({
   }
 
   if (isLoading && fields.length > 0) {
-    return <LoadingBlock variant="debugTall">Loading analysis...</LoadingBlock>
+    return <LoadingBlock>Loading analysis...</LoadingBlock>
   }
 
   if (!camperName || fields.length === 0) {
@@ -255,18 +242,14 @@ export function ParseAnalysisDetail({
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="font-display text-foreground text-xl font-bold">Details</h3>
-            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+            <Chip shape="pill" tone="stone">
               Select a camper
             </Chip>
           </div>
         </div>
 
         {/* Empty state content */}
-        <EmptyPanel
-          variant="debugDetail"
-          icon={User}
-          title="Select a camper to view their fields"
-        />
+        <EmptyPanel icon={User} title="Select a camper to view their fields" />
       </div>
     )
   }
@@ -291,7 +274,7 @@ export function ParseAnalysisDetail({
             )}
           </h3>
           {camperCmId && (
-            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+            <Chip shape="pill" tone="stone">
               CM ID: {camperCmId}
             </Chip>
           )}

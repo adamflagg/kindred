@@ -6,14 +6,20 @@
  * parties into spaces, because a family holds a whole cabin.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../kit/chipLooks'
 import WeekendSessionList from './WeekendSessionList'
 
-const summaryQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const summaryQuery = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
 
 vi.mock('../hooks/useWeekendRoster', () => ({
   useWeekendSummary: () => summaryQuery,
@@ -203,6 +209,12 @@ describe('cancelled weekends', () => {
     expect(screen.getByText('123')).toBeInTheDocument()
   })
 
+  it('gives a row\'s "need a cabin" pill the roomier size, and leaves the word beside its name small', () => {
+    render(<WeekendSessionList />, { wrapper })
+    expect(screen.getByText('123 need a cabin')).toHaveClass(...CHIP_SHAPES.row.split(' '))
+    expect(screen.getByText('Adult')).toHaveClass(...CHIP_SHAPES.pill.split(' '))
+  })
+
   it('stops counting a cancelled weekend toward "need a cabin"', () => {
     // Asking staff to house 123 families for a weekend that is not happening
     // is the whole complaint in kindred#2092.
@@ -238,6 +250,22 @@ describe('query states', () => {
     summaryQuery.error = new Error('boom')
     render(<WeekendSessionList />, { wrapper })
     expect(screen.getByText(/Failed to load weekend sessions data: boom/i)).toBeInTheDocument()
+  })
+
+  it('offers Try again when the sessions query fails', () => {
+    summaryQuery.data = undefined
+    summaryQuery.error = new Error('boom')
+    render(<WeekendSessionList />, { wrapper })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(summaryQuery.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the list on screen when only a later refresh fails', () => {
+    summaryQuery.data = { year: 2026, weekends: [] }
+    summaryQuery.error = new Error('boom')
+    render(<WeekendSessionList />, { wrapper })
+    expect(screen.getByText('No weekends found')).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).not.toBeInTheDocument()
   })
 })
 

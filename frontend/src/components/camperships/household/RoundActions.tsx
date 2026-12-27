@@ -10,7 +10,7 @@ import {
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { cancelled } from '../requests/ticks'
 import { LOADED_LOCKS } from './cardEdits'
 import type { RoundLine } from './householdModel'
@@ -329,7 +329,7 @@ export function RoundNextAction({
           onClick={() => send(amount)}
         >
           {/* #2996: the label is the confirmation, so it names what the tick locks, the whole decided amount. */}
-          {`Mark Posted · locks ${formatMoney(amount)}`}
+          {`Mark Posted · locks ${formatExactMoney(amount)}`}
         </button>
         {error !== null && <span className={REFUSAL_NOTE}>{error}</span>}
         {offer !== null && (
@@ -339,7 +339,7 @@ export function RoundNextAction({
             disabled={posted.isPending}
             onClick={() => send(offer)}
           >
-            {`Mark Posted at ${formatMoney(offer)}`}
+            {`Mark Posted at ${formatExactMoney(offer)}`}
           </button>
         )}
       </div>
@@ -451,7 +451,7 @@ export function LateMatchAction({
           )
         }}
       >
-        {`Mark Posted · locks ${formatMoney(late.amount)}`}
+        {`Mark Posted · locks ${formatExactMoney(late.amount)}`}
       </button>
       {error !== null && <span className={REFUSAL_NOTE}>{error}</span>}
     </div>

@@ -411,6 +411,14 @@ describe('the two sections', () => {
     )
   })
 
+  it('keeps every row as wide as its headings, so a prior figure sits under its own', async () => {
+    show()
+    const rows = within(await table('Family Camp 1')).getAllByRole('row')
+    const width = (r: HTMLElement) =>
+      [...r.querySelectorAll<HTMLTableCellElement>('th, td')].reduce((n, c) => n + c.colSpan, 0)
+    expect(rows.map(width)).toEqual(rows.map(() => width(rows[0]!)))
+  })
+
   it("adds up last year's programs no row continues, then the total", async () => {
     show()
     expect(cells(await rowOf('Not offered in 2027'))).toEqual([
@@ -433,7 +441,12 @@ describe('the two sections', () => {
     show()
     await screen.findByText('All programs')
     expect(screen.queryByText('Grand Total')).not.toBeInTheDocument()
-    expect(cells(await rowOf('Summer total')).slice(0, 3)).toEqual(['Summer total', '400', '300'])
+    expect(cells(await rowOf('Summer total')).slice(0, 4)).toEqual([
+      'Summer total',
+      '400',
+      'Max not set',
+      '300',
+    ])
     expect(cells(await rowOf('All programs')).slice(0, 7)).toEqual([
       'All programssummer, weekends and Bay Area',
       ...['576', '429', '--', '11', '74.5%', '−147'],
@@ -662,19 +675,19 @@ describe('the file', () => {
     await screen.findByText('All programs')
     const lines = await csv()
     expect(lines[0]).toBe(
-      'Section,Session,Goal,Enrolled,Boys,Girls,Infants,Waitlisted,% Goal,vs Budget,Prior Yr,vs same point,2yr Prior,Budget Rev,Actual Rev,Delta $,Rev %'
+      'Section,Session,Goal,Max,Enrolled,Boys,Girls,Infants,Waitlisted,% Goal,vs Budget,Prior Yr,vs same point,2yr Prior,Budget Rev,Actual Rev,Delta $,Rev %'
     )
     const at = lines.findIndex((l) => l.startsWith(',Summer total,'))
     expect(at).toBeGreaterThan(0)
     expect(lines.slice(at + 1).filter(Boolean)).toEqual([
-      'Weekend Programs,Family Camp 1,90,100,,,4,7,111.1,10,70,30,60,63000,68500,5500,108.7',
-      "Weekend Programs,Women's Weekend,50,20,,,,0,40,-30,32,-12,44,37500,15000,-22500,40",
-      'Weekend Programs,Not offered in 2027,,,,,,,,,26,-26,31,,,,',
-      'Weekend Programs,Total,140,120,,,4,7,111.1,10,128,-8,135,63000,68500,5500,108.7',
-      'Bay Area Programs,B*Mitzvah Y1 East Bay,16,4,3,1,,0,25,-12,9,-5,7,48000,12000,-36000,25',
-      'Bay Area Programs,Hebrew,20,5,2,3,,0,25,-15,8,-3,12,,,,',
-      'Bay Area Programs,Total,36,9,,,,7,111.1,10,17,-8,19,63000,68500,5500,108.7',
-      ',All programs,576,429,,,,11,74.5,-147,425,4,414,63000,68500,5500,108.7',
+      'Weekend Programs,Family Camp 1,90,,100,,,4,7,111.1,10,70,30,60,63000,68500,5500,108.7',
+      "Weekend Programs,Women's Weekend,50,,20,,,,0,40,-30,32,-12,44,37500,15000,-22500,40",
+      'Weekend Programs,Not offered in 2027,,,,,,,,,,26,-26,31,,,,',
+      'Weekend Programs,Total,140,,120,,,4,7,111.1,10,128,-8,135,63000,68500,5500,108.7',
+      'Bay Area Programs,B*Mitzvah Y1 East Bay,16,,4,3,1,,0,25,-12,9,-5,7,48000,12000,-36000,25',
+      'Bay Area Programs,Hebrew,20,,5,2,3,,0,25,-15,8,-3,12,,,,',
+      'Bay Area Programs,Total,36,,9,,,,7,111.1,10,17,-8,19,63000,68500,5500,108.7',
+      ',All programs,576,,429,,,,11,74.5,-147,425,4,414,63000,68500,5500,108.7',
     ])
   })
 

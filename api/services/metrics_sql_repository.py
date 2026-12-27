@@ -23,9 +23,9 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 from .metrics_repository import (
+    ADDITIONAL_ADULTS_FIELD,
     APPLICATION_FORM_FIELDS,
     PERSON_FIELDS,
     TOTAL_ADULTS_FIELD,
@@ -439,57 +439,6 @@ class MetricsSQLRepository:
         return all_results
 
     # ------------------------------------------------------------------
-    # 6. fetch_bunk_plans
-    # ------------------------------------------------------------------
-
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk plans with bunk expansion."""
-        sql = """SELECT bp.session, bp.year,
-                        b.name AS _bunk_name, b.gender AS _bunk_gender
-                 FROM bunk_plans bp
-                 JOIN bunks b ON bp.bunk = b.id
-                 WHERE bp.year = ?"""
-        params: list[Any] = [year]
-
-        if session_pb_ids:
-            placeholders = ",".join("?" for _ in session_pb_ids)
-            sql += f" AND bp.session IN ({placeholders})"
-            params.extend(session_pb_ids)
-
-        rows = self._query(sql, params)
-        return [
-            SimpleNamespace(
-                session=r["session"],
-                year=r["year"],
-                expand={
-                    "bunk": SimpleNamespace(
-                        name=r["_bunk_name"],
-                        gender=r["_bunk_gender"],
-                    ),
-                },
-            )
-            for r in rows
-        ]
-
-    # ------------------------------------------------------------------
-    # 7. fetch_capacity_config
-    # ------------------------------------------------------------------
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried a
-        ``config_key="default"`` row that was never seeded, so this always
-        silently fell back to 12. Now returns ``DEFAULT_BUNK_CAPACITY``
-        directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
-
-    # ------------------------------------------------------------------
     # 9. fetch_attendees_with_persons
     # ------------------------------------------------------------------
 
@@ -751,13 +700,20 @@ class MetricsSQLRepository:
     async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
         """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
         holds it (``family_camp_people.py``)."""
+        return self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    def _form_answers(self, year: int, field: str) -> dict[int, str]:
         rows = self._query(
             """SELECT p.cm_id, v.value
                FROM person_custom_values v
                JOIN persons p ON p.id = v.person
                WHERE v.year = ? AND v.value != ''
                  AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name = ?)""",
-            (year, TOTAL_ADULTS_FIELD),
+            (year, field),
         )
         return {int(r["cm_id"]): r["value"] for r in rows}
 

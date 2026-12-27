@@ -5,7 +5,7 @@ import { describe, it, vi } from 'vitest'
 
 import SocialNetworkGraph from '../../components/SocialNetworkGraph'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -72,11 +72,7 @@ describe('state capture: social graph', () => {
     vi.stubGlobal('Worker', SilentWorker)
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
     const el = await screen.findByText('Computing layout...', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'social-network-graph-computing-layout',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
-    )
+    expectFixture('state', 'social-network-graph-computing-layout', stateOuterHtml(el))
     vi.unstubAllGlobals()
   })
 })

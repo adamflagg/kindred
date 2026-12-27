@@ -1,8 +1,8 @@
 /**
- * The button faces C2's one set left as they were (#3803), each exactly as its call site drew it: the Summer board's
- * header and season bar, where colour tells the actions apart, and the names, fold-out headings and one-offs. All
- * provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN_SOFT`, `KIT_BTN2`, `KIT_BTN_DANGER`,
- * `KIT_ROW_BTN`, `KIT_GLYPH_BTN`, `KIT_LINK*` and `KIT_QUIET_LINK*`.
+ * The button faces C2's one set left as they were (#3803), each exactly as its call site drew it: the two boards'
+ * headers and season bars (Summer's and Weekend's), where colour tells the actions apart, and the names, fold-out
+ * headings and one-offs. All provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN_SOFT`,
+ * `KIT_BTN2`, `KIT_BTN_DANGER`, `KIT_ROW_BTN`, `KIT_GLYPH_BTN`, `KIT_LINK*` and `KIT_QUIET_LINK*`.
  * A key holds the look; placement utilities (margins, w-full, flex-1, ...) stay at the call site.
  */
 
@@ -10,7 +10,7 @@ import { REPORT_TITLE } from './reportStyles'
 import { KIT_LABEL, KIT_SMALL } from './tokens'
 
 export const BUTTON_LOOK = {
-  // The Summer board's header and its season bar.
+  // The board headers and the season bars.
   lodgeAccentIcon:
     'btn-accent flex items-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2',
   lodgeSecondaryIconDim:
@@ -20,6 +20,8 @@ export const BUTTON_LOOK = {
   lodgeSplitCaret:
     'btn-primary hover:bg-primary/80 flex items-center gap-1 rounded-none rounded-r-xl px-2 py-2 disabled:cursor-not-allowed',
   lodgeSecondaryIcon: 'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm',
+  lodgeSecondaryIconMuted:
+    'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground',
   lodgeGhostIconMuted: 'btn-ghost text-muted-foreground hover:text-foreground p-1.5',
   lodgeGhostIcon: 'btn-ghost p-2',
   lodgeSecondaryNav: 'btn-secondary nav-btn-icon-only px-4 py-2',

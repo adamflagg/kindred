@@ -29,13 +29,14 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
   SUMMER_TOTAL,
   countsLessThanEnrolled,
+  maxCountsLessThanEnrolled,
   forecastCsvHeaders,
   forecastCsvRows,
   forecastSortValue,
@@ -46,7 +47,7 @@ import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from
 import { ForecastLengthTable } from './ForecastLengthTable'
 import { ForecastPrograms } from './ForecastPrograms'
 import { csvBasisOf, programCsvRows, sectionsOf } from './forecastPrograms'
-import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
+import { ForecastSessionNotes, GoalCountNote, MaxCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
@@ -125,7 +126,7 @@ export default function ForecastPage() {
   )
 
   if (isLoading) {
-    return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
+    return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 
   if (error) {
@@ -145,9 +146,7 @@ export default function ForecastPage() {
   // No summer session yet: the programs below still show, or say they are loading or failed
   const noSummer = data.sessions.length === 0 && !lengthAlone
   const nothing = noSummer && (
-    <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-      No forecast data available for the selected filters
-    </StateLine>
+    <EmptyPanel title="No forecast data available for the selected filters" />
   )
   if (noSummer && !withPrograms && !(allSummer && (programs.isLoading || programs.error)))
     return nothing
@@ -208,7 +207,17 @@ export default function ForecastPage() {
   )
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
-  const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
+  const everySession = sections.flatMap((s) => s.groups.map((g) => g.session))
+  const grandNotes = showGrandTotal
+    ? [
+        ...(countsLessThanEnrolled(grand_total)
+          ? [{ key: 'goal-total', text: <GoalCountNote total={grand_total} rows={everySession} /> }]
+          : []),
+        ...(maxCountsLessThanEnrolled(grand_total)
+          ? [{ key: 'max-total', text: <MaxCountNote total={grand_total} rows={everySession} /> }]
+          : []),
+      ]
+    : []
   const csvColumns = {
     withSection: showSectionHeadings || withPrograms,
     showPrior,
@@ -291,7 +300,7 @@ export default function ForecastPage() {
             <>
               <div>
                 <ForecastHeading>By session</ForecastHeading>
-                <StateLine tone="muted" as="div">
+                <StateLine as="div">
                   {noProgramIn(duration, currentYear, data.length_teens_only)}
                 </StateLine>
               </div>
@@ -325,27 +334,10 @@ export default function ForecastPage() {
               </tbody>
             </ForecastFrame>
           )}
-          {grandGoalNote && (
-            <ForecastNotes
-              testId="forecast-total-notes"
-              notes={[
-                {
-                  key: 'goal-total',
-                  text: (
-                    <GoalCountNote
-                      total={grand_total}
-                      rows={sections.flatMap((s) => s.groups.map((g) => g.session))}
-                    />
-                  ),
-                },
-              ]}
-            />
-          )}
+          <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
           {shown && <ForecastPrograms data={shown} summerBasis={data.prior_basis} />}
           {allSummer && programs.isLoading && (
-            <LoadingBlock variant="pageMuted">
-              Loading weekend and Bay Area programs...
-            </LoadingBlock>
+            <LoadingBlock>Loading weekend and Bay Area programs...</LoadingBlock>
           )}
           {allSummer && programs.error && !shown && (
             <LoadError

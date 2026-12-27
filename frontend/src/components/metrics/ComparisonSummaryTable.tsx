@@ -20,6 +20,7 @@ import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 import { useWaiting } from '../../kit/waiting'
+import { EmptyPanel } from '../../kit/States'
 import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
@@ -131,7 +132,7 @@ export function ComparisonSummaryTable({
         <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
-        <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
+        <EmptyPanel frame={false} title="No data to compare" />
       </Card>
     )
   }
@@ -289,18 +290,15 @@ export function ComparisonSummaryTable({
                     {row.skipChange ? null : (
                       <span className="flex items-center justify-end gap-1">
                         {unmatched ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="gray-100.gray-700.d-gray-800.gray-300">
+                          <Chip shape="pill" tone="stone">
                             {unmatched}
                           </Chip>
                         ) : isNew ? (
-                          <Chip
-                            shape="r-1.5x0.5-xs-m"
-                            tone="forest-100.forest-700.d-forest-900_30.forest-300"
-                          >
+                          <Chip shape="pill" tone="ok">
                             NEW
                           </Chip>
                         ) : isGone ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+                          <Chip shape="pill" tone="red">
                             GONE
                           </Chip>
                         ) : (

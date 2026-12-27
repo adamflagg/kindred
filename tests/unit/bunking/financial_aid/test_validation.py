@@ -122,7 +122,7 @@ def test_a_minimum_that_decides_only_the_cheaper_programs_names_the_dearest_of_t
     assert note == "Camp table, tier 6: Summer at $4,000 gets $80, so the $100 minimum applies"
 
 
-def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_whole() -> None:
+def test_a_figure_with_cents_is_shown_in_whole_dollars() -> None:
     rules = with_levers(
         fictional_rules(),
         {
@@ -132,7 +132,23 @@ def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_
         },
     )
     assert _bind_notes(rules)["award_tables.camp.tiers.6"] == (
-        "Camp table, tier 6: Summer at $830 gets $70.55, so the $108 minimum applies, "
+        "Camp table, tier 6: Summer at $830 gets $71, so the $108 minimum applies, "
+        "and to every cheaper program on this table"
+    )
+
+
+def test_an_award_only_cents_below_the_minimum_keeps_its_cents() -> None:
+    # In whole dollars it would read "gets $108, so the $108 minimum applies".
+    rules = with_levers(
+        fictional_rules(),
+        {
+            "cost.tuition": {**dict.fromkeys(("1000101", "1000102", "1000103", "1000301"), "1000"), "1000104": "5000"},
+            "award_tables.camp.tiers.6.r1_pct": "10.76",
+            "awards.minimum": "108",
+        },
+    )
+    assert _bind_notes(rules)["award_tables.camp.tiers.6"] == (
+        "Camp table, tier 6: Summer at $1,000 gets $107.60, so the $108 minimum applies, "
         "and to every cheaper program on this table"
     )
 
@@ -1174,6 +1190,19 @@ def test_an_ag_price_that_differs_from_its_parents_warns() -> None:
         "AG sessions use their parent's price on screen"
     )
     assert (issue.section, issue.path, issue.session_cm_ids) == ("cost", "cost.tuition.1000199", [1000199])
+
+
+def test_an_ag_price_only_cents_from_its_parents_keeps_the_cents() -> None:
+    tuition = {**fictional_rules_json()["cost"]["tuition"], "1000199": "2000.25"}
+    rules = with_levers(fictional_rules(), {"cost.tuition": tuition})
+    context = ValidationContext(
+        sessions=[
+            SessionRef(cm_id=1000199, session_type="ag", parent_id=1000101, name="AG Session 2"),
+            SessionRef(cm_id=1000101, name="Session 2"),
+        ]
+    )
+    issue = next(i for i in validate_rules(rules, context).warnings if i.code == "ag_price_differs")
+    assert "($2,000.25), different from its parent Session 2's ($2,000);" in issue.message
 
 
 def test_an_ag_price_equal_to_its_parents_or_with_no_parent_does_not_warn() -> None:

@@ -87,7 +87,7 @@
   --radius-pill: 9999px;
 
   /* Typography Scale - More Expressive */
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces', 'Fraunces-fallback', Georgia, serif;
   --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -269,6 +269,53 @@
   h6 {
     font-family: var(--font-sans);
     @apply text-lg font-semibold;
+  }
+
+  /* `h1.font-display`: that class sets its own spacing above, and a heading keeps the heading's. */
+  h1,
+  h2,
+  h1.font-display,
+  h2.font-display {
+    letter-spacing: -0.025em;
+  }
+
+  h3,
+  h4,
+  h3.font-display {
+    letter-spacing: -0.015em;
+  }
+
+  h5,
+  h6 {
+    letter-spacing: -0.01em;
+  }
+
+  @media print {
+    h1,
+    h2,
+    h3 {
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+  }
+
+  /*
+   * A heading of 14px and under is set like the words around it: the serif is for page, dialog and card
+   * titles (owner, 2026-12-23, #2954). CSS cannot ask for a computed size, so this reads the size class;
+   * styles/headings.test.ts checks it against every heading in the app. A title that is 14px on a phone and
+   * larger on a desktop keeps the serif by asking for it: `font-display`.
+   */
+  :is(h1, h2, h3):not(.font-display):is(
+      .text-sm,
+      .text-xs,
+      [class*='text-[14px]'],
+      [class*='text-[13'],
+      [class*='text-[12'],
+      [class*='text-[11'],
+      [class*='text-[10']
+    ) {
+    font-family: inherit;
+    letter-spacing: inherit;
+    font-feature-settings: inherit;
   }
 
   /* Selection styling */
@@ -684,12 +731,6 @@
     @apply transition-all duration-500 ease-out;
   }
 
-  /* Spinner */
-  .spinner-lodge {
-    @apply h-6 w-6 animate-spin;
-    @apply border-muted border-t-primary rounded-full border-2;
-  }
-
   /* Satisfaction indicators - compact status icons */
   .sat-icon {
     @apply h-4 w-4 rounded-full text-[10px] font-bold;
@@ -716,13 +757,6 @@
   }
   .dark .sat-icon-unknown {
     @apply bg-bark-600 text-bark-200;
-  }
-  .sat-spinner {
-    @apply h-3.5 w-3.5 animate-spin rounded-full;
-    @apply border-forest-200 border-t-forest-600 border-2;
-  }
-  .dark .sat-spinner {
-    @apply border-forest-700 border-t-forest-400;
   }
 
   /* Divider with pine needle motif */
@@ -1275,8 +1309,8 @@
 .request-table-grid {
   display: grid;
   /* Columns: checkbox+expand | requester | request | type | confidence | status | actions */
-  grid-template-columns: 64px 240px 260px 160px 100px 140px 120px;
-  min-width: 1084px;
+  grid-template-columns: 64px 252px 260px 160px 100px 140px 120px;
+  min-width: 1096px;
 }
 
 /* ============================================

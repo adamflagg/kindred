@@ -19,6 +19,7 @@ import {
   cappedWords,
   groupsFromWords,
   notPlacedWords,
+  roundedWords,
   columnHead,
   developmentTable,
   datedSeasons,
@@ -375,10 +376,10 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
 
   it('fill each rebuilt season, zero where it has none, and stay blank as reported', () => {
     expect(lines.map(texts)).toEqual([
-      ['Grantor A', '$12,000.50', '—', '$500'],
+      ['Grantor A', '$12,001', '—', '$500'],
       ['Grantor B', '$0', '—', '$250'],
       ['Grantor E', '$27,000', '—', '$0'],
-      ['Grantor F', '$999.50', '—', '$0'],
+      ['Grantor F', '$1,000', '—', '$0'],
     ])
   })
 
@@ -410,7 +411,7 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
       })),
     })
     const i = withDay.findIndex((r) => texts(r)[0] === 'Outside grants')
-    expect(texts(withDay[i + 1])).toEqual(['Grantor A', '$12,000.50', '—', '$500', '$100'])
+    expect(texts(withDay[i + 1])).toEqual(['Grantor A', '$12,001', '—', '$500', '$100'])
     expect(texts(withDay[i + 3])).toEqual(['Grantor E', '$27,000', '—', '$0', '$0'])
   })
 
@@ -442,7 +443,7 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
       copyOf,
       [
         ['$27,000', '—', '$0'],
-        ['$999.50', '—', '$0'],
+        ['$1,000', '—', '$0'],
       ],
     ],
   ])('%s follows the screen, and nothing from 2026 on moves', (_, exported, pastOnly) => {
@@ -641,7 +642,7 @@ describe('one line per funder (owner 2026-12-22)', () => {
   it('adds a funder’s groups up in every column: a null only where every part is null, $0 stays $0', () => {
     expect(outside.map(texts)).toEqual([
       // two groups and no group
-      ['Grantor A', '$500', '—', '$1,350.30', '$810'],
+      ['Grantor A', '$500', '—', '$1,350', '$810'],
       // this season in one group, only past money in the other
       ['Grantor B', '$500', '—', '$600', '$0'],
       // the same funder's incentive money stays apart
@@ -668,7 +669,7 @@ describe('one line per funder (owner 2026-12-22)', () => {
       past_sources: [],
     })
     expect(under(mixed, 'Outside grants').map(texts)).toEqual([
-      ['Grantor A', '$5', '—', '$1,100.10', '—'],
+      ['Grantor A', '$5', '—', '$1,100', '—'],
     ])
   })
 
@@ -756,13 +757,7 @@ describe('one line per funder (owner 2026-12-22)', () => {
   it('moves no other row: every group, Money in no group and each total read as they did', () => {
     const rest = rows.filter((r) => !isFunder(r))
     expect(rest).toEqual(developmentRows({ ...dev, sources: [], past_sources: [] }))
-    expect(rest.map(texts)).toContainEqual([
-      'Camp & Quest',
-      '$9,000',
-      '$9,500',
-      '$4,300.10',
-      '$900',
-    ])
+    expect(rest.map(texts)).toContainEqual(['Camp & Quest', '$9,000', '$9,500', '$4,300', '$900'])
     expect(rest.map(texts)).toContainEqual(['Money in no group', '$100', '—', '$230', '$10'])
   })
 
@@ -800,7 +795,7 @@ describe('one line per funder (owner 2026-12-22)', () => {
     })
     expect(facts('Grantor C')).toMatchObject({ pool: { short: 'C&Q' }, noGroup: 'needs a group' })
     expect(titleOf(rows, 'Grantor A')).toBe(
-      'Grantor A (another funder · need-based · Camp & Quest, Weekend Programs · part in no group) · 2027: Camp & Quest $1,000.10, Weekend Programs $250.20, no group $100'
+      'Grantor A (another funder · need-based · Camp & Quest, Weekend Programs · part in no group) · 2027: Camp & Quest $1,000, Weekend Programs $250, no group $100'
     )
     expect(titleOf(rows, 'Grantor C')).toBe(
       'Grantor C (another funder · need-based · Camp & Quest · part in no group · needs a group) · 2027: Camp & Quest $200, no group $50'
@@ -1048,5 +1043,20 @@ describe("a camp fund's line and the incentive part of the total", () => {
     expect(developmentRows(DEVELOPMENT_GRANTORS).map((r) => texts(r)[0])).not.toContain(
       'Fictional Match'
     )
+  })
+})
+
+describe('the whole-dollar note (owner 2026-12-24)', () => {
+  const inDollars = (figure: number) => {
+    const [row] = DEVELOPMENT.rows.filter((r) => r.unit === 'dollars')
+    if (row === undefined) throw new Error('fixture')
+    return developmentRows({ ...DEVELOPMENT, rows: [{ ...row, values: [figure] }], sources: [] })
+  }
+
+  it('says why a total can look $1 off, only where a figure has cents', () => {
+    expect(roundedWords(inDollars(1200.4))).toBe(
+      'Shown in whole dollars, added up with the cents, so a total can look $1 off.'
+    )
+    expect(roundedWords(inDollars(1200))).toBeNull()
   })
 })

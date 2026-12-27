@@ -27,8 +27,6 @@ export type ReportValue =
   | (ReportValueBase & {
       readonly kind: 'money'
       readonly value: number | null
-      /** The screen rounds to the whole dollar; Copy and the CSV keep the exact figure (ux3 statistics-6). */
-      readonly whole?: true | undefined
     })
   | (ReportValueBase & { readonly kind: 'count'; readonly value: number | null })
   | (ReportValueBase & { readonly kind: 'pct'; readonly value: number | null })
@@ -41,18 +39,10 @@ export type ReportValue =
 
 // A `note` is a muted second line under the figure (RPT-1's band words): drawn on screen only, never
 // in Copy or the CSV.
+/** Money: whole dollars on screen and in Copy, the exact figure in the CSV (D74, amended 2026-12-24). */
 export const moneyValue = (value: number | null | undefined): ReportValue => ({
   kind: 'money',
   value: value ?? null,
-})
-/**
- * Money the screen draws in whole dollars, as the final mocks do ("$1,337,495"); Copy and the CSV carry the exact
- * figure, cents and all (ux3 statistics-6, coordinator ruling 2026-10-10).
- */
-export const wholeMoneyValue = (value: number | null | undefined): ReportValue => ({
-  kind: 'money',
-  value: value ?? null,
-  whole: true,
 })
 /**
  * An average (Avg ask, Avg request, Avg award): whole dollars, as every Reports mock draws them. The

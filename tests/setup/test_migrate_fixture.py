@@ -110,3 +110,32 @@ def test_rekey_gives_the_committed_fixture_new_people_ids_and_keeps_its_joins(tm
     assert not {pb for pb, _, _, _ in after_persons} & {pb for pb, _, _, _ in before_persons}
     # The fake names follow the new ids, so they are drawn afresh.
     assert sorted(name for *_, name in after_persons) != sorted(name for *_, name in before_persons)
+
+
+def test_a_refresh_keeps_no_statistics_free_pages_or_row_numbers(tmp_path):
+    """PocketBase analyses the DB it migrates and SQLite numbers the rows as they come and go: the
+    refresh writes a file that keeps neither, with every row unchanged."""
+    db = _fixture_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.execute("ANALYZE")
+    conn.execute("UPDATE sqlite_stat1 SET stat = '987654 1'")
+    conn.execute("UPDATE persons SET rowid = rowid + 5000")
+    rows = conn.execute("SELECT * FROM persons ORDER BY rowid").fetchall()
+    conn.commit()
+    conn.close()
+    artifact = tmp_path / "out" / "data.db.gz"
+    artifact.parent.mkdir()
+
+    assert migrate_fixture._compact_gate_and_write(db, artifact, ["zzbrandtoken"]) == 0
+
+    after = tmp_path / "after.db"
+    with gzip.open(artifact, "rb") as fin, open(after, "wb") as fout:
+        shutil.copyfileobj(fin, fout)
+    conn = sqlite3.connect(after)
+    try:
+        assert conn.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").fetchall() == []
+        assert conn.execute("PRAGMA freelist_count").fetchone() == (0,)
+        assert conn.execute("SELECT max(rowid) FROM persons").fetchone() == (len(rows),)
+        assert conn.execute("SELECT * FROM persons ORDER BY rowid").fetchall() == rows
+    finally:
+        conn.close()

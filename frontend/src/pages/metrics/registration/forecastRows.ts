@@ -10,6 +10,7 @@ import { vsPriorLabel, type PriorBasis } from './forecastFormat'
 export type ForecastField =
   | 'name'
   | 'goal'
+  | 'max'
   | 'enrolled'
   | 'waitlisted'
   | 'pctGoal'
@@ -36,6 +37,8 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
       return sessionName(s.session_name, s.session_type, 'short')
     case 'goal':
       return s.participant_goal
+    case 'max':
+      return s.max ?? null
     case 'enrolled':
       return s.enrolled
     case 'waitlisted':
@@ -65,6 +68,11 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
 export const countsLessThanEnrolled = (total: SessionForecast | null | undefined): boolean =>
   total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
 
+/** The same for its Max: only the sessions whose Max is set (#2942). */
+export const maxCountsLessThanEnrolled = (
+  total: Pick<SessionForecast, 'enrolled' | 'max_enrolled'> | null | undefined
+): boolean => total?.max_enrolled != null && total.max_enrolled !== total.enrolled
+
 /** The row that adds every summer section up. Weekend and Bay Area programs are never in it. */
 export const SUMMER_TOTAL = 'Summer total'
 
@@ -83,7 +91,7 @@ export const outsideChange = (row: ForecastOutsideRow) =>
     ? null
     : (row.enrolled ?? 0) - (row.prior_year_count ?? 0)
 
-/** One line of the file: a session's figures, or a program's, which alone has infants. */
+/** One line of the file: a session's figures, or a program's: only it has infants, and it has no Max. */
 export type CsvFigures = Pick<
   ApiProgramForecast,
   | 'participant_goal'
@@ -101,7 +109,8 @@ export type CsvFigures = Pick<
   | 'actual_revenue'
   | 'revenue_delta'
   | 'revenue_pct'
->
+> &
+  Pick<SessionForecast, 'max'>
 export type CsvLine = Array<string | number | null>
 
 export interface CsvColumns {
@@ -126,6 +135,7 @@ export function csvLine(
     ...(withSection ? [section] : []),
     name,
     now?.participant_goal ?? null,
+    now?.max ?? null,
     now?.enrolled ?? null,
     now?.enrolled_boys ?? null,
     now?.enrolled_girls ?? null,
@@ -156,6 +166,7 @@ export function forecastCsvHeaders(
     ...(withSection ? ['Section'] : []),
     'Session',
     'Goal',
+    'Max',
     'Enrolled',
     'Boys',
     'Girls',

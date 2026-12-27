@@ -26,6 +26,7 @@ vi.mock('./useSyncStatusAPI', () => ({
   },
 }))
 
+import { queryKeys } from '../utils/queryKeys'
 import { useAnalyticsSyncRefetch } from './useAnalyticsSyncRefetch'
 
 interface Job {
@@ -56,7 +57,7 @@ function setup(year = 2027) {
     wrapper,
     initialProps: { y: year },
   })
-  return { invalidate, rerender: () => hook.rerender({ y: year }) }
+  return { client, invalidate, rerender: () => hook.rerender({ y: year }) }
 }
 
 beforeEach(() => {
@@ -80,6 +81,15 @@ describe('useAnalyticsSyncRefetch', () => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['metrics'] })
     }
   )
+
+  it('reads Session Availability again too, when the hourly enrollment sync finishes', () => {
+    const { client, rerender } = setup()
+    const availability = queryKeys.sessionAvailability(2027, 'main,embedded')
+    client.setQueryData(availability, { sessions: [] })
+    scoped[2027] = season({ attendees: done('2026-10-27T11:00:05Z') })
+    rerender()
+    expect(client.getQueryState(availability)?.isInvalidated).toBe(true)
+  })
 
   it('leaves Analytics alone when only the bunk assignments run (nothing it reads)', () => {
     const { invalidate, rerender } = setup()

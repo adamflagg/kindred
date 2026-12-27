@@ -229,7 +229,6 @@ function NoRulesYet({
   const [error, setError] = useState<string | null>(null)
   return (
     <EmptyPanel
-      variant="seasonNone"
       title={`No rules for ${String(year)} yet.`}
       action={
         <>
@@ -259,7 +258,7 @@ function NoRulesYet({
                 : `Start ${String(year)} from ${String(year - 1)}'s Rules`}
             </button>
           )}
-          {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
+          {error !== null && <p className={`${TEXT_LOOK.amberNote} mt-2`}>{error}</p>}
         </>
       }
     />
@@ -267,7 +266,7 @@ function NoRulesYet({
 }
 
 function Missing({ text, children }: { text: string; children?: ReactNode }) {
-  return <EmptyPanel variant="seasonMissing" title={text} action={children} />
+  return <EmptyPanel title={text} action={children} />
 }
 
 /** One section as a card shows it: its words, content (null: never approved), changes and issues. */

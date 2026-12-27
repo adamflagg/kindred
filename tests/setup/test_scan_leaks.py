@@ -11,6 +11,7 @@ import importlib
 import json
 import sqlite3
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -873,3 +874,113 @@ def test_grade_ordinals_never_count_as_real_values(scan_module):
     tokens = scan_module._denylist_token_set(["5th Street Academy", "Riverside 1st Avenue", "3rd Ward", "12th Hall"])
     assert not tokens & {"1st", "2nd", "3rd", "5th", "8th", "12th"}
     assert "riverside" in tokens
+
+
+# ---------------------------------------------------------------------------
+# Leftovers SQLite keeps outside the cells: planner statistics, free pages, row numbers
+# ---------------------------------------------------------------------------
+
+
+def _leftover_db(path: Path, *statements: str) -> Path:
+    """Three clean persons with an index, then ``statements``."""
+    _make_db(
+        path,
+        persons_rows=[(f"p{i}", "Emma", "Johnson", "emma.johnson@example.com", "555-0101") for i in range(3)],
+        financial_rows=[],
+    )
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.execute("CREATE INDEX idx_persons_last ON persons (last_name)")
+    for statement in statements:
+        conn.execute(statement)
+    conn.close()
+    return path
+
+
+def _categories(scan_module: ModuleType, db: Path) -> list[tuple[str, str]]:
+    return [(v.category, v.table) for v in scan_module.scan(str(db))]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE sqlite_stat1 SET stat = '7 7' WHERE idx = 'idx_persons_last'",  # another row count
+        "UPDATE sqlite_stat1 SET stat = '3 1' WHERE idx = 'idx_persons_last'",  # another spread of values
+        "INSERT INTO sqlite_stat1 VALUES ('persons', 'idx_gone', '3 1')",  # an index the file lacks
+    ],
+)
+def test_flags_planner_statistics_that_do_not_fit_their_table(tmp_path, scan_module, statement):
+    db = _leftover_db(tmp_path / "artifact.db", "ANALYZE", statement)
+    assert _categories(scan_module, db) == [("foreign_statistics", "persons")]
+
+
+def test_flags_planner_statistics_for_an_empty_table(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "ANALYZE",
+        "INSERT INTO sqlite_stat1 VALUES ('financial_transactions', NULL, '7')",
+    )
+    assert _categories(scan_module, db) == [("foreign_statistics", "financial_transactions")]
+
+
+def test_a_files_own_planner_statistics_pass(tmp_path, scan_module):
+    db = _leftover_db(tmp_path / "artifact.db", "ANALYZE")
+    before = db.read_bytes()
+    assert _categories(scan_module, db) == []
+    assert db.read_bytes() == before, "the scan must not write to the artifact"
+
+
+def test_flags_statistics_samples_the_file_cannot_explain_without_printing_them(tmp_path, scan_module):
+    """sqlite_stat4 holds whole sample values. Not every SQLite build can create the table, so the
+    test plants it the way the file would carry it."""
+    db = _leftover_db(tmp_path / "artifact.db")
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE placeholder (tbl, idx, neq, nlt, ndlt, sample)")
+    conn.execute(
+        "INSERT INTO placeholder VALUES ('persons', 'idx_persons_last', '1', '0', '0', ?)", (PLANTED_REAL_NAME,)
+    )
+    conn.execute("PRAGMA writable_schema=ON")
+    conn.execute(
+        "UPDATE sqlite_master SET name = 'sqlite_stat4', tbl_name = 'sqlite_stat4', "
+        "sql = 'CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)' WHERE name = 'placeholder'"
+    )
+    conn.commit()
+    conn.close()
+    violations = scan_module.scan(str(db))
+    assert [(v.category, v.table) for v in violations] == [("foreign_statistics", "persons")]
+    assert "Quackenbush" not in str(violations)
+
+
+def test_flags_free_pages(tmp_path, scan_module):
+    """A page freed by a delete can still hold the deleted rows, where no cell scan reads them."""
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE config (id TEXT PRIMARY KEY, value TEXT)",
+        "INSERT INTO config VALUES ('c1', hex(randomblob(20000)))",
+        "DELETE FROM config",
+    )
+    assert [c for c, _ in _categories(scan_module, db)] == ["free_pages"]
+
+
+def test_flags_gaps_in_the_row_numbers(tmp_path, scan_module):
+    db = _leftover_db(tmp_path / "artifact.db", "UPDATE persons SET rowid = 900 WHERE id = 'p2'")
+    assert _categories(scan_module, db) == [("foreign_row_number", "persons")]
+
+
+def test_flags_row_numbers_in_a_system_table(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE _migrations (file TEXT PRIMARY KEY, applied INTEGER)",
+        "INSERT INTO _migrations (rowid, file, applied) VALUES (12, '1_a.js', 0)",
+    )
+    assert _categories(scan_module, db) == [("foreign_row_number", "_migrations")]
+
+
+def test_an_integer_primary_key_is_content_not_a_row_number(tmp_path, scan_module):
+    db = _leftover_db(
+        tmp_path / "artifact.db",
+        "CREATE TABLE keyed (id INTEGER PRIMARY KEY, value TEXT)",
+        "INSERT INTO keyed VALUES (12, 'x')",
+        "CREATE TABLE unnumbered (id TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID",
+        "INSERT INTO unnumbered VALUES ('a', 'x')",
+    )
+    assert _categories(scan_module, db) == []

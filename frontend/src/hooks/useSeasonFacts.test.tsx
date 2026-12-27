@@ -50,6 +50,28 @@ describe('season facts writes and the what-if sensitivity read', () => {
     expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
   })
 
+  it.each([
+    ['a price save', () => useSetSessionPrices(2027), []],
+    ['a deadline save', () => useSetAidDeadline(2027), null],
+  ] as const)(
+    '%s refreshes the season once, so its read does not start over',
+    async (_w, hook, body) => {
+      const { qc, wrapper } = clientWithSensitivity()
+      const spy = vi.spyOn(qc, 'invalidateQueries')
+      const { result } = renderHook(
+        hook as () => { mutateAsync: (b: unknown) => Promise<unknown> },
+        {
+          wrapper,
+        }
+      )
+      await act(async () => {
+        await result.current.mutateAsync(body)
+      })
+      expect(spy.mock.calls.filter(([f]) => f?.queryKey?.[0] === 'season-facts')).toHaveLength(1)
+      expect(qc.getQueryData(queryKeys.seasonFacts(2027))).toEqual(FACTS)
+    }
+  )
+
   it('a deadline save leaves sensitivity alone (its answer is fixed by its key)', async () => {
     const { qc, key, wrapper } = clientWithSensitivity()
     const { result } = renderHook(() => useSetAidDeadline(2027), { wrapper })

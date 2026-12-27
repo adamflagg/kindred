@@ -365,9 +365,9 @@ function UnmatchedItem({
 // A repeat filer whose request changed is the one staff need to read, so it
 // carries the amber pill and sorts first; an identical re-filing is muted.
 const CHANGE_PILL: Readonly<Record<string, { label: string; tone: ChipTone }>> = {
-  identical: { label: 'Identical', tone: 'muted.muted-foreground.nodark' },
-  list: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
-  prose: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
+  identical: { label: 'Identical', tone: 'stone' },
+  list: { label: 'Changed', tone: 'amber' },
+  prose: { label: 'Changed', tone: 'amber' },
 }
 
 const changedFirst = (kind: string | null | undefined) =>
@@ -385,7 +385,7 @@ function DuplicateGroup({ group }: { group: JotformDuplicateGroupRow }) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-foreground truncate font-semibold">{group.guest_name}</span>
         {pill !== undefined && (
-          <Chip shape="full-2x0.5-xs-m" tone={pill.tone} className="shrink-0">
+          <Chip shape="pill" tone={pill.tone}>
             {pill.label}
           </Chip>
         )}
@@ -438,9 +438,7 @@ function ResolvedList({
     <Card as="section" pad="4" testId={testId}>
       <h3 className={TEXT_LOOK.groupHeading}>{`${title} (${String(rows.length)})`}</h3>
       {rows.length === 0 ? (
-        <StateLine tone="mutedSm" className="mt-2">
-          None yet
-        </StateLine>
+        <StateLine className="mt-2">None yet</StateLine>
       ) : (
         <ul className="divide-border/60 mt-1 divide-y">
           {rows.map((item) => {
@@ -599,9 +597,10 @@ export function JotformQueue({
   return (
     <QueryGuard
       isLoading={queue.isLoading || year <= 0}
-      error={queue.error}
+      error={queue.data ? null : queue.error}
       data={queue.data}
       label="Jotform queue"
+      onRetry={() => void queue.refetch()}
     >
       {(data) => {
         const mine = <T extends { session_cm_id: number }>(rows: readonly T[] | undefined) =>
@@ -666,9 +665,7 @@ export function JotformQueue({
                   </ul>
                 )}
                 {unmatched.length === 0 && unmapped.length === 0 && (
-                  <StateLine tone="mutedSm" className="mt-2">
-                    Every submission is matched to a guest.
-                  </StateLine>
+                  <StateLine className="mt-2">Every submission is matched to a guest.</StateLine>
                 )}
               </Card>
               <div className="flex flex-col gap-4">
@@ -715,9 +712,7 @@ export function JotformQueue({
                 {`Filed more than once (${String(duplicates.length)})`}
               </h3>
               {duplicates.length === 0 ? (
-                <StateLine tone="mutedSm" className="mt-2">
-                  Nobody has filed twice.
-                </StateLine>
+                <StateLine className="mt-2">Nobody has filed twice.</StateLine>
               ) : (
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {duplicates.map((group) => (

@@ -11,6 +11,7 @@ import {
   bindingPhrase,
   receiptSentence,
   receiptSentenceText,
+  stepsApart,
   stepValue,
   type AidTraceStep,
   type ReceiptSentencePart,
@@ -132,12 +133,13 @@ export function receiptChips(trace: readonly AidTraceStep[]): ReceiptChipLine {
         c.bound(limit)
         c.plain(' → ')
       }
-      c.figure(stepValue(award))
+      const money = stepsApart(locked ? [award, locked] : [award])
+      c.figure(stepValue(award, money))
       if (n === 1) match(c)
       // A posted round counts what was posted; it is said only where it differs (D43, D52).
-      if (locked && stepValue(locked) !== stepValue(award)) {
+      if (locked && stepValue(locked, money) !== stepValue(award, money)) {
         c.plain(' · posted ')
-        c.figure(stepValue(locked))
+        c.figure(stepValue(locked, money))
       }
     } else if (locked) {
       c.figure(stepValue(locked))

@@ -78,7 +78,10 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'test-user', email: 'test@example.com' }, isLoading: false }),
+  useAuth: () => ({
+    user: { id: 'test-user', email: 'test@example.com', cached_permissions: ['bunking.manage'] },
+    isLoading: false,
+  }),
 }))
 vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },

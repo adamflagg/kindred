@@ -52,7 +52,7 @@ import { useState } from 'react'
 import { usePushPreview } from '../../hooks/usePushPreview'
 import { PushWriteInsModal } from './PushWriteInsModal'
 import { actionableRows } from './pushCounts'
-import { KIT_BTN2, KIT_BTN2_QUIET } from '../../kit/tokens'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface PushWriteInsEntryProps {
   year: number
@@ -93,17 +93,15 @@ export function PushWriteInsEntry({
         onClick={() => {
           setOpen(true)
         }}
-        className={nothingToPush ? KIT_BTN2_QUIET : KIT_BTN2}
+        // The Summer board header's button until the owner picks that header's look (#3596).
+        className={`${
+          nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
+        } flex-shrink-0`}
       >
         <Send className="h-4 w-4" />
         Push write-ins
         {count !== undefined && (
-          <Chip
-            shape="full-2x0.5-xs-sb+tnum"
-            tone={
-              nothingToPush ? 'muted.muted-foreground.nodark' : 'primary.primary-foreground.nodark'
-            }
-          >
+          <Chip shape="pill" tone={nothingToPush ? 'stone' : 'solid'}>
             {count}
           </Chip>
         )}

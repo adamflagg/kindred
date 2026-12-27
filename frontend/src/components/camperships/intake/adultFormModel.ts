@@ -4,8 +4,8 @@
  * read's warn row. Pure; the server decided every match, figure and note.
  */
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatCampDateTime } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatCampDateTime, formatCampTime } from '../../../kit/dates'
+import { formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,
@@ -44,18 +44,6 @@ export interface Seg {
 
 const who = (actor: string | undefined) => INTAKE_WORDS.who(actor ?? '')
 const day = (iso: string | undefined) => (iso ? campDayOf(iso) : '')
-/** "2:20 PM": a stored time's clock on camp time. */
-const clock = (iso: string) => {
-  const [hour = '', minute] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
-  if (minute === undefined) return ''
-  const h = Number(hour)
-  return `${String(h % 12 === 0 ? 12 : h % 12)}:${minute} ${h < 12 ? 'AM' : 'PM'}`
-}
-/** "Nov 12, 2:20 PM". */
-const dayClock = (iso: string) => {
-  const [month, d] = formatCampDateTime(iso).split(' ')
-  return `${month ?? ''} ${d ?? ''}, ${clock(iso)}`
-}
 
 /** "A", "A and B", "A, B and C". */
 export function andList(items: readonly string[]): string {
@@ -120,15 +108,16 @@ export function figureRows(
 ): FigureRow[] {
   return PRICED.map(({ field, label }) => {
     const f = figureOf(r, field)
-    const value = f === undefined || f.value === null ? null : formatMoney(f.value)
     const later = flagged === null ? undefined : figureOf(flagged, field)
+    const money = moneyApart([f?.value, later?.value])
+    const value = f === undefined || f.value === null ? null : money(f.value)
     const differs =
       later !== undefined && later.value !== null && later.value !== (f?.value ?? null)
     // Only the parse note and the flagged one: the read sends no words for what the rules make of a figure.
     const notes = [
       f?.note ?? '',
       differs && flagged !== null
-        ? `the ${day(flagged.submitted_at)} response says ${formatMoney(later.value ?? 0)}: flagged, not applied`
+        ? `the ${day(flagged.submitted_at)} response says ${money(later.value ?? 0)}: flagged, not applied`
         : '',
     ].filter((n) => n !== '')
     return { label: label(year), value, note: notes.join(' · ') }
@@ -500,9 +489,10 @@ export function askedWeekend(r: FormResponseOut, names: SessionIndex): string {
 export function responseAsked(
   r: FormResponseOut,
   names: SessionIndex,
-  programs: Readonly<Record<string, string>>
+  programs: Readonly<Record<string, string>>,
+  money: typeof formatMoney = formatMoney
 ): { main: string; title: string } {
-  const ask = r.ask == null ? 'ask unknown' : formatMoney(r.ask)
+  const ask = r.ask == null ? 'ask unknown' : money(r.ask)
   return {
     main: `${askedWeekend(r, names)} · ${ask}`,
     title: `${programLabel(programs, r.program_key ?? '')} “${r.program_choice ?? ''}” · ${ask} · the adult aid form (the Google form)`,
@@ -589,7 +579,7 @@ function incompleteLead(g: GoogleFormStatusOut, at: string): string {
 }
 
 function pullTrouble(g: GoogleFormStatusOut): PullTrouble | null {
-  const time = clock(g.last_pulled_at ?? '')
+  const time = formatCampTime(g.last_pulled_at ?? '')
   const at = time === '' ? '' : ` at ${time}`
   if (g.failed === true)
     return g.form_changed === true
@@ -620,8 +610,8 @@ export function lastReadWords(
   if (trouble !== null)
     return { text: `⚠ ${trouble.slot}`, title: `${trouble.lead} ${trouble.next}`, tone: 'warn' }
   return {
-    text: `Last read from Google: ${clock(g.last_pulled_at)}`,
-    title: `Adult aid form last read from Google ${dayClock(g.last_pulled_at)}. The dashboard reads it every hour.`,
+    text: `Last read from Google: ${formatCampTime(g.last_pulled_at)}`,
+    title: `Adult aid form last read from Google ${formatCampDateTime(g.last_pulled_at)}. The dashboard reads it every hour.`,
     tone: 'muted',
   }
 }
@@ -862,7 +852,7 @@ export const GRID_SEGMENTS: ReadonlyArray<{
     value: 'look',
     label: 'Needs a look',
     title:
-      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, a request made from a registration ask that no one has reviewed, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
+      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
   },
   {
     value: 'link',

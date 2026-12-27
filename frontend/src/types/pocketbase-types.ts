@@ -1465,6 +1465,7 @@ export type DebugPipelineRunsRecord<
 
 export type DebugPipelineSummaryRecord = {
   ai_reasoning_summary?: string
+  answer_changed?: boolean
   bunk_request?: RecordIdString
   created: IsoAutoDateString
   disposition_reason?: string

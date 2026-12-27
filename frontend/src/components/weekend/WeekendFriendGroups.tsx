@@ -74,7 +74,7 @@
  */
 import { ColorSwatchRadio } from '../../kit/Checkbox'
 import { Chip } from '../../kit/Chip'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel, StateLine } from '../../kit/States'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Fragment, useMemo, useRef, useState } from 'react'
@@ -100,8 +100,7 @@ import {
   withoutHousehold,
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_GLYPH_BTN } from '../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_FIELD, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -229,7 +228,7 @@ function FriendGroupCard({
         {/* The seam, made visible. A group a machine proposed must never read
             as one a staff member authored. Nothing writes this today. */}
         {group.source === 'proposed' && (
-          <Chip shape="full-2x0.5-xs" tone="amber-100.amber-800.d-amber-900_50.amber-300">
+          <Chip shape="pill" tone="amber">
             Proposed
           </Chip>
         )}
@@ -259,7 +258,7 @@ function FriendGroupCard({
           only a bare label and no way to act on a member at all. */}
       <div className="mt-3 space-y-2">
         {(group.members ?? []).length === 0 ? (
-          <StateLine tone="mutedSm">No households in this group yet.</StateLine>
+          <StateLine>No households in this group yet.</StateLine>
         ) : (
           (group.members ?? []).map((member) => {
             const party = byHouseholdCmId.get(member.household_cm_id)
@@ -353,7 +352,7 @@ function FriendGroupCard({
               setDraftName(event.target.value)
             }}
             placeholder="Group name"
-            className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+            className={`${KIT_FIELD} w-44`}
           />
           <fieldset className="flex items-center gap-1.5">
             {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note groups
@@ -676,9 +675,10 @@ export function WeekendFriendGroups({
         // in-flight and the not-yet-asked cases, which is what the user is
         // actually looking at.
         isLoading={groupsQuery.isPending}
-        error={groupsQuery.error}
+        error={groupsQuery.data ? null : groupsQuery.error}
         data={groupsQuery.data}
         label="friend group"
+        onRetry={() => void groupsQuery.refetch()}
         // Reached only if the server ever answers with no body. Named rather
         // than left as the generic "No data available", which reads as a fault.
         emptyMessage="No friend groups for this weekend."
@@ -688,19 +688,17 @@ export function WeekendFriendGroups({
             return (
               <div className="space-y-3">
                 <h2 className="text-foreground text-base font-semibold">Friend groups</h2>
-                <StateLine tone="mutedSm">
-                  {sessionType === 'adult' ? (
-                    <>
-                      Friend groups are authored at household grain, and this weekend enrolls
-                      individual guests rather than households. There is nothing here to group.
-                    </>
-                  ) : (
-                    <>
-                      No households are registered for this weekend yet. Friend groups can be made
-                      once families enroll.
-                    </>
-                  )}
-                </StateLine>
+                {sessionType === 'adult' ? (
+                  <EmptyPanel
+                    title="There is nothing here to group."
+                    detail="Friend groups are authored at household grain, and this weekend enrolls individual guests rather than households."
+                  />
+                ) : (
+                  <EmptyPanel
+                    title="No households are registered for this weekend yet."
+                    detail="Friend groups can be made once families enroll."
+                  />
+                )}
               </div>
             )
           }
@@ -712,7 +710,7 @@ export function WeekendFriendGroups({
                   Friend groups ({groups.length})
                 </h2>
                 {groups.length === 0 ? (
-                  <StateLine tone="mutedSm">
+                  <StateLine>
                     {canManage
                       ? 'None yet. Pick two or more families below to make one.'
                       : 'None yet.'}

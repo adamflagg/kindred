@@ -57156,7 +57156,7 @@
       "San Bruno, CA"
     ],
     "san buenaventura": [
-      "San Buenaventura, CA"
+      "Ventura, CA"
     ],
     "san carlos": [
       "San Carlos, CA",
@@ -67239,6 +67239,7 @@
       "Ventress, LA"
     ],
     "ventura": [
+      "Ventura, CA",
       "Ventura, NM",
       "Ventura, IA"
     ],
@@ -146232,9 +146233,6 @@
     "San Bruno, CA": {
       "state": "CA"
     },
-    "San Buenaventura, CA": {
-      "state": "CA"
-    },
     "San Carlos I, TX": {
       "state": "TX"
     },
@@ -158705,6 +158703,9 @@
     },
     "Ventress, LA": {
       "state": "LA"
+    },
+    "Ventura, CA": {
+      "state": "CA"
     },
     "Ventura, IA": {
       "state": "IA"
@@ -190418,7 +190419,6 @@
     "San Benito, TX": [26.1298, -97.644],
     "San Bernardino, CA": [34.1416, -117.2943],
     "San Bruno, CA": [37.6256, -122.4313],
-    "San Buenaventura, CA": [34.2741, -119.2314],
     "San Carlos I, TX": [27.4906, -99.3726],
     "San Carlos II, TX": [27.4901, -99.3684],
     "San Carlos Park, FL": [26.4765, -81.8193],
@@ -194576,6 +194576,7 @@
     "Ventana, AZ": [32.4681, -112.2434],
     "Ventnor City, NJ": [39.3457, -74.486],
     "Ventress, LA": [30.6825, -91.4248],
+    "Ventura, CA": [34.2741, -119.2314],
     "Ventura, IA": [43.1282, -93.462],
     "Ventura, NM": [32.2438, -107.6832],
     "Venturia, ND": [45.9971, -99.5479],

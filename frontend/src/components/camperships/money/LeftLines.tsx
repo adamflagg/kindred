@@ -8,7 +8,7 @@ import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_BTN2, KIT_LINK_CELL } from '../../../kit/tokens'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { ApartTable, type ApartColumn } from './ApartTable'
 import { ReasonEditor } from './ReasonEditor'
@@ -76,7 +76,7 @@ export function LeftLines({
       header: 'Amount',
       width: 90,
       align: 'right',
-      render: (line) => <Money value={line.amount} />,
+      render: (line) => <Money exact value={line.amount} />,
     },
     {
       key: 'act',
@@ -98,7 +98,7 @@ export function LeftLines({
     <section data-testid="left-lines">
       <GroupHeading
         title="Left at family level"
-        meta={`${String(lines.length)} ${plural(lines.length)} · ${formatMoney(total)} · not in the open count`}
+        meta={`${String(lines.length)} ${plural(lines.length)} · ${formatExactMoney(total)} · not in the open count`}
       />
       <ApartTable
         columns={columns}

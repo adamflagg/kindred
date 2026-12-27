@@ -30,6 +30,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 from bunking.financial_aid.change_diff import FieldChange, field_changes
+from bunking.financial_aid.money import whole_dollars
 from bunking.financial_aid.rules.lifecycle import changed_sections
 from bunking.financial_aid.rules.schema import AidRules, EquitySection, IncomeSection, SectionName, TierBand
 
@@ -72,11 +73,6 @@ _DEPENDENTS: Final[Mapping[str, str]] = {
 
 def _plain(value: Decimal) -> str:
     return format(value.normalize(), "f")
-
-
-def _money(value: Decimal) -> str:
-    """Dollars as staff write them: $150, $150.50, $5,000."""
-    return f"${value:,.0f}" if value == value.to_integral_value() else f"${value:,.2f}"
 
 
 def _signed(value: Decimal) -> str:
@@ -176,16 +172,16 @@ def _tier_phrases(old: AidRules, new: AidRules) -> tuple[list[str], int]:
         was, now = _even(old.tiers.bands), _even(new.tiers.bands)
         if was is not None and now is not None:
             if now[0] != was[0]:
-                phrases.append(f"Bands start {_money(now[0])}")
+                phrases.append(f"Bands start {whole_dollars(now[0])}")
             if now[1] != was[1]:
-                phrases.append(f"Band width {_money(now[1])}")
+                phrases.append(f"Band width {whole_dollars(now[1])}")
             if now[2] != was[2]:
                 phrases.append(f"Tiers {now[2]}")
         else:
             rest += len(_band_leaves(old, new))
     if old.tiers.income_ceiling != new.tiers.income_ceiling:
         ceiling = new.tiers.income_ceiling
-        phrases.append(f"Income ceiling {'none' if ceiling is None else _money(ceiling)}")
+        phrases.append(f"Income ceiling {'none' if ceiling is None else whole_dollars(ceiling)}")
     others = field_changes(old.tiers.model_dump(), new.tiers.model_dump())
     rest += sum(1 for c in others if c.path[0] not in ("bands", "income_ceiling"))
     return phrases, rest
@@ -230,7 +226,7 @@ def _income_phrases(old: IncomeSection, new: IncomeSection) -> tuple[list[str], 
         if path == ("weights", "prior_year") and change.kind == "changed":
             phrases.append(f"Prior-year weight {_plain(change.after * 100)}%")
         elif len(path) == 1 and path[0] in _INCOME_MONEY and change.kind == "changed":
-            phrases.append(f"{_INCOME_MONEY[path[0]]} {_money(change.after)}")
+            phrases.append(f"{_INCOME_MONEY[path[0]]} {whole_dollars(change.after)}")
         elif path == ("dependents_mode",):
             phrases.append(f"Dependents {_DEPENDENTS.get(str(change.after), str(change.after))}")
         else:
@@ -266,7 +262,7 @@ def change_phrases(old: AidRules, new: AidRules) -> list[str]:
             others = field_changes(before["round2"], after["round2"])
             rest += sum(1 for c in others if c.path[0] != "tables")
         elif section == "awards":
-            said = [f"Minimum {_money(new.awards.minimum)}"] if old.awards.minimum != new.awards.minimum else []
+            said = [f"Minimum {whole_dollars(new.awards.minimum)}"] if old.awards.minimum != new.awards.minimum else []
             rest = sum(1 for c in field_changes(before["awards"], after["awards"]) if c.path != ("minimum",))
         else:
             said, rest = [], len(field_changes(before[section], after[section]))

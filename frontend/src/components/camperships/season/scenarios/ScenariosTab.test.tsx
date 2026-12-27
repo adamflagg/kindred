@@ -200,10 +200,10 @@ describe('the control line (§S5 A)', () => {
 
   it('says the held pile, or that nothing is held yet, and updates it only on the button', async () => {
     renderAt()
-    // The lead is "420 held · Jan 12, 10:00 am"; the full sentence is its title (scenarios-2).
+    // The lead is "420 held · Jan 12, 10:00 AM"; the full sentence is its title (scenarios-2).
     expect(screen.getByText('420 held').closest('[title]')).toHaveAttribute(
       'title',
-      '420 applications · as of Jan 12, 10:00 am'
+      '420 applications · as of Jan 12, 10:00 AM'
     )
     await userEvent.click(screen.getByRole('button', { name: 'Update Applications' }))
     expect(work.update).toHaveBeenCalledOnce()
@@ -236,7 +236,7 @@ describe('the control line (§S5 A)', () => {
     renderAt()
     // the status stays in the toolbar's status slot, with the change count's other words (toolbar fit E)
     expect(
-      within(screen.getByTestId('aid-toolbar')).getByText('Nothing new since Jan 12, 10:00 am')
+      within(screen.getByTestId('aid-toolbar')).getByText('Nothing new since Jan 12, 10:00 AM')
     ).toBeInTheDocument()
   })
 
@@ -539,7 +539,9 @@ describe('Compare (§S5 H) and the URL (§S5 L)', () => {
 
   it('says what to do first when no applications are held, in the kit’s dashed box (scenarios-12)', () => {
     renderAt('?panel=compare', { snapshot: null })
-    expect(screen.getByText(/No applications are held yet:/)).toHaveClass('border-dashed')
+    expect(screen.getByText('No applications are held yet').parentElement).toHaveClass(
+      'border-dashed'
+    )
     expect(screen.queryByTestId('compare-table')).toBeNull()
   })
 
@@ -563,6 +565,10 @@ describe('states (§S5 M)', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('No aid rules for 2028')).toBeInTheDocument()
+    // The whole tab is empty, so it says so in the kit's large centred panel.
+    expect(
+      screen.getByText('No aid rules for 2028').closest('[data-kit-state="empty"]')
+    ).not.toBeNull()
   })
 
   it('says nothing is held yet before the first update, Spend says to update, and Fit and Keep… are off', () => {

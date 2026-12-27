@@ -53,12 +53,12 @@ const MUTATION = vi.hoisted(() => ({ mutateAsync: vi.fn(), mutate: vi.fn(), isPe
 const EMPTY = vi.hoisted(() => ({ data: null, isLoading: false }))
 const LIST = vi.hoisted(() => ({ data: [], isLoading: false }))
 
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: () => GAPS,
   useAllCanonicals: () => CANONICALS,
   useGeoOverrides: () => LIST,
   useCreateOverride: () => MUTATION,
-  useDeleteOverride: () => MUTATION,
   useCanonicalSearch: () => EMPTY,
   useCanonicalSources: () => EMPTY,
   useBatchResolveCoords: () => MUTATION,

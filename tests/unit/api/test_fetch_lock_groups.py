@@ -183,3 +183,23 @@ class TestFetchLockGroups:
 
         # Only non-orphaned members included
         assert result == {"grp_1": [1001, 1003]}
+
+    @pytest.mark.asyncio
+    async def test_reads_only_members_who_are_enrolled(self):
+        """A member row outlives its camper's enrolment here. The camper may still be in the solve through another
+        session on the same board (they moved to its all-gender cabins), so the read itself must leave the row out.
+        """
+        mock_pb = Mock()
+        groups, members = Mock(), Mock()
+        groups.get_full_list.return_value = [
+            _mock_locked_group("grp_1", "scenario_123", "sess_pb_id", 2026),
+            _mock_locked_group("grp_2", "scenario_123", "sess_pb_id", 2026),
+        ]
+        members.get_full_list.return_value = []
+        mock_pb.collection.side_effect = {"locked_groups": groups, "locked_group_members": members}.__getitem__
+
+        await fetch_lock_groups(scenario="scenario_123", session_cm_id=100, year=2026, pb_client=mock_pb)
+
+        assert members.get_full_list.call_args.kwargs["query_params"]["filter"] == (
+            '(group = "grp_1" || group = "grp_2") && attendee.status_id = 2 && attendee.retired_at = \'\''
+        )

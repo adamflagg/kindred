@@ -12,7 +12,7 @@ import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import type { AidView } from '../view/asOf'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { HouseholdLinkChip } from '../../../kit/NameChips'
 import { NameWithChip } from '../../../kit/NameChips'
@@ -133,7 +133,7 @@ function Lines({
         align: 'right',
         value: (l) => l.amount,
         title: (l) =>
-          `CampMinder posted ${formatMoney(l.amount)} of camp aid on this family, and no request holds it. Shown, never counted.`,
+          `CampMinder posted ${formatExactMoney(l.amount)} of camp aid on this family, and no request holds it. Shown, never counted.`,
         render: (l) => <Money value={l.amount} className={AMBER} />,
         total: (list) => sumOf(list),
         totalClassName: AMBER,
@@ -218,6 +218,7 @@ export function AidOnNoRequestPanel({ pool }: { readonly pool: string | null }) 
         error={read.data ? null : read.error}
         data={read.data}
         label="CampMinder aid on no request"
+        frame={false}
       >
         {(data) => <Lines read={data} rows={rows} view={view} pool={pool} />}
       </QueryGuard>

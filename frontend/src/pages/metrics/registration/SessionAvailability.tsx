@@ -7,6 +7,7 @@ import {
   type SessionAvailabilityData,
   type AGSessionAvailabilityData,
   type TeenSessionAvailabilityData,
+  type MaxStatus,
   type WaitlistedPerson,
 } from '../../../hooks/useSessionAvailability'
 import { splitCampAndQuest } from '../../../utils/sessionUtils'
@@ -24,7 +25,7 @@ import type { SortValue } from '../../../utils/tableSort'
 import { AVAIL_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { Card } from '../../../kit/CardSurface'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 
 const GRADES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 // Teen programs only serve rising-11th (TLI) and rising-12th (SCIT) graders,
@@ -37,18 +38,16 @@ function gradeLabel(grade: number): string {
   return `${grade}th`
 }
 
-type Status = 'open' | 'limited' | 'full' | 'na'
+type Status = MaxStatus | 'na'
 
-function statusForGrade(
-  gender: { min_grade: number | null; max_grade: number | null; status: string },
-  grade: number
-): Status {
-  const min = gender.min_grade
-  const max = gender.max_grade
-  if (min !== null && max !== null && (grade < min || grade > max)) {
-    return 'na'
-  }
-  return gender.status as Status
+/** What a row's colour reads: one status for the whole session, all-gender cabin or teen program (#2942). */
+type Judged = Pick<
+  AGSessionAvailabilityData,
+  'min_grade' | 'max_grade' | 'enrolled' | 'max' | 'status'
+>
+
+function statusForGrade({ min_grade: min, max_grade: max, status }: Judged, grade: number): Status {
+  return min !== null && max !== null && (grade < min || grade > max) ? 'na' : status
 }
 
 const LOOK = TABLE_LOOK.availability
@@ -62,28 +61,29 @@ function cellClass(status: Status): string {
       return `${base} ${AVAIL_TONE.limited}`
     case 'full':
       return `${base} ${AVAIL_TONE.full}`
+    case 'not_set':
+      return `${base} ${AVAIL_TONE.notSet}`
     case 'na':
       return `${base} ${AVAIL_TONE.na}`
   }
 }
 
-type AvailField = 'name' | 'girlsOpen' | 'girlsWl' | 'boysOpen' | 'boysWl'
+type AvailField = 'name' | 'girls' | 'girlsWl' | 'boys' | 'boysWl'
 
-/** Open spots in one gender's box, or null when the box has no capacity to count against. */
-function openSpots(g: { capacity: number | null; enrolled: number }): number | null {
-  return g.capacity === null ? null : g.capacity - g.enrolled
-}
+/** Places available under the Max (below zero when over it), or null with none to count against. */
+const available = ({ max, enrolled }: Judged): number | null =>
+  max === null ? null : max - enrolled
 
 function availSortValue(session: SessionAvailabilityData, field: AvailField): SortValue {
   switch (field) {
     case 'name':
       return session.session_name
-    case 'girlsOpen':
-      return openSpots(session.girls)
+    // One Max a session, so either half's heading sorts by it
+    case 'girls':
+    case 'boys':
+      return available(session)
     case 'girlsWl':
       return session.girls.waitlisted
-    case 'boysOpen':
-      return openSpots(session.boys)
     case 'boysWl':
       return session.boys.waitlisted
   }
@@ -99,20 +99,28 @@ const AVAIL_HEADERS = [
   'Group',
   'Gender',
   'Enrolled',
-  'Capacity',
-  'Open spots',
+  'Session enrolled',
+  'Max',
+  'Available',
   'Status',
   'Waitlisted',
   ...GRADES.flatMap((g) => [`${gradeLabel(g)} status`, `${gradeLabel(g)} waitlisted`]),
 ]
 
-/** The matrix as a file: one row per session and gender (AG and teen programs have one box, gender "All"). */
+/** A status in the file's words. */
+const fileStatus = (status: Status) => (status === 'not_set' ? 'Max not set' : status)
+
+/**
+ * The matrix as a file: one row per session and gender (AG and teen programs have one box, gender "All"). Max and
+ * Available are the whole session's, on both of its rows, so Session enrolled is what they compare.
+ */
 function availabilityRows(
   groups: ReadonlyArray<{ label: string; sessions: readonly SessionAvailabilityData[] }>,
   ag: readonly AGSessionAvailabilityData[],
   teen: readonly TeenSessionAvailabilityData[]
 ): Array<Array<string | number | null>> {
   const out: Array<Array<string | number | null>> = []
+  const judged = (s: Judged) => [s.enrolled, s.max, available(s), fileStatus(s.status)]
   for (const group of groups) {
     for (const session of group.sessions) {
       for (const gender of ['girls', 'boys'] as const) {
@@ -122,11 +130,12 @@ function availabilityRows(
           group.label,
           gender === 'girls' ? 'Girls' : 'Boys',
           box.enrolled,
-          box.capacity,
-          openSpots(box),
-          box.status,
+          ...judged(session),
           box.waitlisted,
-          ...GRADES.flatMap((g) => [statusForGrade(box, g), box.waitlisted_by_grade[g] ?? 0]),
+          ...GRADES.flatMap((g) => [
+            fileStatus(statusForGrade(session, g)),
+            box.waitlisted_by_grade[g] ?? 0,
+          ]),
         ])
       }
     }
@@ -140,12 +149,12 @@ function availabilityRows(
     label,
     'All',
     s.enrolled,
-    s.capacity,
-    openSpots(s),
-    s.status,
+    ...judged(s),
     s.waitlisted,
     ...GRADES.flatMap((g) =>
-      grades.includes(g) ? [statusForGrade(s, g), s.waitlisted_by_grade[g] ?? 0] : ['na', 0]
+      grades.includes(g)
+        ? [fileStatus(statusForGrade(s, g)), s.waitlisted_by_grade[g] ?? 0]
+        : ['na', 0]
     ),
   ]
   for (const s of ag) out.push(single('AG Sessions', s, GRADES))
@@ -191,7 +200,7 @@ function SessionRow({
   return (
     <>
       {GRADES.map((g) => {
-        const status = statusForGrade(genderData, g)
+        const status = statusForGrade(session, g)
         const wlCount = genderData.waitlisted_by_grade[g] ?? 0
         return (
           <td
@@ -232,8 +241,8 @@ function SessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) =>
               onHover?.(e, genderData.waitlisted, gender, genderData.waitlisted_persons)
             }
@@ -273,10 +282,7 @@ function AGSessionRow({
   return (
     <>
       {GRADES.map((g) => {
-        const status = statusForGrade(
-          { min_grade: session.min_grade, max_grade: session.max_grade, status: session.status },
-          g
-        )
+        const status = statusForGrade(session, g)
         const wlCount = session.waitlisted_by_grade[g] ?? 0
         return (
           <td
@@ -315,8 +321,8 @@ function AGSessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
@@ -350,10 +356,7 @@ function TeenSessionRow({
   return (
     <>
       {TEEN_GRADES.map((g) => {
-        const status = statusForGrade(
-          { min_grade: session.min_grade, max_grade: session.max_grade, status: session.status },
-          g
-        )
+        const status = statusForGrade(session, g)
         const wlCount = session.waitlisted_by_grade[g] ?? 0
         return (
           <td
@@ -384,8 +387,8 @@ function TeenSessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
@@ -418,6 +421,11 @@ function Legend() {
           label: 'Limited Space',
         },
         { key: 'full', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.full} />, label: 'Full' },
+        {
+          key: 'not_set',
+          swatch: <KeySwatch shape="box" tone={AVAIL_TONE.notSet} />,
+          label: 'Max not set',
+        },
         { key: 'na', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.na} />, label: 'N/A' },
         {
           key: 'grade',
@@ -429,10 +437,7 @@ function Legend() {
         {
           key: 'total',
           swatch: (
-            <Chip
-              shape="full-1.5x0-10-b+f+border+justify-center"
-              tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
-            >
+            <Chip shape="pill" tone="amber">
               12
             </Chip>
           ),
@@ -471,9 +476,9 @@ function SessionsTable({
               colSpan={GRADES.length + 1}
               label="Girls' Availability"
               align="center"
-              title="Sort by open spots"
-              direction={sort.direction('girlsOpen')}
-              onSort={() => sort.toggle('girlsOpen')}
+              title="Sort by places available"
+              direction={sort.direction('girls')}
+              onSort={() => sort.toggle('girls')}
               className={LOOK.thGirls}
             />
             <th rowSpan={2} className={LOOK.gapHead} aria-hidden="true" />
@@ -482,9 +487,9 @@ function SessionsTable({
               colSpan={GRADES.length + 1}
               label="Boys' Availability"
               align="center"
-              title="Sort by open spots"
-              direction={sort.direction('boysOpen')}
-              onSort={() => sort.toggle('boysOpen')}
+              title="Sort by places available"
+              direction={sort.direction('boys')}
+              onSort={() => sort.toggle('boys')}
               className={LOOK.thBoys}
             />
           </tr>
@@ -671,11 +676,7 @@ export default function SessionAvailability() {
           guardedData.ag_sessions.length === 0 &&
           guardedData.teen_sessions.length === 0
         ) {
-          return (
-            <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-              No availability data for the selected filters
-            </StateLine>
-          )
+          return <EmptyPanel title="No availability data for the selected filters" />
         }
 
         const { ag_sessions } = guardedData

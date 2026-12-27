@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { queryKeys } from '../../../utils/queryKeys'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
@@ -120,6 +121,34 @@ describe('WeekendStatusPanel', () => {
     await waitFor(() => {
       expect(setWeekendSessionStatus).toHaveBeenCalledWith(2026, 1000002, 'active')
     })
+  })
+
+  it('has Manage › Registration read its seasons again, this one and the one Copy reads', async () => {
+    const user = userEvent.setup()
+    const facts = [queryKeys.seasonFacts(2026), queryKeys.seasonFacts(2027)]
+    for (const key of facts) client.setQueryData(key, { prices: [] })
+    renderPanel(<WeekendStatusPanel />)
+
+    await user.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
+
+    await waitFor(() => {
+      for (const key of facts) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it("writes Cancel in the kit's red words and Reinstate in its green ones", () => {
+    // Owner question 120: one click marks the weekend cancelled, so its words can't look like Reinstate's.
+    sessionsQuery.data = {
+      year: 2026,
+      sessions: [{ ...WOMENS, status: 'cancelled' }, { ...FAMILY_CAMP_1 }],
+    }
+    renderPanel(<WeekendStatusPanel />)
+
+    const cancel = screen.getByRole('button', { name: 'Cancel Family Camp 1' })
+    const reinstate = screen.getByRole('button', { name: "Reinstate Women's Weekend" })
+    expect(cancel).toHaveClass(...KIT_LINK_SM_DANGER.split(' '))
+    expect(cancel).not.toHaveClass('text-primary')
+    expect(reinstate).toHaveClass(...KIT_LINK_SM.split(' '))
   })
 
   it('invalidates the weekend surfaces, not only this panel', async () => {

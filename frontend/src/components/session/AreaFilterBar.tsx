@@ -3,7 +3,7 @@
  * Extracted from SessionView.tsx - handles area filtering for bunks tab
  */
 
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { ToolbarRow } from '../../kit/ToolbarParts'
 import type { Bunk, Camper } from '../../types/app-types'
 import SessionStatsCompact from '../SessionStatsCompact'
@@ -21,8 +21,6 @@ export interface AreaFilterBarProps {
   bunks: Bunk[]
   /** Campers for stats display */
   campers: Camper[]
-  /** Default bunk capacity for stats */
-  defaultCapacity: number
   /** AG session CampMinder IDs for stats filtering */
   agSessionCmIds: number[]
 }
@@ -47,7 +45,6 @@ export default function AreaFilterBar({
   showAgArea,
   bunks,
   campers,
-  defaultCapacity,
   agSessionCmIds,
 }: AreaFilterBarProps) {
   const availableAreas = getAvailableAreas(showAgArea)
@@ -55,24 +52,20 @@ export default function AreaFilterBar({
   return (
     <ToolbarRow variant="areaBand">
       {/* Area selector as segmented buttons */}
-      <div className={SWITCH_WELL.well}>
-        {Object.entries(availableAreas).map(([key, label]) => (
-          <SwitchButton
-            key={key}
-            look="well"
-            on={selectedArea === key}
-            onClick={() => onAreaChange(key as BunkArea)}
-          >
-            {label}
-          </SwitchButton>
-        ))}
-      </div>
+      <Segmented
+        label="Area"
+        value={selectedArea}
+        options={Object.entries(availableAreas).map(([key, label]) => ({
+          value: key as BunkArea,
+          label,
+        }))}
+        onChange={onAreaChange}
+      />
 
       {/* Stats */}
       <SessionStatsCompact
         bunks={bunks}
         campers={campers}
-        defaultCapacity={defaultCapacity}
         selectedArea={selectedArea}
         agSessionCmIds={agSessionCmIds}
       />

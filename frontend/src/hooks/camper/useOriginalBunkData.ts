@@ -19,6 +19,7 @@ import { queryKeys } from '../../utils/queryKeys'
 export interface UseOriginalBunkDataResult {
   originalBunkData: OriginalBunkData | null
   isLoading: boolean
+  /** Set only when nothing was read; a later refresh that fails keeps what is on screen. */
   error: Error | null
 }
 
@@ -30,6 +31,7 @@ export function useOriginalBunkData(
     data: originalBunkData = null,
     isLoading,
     error,
+    isLoadingError,
   } = useQuery({
     queryKey: queryKeys.originalBunkRequestsByRequesterCmId(personCmId, currentYear),
     queryFn: async (): Promise<OriginalBunkData | null> => {
@@ -108,6 +110,6 @@ export function useOriginalBunkData(
   return {
     originalBunkData,
     isLoading,
-    error: error,
+    error: isLoadingError ? error : null,
   }
 }

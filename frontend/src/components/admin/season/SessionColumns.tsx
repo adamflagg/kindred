@@ -15,6 +15,7 @@ import {
   type ReadOnlyReason,
   type RowField,
   type ShownRow,
+  takesField,
 } from './seasonSetupModel'
 
 const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_148px_48px_52px_92px] items-center gap-x-3'
@@ -23,7 +24,7 @@ const HEAD = `${KIT_SMALL} border-border border-b leading-[22px] font-semibold`
 const ROW = `${KIT_ROW_RULE} min-h-[30px]`
 /** A box's width, shared with its heading, which sits centered over it (Adam, 2026-12-23). The "$" is outside both. */
 const WIDTH = {
-  cap: 'w-12',
+  max: 'w-12',
   goal: 'w-[52px]',
   campFee: 'w-[74px]',
   fee: 'w-[66px]',
@@ -41,6 +42,9 @@ const READ_ONLY_WORDS: Record<ReadOnlyReason, [string, string]> = {
     'The approved aid rules list this session as not running: shown read-only, and never saved.',
   ],
 }
+
+const CABIN_NOT_RUNNING =
+  "The approved aid rules list this session as not running: only its Max and goal can be typed. A Max of 0 is no places, and leaves its main session's Max as it is."
 
 /** Kindred's grades start at 2nd here, as the availability rules do; 0 stands for none, which a list can't hold as null. */
 const GRADES = [
@@ -74,7 +78,14 @@ function NameCell({ row }: { readonly row: ShownRow }) {
       )}
       {filled.length > 0 && <span className={KIT_SMALL}>filled from {filled.join(' and ')}</span>}
       {row.readOnly !== null && (
-        <StatusPill tone="muted" title={READ_ONLY_WORDS[row.readOnly][1]}>
+        <StatusPill
+          tone="muted"
+          title={
+            takesField(row, 'capacity_override')
+              ? CABIN_NOT_RUNNING
+              : READ_ONLY_WORDS[row.readOnly][1]
+          }
+        >
           {READ_ONLY_WORDS[row.readOnly][0]}
         </StatusPill>
       )}
@@ -140,7 +151,7 @@ function CountBox({
     <NumberBox
       label={`${row.name} ${word}`}
       value={row.values[field]}
-      disabled={row.readOnly !== null}
+      disabled={!takesField(row, field)}
       onChange={(value) => {
         onChange(row.key, field, value)
       }}
@@ -180,8 +191,8 @@ function CampRow({ row, onChange }: RowProps) {
       <CountBox
         row={row}
         field="capacity_override"
-        word="Cap"
-        width={WIDTH.cap}
+        word="Max"
+        width={WIDTH.max}
         onChange={onChange}
       />
       <GoalBox row={row} onChange={onChange} />
@@ -263,7 +274,7 @@ export function SessionColumns({
           <div className={`${CAMP_GRID} ${HEAD}`}>
             <span>Session</span>
             <span className="text-center">Grades</span>
-            {boxHead('Cap', WIDTH.cap)}
+            {boxHead('Max', WIDTH.max)}
             {boxHead('Goal', WIDTH.goal)}
             {boxHead('Fee', WIDTH.campFee)}
           </div>

@@ -329,7 +329,7 @@ describe('who, what kind, and the action words', () => {
 describe("an operation's line (D49: one readable line per operation)", () => {
   it('says what was done to how many records, with the reason as recorded', () => {
     expect(operationWords(OP_POSTED)).toEqual({
-      when: 'Apr 9 16:05',
+      when: 'Apr 9, 4:05 PM',
       who: REGISTRAR_EMAIL,
       what: 'Posted · 30 requests · 28 families · $42,600 locked',
       reason: null,
@@ -597,7 +597,7 @@ describe("a row's view in an opened line", () => {
       'Share pct: lots',
     ])
     expect(lines([{ path: ['amount'], kind: 'added', after: '1420.50' }])).toEqual([
-      'Amount: $1,420.50',
+      'Amount: $1,421',
     ])
   })
 
@@ -729,6 +729,32 @@ describe("an opened row's words: no raw ids or codes where words exist (#18)", (
         value: '60000.00',
       }).lines
     ).toEqual(['Field: Total gross income', 'Previous value: $95,000', 'Value: $60,000'])
+    // Whole dollars, but a correction of cents still reads as one.
+    expect(
+      view('aid_application_corrections', {
+        field: 'total_gross_income',
+        previous_value: '95000.40',
+        value: '95000.00',
+      }).lines
+    ).toEqual(['Field: Total gross income', 'Previous value: $95,000.40', 'Value: $95,000'])
+    expect(
+      view(
+        'aid_grants',
+        {},
+        {
+          changes: [{ path: ['amount'], kind: 'changed', before: 500.28, after: 500 }],
+        }
+      ).lines
+    ).toEqual(['Amount: $500.28 → $500'])
+    expect(
+      view(
+        'aid_grants',
+        {},
+        {
+          changes: [{ path: ['amount'], kind: 'changed', before: 500.28, after: 600 }],
+        }
+      ).lines
+    ).toEqual(['Amount: $500 → $600'])
     expect(view('aid_applications', { total_gross_income: '60000' }).lines).toEqual([
       'Total gross income: $60,000',
     ])

@@ -152,7 +152,7 @@ interface PanelRow {
 
 /** What one Jotform line under a need says. `registration` is set only where
  *  the two disagree; `answer` is `''` for an unanswered question. */
-interface JotformLine {
+export interface JotformLine {
   need: JotformNeedAnswerRow['need']
   answer: string
   registration?: string | undefined
@@ -171,10 +171,7 @@ interface JotformLine {
  */
 function JotformSays({ line }: { line: JotformLine }) {
   // The yes/no tones are the weekend panels' pill grammar, first drawn by `SharePreferenceChip` (kindred#2759).
-  const tone: ChipTone =
-    line.answer === 'Yes'
-      ? 'emerald-100.emerald-800.d-emerald-950_40.emerald-300'
-      : 'red-100.red-800.d-red-950_40.red-300'
+  const tone: ChipTone = line.answer === 'Yes' ? 'ok' : 'red'
   return (
     <>
       <p
@@ -185,7 +182,7 @@ function JotformSays({ line }: { line: JotformLine }) {
             keep the line's copied text and textContent readable. */}
         <ProvenanceTag>{`Jotform · ${shortDate(line.submittedAt)}`}</ProvenanceTag>{' '}
         {line.answer.length > 0 && (
-          <Chip shape="full-2x0.5-xs-sb+f" tone={tone} data-testid={`jotform-answer-${line.need}`}>
+          <Chip shape="pill" tone={tone} data-testid={`jotform-answer-${line.need}`}>
             {line.answer}
           </Chip>
         )}{' '}
@@ -209,10 +206,13 @@ function JotformSays({ line }: { line: JotformLine }) {
  */
 export function JotformNeedRow({
   label,
+  person,
   line,
   registrationTag,
 }: {
   label: string
+  /** Whose need it is, where one panel holds several people's. */
+  person?: string | undefined
   line: JotformLine
   registrationTag?: string | undefined
 }) {
@@ -220,6 +220,12 @@ export function JotformNeedRow({
     <li data-testid={`need-row-jotform-${line.need}`} className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground font-semibold">{label}</span>
+        {person !== undefined && (
+          <>
+            {' '}
+            <span className="text-foreground min-w-0 font-semibold break-words">{person}</span>{' '}
+          </>
+        )}
         {registrationTag !== undefined && <ProvenanceTag>{registrationTag}</ProvenanceTag>}
       </div>
       <JotformSays line={line} />
@@ -450,7 +456,7 @@ export function HousingNeedDetails({
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
     return framed(
-      <StateLine tone="mutedSm" testId="housing-need-loading">
+      <StateLine loading testId="housing-need-loading">
         Loading housing needs…
       </StateLine>
     )
@@ -501,11 +507,7 @@ export function HousingNeedDetails({
             </span>
             {sourceTag !== undefined && <ProvenanceTag>{sourceTag}</ProvenanceTag>}
             {row.isBlocker && (
-              <Chip
-                shape="r-1.5x0.5-10-b+tracking-wider+upper"
-                tone="red-200.red-900.d-red-500_30.red-100"
-                className="ml-auto"
-              >
+              <Chip shape="mark" tone="red" className="ml-auto">
                 Blocker
               </Chip>
             )}

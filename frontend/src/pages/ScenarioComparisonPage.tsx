@@ -21,7 +21,7 @@ import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { CsvButton } from '../kit/CsvButton'
 import { PopoverCard } from '../kit/PopoverCard'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { BackBand } from '../kit/PageBand'
 import {
   ListPicker,
@@ -47,6 +47,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { needsBed } from '../utils/friendGroupRules'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
@@ -76,13 +77,20 @@ import {
   type ChangeEntry,
 } from '../utils/csvExportHelpers'
 import { shownAge } from '../utils/displayAge'
-import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.scenarioChanges
+
+const BUNK_AREA_LABEL: Readonly<Record<BunkArea, string>> = {
+  all: 'All',
+  boys: 'Boys',
+  girls: 'Girls',
+  ag: 'AG',
+}
 
 // Expanded member type for locked_group_members with attendee.person (double-expanded).
 type ExpandedGroupMember = LockedGroupMembersResponse & {
@@ -134,7 +142,7 @@ async function fetchGroupEntries(
   for (const g of groups) {
     summaryById.set(g.id, { id: g.id, name: g.name, color: g.color, memberCmIds: [] })
   }
-  for (const m of members) {
+  for (const m of members.filter(needsBed)) {
     // Use the double-expanded person.cm_id — the expand key is 'attendee,attendee.person',
     // so cm_id is guaranteed present on the typed expand (unlike person_id which is a
     // top-level field whose PocketBase serialization is version-specific).
@@ -373,7 +381,7 @@ export default function ScenarioComparisonPage() {
 
   // Fetch production assignments (bunk_assignments)
   const productionRead = useQuery({
-    queryKey: ['production-assignments', coveredCmIds, currentYear],
+    queryKey: queryKeys.productionAssignments(coveredCmIds, currentYear),
     queryFn: async () => {
       const results = await Promise.all(
         coveredCmIds.map((cmId) =>
@@ -850,11 +858,7 @@ export default function ScenarioComparisonPage() {
       : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select scenario')
 
   if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <SpinnerRing variant="lodge" size="8" />
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen" />
   }
 
   // The list is here but the address needs the lineage map: still say so, as the board does.
@@ -883,11 +887,11 @@ export default function ScenarioComparisonPage() {
         right={
           <>
             {/* View mode toggle — Changes Table first (default), then Split View (#1703) */}
-            <div className={PAGE_TAB_BAR['on-band-well']}>
+            <div className={PAGE_TAB_BAR['on-band']}>
               {VIEW_MODE_TABS.map(({ mode, icon: Icon, label }) => (
                 <PageTab
                   key={mode}
-                  look="on-band-icon"
+                  look="on-band"
                   active={viewMode === mode}
                   onClick={() => setViewMode(mode)}
                   icon={Icon}
@@ -988,7 +992,6 @@ export default function ScenarioComparisonPage() {
         {!isReady ? (
           /* Empty state */
           <EmptyPanel
-            variant="compare"
             icon={GitCompare}
             title="Select Two Scenarios to Compare"
             detail={
@@ -1061,22 +1064,15 @@ export default function ScenarioComparisonPage() {
                     <ToolbarRow variant="scenarioFilter">
                       <Filter className="text-muted-foreground h-4 w-4" />
                       <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
-                      {availableBunkAreas.map((area) => (
-                        <SwitchButton
-                          key={area}
-                          look="loose"
-                          on={effectiveBunkArea === area}
-                          onClick={() => setSelectedBunkArea(area)}
-                        >
-                          {area === 'all'
-                            ? 'All'
-                            : area === 'boys'
-                              ? 'Boys'
-                              : area === 'girls'
-                                ? 'Girls'
-                                : 'AG'}
-                        </SwitchButton>
-                      ))}
+                      <Segmented
+                        label="Area"
+                        value={effectiveBunkArea}
+                        options={availableBunkAreas.map((area) => ({
+                          value: area,
+                          label: BUNK_AREA_LABEL[area],
+                        }))}
+                        onChange={setSelectedBunkArea}
+                      />
                     </ToolbarRow>
                   )}
 
@@ -1085,30 +1081,24 @@ export default function ScenarioComparisonPage() {
                     <ToolbarRow variant="scenarioFilterWrap">
                       <Filter className="text-muted-foreground h-4 w-4" />
                       <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
-                      {[
-                        { id: 'all' as ChangeFilter, label: 'All Changes' },
-                        {
-                          id: 'moved' as ChangeFilter,
-                          label: `Moved (${comparison.metrics.movedCount})`,
-                        },
-                        {
-                          id: 'newly-assigned' as ChangeFilter,
-                          label: `New (${comparison.metrics.newlyAssignedCount})`,
-                        },
-                        {
-                          id: 'newly-unassigned' as ChangeFilter,
-                          label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
-                        },
-                      ].map((filter) => (
-                        <SwitchButton
-                          key={filter.id}
-                          look="loose"
-                          on={changeFilter === filter.id}
-                          onClick={() => setChangeFilter(filter.id)}
-                        >
-                          {filter.label}
-                        </SwitchButton>
-                      ))}
+                      <Segmented
+                        label="Show"
+                        wrap
+                        value={changeFilter}
+                        options={[
+                          { value: 'all', label: 'All Changes' },
+                          { value: 'moved', label: `Moved (${comparison.metrics.movedCount})` },
+                          {
+                            value: 'newly-assigned',
+                            label: `New (${comparison.metrics.newlyAssignedCount})`,
+                          },
+                          {
+                            value: 'newly-unassigned',
+                            label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
+                          },
+                        ]}
+                        onChange={setChangeFilter}
+                      />
                       {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
                       {(changeFilter === 'moved' || changeFilter === 'all') &&
                         listedChanges.length > 0 && (
@@ -1183,10 +1173,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="amber-100.amber-700.d-amber-900_30.amber-400"
-                                >
+                                <Chip shape="pill" tone="amber">
                                   <ArrowLeftRight className="h-3 w-3" />
                                   Moved
                                 </Chip>
@@ -1202,10 +1189,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="forest-100.forest-700.d-forest-900_30.forest-400"
-                                >
+                                <Chip shape="pill" tone="ok">
                                   <CheckCircle2 className="h-3 w-3" />
                                   Assigned
                                 </Chip>
@@ -1221,10 +1205,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="bark-100.bark-700.d-bark-800_30.bark-400"
-                                >
+                                <Chip shape="pill" tone="stone">
                                   <AlertTriangle className="h-3 w-3" />
                                   Unassigned
                                 </Chip>
@@ -1238,9 +1219,7 @@ export default function ScenarioComparisonPage() {
                       {filteredChanges.moved.length === 0 &&
                         filteredChanges.newlyAssigned.length === 0 &&
                         filteredChanges.newlyUnassigned.length === 0 && (
-                          <StateLine tone="muted" as="div" className="p-8 text-center">
-                            No changes to display
-                          </StateLine>
+                          <EmptyPanel frame={false} title="No changes to display" />
                         )}
                     </Card>
                   )}
@@ -1280,41 +1259,43 @@ export function ValidationSection({
   rightScenarioId,
 }: ValidationSectionProps) {
   return (
-    <QueryGuard
-      isLoading={isLoading}
-      error={error}
-      data={leftValidation ?? rightValidation}
-      label="validation"
-      emptyMessage="No validation data available"
-    >
-      {() => (
-        <Card className="mb-6 overflow-hidden">
-          {/* Tinted header band — matches SolverProgressModal pattern */}
-          <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-            <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-            <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-              Validation Details
-            </h3>
-          </div>
-          <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-            {/* Left Scenario Score */}
-            <ValidationScoreCard
-              label={leftScenarioName}
-              validation={leftValidation}
-              side="left"
-              isProduction={leftScenarioId === 'production'}
-            />
-            {/* Right Scenario Score */}
-            <ValidationScoreCard
-              label={rightScenarioName}
-              validation={rightValidation}
-              side="right"
-              isProduction={rightScenarioId === 'production'}
-            />
-          </div>
-        </Card>
-      )}
-    </QueryGuard>
+    <div className="mb-6">
+      <QueryGuard
+        isLoading={isLoading}
+        error={error}
+        data={leftValidation ?? rightValidation}
+        label="validation"
+        emptyMessage="No validation data available"
+      >
+        {() => (
+          <Card className="overflow-hidden">
+            {/* Tinted header band — matches SolverProgressModal pattern */}
+            <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
+              <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
+              <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
+                Validation Details
+              </h3>
+            </div>
+            <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
+              {/* Left Scenario Score */}
+              <ValidationScoreCard
+                label={leftScenarioName}
+                validation={leftValidation}
+                side="left"
+                isProduction={leftScenarioId === 'production'}
+              />
+              {/* Right Scenario Score */}
+              <ValidationScoreCard
+                label={rightScenarioName}
+                validation={rightValidation}
+                side="right"
+                isProduction={rightScenarioId === 'production'}
+              />
+            </div>
+          </Card>
+        )}
+      </QueryGuard>
+    </div>
   )
 }
 
@@ -1455,7 +1436,7 @@ function BunkComparisonCard({
           <Home className="text-muted-foreground h-5 w-5" />
           <h3 className="text-lg font-semibold">{comparison.bunkName}</h3>
           {hasChanges && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-200.amber-800.d-amber-800.amber-200">
+            <Chip shape="pill" tone="amber">
               Changed
             </Chip>
           )}
@@ -1474,7 +1455,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.leftCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (
@@ -1499,7 +1480,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.rightCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (

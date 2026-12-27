@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { History, AlertTriangle } from 'lucide-react'
+import { History, AlertTriangle, RotateCcw } from 'lucide-react'
 import type { TraceData } from '../types'
 import { parsedIntentForTab } from '../parsedIntents'
 import { Chip } from '../../../kit/Chip'
@@ -33,15 +33,15 @@ const FIELD_LABELS: Record<string, string> = {
 function resultTone(status: string): ChipTone {
   switch (status.toUpperCase()) {
     case 'RESOLVED':
-      return 'green-600.white.nodark'
+      return 'ok'
     case 'PENDING':
-      return 'amber-500.white.nodark'
+      return 'amber'
     case 'DECLINED':
-      return 'red-600.white.nodark'
+      return 'red'
     case 'DEDUPED':
-      return 'gray-500.white.nodark'
+      return 'stone'
     default:
-      return 'gray-500.white.nodark'
+      return 'stone'
   }
 }
 
@@ -122,7 +122,7 @@ export function RequestContext({
             Result
           </p>
           <div className="mt-1 flex items-center gap-2">
-            <Chip shape="md-1.5x0.5-10-sb+f" tone={resultTone(activeBR.status)}>
+            <Chip shape="mark" tone={resultTone(activeBR.status)}>
               {activeBR.status}
             </Chip>
             <span className="text-muted-foreground text-xs">{activeBR.confidence}</span>
@@ -157,7 +157,7 @@ export function RequestContext({
               disabled={isReprocessing}
               className={`${KIT_QUIET_LINK_SM} inline-flex items-center gap-1`}
             >
-              <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
+              {isReprocessing ? <Spinner size="3" /> : <RotateCcw className="h-3 w-3" />}
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
             </button>
           )}

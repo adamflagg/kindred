@@ -4,8 +4,8 @@
  */
 import type { PillTone } from '../../../kit/kitStyles'
 import { aidHref, type AidView } from '../view/asOf'
-import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { campDay, formatShortDate } from '../../../kit/dates'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { aidCellShortNamer, aidSessionNamer, aidTinyNamer } from '../sessions/sessionShort'
 import type { TypedSessionName } from '../../../utils/sessionName'
 import type { FormSource, MarkOrigin } from '../marks/words'
@@ -72,7 +72,7 @@ export const SEGMENTS: ReadonlyArray<{
     value: 'look',
     label: 'Needs a look',
     title:
-      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, or a request made from a registration ask that no one has reviewed yet.',
+      'Needs a look: CampMinder aid on no request, an enrollment no request holds, or a session that is unclear.',
   },
   {
     value: 'reg',
@@ -345,7 +345,7 @@ export function whyWords(
       if (!row.filed && reg === null)
         return {
           short: 'No request: no form, but aid was posted',
-          long: `No request. The household filed no aid form and no registration ask, but CampMinder posted ${formatMoney(amberAid(row))} of camp aid. Add a Request… makes the request and a blank application.`,
+          long: `No request. The household filed no aid form and no registration ask, but CampMinder posted ${formatExactMoney(amberAid(row))} of camp aid. Add a Request… makes the request and a blank application.`,
         }
       return reg !== null
         ? {
@@ -359,11 +359,10 @@ export function whyWords(
             long: `No request for ${full}. The camper is enrolled, but ${(row.answers ?? []).length > 0 ? 'their' : "the household's"} aid form names no program for it.`,
           }
     }
-    // The registration-ask rule (2027 on) makes a request from an ask typed at one registration; these say why not.
+    // From 2027: the amount typed at registration can't be tied to this session. It is a signal, never a request.
     case 'registration_ask_ambiguous': {
       const tiny = gap.map((g) => tinyName(g.session_cm_id, names)).join(', ')
       const full = gap.map((g) => fullName(g.session_cm_id, names)).join(', ')
-      // OD-19: a Family Camp family request is made only when its campers asked one amount.
       if (row.why_not_detail === 'family_asks_differ')
         return {
           short: `None for ${tiny}: the family's asks differ`,
@@ -419,20 +418,14 @@ export function footerWords(rows: readonly FormIntakeRowOut[]): string {
 /** What an origin mark reads: Form intake's Became and the household page's `addition` share these fields. */
 export interface OriginFacts {
   readonly origin: BecameOut['origin']
-  readonly reviewed?: boolean | null | undefined
   readonly added_by?: string | undefined
   readonly added_at?: string | undefined
   readonly added_reason?: string | undefined
-  readonly reviewed_by?: string | undefined
-  readonly reviewed_at?: string | undefined
 }
 
-export function originOf(b: OriginFacts): MarkOrigin | null {
-  if (b.origin === 'added') return 'added'
-  if (b.origin === 'match') return 'match'
-  if (b.origin === 'registration_ask') return b.reviewed === true ? 'reg_ask' : 'reg_ask_review'
-  return null
-}
+/** A request's origin mark, or none for one the aid form made. */
+export const originOf = (b: OriginFacts): MarkOrigin | null =>
+  b.origin === 'added' || b.origin === 'match' ? b.origin : null
 
 /** Who and when, in the page's words: the household page names staff from their email and reads the day at camp. */
 export interface OriginWords {
@@ -443,9 +436,7 @@ const PLAIN_WORDS: OriginWords = { who: (actor) => actor, day: formatShortDate }
 
 /** "Mar 3": a stored time's day at camp (a UTC stamp read at camp); a bare day (YYYY-MM-DD) as it is written. */
 export function campDayOf(iso: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso.trim())
-    ? formatShortDate(iso)
-    : formatCampDateTime(iso).split(' ').slice(0, 2).join(' ')
+  return formatShortDate(campDay(iso.trim()))
 }
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -455,51 +446,21 @@ export const INTAKE_WORDS: OriginWords = {
   day: campDayOf,
 }
 
-/** "Added by Pat Garcia, Mar 3: “…”", the mark's title and the household card's line. */
+/** "Added by Pat Garcia, Mar 3: “…”", the household card's line. */
 export function addedByWords(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
   const by = wordsOr(b.added_by, '')
   return `Added by ${by === '' ? 'staff' : words.who(by)}${b.added_at ? `, ${words.day(b.added_at)}` : ''}: “${b.added_reason ?? ''}”`
 }
 
-export function originTitle(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
+/**
+ * Why a request is here though the aid form did not make it, in one plain line (owner 2026-12-24): the opened row's and
+ * the household card's line, and the mark's title. '' for a request the form made.
+ */
+export function originReason(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
   if (b.origin === 'added') return addedByWords(b, words)
   if (b.origin === 'match')
-    return "From CampMinder's match: the dashboard made this request for a match CampMinder posted. The match changes in CampMinder, not here."
-  const made =
-    "From a registration ask: the dashboard made this request from the registration form's aid ask, dated within a day of the enrollment."
-  if (b.reviewed === true) {
-    const by = wordsOr(b.reviewed_by, '')
-    return `${made} Reviewed by ${by === '' ? 'staff' : words.who(by)}${b.reviewed_at ? `, ${words.day(b.reviewed_at)}` : ''}.`
-  }
-  return `${made.replace('From a registration ask:', 'From a registration ask, not yet reviewed:')} Mark Reviewed if it is right; Cancel Request… on the household if it is not.`
-}
-
-/**
- * A rule-made request no one has reviewed, or whose family changed its ask since it was reviewed (OD-19): the row's
- * Mark Reviewed (casework).
- */
-export const unreviewed = (row: FormIntakeRowOut): BecameOut | undefined =>
-  (row.became ?? []).find(
-    (b) =>
-      b.origin === 'registration_ask' &&
-      (b.reviewed !== true || b.ask_changed?.reviewed === false) &&
-      (b.addition_id ?? '') !== '' &&
-      b.status !== 'withdrawn' &&
-      b.status !== 'cancelled'
-  )
-
-/**
- * OD-19 ruling 3, in B3's plain words (owner 2026-12-08): the amount the family entered now, the day it changed, and
- * what the request is. The household card's note and Mark Reviewed's title.
- */
-export function askChangedWords(change: {
-  readonly amount: number
-  readonly changed_on: string
-  readonly made_at: number
-  /** Ruling 7: the request's amount now, a correction included; the amount it was made at when not read. */
-  readonly request_ask?: number | null | undefined
-}): string {
-  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.request_ask ?? change.made_at)}.`
+    return `Made${b.added_at ? ` ${words.day(b.added_at)}` : ''} for a match CampMinder posted. Change the match in CampMinder, not here.`
+  return ''
 }
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────
@@ -763,7 +724,9 @@ export function askSource(target: AddTarget, draft: AddDraft): string {
   const reg = target.registration_ask
   if (reg !== null) return `registration ask${reg.on ? `, ${formatShortDate(reg.on)}` : ''}`
   const cm = draft.session === null ? undefined : target.campminder.get(draft.session)
-  return cm === undefined ? 'no ask on file: type it' : `CampMinder posted ${formatMoney(cm)} here`
+  return cm === undefined
+    ? 'no ask on file: type it'
+    : `CampMinder posted ${formatExactMoney(cm)} here`
 }
 
 export interface AddEffect {
@@ -788,9 +751,9 @@ export function addEffects(
   const where = poolWords ?? 'Committed and Posted'
   const then =
     r1 !== null
-      ? `→ Round 1 ${formatMoney(r1)}, posted: the money counts in ${where}`
+      ? `→ Round 1 ${formatExactMoney(r1)}, posted: the money counts in ${where}`
       : cm !== undefined
-        ? `→ Needs an offer, Round 1; CampMinder's ${formatMoney(cm)} counts once Round 1 is decided`
+        ? `→ Needs an offer, Round 1; CampMinder's ${formatExactMoney(cm)} counts once Round 1 is decided`
         : '→ Needs an offer, Round 1'
   const effects: AddEffect[] = [
     {
@@ -828,8 +791,8 @@ export function addedStatus(
   const label = camperLabel(target)
   const cm = target.campminder.get(session)
   if (round1 !== null)
-    return `✓ ${label} · ${tiny} added · ${formatMoney(round1)} now counts as Posted in ${poolWords ?? 'the budget'}`
+    return `✓ ${label} · ${tiny} added · ${formatExactMoney(round1)} now counts as Posted in ${poolWords ?? 'the budget'}`
   if (cm !== undefined)
-    return `✓ ${label} · ${tiny} added · ${formatMoney(cm)} counts once Round 1 is decided`
+    return `✓ ${label} · ${tiny} added · ${formatExactMoney(cm)} counts once Round 1 is decided`
   return `✓ Added ${article(target.person_cm_id === 0 ? 'household' : tiny)} ${target.person_cm_id === 0 ? 'household ' : ''}${tiny} request for ${label} · ask ${formatMoney(ask)}`
 }

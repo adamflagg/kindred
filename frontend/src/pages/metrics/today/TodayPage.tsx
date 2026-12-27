@@ -48,6 +48,7 @@ import {
   priorBasisOf,
   registrationDayWords,
   todayNotes,
+  fillAsked,
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
@@ -309,8 +310,7 @@ export default function TodayPage() {
       : pickedOptions
   const [params, setParams] = useSearchParams()
   // What the address asks for; with nothing asked, the season's answer decides (`fillBasisOf`)
-  const asked = params.get('fill')
-  const askedFill: FillBasis | null = asked === 'goal' || asked === 'plan' ? asked : null
+  const askedFill: FillBasis | null = fillAsked(params.get('fill'))
   const setFill = useCallback(
     (next: FillBasis) =>
       setParams(
@@ -515,6 +515,7 @@ export default function TodayPage() {
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
                 label="pace"
+                frame={false}
                 query={{
                   data: velocity.data,
                   // With a length picked, only Session fill knows whether each season ran it
@@ -538,6 +539,7 @@ export default function TodayPage() {
             <Card as="section" surface="flat">
               <CardState
                 label="newly enrolled"
+                frame={false}
                 query={recent}
                 onRetry={() => void recent.refetch()}
                 busyWhat={busyWhat}

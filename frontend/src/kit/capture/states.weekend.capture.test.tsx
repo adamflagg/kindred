@@ -3,7 +3,7 @@
 // Mock header follows pages/WeekendRosterPage.codeSplitting.test.tsx.
 import { render, screen } from '@testing-library/react'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -229,7 +229,7 @@ describe('state capture: weekend roster tab fallback', () => {
   it('WeekendRosterPage housing tab fallback', async () => {
     renderPage('housing')
     const el = screen.getAllByTestId('lodging-view-loading')[0] as Element
-    expectFixture('state', 'weekend-roster-page-tab-fallback', normalisedOuterHtml(el))
+    expectFixture('state', 'weekend-roster-page-tab-fallback', stateOuterHtml(el))
     // Let the real chunk settle so the test ends cleanly.
     expect(await screen.findByText('Ridge A', undefined, { timeout: 10000 })).toBeInTheDocument()
   }, 15000)

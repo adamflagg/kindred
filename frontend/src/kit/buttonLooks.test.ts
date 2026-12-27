@@ -18,6 +18,10 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgeSecondaryNav', 'btn-secondary nav-btn-icon-only px-4 py-2'],
   ['lodgeSecondaryIcon', 'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm'],
   [
+    'lodgeSecondaryIconMuted',
+    'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground',
+  ],
+  [
     'lodgeSecondaryIconDim',
     'btn-secondary flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50',
   ],
@@ -48,7 +52,7 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['amberGlyph', 'cursor-pointer text-amber-600 dark:text-amber-400'],
   [
     'reportTitleFold',
-    'font-bold !font-sans !text-[13.5px] !leading-normal !tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
+    'font-bold font-sans text-[13.5px] leading-normal tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
   ],
   ['labelLink', 'text-left hover:underline'],
   ['pointerBlock', 'block cursor-pointer text-left'],

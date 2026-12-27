@@ -159,6 +159,22 @@ describe('the ruled ledger: pools open into their rounds, the season in the band
     expect(rows().at(-1)?.unconfirmed?.words).toBe('$7,000')
   })
 
+  it('Not yet confirmed keeps its cents: it is how far Posted is from CampMinder', () => {
+    const budget = {
+      ...BUDGET,
+      pools: BUDGET.pools.map((p) => ({
+        ...p,
+        rounds: p.rounds.map((r) => ({
+          ...r,
+          unconfirmed: { count: 1, families: 1, amount: 0.28 },
+        })),
+      })),
+    }
+    const r1 = ledgerRows(budget, null, LIVE, new Set(['pool_a']))[1]
+    expect(r1?.unconfirmed).toMatchObject({ words: '$0.28', amber: true })
+    expect(r1?.unconfirmed?.title).toMatch(/^\$0\.28 of /)
+  })
+
   it('a total never links (the pool and round figures do), and No pool opens nothing', () => {
     const all = rows()
     const foot = all.at(-1)!

@@ -106,8 +106,6 @@ def _registration_repo(attendees: list[Attendee], persons: dict[int, Person]) ->
     repo.fetch_persons.return_value = persons
     repo.fetch_sessions.return_value = {S1.cm_id: S1, S2.cm_id: S2}
     repo.fetch_summer_enrollment_history.return_value = []
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
     return repo
 
 

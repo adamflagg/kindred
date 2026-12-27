@@ -9,7 +9,7 @@ import CampersView from '../../components/CampersView'
 import SessionList from '../../components/SessionList'
 import { Route, Routes } from 'react-router'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -87,35 +87,27 @@ describe('state capture: list lines and panels', () => {
   it('SessionList failed', async () => {
     pbState.sessions = 'error'
     renderCapture(<SessionList />)
-    const el = await screen.findByText(
-      'Failed to load sessions. Please try again.',
-      undefined,
-      CAPTURE_WAIT
-    )
-    expectFixture('state', 'session-list-failed', normalisedOuterHtml(el.parentElement as Element))
+    const el = await screen.findByText('Failed to load sessions.', undefined, CAPTURE_WAIT)
+    expectFixture('state', 'session-list-failed', stateOuterHtml(el.parentElement as Element))
   })
   it('SessionList empty', async () => {
     pbState.sessions = 'empty'
     renderCapture(<SessionList />)
     const el = await screen.findByText('No sessions found', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'session-list-empty', normalisedOuterHtml(el.parentElement as Element))
+    expectFixture('state', 'session-list-empty', stateOuterHtml(el.parentElement as Element))
   })
   it('AllCampersView empty', async () => {
     pbState.sessions = 'empty'
     renderCapture(<AllCampersView />)
     const el = await screen.findByText('No campers found', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'all-campers-view-empty',
-      normalisedOuterHtml(el.parentElement as Element)
-    )
+    expectFixture('state', 'all-campers-view-empty', stateOuterHtml(el.parentElement as Element))
   })
   it('CampersView empty', async () => {
     renderCapture(
       <CampersView sessionId="s1" session={undefined as never} campers={[]} bunks={[]} />
     )
     const el = await screen.findByText('No campers found', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'campers-view-empty', normalisedOuterHtml(el.parentElement as Element))
+    expectFixture('state', 'campers-view-empty', stateOuterHtml(el.parentElement as Element))
   })
   it('CamperDetail failed', async () => {
     pbState.enrollError = new Error('Boom')
@@ -126,7 +118,7 @@ describe('state capture: list lines and panels', () => {
       { route: '/camper/1000002' }
     )
     const el = await screen.findByText('Error loading person details', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'camper-detail-failed', normalisedOuterHtml(el.parentElement as Element))
+    expectFixture('state', 'camper-detail-failed', stateOuterHtml(el.parentElement as Element))
   })
   it('CamperDetail unable to load', async () => {
     renderCapture(
@@ -136,6 +128,6 @@ describe('state capture: list lines and panels', () => {
       { route: '/camper/abc' }
     )
     const el = await screen.findByText('Unable to load camper details', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'camper-detail-unable', normalisedOuterHtml(el.parentElement as Element))
+    expectFixture('state', 'camper-detail-unable', stateOuterHtml(el.parentElement as Element))
   })
 })

@@ -33,7 +33,7 @@ import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../kit/QueryGuard'
-import { SpinnerRing } from '../kit/States'
+import { LoadingBlock } from '../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { StickyNav } from '../kit/AppNav'
 import { SessionHead } from '../kit/SessionHead'
@@ -115,14 +115,7 @@ const JotformQueue = lazy(() =>
  * without something in it. Same treatment as `FriendGroupsView`'s graph load.
  */
 function TabLoadingFallback() {
-  return (
-    <div
-      className="flex min-h-[400px] items-center justify-center"
-      data-testid="lodging-view-loading"
-    >
-      <SpinnerRing variant="lodge" />
-    </div>
-  )
+  return <LoadingBlock className="min-h-[400px]" testId="lodging-view-loading" />
 }
 
 /**
@@ -419,8 +412,13 @@ export default function WeekendRosterPage() {
     setOpenedViews(new Set(openedViews).add(view))
   }
 
-  // Housing first, as summer leads with Bunks.
-  const TABS: Array<{ id: View; label: string; icon: typeof Users; count: number }> = [
+  const readCount = (
+    query: { data?: unknown; error: Error | null },
+    rows: readonly unknown[] | undefined
+  ) => (query.error && !query.data ? undefined : (rows?.length ?? 0))
+
+  // Housing first, as summer leads with Bunks. A count whose read failed shows no number, never 0.
+  const TABS: Array<{ id: View; label: string; icon: typeof Users; count?: number | undefined }> = [
     // Counts the SLOT CARDS the board draws, not the raw unit count: a
     // container carries the beds its halves already report, so it never gets
     // a card and never counts.
@@ -434,7 +432,7 @@ export default function WeekendRosterPage() {
       id: 'groups',
       label: 'Groups',
       icon: Heart,
-      count: friendGroupsQuery.data?.groups?.length ?? 0,
+      count: readCount(friendGroupsQuery, friendGroupsQuery.data?.groups),
     },
     { id: 'map', label: 'Map', icon: MapIcon, count: mapUnitCount },
     // Summer's Requests tab wears the same icon and counts what needs staff;
@@ -445,7 +443,7 @@ export default function WeekendRosterPage() {
             id: 'requests' as const,
             label: 'Requests',
             icon: Link2,
-            count: requestsQuery.data?.unmatched?.length ?? 0,
+            count: readCount(requestsQuery, requestsQuery.data?.unmatched),
           },
         ]
       : []),
@@ -532,14 +530,7 @@ export default function WeekendRosterPage() {
         />
 
         {selectedSession && (
-          <Chip
-            shape="full-2x0.5-xs-sb"
-            tone={
-              selectedSession.session_type === 'adult'
-                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
-                : 'forest-100.forest-700.d-forest-900_50.forest-300'
-            }
-          >
+          <Chip shape="pill" tone={selectedSession.session_type === 'adult' ? 'amber' : 'ok'}>
             {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
           </Chip>
         )}
@@ -562,9 +553,10 @@ export default function WeekendRosterPage() {
       ) : (
         <QueryGuard
           isLoading={rosterQuery.isLoading}
-          error={rosterQuery.error}
+          error={rosterQuery.data ? null : rosterQuery.error}
           data={rosterQuery.data}
           label="weekend roster"
+          onRetry={() => void rosterQuery.refetch()}
         >
           {(roster) => (
             <>
@@ -599,7 +591,7 @@ export default function WeekendRosterPage() {
                           })
                         }}
                       >
-                        {tab.label} ({tab.count})
+                        {tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
                       </PageTab>
                     ))}
                     {view === 'housing' && (

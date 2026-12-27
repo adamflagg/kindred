@@ -12,12 +12,13 @@ import type {
 import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { formatGap } from '../money/formatGap'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, toCents } from '../../../kit/money'
 import type { PillTone } from '../../../kit/kitStyles'
 import type { CellValue, FitContent } from '../../../kit/table'
 import { camperLabel } from './cells'
 import { attentionFor, daysBetween, waitingSince } from './attention'
 import { LIVE_REQUEST_STATUSES } from './gridEditor'
+import { lateMatchOwed } from './matchWords'
 import { figureCsvWords, matchesFigure, type SeasonFigure } from './seasonFigure'
 import { currentRound, latestRound, requestStage, roundOf } from './stage'
 
@@ -168,11 +169,17 @@ export interface ColumnContext {
   readonly today: string
   /** Whether the visible columns include Cancelled on; when not, the needs-attention text keeps the date (O2). */
   readonly cancelledOnShown?: boolean
+  /** The Round filter: under R1, Needs an offer's row is about a late match it holds (viewRound). */
+  readonly round?: RoundFilter | null
 }
 
 /** The column context for a shown view; its column set, not its key, says whether Cancelled on is visible (the Appeals lens swaps the columns). */
-export function columnContext(view: RequestView, today: string): ColumnContext {
-  return { view: view.key, today, cancelledOnShown: view.columns.includes('cancelledOn') }
+export function columnContext(
+  view: RequestView,
+  today: string,
+  round: RoundFilter | null = null
+): ColumnContext {
+  return { view: view.key, today, cancelledOnShown: view.columns.includes('cancelledOn'), round }
 }
 
 export interface GridColumnSpec {
@@ -225,15 +232,25 @@ function lowest(rounds: readonly ApiAidRound[]): ApiAidRound | undefined {
  * The round a per-round view is about (§13; Decision 15): Needs an offer's lowest round to offer,
  * Waiting's oldest round awaiting the family. As the server's queues (#2996): a round CampMinder
  * covers in full (C1, `cm_pending`) waits on the family at once and is no round to offer, nor is
- * one the overnight tick refused (`unticked`, Q1).
+ * one the overnight tick refused (`unticked`, Q1). With no such round, Needs an offer is about the
+ * posted Round 1 whose late match is still owed (lateMatchOwed); under the R1 filter it is about
+ * that match even when a later round is to offer too, as the match is why the filter lists it.
  */
-export function viewRound(row: ApiAidGridRow, view: RequestViewKey): ApiAidRound | undefined {
+export function viewRound(
+  row: ApiAidGridRow,
+  view: RequestViewKey,
+  filter: RoundFilter | null = null
+): ApiAidRound | undefined {
   if (view === 'needs_offer') {
+    const late = lateMatchOwed(row)?.round
+    if (filter === 1 && late !== undefined) return late
     const refused = new Set((row.unticked ?? []).map((u) => u.round))
-    return lowest(
-      row.rounds.filter(
-        (r) => r.status === 'needs_offer' && r.cm_pending !== true && !refused.has(r.round)
-      )
+    return (
+      lowest(
+        row.rounds.filter(
+          (r) => r.status === 'needs_offer' && r.cm_pending !== true && !refused.has(r.round)
+        )
+      ) ?? late
     )
   }
   if (view === 'waiting_on_family') {
@@ -293,11 +310,11 @@ export function confirmationDetail(confirmation: ApiAidConfirmation): string {
       return `✓ confirmed${on}`
     case 'short':
     case 'over':
-      return `CampMinder shows ${formatMoney(confirmation.in_campminder)}; ${
+      return `CampMinder shows ${formatExactMoney(confirmation.in_campminder)}; ${
         formatGap(confirmation.locked, confirmation.in_campminder) ?? confirmation.status
       }`
     case 'not_in_campminder':
-      return `Posted ${formatMoney(confirmation.locked)}; the last sync found nothing in CampMinder for it.`
+      return `Posted ${formatExactMoney(confirmation.locked)}; the last sync found nothing in CampMinder for it.`
     case 'reversed':
       return `reversed${on}`
     case 'awaiting_sync':
@@ -333,6 +350,17 @@ export function cmDetail(row: ApiAidGridRow): string | null {
 
 /** The CM ✓ header's explanation (owner ruling, batch 4), verbatim but for the pending word. */
 export const CM_CHECK_HELP = `CampMinder check: did the money posted in CampMinder match what was checked Posted? ✓ = matched; short/over = CampMinder's ledger differs; missing = nothing in CampMinder for it; reversed = the posting was reversed; ${CM_PENDING_WORD} = waiting for tonight's sync.`
+
+/** Needs attention as text: the pill, and the fact behind it when it has one. */
+function attentionText(
+  row: ApiAidGridRow,
+  { view, today, cancelledOnShown }: ColumnContext,
+  money: typeof formatMoney = formatMoney
+): string | null {
+  const found = attentionFor(row, view, today, cancelledOnShown, money)
+  if (!found) return null
+  return found.item.fact === '' ? found.item.pill : `${found.item.pill}: ${found.item.fact}`
+}
 
 export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
   // T3 (LOCKED): who filed the aid form, by name only (#2993's `requested_by`; null when the server
@@ -459,8 +487,8 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
   round: {
     header: 'Round',
     width: 56,
-    value: (r, { view }) => {
-      const round = viewRound(r, view)
+    value: (r, { view, round: filter }) => {
+      const round = viewRound(r, view, filter)
       return round ? `R${String(round.round)}` : null
     },
   },
@@ -470,7 +498,13 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
     align: 'right',
     money: true,
     noteKey: 'decided',
-    value: (r, { view }) => viewRound(r, view)?.decided ?? null,
+    value: (r, { view, round: filter }) => {
+      const round = viewRound(r, view, filter)
+      // A late match's row: the match is what is left to offer; the round's own amount is already posted.
+      return view === 'needs_offer' && round?.status === 'posted'
+        ? (lateMatchOwed(r)?.amount ?? null)
+        : (round?.decided ?? null)
+    },
   },
   // ⚠ Decision 40 (owner approved): under reverse-and-repost, what is typed into CampMinder for an
   // appeal is the request's new total, so it sits beside the round's own amount on Round 2/3 rows.
@@ -483,7 +517,8 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
     money: true,
     // The ruling covered the per-row cell; a sum of these is a new figure nobody ruled (PR 4 review I1).
     noTotal: true,
-    value: (r) => ((viewRound(r, 'needs_offer')?.round ?? 1) > 1 ? r.total_decided : null),
+    value: (r, { round }) =>
+      (viewRound(r, 'needs_offer', round)?.round ?? 1) > 1 ? r.total_decided : null,
   },
   daysWaiting: {
     header: 'Days waiting',
@@ -513,11 +548,9 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
     pinnedRight: true,
     // §8 (the mock's attW): never under 84 (owner LOCKED batch 4) and never under its own header, ~112.
     fitContent: { pad: 18, min: 112 },
-    value: (r, { view, today, cancelledOnShown }) => {
-      const found = attentionFor(r, view, today, cancelledOnShown)
-      if (!found) return null
-      return found.item.fact === '' ? found.item.pill : `${found.item.pill}: ${found.item.fact}`
-    },
+    value: (r, ctx) => attentionText(r, ctx),
+    // The cell's sentence with its cents (D74: Download CSV stays exact).
+    csv: (r, ctx) => attentionText(r, ctx, formatExactMoney) ?? '',
   },
 }
 
@@ -561,8 +594,8 @@ export interface GridFilters {
    */
   readonly round: RoundFilter | null
   /**
-   * Exactly these requests, or null for no such filter: a History operation's (`?op=`) or a Reports
-   * count's (`?report=`, slice 4 J), both read from the server's own list.
+   * Exactly these requests, or null for no such filter: a History operation's (`?op=`), a Reports
+   * count's (`?report=`, slice 4 J) or a Today line's (`?today=`), each read from the server's own list.
    */
   readonly ids: ReadonlySet<string> | null
   /** Only live requests, as the budget's demand counts them (owner, Decision 6(b)); arrives on a link. */
@@ -600,8 +633,8 @@ export const NO_FILTERS: GridFilters = {
 /**
  * Round= in the Needs an offer and Pending approval views reads the round in that status (what the
  * Season figure counts, whatever pays for it: R10), so a request pending in Round 2 and needing an
- * offer in Round 3 is Round 2's pending and Round 3's needs-an-offer. Every other view matches the
- * round a request is in now.
+ * offer in Round 3 is Round 2's pending and Round 3's needs-an-offer. A late match is Round 1's (the
+ * budget counts its money there). Every other view matches the round a request is in now.
  */
 function matchesRound(
   row: ApiAidGridRow,
@@ -610,7 +643,10 @@ function matchesRound(
 ): boolean {
   if (round === null) return true
   if (view === 'needs_offer' || view === 'pending_approval')
-    return row.rounds.some((r) => r.status === view && r.round === round)
+    return (
+      row.rounds.some((r) => r.status === view && r.round === round) ||
+      (view === 'needs_offer' && round === 1 && lateMatchOwed(row) !== null)
+    )
   return currentRound(row) === round
 }
 
@@ -744,12 +780,12 @@ function lensGroup(row: ApiAidGridRow, view: RequestView, today: string) {
  * hold, the round, the confirmation state, or the view itself. A heading never carries a figure: the
  * fallback is the top item's fixed `reason`, not its pill (owner rulings 10-04 late).
  */
-export function reasonGroup(view: RequestView, today: string) {
+export function reasonGroup(view: RequestView, today: string, round: RoundFilter | null = null) {
   return (row: ApiAidGridRow): { id: string; heading: string } => {
     if (isLens(view)) return lensGroup(row, view, today)
     if (view.groupBy === 'one') return { id: view.key, heading: view.label }
     if (view.groupBy === 'round') {
-      const n = viewRound(row, view.key)?.round
+      const n = viewRound(row, view.key, round)?.round
       const text = n === undefined ? '?' : String(n)
       return { id: `r${text}`, heading: `Round ${text}` }
     }

@@ -6,7 +6,7 @@ import { QueryGuard } from '../../kit/QueryGuard'
 import { aidHref } from '../../components/camperships/view/asOf'
 import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'
-import { KIT_BTN2, KIT_EMPTY, KIT_LINK_SM } from '../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_SM } from '../../kit/tokens'
 import { FilterChip, Toolbar } from '../../kit/Toolbar'
 import type { EditorSave } from '../../components/camperships/editor/RequestEditor'
 import { useEditorWalk } from '../../components/camperships/editor/useEditorWalk'
@@ -35,6 +35,7 @@ import {
   type TickResult,
 } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
+import { LISTED_CHIPS, todayRequestIds } from '../../components/camperships/requests/todayFilter'
 import { RequestViewNav } from '../../components/camperships/requests/RequestViewNav'
 import { FIGURE_PARAMS, figureParam } from '../../components/camperships/requests/seasonFigure'
 import {
@@ -63,7 +64,9 @@ import {
 import { camperLabel } from '../../components/camperships/requests/cells'
 import { listOutside, OUTSIDE_FOOTNOTE } from '../../components/camperships/requests/outside'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
+import { LINE_WORDS } from '../../components/camperships/today/todayModel'
 import { PageHead } from '../../kit/PageHead'
+import { EmptyPanel } from '../../kit/States'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { Permission } from '../../constants/permissions'
 import { aidTinyNamer } from '../../components/camperships/sessions/sessionShort'
@@ -71,6 +74,7 @@ import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useAidGrid } from '../../hooks/camperships/useAidGrid'
 import { useAidHistoryOperation } from '../../hooks/camperships/useAidHistory'
 import { useAidReportRequests } from '../../hooks/camperships/useAidReportRequests'
+import { useAidToday } from '../../hooks/camperships/useAidToday'
 import { useAidDefinitions } from '../../hooks/camperships/useAidDefinitions'
 import { useAidApprovedRules } from '../../hooks/camperships/useAidRules'
 import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
@@ -79,6 +83,9 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { hasStatus } from '../../services/camperships/aidApi'
 import type { ApiAidGridRow, ApiAidPostedIn, ApiAidWriteOut } from '../../types/api-types'
+
+/** The URL's filters that name exact requests; the household page's walk reads none of them. */
+const ID_FILTERS: readonly string[] = ['op', 'report', 'today']
 
 /**
  * `/aid/requests` (§6.1, §6.2): the spine. One read, every view filtered from it in memory (D21,
@@ -100,6 +107,7 @@ export default function AidRequestsPage() {
     figure,
     op,
     report,
+    today: todayLine,
     showIds,
     sort,
     group,
@@ -126,7 +134,23 @@ export default function AidRequestsPage() {
     () => (report === null ? null : (reportRequestIds(reportRead.data) ?? new Set<string>())),
     [report, reportRead.data]
   )
-  const ids = useMemo(() => bothIds(opIds, reportIds), [opIds, reportIds])
+  // A Today line's requests (Today › Open): the same empty set while Today is out, failed or has no such line.
+  const todayRead = useAidToday({ enabled: todayLine !== null })
+  const todayListed = useMemo(
+    () =>
+      todayLine === null || todayRead.data === undefined
+        ? null
+        : todayRequestIds(todayRead.data, todayLine),
+    [todayLine, todayRead.data]
+  )
+  const ids = useMemo(
+    () =>
+      bothIds(
+        bothIds(opIds, reportIds),
+        todayLine === null ? null : (todayListed ?? new Set<string>())
+      ),
+    [opIds, reportIds, todayLine, todayListed]
+  )
   const reportFailed = reportRead.data === undefined && reportRead.error !== null
   // The chip says the operation is being read, or failed, rather than "The 0 requests" (a 404 has its own words).
   const opFailed =
@@ -431,8 +455,9 @@ export default function AidRequestsPage() {
       ...(showIds ? { ids: '1' } : {}),
       ...(op !== null ? { op } : {}),
       ...(report !== null ? { report: reportParam(report) } : {}),
+      ...(todayLine !== null ? { today: todayLine } : {}),
     }),
-    [program, pool, round, figure, liveOnly, showIds, op, report]
+    [program, pool, round, figure, liveOnly, showIds, op, report, todayLine]
   )
   // One scheme (owner ruling 2026-10-03): `?view=<stage slug>` and `?lens=appeals`, each absent
   // for none. A stage link keeps the lens; a lens link clears the stage.
@@ -452,11 +477,11 @@ export default function AidRequestsPage() {
   // The household page's walk reads the same pair: `from=<stage slug>` (or `all`) and the lens.
   const from = stage?.slug ?? 'all'
 
-  // `op` and `report` stay out of the household link: the queue walk's filters do not read them, so
+  // `op`, `report` and `today` stay out of the household link: the queue walk's filters do not read them, so
   // a link that carried one would walk every request and Back would drop it anyway.
   const householdKeep = useMemo(
     (): Record<string, string> =>
-      Object.fromEntries(Object.entries(keep).filter(([k]) => k !== 'op' && k !== 'report')),
+      Object.fromEntries(Object.entries(keep).filter(([k]) => !ID_FILTERS.includes(k))),
     [keep]
   )
 
@@ -529,6 +554,26 @@ export default function AidRequestsPage() {
           ? 0
           : reportRead.data.request_ids.filter((id) => !rowKeys.has(id)).length,
     },
+    today:
+      todayLine === null
+        ? null
+        : {
+            chip: LISTED_CHIPS[todayLine],
+            label: LINE_WORDS[todayLine],
+            state:
+              todayListed !== null
+                ? 'ready'
+                : todayRead.data !== undefined
+                  ? 'missing'
+                  : todayRead.error !== null
+                    ? 'failed'
+                    : 'reading',
+            count: todayListed?.size ?? 0,
+            missing:
+              rows === undefined
+                ? 0
+                : [...(todayListed ?? [])].filter((id) => !rowKeys.has(id)).length,
+          },
   })
   const clearChip = (key: (typeof chips)[number]['key']) => {
     if (key === 'figure') clearFigure()
@@ -537,6 +582,7 @@ export default function AidRequestsPage() {
   const retryChip = (key: (typeof chips)[number]['key']) => {
     if (key === 'op') void opRead.refetch()
     if (key === 'report') void reportRead.refetch()
+    if (key === 'today') void todayRead.refetch()
   }
   const chipsRow = chips.map((chip) => (
     <FilterChip
@@ -662,10 +708,15 @@ export default function AidRequestsPage() {
       >
         {(data) =>
           !live && view.key !== 'all' ? (
-            <div className={KIT_EMPTY}>
-              {view.label} needs today&apos;s data: which list a row is in isn&apos;t rebuilt for a
-              past date. All shows that day&apos;s figures.
-            </div>
+            <EmptyPanel
+              title={<>{view.label} needs today&apos;s data</>}
+              detail={
+                <>
+                  Which list a row is in isn&apos;t rebuilt for a past date. All shows that
+                  day&apos;s figures.
+                </>
+              }
+            />
           ) : (
             <RequestsGrid
               rows={visible}
@@ -674,6 +725,7 @@ export default function AidRequestsPage() {
               tickedSeason={data.ticked_season}
               today={today}
               figure={figure}
+              round={round}
               sessionOf={sessionOf}
               csvFilename={csvFilename}
               highlighted={highlighted}

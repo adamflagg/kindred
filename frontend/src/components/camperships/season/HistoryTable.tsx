@@ -21,7 +21,7 @@ const NO_STARTS: ReadonlyArray<{ page: number; index: number }> = []
 
 /**
  * Season › History's log, inside the box (spec §7.2 C; D49; history-v2.html): one line per operation,
- * newest first, as the server sent them, `table-fixed` at 124/190/132/auto/60. A page-break row starts
+ * newest first, as the server sent them, `table-fixed` at 142/190/132/auto/60. A page-break row starts
  * each later page (`starts`, from `pageStarts`); `tail` is the last row while more is to come. A click
  * opens or closes a line (the page keeps `open=` in the URL); the opened line is as wide as the box
  * (`lineWidth`, from `useFitToViewport`), stuck at its left.
@@ -54,7 +54,7 @@ export function HistoryTable({
   return (
     <table className={HIST.table}>
       <colgroup>
-        <col className="w-[124px]" />
+        <col className="w-[142px]" />
         <col className="w-[190px]" />
         <col className="w-[132px]" />
         <col />
@@ -75,9 +75,7 @@ export function HistoryTable({
         {operations.length === 0 && (
           <tr>
             <td colSpan={5} className={`${KIT_PANEL} px-2 py-1.5`}>
-              <StateLine tone="muted" as="span">
-                No operations match these filters.
-              </StateLine>
+              <StateLine as="span">No operations match these filters.</StateLine>
               {onClearFilters !== undefined && (
                 <>
                   {' '}

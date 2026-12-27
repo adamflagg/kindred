@@ -32,7 +32,7 @@ import NewScenarioModal from '../NewScenarioModal'
 import ScenarioManagementModal from '../ScenarioManagementModal'
 import { useScenario } from '../../hooks/useScenario'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
-import { KIT_GLYPH_BTN } from '../../kit/tokens'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { partyNoun } from './partyNoun'
 
 /** The one deliberate wording divergence from summer (CLAUDE.md §4). */
@@ -115,7 +115,8 @@ export function WeekendScenarioPicker({
           onClick={() => {
             setShowManageModal(true)
           }}
-          className={KIT_GLYPH_BTN}
+          // The Summer board header's button until the owner picks that header's look (#3596).
+          className={BUTTON_LOOK.lodgeGhostIconMuted}
           title="Manage Scenarios"
           aria-label="Manage Scenarios"
         >

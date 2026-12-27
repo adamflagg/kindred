@@ -29,22 +29,22 @@ const SNAPSHOT = {
 
 describe('the held pile (§S5 A2–A3; N5)', () => {
   it('says how many applications and as of when, on camp time', () => {
-    expect(pillWords(SNAPSHOT)).toBe('180 applications · as of Feb 3, 2:10 pm')
-    expect(pillWords({ ...SNAPSHOT, requests: 1 })).toBe('1 application · as of Feb 3, 2:10 pm')
+    expect(pillWords(SNAPSHOT)).toBe('180 applications · as of Feb 3, 2:10 PM')
+    expect(pillWords({ ...SNAPSHOT, requests: 1 })).toBe('1 application · as of Feb 3, 2:10 PM')
   })
 
   it('adds the requests waiting for approved rules, and says when nothing is held', () => {
     expect(pillWords({ ...SNAPSHOT, awaiting_rules: 3 })).toBe(
-      '180 applications · as of Feb 3, 2:10 pm · 3 held until the rules are approved'
+      '180 applications · as of Feb 3, 2:10 PM · 3 held until the rules are approved'
     )
     expect(pillWords(null)).toBe('No applications held yet')
-    expect(nothingNewWords(SNAPSHOT)).toBe('Nothing new since Feb 3, 2:10 pm')
+    expect(nothingNewWords(SNAPSHOT)).toBe('Nothing new since Feb 3, 2:10 PM')
   })
 })
 
 describe('the toolbar lead (scenarios-2)', () => {
   it('reads "‹n› held" and the moment apart, so the moment can be muted; the full sentence stays pillWords', () => {
-    expect(leadWords(SNAPSHOT)).toEqual({ held: '180 held', when: 'Feb 3, 2:10 pm' })
+    expect(leadWords(SNAPSHOT)).toEqual({ held: '180 held', when: 'Feb 3, 2:10 PM' })
     expect(leadWords(null)).toEqual({ held: 'No applications held yet', when: null })
   })
 

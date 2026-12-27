@@ -18,11 +18,11 @@ import { WEEKEND_SETUP_PATH } from '../../config/weekendSetup'
 import { useSessionAttributionQueue } from '../../hooks/useSessionAttributionQueue'
 import type { RosterPartyRow } from '../../types/lodging'
 import { keepSeason } from '../../utils/programUrls'
-import { LABEL } from '../admin/lodging/lodgingStyles'
+import { CAPTION } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
 import { Modal } from '../../kit/Modal'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel } from '../../kit/States'
 import { Chip } from '../../kit/Chip'
 import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
@@ -124,9 +124,7 @@ export function CabinWeekendModal({
         </p>
 
         {here.length === 0 ? (
-          <StateLine tone="mutedSm" className="py-8 text-center">
-            Nothing waiting on this weekend.
-          </StateLine>
+          <EmptyPanel frame={false} title="Nothing waiting on this weekend." />
         ) : (
           <div className="flex flex-col gap-4">
             {here.map((item) => {
@@ -155,13 +153,16 @@ export function CabinWeekendModal({
 
         {elsewhere.length > 0 && (
           <div className="border-border/50 mt-1 border-t pt-4">
-            <p className={LABEL}>Also waiting, for other weekends</p>
+            <p className={CAPTION}>Also waiting, for other weekends</p>
             <div className="flex flex-wrap gap-2">
-              {elsewhere.map((item) => (
-                <Chip key={item.id} shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
-                  {item.rawValue} · {item.candidates.map((c) => c.short).join('/')}
-                </Chip>
-              ))}
+              {elsewhere.map((item) => {
+                const words = `${item.rawValue} · ${item.candidates.map((c) => c.short).join('/')}`
+                return (
+                  <Chip key={item.id} shape="pill" tone="stone" title={words}>
+                    {words}
+                  </Chip>
+                )
+              })}
             </div>
           </div>
         )}

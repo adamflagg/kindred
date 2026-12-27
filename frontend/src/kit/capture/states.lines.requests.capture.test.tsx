@@ -7,7 +7,7 @@ import { CamperRequestSummary } from '../../components/CamperRequestSummary'
 import CreateRequestModal from '../../components/CreateRequestModal'
 import SplitRequestModal from '../../components/SplitRequestModal'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import EditableRequestTarget from '../../components/EditableRequestTarget'
 import { CAPTURE_WAIT } from './wait'
@@ -90,7 +90,7 @@ describe('state capture: request modal lines', () => {
       />
     )
     const el = await screen.findByText('Failed to load requests.', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'all-camper-requests-modal-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'all-camper-requests-modal-failed', stateOuterHtml(el))
   })
   it('AllCamperRequestsModal empty', async () => {
     renderCapture(
@@ -108,7 +108,7 @@ describe('state capture: request modal lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'all-camper-requests-modal-empty', normalisedOuterHtml(el))
+    expectFixture('state', 'all-camper-requests-modal-empty', stateOuterHtml(el))
   })
   // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
   it('AllCamperRequestsModal request with no source text', async () => {
@@ -124,7 +124,7 @@ describe('state capture: request modal lines', () => {
       />
     )
     const el = await screen.findByText('No source text captured.', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'all-camper-requests-modal-no-source-text', normalisedOuterHtml(el))
+    expectFixture('state', 'all-camper-requests-modal-no-source-text', stateOuterHtml(el))
   })
   it('CamperRequestSummary failed', async () => {
     pbState.getFullList.mockRejectedValue(new Error('Boom'))
@@ -135,7 +135,7 @@ describe('state capture: request modal lines', () => {
     expectFixture(
       'state',
       'camper-request-summary-failed',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('CamperRequestSummary empty', async () => {
@@ -143,7 +143,7 @@ describe('state capture: request modal lines', () => {
       <CamperRequestSummary requesterCmId={12345} year={2026} currentRequestId="req_1" />
     )
     const el = await screen.findByText('No other requests', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'camper-request-summary-empty', normalisedOuterHtml(el))
+    expectFixture('state', 'camper-request-summary-empty', stateOuterHtml(el))
   })
   it('SplitRequestModal no sources', async () => {
     renderCapture(
@@ -157,13 +157,13 @@ describe('state capture: request modal lines', () => {
       />
     )
     const el = await screen.findByText('No sources available to split.', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'split-request-modal-no-sources', normalisedOuterHtml(el))
+    expectFixture('state', 'split-request-modal-no-sources', stateOuterHtml(el))
   })
   it('CreateRequestModal campers failed', async () => {
     pbState.getFullList.mockRejectedValue(new Error('Boom'))
     renderCapture(<CreateRequestModal sessionId={1000001} year={2026} onClose={noop} />)
     const el = await screen.findByText(/Failed to load/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'create-request-modal-campers-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'create-request-modal-campers-failed', stateOuterHtml(el))
   })
   it('EditableRequestTarget no campers', async () => {
     renderCapture(
@@ -178,6 +178,6 @@ describe('state capture: request modal lines', () => {
     )
     fireEvent.click(screen.getByRole('button'))
     const el = await screen.findByText('No campers found', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'editable-request-target-none', normalisedOuterHtml(el))
+    expectFixture('state', 'editable-request-target-none', stateOuterHtml(el))
   })
 })

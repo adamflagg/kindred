@@ -246,6 +246,50 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
     expect(addCamperToGroup).toHaveBeenCalledWith(liam, 'group-abc')
   })
 
+  it('offers nobody for a group of twelve, and says it is full', () => {
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: 12 }, (_, i) => ({
+      id: `mem-${i}`,
+      group: 'group-abc',
+      attendee: `att-${i}`,
+    }))
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByText('This group is full (max 12).')).toBeInTheDocument()
+  })
+
+  it('offers campers again when one of the twelve has cancelled', () => {
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: 12 }, (_, i) => ({
+      id: `mem-${i}`,
+      group: 'group-abc',
+      attendee: `att-${i}`,
+      expand: { attendee: { status_id: i === 0 ? 32 : 2 } },
+    }))
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.getByRole('option')).toBeInTheDocument()
+  })
+
   it('closes the picker when clicking outside', () => {
     mockQueryData = [testGroup]
     mockContext.groups = [testGroup] as never
@@ -516,6 +560,101 @@ describe('LockGroupPanel — who can be in a group', () => {
   ])('does not warn about %s', (_who, members) => {
     show(members)
     expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+  })
+})
+
+describe('LockGroupPanel — a camper who is not enrolled', () => {
+  const testGroup = { id: 'group-abc', name: 'Pond pals', color: '#ec4899' }
+  const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const saved = (cmId: number, last: string, gender: string, enrolment: object = {}) => ({
+    id: `mem-${cmId}`,
+    group: 'group-abc',
+    attendee: `att-${cmId}`,
+    expand: {
+      attendee: {
+        person_id: cmId,
+        status_id: 2,
+        retired_at: '',
+        ...enrolment,
+        expand: {
+          person: { id: `p${cmId}`, cm_id: cmId, first_name: 'Pilar', last_name: last, gender },
+          session: SESSION,
+        },
+      },
+    },
+  })
+  const CANCELLED = { status_id: 32 }
+  const show = (members: unknown[], more: object = {}) => {
+    mockGroups = [testGroup]
+    mockMembers = members
+    render(
+      <LockGroupPanel
+        isOpen
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        {...more}
+      />
+    )
+  }
+
+  it.each([
+    ['has cancelled', CANCELLED],
+    ['is gone from CampMinder', { retired_at: '2027-04-01 12:00:00.000Z' }],
+  ])('is not listed or counted: %s', (_why, enrolment) => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Voss', 'F'), saved(3, 'Nakagawa', 'F', enrolment)])
+    expect(screen.getByText('Pilar Birdsong')).toBeVisible()
+    expect(screen.queryByText('Pilar Nakagawa')).not.toBeInTheDocument()
+    expect(screen.getByText('• 2 campers')).toBeVisible()
+    expect(screen.getByText('1 group • 2 campers locked')).toBeVisible()
+  })
+
+  it('does not set off a warning, nor narrow who can be added', () => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Castellanos', 'M', CANCELLED)], {
+      sessionCampers: [
+        {
+          id: 'c9',
+          person_cm_id: 9,
+          name: 'Greta Voss',
+          gender: 'F',
+          expand: { session: SESSION },
+        },
+      ],
+    })
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.getByRole('option')).toHaveTextContent('Greta Voss')
+  })
+
+  it("does not keep the group out of its own area's list", () => {
+    show([saved(1, 'Birdsong', 'F'), saved(2, 'Voss', 'F', CANCELLED)], {
+      selectedArea: 'girls',
+      campers: [{ id: 'c1', person_cm_id: 1, gender: 'F', expand: { session: SESSION } }],
+    })
+    expect(screen.getByText('Pond pals')).toBeVisible()
+  })
+
+  it('leaves a group of only cancelled campers there, empty', () => {
+    show([saved(1, 'Birdsong', 'F', CANCELLED), saved(2, 'Voss', 'F', CANCELLED)])
+    expect(screen.getByText('Pond pals')).toBeVisible()
+    expect(screen.getByText('• 0 campers')).toBeVisible()
+    expect(screen.getByText('No members yet. Add campers using Ctrl+Click.')).toBeVisible()
+  })
+
+  const twelve = Array.from({ length: 12 }, (_, i) => saved(i + 1, `Birdsong ${i + 1}`, 'F'))
+
+  it('does not make a group of twelve too large', () => {
+    show([...twelve, saved(13, 'Voss', 'F', CANCELLED)])
+    expect(screen.getByText('• 12 campers')).toBeVisible()
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
+  })
+
+  it('is back by themselves once enrolled again, and a group that is then too large says so', () => {
+    show([...twelve, saved(13, 'Voss', 'F')])
+    expect(screen.getByText('Pilar Voss')).toBeVisible()
+    expect(screen.getByText('• 13 campers')).toBeVisible()
+    expect(screen.getByText('Too many campers: 13 (max 12)')).toBeVisible()
   })
 })
 

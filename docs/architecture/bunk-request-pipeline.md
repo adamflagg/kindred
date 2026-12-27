@@ -169,6 +169,7 @@ For each CSV row:
             ├─ IF existing record found:
             │   ├─ Compare content_hash values
             │   ├─ SAME hash → SKIP (no change detected)
+            │   ├─ DIFFERENT hash, camper's last bunking session has ended → SKIP
             │   └─ DIFFERENT hash → UPDATE record:
             │       ├─ Set new content + content_hash, content_changed = true
             │       └─ CLEAR processed timestamp → triggers reprocessing
@@ -590,9 +591,11 @@ The system has **two layers of delta detection**:
 
 **Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
 
+**The "changed answer" mark** on the session board's "What's new" window outlives that clearing: the run copies `content_changed` onto its own rows (`debug_pipeline_summary.answer_changed`). The window lists the season's newest upload that had answers to read, so its marks stay until the season's next one. An answer that was only added, or read again unchanged, is not marked, even when a failed run left it unread first. A changed answer stays marked until a run reads it, so after a failed run the next upload's run shows it as changed.
+
 **A new answer can replace requests too.** When an answer was cleared while the processor was reading it, its request is saved with no answer behind it. If the family answers again before the next import has removed that request, the new answer is stored with `content_changed` set. Not once the camper's summer is over.
 
-**A cleared answer deletes nothing once the camper's summer is over** (owner, 2026-12-24; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. The answer stays too. This covers a blank cell only: a changed answer still replaces its requests, and a camper missing from the file still loses theirs.
+**An upload changes no stored answer and deletes nothing once the camper's summer is over** (owner, 2026-12-24 and 2026-12-26; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. This covers a blank cell, an answer that reads differently (the old text stays) and a camper missing from the file. An answer to a question that had none stored is still added and read. A camper no longer enrolled is not covered: theirs still go.
 
 **Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 
@@ -637,6 +640,20 @@ Nothing is written when the request reads right already. Declines wait when the 
 Phase C brings a request back only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (an older merge may have copied the other request's), this job leaves it and Phase C reopens it as pending.
 
 ---
+
+## Who Reads a Request's Words
+
+Every signed-in user reads `bunk_requests`: who asks, for whom, the kind, the status and which form
+question it came from. The words need `bunking.manage` (owner, 2026-12-26), because some come from
+Internal Notes and Bunking Notes: `original_text`, `source_fragment`, `source_detail`, `parse_notes`,
+`keywords_found`, `ai_p1_reasoning`, `ai_p3_reasoning`, `confidence_explanation`,
+`manual_review_reason`, `resolution_notes` and all of `metadata`, which repeats them.
+
+Those fields are `hidden` on the collection (migration 1500000291), so PocketBase leaves them out of
+replies and refuses to filter or sort by them. `pocketbase/bunk_requests/private_words.go` sends them
+to admins and holders of `bunking.manage`, and saves what those staff write to them. FastAPI reads as
+a superuser and gets them all, so a route open to everyone must not pass them on. A new text or JSON
+column fails `TestBunkRequestWordsNeedBunkingManage` until it is hidden or listed there as open.
 
 ## Field Classification
 

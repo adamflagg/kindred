@@ -15,7 +15,6 @@ from api.constants.collections import (
     ATTENDEE_STATUS_HISTORY,
     ATTENDEES,
     BUNK_ASSIGNMENTS,
-    BUNK_PLANS,
     BUNKS,
     CAMP_SESSIONS,
     CONFIG,
@@ -41,7 +40,6 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -55,6 +53,8 @@ APPLICATION_FORM_FIELDS: tuple[str, ...] = ("CA-Donation amount", "CA-FinancialA
 # How many adults a family says are coming to Family Camp, asked once per child and answered in free text
 # (`family_camp_people.adults_given` reads it).
 TOTAL_ADULTS_FIELD = "Total Adults-FC"
+# The adults it names besides the two parents, in free text (`family_camp_people.is_named` looks for someone in it).
+ADDITIONAL_ADULTS_FIELD = "Family Camp-Additional Adults"
 
 # Every table either metrics repository reads (this one's collections and expands, MetricsSQLRepository's FROM and
 # JOIN), and so every table a metrics_cache entry is built from: every metrics service reads through one of the two.
@@ -66,7 +66,6 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         ATTENDEES,
         ATTENDEE_STATUS_HISTORY,
         BUNK_ASSIGNMENTS,
-        BUNK_PLANS,
         BUNKS,
         CAMP_SESSIONS,
         CONFIG,
@@ -336,41 +335,6 @@ class MetricsRepository:
 
         return all_results
 
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk_plans with bunk expansion for capacity calculation.
-
-        Args:
-            year: The year to fetch bunk_plans for.
-            session_pb_ids: Optional list of session PocketBase IDs to filter.
-
-        Returns:
-            List of bunk_plan records with bunk expansion.
-        """
-        filter_str = f"year = {year}"
-        if session_pb_ids:
-            session_filter = " || ".join(f'session = "{pb_escape(sid)}"' for sid in session_pb_ids)
-            filter_str = f"({filter_str}) && ({session_filter})"
-
-        return await asyncio.to_thread(
-            self.pb.collection(BUNK_PLANS).get_full_list,
-            query_params={"filter": filter_str, "expand": "bunk"},
-        )
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried
-        ``category="constraint" && subcategory="cabin_capacity" && config_key="default"``
-        which was never seeded (the seed row used ``config_key="standard"``),
-        so this always silently fell back to 12. Now returns the
-        ``DEFAULT_BUNK_CAPACITY`` constant directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
-
     async def fetch_attendees_with_persons(
         self,
         year: int,
@@ -575,9 +539,16 @@ class MetricsRepository:
     async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
         """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
         holds it (``family_camp_people.py``)."""
+        return await self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return await self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    async def _form_answers(self, year: int, field: str) -> dict[int, str]:
         defs = await asyncio.to_thread(
             self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
-            query_params={"filter": f'name = "{pb_escape(TOTAL_ADULTS_FIELD)}"', "fields": "id"},
+            query_params={"filter": f'name = "{pb_escape(field)}"', "fields": "id"},
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}

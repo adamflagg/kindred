@@ -62,7 +62,7 @@ import {
   withPriorRates,
   type RetentionBasis,
 } from '../../../utils/retentionCompare'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
 // shorter names on the axis; a session name the angled axis would still cut off
@@ -148,7 +148,7 @@ export default function RetentionOverview() {
   const lineages = useSessionLineages()
 
   if (isLoading || lineages.isLoading) {
-    return <LoadingBlock variant="page">Loading retention data...</LoadingBlock>
+    return <LoadingBlock>Loading retention data...</LoadingBlock>
   }
 
   if (error) {
@@ -166,11 +166,7 @@ export default function RetentionOverview() {
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No retention data available
-      </StateLine>
-    )
+    return <EmptyPanel title="No retention data available" />
   }
 
   const didNotReturn = data.base_year_total - data.returned_count

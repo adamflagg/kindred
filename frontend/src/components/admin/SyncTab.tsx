@@ -10,11 +10,11 @@ import {
 } from '../../kit/tokens'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
-import { Spinner, SpinnerRing } from '../../kit/States'
+import { LoadingBlock, Spinner } from '../../kit/States'
 import { Picker } from '../../kit/Picker'
 import { Checkbox } from '../../kit/Checkbox'
 import { useState, useMemo } from 'react'
-import { Play, Zap, Settings2, X, ChevronRight, Cog } from 'lucide-react'
+import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
@@ -61,6 +61,7 @@ import {
   Globe,
   SYNC_PHASES,
   getSyncTypesByPhase,
+  syncJobName,
   type SyncPhase,
 } from './syncTypes'
 import clsx from 'clsx'
@@ -69,11 +70,6 @@ import { FoldToggle } from '../../kit/FoldRow'
 import { Segmented } from '../../kit/Segmented'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
-
-/** A job's card name; a job this build has no card for reads as its id, in words. */
-function jobName(jobId: string): string {
-  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
-}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -149,7 +145,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
               {run.year}
               {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
             </span>{' '}
-            {run.never_ran.map(jobName).join(', ')}
+            {run.never_ran.map(syncJobName).join(', ')}
           </p>
         ))}
     </div>
@@ -361,11 +357,7 @@ export function SyncTab() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <SpinnerRing variant="lodge" />
-      </div>
-    )
+    return <LoadingBlock />
   }
 
   const enrollmentHold = syncStatus._enrollment_hold
@@ -468,7 +460,7 @@ export function SyncTab() {
               <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs sm:text-sm">
                 {status.dry_run && (
                   // The run computed without writing: its counts are what WOULD have changed.
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-300">
+                  <Chip shape="pill" tone="amber">
                     Dry run
                   </Chip>
                 )}
@@ -761,7 +753,7 @@ export function SyncTab() {
               title="Clear cached data and force refresh from server"
             >
               <span className="text-sky-700 dark:text-sky-300">
-                <Spinner icon="refresh" size="3.5" spinning={refreshingCache} />
+                {refreshingCache ? <Spinner size="3.5" /> : <RefreshCw />}
               </span>
               Refresh Cache
             </button>
@@ -852,7 +844,7 @@ export function SyncTab() {
                           'shadow-sm'
                         )}
                       >
-                        <Spinner size="3.5" tone="forestPaired" />
+                        <Spinner size="3.5" tone="primary" />
                         <span className="text-forest-800 dark:text-forest-200 text-sm font-medium whitespace-nowrap">
                           <span className="text-forest-600 dark:text-forest-400">{job.year}</span>
                           <span className="text-forest-400 dark:text-forest-600 mx-1.5">·</span>
@@ -879,11 +871,7 @@ export function SyncTab() {
                 <>
                   {/* Remaining label with count */}
                   <div className="flex flex-shrink-0 items-center gap-1.5">
-                    <Chip
-                      as="div"
-                      shape="full-0x0-inherit+h-2+w-2"
-                      tone="teal-400.noink.d-teal-500.noink"
-                    />
+                    <Chip as="div" shape="dot" tone="dot-remaining" />
                     <span className="text-xs font-semibold tracking-wide text-teal-600 uppercase dark:text-teal-400">
                       Next ({remainingJobs.length})
                     </span>
@@ -892,14 +880,8 @@ export function SyncTab() {
                   {/* Job chips - show first 4, then "+N more" */}
                   {remainingJobs.slice(0, 4).map((jobId) => {
                     return (
-                      <Chip
-                        as="div"
-                        key={jobId}
-                        shape="md-2x1-inherit+border+flex+gap-1.5"
-                        tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
-                        className="flex-shrink-0"
-                      >
-                        <span className="text-xs font-medium">{jobName(jobId)}</span>
+                      <Chip as="div" key={jobId} shape="pill" tone="teal">
+                        {syncJobName(jobId)}
                       </Chip>
                     )
                   })}
@@ -922,11 +904,7 @@ export function SyncTab() {
                   {/* Queue label - only show if nothing running */}
                   {runningJobs.length === 0 && (
                     <div className="flex flex-shrink-0 items-center gap-1.5">
-                      <Chip
-                        as="div"
-                        shape="full-0x0-inherit+animate-pulse+h-2+w-2"
-                        tone="amber-400.noink.d-amber-500.noink"
-                      />
+                      <Chip as="div" shape="dot-pulse" tone="dot-queued" />
                       <span className="text-xs font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">
                         Queued
                       </span>
@@ -943,10 +921,7 @@ export function SyncTab() {
                           'border-amber-200 hover:border-amber-300 dark:border-amber-800 dark:hover:border-amber-700'
                         )}
                       >
-                        <Chip
-                          shape="full-0x0-xs-b+f+h-4+justify-center+tnum+w-4"
-                          tone="amber-200.amber-800.d-amber-800.amber-200"
-                        >
+                        <Chip shape="count" tone="amber">
                           {item.position}
                         </Chip>
                         <span className="text-sm font-medium whitespace-nowrap text-amber-900 dark:text-amber-100">

@@ -4,7 +4,7 @@
  * line per session: the CampMinder registration (`RegStatusMark`), the session, and whether it has a request. What to
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
@@ -38,7 +38,8 @@ export interface OnFormLine {
 export function onFormLines(
   row: FormIntakeRowOut,
   names: SessionIndex,
-  programs: Readonly<Record<string, string>> = {}
+  programs: Readonly<Record<string, string>> = {},
+  money: typeof formatMoney = formatMoney
 ): OnFormLine[] {
   const answers = row.answers ?? []
   const reg = row.registration_ask ?? null
@@ -47,7 +48,7 @@ export function onFormLines(
       ? []
       : [
           {
-            text: `${formatMoney(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
+            text: `${money(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
             muted: true,
           },
         ]
@@ -63,7 +64,7 @@ export function onFormLines(
         : named > 0
           ? shortName(named, names)
           : a.option_text
-    return { text: `${what} · ${formatMoney(a.ask)}`, muted: false }
+    return { text: `${what} · ${money(a.ask)}`, muted: false }
   })
   const missing = row.not_on_form_programs ?? []
   // Family Camp is the family's (owner 2026-12-09, "reword the family's form piece"): a Family Camp camper whose
@@ -92,8 +93,6 @@ export interface SessionLine {
   readonly request: 'request' | 'none' | 'unclear' | 'family' | 'cancelled'
   /** The request standing on the session (or the unclear one that could be it), '' for none (B4's chips open it). */
   readonly requestId: string
-  /** A request made from the registration amount: its amount now (a correction included), else as made. */
-  readonly amount: number | null
   /** A request status that is not active, in words ("duplicate pending"); never "active". */
   readonly note: string | null
   /** Amber for a note that needs staff ("no fee yet"), else muted. */
@@ -141,10 +140,6 @@ const unclearOn = (row: FormIntakeRowOut, sid: number): BecameOut | undefined =>
       (b.candidate_session_cm_ids ?? []).includes(sid)
   )
 
-// Its amount now (B4 mock: after Update Amount… the line reads the new amount), else the amount it was made from.
-const fromRegistration = (b: BecameOut): number | null =>
-  b.origin === 'registration_ask' ? (b.current_ask ?? b.ask) : null
-
 /**
  * One line per session: every enrolled session, then a session the row left that a request still stands on (B3: a
  * cancelled session shows only when there is something to do about it; B4: a waitlisted one never does, its request
@@ -176,7 +171,6 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
             : family
               ? 'family'
               : 'none'
-    const amount = b === undefined ? null : fromRegistration(b)
     const priceless = b?.price_missing === true && b.status === 'active'
     const note =
       b !== undefined
@@ -203,11 +197,9 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
               ? 'No request.'
               : gone !== undefined
                 ? 'A request is still open on it.'
-                : amount !== null
-                  ? `A request, from the ${formatMoney(amount)} entered at registration.`
-                  : b?.origin === 'added'
-                    ? `${addedByWords(b, INTAKE_WORDS)}.`
-                    : `A request${note === null ? '' : `, ${note}`}.`
+                : b?.origin === 'added'
+                  ? `${addedByWords(b, INTAKE_WORDS)}.`
+                  : `A request${note === null ? '' : `, ${note}`}.`
     const price = priceless
       ? ' No fee yet: the program has no rates or tuition entered for the season, so the request waits for them.'
       : ''
@@ -217,7 +209,6 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
       mark,
       name: tinyName(namedSession(row, sid), names),
       request,
-      amount,
       note,
       noteAmber: priceless,
       title: `${fullName(namedSession(row, sid), names)}: ${where}. ${what}${price}`,
@@ -244,10 +235,6 @@ export const JARGON: readonly string[] = ['reg. ask', 'became', 'covers', 'bucke
  * camper, sessions and amounts (`todoParts`).
  */
 export const REASON_TODO: Readonly<Record<string, string>> = {
-  registration_ask_unreviewed:
-    'New request from the amount entered at registration. Check it. (Two or more sessions: "New TWR request from …". A Family Camp family: "New FC6 request: both kids entered $1,200 at registration. Check it.")',
-  registration_ask_changed:
-    'The family has since changed that to $X (date). Update the request if needed. (Already reviewed: "The family changed the amount entered at registration to $X (date). This request is $Y: update it if needed.")',
   enrolled_no_request:
     "<Camper> is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it.",
   registration_ask_ambiguous:
@@ -301,12 +288,6 @@ const LEFT_VERB: Readonly<Record<string, string>> = {
 /** What CampMinder recorded, for a request it cancelled (B4 ruling 5). */
 const CAMPMINDER_VERB: Readonly<Record<string, string>> = { withdrawn: 'withdrew from' }
 
-const LIVE: ReadonlySet<BecameOut['status']> = new Set([
-  'active',
-  'session_unclear',
-  'duplicate_pending',
-])
-
 /**
  * The sessions the adult's other requests hold: settling a request there would be refused. A cancelled one still holds
  * its session on the server. Read for an adult aid form's request only: other requests keep all their choices.
@@ -340,7 +321,8 @@ export function todoParts(
   row: FormIntakeRowOut,
   names: SessionIndex,
   programs: Readonly<Record<string, string>> = {},
-  closed = false
+  closed = false,
+  money: typeof formatMoney = formatMoney
 ): TodoPart[] {
   void programs
   if (closed) return []
@@ -352,7 +334,6 @@ export function todoParts(
   const reasons = new Set(row.look_reasons ?? [])
   const lines = sessionLines(row, names)
   const tiny = (sid: number) => tinyName(sid, names)
-  const money = formatMoney
 
   // A request still open on a session the camper left.
   const left = row.left_sessions ?? []
@@ -374,49 +355,6 @@ export function todoParts(
           ? `${who(row, true)} is no longer enrolled in ${tiny(l.session_cm_id)}${when}, but its request is still open: cancel it.`
           : `${who(row, true)} ${verb} ${tiny(l.session_cm_id)}${when} but its request is still open: cancel it.`
     )
-  }
-
-  // New requests made from the amount entered at registration, and amounts changed since.
-  const ruleMade = (row.became ?? []).filter(
-    (b) => b.origin === 'registration_ask' && LIVE.has(b.status) && (b.addition_id ?? '') !== ''
-  )
-  for (const b of ruleMade) {
-    const fresh = b.reviewed !== true && reasons.has('registration_ask_unreviewed')
-    const change = b.ask_changed && !b.ask_changed.reviewed ? b.ask_changed : null
-    if (!fresh && (change === null || !reasons.has('registration_ask_changed'))) continue
-    const named = lines.length > 1 ? `${tiny(b.session_cm_id)} ` : ''
-    // A new request on a session the camper has since left: the "cancel it" sentence above already covers it.
-    if (fresh && left.some((l) => l.session_cm_id === b.session_cm_id)) continue
-    if (fresh) {
-      const kids = isFamily(row)
-        ? (
-            (row.family_asks ?? []).find((f) => f.session_cm_id === b.session_cm_id)?.amounts ?? []
-          ).filter((a) => a === b.ask).length
-        : 0
-      if (left.length > 0 && !isFamily(row))
-        say(
-          `${tiny(b.session_cm_id)} has its own new request, from the ${money(b.ask)} entered at registration.`
-        )
-      else if (kids >= 2)
-        say(
-          `New ${named}request: ${kids === 2 ? 'both kids' : `all ${String(kids)} kids`} entered ${money(b.ask)} at registration.`
-        )
-      else say(`New ${named}request from the ${money(b.ask)} entered at registration.`)
-      if (change !== null)
-        say(
-          'The family has since changed that to ',
-          { bold: money(change.amount) },
-          ` (${campDayOf(change.changed_on)}). Update the request if needed.`
-        )
-      else if (left.length === 0 || isFamily(row)) out.push(' Check it.')
-    } else if (change !== null) {
-      say(
-        'The family changed the amount entered at registration to ',
-        { bold: money(change.amount) },
-        // Ruling 7: the request's amount now, a correction included.
-        ` (${campDayOf(change.changed_on)}). This ${named}request is ${money(change.request_ask ?? b.ask)}: update it if needed.`
-      )
-    }
   }
 
   // A request with no session, whose choices staff pick from.
@@ -468,13 +406,13 @@ export function todoParts(
       if (a.session_cm_id > 0)
         say(
           'CampMinder shows ',
-          { bold: money(a.amount) },
+          { bold: formatExactMoney(a.amount) },
           ` of aid on ${tiny(a.session_cm_id)} with no request behind it. Add a request for ${tiny(a.session_cm_id)} so it counts.`
         )
       else
         say(
           'CampMinder shows ',
-          { bold: money(a.amount) },
+          { bold: formatExactMoney(a.amount) },
           ' of aid with no request behind it, on no session we can tell. Add a request for the right session so it counts.'
         )
     }
@@ -495,6 +433,8 @@ export function todoParts(
     const where = andList(gaps.map(tiny))
     const reg = row.registration_ask ?? null
     const amount = reg === null ? null : money(reg.amount)
+    // Two amounts only cents apart keep them, or the sentence would name one figure twice.
+    const apart = (list: readonly number[]) => (money === formatMoney ? moneyApart(list) : money)
     switch (row.why_not) {
       case 'registration_ask_ambiguous': {
         if (row.why_not_detail === 'family_asks_differ') {
@@ -509,7 +449,7 @@ export function todoParts(
             const bolds: TodoPart[] = []
             amounts.forEach((x, i) => {
               if (i > 0) bolds.push(i === amounts.length - 1 ? ' and ' : ', ')
-              bolds.push({ bold: money(x) })
+              bolds.push({ bold: apart(amounts)(x) })
             })
             say(
               `The kids entered different amounts for ${where} at registration (`,
@@ -556,10 +496,18 @@ export function todoParts(
             ` at registration, but not when ${who(row, false)} signed up for ${where}, so we can't tell it's for ${where}. Add a request if it is.`
           )
         break
-      default:
+      default: {
+        // A family row's amounts are its kids' (`family_asks`): the server sends it no registration_ask of its own.
+        const kids = isFamily(row)
+          ? (row.family_asks ?? [])
+              .filter((f) => gaps.includes(f.session_cm_id))
+              .flatMap((f) => f.amounts)
+          : []
+        const entered = amount ?? andList([...new Set(kids)].sort((x, y) => y - x).map(apart(kids)))
         say(
-          `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${amount === null ? '' : ` The family entered ${amount} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
+          `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${entered === '' ? '' : ` The family entered ${entered} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
         )
+      }
     }
   }
 
@@ -580,9 +528,10 @@ export const todoText = (
   row: FormIntakeRowOut,
   names: SessionIndex,
   programs: Readonly<Record<string, string>> = {},
-  closed = false
+  closed = false,
+  money: typeof formatMoney = formatMoney
 ): string =>
-  todoParts(row, names, programs, closed)
+  todoParts(row, names, programs, closed, money)
     .map((p) => (typeof p === 'string' ? p : 'bold' in p ? p.bold : ''))
     .join('')
 

@@ -80,7 +80,7 @@ import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
@@ -193,7 +193,7 @@ export default function CancellationVelocityPage() {
 
   // While a new season loads, the last one's response is still here: an empty one says nothing about the new season
   if (isLoading || (isPlaceholderData && data.combined.weekly.length === 0)) {
-    return <LoadingBlock variant="page">Loading cancellation data...</LoadingBlock>
+    return <LoadingBlock>Loading cancellation data...</LoadingBlock>
   }
 
   if (error) {
@@ -202,11 +202,13 @@ export default function CancellationVelocityPage() {
 
   if (!data || data.combined.weekly.length === 0) {
     return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {data?.prior_unavailable_reason === 'no_registration_anchor'
-          ? `${currentYear} has no registration dates set, so there are no cancellations to show.`
-          : `No cancellations to show for ${currentYear} yet.`}
-      </StateLine>
+      <EmptyPanel
+        title={
+          data?.prior_unavailable_reason === 'no_registration_anchor'
+            ? `${currentYear} has no registration dates set, so there are no cancellations to show.`
+            : `No cancellations to show for ${currentYear} yet.`
+        }
+      />
     )
   }
 
@@ -374,11 +376,7 @@ export default function CancellationVelocityPage() {
               // with no records has no sessions to match, so its rows read '—' (ruling 6).
               if (!priorSession && comparisonYear != null && !summaryCards?.noHistory) {
                 return (
-                  <Chip
-                    shape="full-2x0.5-xs-m"
-                    tone="muted.muted-foreground.nodark"
-                    className="ml-1.5"
-                  >
+                  <Chip shape="pill" tone="stone" className="ml-1.5">
                     new
                   </Chip>
                 )
@@ -521,11 +519,7 @@ export default function CancellationVelocityPage() {
                 <>
                   {formatCount(summaryCards.priorFinal)}
                   {summaryCards.noHistory && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="muted.muted-foreground.nodark"
-                      className="ml-1.5 align-middle"
-                    >
+                    <Chip shape="pill" tone="stone" className="ml-1.5">
                       no history
                     </Chip>
                   )}

@@ -13,6 +13,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../../hooks/useSyncStatusAPI'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { queryKeys } from '../../utils/queryKeys'
 
 /**
@@ -176,6 +177,14 @@ describe('RefreshHousingButton — resting and the press modal', () => {
   it('renders the Refresh Housing action', () => {
     renderButton()
     expect(screen.getByRole('button', { name: /Refresh Housing/i })).toBeInTheDocument()
+  })
+
+  it("wears the summer season bar's button, not the kit's", () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    renderButton()
+    expect(screen.getByRole('button', { name: /Refresh Housing/i }).className).toBe(
+      BUTTON_LOOK.lodgePrimaryNav
+    )
   })
 
   it('opens a modal on press rather than starting the refresh', () => {

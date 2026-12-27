@@ -13,12 +13,7 @@ export const NO_HEADCOUNT_TITLE = 'No headcount recorded'
 export function NoSizeMark({ row }: { row: Pick<PushRowPayload, 'party_size'> }) {
   if (row.party_size !== null) return null
   return (
-    <Chip
-      shape="full-1.5x0.5-10-m"
-      tone="amber-100.amber-800.d-amber-950_40.amber-300"
-      className="whitespace-nowrap"
-      title={NO_HEADCOUNT_TITLE}
-    >
+    <Chip shape="pill" tone="amber" title={NO_HEADCOUNT_TITLE}>
       no size
     </Chip>
   )

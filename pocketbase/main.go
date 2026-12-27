@@ -27,6 +27,7 @@ import (
 	"github.com/camp/kindred/pocketbase/enrolledcounts"
 	"github.com/camp/kindred/pocketbase/feedback"
 	"github.com/camp/kindred/pocketbase/fileperm"
+	"github.com/camp/kindred/pocketbase/geonames"
 	"github.com/camp/kindred/pocketbase/lineage"
 	"github.com/camp/kindred/pocketbase/lodging"
 	"github.com/camp/kindred/pocketbase/logging"
@@ -335,6 +336,13 @@ func main() {
 	// (pocketbase/seasonfacts). Kindred's service account only.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		seasonfacts.RegisterRoutes(e)
+		return e.Next()
+	})
+
+	// Where FastAPI saves or undoes a choice about a name on Geographic Data, with its audit row
+	// (pocketbase/geonames). Kindred's service account only.
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		geonames.RegisterRoutes(e)
 		return e.Next()
 	})
 

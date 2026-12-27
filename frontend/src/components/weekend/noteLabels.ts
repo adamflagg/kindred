@@ -15,13 +15,12 @@
  * one exception he kept: `Internal Bunk Notes` stays as it is, so it isn't listed.
  */
 import { formatSourceField } from '../../utils/formatSourceField'
-import { NAMES_SOURCE, SHARED_REQUEST_SOURCE } from './shareMarks'
+import { EARLIER_REG_SOURCE, NAMES_SOURCE, SHARED_REQUEST_SOURCE } from './shareMarks'
 
-/** The registration form's comments box in 2024 and 2025. `Shared-request` replaced it. */
-export const EARLIER_REG_SOURCE = 'FAM CAMP-Share Comments'
 /** The bunk request form, from the bunking CSV. */
 export const BUNK_FORM_SOURCE = 'Share Bunk With'
 export const BUNKING_NOTES_SOURCE = 'BunkingNotes Notes'
+export const INTERNAL_NOTES_SOURCE = 'Internal Bunk Notes'
 
 const REG_FORM = { panel: 'Reg Form Bunk Notes', roster: 'Reg Form' }
 

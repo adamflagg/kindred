@@ -44,7 +44,7 @@ import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
-import { LoadingBlock } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -607,7 +607,7 @@ export function DrillDownModal({
           {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
         </Link>
         {attendee.is_returning && (
-          <Chip shape="r-1x0.5-xs" tone="primary_10.primary.nodark" className="ml-1.5">
+          <Chip shape="pill" tone="ok" className="ml-1.5">
             R
           </Chip>
         )}
@@ -657,11 +657,7 @@ export function DrillDownModal({
         <td className={LOOK.td}>
           {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
           {!attendee.is_returning && (
-            <Chip
-              shape="r-1x0.5-xs"
-              tone="amber-100.amber-800.d-amber-900_30.amber-400"
-              className="ml-1.5"
-            >
+            <Chip shape="pill" tone="amber" className="ml-1.5">
               DNR
             </Chip>
           )}
@@ -920,20 +916,23 @@ export function DrillDownModal({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center">
-                  <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
+                <td colSpan={99}>
+                  <LoadingBlock>Loading campers...</LoadingBlock>
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center text-red-600">
-                  Failed to load data: {error.message}
+                <td colSpan={99}>
+                  <ErrorPanel frame={false} title={`Failed to load data: ${error.message}`} />
                 </td>
               </tr>
             ) : sortedAttendees.length === 0 ? (
               <tr>
-                <td colSpan={99} className="text-muted-foreground py-12 text-center">
-                  {searchTerm ? 'No campers match your search' : 'No campers found'}
+                <td colSpan={99}>
+                  <EmptyPanel
+                    frame={false}
+                    title={searchTerm ? 'No campers match your search' : 'No campers found'}
+                  />
                 </td>
               </tr>
             ) : grouped ? (

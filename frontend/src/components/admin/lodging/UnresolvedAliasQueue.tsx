@@ -26,7 +26,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Info } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import toast from '../../../kit/toast'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, StateLine } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
@@ -56,9 +56,10 @@ import {
   formatAliasYears,
   freeWindowAround,
 } from './aliasRules'
-import { FIELD_INLINE, LABEL } from './lodgingStyles'
+import { LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD } from '../../../kit/tokens'
 
 /** Recorded on the queue row so an ignored entry says why, not just that. */
 const NOT_A_CABIN_NOTE = 'Marked by an admin as not a cabin name.'
@@ -123,9 +124,10 @@ export function UnresolvedAliasQueue() {
           // QueryGuard's emptyMessage only fires on `!data`, and an empty array
           // is truthy — without this the settled-empty case renders a blank
           // page, which reads as a broken feature rather than a clean queue.
-          <StateLine tone="mutedSm" className="py-12 text-center">
-            No unresolved cabin names. Other kinds of ingest issue are not shown here.
-          </StateLine>
+          <EmptyPanel
+            title="No unresolved cabin names."
+            detail="Other kinds of ingest issue are not shown here."
+          />
         ) : (
           <div className="flex flex-col gap-4">
             {rows.map((row) => (
@@ -147,7 +149,7 @@ export function UnresolvedAliasQueue() {
                     still works — it needs neither. */}
                 {unitsQuery.isError || aliasesQuery.isError ? (
                   <>
-                    <StateLine tone="red600SmPaired">
+                    <StateLine tone="error">
                       {unitsQuery.isError
                         ? 'The units could not be loaded, so this name cannot be mapped right now.'
                         : 'The cabin-name aliases could not be loaded, so this name cannot be mapped right now.'}
@@ -156,7 +158,7 @@ export function UnresolvedAliasQueue() {
                   </>
                 ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
                   <>
-                    <StateLine tone="mutedSm">Loading units…</StateLine>
+                    <StateLine loading>Loading units…</StateLine>
                     <div>{notACabin(row)}</div>
                   </>
                 ) : (
@@ -352,7 +354,7 @@ function MappingControls({
               onChange={(e) => {
                 setFromYear(e.target.value)
               }}
-              className={`${FIELD_INLINE} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
+              className={`${KIT_FIELD} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
             />
           </label>
           <label className="text-sm">
@@ -365,7 +367,7 @@ function MappingControls({
               onChange={(e) => {
                 setToYear(e.target.value)
               }}
-              className={`${FIELD_INLINE} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
+              className={`${KIT_FIELD} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
             />
           </label>
           {yearProblem && (

@@ -25,8 +25,8 @@ export type DeltaTone = keyof typeof DELTA_INK
  * `ChipTone` keys (Retention's notable outliers). The tests hold each key to its `DELTA_INK` ink.
  */
 export const DELTA_CHIP_TONE = {
-  good: 'forest-100.forest-700.d-forest-900_50.forest-300',
-  bad: 'red-100.red-700.d-red-900_50.red-400',
+  good: 'ok',
+  bad: 'red',
 } as const satisfies Record<Exclude<DeltaTone, 'neutral'>, ChipTone>
 
 /** How a figure's rise reads: more is better, more is worse, or neither. */

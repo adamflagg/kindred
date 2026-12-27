@@ -152,7 +152,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               >
                 <NavMenuCheck on={viewAs === null} />
                 <span className="font-semibold">Admin</span>
-                <Chip shape="md-1.5x0.5-10-xb+upper" tone="primary_15.primary.nodark">
+                <Chip shape="mark" tone="ok">
                   you
                 </Chip>
                 {viewAs !== null && (
@@ -165,12 +165,12 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               <div data-testid="view-as-roles" className="min-h-10 flex-1 overflow-y-auto">
                 {/* No role and Custom below stay usable whether or not roles loaded. */}
                 {rolesLoading && (
-                  <StateLine tone="mutedXs" className="px-3 py-1.5">
+                  <StateLine small loading className="px-3 py-1.5">
                     Loading roles…
                   </StateLine>
                 )}
                 {rolesError && (
-                  <StateLine tone="mutedXs" className="px-3 py-1.5">
+                  <StateLine small className="px-3 py-1.5">
                     Couldn&apos;t load roles
                   </StateLine>
                 )}

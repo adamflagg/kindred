@@ -406,6 +406,13 @@ export const YEAR_SYNC_TYPES = [
 // Combined sync types for backward compatibility
 export const SYNC_TYPES = [...GLOBAL_SYNC_TYPES, ...YEAR_SYNC_TYPES] as const
 
+export type SyncJobId = (typeof SYNC_TYPES)[number]['id']
+
+/** What every message calls a job: its card's name. A job this build has no card for reads as its id, in words. */
+export function syncJobName(jobId: string): string {
+  return SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
+}
+
 // Backward compatibility alias
 export const CURRENT_YEAR_SYNC_TYPES = YEAR_SYNC_TYPES
 

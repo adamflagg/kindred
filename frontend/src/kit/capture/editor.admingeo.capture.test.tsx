@@ -55,7 +55,6 @@ vi.mock('../../hooks/useGeoData', () => ({
   useAllCanonicals: () => CANONICALS,
   useGeoOverrides: () => LIST,
   useCreateOverride: () => MUTATION,
-  useDeleteOverride: () => MUTATION,
   useCanonicalSearch: () => EMPTY,
   useCanonicalSources: () => EMPTY,
   useBatchResolveCoords: () => MUTATION,

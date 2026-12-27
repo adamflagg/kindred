@@ -1,5 +1,6 @@
 {
   "lookup": {
+    "0r shalom": "Or Shalom Jewish Community",
     "am tikvah": "Congregation Am Tikvah",
     "b'nai israel": "Congregation B'nai Israel",
     "b'nai israel sacramento": "Congregation B'nai Israel Sacramento",
@@ -25,6 +26,7 @@
     "beth sholom": "Congregation Beth Sholom",
     "bnei tikvah": "Congregation B'nai Tikvah",
     "chabad of the east bay": "Chabad of the East Bay",
+    "chochmat chlaev": "Chochmat HaLev",
     "chochmat halev": "Chochmat HaLev",
     "congregation am tikvah": "Congregation Am Tikvah",
     "congregation b'nai israel": "Congregation B'nai Israel",
@@ -54,9 +56,11 @@
     "congregation shir hadash": "Congregation Shir Hadash",
     "congregation shomrei torah": "Congregation Shomrei Torah",
     "congregation sinai": "Congregation Sinai",
+    "eman-ul": "Congregation Emanu-El",
     "emanu-el": "Congregation Emanu-El",
     "emanu-el san jose": "Temple Emanu-El San Jose",
     "emanuel": "Congregation Emanu-El",
+    "emanuel el": "Congregation Emanu-El",
     "emeth": "Congregation Emeth",
     "etz chayim": "Congregation Etz Chayim",
     "ikar": "IKAR",
@@ -67,13 +71,16 @@
     "keddem congregation": "Keddem Congregation",
     "kehilla": "Kehilla Community Synagogue",
     "kehilla community synagogue": "Kehilla Community Synagogue",
+    "kehilla community synagogue oakland": "Kehilla Community Synagogue",
     "kehilla oakland": "Kehilla Community Synagogue",
     "kehillat israel": "Kehillat Israel",
     "kehillat israel los angeles": "Kehillat Israel",
+    "kohl emet": "Congregation Kol Emeth",
     "kol emeth": "Congregation Kol Emeth",
     "kol emeth los altos": "Congregation Kol Emeth",
     "kol shofar": "Congregation Kol Shofar",
     "kol shofar marin": "Congregation Kol Shofar",
+    "kol shofer": "Congregation Kol Shofar",
     "marin jewish community center": "Marin Jewish Community Center",
     "ner shalom": "Congregation Ner Shalom",
     "ner sholom": "Congregation Ner Shalom",
@@ -97,10 +104,12 @@
     "rodef shalom marin": "Congregation Rodef Sholom",
     "rodef sholom": "Congregation Rodef Sholom",
     "rodef sholom marin": "Congregation Rodef Sholom",
+    "rodesh shalom san rafael": "Congregation Rodef Sholom",
     "sha'ar zahav": "Congregation Sha'ar Zahav",
     "sherith israel": "Congregation Sherith Israel",
     "shir hadash": "Congregation Shir Hadash",
     "shir hadash san jose": "Congregation Shir Hadash",
+    "shir hadesh": "Congregation Shir Hadash",
     "shomrei torah": "Congregation Shomrei Torah",
     "sinai": "Temple Sinai",
     "stephen s. wise temple": "Stephen Wise Temple",
@@ -125,8 +134,8 @@
   },
   "coords": {
     "Beth Jacob Oakland": [
-      37.8244,
-      -122.2317
+      37.8042,
+      -122.2303
     ],
     "Chabad of the East Bay": [
       37.8716,
@@ -145,8 +154,8 @@
       -122.0652
     ],
     "Congregation B'nai Israel Sacramento": [
-      38.5816,
-      -121.4944
+      38.5465,
+      -121.5086
     ],
     "Congregation B'nai Shalom": [
       37.9101,
@@ -157,52 +166,52 @@
       -122.0652
     ],
     "Congregation Beth Am": [
-      37.388,
-      -122.116
+      37.3927,
+      -122.1454
     ],
     "Congregation Beth Am Los Angeles": [
-      34.0522,
-      -118.2437
+      34.0581,
+      -118.3765
     ],
     "Congregation Beth Ami": [
-      38.4404,
-      -122.7141
+      38.4435,
+      -122.6659
     ],
     "Congregation Beth David": [
-      37.319,
-      -121.95
+      37.2924,
+      -122.018
     ],
     "Congregation Beth El": [
-      37.8716,
-      -122.2727
+      37.884,
+      -122.2667
     ],
     "Congregation Beth Israel": [
-      37.8716,
-      -122.2727
+      37.8661,
+      -122.2779
     ],
     "Congregation Beth Jacob": [
-      37.463,
-      -122.142
+      37.4572,
+      -122.2411
     ],
     "Congregation Beth Shalom Sacramento": [
-      38.5816,
-      -121.4944
+      38.61,
+      -121.3452
     ],
     "Congregation Beth Sholom": [
       37.783,
       -122.4681
     ],
     "Congregation Emanu-El": [
-      37.7862,
-      -122.441
+      37.7874,
+      -122.4597
     ],
     "Congregation Emeth": [
       37.134,
       -121.6582
     ],
     "Congregation Etz Chayim": [
-      37.4419,
-      -122.143
+      37.4112,
+      -122.112
     ],
     "Congregation Kol Emeth": [
       37.3965,
@@ -217,8 +226,8 @@
       -122.7064
     ],
     "Congregation Ner Tamid": [
-      37.7237,
-      -122.4769
+      37.7488,
+      -122.479
     ],
     "Congregation Netivot Shalom": [
       37.8716,
@@ -241,12 +250,12 @@
       -121.9624
     ],
     "Congregation Shomrei Torah": [
-      38.4404,
-      -122.7141
+      38.4327,
+      -122.6908
     ],
     "Congregation Sinai": [
-      37.3382,
-      -121.8863
+      37.2973,
+      -121.9106
     ],
     "IKAR": [
       34.0522,
@@ -281,8 +290,8 @@
       -122.2722
     ],
     "Peninsula Temple Beth El": [
-      37.5529,
-      -122.3055
+      37.5467,
+      -122.3226
     ],
     "Peninsula Temple Sholom": [
       37.5841,
@@ -297,24 +306,24 @@
       -122.2712
     ],
     "Temple Beth Am": [
-      34.0522,
-      -118.2437
+      34.0581,
+      -118.3765
     ],
     "Temple Beth El Aptos": [
-      36.978,
-      -121.9008
+      36.9909,
+      -121.9298
     ],
     "Temple Beth Hillel": [
       37.9769,
       -122.3146
     ],
     "Temple Beth Sholom": [
-      37.3382,
-      -121.8863
+      37.2938,
+      -121.8747
     ],
     "Temple Emanu-El San Jose": [
-      37.3382,
-      -121.8863
+      37.3403,
+      -121.9205
     ],
     "Temple Isaiah": [
       37.8888,
@@ -333,8 +342,8 @@
       -118.3492
     ],
     "Temple Sinai": [
-      37.8044,
-      -122.2712
+      37.8167,
+      -122.2643
     ],
     "Temple of the Arts": [
       34.0522,
