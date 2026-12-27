@@ -1,6 +1,8 @@
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
+
+import { heldTabsContext } from './heldTabs'
 
 /**
  * App navigation chrome: the top bar, its links and menu triggers, the secondary bar, the sticky
@@ -220,10 +222,69 @@ function useHeld(top: number | undefined) {
   return { ref, held: held && top !== undefined }
 }
 
+const ANCHOR = 'overflow-anchor'
+
+/**
+ * A tab clicked while its row is held opens at its start: the page goes to where the row just begins to stick, so the
+ * row stays where it is and the tab's first line is right under it. It scrolls once the new tab is drawn and before
+ * the window shows it. Only a click on a tab does this: Back, a reload and a link from elsewhere land as they did.
+ */
+function useOpenAtStart(
+  row: RefObject<HTMLDivElement | null>,
+  held: boolean,
+  headerHeight: number | undefined
+) {
+  const clicked = useRef<string | null>(null)
+  const start = useRef(0)
+  // The new tab can be too short to scroll that far, for good or while it loads. Then the row keeps the page long
+  // enough. At the top of the page this can go without moving anything.
+  const [room, setRoom] = useState(false)
+  useEffect(() => {
+    if (!room) return undefined
+    const release = () => document.body.style.removeProperty(ANCHOR)
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - start.current) > 1) release()
+      if (window.scrollY <= 0) setRoom(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      release()
+    }
+  }, [room])
+  const tabs = useMemo(
+    () =>
+      headerHeight === undefined
+        ? null
+        : {
+            opening: (tab: string) => {
+              clicked.current = held ? tab : null
+              if (held) setRoom(true)
+            },
+            opened: (tab: string) => {
+              const el = row.current
+              if (clicked.current !== tab || el === null) return
+              clicked.current = null
+              // Its own place in the page, which a held row does not report.
+              el.style.position = 'static'
+              const place = el.getBoundingClientRect().top + window.scrollY
+              el.style.position = ''
+              start.current = Math.ceil(place - headerHeight)
+              // A line the tab draws late would scroll the page by its height, to keep what is under it in place.
+              document.body.style.setProperty(ANCHOR, 'none')
+              window.scrollTo({ top: start.current, behavior: 'instant' })
+            },
+          },
+    [row, held, headerHeight]
+  )
+  return { tabs, room: room && headerHeight !== undefined }
+}
+
 /**
  * Sticky region holding a page's tabs and filters. The app header is sticky too and covers the top of the window:
  * give `headerHeight` (`useAppChromeHeight`) to keep the region in view under it. Without it the region scrolls
- * away behind the header. While it is held there it runs the full width of the window.
+ * away behind the header. While it is held there it runs the full width of the window, and a `PageTab` clicked in it
+ * opens at its start.
  */
 export function StickyNav({
   printHidden = false,
@@ -237,6 +298,7 @@ export function StickyNav({
   readonly children: ReactNode
 }) {
   const { ref, held } = useHeld(headerHeight)
+  const { tabs, room } = useOpenAtStart(ref, held, headerHeight)
   return (
     <div
       ref={ref}
@@ -254,7 +316,14 @@ export function StickyNav({
         .join(' ')}
       style={headerHeight === undefined ? undefined : { top: headerHeight }}
     >
-      {children}
+      <heldTabsContext.Provider value={tabs}>{children}</heldTabsContext.Provider>
+      {room && (
+        <div
+          data-tab-room
+          className="pointer-events-none absolute top-0 left-0 w-px print:hidden"
+          style={{ height: `calc(100vh - ${String(headerHeight)}px)` }}
+        />
+      )}
     </div>
   )
 }
