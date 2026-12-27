@@ -252,7 +252,7 @@ describe('MergeDialog — Search All toggle', () => {
 
     await user.click(screen.getByRole('checkbox', { name: /search all/i }))
 
-    expect(mockUseAllCanonicals).toHaveBeenCalledWith('school', 2025, false)
+    expect(mockUseAllCanonicals).toHaveBeenCalledWith('school', 2025, false, true)
   })
 
   it('when search-all is on, requires 3+ chars before showing results', async () => {

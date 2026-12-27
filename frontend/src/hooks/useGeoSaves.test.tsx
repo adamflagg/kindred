@@ -62,9 +62,10 @@ const SAVES = {
 const HELD = {
   "the map's spots": queryKeys.geoOverrideCoords(2026),
   "next season's map": queryKeys.geoOverrideCoords(2027),
-  'the list behind Search all': queryKeys.geoAllCanonicals('school', 2026, false),
-  'the in-use list': queryKeys.geoAllCanonicals('school', 2026, true),
-  'the spellings under a name': queryKeys.geoSources('school', 'Oakwood Academy', 2026),
+  'the list behind Search all': queryKeys.geoAllCanonicals('school', 2026, false, true),
+  'the in-use list': queryKeys.geoAllCanonicals('school', 2026, true, true),
+  'the in-use list with everyone counted': queryKeys.geoAllCanonicals('school', 2026, true, false),
+  'the spellings under a name': queryKeys.geoSources('school', 'Oakwood Academy', 2026, true),
 }
 
 function setUp(useSave: () => () => Promise<unknown>) {

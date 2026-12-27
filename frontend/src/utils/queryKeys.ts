@@ -512,10 +512,10 @@ export const queryKeys = {
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>
     ['geo', 'canonicals', category, query, year] as const,
-  geoAllCanonicals: (category: string, year: number, inUse = true) =>
-    ['geo', 'all-canonicals', category, year, inUse] as const,
-  geoSources: (category: string, canonicalName: string, year: number) =>
-    ['geo', 'sources', category, canonicalName, year] as const,
+  geoAllCanonicals: (category: string, year: number, inUse: boolean, activeOnly: boolean) =>
+    ['geo', 'all-canonicals', category, year, inUse, activeOnly] as const,
+  geoSources: (category: string, canonicalName: string, year: number, activeOnly: boolean) =>
+    ['geo', 'sources', category, canonicalName, year, activeOnly] as const,
   geoOverrides: (category: string, year: number) => ['geo', 'overrides', category, year] as const,
   geoSavedNames: (category: string, year: number) =>
     ['geo', 'saved-names', category, year] as const,

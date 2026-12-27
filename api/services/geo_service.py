@@ -477,21 +477,37 @@ class GeoService:
             result["country"] = max(country_counts, key=country_counts.get)  # type: ignore[arg-type]
         return result
 
+    async def _counted_person_ids(
+        self,
+        year: int,
+        active_only: bool,
+        session_types: list[str] | None,
+        session_cm_id: int | None,
+        duration: str | None,
+    ) -> set[str] | None:
+        """Who a Geo Data count is about. None is everyone with a sign-up this year, whatever its status."""
+        if active_only:
+            return await self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
+        if duration:
+            return await self._fetch_duration_person_pb_ids(
+                year, duration, session_types=session_types, session_cm_id=session_cm_id
+            )
+        return None
+
     @staticmethod
-    def _filter_and_dedup_mappings(
-        mappings: list[Any],
-        active_person_ids: set[str] | None,
-    ) -> list[Any]:
-        """Filter mappings to active persons and deduplicate by (person, normalized_value)."""
-        if active_person_ids is None:
-            return mappings
+    def _campers_once(mappings: list[Any], person_ids: set[str] | None) -> list[Any]:
+        """One row per camper and name, of the campers counted (`_counted_person_ids`).
+
+        A mapping row is a sign-up, so a camper in two sessions has two. Every count on Geo Data goes through here,
+        which is what makes its two lists agree (owner, 2026-12-26). A row that names nobody counts by itself.
+        """
         seen: set[tuple[str, str]] = set()
         result: list[Any] = []
         for m in mappings:
-            if not m.person or m.person not in active_person_ids:
+            if person_ids is not None and m.person not in person_ids:
                 continue
             key = (m.person, m.normalized_value)
-            if key in seen:
+            if m.person and key in seen:
                 continue
             seen.add(key)
             result.append(m)
@@ -527,28 +543,13 @@ class GeoService:
             query_params=self._overrides_query(category, year),
         )
 
-        if active_only:
-            active_ids_task = self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings_raw, overrides_raw, active_ids = await asyncio.gather(
-                mappings_task, overrides_task, active_ids_task
-            )
-            mappings: list[Any] = mappings_raw
-            overrides: list[Any] = overrides_raw
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_ids_task = self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings_raw, overrides_raw, duration_person_ids = await asyncio.gather(
-                mappings_task, overrides_task, duration_ids_task
-            )
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
-        else:
-            mappings_raw, overrides_raw = await asyncio.gather(mappings_task, overrides_task)
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
+        mappings_raw, overrides_raw, person_ids = await asyncio.gather(
+            mappings_task,
+            overrides_task,
+            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+        )
+        mappings = self._campers_once(mappings_raw, person_ids)
+        overrides: list[Any] = overrides_raw
 
         # Build set of canonical names that have override coords
         override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
@@ -660,34 +661,20 @@ class GeoService:
             query_params=self._overrides_query(category, year, 'override_type != "alias"'),
         )
 
-        if active_only:
-            active_ids_task = self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings_raw, overrides_raw, active_ids = await asyncio.gather(
-                mappings_task, overrides_task, active_ids_task
-            )
-            mappings: list[Any] = mappings_raw
-            overrides: list[Any] = overrides_raw
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_ids_task = self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings_raw, overrides_raw, duration_person_ids = await asyncio.gather(
-                mappings_task, overrides_task, duration_ids_task
-            )
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
-        else:
-            mappings_raw, overrides_raw = await asyncio.gather(mappings_task, overrides_task)
-            mappings = list(mappings_raw)
-            overrides = list(overrides_raw)
+        mappings_raw, overrides_raw, person_ids = await asyncio.gather(
+            mappings_task,
+            overrides_task,
+            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+        )
+        signups: list[Any] = mappings_raw
+        overrides: list[Any] = overrides_raw
+        mappings = self._campers_once(signups, person_ids)
 
-        # Build camper counts per normalized_value
-        camper_counts: dict[str, int] = {}
+        # Every name in use this season stays, with a 0 when none of the campers counted has it: staff can still
+        # merge, approve or fix it.
+        camper_counts: dict[str, int] = {m.normalized_value: 0 for m in signups}
         for m in mappings:
-            nv: str = m.normalized_value
-            camper_counts[nv] = camper_counts.get(nv, 0) + 1
+            camper_counts[m.normalized_value] += 1
 
         # Collect all canonical names from lookup values
         all_canonicals: dict[str, CanonicalEntry] = {}
@@ -708,7 +695,7 @@ class GeoService:
         # Add non-canonical entries that have camper data (suggested canonicals)
         for nv, count in camper_counts.items():
             if nv not in all_canonicals:
-                inferred = self._infer_location_from_mappings(mappings, nv)
+                inferred = self._infer_location_from_mappings(signups, nv)
                 has_coords = nv in coords
                 all_canonicals[nv] = CanonicalEntry(
                     canonical_name=nv,
@@ -746,9 +733,9 @@ class GeoService:
             if otype in ("rejected", "merge"):
                 all_canonicals.pop(name, None)
 
-        # Filter by in_use_only (entries with camper data)
+        # Filter by in_use_only (names on a sign-up this season)
         if in_use_only:
-            all_canonicals = {k: v for k, v in all_canonicals.items() if v.camper_count > 0}
+            all_canonicals = {k: v for k, v in all_canonicals.items() if k in camper_counts}
 
         # Filter by query (case-insensitive substring)
         query_lower = query.lower()
@@ -780,7 +767,7 @@ class GeoService:
     ) -> SourcesResponse:
         """Get raw value variants that map to a canonical name.
 
-        Groups by original_value with row counts and confidence scores.
+        Groups by original_value with camper counts and confidence scores.
         """
         location = _load_static_location(category)
 
@@ -794,31 +781,23 @@ class GeoService:
             },
         )
 
-        # Filter to active attendees if requested, or by duration sessions
-        if active_only:
-            active_ids = await self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-            mappings = self._filter_and_dedup_mappings(mappings, active_ids)
-        elif duration:
-            duration_person_ids = await self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
-            mappings = self._filter_and_dedup_mappings(mappings, duration_person_ids)
+        person_ids = await self._counted_person_ids(year, active_only, session_types, session_cm_id, duration)
 
-        # Group by original_value, counting rows and tracking min confidence
+        # Every spelling stays, with a 0 when none of the campers counted typed it: staff can still fix it.
         source_groups: dict[str, dict[str, Any]] = {}
         for m in mappings:
-            ov: str = m.original_value
-            if ov not in source_groups:
-                source_groups[ov] = {"count": 0, "confidence": m.confidence, "states": {}}
-            source_groups[ov]["count"] += 1
-            source_groups[ov]["confidence"] = min(source_groups[ov]["confidence"], m.confidence)
-            # Aggregate state/country distribution
+            group = source_groups.setdefault(m.original_value, {"count": 0, "confidence": m.confidence, "states": {}})
+            group["confidence"] = min(group["confidence"], m.confidence)
+
+        for m in self._campers_once(mappings, person_ids):
+            group = source_groups[m.original_value]
+            group["count"] += 1
             state_key = getattr(m, "address_state", "") or ""
             country_key = getattr(m, "address_country", "") or ""
             # For US entries, show state; for international, show country code
             label = state_key if country_key in ("", "US", "USA") else country_key
             if label:
-                source_groups[ov]["states"][label] = source_groups[ov]["states"].get(label, 0) + 1
+                group["states"][label] = group["states"].get(label, 0) + 1
 
         sources: list[SourceItem] = [
             SourceItem(

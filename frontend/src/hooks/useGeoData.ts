@@ -41,8 +41,9 @@ export function useGeoPagePrefetch(activeCategory: string, year: number, activeO
           ...userDataOptions,
         })
         void queryClient.prefetchQuery({
-          queryKey: queryKeys.geoAllCanonicals(cat, year),
-          queryFn: () => geoService.fetchAllCanonicals(cat, year, fetchWithAuth),
+          queryKey: queryKeys.geoAllCanonicals(cat, year, true, activeOnly),
+          queryFn: () =>
+            geoService.fetchAllCanonicals(cat, year, fetchWithAuth, { inUse: true, activeOnly }),
           ...syncDataOptions,
         })
       }
@@ -69,12 +70,14 @@ export function useGeoGaps(category: string, year: number, activeOnly = true) {
 /**
  * Fetch all in-use canonicals for a category/year. Cached with syncDataOptions (1hr)
  * since this data only changes on sync. Used for instant client-side search.
+ * Its counts follow "Active enrollees only", by the same rule as `useGeoGaps`.
  */
-export function useAllCanonicals(category: string, year: number, inUse = true) {
+export function useAllCanonicals(category: string, year: number, inUse = true, activeOnly = true) {
   const { fetchWithAuth } = useApiWithAuth()
   return useQuery({
-    queryKey: queryKeys.geoAllCanonicals(category, year, inUse),
-    queryFn: () => geoService.fetchAllCanonicals(category, year, fetchWithAuth, inUse),
+    queryKey: queryKeys.geoAllCanonicals(category, year, inUse, activeOnly),
+    queryFn: () =>
+      geoService.fetchAllCanonicals(category, year, fetchWithAuth, { inUse, activeOnly }),
     ...syncDataOptions,
   })
 }
@@ -93,12 +96,14 @@ export function useCanonicalSources(
   category: string,
   canonicalName: string,
   year: number,
-  enabled = false
+  enabled = false,
+  activeOnly = true
 ) {
   const { fetchWithAuth } = useApiWithAuth()
   return useQuery({
-    queryKey: queryKeys.geoSources(category, canonicalName, year),
-    queryFn: () => geoService.fetchSources(category, canonicalName, year, fetchWithAuth),
+    queryKey: queryKeys.geoSources(category, canonicalName, year, activeOnly),
+    queryFn: () =>
+      geoService.fetchSources(category, canonicalName, year, fetchWithAuth, activeOnly),
     enabled,
     ...userDataOptions,
   })

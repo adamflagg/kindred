@@ -171,7 +171,7 @@ describe('a completed sync and the reads already on file', () => {
     ["Compare Scenarios' CampMinder column", queryKeys.productionAssignments([1000002], 2026)],
     ['who is enrolled, for Compare Scenarios', queryKeys.enrolledAttendeeCmIds([1000002], 2026)],
     ['which all-gender sessions have cabins', childPlanCountsQuery(2026, null, []).queryKey],
-    ['the Geographic Data page', queryKeys.geoAllCanonicals('city', 2026)],
+    ['the Geographic Data page', queryKeys.geoAllCanonicals('city', 2026, true, true)],
     ["the Summer sessions page's counts", queryKeys.sessionStats('session-1', 'main')],
     ["Check Bunking's impossible requests", queryKeys.preCheck(1000002, 2026)],
     ['Session Availability', queryKeys.sessionAvailability(2027)],
