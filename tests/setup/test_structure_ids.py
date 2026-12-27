@@ -202,6 +202,17 @@ def test_a_refresh_numbers_a_new_row_after_the_ones_already_moved(tmp_path):
     conn.close()
 
 
+def test_a_refresh_after_a_row_went_away_closes_the_gap(tmp_path):
+    """The leak check refuses a gap, so the later ids of that kind move down, in every table alike."""
+    conn = _make_structure_db(tmp_path / "s.db")
+    policy.remap_structure(conn)
+    conn.execute("DELETE FROM bunks WHERE cm_id = ?", (BUNK + 1,))
+    policy.remap_structure(conn)
+    assert _all(conn, "SELECT id, cm_id FROM bunks") == [("synthbunk000001", BUNK + 1)]
+    assert scan_leaks.policy_violations(_drop_attendee_extras(conn)) == []
+    conn.close()
+
+
 def test_every_table_with_a_structure_id_has_its_record_ids_moved_too():
     kinds = set(policy.STRUCTURE_BANDS)
     assert {t for t, cols in policy.TABLE_POLICY.items() if kinds & set(cols.values())} == set(policy.STRUCTURE_TABLES)
@@ -257,6 +268,8 @@ def _drop_attendee_extras(conn: sqlite3.Connection) -> sqlite3.Connection:
         ("UPDATE camp_sessions SET parent_id = 1702 WHERE rowid = 1", "camp_sessions", "session_id"),
         ("UPDATE config SET config_key = '1702' WHERE id = 'c2'", "config", "session_id"),
         ("""UPDATE config SET value = '{"notes": [{"bunk_cm_id": 1702}]}' WHERE id = 'c4'""", "config", "bunk_id"),
+        ("""UPDATE config SET value = '{"bunk_cm_ids": [1702]}' WHERE id = 'c4'""", "config", "bunk_id"),
+        ("""UPDATE config SET value = '{"session_ids": ["1702"]}' WHERE id = 'c4'""", "config", "session_id"),
     ],
 )
 def test_the_leak_check_fails_on_a_real_structure_id(clean_conn, statement, table, kind):

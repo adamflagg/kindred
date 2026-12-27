@@ -72,10 +72,9 @@ ID_PREFIX = "demo2371"
 ID_WIDTH = 15
 
 DEFAULT_YEAR = 2026
-# --session-cm-id has no default either, for the reason --unit-code has none
-# (below): it names a session in the caller's own database. Pick a weekend with
-# placements already on it, so the seeded card sits among real ones rather than
-# on an empty board.
+# --session-cm-id has no default: it names a session in the caller's own
+# database. Pick a weekend with placements already on it, so the seeded card
+# sits among other cards rather than on an empty board.
 # kindred#2551: --unit-code used to default to a REAL container's code -- one
 # with exactly two leaf rooms, unoccupied on the default weekend and already
 # resolved COMBINED there (a weekend-level `lodging_slot_merges` row), so the

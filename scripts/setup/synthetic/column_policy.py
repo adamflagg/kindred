@@ -530,7 +530,9 @@ def _remap_structure_ids(conn: sqlite3.Connection) -> None:
 def remap_structure(conn: sqlite3.Connection) -> None:
     """Make up every id of the camp's structure, in place: the CampMinder ids (``STRUCTURE_BANDS``) and
     the PocketBase record ids and times of ``STRUCTURE_TABLES``, with every relation that points at one.
-    The same rows always get the same ids, and running it again changes nothing."""
+    The same rows always get the same ids, and running it again changes nothing. A row added since gets the
+    next number. When a row went away, the later CampMinder ids of its kind move down to close the gap
+    (``scan_leaks`` refuses one), so a test that names an id must follow."""
     relations = relation_columns(conn)
     _remap_structure_ids(conn)
     for table, code in STRUCTURE_RECORD_CODES.items():

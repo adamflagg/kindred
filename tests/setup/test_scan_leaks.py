@@ -601,8 +601,7 @@ def test_flags_a_session_id_below_the_fictional_range(tmp_path, scan_module):
     assert "1000404" not in str(violations[0]), "the detail must not echo the id"
 
 
-def test_flags_a_session_id_that_only_swaps_the_leading_digit(tmp_path, scan_module):
-    """The range the fixture used before kept a real id's last six digits, which gives the id away."""
+def test_flags_a_seven_digit_session_id_whatever_its_first_digit(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
     _make_db_with_sessions(db, cm_id=9_000_404)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_id"]

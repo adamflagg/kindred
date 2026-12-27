@@ -704,24 +704,25 @@ def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
     return violations
 
 
-# The JSON keys that name a CampMinder structure id, each with its kind. The artifact keeps no JSON cell
+# The JSON keys that name a CampMinder structure id, or a list of them, each with its kind. The artifact keeps no JSON cell
 # holding one today; one a later column brings must be made up before it ships.
 _STRUCTURE_JSON_KEYS: dict[str, str] = {
-    **{kind: kind for kind in column_policy.STRUCTURE_BANDS},
-    **{f"{kind.removesuffix('_id')}_cm_id": kind for kind in column_policy.STRUCTURE_BANDS},
+    f"{kind.removesuffix('_id')}{suffix}": kind
+    for kind in column_policy.STRUCTURE_BANDS
+    for suffix in ("_id", "_ids", "_cm_id", "_cm_ids")
 }
 
 
 def _json_structure_ids(node: object) -> Iterator[tuple[str, int]]:
-    """(kind, id) for each number under a structure-id key, at any depth."""
+    """(kind, id) for each number under a structure-id key, alone or in a list, at any depth."""
     if isinstance(node, dict):
         for key, value in node.items():
             kind = _STRUCTURE_JSON_KEYS.get(str(key))
-            number = _as_int(value) if kind is not None else None
-            if kind is not None and number:
-                yield kind, number
-            else:
-                yield from _json_structure_ids(value)
+            if kind is not None:
+                for item in value if isinstance(value, list) else [value]:
+                    if number := _as_int(item):
+                        yield kind, number
+            yield from _json_structure_ids(value)
     elif isinstance(node, list):
         for value in node:
             yield from _json_structure_ids(value)
