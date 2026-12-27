@@ -51,7 +51,7 @@ func (l *normalizationLookup) congregationTown(d *attendeeGeoData) string {
 func isNoState(state string) bool {
 	state = strings.ToLower(strings.Join(strings.Fields(state), " "))
 	switch strings.ReplaceAll(state, ".", "") {
-	case "", "please select", "not applicable", "n/a", "none", "null", "na", "---", "-":
+	case "", "please select", "not applicable", "n/a", "none", "null", "na", "---", "-", "no", "tba", "tbd", "unknown":
 		return true
 	}
 	return false

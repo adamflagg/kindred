@@ -174,7 +174,7 @@ class UndoSavedNameRequest(BaseModel):
 
 
 class PlaceCoords(BaseModel):
-    """A place staff located by hand: its name and its spot, and nothing about who saved it or why."""
+    """Where the map draws a place: its name and its spot, and nothing about who saved it or why."""
 
     category: GeoCategory = Field(description="Category: city, school, or congregation")
     name: str = Field(description="The canonical name the map looks up")

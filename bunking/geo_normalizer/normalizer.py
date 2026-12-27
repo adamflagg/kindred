@@ -226,23 +226,37 @@ CITY_ALIASES: dict[str, str] = {
 STATE_SUFFIX_PATTERN = re.compile(r",\s*[A-Z]{2}(\s+\d{5}(-\d{4})?)?$", re.IGNORECASE)
 
 
+# What a family writes when it has nothing to name, without its marks: "N/A", "None.", "T.B.A."
+_NO_ANSWERS = frozenset(
+    {
+        "",
+        "na",
+        "no",
+        "nocongregation",
+        "none",
+        "noneyet",
+        "noschool",
+        "notapplicable",
+        "notyet",
+        "null",
+        "tba",
+        "tbd",
+        "unknown",
+    }
+)
+_MARKS = re.compile(r"[\W_]+")
+# The browser filled the box in with the parent's address.
+_EMAIL_ADDRESS = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+
+
+def is_no_answer(value: str) -> bool:
+    """The whole answer names no place: "n/a", "TBA", "?" or an e-mail address."""
+    return _MARKS.sub("", value.lower()) in _NO_ANSWERS or bool(_EMAIL_ADDRESS.fullmatch(value.strip()))
+
+
 def preprocess_value(value: str) -> str:
-    """Basic preprocessing: trim whitespace, normalize internal whitespace."""
-    if not value:
-        return ""
-
-    # Trim whitespace
-    value = value.strip()
-    if not value:
-        return ""
-
-    # Check for N/A patterns
-    lower = value.lower()
-    if lower in ("n/a", "none", "null", "na", "---", "...", "-"):
-        return ""
-
-    # Normalize internal whitespace (collapse multiple spaces/tabs to single space)
-    return " ".join(value.split())
+    """The answer with its whitespace tidied, or "" when it names no place."""
+    return "" if not value or is_no_answer(value) else " ".join(value.split())
 
 
 # States as a family may write them out
@@ -614,7 +628,7 @@ NO_NAMES = _GroupNames([], [], {})
 
 def _group_names(names: Sequence[KnownName], listed: Callable[[str], str | None]) -> _GroupNames:
     """`names` without the ones the list speaks for. `listed` gives the listed name a name reads as, if any."""
-    here = [known for known in names if known.kind != "one_spelling" and _is_us(known.country)]
+    here = [known for known in names if known.kind != "one_spelling" and is_us(known.country)]
     place = {known.name: listed(known.name) for known in here}
     last_season = {known.name for known in here if known.kind == "last_season"}
     held: dict[str, str] = {}
@@ -901,7 +915,41 @@ def normalize_congregations(
     }
 
 
-def _is_us(country: str) -> bool:
+# What two spellings of one town abroad may differ in, capitals aside: "Tel Aviv", "tel-aviv".
+_SPACES_AND_HYPHENS = re.compile(r"[\s\-\u2010-\u2015]+")
+_FIRST_CHOICE: tuple[KnownNameKind, ...] = ("approved", "saved", "last_season")
+
+
+def _normalize_towns_abroad(items: Sequence[dict[str, str]], names: Sequence[KnownName]) -> dict[str, NormalizedResult]:
+    """Join the spellings of a town abroad. No list knows these towns, so nothing looser than the above is safe.
+
+    The name is staff's, else last season's, else the plainest spelling.
+    """
+
+    def town(name: str, country: str) -> tuple[str, str]:
+        return country.strip().upper(), _SPACES_AND_HYPHENS.sub("", name).casefold()
+
+    spellings: dict[tuple[str, str], list[tuple[int, str]]] = {}
+    for known in names:
+        if known.kind in _FIRST_CHOICE:
+            rank = _FIRST_CHOICE.index(known.kind)
+            spellings.setdefault(town(known.name, known.country), []).append((rank, known.name))
+    for item in items:
+        typed = (len(_FIRST_CHOICE), " ".join(item["value"].split()))
+        spellings.setdefault(town(item["value"], item["country"]), []).append(typed)
+
+    return {
+        item["value"]: NormalizedResult(
+            canonical=min(
+                spellings[town(item["value"], item["country"])], key=lambda known: (known[0], _plainness(known[1]))
+            )[1],
+            confidence=1.0,
+        )
+        for item in items
+    }
+
+
+def is_us(country: str) -> bool:
     """A blank country is taken for the US."""
     return country.strip().upper() in ("", "US", "USA", "UNITED STATES")
 
@@ -935,23 +983,27 @@ def normalize_values(
     us_items: list[dict[str, str]] = []
     intl_items: list[dict[str, str]] = []
     for item in normalized_input:
-        (us_items if _is_us(item.get("country", "")) else intl_items).append(item)
-
-    result: dict[str, NormalizedResult] = {}
-
-    # International items pass through as-is (no US fuzzy matching)
-    for item in intl_items:
-        result[item["value"]] = NormalizedResult(canonical=item["value"], confidence=1.0)
+        (us_items if is_us(item.get("country", "")) else intl_items).append(item)
 
     # Validate category early
     if category not in ("city", "school", "congregation"):
         raise ValueError(f"Unknown category: {category}")
+
+    # An answer from abroad stays as typed (no US fuzzy matching)
+    result = {
+        item["value"]: NormalizedResult(canonical=item["value"], confidence=1.0)
+        for item in intl_items
+        if not is_no_answer(item["value"])
+    }
 
     # US items go through category-specific matching (pass full dicts for state context)
     normalize = {"city": normalize_cities, "school": normalize_schools, "congregation": normalize_congregations}[
         category
     ]
     apart = {known.name.lower() for known in names if known.kind == "one_spelling"}
+    if category == "city":
+        towns = [item for item in intl_items if item["value"] in result and item["value"].lower() not in apart]
+        result.update(_normalize_towns_abroad(towns, names))
     result.update(normalize([item for item in us_items if item["value"].lower() not in apart], names))
     for item in us_items:
         if item["value"].lower() in apart:

@@ -5,7 +5,12 @@ Tests that normalize_school_value() uses a canonical JSON lookup
 original value for unknown schools.
 """
 
+import json
+from importlib.resources import files
+
 import pytest
+
+from bunking.geo_normalizer.normalizer import is_no_answer, normalize_school_value, normalize_values
 
 
 class TestSchoolCanonicalLookup:
@@ -559,6 +564,7 @@ class TestSchoolsTheStateListGetsWrong:
         assert {listed[name]: new for name, new in stored.items() if new != listed[name]} == {
             "Lilienthal (Claire) Elementary": "Claire Lilienthal",
             "Ronald C Wornick Jewish Day School": "Ronald C. Wornick Jewish Day School",
+            "The Brandeis School Of San Francisco": "Brandeis School of San Francisco",
         }
 
     def test_every_alias_leads_to_its_own_school(self) -> None:
@@ -571,8 +577,12 @@ class TestSchoolsTheStateListGetsWrong:
         listed = json.loads(files("bunking.geo_normalizer.data").joinpath("schools.json").read_text())["lookup"]
         taken = {alias for aliases in KNOWN_SCHOOLS.values() for alias in aliases if alias.lower() in listed}
 
-        # The list has this one under a reversed name, and this one twice.
-        assert taken == {"Lilienthal (Claire) Elementary", "Ronald C Wornick Jewish Day School"}
+        # The list has the first one under a reversed name, and the other two twice.
+        assert taken == {
+            "Lilienthal (Claire) Elementary",
+            "Ronald C Wornick Jewish Day School",
+            "The Brandeis School Of San Francisco",
+        }
         aliases = [alias.lower() for names in KNOWN_SCHOOLS.values() for alias in names]
         assert len(aliases) == len(set(aliases))
 
@@ -600,3 +610,73 @@ class TestTheWordSchoolMisspelled:
     @pytest.mark.parametrize("answer", ["Quillfeather Preschool", "Quillfeather Schoolhouse"])
     def test_a_preschool_or_a_schoolhouse_is_another_place(self, answer: str) -> None:
         assert _bulk("Quillfeather School", answer) == {"Quillfeather School": "Quillfeather School", answer: answer}
+
+
+class TestNoAnswer:
+    """What a family writes when there is no school to name, or an e-mail address a browser filled in."""
+
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "n/a",
+            "N.a.",
+            "NA",
+            "None.",
+            "-none-",
+            "tba",
+            "TBD",
+            "Not Applicable",
+            "None yet",
+            "unknown",
+            "?",
+            "—",
+            "No.",
+            "No School",
+        ]
+        + ["emma.johnson@example.com", " Emma@Example.com "],
+    )
+    def test_is_not_a_school(self, typed: str) -> None:
+        assert normalize_school_value(typed) == ""
+        assert is_no_answer(typed)
+
+    @pytest.mark.parametrize("country", ["US", "GB"])
+    def test_is_left_out_of_the_reply(self, country: str) -> None:
+        values = [{"value": v, "state": "", "country": country} for v in ("Tba", "a@example.com", "Oakwood Academy")]
+        assert normalize_values("school", values).keys() == {"Oakwood Academy"}
+
+    @pytest.mark.parametrize(
+        "typed", ["NEA", "Nona", "No. 9 School", "Homeschool", "Nonesuch School", "Arts @ Oakwood High", "TBA Academy"]
+    )
+    def test_a_school_that_only_looks_like_one_stays(self, typed: str) -> None:
+        assert normalize_school_value(typed) == typed
+        assert not is_no_answer(typed)
+
+    def test_a_blank_box_is_no_answer(self) -> None:
+        assert is_no_answer("")
+
+
+class TestBrandeis:
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "Brandeis School of San Francisco",
+            "The Brandeis School of San Francisco",
+            "Brandeis SF",
+            "SF Brandeis",
+            "Brandeis (San Francisco)",
+            "Brandeis of SF",
+            "Brandeis School of SF",
+            "Brandeis School of San Franciso",
+        ],
+    )
+    def test_every_way_to_write_the_san_francisco_school(self, typed: str) -> None:
+        assert normalize_school_value(typed) == "Brandeis School of San Francisco"
+
+    @pytest.mark.parametrize("typed", ["Brandeis Marin", "Brandeis"])
+    def test_the_marin_school_and_a_name_that_is_either_stay_apart(self, typed: str) -> None:
+        assert normalize_school_value(typed) == typed
+
+    def test_its_spot_is_the_building_the_state_lists(self) -> None:
+        schools = json.loads(files("bunking.geo_normalizer.data").joinpath("schools.json").read_text())
+        spots = schools["coords"]
+        assert spots["Brandeis School of San Francisco"] == spots["The Brandeis School Of San Francisco"]

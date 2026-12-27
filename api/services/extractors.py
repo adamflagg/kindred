@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from bunking.gender_identity import NOT_GIVEN, gender_label, has_identity_answer
+from bunking.geo_normalizer.normalizer import is_no_answer
 
 # Grade boundaries for retention aged-out logic (spec §8).
 # RETENTION_AGED_OUT_GRADE is the main-camp ceiling (the 10th-grade -> teen bridge);
@@ -93,8 +94,11 @@ def extract_grade(person: Any) -> int | None:
 
 
 def extract_school(person: Any) -> str:
-    """Extract school from person, preferring normalized_school."""
-    return getattr(person, "normalized_school", None) or getattr(person, "school", "") or ""
+    """Extract school from person, preferring normalized_school. "n/a" and the like are no school."""
+    if normalized := getattr(person, "normalized_school", None):
+        return str(normalized)
+    typed = getattr(person, "school", None) or ""
+    return "" if is_no_answer(typed) else typed
 
 
 def extract_city(person: Any) -> str:
