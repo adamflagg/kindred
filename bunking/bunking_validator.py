@@ -464,7 +464,8 @@ class BunkingValidator:
             stats.capacity_utilization_rate = stats.used_capacity / stats.total_capacity
 
         # Placed of enrolled, in the groups Pre-Check and the board's area switch use: a camper in an all-gender
-        # session is all-gender, everyone else goes by their own sex, whichever cabin they sleep in.
+        # session is all-gender, everyone else goes by their own sex, whichever cabin they sleep in. One enrolled in
+        # both is all-gender here; Pre-Check follows the one session the solver takes for them.
         all_gender_sessions = {int(s.campminder_id) for s in all_sessions or [] if s.session_type == "ag"}
         all_gender_ids = {str(a.person_cm_id) for a in attendees or [] if a.session_cm_id in all_gender_sessions}
         for person in persons:

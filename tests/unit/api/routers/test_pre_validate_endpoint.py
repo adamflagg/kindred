@@ -263,8 +263,8 @@ def _pre_validate(
     persons = [
         DirectPerson(
             campminder_person_id=i,
-            first_name="Riley",
-            last_name="Sam",
+            first_name="Shiloh",
+            last_name="Achterberg",
             grade=5,
             birthdate="",
             gender=g,

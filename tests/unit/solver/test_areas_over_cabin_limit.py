@@ -34,7 +34,7 @@ def _campers(*groups: tuple[int, str, int]) -> list[DirectPerson]:
     """(how many, sex, session) each, all in one grade so only room can stop the solver."""
     rows = [(sex, session) for count, sex, session in groups for _ in range(count)]
     return [
-        create_person(cm_id=i, first_name="Riley", last_name="Sam", gender=sex, grade=5, session_cm_id=session)
+        create_person(cm_id=i, first_name="Shiloh", last_name="Achterberg", gender=sex, grade=5, session_cm_id=session)
         for i, (sex, session) in enumerate(rows, start=1)
     ]
 
