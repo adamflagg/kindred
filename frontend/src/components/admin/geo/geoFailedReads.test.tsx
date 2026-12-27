@@ -111,3 +111,14 @@ describe.each([
     tryAgain()
   })
 })
+
+it.each([
+  ['failed', { isError: true }],
+  ['is loading', { isLoading: true }],
+])('counts no gaps while the read %s, never 0', (_state, read) => {
+  geo.gaps = { ...idle(), ...read }
+  show()
+  expect(screen.getByTestId('stat-unresolved')).toHaveTextContent('—')
+  expect(screen.getByTestId('stat-missing-coords')).toHaveTextContent('—')
+  expect(screen.queryByText(/gaps? remaining/)).not.toBeInTheDocument()
+})

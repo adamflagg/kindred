@@ -62,7 +62,6 @@ export function GeoManagementPage() {
 
   const { data: gaps, isLoading, isError, refetch } = useGeoGaps(category, year, activeOnly)
   useGeoPagePrefetch(category, year, activeOnly)
-  const totalGaps = gaps?.total_gaps ?? 0
   const batchResolve = useBatchResolveCoords(category, year)
   const approveMutation = useApproveSuggested(category, year)
   const rejectMutation = useRejectSuggested(category, year)
@@ -156,7 +155,7 @@ export function GeoManagementPage() {
                 variant="toggle"
                 icon={AlertCircle}
                 label="Unresolved"
-                value={nonCanonicalsCount}
+                value={gaps ? nonCanonicalsCount : '—'}
                 alert={nonCanonicalsCount > 0 ? 'red' : null}
                 onClick={() => setNonCanonicalsOpen((prev) => !prev)}
                 testId="stat-unresolved"
@@ -165,7 +164,7 @@ export function GeoManagementPage() {
                 variant="toggle"
                 icon={MapPin}
                 label="Missing Coords"
-                value={coordsCount}
+                value={gaps ? coordsCount : '—'}
                 alert={coordsCount > 0 ? 'amber' : null}
                 onClick={() => setCoordsOpen((prev) => !prev)}
                 testId="stat-missing-coords"
@@ -240,9 +239,11 @@ export function GeoManagementPage() {
           />
           Active enrollees only
         </label>
-        <ToolbarText variant="mutedSm">
-          {totalGaps} {totalGaps === 1 ? 'gap' : 'gaps'} remaining
-        </ToolbarText>
+        {gaps && (
+          <ToolbarText variant="mutedSm">
+            {gaps.total_gaps} {gaps.total_gaps === 1 ? 'gap' : 'gaps'} remaining
+          </ToolbarText>
+        )}
       </ToolbarRow>
 
       {/* Resolve dialog */}
