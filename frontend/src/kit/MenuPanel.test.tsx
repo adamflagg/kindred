@@ -44,7 +44,7 @@ const PANELS: Array<[MenuPanelVariant, string]> = [
   ],
   [
     'solver-columns',
-    'absolute top-[calc(100%+6px)] right-0 z-20 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-xl',
+    'absolute top-[calc(100%+6px)] right-0 z-20 w-[620px] rounded-xl border border-border bg-card text-foreground p-3 shadow-lodge-lg',
   ],
   [
     'hub-tip',

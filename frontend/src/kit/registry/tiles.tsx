@@ -200,17 +200,9 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.tint-parchment',
     'parchment',
     CARD_SITES_DEBUG.slice(0, 1),
-    ['card.lodge', 'card.tint-parchment-strong'],
+    ['card.lodge'],
     'debug/pipeline list tint',
     { tint: 'parchment', pad: '3' }
-  ),
-  card(
-    'card.tint-parchment-strong',
-    'parchment-strong',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['card.tint-parchment'],
-    'debug filter bar tint',
-    { tint: 'parchment-strong', pad: '4' }
   ),
   card(
     'card.tint-rose',

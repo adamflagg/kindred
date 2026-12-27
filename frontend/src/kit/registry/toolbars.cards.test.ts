@@ -26,7 +26,7 @@ describe('toolbar rows hand their card surfaces to Card', () => {
     expect(toolbar.find((e) => e.id === id)?.nearest).toContain(card)
   })
 
-  it('counts 74 provisional toolbar entries', () => {
-    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(74)
+  it('counts 70 provisional toolbar entries', () => {
+    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(70)
   })
 })

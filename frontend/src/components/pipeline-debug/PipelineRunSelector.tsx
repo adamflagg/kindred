@@ -11,9 +11,8 @@ import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
 import { Chip } from '../../kit/Chip'
 import { EmptyPanel, Spinner } from '../../kit/States'
-import { NativeSelect } from '../../kit/NativeSelect'
-import { Card } from '../../kit/CardSurface'
-import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
+import { Picker } from '../../kit/Picker'
+import { KIT_FGRID_LABEL, KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON, KIT_SMALL } from '../../kit/tokens'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -55,21 +54,20 @@ export function PipelineRunSelector({
     <div className="space-y-3">
       {/* Dropdown + Pin button row */}
       <div className="flex items-center gap-2">
-        <NativeSelect
-          look="runSelect"
-          role="combobox"
+        <span className={KIT_FGRID_LABEL}>Run</span>
+        <Picker
+          label="Pipeline run"
           value={selectedRunId ?? ''}
-          onChange={(e) => onSelectRun(e.target.value || null)}
-          className="flex-1"
-        >
-          <option value="">Select a run...</option>
-          {runs.map((run) => (
-            <option key={run.run_id} value={run.run_id}>
-              {formatRunDate(run.created)} — Session: {run.session} — {run.trace_count} traces
-              {run.pinned ? ' (pinned)' : ''}
-            </option>
-          ))}
-        </NativeSelect>
+          options={[
+            { value: '', label: 'Select a run...' },
+            ...runs.map((run) => ({
+              value: run.run_id,
+              label: `${formatRunDate(run.created)} — Session: ${run.session} — ${String(run.trace_count)} traces${run.pinned ? ' (pinned)' : ''}`,
+            })),
+          ]}
+          onChange={(v) => onSelectRun(v || null)}
+          size="field"
+        />
 
         {selectedRun && (
           <button
@@ -91,58 +89,54 @@ export function PipelineRunSelector({
 
       {/* Metadata panel for selected run */}
       {selectedRun && (
-        <Card tint="parchment" pad="3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            {/* Status breakdown */}
-            <div
-              className="flex items-center gap-2"
-              title="Per-trace counts (one per original request). Table below shows per-intent rows — a single trace may produce multiple intents."
-            >
-              <Chip shape="pill" tone="ok" title="Resolved traces">
-                {selectedRun.status_breakdown.resolved}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {/* Status breakdown */}
+          <div
+            className="flex items-center gap-2"
+            title="Per-trace counts (one per original request). Table below shows per-intent rows — a single trace may produce multiple intents."
+          >
+            <Chip shape="pill" tone="ok" title="Resolved traces">
+              {selectedRun.status_breakdown.resolved}
+            </Chip>
+            <Chip shape="pill" tone="amber" title="Pending traces">
+              {selectedRun.status_breakdown.pending}
+            </Chip>
+            <Chip shape="pill" tone="red" title="Declined traces">
+              {selectedRun.status_breakdown.declined}
+            </Chip>
+            {selectedRun.status_breakdown.skipped > 0 && (
+              <Chip
+                shape="pill"
+                tone="stone"
+                title="Skipped traces (no preference, not enrolled, etc.)"
+              >
+                {selectedRun.status_breakdown.skipped}
               </Chip>
-              <Chip shape="pill" tone="amber" title="Pending traces">
-                {selectedRun.status_breakdown.pending}
-              </Chip>
-              <Chip shape="pill" tone="red" title="Declined traces">
-                {selectedRun.status_breakdown.declined}
-              </Chip>
-              {selectedRun.status_breakdown.skipped > 0 && (
-                <Chip
-                  shape="pill"
-                  tone="stone"
-                  title="Skipped traces (no preference, not enrolled, etc.)"
-                >
-                  {selectedRun.status_breakdown.skipped}
-                </Chip>
-              )}
-            </div>
-
-            {/* Source fields */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground text-xs">Fields:</span>
-              {selectedRun.source_fields.map((field) => (
-                <Chip key={field} shape="pill" tone="stone">
-                  {field}
-                </Chip>
-              ))}
-            </div>
-
-            {/* Force indicator */}
-            {selectedRun.force && (
-              <Chip shape="pill" tone="red">
-                Force
-              </Chip>
-            )}
-
-            {/* Limit indicator */}
-            {selectedRun.limit_param > 0 && (
-              <span className="text-muted-foreground text-xs">
-                Limit: {selectedRun.limit_param}
-              </span>
             )}
           </div>
-        </Card>
+
+          {/* Source fields */}
+          <div className="flex items-center gap-1.5">
+            <span className={KIT_SMALL}>Fields:</span>
+            {selectedRun.source_fields.map((field) => (
+              <Chip key={field} shape="pill" tone="stone">
+                {field}
+              </Chip>
+            ))}
+          </div>
+
+          {/* Force indicator */}
+          {selectedRun.force && (
+            <Chip shape="pill" tone="red">
+              Force
+            </Chip>
+          )}
+
+          {/* Limit indicator */}
+          {selectedRun.limit_param > 0 && (
+            <span className={KIT_SMALL}>Limit: {selectedRun.limit_param}</span>
+          )}
+        </div>
       )}
     </div>
   )
