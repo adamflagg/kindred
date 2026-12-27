@@ -59,6 +59,12 @@ describe('GeoProgress', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('claims nothing about the map while no name is matched', () => {
+    render(<GeoProgress gaps={read(0, 1, 2, 0)} category="city" onShowUnmapped={vi.fn()} />)
+    expect(keys()[0]).toBe('0 matched')
+    expect(screen.queryByText(/on the map/)).not.toBeInTheDocument()
+  })
+
   it('draws nothing in a season with no names', () => {
     const { container } = render(
       <GeoProgress gaps={read(0, 0, 0, 0)} category="city" onShowUnmapped={vi.fn()} />

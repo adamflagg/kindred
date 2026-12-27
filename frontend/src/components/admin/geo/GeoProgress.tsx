@@ -45,12 +45,12 @@ export function GeoProgress({
             <MapPin className="h-4 w-4" />
             {formatCount(unmapped)} not on the map yet
           </button>
-        ) : (
+        ) : gaps.matched > 0 ? (
           <span className="text-muted-foreground flex items-center gap-1.5">
             <MapPin className="h-4 w-4" />
             Every known {category} is on the map
           </span>
-        )
+        ) : null
       }
     />
   )
