@@ -57,7 +57,6 @@ import {
   CURRENT_YEAR_SYNC_TYPES,
   getYearSyncTypes,
   hasManualTrigger,
-  isSyncedSeasonsOnly,
   Globe,
   SYNC_PHASES,
   getSyncTypesByPhase,
@@ -163,7 +162,7 @@ export function SyncTab() {
   // after mount the same way it does before mount.
   const [syncYearOverride, setSyncYearOverride] = useState<number | null>(null)
   const syncYear = syncYearOverride ?? currentYear
-  const [pickedService, setPickedService] = useState('all')
+  const [syncService, setSyncService] = useState('all')
   const [includeCustomValues, setIncludeCustomValues] = useState(false)
   const [syncDebug, setSyncDebug] = useState(false)
   const [refreshingCache, setRefreshingCache] = useState(false)
@@ -314,28 +313,16 @@ export function SyncTab() {
     [availableSyncTypes]
   )
 
-  // Until a season is picked here, the nav bar's season picker moves this tab too, without passing through
-  // handleYearChange, so a pick the season on screen doesn't offer reads, and runs, as All Services.
-  const syncService = runnableSyncServices.some((type) => type.id === pickedService)
-    ? pickedService
-    : 'all'
+  // A pick the season on screen doesn't offer is dropped for good, during render, whichever season picker moved the
+  // tab (the header's or the nav bar's): Run Sync would submit a current-year-only service against a historical
+  // year, and a pick that was only hidden would come back by itself with the season that offers it.
+  if (syncService !== 'all' && !runnableSyncServices.some((type) => type.id === syncService)) {
+    setSyncService('all')
+  }
 
-  // Handle year change - reset service if it becomes unavailable
   const handleYearChange = (year: number) => {
     // Re-selecting the current year clears the override, so the tab follows the live year again.
     setSyncYearOverride(year === currentYear ? null : year)
-    // Reset a current-year-only selection when switching to a historical year. Derived from the
-    // flag rather than a hand-written list of ids: the literal pair this used to name was
-    // already two short of the five entries carrying syncedSeasonsOnly. The pick itself is what is
-    // read, not `syncService`: that already says All Services once the nav bar has hidden the pick,
-    // and a pick left behind would come back by itself with the season that offers it.
-    // Looked up in the unfiltered list, not `availableSyncTypes`: that memo is still keyed to
-    // the year being navigated away from, and the question here is only "is the selected
-    // service current-year-only", which does not depend on the year at all.
-    const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === pickedService)
-    if (!syncedYears.includes(year) && selected && isSyncedSeasonsOnly(selected)) {
-      setPickedService('all')
-    }
   }
 
   // Helper to get display name for queue item
@@ -667,7 +654,7 @@ export function SyncTab() {
                   ...runnableSyncServices.map((type) => ({ value: type.id, label: type.name })),
                 ]}
                 onChange={(service) => {
-                  setPickedService(service)
+                  setSyncService(service)
                   if (service !== 'all' && service !== 'persons') {
                     setIncludeCustomValues(false)
                   }

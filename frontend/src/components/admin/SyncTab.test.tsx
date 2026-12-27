@@ -796,7 +796,11 @@ describe('SyncTab clears a current-year-only service on year change (kindred#259
   })
 
   // The nav bar already hid the pick, so the header read All Services; a later season change must not bring it back.
-  it('forgets a pick the nav bar had hidden once the header picks a past season', async () => {
+  it.each([
+    ['the header picks another past season on the way back', ['2024', '2027']],
+    ['the header goes straight back to a season that offers it', ['2027']],
+    ['the nav bar goes back itself', []],
+  ])('forgets a pick the nav bar had hidden when %s', async (_how, picks) => {
     unifiedSyncMutate.mockClear()
     seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
     const { rerenderSyncTab } = renderSyncTab()
@@ -805,8 +809,11 @@ describe('SyncTab clears a current-year-only service on year change (kindred#259
     try {
       currentYearMock = 2025
       rerenderSyncTab()
-      await pickSeason('2024')
-      await pickSeason('2027')
+      for (const year of picks) await pickSeason(year)
+      if (picks.length === 0) {
+        currentYearMock = 2027
+        rerenderSyncTab()
+      }
 
       expect(aidPicked('Service')).toBe('All Services')
       fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
