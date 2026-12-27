@@ -266,9 +266,10 @@ export function PastSeasonsPanel({
   return (
     <QueryGuard
       isLoading={query.isLoading}
-      error={query.data ? null : query.error}
+      error={query.error}
       data={query.data}
       label="past seasons"
+      frame={false}
       onRetry={() => void query.refetch()}
     >
       {(read) => <Seasons read={read} names={programNames} />}

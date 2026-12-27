@@ -15,11 +15,12 @@ import { formatReason } from '../utils/dispositionColors'
 import { sentenceCase } from '../kit/words'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 export interface AllCamperRequestsModalProps {
@@ -105,7 +106,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('approve', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className={BUTTON_LOOK.forestIconSm}
+                className={KIT_GLYPH_BTN}
               >
                 <CheckCircle className="h-4 w-4" />
               </button>
@@ -117,7 +118,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('decline', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className={BUTTON_LOOK.dangerIconSm}
+                className={KIT_GLYPH_BTN_DANGER}
               >
                 <XCircle className="h-4 w-4" />
               </button>
@@ -143,11 +144,7 @@ function RequestCard({
             if (!wordsSent) return null
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
-              return (
-                <StateLine tone="mutedSmItalic" as="div">
-                  No source text captured.
-                </StateLine>
-              )
+              return <StateLine as="div">No source text captured.</StateLine>
             }
             return (
               <blockquote className="border-forest-400 bg-bark-50 text-bark-800 dark:bg-bark-900/30 dark:text-bark-200 rounded-r-lg border-l-[3px] p-3 text-sm leading-relaxed whitespace-pre-wrap">
@@ -231,7 +228,9 @@ export function AllCamperRequestsModal({
   const {
     data: requests = [],
     isLoading,
-    isError,
+    isLoadingError,
+    isRefetchError,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () =>
@@ -292,7 +291,7 @@ export function AllCamperRequestsModal({
   const nonAge = requests.filter((r) => r.request_type !== 'age_preference')
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
   const agePrefs = requests.filter((r) => r.request_type === 'age_preference')
-  const isEmpty = !isLoading && !isError && requests.length === 0
+  const isEmpty = !isLoading && !isLoadingError && requests.length === 0
 
   const campMinderUrl = `https://system.campminder.com/ui/person/Record#${requesterCmId}:${year}`
   const totalRequests = requests.length
@@ -357,18 +356,11 @@ export function AllCamperRequestsModal({
       ariaLabelledBy={headingId}
     >
       <div className="px-7 pt-5 pb-6">
-        {isLoading && <LoadingBlock variant="modal">Loading requests…</LoadingBlock>}
-        {isError && (
-          <StateLine tone="destructive" as="div" className="py-8 text-center">
-            Failed to load requests.
-          </StateLine>
-        )}
-        {isEmpty && (
-          <StateLine tone="muted" as="div" className="py-12 text-center">
-            No other requests from this camper.
-          </StateLine>
-        )}
-        {!isLoading && !isError && requests.length > 0 && (
+        {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
+        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
+        {isLoadingError && <ErrorPanel frame={false} title="Failed to load requests." />}
+        {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
+        {requests.length > 0 && (
           <div className="space-y-3">
             {nonAge.map((req) => (
               <RequestCard

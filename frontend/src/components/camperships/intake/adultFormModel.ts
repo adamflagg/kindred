@@ -4,7 +4,7 @@
  * read's warn row. Pure; the server decided every match, figure and note.
  */
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatCampDateTime } from '../../../kit/dates'
+import { formatCampDateTime, formatCampTime } from '../../../kit/dates'
 import { formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type {
@@ -44,18 +44,6 @@ export interface Seg {
 
 const who = (actor: string | undefined) => INTAKE_WORDS.who(actor ?? '')
 const day = (iso: string | undefined) => (iso ? campDayOf(iso) : '')
-/** "2:20 PM": a stored time's clock on camp time. */
-const clock = (iso: string) => {
-  const [hour = '', minute] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
-  if (minute === undefined) return ''
-  const h = Number(hour)
-  return `${String(h % 12 === 0 ? 12 : h % 12)}:${minute} ${h < 12 ? 'AM' : 'PM'}`
-}
-/** "Nov 12, 2:20 PM". */
-const dayClock = (iso: string) => {
-  const [month, d] = formatCampDateTime(iso).split(' ')
-  return `${month ?? ''} ${d ?? ''}, ${clock(iso)}`
-}
 
 /** "A", "A and B", "A, B and C". */
 export function andList(items: readonly string[]): string {
@@ -591,7 +579,7 @@ function incompleteLead(g: GoogleFormStatusOut, at: string): string {
 }
 
 function pullTrouble(g: GoogleFormStatusOut): PullTrouble | null {
-  const time = clock(g.last_pulled_at ?? '')
+  const time = formatCampTime(g.last_pulled_at ?? '')
   const at = time === '' ? '' : ` at ${time}`
   if (g.failed === true)
     return g.form_changed === true
@@ -622,8 +610,8 @@ export function lastReadWords(
   if (trouble !== null)
     return { text: `⚠ ${trouble.slot}`, title: `${trouble.lead} ${trouble.next}`, tone: 'warn' }
   return {
-    text: `Last read from Google: ${clock(g.last_pulled_at)}`,
-    title: `Adult aid form last read from Google ${dayClock(g.last_pulled_at)}. The dashboard reads it every hour.`,
+    text: `Last read from Google: ${formatCampTime(g.last_pulled_at)}`,
+    title: `Adult aid form last read from Google ${formatCampDateTime(g.last_pulled_at)}. The dashboard reads it every hour.`,
     tone: 'muted',
   }
 }

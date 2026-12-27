@@ -1,10 +1,10 @@
 import { X } from 'lucide-react'
 import { Fragment, useState, type ReactElement } from 'react'
 
-import { BUTTON_LOOK } from './buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from './tokens'
 import { Radio } from './Checkbox'
 import { DialogFrame } from './DialogFrame'
-import { StateLine } from './States'
+import { EmptyPanel } from './States'
 
 /** One space the source can trade with. */
 export interface SwapChoice {
@@ -54,20 +54,13 @@ export function SwapDialog({
         <h2 id="bunk-swap-title" className="text-base font-semibold">
           Swap {sourceName} with…
         </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={BUTTON_LOOK.lodgeGhostIconXs}
-          aria-label="Close"
-        >
+        <button type="button" onClick={onCancel} className={KIT_GLYPH_BTN} aria-label="Close">
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {choices.length === 0 ? (
-        <StateLine tone="mutedSm" className="py-6 text-center">
-          {emptyText}
-        </StateLine>
+        <EmptyPanel frame={false} title={emptyText} />
       ) : (
         <div
           role="radiogroup"
@@ -104,14 +97,14 @@ export function SwapDialog({
       )}
 
       <div className="mt-4 flex justify-between">
-        <button type="button" onClick={onCancel} className={BUTTON_LOOK.plainOutlineSm}>
+        <button type="button" onClick={onCancel} className={KIT_BTN2}>
           Cancel
         </button>
         <button
           type="button"
           onClick={() => selected && onConfirm(selected.id)}
           disabled={!selected}
-          className={BUTTON_LOOK.solidMdShadow}
+          className={KIT_BTN}
         >
           Confirm swap
         </button>

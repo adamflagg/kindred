@@ -23,7 +23,7 @@ import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
 import { KIT_FIELD } from '../../../kit/tokens'
 import { StateLine } from '../../../kit/States'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -304,7 +304,7 @@ export default function GraphFilterTree({
           )
         })}
         {visibleGroups.length === 0 && (
-          <StateLine tone="mutedSm" as="li" className="px-3 py-3">
+          <StateLine as="li" className="px-3 py-3">
             No matching units or bunks.
           </StateLine>
         )}
@@ -316,7 +316,7 @@ export default function GraphFilterTree({
           <button
             type="button"
             onClick={onClear}
-            className={BUTTON_LOOK.primaryTextXsGraphFilterTree}
+            className={`${KIT_LINK_SM} inline-flex items-center gap-1`}
           >
             <X className="h-3 w-3" />
             Clear filter

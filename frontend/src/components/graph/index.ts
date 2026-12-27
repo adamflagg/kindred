@@ -9,7 +9,6 @@ export { GRADE_COLORS, EDGE_COLORS, STATUS_COLORS, EDGE_LABELS, ZOOM_SETTINGS } 
 export {
   getCytoscapeStyles,
   createGraphElements,
-  type CytoscapeStyleOptions,
   type GraphNodeData,
   type GraphEdgeData,
   type ShowEdgesSettings,
@@ -36,13 +35,7 @@ export {
 } from './bubbleRenderer'
 
 // Graph interaction utilities
-export {
-  adjustLabelPositions,
-  updateEdgeVisibility,
-  setupZoomBasedLabels,
-  setupNodeHover,
-  setupTapToReveal,
-} from './graphInteractions'
+export { adjustLabelPositions, updateEdgeVisibility } from './graphInteractions'
 
 // Graph layout utilities
 export {

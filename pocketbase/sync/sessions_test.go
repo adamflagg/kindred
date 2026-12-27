@@ -716,28 +716,28 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 		sessionName string
 		expected    string
 	}{
-		// Summer Camp group (937) - returns "summer_candidate" for further refinement
+		// Summer Camp group - returns "summer_candidate" for further refinement
 		{
 			name:        "summer camp group returns summer_candidate",
 			groupCMID:   groupSummerCamp,
 			sessionName: "Session 2",
 			expected:    "summer_candidate",
 		},
-		// Family Camp group (940)
+		// Family Camp group
 		{
 			name:        "family camp group",
 			groupCMID:   groupFamilyCamp,
 			sessionName: "Family Camp 1",
 			expected:    "family",
 		},
-		// Quest group (938)
+		// Quest group
 		{
 			name:        "quest group",
 			groupCMID:   groupQuests,
 			sessionName: "Quest 2025",
 			expected:    "quest",
 		},
-		// Teen Leadership group (939) - needs name refinement
+		// Teen Leadership group - needs name refinement
 		{
 			name:        "leadership group TLI",
 			groupCMID:   groupLeadership,
@@ -756,14 +756,14 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 			sessionName: "Specialist In-Training",
 			expected:    "scit",
 		},
-		// Teen Retreat group (4447)
+		// Teen Retreat group
 		{
 			name:        "teen retreat group",
 			groupCMID:   groupTeenRetreat,
 			sessionName: "Teen Winter Retreat",
 			expected:    "teen",
 		},
-		// B'Mitzvah/Hebrew group (4445) - needs name refinement
+		// B'Mitzvah/Hebrew group - needs name refinement
 		{
 			name:        "bmitzvah hebrew group - bmitzvah",
 			groupCMID:   groupBMitzvahHebrew,
@@ -776,7 +776,7 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 			sessionName: "Hebrew Lessons",
 			expected:    "hebrew",
 		},
-		// Adult group (11600)
+		// Adult group
 		{
 			name:        "adult group",
 			groupCMID:   groupAdult,
@@ -815,7 +815,7 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 			sessionName: "Winter Service Weekend",
 			expected:    sessionTypeAdult,
 		},
-		// Family School group (12165)
+		// Family School group
 		{
 			name:        "family school group",
 			groupCMID:   groupFamilySchool,
@@ -852,7 +852,7 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 // TestClassifySessionType_UnmappedGroupFallsThroughToNameRules covers issue #2114:
 // seven 2021 sessions (six Family Camp weekends + one Family School) carry a
 // CampMinder GroupID that resolves to none of the cases in getSessionTypeFromGroupID's
-// switch (group cm_id 3062, "Camp Sessions" - CampMinder's catch-all bucket, unmapped in
+// switch ("Camp Sessions" - CampMinder's catch-all bucket, unmapped in
 // every year 2017-2026, not just 2021). Because groupID > 0 was true, the old code took
 // getSessionTypeFromGroupID's "other" at face value and never consulted the name rules,
 // even though getSessionTypeFromName would have classified these names correctly.
@@ -865,9 +865,9 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 	t.Parallel()
 	s := &SessionsSync{}
 
-	// cm_id 3062 ("Camp Sessions") is the real, historically stable unmapped group ID
-	// from the issue - present every year 2017-2026 and absent from the switch's cases.
-	const groupUnmapped = 3062
+	// A made-up id standing in for "Camp Sessions", the historically stable unmapped group
+	// from the issue: like it, absent from the switch's cases.
+	const groupUnmapped = 99999
 
 	tests := []struct {
 		name     string
@@ -956,22 +956,22 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,
 		},
-		// Issue #2114's fold-in checkbox: group 3062 also covers "Gold Rush" and
+		// Issue #2114's fold-in checkbox: that group also covers "Gold Rush" and
 		// "Staff Kids at Camp" in production, every year 2017-2026 (verified against
 		// prod, read-only). Neither name matches any getSessionTypeFromName rule, so the
 		// fall-through does NOT recover them - they remain "other" both before and after
 		// this fix. Left unmapped deliberately: their correct target type is a domain
-		// call the issue doesn't make, and group 3062 is a heterogeneous catch-all (it
+		// call the issue doesn't make, and the group is a heterogeneous catch-all (it
 		// also holds a non-attendee governance session), so a blind name-pattern rule
 		// risks misclassifying it.
 		{
-			name:     "Gold Rush stays other - group 3062 fold-in, not recovered by name rules",
+			name:     "Gold Rush stays other - unmapped group fold-in, not recovered by name rules",
 			session:  sessionInfo{cmID: 606, name: "Gold Rush"},
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,
 		},
 		{
-			name:     "Staff Kids at Camp stays other - group 3062 fold-in, not recovered by name rules",
+			name:     "Staff Kids at Camp stays other - unmapped group fold-in, not recovered by name rules",
 			session:  sessionInfo{cmID: 607, name: "Staff Kids at Camp"},
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,

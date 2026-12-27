@@ -1,18 +1,13 @@
-"""Regression test for the post-check capacity-by-gender denominator bug.
+"""The `/api/validate-bunking` route must carry every field the validator reads.
 
-The `/api/validate-bunking` route hydrated each PocketBase bunk record into a
-validator `Bunk` WITHOUT copying `gender`, so every bunk reached the validator
-with `gender=None`. That zeroed the "Capacity by gender" denominator (`N / 0`)
-regardless of session — the DB had gender set on summer B-/G- cabins, but the
-field was dropped at hydration. Issue #1481 mis-filed this as "unreachable via
-GUI" by checking the DB data instead of the hydration path.
-
-This pins the hydration seam so the field can't be silently dropped again.
+A field dropped here fails silently: the route once built each `Bunk` without its
+`gender` (#1481) and each `Session` with an empty `session_type`, and the figures
+that split on them came out wrong with no error.
 """
 
 from types import SimpleNamespace
 
-from api.routers.validation import _build_validator_bunks
+from api.routers.validation import _build_validator_bunks, _build_validator_sessions
 
 
 def _rec(**kw):
@@ -49,3 +44,13 @@ def test_build_validator_bunks_preserves_core_fields():
     assert bunks[0].campminder_id == "3001"
     assert bunks[0].name == "B-1"
     assert bunks[0].is_locked is True
+
+
+def test_build_validator_sessions_carries_session_type():
+    """Check Bunking tells all-gender campers apart by it. The PocketBase field is `session_type`, not `type`."""
+    records = [
+        SimpleNamespace(id="s1", cm_id=1000001, name="Session 2", session_type="main", year=2026),
+        SimpleNamespace(id="s2", cm_id=1000002, name="AG Session 2", session_type="ag", year=2026),
+    ]
+    sessions = _build_validator_sessions(records, year=2026)
+    assert [(s.campminder_id, s.session_type) for s in sessions] == [("1000001", "main"), ("1000002", "ag")]

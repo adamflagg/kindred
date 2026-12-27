@@ -10,11 +10,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuditEntry, AuditPage, AuditQuery } from '../../../types/auditLog'
 
 let lastQuery: AuditQuery | null = null
-let page: AuditPage = { items: [], page: 1, per_page: 10, total: 0 }
+let error: Error | null = null
+const refetch = vi.fn()
+let page: AuditPage | undefined = { items: [], page: 1, per_page: 10, total: 0 }
 vi.mock('../../../hooks/useAuditLog', () => ({
   useAuditLog: (query: AuditQuery) => {
     lastQuery = query
-    return { isLoading: false, error: null, data: page }
+    return { isLoading: false, error, data: page, refetch }
   },
   useAuditLogActors: () => ({
     data: { actors: [{ email: 'alex.rivera@example.com', name: 'Alex Rivera' }] },
@@ -56,10 +58,21 @@ const url = () => screen.getByTestId('location').textContent
 
 beforeEach(() => {
   lastQuery = null
+  error = null
   page = { items: [], page: 1, per_page: 10, total: 0 }
 })
 
 describe('AuditLogTab', () => {
+  it('says the log failed to load, with Try again', () => {
+    error = new Error('down')
+    page = undefined
+    refetch.mockReset()
+    renderTab()
+    expect(screen.getByText('Failed to load audit log data: down')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
   it('shows each entry as one line: when, who, type, what happened', () => {
     page = {
       items: [
@@ -102,7 +115,7 @@ describe('AuditLogTab', () => {
     expect(within(roleRow).getByText('Roles')).toBeTruthy()
     expect(roleRow.textContent).toContain('edited the Finance role')
     expect(within(roleRow).getByText('Alex Rivera')).toBeTruthy()
-    expect(roleRow.querySelector('td')?.getAttribute('title')).toMatch(/:07 · IP 10\.0\.20\.5$/)
+    expect(roleRow.querySelector('td')?.getAttribute('title')).toMatch(/:07 AM · IP 10\.0\.20\.5$/)
     // PB Admin rows name the collection and record id under the sentence.
     expect(pbRow.textContent).toContain('config k3j9x2m1q8r4t7w')
     // A role grant is an Access row, not Roles.

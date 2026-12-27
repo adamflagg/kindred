@@ -17,7 +17,8 @@ import { noSessionLine } from '../../utils/noSessionLine'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
-import { ErrorPanel, StateLine } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { KIT_BTN } from '../../kit/tokens'
 
 interface CampSessionsResponse {
@@ -70,7 +71,7 @@ function PostCheckPopoutPage() {
   const {
     data: allSessions,
     isLoading: sessionsLoading,
-    isError: sessionsError,
+    isLoadingError: sessionsError,
     error: sessionsErrorObj,
   } = useQuery({
     queryKey: queryKeys.sessions(year),
@@ -115,20 +116,12 @@ function PostCheckPopoutPage() {
 
   if (!sessionIdSegment) {
     return (
-      <ErrorPanel
-        variant="popoutPlain"
-        title="Session required"
-        detail="No session segment in URL."
-      />
+      <EmptyPanel className="m-6" title="Session required" detail="No session segment in URL." />
     )
   }
 
   if (sessionsLoading || (!sessionsError && missing?.status === 'loading')) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <StateLine tone="mutedSm">Loading session…</StateLine>
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen">Loading session…</LoadingBlock>
   }
 
   // A query failure must surface as an explicit error, not collapse into the
@@ -136,7 +129,7 @@ function PostCheckPopoutPage() {
   if (sessionsError) {
     return (
       <ErrorPanel
-        variant="popout"
+        className="m-6"
         title="Failed to load sessions"
         detail={
           sessionsErrorObj instanceof Error
@@ -150,11 +143,11 @@ function PostCheckPopoutPage() {
   if (missing?.status === 'failed') {
     return (
       <ErrorPanel
-        variant="popout"
+        className="m-6"
         title="Failed to load sessions"
         detail={missing.error.message}
         action={
-          <button type="button" className={`${KIT_BTN} mt-3`} onClick={missing.retry}>
+          <button type="button" className={KIT_BTN} onClick={missing.retry}>
             Try again
           </button>
         }
@@ -166,14 +159,14 @@ function PostCheckPopoutPage() {
   if (missing?.status === 'none') {
     const { from } = missing
     return (
-      <ErrorPanel
-        variant="popoutPlain"
+      <EmptyPanel
+        className="m-6"
         title={noSessionLine(from, year, 'summer')}
         action={
           availableYears.includes(from.year) && (
             <button
               type="button"
-              className={`${KIT_BTN} mt-3`}
+              className={KIT_BTN}
               onClick={() => {
                 setCurrentYear(from.year)
               }}
@@ -188,8 +181,8 @@ function PostCheckPopoutPage() {
 
   if (!session) {
     return (
-      <ErrorPanel
-        variant="popoutPlain"
+      <EmptyPanel
+        className="m-6"
         title="Session not found"
         detail={
           <>
@@ -254,17 +247,13 @@ function PostCheckPopoutContents({
   })
 
   if (postCheckQuery.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <StateLine tone="mutedSm">Loading post-check results…</StateLine>
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen">Loading post-check results…</LoadingBlock>
   }
 
-  if (postCheckQuery.isError || !postCheckQuery.data) {
+  if (!postCheckQuery.data) {
     return (
       <ErrorPanel
-        variant="popout"
+        className="m-6"
         title="Failed to load results"
         detail={
           postCheckQuery.error instanceof Error
@@ -277,6 +266,9 @@ function PostCheckPopoutContents({
 
   return (
     <div className="min-h-screen bg-white">
+      {postCheckQuery.isError && (
+        <FailedLine className="px-6 pt-3" onRetry={() => void postCheckQuery.refetch()} />
+      )}
       <PostCheckContents
         results={postCheckQuery.data}
         sessionCmId={sessionCmId}

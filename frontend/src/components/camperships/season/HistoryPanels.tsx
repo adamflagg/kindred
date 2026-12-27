@@ -10,7 +10,6 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
 import { StateLine } from '../../../kit/States'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { KIT_LINK, KIT_LINK_SM, KIT_PANEL_RULE, KIT_PILL } from '../../../kit/tokens'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCampDateTime } from '../../../kit/dates'
@@ -131,7 +130,11 @@ function CompactTable({ group }: { group: CompactGroup }) {
         </table>
       </div>
       {group.rows.length > FIRST && (
-        <button type="button" className={BUTTON_LOOK.linkSmPointer} onClick={() => setAll(!all)}>
+        <button
+          type="button"
+          className={`${KIT_LINK_SM} cursor-pointer`}
+          onClick={() => setAll(!all)}
+        >
           {all ? 'Show the first 8' : `Show all ${String(group.rows.length)}`}
         </button>
       )}
@@ -230,7 +233,7 @@ function Blocks({
       {!all && rows.length > ROWS_SHOWN && (
         <button
           type="button"
-          className={BUTTON_LOOK.linkSmPointer}
+          className={`${KIT_LINK_SM} cursor-pointer`}
           onClick={() => setAll(true)}
         >{`Show all ${String(rows.length)} rows`}</button>
       )}
@@ -247,20 +250,18 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
   // A row's session reads by its name ("Session 2"), as the Rules tab's do.
   const sessions = useAidSessionRecords(view.year)
   const [theirs, setTheirs] = useState(false)
-  if (detail.isLoading) return <StateLine tone="muted">Loading its rows…</StateLine>
+  if (detail.isLoading) return <StateLine loading>Loading its rows…</StateLine>
   if (detail.data === undefined) {
     // A 404 is an answer (not in this season's log): retrying can't change it.
     if (hasStatus(detail.error, 404)) {
-      return (
-        <StateLine tone="red700Paired">This operation is not in the log you can read.</StateLine>
-      )
+      return <StateLine tone="error">This operation is not in the log you can read.</StateLine>
     }
     return (
-      <StateLine tone="red700Paired">
+      <StateLine tone="error">
         Its rows didn&apos;t load.{' '}
         <button
           type="button"
-          className={BUTTON_LOOK.linkSmPointer}
+          className={`${KIT_LINK_SM} cursor-pointer`}
           onClick={() => void detail.refetch()}
         >
           Try Again
@@ -291,7 +292,7 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
               <Blocks rows={rest} view={view} sessions={sessions} />
               <button
                 type="button"
-                className={BUTTON_LOOK.linkSmPointer}
+                className={`${KIT_LINK_SM} cursor-pointer`}
                 onClick={() => setTheirs(false)}
               >
                 Hide their rows
@@ -300,7 +301,7 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
           ) : (
             <button
               type="button"
-              className={BUTTON_LOOK.linkSmPointer}
+              className={`${KIT_LINK_SM} cursor-pointer`}
               onClick={() => setTheirs(true)}
             >{`Show their ${String(rest.length)} rows`}</button>
           )}

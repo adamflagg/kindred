@@ -131,7 +131,7 @@ describe('BunkPlanReport (PDF)', () => {
   }, 30000)
 
   describe('BunkPlanReport (PDF) — Cover/Summary page', () => {
-    it('renders MSP-focused KPIs + coverage table + impossibility summary + capacity by gender', async () => {
+    it('renders MSP-focused KPIs + coverage table + impossibility summary + placed by gender', async () => {
       const buf = await renderToBuffer(
         <BunkPlanReport
           sessionName="Session 3"
@@ -143,9 +143,10 @@ describe('BunkPlanReport (PDF)', () => {
             material_parent_requests: 48,
             satisfied_material_parent_requests: 42,
             material_parent_request_satisfaction_rate: 0.875,
-            capacity_by_gender: {
-              female: { capacity: 65, assigned: 62 },
-              male: { capacity: 85, assigned: 66 },
+            placed_by_area: {
+              girls: { placed: 62, enrolled: 65 },
+              boys: { placed: 57, enrolled: 58 },
+              all_gender: { placed: 9, enrolled: 10 },
             },
           })}
           impossibilityReport={
@@ -172,7 +173,9 @@ describe('BunkPlanReport (PDF)', () => {
       expect(result.text).toMatch(/88\s*%|87\s*%/) // 0.875 → 88% rounded
       // Section heads (stripped of whitespace + uppercased)
       expect(flat).toMatch(/COVERAGE/i)
-      expect(flat).toMatch(/CAPACITYBYGENDER/)
+      expect(flat).toMatch(/PLACEDBYGENDER/)
+      expect(flat).not.toMatch(/CAPACITYBYGENDER/)
+      expect(flat).toMatch(/GENDERPLACEDENROLLEDGirls6265Boys5758All-gender910/i)
       expect(flat).toMatch(/IMPOSSIBLEBYREASON/)
       // Friendly reason label (NOT uppercased — appears as regular cell text)
       expect(result.text).toMatch(/Grade range too wide|grade_compatibility/i)

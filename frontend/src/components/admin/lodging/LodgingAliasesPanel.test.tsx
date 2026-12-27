@@ -70,6 +70,7 @@ vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() 
 // assertion on what it does.
 Element.prototype.scrollIntoView = vi.fn()
 
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 
 // One client per TEST, built outside the render path. Constructing it inside
@@ -318,6 +319,16 @@ describe('LodgingAliasesPanel — deleting an alias', () => {
     await waitFor(() => {
       expect(deleteLodgingAlias).toHaveBeenCalledWith('a3')
     })
+  })
+
+  it('is a red link beside a green Edit', async () => {
+    render(<LodgingAliasesPanel />, { wrapper })
+    const remove = await screen.findByRole('button', { name: 'Delete Old Hall' })
+
+    expect(remove.className).toBe(KIT_LINK_SM_DANGER)
+    expect(screen.getByRole('button', { name: 'Edit Old Hall' })).toHaveClass(
+      ...KIT_LINK_SM.split(' ')
+    )
   })
 
   it('deletes nothing when the staffer cancels', async () => {

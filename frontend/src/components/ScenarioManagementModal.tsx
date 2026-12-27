@@ -10,8 +10,15 @@ import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
 import { toast } from '../kit/toast'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { EmptyPanel, StateLine } from '../kit/States'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_DANGER,
+  KIT_GLYPH_BTN,
+  KIT_GLYPH_BTN_DANGER,
+} from '../kit/tokens'
+import { LoadError } from '../kit/QueryGuard'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 interface Scenario {
   id: string
@@ -66,6 +73,8 @@ export default function ScenarioManagementModal({
     deleteScenario,
     clearScenario,
     isLoading,
+    loadError,
+    reloadScenarios,
   } = useScenario()
   // Gated on `isOpen` (kindred#2538). Unlike the tier-2b dialogs that split
   // into a shell and a keyed body, this component's state cannot move below
@@ -173,10 +182,7 @@ export default function ScenarioManagementModal({
 
   const footerContent = (
     <div className="border-border border-t p-6">
-      <button
-        onClick={() => newScenarioDialog.open(true)}
-        className={`${BUTTON_LOOK.lodgePrimaryBlock} w-full`}
-      >
+      <button onClick={() => newScenarioDialog.open(true)} className={`${KIT_BTN} w-full`}>
         <Plus className="h-5 w-5" />
         Create New Scenario
       </button>
@@ -237,12 +243,17 @@ export default function ScenarioManagementModal({
           {/* Scenarios List */}
           <div className="flex-1 space-y-3 overflow-y-auto p-6 pt-4">
             {isLoading ? (
-              <StateLine tone="muted" as="div" className="py-8 text-center">
-                Loading scenarios...
-              </StateLine>
+              <LoadingBlock>Loading scenarios...</LoadingBlock>
+            ) : loadError ? (
+              <LoadError
+                label="scenario"
+                error={loadError}
+                onRetry={reloadScenarios}
+                frame={false}
+              />
             ) : scenarios.length === 0 ? (
               <EmptyPanel
-                variant="scenarios"
+                frame={false}
                 icon={FlaskConical}
                 title="No draft scenarios yet"
                 detail="Create a scenario to experiment with different bunking arrangements"
@@ -291,21 +302,21 @@ export default function ScenarioManagementModal({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => editDialog.open(scenario)}
-                        className={BUTTON_LOOK.lodgeGhostIcon}
+                        className={KIT_GLYPH_BTN}
                         title="Edit scenario"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'clear', scenario })}
-                        className={BUTTON_LOOK.lodgeGhostIcon}
+                        className={KIT_GLYPH_BTN}
                         title="Clear assignments"
                       >
                         <RotateCcw className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'delete', scenario })}
-                        className={BUTTON_LOOK.dangerIconMd}
+                        className={KIT_GLYPH_BTN_DANGER}
                         title="Delete scenario"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -337,7 +348,7 @@ export default function ScenarioManagementModal({
             <div className="flex gap-3">
               <button
                 onClick={() => confirmDialog.close()}
-                className={`${BUTTON_LOOK.lodgeGhostPy2} flex-1`}
+                className={`${KIT_BTN2} flex-1`}
                 disabled={isProcessing}
               >
                 Cancel
@@ -350,7 +361,7 @@ export default function ScenarioManagementModal({
                     void handleClear(confirm.scenario)
                   }
                 }}
-                className={`${BUTTON_LOOK.dangerFillScenarioManagement} flex-1`}
+                className={`${KIT_BTN_DANGER} flex-1`}
                 disabled={isProcessing}
               >
                 {isProcessing

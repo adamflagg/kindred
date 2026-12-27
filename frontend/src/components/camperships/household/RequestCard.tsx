@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide-react'
 
 import { CampMinderIcon } from '../../icons'
 import { costReasonLower } from './costReasons'
-import { formatCampDateTime } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import type { AidView } from '../view/asOf'
 import { Money } from '../../../kit/MoneyText'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -47,7 +47,7 @@ import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
 import { useReceiptDetails } from './useReceiptDetails'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_INLINE, KIT_QUIET_LINK_SM_DOTTED } from '../../../kit/tokens'
 
 /**
  * A CampMinder link (N7): "Person" in Title Case (CampMinder has no household record; Decision 2), drawn as the summer camper panel
@@ -209,7 +209,7 @@ interface RequestCardProps {
 
 /** "Oct 7": the day a stored time falls on, at camp. */
 function costDay(iso: string): string {
-  return formatCampDateTime(iso).split(' ').slice(0, 2).join(' ')
+  return formatShortDate(campDay(iso))
 }
 
 /**
@@ -293,7 +293,7 @@ export function RequestCard({
               <span className={HH_NOTE}>·</span>
               <button
                 type="button"
-                className={BUTTON_LOOK.hhNoteDotted}
+                className={KIT_QUIET_LINK_SM_DOTTED}
                 onClick={() => setCostDetail((now) => !now)}
               >
                 {`set by staff (${costReasonLower(override.reason_code)})`}
@@ -396,7 +396,10 @@ export function RequestCard({
           <span>{money.message}</span>
           {/* Ruling C (owner 10-06): family-level money is attached in To place, this family's lines. */}
           {money.code === 'family_level' && (
-            <Link to={toPlaceHref(view, row.household_cm_id)} className={BUTTON_LOOK.hhLink}>
+            <Link
+              to={toPlaceHref(view, row.household_cm_id)}
+              className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
+            >
               {`${TO_PLACE_STEP.label} ›`}
             </Link>
           )}

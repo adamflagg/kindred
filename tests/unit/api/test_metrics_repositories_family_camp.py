@@ -28,9 +28,11 @@ def db() -> Iterator[sqlite3.Connection]:
         CREATE TABLE camp_sessions
             (cm_id INTEGER, year INTEGER, session_type TEXT, family_rate_standard REAL, family_rate_infant REAL);
         INSERT INTO persons VALUES ('p1', 1001, 2027), ('p2', 1002, 2027), ('p1_26', 1001, 2026);
-        INSERT INTO custom_field_defs VALUES ('fd', 'Total Adults-FC'), ('fd_other', 'Family Camp-Anything else');
+        INSERT INTO custom_field_defs VALUES ('fd', 'Total Adults-FC'), ('fd_other', 'Family Camp-Anything else'),
+            ('fd_more', 'Family Camp-Additional Adults');
         INSERT INTO person_custom_values VALUES
-            ('fd', 'p1', 2027, '2'), ('fd', 'p2', 2027, ''), ('fd', 'p1_26', 2026, '4'), ('fd_other', 'p2', 2027, '9');
+            ('fd', 'p1', 2027, '2'), ('fd', 'p2', 2027, ''), ('fd', 'p1_26', 2026, '4'), ('fd_other', 'p2', 2027, '9'),
+            ('fd_more', 'p2', 2027, 'Greta Voss (aunt)');
         INSERT INTO households VALUES ('h1', 2001, 2027), ('h2', 2002, 2027), ('h1_26', 2001, 2026);
         INSERT INTO family_camp_adults VALUES
             ('h1', 2027, 'Quiana Voss', '', ''), ('h1', 2027, '', 'Orson', 'Voss'), ('h2', 2027, '', '', ''),
@@ -51,6 +53,9 @@ def db() -> Iterator[sqlite3.Connection]:
 class TestTheSqlRepository:
     async def test_total_adults_as_typed_by_person(self, db: sqlite3.Connection) -> None:
         assert await MetricsSQLRepository(db).fetch_total_adults_answers(2027) == {1001: "2"}
+
+    async def test_the_more_adults_a_form_names_by_person(self, db: sqlite3.Connection) -> None:
+        assert await MetricsSQLRepository(db).fetch_additional_adults_answers(2027) == {1002: "Greta Voss (aunt)"}
 
     async def test_adults_on_file_by_household(self, db: sqlite3.Connection) -> None:
         """The name is in one column or, in some seasons, split over two."""
@@ -99,6 +104,15 @@ class TestThePocketBaseRepository:
         assert 'name = "Total Adults-FC"' in _asked(tables["custom_field_defs"])["filter"]
         for part in ("year = 2027", 'field_definition = "fd"', "value != ''"):
             assert part in _asked(tables["person_custom_values"])["filter"]
+
+    async def test_the_more_adults_a_form_names_by_person(self) -> None:
+        repo, tables = _pb(
+            custom_field_defs=[SimpleNamespace(id="fd_more")],
+            person_custom_values=[SimpleNamespace(value="Greta Voss", expand={"person": SimpleNamespace(cm_id=1002)})],
+        )
+
+        assert await repo.fetch_additional_adults_answers(2027) == {1002: "Greta Voss"}
+        assert 'name = "Family Camp-Additional Adults"' in _asked(tables["custom_field_defs"])["filter"]
 
     async def test_with_no_such_field_no_answer_is_read(self) -> None:
         """With no field to filter by, the query would match every custom value on file."""

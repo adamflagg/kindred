@@ -61,10 +61,7 @@ export function ScenarioCompareEntry({
         onClick={() => {
           setOpen(true)
         }}
-        // Summer's header-action string exactly (`SessionHeader`'s Clear
-        // button), so the two surfaces' buttons are the same size and shape.
-        // `flex-shrink-0` is the one addition: this header wraps where
-        // summer's does not, and a squashed label is worse than a wrap.
+        // The Summer board header's button until the owner picks that header's look (#3596).
         className={`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`}
       >
         <GitCompare className="h-4 w-4" />

@@ -59,6 +59,19 @@ describe('SolverRunsTable', () => {
     expect(screen.getByText('post-cleanup', { exact: false })).toBeInTheDocument()
   })
 
+  it('shows when a run started as a West Coast day and 12-hour time, not the stored UTC one', () => {
+    render(
+      <SolverRunsTable
+        runs={[r1]}
+        visibleColumns={DEFAULT_VISIBLE_COLUMNS}
+        pinnedRunIds={[]}
+        onTogglePin={vi.fn()}
+        onRowClick={vi.fn()}
+      />
+    )
+    expect(screen.getByText('3:14 AM').closest('td')).toHaveTextContent('May 8, 3:14 AM')
+  })
+
   it('calls onTogglePin when pin clicked', () => {
     const onTogglePin = vi.fn()
     render(

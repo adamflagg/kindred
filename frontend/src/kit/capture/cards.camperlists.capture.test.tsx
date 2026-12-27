@@ -17,10 +17,8 @@ import { CAPTURE_WAIT } from './wait'
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: () => ({
-      getList: () =>
-        Promise.resolve({
-          items: [{ cm_id: 1000002, first_name: 'Olivia', last_name: 'Chen', year: 2026 }],
-        }),
+      // No such person: the page's bare number, which the fixture holds
+      getList: () => Promise.resolve({ items: [] }),
       getFullList: () => Promise.resolve([]),
     }),
     authStore: { isValid: true, model: { id: 'u1' }, onChange: vi.fn() },
@@ -80,7 +78,8 @@ describe('card surfaces: camper pages', () => {
       <CampersView sessionId="s1" session={undefined as never} campers={[]} bunks={[]} />
     )
     await waitFor(() => {
-      if (container.querySelector('.border-3')) throw new Error('table still pending')
+      if (container.querySelector('[data-kit-state="loading"]'))
+        throw new Error('table still pending')
     }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')
@@ -91,7 +90,8 @@ describe('card surfaces: camper pages', () => {
     const { container } = renderCapture(<AllCampersView />)
     await waitFor(() => {
       if (screen.queryByText('Loading campers...')) throw new Error('still loading')
-      if (container.querySelector('.border-3')) throw new Error('table still pending')
+      if (container.querySelector('[data-kit-state="loading"]'))
+        throw new Error('table still pending')
     }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')

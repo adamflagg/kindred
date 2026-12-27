@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
 import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
-import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
 import {
   OutlierSection,
@@ -175,21 +174,6 @@ describe('card surfaces: analytics components', () => {
       />
     )
     expectFixture('card', 'session-bunk-heatmap-268', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-geo-detail-list', () => {
-    const { container } = render(
-      <GeoDetailList
-        category="city"
-        year={2026}
-        isOpen
-        data={[
-          { name: 'Rivertown', count: 12, percentage: 60 },
-          { name: 'Lakeside', count: 8, percentage: 40 },
-        ]}
-      />
-    )
-    expectFixture('card', 'geo-detail-list-74', normalisedOuterHtml(surface(container)))
   })
 
   it('card-geo-comparison-detail-list', () => {

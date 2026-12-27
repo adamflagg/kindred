@@ -14,26 +14,27 @@ import (
 // is decided in Python (bunking/geo_normalizer/school_levels.py); these check that every
 // person is asked about with their own town, and that staff's word wins over the answer.
 
-func (s *geoSeason) answerSchoolLevels(w http.ResponseWriter, r *http.Request) {
-	var req schoolLevelsRequest
+// answerByTown stands in for both routes that need the family's town, and returns what it was asked.
+func (s *geoSeason) answerByTown(w http.ResponseWriter, r *http.Request, names map[string]string) []townAnswer {
+	var req townAnswersRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.t.Errorf("decoding request: %v", err)
 	}
-	s.asked = req.Answers
-	resp := schoolLevelsResponse{}
+	resp := townJoinsResponse{}
 	for _, a := range req.Answers {
-		if name, ok := s.joins[a.Value+"|"+a.Town]; ok {
-			resp.Joins = append(resp.Joins, schoolJoin{Value: a.Value, Town: a.Town, Name: name})
+		if name, ok := names[a.Value+"|"+a.Town]; ok {
+			resp.Joins = append(resp.Joins, townJoin{Value: a.Value, Town: a.Town, Name: name})
 		}
 	}
 	_ = json.NewEncoder(w).Encode(resp)
+	return req.Answers
 }
 
-// failSchoolLevels stands in front of the season's API and fails that one route.
-func failSchoolLevels(t *testing.T, apiURL string) string {
+// failRoute stands in front of the season's API and fails that one route.
+func failRoute(t *testing.T, apiURL, path string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == schoolLevelsPath {
+		if r.URL.Path == path {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
@@ -82,7 +83,7 @@ func TestSchoolLevels_AsksOnceForEachAnswerAndTown(t *testing.T) {
 
 	s.mustSync()
 
-	want := []schoolAnswer{
+	want := []townAnswer{
 		{Value: "Pearmain", Name: "Pearmain", Town: "Ambervale, CA"},
 		{Value: "Pearmain", Name: "Pearmain", Town: "Larkmoor, CA"},
 		{Value: "pearmian", Name: "Pearmain", Town: "Larkmoor, CA"},
@@ -163,7 +164,7 @@ func TestSchoolLevels_AFailedAnswerEndsTheRunBeforeAnyWrite(t *testing.T) {
 	s := newPearmainSeason(t)
 	camper := s.camper(pearmainFrom("Ambervale"))
 	s.mustSync()
-	s.apiURL = failSchoolLevels(t, s.apiURL)
+	s.apiURL = failRoute(t, s.apiURL, schoolLevelsPath)
 
 	if _, err := s.sync(); err == nil {
 		t.Error("the run went on without the answer")

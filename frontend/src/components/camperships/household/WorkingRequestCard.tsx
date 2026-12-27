@@ -20,7 +20,7 @@ import type { EditorExits } from './editorExits'
 import { ReleasedHolds } from './HoldActions'
 import { PairKeepForm } from './PairKeepForm'
 import { staffNames } from './historyWords'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_LINK_INLINE } from '../../../kit/tokens'
 import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import { OtherRequestLink } from './OtherRequestLink'
 import { ReasonForm } from './ReasonForm'
@@ -185,12 +185,7 @@ export function WorkingRequestCard({
   // A form that saved closes itself only if it is still the one open: an exit in between is not undone.
   const closeIfStill = (mine: Open) => () => setOpen((now) => (now === mine ? null : now))
   const button = (label: string, next: Open) => (
-    <button
-      key={label}
-      type="button"
-      className={BUTTON_LOOK.hhButton}
-      onClick={() => switchTo(next)}
-    >
+    <button key={label} type="button" className={KIT_BTN2} onClick={() => switchTo(next)}>
       {label}
     </button>
   )
@@ -223,7 +218,7 @@ export function WorkingRequestCard({
         // Kindred (scan row 3): say so before the save.
         <button
           type="button"
-          className={BUTTON_LOOK.hhButton}
+          className={KIT_BTN2}
           disabled={removeRefusal !== null}
           title={
             removeRefusal ?? 'Undo Add a Request…: the request is withdrawn, its decisions kept'
@@ -243,7 +238,7 @@ export function WorkingRequestCard({
       {row.cost_override != null && (
         <button
           type="button"
-          className={BUTTON_LOOK.hhClear}
+          className={`${KIT_LINK_INLINE} cursor-pointer`}
           onClick={() => switchTo({ kind: 'clear_cost' })}
         >
           Clear
@@ -266,8 +261,7 @@ export function WorkingRequestCard({
   const awardTypeAction = offersAwardType ? (
     <button
       type="button"
-      // The kit's own disabled look (kit/tokens.ts buttons): dimmed, not-allowed cursor, no hover tint.
-      className={BUTTON_LOOK.hhDetailsDim}
+      className={HH_DETAILS_BUTTON}
       disabled={awardTypeLocked}
       title={
         awardTypeLocked ? 'Round 1 is posted: undo its Posted to change the award type' : undefined

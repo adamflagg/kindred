@@ -7,11 +7,18 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
-import { Spinner, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
-import { KIT_FIELD_AREA, KIT_FIELD_GLYPH, KIT_FIELD_LABEL, KIT_FIELD_SEARCH } from '../kit/tokens'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD_AREA,
+  KIT_FIELD_GLYPH,
+  KIT_FIELD_LABEL,
+  KIT_FIELD_SEARCH,
+} from '../kit/tokens'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -96,7 +103,9 @@ export default function CreateRequestModal({
   const {
     data: campers = [],
     isLoading: campersLoading,
-    isError: campersError,
+    isLoadingError: campersError,
+    isRefetchError: campersStale,
+    refetch: refetchCampers,
   } = useSessionCamperPersons(sessionId, year, { enabled: isOpen })
 
   // Filter campers based on search
@@ -180,7 +189,7 @@ export default function CreateRequestModal({
 
   const footerContent = (
     <div className="border-border flex items-center justify-end gap-3 border-t p-6">
-      <button onClick={onClose} className={BUTTON_LOOK.lodgeGhost}>
+      <button onClick={onClose} className={KIT_BTN2}>
         Cancel
       </button>
       <button
@@ -191,7 +200,7 @@ export default function CreateRequestModal({
           !selectedRequester ||
           (requestType !== 'age_preference' && !selectedTarget)
         }
-        className={BUTTON_LOOK.lodgePrimaryDim}
+        className={KIT_BTN}
       >
         {isSubmitting && <Spinner size="4" />}
         Create Request
@@ -211,15 +220,16 @@ export default function CreateRequestModal({
     >
       <div className="p-6">
         {campersLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Spinner size="6" />
-          </div>
+          <LoadingBlock />
         ) : campersError ? (
-          <StateLine tone="destructiveSm" as="div" className="py-8 text-center">
-            Failed to load campers. Please close and try again.
-          </StateLine>
+          <ErrorPanel
+            frame={false}
+            title="Failed to load campers."
+            detail="Please close and try again."
+          />
         ) : (
           <div className="space-y-6">
+            {campersStale && <FailedLine onRetry={() => void refetchCampers()} />}
             {/* Request Type */}
             <div>
               <label htmlFor="create-request-type" className={`${KIT_FIELD_LABEL} mb-2`}>

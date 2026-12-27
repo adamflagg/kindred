@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Users } from 'lucide-react'
 
+import { BUTTON_LOOK } from './buttonLooks'
 import { LegendGuideButton, LegendGuideEntry, type LegendGuideSection } from './LegendGuide'
+import { KIT_BTN, KIT_GLYPH_BTN } from './tokens'
 
 const SECTIONS: readonly LegendGuideSection[] = [
   {
@@ -30,7 +32,7 @@ describe('LegendGuideButton', () => {
     render(<LegendGuideButton sections={SECTIONS} />)
     expect(screen.queryByText('Visual Guide')).not.toBeInTheDocument()
     const trigger = screen.getByTitle('Show visual guide')
-    expect(trigger.className).toBe('btn-ghost p-2')
+    expect(trigger.className).toBe(KIT_GLYPH_BTN)
     fireEvent.click(trigger)
 
     expect(screen.getByRole('heading', { name: 'Visual Guide' })).toBeInTheDocument()
@@ -42,7 +44,12 @@ describe('LegendGuideButton', () => {
     expect(screen.getByRole('heading', { name: 'Cabin Marks' })).toBeInTheDocument()
     expect(screen.getByText('Alpha body')).toBeInTheDocument()
     expect(screen.getByText('Beta body')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Got it' }).className).toBe('btn-primary')
+    expect(screen.getByRole('button', { name: 'Got it' }).className).toBe(KIT_BTN)
+  })
+
+  it("keeps the Summer board header's own look there", () => {
+    render(<LegendGuideButton sections={SECTIONS} look="boardHeader" />)
+    expect(screen.getByTitle('Show visual guide').className).toBe(BUTTON_LOOK.lodgeGhostIcon)
   })
 
   it('closes on Got it', async () => {

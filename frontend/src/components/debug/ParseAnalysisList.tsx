@@ -14,7 +14,7 @@ import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
 
 /** Tone per source field; a field with no entry draws no colour (as before). */
 const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
@@ -42,18 +42,11 @@ export function ParseAnalysisList({
   isLoading,
 }: ParseAnalysisListProps) {
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
+    return <LoadingBlock>Loading requests...</LoadingBlock>
   }
 
   if (items.length === 0) {
-    return (
-      <EmptyPanel
-        variant="debug"
-        icon={User}
-        title="No results found"
-        detail="Try adjusting your filters"
-      />
-    )
+    return <EmptyPanel icon={User} title="No results found" detail="Try adjusting your filters" />
   }
 
   return (
@@ -125,11 +118,15 @@ export function ParseAnalysisList({
               <button
                 onClick={() => onReparse(item)}
                 disabled={isReparsing}
-                className={`${isReparsing ? BUTTON_LOOK.reparseBusy : BUTTON_LOOK.reparseIdle} flex-shrink-0`}
+                className={
+                  isReparsing
+                    ? KIT_GLYPH_BTN_ON
+                    : `${KIT_GLYPH_BTN} opacity-0 group-hover:opacity-100`
+                }
                 title="Reparse this request"
               >
                 {isReparsing ? (
-                  <Spinner size="4" tone="forest" />
+                  <Spinner size="4" />
                 ) : (
                   <RefreshCw className="text-forest-600 h-4 w-4" />
                 )}

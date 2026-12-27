@@ -48,7 +48,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface GroupedChartItem {
@@ -243,29 +243,22 @@ export default function TrendsOverview() {
     return (trendsData?.years ?? []).slice(-numYearsDisplay)
   }, [trendsData?.years, numYearsDisplay])
 
-  if (isLoading || trendsLoading) {
-    return <LoadingBlock variant="page">Loading historical trends...</LoadingBlock>
+  const retry = () => {
+    void refetch()
+    void refetchTrends()
   }
 
-  if (error || trendsError) {
-    return (
-      <LoadError
-        label="historical"
-        error={(error ?? trendsError) as Error}
-        onRetry={() => {
-          void refetch()
-          void refetchTrends()
-        }}
-      />
-    )
+  if (isLoading || trendsLoading) {
+    return <LoadingBlock>Loading historical trends...</LoadingBlock>
+  }
+
+  const firstError = (data ? null : error) ?? (trendsData ? null : trendsError)
+  if (firstError) {
+    return <LoadError label="historical" error={firstError} onRetry={retry} />
   }
 
   if (!data || data.years.length === 0) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No historical data available for previous years.
-      </StateLine>
-    )
+    return <EmptyPanel title="No historical data available for previous years." />
   }
 
   // Calculate summary metrics
@@ -336,7 +329,13 @@ export default function TrendsOverview() {
 
   return (
     // The Year-by-Year table mixes both reads, so the page dims until both show this pick
-    <Busy busy={isPlaceholderData || trendsIsLastPick} what={String(currentYear)} steady>
+    <Busy
+      busy={isPlaceholderData || trendsIsLastPick}
+      what={String(currentYear)}
+      steady
+      refreshFailed={(error ?? trendsError) !== null}
+      onRetry={retry}
+    >
       <div className="space-y-6">
         {/* Summary Cards */}
         <div

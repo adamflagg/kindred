@@ -8,7 +8,7 @@ import { rulesVocabulary } from '../../components/camperships/season/rules/rules
 import { CompareTable } from '../../components/camperships/season/scenarios/CompareTable'
 import { OPTIONS, workspace } from '../../components/camperships/season/scenarios/scenarioFixtures'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const NAMES = rulesVocabulary((s) => (RULES_DOCUMENT as Record<string, unknown>)[s])
 
@@ -38,7 +38,7 @@ describe('state capture: compare table', () => {
     expectFixture(
       'state',
       'compare-table-nothing-held',
-      normalisedOuterHtml(screen.getByText(/No applications are held yet/))
+      stateOuterHtml(screen.getByText(/No applications are held yet/))
     )
   })
 })

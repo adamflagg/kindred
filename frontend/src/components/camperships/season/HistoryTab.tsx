@@ -215,9 +215,11 @@ export function HistoryTab() {
       >
         <QueryGuard
           isLoading={read.isLoading}
-          error={read.data ? null : read.error}
+          error={read.error}
           data={read.data}
           label="History"
+          onRetry={() => void read.refetch()}
+          frame={false}
         >
           {() =>
             first === undefined ? null : (

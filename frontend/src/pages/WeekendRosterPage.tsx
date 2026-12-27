@@ -33,12 +33,12 @@ import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../kit/QueryGuard'
-import { SpinnerRing } from '../kit/States'
+import { LoadingBlock } from '../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { StickyNav } from '../kit/AppNav'
 import { SessionHead } from '../kit/SessionHead'
 import { TitleSwitcher } from '../kit/TitleSwitcher'
-import { KIT_TABBAR } from '../kit/tokens'
+import { KIT_QUIET_LINK_CELL, KIT_TABBAR } from '../kit/tokens'
 import { Permission } from '../constants/permissions'
 import {
   CabinWeekendEntry,
@@ -76,7 +76,6 @@ import { seasonNamer, sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 /**
  * Imported by DIRECT PATH, never through `../components/weekend` (#1964). A
@@ -116,14 +115,7 @@ const JotformQueue = lazy(() =>
  * without something in it. Same treatment as `FriendGroupsView`'s graph load.
  */
 function TabLoadingFallback() {
-  return (
-    <div
-      className="flex min-h-[400px] items-center justify-center"
-      data-testid="lodging-view-loading"
-    >
-      <SpinnerRing variant="lodge" />
-    </div>
-  )
+  return <LoadingBlock className="min-h-[400px]" testId="lodging-view-loading" />
 }
 
 /**
@@ -420,8 +412,8 @@ export default function WeekendRosterPage() {
     setOpenedViews(new Set(openedViews).add(view))
   }
 
-  // Housing first, as summer leads with Bunks.
-  const TABS: Array<{ id: View; label: string; icon: typeof Users; count: number }> = [
+  // Housing first, as summer leads with Bunks. A count shows no number until it is read, never 0.
+  const TABS: Array<{ id: View; label: string; icon: typeof Users; count?: number | undefined }> = [
     // Counts the SLOT CARDS the board draws, not the raw unit count: a
     // container carries the beds its halves already report, so it never gets
     // a card and never counts.
@@ -435,7 +427,7 @@ export default function WeekendRosterPage() {
       id: 'groups',
       label: 'Groups',
       icon: Heart,
-      count: friendGroupsQuery.data?.groups?.length ?? 0,
+      count: friendGroupsQuery.data?.groups?.length,
     },
     { id: 'map', label: 'Map', icon: MapIcon, count: mapUnitCount },
     // Summer's Requests tab wears the same icon and counts what needs staff;
@@ -446,7 +438,7 @@ export default function WeekendRosterPage() {
             id: 'requests' as const,
             label: 'Requests',
             icon: Link2,
-            count: requestsQuery.data?.unmatched?.length ?? 0,
+            count: requestsQuery.data?.unmatched?.length,
           },
         ]
       : []),
@@ -559,6 +551,7 @@ export default function WeekendRosterPage() {
           error={rosterQuery.error}
           data={rosterQuery.data}
           label="weekend roster"
+          onRetry={() => void rosterQuery.refetch()}
         >
           {(roster) => (
             <>
@@ -593,7 +586,7 @@ export default function WeekendRosterPage() {
                           })
                         }}
                       >
-                        {tab.label} ({tab.count})
+                        {tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
                       </PageTab>
                     ))}
                     {view === 'housing' && (
@@ -602,7 +595,7 @@ export default function WeekendRosterPage() {
                         type="button"
                         data-testid="weekend-print-board"
                         onClick={() => window.print()}
-                        className={`${BUTTON_LOOK.mutedTextSmWeekendRoster} ml-auto`}
+                        className={`${KIT_QUIET_LINK_CELL} ml-auto inline-flex items-center gap-2 px-3 py-2`}
                       >
                         <Printer className="h-4 w-4" />
                         <span>Print</span>

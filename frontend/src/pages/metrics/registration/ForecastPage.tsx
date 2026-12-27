@@ -29,7 +29,7 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
@@ -126,10 +126,10 @@ export default function ForecastPage() {
   )
 
   if (isLoading) {
-    return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
+    return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="forecast" error={error} onRetry={() => void refetch()} />
   }
 
@@ -146,9 +146,7 @@ export default function ForecastPage() {
   // No summer session yet: the programs below still show, or say they are loading or failed
   const noSummer = data.sessions.length === 0 && !lengthAlone
   const nothing = noSummer && (
-    <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-      No forecast data available for the selected filters
-    </StateLine>
+    <EmptyPanel title="No forecast data available for the selected filters" />
   )
   if (noSummer && !withPrograms && !(allSummer && (programs.isLoading || programs.error)))
     return nothing
@@ -230,6 +228,11 @@ export default function ForecastPage() {
     <Busy
       busy={isPlaceholderData || (allSummer && programs.isPlaceholderData)}
       what={String(currentYear)}
+      refreshFailed={error !== null || (shown !== null && programs.error !== null)}
+      onRetry={() => {
+        if (error) void refetch()
+        if (programs.error) void programs.refetch()
+      }}
     >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
@@ -302,7 +305,7 @@ export default function ForecastPage() {
             <>
               <div>
                 <ForecastHeading>By session</ForecastHeading>
-                <StateLine tone="muted" as="div">
+                <StateLine as="div">
                   {noProgramIn(duration, currentYear, data.length_teens_only)}
                 </StateLine>
               </div>
@@ -339,9 +342,7 @@ export default function ForecastPage() {
           <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
           {shown && <ForecastPrograms data={shown} summerBasis={data.prior_basis} />}
           {allSummer && programs.isLoading && (
-            <LoadingBlock variant="pageMuted">
-              Loading weekend and Bay Area programs...
-            </LoadingBlock>
+            <LoadingBlock>Loading weekend and Bay Area programs...</LoadingBlock>
           )}
           {allSummer && programs.error && !shown && (
             <LoadError

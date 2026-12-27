@@ -10,6 +10,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
 import { BunkingLegendButton, WeekendLegendButton } from './BunkingLegend'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 import { cssValueUsesColor } from '../test/test-helpers'
 
@@ -164,6 +165,12 @@ describe('BunkingLegend', () => {
  * weekend has no friend groups, gender cards or AG grade ratios.
  */
 describe('WeekendLegendButton', () => {
+  it("wears the Summer board header's guide button", () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    render(<WeekendLegendButton />)
+    expect(screen.getByTitle('Show visual guide').className).toBe(BUTTON_LOOK.lodgeGhostIcon)
+  })
+
   it('starts closed, behind a trigger button', () => {
     render(<WeekendLegendButton />)
     expect(screen.queryByText('Visual Guide')).not.toBeInTheDocument()

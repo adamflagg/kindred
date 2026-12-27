@@ -7,8 +7,7 @@ import type {
   ApiAidScenarioSnapshot,
   ApiAidScenarioWorkspace,
 } from '../../../../types/api-types'
-import { formatShortDate, parseIsoDay } from '../../../../kit/dates'
-import { formatCampMoment } from '../../../../kit/dateFormats'
+import { formatCampDateTime, formatShortDate, parseIsoDay } from '../../../../kit/dates'
 import { formatWholeMoney } from '../../../../kit/money'
 
 const CODE = /^[A-Z]+[0-9]*$/
@@ -31,7 +30,7 @@ const applications = (n: number) => `${String(n)} application${n === 1 ? '' : 's
  * requests, one per camper requesting aid (N5). */
 export function pillWords(snapshot: ApiAidScenarioSnapshot | null): string {
   if (snapshot === null) return 'No applications held yet'
-  const held = `${applications(snapshot.requests)} · as of ${formatCampMoment(snapshot.taken_at)}`
+  const held = `${applications(snapshot.requests)} · as of ${formatCampDateTime(snapshot.taken_at)}`
   return snapshot.awaiting_rules > 0
     ? `${held} · ${String(snapshot.awaiting_rules)} held until the rules are approved`
     : held
@@ -44,11 +43,11 @@ export function leadWords(snapshot: ApiAidScenarioSnapshot | null): {
   readonly when: string | null
 } {
   if (snapshot === null) return { held: 'No applications held yet', when: null }
-  return { held: `${String(snapshot.requests)} held`, when: formatCampMoment(snapshot.taken_at) }
+  return { held: `${String(snapshot.requests)} held`, when: formatCampDateTime(snapshot.taken_at) }
 }
 
 export const nothingNewWords = (snapshot: ApiAidScenarioSnapshot) =>
-  `Nothing new since ${formatCampMoment(snapshot.taken_at)}`
+  `Nothing new since ${formatCampDateTime(snapshot.taken_at)}`
 
 export type StartValue = 'rules' | 'rules_draft' | 'last_rules'
 

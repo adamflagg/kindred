@@ -16,7 +16,7 @@ import { ExternalLink, TableProperties } from 'lucide-react'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { queryKeys } from '../../utils/queryKeys'
 import { Spinner } from '../../kit/States'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 const ENDPOINT = '/api/custom/lodging/roster-export'
 
@@ -173,7 +173,7 @@ export function RosterExportButton({ year, sessionCmId, sessionType }: RosterExp
           void handleExport()
         }}
         disabled={isExporting}
-        className={`${BUTTON_LOOK.lodgeSecondaryIconDim} flex-shrink-0`}
+        className={KIT_BTN2}
       >
         {isExporting ? <Spinner size="4" /> : <TableProperties className="h-4 w-4" />}
         {isExporting ? 'Exporting…' : 'Export Roster'}

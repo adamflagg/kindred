@@ -11,12 +11,19 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
-const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const rosterQuery = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
+let friendGroups: { data: unknown; error: Error | null }
 
 let openedCmId: number | null = null
 
@@ -54,7 +61,7 @@ vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
 }))
 
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
-  useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
+  useWeekendFriendGroups: () => ({ isLoading: false, ...friendGroups }),
   useFriendGroupMutations: () => ({
     createGroup: vi.fn(),
     updateGroup: vi.fn(),
@@ -382,6 +389,8 @@ beforeEach(() => {
   rosterQuery.data = { year: 2026, session_cm_id: 1000001, parties: [], units: [], counts: {} }
   rosterQuery.isLoading = false
   rosterQuery.error = null
+  rosterQuery.refetch.mockReset()
+  friendGroups = { data: { groups: [] }, error: null }
   jotformWeekendQueue.mockReset().mockReturnValue({
     data: {
       year: 2026,
@@ -401,6 +410,12 @@ beforeEach(() => {
 })
 
 describe('header', () => {
+  it("draws the gear beside the plan picker as the Summer board's header does", () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    renderPage()
+    expect(screen.getByTitle('Manage Scenarios').className).toBe(BUTTON_LOOK.lodgeGhostIconMuted)
+  })
+
   it('makes the weekend name the title and the switcher', () => {
     renderPage()
     expect(screen.getByRole('button', { name: /Family Camp 1/ })).toBeInTheDocument()
@@ -924,6 +939,51 @@ describe('tabs', () => {
       'Groups (0)',
       'Map (0)',
     ])
+  })
+
+  it('shows no number on a tab until its count is known, never 0', () => {
+    const loading = { data: undefined, isLoading: true, error: null }
+    friendGroups = loading
+    jotformWeekendQueue.mockReturnValue(loading)
+    renderPage('1000002')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Housing (0)',
+      'Roster (0)',
+      'Groups',
+      'Map (0)',
+      'Requests',
+    ])
+  })
+
+  it('shows no number on a tab whose count could not be read, never 0', () => {
+    const failed = { data: undefined, isLoading: false, error: new Error('read timed out') }
+    friendGroups = failed
+    jotformWeekendQueue.mockReturnValue(failed)
+    renderPage('1000002')
+
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toContain('Groups')
+    expect(tabs).toContain('Requests')
+  })
+
+  it('says the roster could not be loaded, and offers Try again', async () => {
+    rosterQuery.data = undefined
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(
+      screen.getByText('Failed to load weekend roster data: read timed out')
+    ).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(rosterQuery.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the weekend on screen when only a later refresh fails', () => {
+    rosterQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(screen.getByRole('tab', { name: /Housing/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load weekend roster/)).not.toBeInTheDocument()
   })
 
   it('offers Housing, Roster, Groups and Map, and no Inventory tab', () => {
@@ -1627,10 +1687,10 @@ describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
     expect(screen.queryByRole('tab', { name: /Requests/ })).not.toBeInTheDocument()
   })
 
-  it('counts nothing while the queue is loading', () => {
+  it('shows no number while the queue is loading, never 0', () => {
     jotformWeekendQueue.mockReturnValue({ data: undefined, isLoading: true, error: null })
     renderPage('1000002')
-    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent('Requests (0)')
+    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent(/^Requests$/)
   })
 
   it('opens at its own URL, with the queue read in the viewed scenario', async () => {

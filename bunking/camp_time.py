@@ -38,6 +38,11 @@ def pacific_day(moment: datetime | str | None) -> date | None:
     return moment.astimezone(CAMP_TZ).date()
 
 
+def pacific_clock(moment: datetime) -> str:
+    """An aware moment's West Coast clock, "4:05 PM", as every page writes one (kit/dates.ts formatCampTime)."""
+    return f"{moment.astimezone(CAMP_TZ):%-I:%M %p}"
+
+
 def _utcnow() -> datetime:
     """The clock; a seam for tests."""
     return datetime.now(tz=UTC)

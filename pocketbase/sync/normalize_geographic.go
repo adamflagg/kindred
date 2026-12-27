@@ -36,7 +36,8 @@ const filterYearParam = "year = {:year}"
 //     then geo_overrides (alias, merge, rejected) up to the current year, and the
 //     names groups already go by (normalize_geographic_known_names.go)
 //  2. Building normalization lookup via Python geo_normalizer (RapidFuzz, static lookups),
-//     then joining schools typed without their level to the one near the camper
+//     then joining schools typed without their level to the one near the camper, and
+//     synagogue names that several towns have to the one near the family
 //  3. Creating person+session mappings (applying alias/merge overrides)
 //  4. Preloading existing normalized_mappings for upsert comparison
 //  5. Upserting to normalized_mappings with (person, session, category) keys,
@@ -277,6 +278,10 @@ func (n *NormalizeGeographicSync) nameSeason(ctx context.Context, year int) (*na
 		ctx, season.lookup, season.attendees, season.aliases, season.merges, season.rejected, year)
 	if err != nil {
 		return nil, fmt.Errorf("joining schools typed without their level: %w", err)
+	}
+	err = n.placeSharedCongregations(ctx, season.lookup, season.attendees, season.aliases, season.merges, year)
+	if err != nil {
+		return nil, fmt.Errorf("finding the synagogue near each family: %w", err)
 	}
 
 	// Step 3: Create person+session mappings
@@ -639,8 +644,10 @@ type normalizationLookup struct {
 	city         map[string]normalizedEntry // cityLookupKey(city, state, country) → {canonical, confidence}
 	cityByState  map[string]normalizedEntry // cityLookupKey(city, state, "") → entry, only where every country agrees
 	school       map[string]normalizedEntry
-	schoolByTown map[schoolTownKey]string // the listed school near that town, where the answer is one (joinSchoolLevels)
+	schoolByTown map[answerTownKey]string // the listed school near that town, where the answer is one (joinSchoolLevels)
 	congregation map[string]normalizedEntry
+	// the name for a family in that town, where it isn't the one in congregation (placeSharedCongregations)
+	congregationByTown map[answerTownKey]string
 }
 
 // pythonNormalizedResult represents the JSON response from the geo-normalize API
@@ -949,9 +956,8 @@ func (n *NormalizeGeographicSync) createPersonSessionMappings(
 
 		// Congregation mapping
 		if d.Congregation != "" {
-			normalized, confidence := resolveValue(
-				d.Congregation, categoryCongregation, lookup.congregation,
-				aliasOverrides, mergeOverrides)
+			normalized, confidence := lookup.congregationName(
+				d.Congregation, lookup.congregationTown(d), aliasOverrides, mergeOverrides)
 			if normalized != "" {
 				mappings = append(mappings, &personSessionMapping{
 					personPBID:      d.PersonPBID,
@@ -1259,8 +1265,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 
 			// Congregation (from person_custom_values via attendee data)
 			if congregation, ok := congregationByPerson[record.Id]; ok {
-				name, _ := resolveValue(
-					congregation, categoryCongregation, lookup.congregation, aliasOverrides, mergeOverrides)
+				familyTown := lookup.congregationTown(geoByPerson[record.Id])
+				name, _ := lookup.congregationName(congregation, familyTown, aliasOverrides, mergeOverrides)
 				setResolved("normalized_congregation", name)
 			} else if clearCongregation && geoByPerson[record.Id] != nil {
 				// Nobody else's answer is read, so a parent's blank means nothing.

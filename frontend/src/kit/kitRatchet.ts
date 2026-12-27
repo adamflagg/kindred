@@ -69,7 +69,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawKbd: 'Keycap',
   rawDl: 'KeyValueList',
   chartColor: 'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)',
-  rawSpinner: 'Spinner / SpinnerRing / LoadingBlock (kit/States.tsx)',
+  rawSpinner: 'Spinner / LoadingBlock (kit/States.tsx)',
   rawNavLink: 'NavLinkItem (kit/AppNav.tsx)',
   rawPageBand: 'PageBand / PageBandFrame (kit/PageBand.tsx)',
   rawCard: 'Card (kit/CardSurface.tsx); a popover, dialog or state box uses its own kit piece',
@@ -79,7 +79,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   globalButtonClass: 'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)',
   rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
   rawDateFormat:
-    'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
+    'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, formatCampTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
   handStyledButton:
     'a kit button, link or tab look (KIT_BTN, KIT_BTN2, KIT_ROW_BTN, KIT_LINK, PageTab, Segmented) with placement classes only',
   handStyledBox:
@@ -129,10 +129,9 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/PageBand.tsx': { rawPageBand: 4 },
   // rawCard: Card itself, and the kit tiles, chart frames and state boxes whose lodge card is their own look.
   'kit/CardSurface.tsx': { rawCard: 1 },
-  'kit/Tiles.tsx': { rawCard: 4 },
+  'kit/Tiles.tsx': { rawCard: 2 },
   'kit/ChartFrame.tsx': { rawCard: 2 },
   'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
-  'kit/stateStyles.ts': { rawSpinner: 7, rawCard: 4 },
   'kit/confirm.ts': { windowConfirm: 1 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },

@@ -33,7 +33,6 @@ const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
-const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
 const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
@@ -143,7 +142,7 @@ const CARD_ENTRIES: KitEntry[] = [
   card(
     'card.kit',
     'kit',
-    ['frontend/src/components/admin/SyncTab.tsx'],
+    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     ['card.flat', 'card.sandbox', 'card.fold-card'],
     'flat with shadow-lodge-sm',
     { surface: 'kit' }
@@ -200,17 +199,9 @@ const CARD_ENTRIES: KitEntry[] = [
     'card.tint-parchment',
     'parchment',
     CARD_SITES_DEBUG.slice(0, 1),
-    ['card.lodge', 'card.tint-parchment-strong'],
+    ['card.lodge'],
     'debug/pipeline list tint',
     { tint: 'parchment', pad: '3' }
-  ),
-  card(
-    'card.tint-parchment-strong',
-    'parchment-strong',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['card.tint-parchment'],
-    'debug filter bar tint',
-    { tint: 'parchment-strong', pad: '4' }
   ),
   card(
     'card.tint-rose',
@@ -424,36 +415,10 @@ export const entries: KitEntry[] = [
     () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
   ),
   make(
-    'tile.icon-side',
-    'side',
-    [GEO_CARDS],
-    ['tile.metric'],
-    'owner: the coloured icon chip is its unique value',
-    () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
-    'IconTile'
-  ),
-  make(
-    'tile.icon-name',
-    'side-name',
-    [GEO_CARDS],
-    ['tile.icon-side'],
-    '18px truncating name instead of a count',
-    () => (
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
-    ),
-    'IconTile'
-  ),
-  make(
     'tile.icon-toggle',
     'toggle',
     [GEO_ADMIN],
-    ['tile.icon-side'],
+    ['tile.metric'],
     'button; red/amber when non-zero, no card-lodge',
     () => (
       <IconTile
@@ -511,7 +476,7 @@ export const entries: KitEntry[] = [
     'ruled',
     [STATS_BAR],
     ['tile.strip'],
-    'weekend: same strip under a rule, min-h-10',
+    'weekend: same strip under a rule, as tall as a kit control',
     () => (
       <StatStrip ruled>
         <StatItem>
@@ -547,27 +512,18 @@ export const entries: KitEntry[] = [
   ),
   make(
     'tile.band',
-    'xs',
-    [WEEKEND_LIST],
-    ['tile.band-responsive', 'tile.band-money', 'page-head.page-head'],
-    'weekend lander band figure',
+    '',
+    [SESSION_LIST, WEEKEND_LIST],
+    ['tile.band-money', 'page-head.page-head'],
+    'the Sessions and Weekends lists: a 20px figure, white or amber',
     () => <BandFigure value={12} label="parties" />,
-    'BandFigure'
-  ),
-  make(
-    'tile.band-responsive',
-    'responsive',
-    [SESSION_LIST],
-    ['tile.band'],
-    'summer: 10px label below sm',
-    () => <BandFigure value={24} label="campers" ink="amber" labelSize="responsive" />,
     'BandFigure'
   ),
   make(
     'tile.band-money',
     'money',
     [HOUSEHOLD_TOTALS],
-    ['tile.band', 'tile.band-responsive'],
+    ['tile.band'],
     'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
     () => <BandFigure variant="money" amount={1800} label="posted" />,
     'BandFigure'

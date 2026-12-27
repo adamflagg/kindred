@@ -57,7 +57,7 @@ import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import { NO_HEADCOUNT_TITLE, NoSizeMark } from './NoSizeMark'
 import type { Decision } from './PushWriteInsModal'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 export interface PushDecisionDeckProps {
   /** Pre-filtered by the caller to `cls === 'conflict' || cls === 'remove'`. */
@@ -676,9 +676,9 @@ export function PushDecisionDeck({
           onClick={() => {
             goTo(safeIndex - 1)
           }}
-          className="hover:bg-muted rounded-lg p-1.5 disabled:pointer-events-none disabled:opacity-30"
+          className={KIT_GLYPH_BTN}
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ChevronLeft className="h-4 w-4" />
         </button>
         <div className="flex flex-col items-center">
           <span className="text-lg font-bold">{building.label}</span>
@@ -693,9 +693,9 @@ export function PushDecisionDeck({
           onClick={() => {
             goTo(safeIndex + 1)
           }}
-          className="hover:bg-muted rounded-lg p-1.5 disabled:pointer-events-none disabled:opacity-30"
+          className={KIT_GLYPH_BTN}
         >
-          <ChevronRight className="h-5 w-5" />
+          <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
@@ -732,12 +732,7 @@ export function PushDecisionDeck({
         <p className="text-muted-foreground text-sm">
           {`${String(decidedCount)} / ${String(buildings.length)} decided`}
         </p>
-        <button
-          type="button"
-          className={BUTTON_LOOK.lodgePrimary}
-          disabled={pushDisabled}
-          onClick={onPush}
-        >
+        <button type="button" className={KIT_BTN} disabled={pushDisabled} onClick={onPush}>
           Push
         </button>
       </div>

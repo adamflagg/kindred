@@ -30,7 +30,8 @@ Max, below):
 - **Goal**: the budget's enrollment target (`budget` config, `participant_goal`)
 - **Max**: the most campers staff would enroll, typed on Manage › Registration (`session_availability` config,
   `capacity_override`), never below the goal. Not camp's physical limit. A session's adds its AG cabins', and SCIT and
-  TLI have one for the program. None typed reads "Max not set": a bunk plan never stands in for it
+  TLI have one for the program. None typed reads "Max not set": a bunk plan never stands in for it. A typed 0 is
+  a blank too, except an AG cabin's, where it is no places: its session keeps its own Max
 - **Placed**: enrolled campers with a cabin. It says nothing of capacity
 - One rule, `api/services/session_max.py`, read by Overview, Today, Availability and Forecast
 

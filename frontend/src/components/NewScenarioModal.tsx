@@ -4,8 +4,7 @@ import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
 import { Modal } from '../kit/Modal'
 import { Radio } from '../kit/Checkbox'
-import { KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
 
 interface Scenario {
   id: string
@@ -252,16 +251,12 @@ function NewScenarioForm({
           <button
             type="button"
             onClick={onClose}
-            className={`${BUTTON_LOOK.mutedSoft} flex-1`}
+            className={`${KIT_BTN2} flex-1`}
             disabled={isCreating}
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            className={`${BUTTON_LOOK.solidMdBase} flex-1`}
-            disabled={isCreating}
-          >
+          <button type="submit" className={`${KIT_BTN} flex-1`} disabled={isCreating}>
             {isCreating ? 'Creating...' : 'Create Scenario'}
           </button>
         </div>

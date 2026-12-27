@@ -106,6 +106,36 @@ class TestTowns:
         }
 
 
+class TestVentura:
+    """The city's official name is San Buenaventura. Families, and so the list, call it Ventura."""
+
+    TYPED = ("Ventura", "VENTURA", "ventura, ca", "Ventura CA", "San Buenaventura", "san buenaventura, CA")
+
+    @pytest.mark.parametrize("state", ["CA", ""])
+    def test_both_names_are_one_city(self, state: str) -> None:
+        assert set(named("city", [*self.TYPED], [], state).values()) == {"Ventura, CA"}
+
+    def test_it_is_a_listed_place(self) -> None:
+        assert "Ventura, CA" in _load_city_location()
+        assert "San Buenaventura, CA" not in _load_city_location()
+
+    @pytest.mark.parametrize("kind", ["saved", "last_season"])
+    def test_the_list_before_the_name_it_had_last_season(self, kind: KnownNameKind) -> None:
+        names = known(kind, "San Buenaventura, CA", "Ventura, NM")
+        assert set(named("city", [*self.TYPED], names).values()) == {"Ventura, CA"}
+
+    def test_a_name_staff_approved_stays_theirs(self) -> None:
+        names = known("approved", "San Buenaventura, CA")
+        assert set(named("city", [*self.TYPED], names).values()) == {"San Buenaventura, CA"}
+
+    @pytest.mark.parametrize("state", ["IA", "NM", "TX"])
+    def test_either_name_in_another_state_stays_what_it_is(self, state: str) -> None:
+        assert named("city", ["Ventura", "San Buenaventura"], [], state) == {
+            "Ventura": f"Ventura, {state}",
+            "San Buenaventura": f"San Buenaventura, {state}",
+        }
+
+
 class TestOneSpelling:
     """Fix gives one typed spelling another name. Its old group stays where it was."""
 

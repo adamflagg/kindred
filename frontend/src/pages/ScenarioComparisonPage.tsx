@@ -77,7 +77,7 @@ import {
   type ChangeEntry,
 } from '../utils/csvExportHelpers'
 import { shownAge } from '../utils/displayAge'
-import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
@@ -488,8 +488,9 @@ export default function ScenarioComparisonPage() {
     { what: 'enrollment', read: enrolledRead },
   ]
   const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
+  const failedRefresh = comparedReads.find(({ read }) => read.isRefetchError)
   const retryFailedReads = () => {
-    for (const { read } of comparedReads) if (read.isLoadingError) void read.refetch()
+    for (const { read } of comparedReads) if (read.isError) void read.refetch()
   }
 
   // PocketBase session ID (needed for locked-group queries)
@@ -508,6 +509,7 @@ export default function ScenarioComparisonPage() {
     data: leftValidation,
     isLoading: isLeftValidationLoading,
     error: leftValidationError,
+    refetch: refetchLeftValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(leftScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -528,6 +530,7 @@ export default function ScenarioComparisonPage() {
     data: rightValidation,
     isLoading: isRightValidationLoading,
     error: rightValidationError,
+    refetch: refetchRightValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(rightScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -858,11 +861,7 @@ export default function ScenarioComparisonPage() {
       : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select scenario')
 
   if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <SpinnerRing variant="lodge" size="8" />
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen" />
   }
 
   // The list is here but the address needs the lineage map: still say so, as the board does.
@@ -996,7 +995,6 @@ export default function ScenarioComparisonPage() {
         {!isReady ? (
           /* Empty state */
           <EmptyPanel
-            variant="compare"
             icon={GitCompare}
             title="Select Two Scenarios to Compare"
             detail={
@@ -1012,6 +1010,10 @@ export default function ScenarioComparisonPage() {
             <ValidationSection
               isLoading={isValidationLoading}
               error={validationError}
+              onRetry={() => {
+                if (leftValidationError) void refetchLeftValidation()
+                if (rightValidationError) void refetchRightValidation()
+              }}
               leftValidation={leftValidation}
               rightValidation={rightValidation}
               leftScenarioName={leftScenarioName}
@@ -1022,8 +1024,8 @@ export default function ScenarioComparisonPage() {
 
             <QueryGuard
               isLoading={!failedRead && comparedReads.some(({ read }) => read.isPending)}
-              error={failedRead?.read.error ?? null}
-              data={comparison}
+              error={(failedRead ?? failedRefresh)?.read.error ?? null}
+              data={failedRead ? undefined : comparison}
               label={failedRead?.what ?? 'cabin'}
               onRetry={retryFailedReads}
             >
@@ -1224,9 +1226,7 @@ export default function ScenarioComparisonPage() {
                       {filteredChanges.moved.length === 0 &&
                         filteredChanges.newlyAssigned.length === 0 &&
                         filteredChanges.newlyUnassigned.length === 0 && (
-                          <StateLine tone="muted" as="div" className="p-8 text-center">
-                            No changes to display
-                          </StateLine>
+                          <EmptyPanel frame={false} title="No changes to display" />
                         )}
                     </Card>
                   )}
@@ -1247,6 +1247,7 @@ export default function ScenarioComparisonPage() {
 export interface ValidationSectionProps {
   isLoading: boolean
   error: Error | null
+  onRetry?: () => void
   leftValidation: ValidationResult | null | undefined
   rightValidation: ValidationResult | null | undefined
   leftScenarioName: string
@@ -1258,6 +1259,7 @@ export interface ValidationSectionProps {
 export function ValidationSection({
   isLoading,
   error,
+  onRetry,
   leftValidation,
   rightValidation,
   leftScenarioName,
@@ -1266,41 +1268,49 @@ export function ValidationSection({
   rightScenarioId,
 }: ValidationSectionProps) {
   return (
-    <QueryGuard
-      isLoading={isLoading}
-      error={error}
-      data={leftValidation ?? rightValidation}
-      label="validation"
-      emptyMessage="No validation data available"
-    >
-      {() => (
-        <Card className="mb-6 overflow-hidden">
-          {/* Tinted header band — matches SolverProgressModal pattern */}
-          <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-            <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-            <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-              Validation Details
-            </h3>
-          </div>
-          <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-            {/* Left Scenario Score */}
-            <ValidationScoreCard
-              label={leftScenarioName}
-              validation={leftValidation}
-              side="left"
-              isProduction={leftScenarioId === 'production'}
-            />
-            {/* Right Scenario Score */}
-            <ValidationScoreCard
-              label={rightScenarioName}
-              validation={rightValidation}
-              side="right"
-              isProduction={rightScenarioId === 'production'}
-            />
-          </div>
-        </Card>
-      )}
-    </QueryGuard>
+    <div className="mb-6">
+      <QueryGuard
+        isLoading={isLoading}
+        error={error}
+        data={
+          // One side's score alone is no comparison
+          error && !(leftValidation && rightValidation)
+            ? undefined
+            : (leftValidation ?? rightValidation)
+        }
+        label="validation"
+        onRetry={onRetry}
+        emptyMessage="No validation data available"
+      >
+        {() => (
+          <Card className="overflow-hidden">
+            {/* Tinted header band — matches SolverProgressModal pattern */}
+            <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
+              <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
+              <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
+                Validation Details
+              </h3>
+            </div>
+            <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
+              {/* Left Scenario Score */}
+              <ValidationScoreCard
+                label={leftScenarioName}
+                validation={leftValidation}
+                side="left"
+                isProduction={leftScenarioId === 'production'}
+              />
+              {/* Right Scenario Score */}
+              <ValidationScoreCard
+                label={rightScenarioName}
+                validation={rightValidation}
+                side="right"
+                isProduction={rightScenarioId === 'production'}
+              />
+            </div>
+          </Card>
+        )}
+      </QueryGuard>
+    </div>
   )
 }
 
@@ -1460,7 +1470,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.leftCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (
@@ -1485,7 +1495,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.rightCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (

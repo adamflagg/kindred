@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
@@ -30,6 +30,7 @@ import {
 import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
+import { queryKeys } from '../utils/queryKeys'
 import { isRetired } from '../utils/retired'
 import { RecordCardHead } from '../kit/RecordHero'
 import { RetiredMark } from '../kit/RetiredMark'
@@ -51,7 +52,10 @@ import type {
   OriginalBunkData,
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
-import { SpinnerRing, StateLine } from '../kit/States'
+import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
+import { KIT_BTN } from '../kit/tokens'
 import { Card } from '../kit/CardSurface'
 
 /**
@@ -84,14 +88,17 @@ interface CamperDetailBodyProps {
    * exact-match filter every enrollment query uses).
    */
   appCurrentYear: number
-  person: PersonsResponse | undefined
+  person: PersonsResponse | null | undefined
   allBunkRequests: EnhancedBunkRequest[]
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
   originalBunkData: OriginalBunkData | null | undefined
+  /** The read failed and there is nothing to show in its place. */
+  originalBunkDataFailed: boolean
   siblings: SiblingWithEnrollment[]
   siblingsLoading: boolean
   siblingsError: Error | null
+  onRetrySiblings: () => void
   camperHistory: HistoricalRecord[]
   journeyCounts: JourneyCounts
   journeyLoading: boolean
@@ -114,9 +121,11 @@ function CamperDetailBody({
   allBunkRequests,
   requestsFailed,
   originalBunkData,
+  originalBunkDataFailed,
   siblings,
   siblingsLoading,
   siblingsError,
+  onRetrySiblings,
   camperHistory,
   journeyCounts,
   journeyLoading,
@@ -262,6 +271,12 @@ function CamperDetailBody({
                 <RawDataPanel data={originalBunkData} year={currentYear} defaultExpanded={false} />
               )}
 
+              {canManageBunking && originalBunkDataFailed && (
+                <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
+                  Couldn&apos;t load parent input. Try refreshing.
+                </StateLine>
+              )}
+
               {/* Parsed Bunk Requests (admin only) */}
               {isAdmin && !requestsFailed && <ParsedRequestsPanel requests={allBunkRequests} />}
             </>
@@ -284,6 +299,7 @@ function CamperDetailBody({
             siblings={siblings}
             isLoading={siblingsLoading}
             error={siblingsError}
+            onRetry={onRetrySiblings}
             title={isAdultProgram ? 'Household' : 'Siblings'}
             viewingYear={currentYear}
           />
@@ -309,6 +325,8 @@ export default function CamperDetail() {
   const { hasPermission, isAdmin } = usePermissions()
   const canManageBunking = hasPermission(Permission.BUNKING_MANAGE)
 
+  const queryClient = useQueryClient()
+
   // Parse and validate the person CampMinder ID
   const personCmId = camperId ? parseInt(camperId, 10) : null
   const isValidPersonId = !!personCmId && !isNaN(personCmId)
@@ -319,10 +337,19 @@ export default function CamperDetail() {
     allAttendees,
     isLoading: camperLoading,
     error: camperError,
+    refreshFailed: camperStale,
+    refetch: refetchCamper,
   } = useCamperEnrollment(personCmId, currentYear)
 
   // Get the person data separately for displaying even if no enrollments
-  const { data: person, error: personError } = useQuery({
+  const {
+    data: person,
+    isLoading: personLoading,
+    error: personError,
+    isLoadingError: personFailed,
+    isRefetchError: personStale,
+    refetch: refetchPerson,
+  } = useQuery({
     queryKey: ['person', personCmId, currentYear],
     queryFn: async () => {
       if (!personCmId) throw new Error('Invalid person ID')
@@ -330,11 +357,8 @@ export default function CamperDetail() {
         filter: `cm_id = ${personCmId} && year = ${currentYear}`,
       })
 
-      if (persons.items.length === 0) {
-        throw new Error(`Person with CampMinder ID ${personCmId} not found`)
-      }
-
-      return persons.items[0]
+      // No such person is an answer, not a failed read
+      return persons.items[0] ?? null
     },
     enabled: isValidPersonId,
     staleTime: 0,
@@ -364,42 +388,71 @@ export default function CamperDetail() {
     counts: journeyCounts,
     isLoading: journeyLoading,
     error: journeyError,
+    refreshFailed: journeyStale,
   } = useCamperHistory(personCmId, currentYear, camper, allAttendees)
 
   // Fetch original CSV data using extracted hook
-  const { originalBunkData } = useOriginalBunkData(camper?.person_cm_id, currentYear)
+  const {
+    originalBunkData,
+    error: originalBunkDataError,
+    refreshFailed: originalBunkDataStale,
+  } = useOriginalBunkData(camper?.person_cm_id, currentYear)
 
   // Fetch all bunk requests using extracted hook
-  const { allBunkRequests, error: requestsError } = useAllBunkRequests(
-    camper?.person_cm_id,
-    currentYear
-  )
+  const {
+    allBunkRequests,
+    error: requestsError,
+    refreshFailed: requestsStale,
+  } = useAllBunkRequests(camper?.person_cm_id, currentYear)
 
   // Fetch siblings using extracted hook
   const {
     siblings,
     isLoading: siblingsLoading,
     error: siblingsError,
+    refreshFailed: siblingsStale,
+    refetch: refetchSiblings,
   } = useSiblings(person?.household_id, personCmId, currentYear, isAdultProgram ? 'adult' : 'child')
 
-  // Loading state
-  if (camperLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <SpinnerRing variant="mutedHeavy" size="8" />
-      </div>
-    )
+  const refreshFailed =
+    camperStale ||
+    personStale ||
+    originalBunkDataStale ||
+    requestsStale ||
+    siblingsStale ||
+    journeyStale
+  const retryFailedReads = useRetryFailedReads()
+
+  const retrySiblings = () => void (personFailed ? refetchPerson() : refetchSiblings())
+  // The reads behind the page usually fail together, so one press brings all of them back.
+  const retryPage = () => {
+    void refetchCamper()
+    if (personFailed || siblingsError) retrySiblings()
+    if (journeyError) {
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.camperJourney(personCmId ?? 0, currentYear),
+      })
+    }
+  }
+
+  // Loading state. With no enrollments the person is all there is to show, so the page waits for it and fails with it.
+  if (camperLoading || (!camper && !camperError && personLoading)) {
+    return <LoadingBlock />
   }
 
   // Error state
-  if (camperError) {
+  const pageError = camperError ?? (!camper && personFailed ? personError : null)
+  if (pageError) {
     return (
-      <div className="py-12 text-center">
-        <StateLine tone="muted">Error loading person details</StateLine>
-        <StateLine tone="mutedSm" className="mt-2">
-          {camperError.message || 'Unable to load person information.'}
-        </StateLine>
-      </div>
+      <ErrorPanel
+        title="Error loading person details"
+        detail={pageError.message || 'Unable to load person information.'}
+        action={
+          <button type="button" className={KIT_BTN} onClick={retryPage}>
+            Try again
+          </button>
+        }
+      />
     )
   }
 
@@ -418,6 +471,7 @@ export default function CamperDetail() {
     if (displayPerson) {
       return (
         <div className="space-y-6">
+          {refreshFailed && <FailedLine onRetry={retryFailedReads} className="" />}
           <RecordCardHead
             back={{ to: '/campers', label: '← Back to All Campers' }}
             title={
@@ -446,34 +500,36 @@ export default function CamperDetail() {
   }
 
   if (!camper) {
-    return (
-      <div className="py-12 text-center">
-        <StateLine tone="muted">Unable to load camper details</StateLine>
-      </div>
-    )
+    return <ErrorPanel title="Unable to load camper details" />
   }
 
   // camper is guaranteed non-null past this point.
   return (
-    <CamperDetailBody
-      camper={camper}
-      enrolledCampers={enrolledCampers}
-      currentYear={currentYear}
-      appCurrentYear={appCurrentYear}
-      person={person}
-      allBunkRequests={allBunkRequests}
-      requestsFailed={requestsError !== null && allBunkRequests.length === 0}
-      originalBunkData={originalBunkData}
-      siblings={siblings}
-      siblingsLoading={siblingsLoading}
-      siblingsError={siblingsError}
-      camperHistory={camperHistory}
-      journeyCounts={journeyCounts}
-      journeyLoading={journeyLoading}
-      journeyError={journeyError}
-      canManageBunking={canManageBunking}
-      isAdmin={isAdmin}
-      isAdultProgram={isAdultProgram}
-    />
+    <>
+      {refreshFailed && <FailedLine onRetry={retryFailedReads} />}
+      <CamperDetailBody
+        camper={camper}
+        enrolledCampers={enrolledCampers}
+        currentYear={currentYear}
+        appCurrentYear={appCurrentYear}
+        person={person}
+        allBunkRequests={allBunkRequests}
+        requestsFailed={requestsError !== null && !requestsStale}
+        originalBunkData={originalBunkData}
+        originalBunkDataFailed={originalBunkDataError !== null}
+        siblings={siblings}
+        // The household comes from the person, so siblings wait for that read and fail with it.
+        siblingsLoading={siblingsLoading || personLoading}
+        siblingsError={siblingsError ?? (personFailed ? personError : null)}
+        onRetrySiblings={retrySiblings}
+        camperHistory={camperHistory}
+        journeyCounts={journeyCounts}
+        journeyLoading={journeyLoading}
+        journeyError={journeyError}
+        canManageBunking={canManageBunking}
+        isAdmin={isAdmin}
+        isAdultProgram={isAdultProgram}
+      />
+    </>
   )
 }

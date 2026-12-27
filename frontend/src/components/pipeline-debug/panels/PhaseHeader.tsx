@@ -5,6 +5,7 @@
  * and an optional status badge or metrics strip.
  */
 
+import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import type { PipelinePhase } from '../types'
 import { PHASE_LABELS, PHASE_DESCRIPTIONS } from '../phaseDescriptions'
 import { Badge } from './DataRow'
@@ -25,10 +26,10 @@ const statusColors: Record<string, 'green' | 'gray' | 'red' | 'amber'> = {
 
 export function PhaseHeader({ phase, status, statusLabel, metrics }: PhaseHeaderProps) {
   return (
-    <div className="border-border border-b pb-4">
+    <div className="border-border border-b pb-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="text-foreground text-base font-semibold">{PHASE_LABELS[phase]}</h3>
+          <h3 className={KIT_CARD_HEADING}>{PHASE_LABELS[phase]}</h3>
           <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
             {PHASE_DESCRIPTIONS[phase]}
           </p>

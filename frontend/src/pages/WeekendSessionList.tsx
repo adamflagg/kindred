@@ -321,7 +321,6 @@ export default function WeekendSessionList() {
                     <span className="hidden sm:inline">total </span>parties
                   </>
                 }
-                labelSize="xs"
               />
             )}
             {totalUnplaced > 0 && (
@@ -333,7 +332,6 @@ export default function WeekendSessionList() {
                   </>
                 }
                 ink="amber"
-                labelSize="xs"
               />
             )}
           </>
@@ -345,11 +343,11 @@ export default function WeekendSessionList() {
         error={summaryQuery.error}
         data={summaryQuery.data}
         label="weekend sessions"
+        onRetry={() => void summaryQuery.refetch()}
       >
         {() =>
           sessions.length === 0 ? (
             <EmptyPanel
-              variant="weekends"
               icon={Home}
               title="No weekends found"
               detail="Family and adult weekends appear here once sessions sync from CampMinder."

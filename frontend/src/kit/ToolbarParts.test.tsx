@@ -43,7 +43,6 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
       'flex items-center justify-between gap-4',
     ],
   ],
-  ['solverFilters', ['relative mb-4 flex items-center gap-3 text-sm']],
   // the inner row only: the parchment card is kit Card's (card.tint-parchment), used around this row
   ['roster', ['mb-3 flex flex-wrap items-center justify-between gap-3']],
   [
@@ -59,16 +58,6 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
   ['geoLayers', ['flex flex-wrap items-center gap-x-4 gap-y-2']],
   ['zoom', ['mb-3 flex flex-wrap items-center gap-3 text-sm']],
   ['drillDown', ['border-border flex items-center gap-3 border-b px-6 py-3']],
-  // the inner row only: the card is kit Card's (card.kit), used around this row
-  ['syncControls', ['flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center']],
-  [
-    'syncWell',
-    [
-      'bg-muted/50 dark:bg-muted/30 border-border/50 flex items-center gap-2 rounded-xl border p-1.5',
-    ],
-  ],
-  ['syncChecks', ['lg:border-border/50 flex items-center gap-4 lg:border-l lg:pl-4']],
-  ['syncPipeline', ['flex items-center justify-between gap-3']],
   ['auditCountLine', ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm']],
   ['users', ['flex flex-wrap items-center gap-2.5']],
   ['rolesHead', ['mb-3 flex items-center justify-between gap-3']],
@@ -107,14 +96,11 @@ const TEXTS: ReadonlyArray<readonly [ToolbarTextVariant, string, string]> = [
   ['dangerSm', 'SPAN', 'text-destructive text-sm'],
   ['dangerLine', 'DIV', 'text-destructive flex items-center gap-2 text-sm'],
   ['controlLabelXs', 'LABEL', 'text-muted-foreground text-xs font-medium'],
-  ['filtersHead', 'DIV', 'text-forest-600 dark:text-forest-400 flex items-center gap-2'],
-  ['semiboldSm', 'SPAN', 'text-sm font-semibold'],
   ['countSm', 'SPAN', 'text-muted-foreground text-sm tabular-nums'],
   ['groupHeading', 'H3', 'text-foreground mb-2 text-sm font-medium'],
   ['hintXs', 'P', 'text-muted-foreground mt-1 text-xs'],
   ['muted', 'SPAN', 'text-muted-foreground'],
   ['flabel', 'SPAN', KIT_FLABEL],
-  ['seasonLine', 'P', 'text-muted-foreground text-sm whitespace-nowrap'],
   ['auditHint', 'P', 'text-muted-foreground px-0.5 text-xs'],
   ['intro', 'P', 'text-muted-foreground max-w-2xl text-sm'],
   ['mutedXs', 'SPAN', 'text-muted-foreground text-xs'],
@@ -178,17 +164,16 @@ describe('ToolbarText', () => {
 })
 
 describe('ToolbarDivider', () => {
-  it.each<readonly [ToolbarDividerVariant, string]>([
-    ['bar', 'bg-border h-6 w-px'],
-    ['well', 'bg-border/50 h-6 w-px'],
-    ['geo', 'bg-border hidden h-5 w-px sm:block'],
-  ])('draws %s as an empty rule', (variant, className) => {
-    const { container } = render(<ToolbarDivider variant={variant} aria-hidden="true" />)
-    const el = container.firstElementChild as HTMLElement
-    expect(el.className).toBe(className)
-    expect(el.childElementCount).toBe(0)
-    expect(el.getAttribute('aria-hidden')).toBe('true')
-  })
+  it.each<readonly [ToolbarDividerVariant, string]>([['bar', 'bg-border h-6 w-px']])(
+    'draws %s as an empty rule',
+    (variant, className) => {
+      const { container } = render(<ToolbarDivider variant={variant} aria-hidden="true" />)
+      const el = container.firstElementChild as HTMLElement
+      expect(el.className).toBe(className)
+      expect(el.childElementCount).toBe(0)
+      expect(el.getAttribute('aria-hidden')).toBe('true')
+    }
+  )
 })
 
 describe('FilterPill', () => {

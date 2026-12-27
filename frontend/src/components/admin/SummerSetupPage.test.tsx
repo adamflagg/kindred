@@ -112,6 +112,26 @@ describe('SummerSetupPage', () => {
     expect(screen.queryByText('General')).toBeNull()
   })
 
+  it('keeps the settings on screen under one line when a later refresh fails', () => {
+    const loaded = useSolverConfig()
+    const refetch = vi.fn()
+    vi.mocked(useSolverConfig).mockReturnValue({
+      ...loaded,
+      error: new Error('offline'),
+      refetch,
+    } as unknown as ReturnType<typeof useSolverConfig>)
+    try {
+      open('optimizer')
+      expect(screen.getByPlaceholderText('Search settings...')).toBeInTheDocument()
+      expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+      expect(screen.queryByText('Failed to load configuration')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.mocked(useSolverConfig).mockReturnValue(loaded)
+    }
+  })
+
   it('keeps the season on its tabs', () => {
     open('optimizer', '?year=2025')
     expect(tabs().getByRole('link', { name: 'Request Processing' })).toHaveAttribute(

@@ -283,3 +283,25 @@ describe('clearing a scenario names its own session', () => {
     })
   })
 })
+
+describe('when the scenarios cannot be read', () => {
+  const EMPTY = 'No draft scenarios yet'
+  const FAILED = 'Failed to load scenario data: read timed out'
+
+  it('says so, not that there are none, and offers Try again', async () => {
+    const reloadScenarios = vi.fn()
+    renderModal(
+      makeContext({ scenarios: [], loadError: new Error('read timed out'), reloadScenarios })
+    )
+
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(reloadScenarios).toHaveBeenCalledOnce()
+  })
+
+  it('still says there are none after a failed create, which also sets an error', () => {
+    renderModal(makeContext({ scenarios: [], error: 'Name already used' }))
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+  })
+})

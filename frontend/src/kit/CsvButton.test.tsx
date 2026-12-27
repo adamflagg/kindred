@@ -8,9 +8,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { BUTTON_LOOK } from './buttonLooks'
 import { CopyButton, CsvButton } from './CsvButton'
-import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE } from './tokens'
+import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE, KIT_GLYPH_BTN } from './tokens'
 
 describe('CsvButton', () => {
   it('is the small 26px Download CSV button, and downloads on click', async () => {
@@ -102,7 +101,7 @@ describe('CsvButton captured looks', () => {
   it('ghostIcon draws only the icon', () => {
     render(<CsvButton look="ghostIcon" title="Export bunk to CSV" onDownload={vi.fn()} />)
     const button = screen.getByRole('button')
-    expect(button.className).toBe(BUTTON_LOOK.lodgeGhostIcon)
+    expect(button.className).toBe(KIT_GLYPH_BTN)
     expect(button.hasAttribute('type')).toBe(false)
     expect(button.textContent).toBe('')
     expect(button.querySelector('svg')).toHaveClass('h-4', 'w-4')

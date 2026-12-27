@@ -1,9 +1,8 @@
 import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { BUTTON_LOOK } from './buttonLooks'
 import { DefRef } from './DefinitionNotes'
-import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE } from './tokens'
+import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE, KIT_GLYPH_BTN } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
 
@@ -63,7 +62,7 @@ export function CsvButton({
 
   if (look === 'ghostIcon') {
     return (
-      <button onClick={onDownload} className={BUTTON_LOOK.lodgeGhostIcon} title={title}>
+      <button onClick={onDownload} className={KIT_GLYPH_BTN} title={title}>
         <Download className="h-4 w-4" />
       </button>
     )

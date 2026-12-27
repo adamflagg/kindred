@@ -5,7 +5,7 @@ import { useLocation, useParams } from 'react-router'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { KIT_EMPTY } from '../../kit/tokens'
+import { EmptyPanel } from '../../kit/States'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,
@@ -265,16 +265,17 @@ export default function AidHouseholdPage() {
         </p>
       )}
       {missing ? (
-        <div className={KIT_EMPTY}>
-          {`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
-        </div>
+        <EmptyPanel
+          title={`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
+        />
       ) : (
         <QueryGuard
           isLoading={page.isLoading}
-          // Decision 33: a failed background refetch keeps what loaded.
-          error={data ? null : page.error}
+          // Decision 33: a failed background refetch keeps what loaded, and the guard says so.
+          error={page.error}
           data={data}
           label="household"
+          onRetry={() => void page.refetch()}
         >
           {(loaded) => (
             <HouseholdBody

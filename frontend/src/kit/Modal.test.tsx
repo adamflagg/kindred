@@ -18,6 +18,18 @@ describe('Modal', () => {
   })
 
   describe('when isOpen is true', () => {
+    // The kit's buttons read it to grow to 32px (`in-data-kit-dialog:`, design-language §4).
+    it('marks itself as a dialog for the buttons inside it', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} footer={<button>Save</button>}>
+          <p>Modal content</p>
+        </Modal>
+      )
+      expect(
+        screen.getByRole('button', { name: 'Save' }).closest('[data-kit-dialog]')
+      ).not.toBeNull()
+    })
+
     it('renders the modal content', () => {
       render(
         <Modal isOpen={true} onClose={() => {}}>

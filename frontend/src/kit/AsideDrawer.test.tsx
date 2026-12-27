@@ -16,7 +16,7 @@ describe('AsideDrawer', () => {
     const aside = screen.getByRole('dialog')
     expect(aside.tagName).toBe('ASIDE')
     expect(aside.className).toBe(
-      'fixed top-16 right-0 bottom-0 z-40 w-[600px] overflow-y-auto border-l border-gray-200 bg-white shadow-2xl'
+      'border-border bg-card text-foreground fixed top-16 right-0 bottom-0 z-40 w-[600px] overflow-y-auto border-l shadow-2xl'
     )
     expect(aside.getAttribute('aria-modal')).toBe('true')
     expect(aside.getAttribute('aria-labelledby')).toBe('t1')

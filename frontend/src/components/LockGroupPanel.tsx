@@ -34,9 +34,11 @@ import {
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
-import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -212,7 +214,7 @@ function AddMemberPicker({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={BUTTON_LOOK.mutedTextSm}
+        className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-1`}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -307,7 +309,9 @@ function LockGroupPanel({
   const {
     data: groups = [],
     isLoading: groupsLoading,
-    isError: groupsError,
+    isLoadingError: groupsError,
+    isRefetchError: groupsStale,
+    refetch: refetchGroups,
   } = useQuery({
     queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
     queryFn: async () => {
@@ -328,7 +332,9 @@ function LockGroupPanel({
   const {
     data: allMembers = [],
     isLoading: membersLoading,
-    isError: membersError,
+    isLoadingError: membersError,
+    isRefetchError: membersStale,
+    refetch: refetchMembers,
   } = useQuery({
     queryKey: ['locked-group-members-panel', scenarioId, sessionPbId, groups.length],
     queryFn: async () => {
@@ -542,20 +548,27 @@ function LockGroupPanel({
               Keep campers together during assignments
             </p>
           </div>
-          <button onClick={handleClose} className={BUTTON_LOOK.plainIconMd}>
+          <button onClick={handleClose} className={KIT_GLYPH_BTN}>
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
+          {!isLoading && !isQueryError && (groupsStale || membersStale) && (
+            <FailedLine
+              className="px-4 pt-3"
+              onRetry={() => {
+                if (groupsStale) void refetchGroups()
+                if (membersStale) void refetchMembers()
+              }}
+            />
+          )}
           {isLoading ? (
-            <StateLine tone="muted" as="div" className="p-6 text-center">
-              Loading groups...
-            </StateLine>
+            <LoadingBlock>Loading groups...</LoadingBlock>
           ) : isQueryError ? (
             <ErrorPanel
-              variant="groups"
+              frame={false}
               data={{ 'panel-error': true }}
               title="Failed to load friend groups"
               detail={
@@ -568,7 +581,7 @@ function LockGroupPanel({
             />
           ) : groups.length === 0 ? (
             <EmptyPanel
-              variant="groups"
+              frame={false}
               icon={Users}
               title="No friend groups yet"
               detail={
@@ -577,7 +590,7 @@ function LockGroupPanel({
             />
           ) : filteredGroups.length === 0 ? (
             <EmptyPanel
-              variant="groups"
+              frame={false}
               icon={Users}
               title="No friend groups in this area"
               detail={
@@ -659,7 +672,7 @@ function LockGroupPanel({
                                 deleteGroupMutation.mutate(group.id)
                               }
                             }}
-                            className={BUTTON_LOOK.quietIconXs}
+                            className={KIT_GLYPH_BTN}
                             title="Delete group"
                             aria-label="Delete group"
                           >
@@ -749,9 +762,7 @@ function LockGroupPanel({
                         <div>
                           <span className={`${KIT_FIELD_LABEL} mb-2`}>Members</span>
                           {members.length === 0 ? (
-                            <StateLine tone="mutedSm">
-                              No members yet. Add campers using Ctrl+Click.
-                            </StateLine>
+                            <StateLine>No members yet. Add campers using Ctrl+Click.</StateLine>
                           ) : (
                             <div className="space-y-2">
                               {members.map((member: ExpandedMember) => {
@@ -773,7 +784,7 @@ function LockGroupPanel({
                                     </div>
                                     <button
                                       onClick={() => removeMemberMutation.mutate(member.id)}
-                                      className={`${BUTTON_LOOK.quietIconXs} flex-shrink-0`}
+                                      className={KIT_GLYPH_BTN}
                                       title="Remove from group"
                                     >
                                       <X className="h-3 w-3" />

@@ -45,7 +45,9 @@ cancellations, or that compares one season with another.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
 - **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
   people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
-  (`api/services/family_camp_people.py`). Every other program counts who is enrolled; Hebrew, a child once in each class.
+  (`api/services/family_camp_people.py`). When siblings' forms give different numbers, only the forms of children on that
+  weekend are read, a 0 says nothing, and if they still differ the family's named adults count. An adult a family's form
+  names who also signed up on their own counts once. Every other program counts who is enrolled; Hebrew, a child once in each class.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
 - A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
 

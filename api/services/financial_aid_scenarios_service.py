@@ -55,6 +55,7 @@ from api.services.financial_aid_rules_service import (
 from api.services.financial_aid_scenario_pricing import SeasonSnapshot, SnapshotError, encode_snapshot, price_document
 from api.services.financial_aid_scenarios_repository import OptionRecord, SnapshotMeta, TrailRecord
 from api.services.season_facts_repository import SeasonFactsCorruptError
+from bunking.camp_time import pacific_clock
 from bunking.financial_aid.arrival import (
     ArrivalCurve,
     Projection,
@@ -480,7 +481,7 @@ def _promotion_document(rules_draft: AidRules, option: AidRules, origin: AidRule
 
 def _when(row: TrailRecord) -> str:
     local = row.created.astimezone(CAMP_TZ)
-    return f"{local:%b} {local.day} {local:%H:%M}"
+    return f"{local:%b} {local.day}, {pacific_clock(row.created)}"
 
 
 def _fit_margin(results: ScenarioResults) -> Decimal:

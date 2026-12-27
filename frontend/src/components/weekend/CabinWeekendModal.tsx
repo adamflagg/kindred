@@ -22,9 +22,9 @@ import { CAPTION } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
 import { Modal } from '../../kit/Modal'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel } from '../../kit/States'
 import { Chip } from '../../kit/Chip'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 export interface CabinWeekendModalProps {
   isOpen: boolean
@@ -124,9 +124,7 @@ export function CabinWeekendModal({
         </p>
 
         {here.length === 0 ? (
-          <StateLine tone="mutedSm" className="py-8 text-center">
-            Nothing waiting on this weekend.
-          </StateLine>
+          <EmptyPanel frame={false} title="Nothing waiting on this weekend." />
         ) : (
           <div className="flex flex-col gap-4">
             {here.map((item) => {
@@ -173,11 +171,11 @@ export function CabinWeekendModal({
           <Link
             to={keepSeason(`${WEEKEND_SETUP_PATH}/attribution`, search)}
             onClick={onClose}
-            className={BUTTON_LOOK.outlineMd}
+            className={KIT_BTN2}
           >
             See the full list
           </Link>
-          <button type="button" onClick={onClose} className={`${BUTTON_LOOK.solidMd} ml-auto`}>
+          <button type="button" onClick={onClose} className={`${KIT_BTN} ml-auto`}>
             Done
           </button>
         </div>

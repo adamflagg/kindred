@@ -33,7 +33,7 @@ import { CsvButton } from '../../kit/CsvButton'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { KIT_BTN2 } from '../../kit/tokens'
+import { KIT_BTN2_BAR, KIT_GLYPH_BTN } from '../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
@@ -44,7 +44,8 @@ import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
-import { LoadingBlock } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -284,6 +285,8 @@ export function DrillDownModal({
     data: attendees = [],
     isLoading,
     error,
+    refetch,
+    isRefetchError,
   } = useDrilldownAttendees({
     year,
     filter,
@@ -713,7 +716,7 @@ export function DrillDownModal({
             disabled={sortedAttendees.length === 0}
             note={csvNote}
           />
-          <button onClick={onClose} className={BUTTON_LOOK.mutedIconMdDrillDown}>
+          <button onClick={onClose} className={KIT_GLYPH_BTN}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -757,7 +760,7 @@ export function DrillDownModal({
         >
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || !anyFolded}
             onClick={() => setFolded(new Set())}
           >
@@ -765,7 +768,7 @@ export function DrillDownModal({
           </button>
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || allFolded}
             onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
           >
@@ -773,6 +776,8 @@ export function DrillDownModal({
           </button>
         </span>
       </ToolbarRow>
+
+      {isRefetchError && <FailedLine className="px-6 pb-2" onRetry={() => void refetch()} />}
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
@@ -916,20 +921,23 @@ export function DrillDownModal({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center">
-                  <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
+                <td colSpan={99}>
+                  <LoadingBlock>Loading campers...</LoadingBlock>
                 </td>
               </tr>
-            ) : error ? (
+            ) : error && !isRefetchError ? (
               <tr>
-                <td colSpan={99} className="py-12 text-center text-red-600">
-                  Failed to load data: {error.message}
+                <td colSpan={99}>
+                  <ErrorPanel frame={false} title={`Failed to load data: ${error.message}`} />
                 </td>
               </tr>
             ) : sortedAttendees.length === 0 ? (
               <tr>
-                <td colSpan={99} className="text-muted-foreground py-12 text-center">
-                  {searchTerm ? 'No campers match your search' : 'No campers found'}
+                <td colSpan={99}>
+                  <EmptyPanel
+                    frame={false}
+                    title={searchTerm ? 'No campers match your search' : 'No campers found'}
+                  />
                 </td>
               </tr>
             ) : grouped ? (

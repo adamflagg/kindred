@@ -50,8 +50,8 @@ import { SubjectNotesScope } from './notes/SubjectNotesScope'
 import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
-import { LoadError } from '../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 import type { Bunk, Camper } from '../types/app-types'
 
 const NO_BUNKS: Bunk[] = []
@@ -74,6 +74,8 @@ export default function SessionView() {
     selectScenario,
     isLoading: scenarioIsLoading,
     isMutating: scenarioIsMutating,
+    loadError: scenariosError,
+    reloadScenarios,
   } = useScenario()
   const scenarioLoading = scenarioIsLoading || scenarioIsMutating
   const { setSessionPbId: setLockGroupSessionPbId } = useLockGroupContext()
@@ -228,15 +230,16 @@ export default function SessionView() {
   })
   const campers = loadedCampers ?? NO_CAMPERS
 
-  // Nothing to draw because a read failed. A later refresh that fails keeps the board it had.
+  // Nothing to draw because a read failed. A later refresh that fails keeps the board it had, under one line.
   const boardError = (campersFailed ? campersError : null) ?? (bunksFailed ? bunksError : null)
   const retryBoard = () => {
-    if (campersFailed) void refetchCampers()
-    if (bunksFailed) void refetchBunks()
+    if (campersError) void refetchCampers()
+    if (bunksError) void refetchBunks()
   }
   // Or because it is not here yet: the first try, or the quiet second one after a failure.
   const boardLoading = !boardError && !(loadedCampers && loadedBunks)
   const boardReady = !boardError && !boardLoading
+  const boardRefreshFailed = boardReady && Boolean(campersError ?? bunksError)
 
   // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
@@ -382,11 +385,7 @@ export default function SessionView() {
   }
 
   if (!sessionId) {
-    return (
-      <StateLine tone="bare" as="div">
-        Invalid session URL
-      </StateLine>
-    )
+    return <EmptyPanel title="Invalid session URL" />
   }
 
   // No session, or its record arrives on the next render: never "not found" while it is unknown.
@@ -407,6 +406,8 @@ export default function SessionView() {
         currentScenario={currentScenario}
         scenarios={scenarios}
         scenarioLoading={scenarioLoading}
+        scenariosFailed={Boolean(scenariosError)}
+        onRetryScenarios={reloadScenarios}
         isSolving={isSolving}
         isApplyingResults={isApplyingResults}
         capturedScenarioId={capturedScenarioId}
@@ -425,6 +426,7 @@ export default function SessionView() {
         onRunSolver={handleRunSolver}
         respectLocks={respectLocks}
         onRespectLocksChange={handleRespectLocksChange}
+        lockedBunkCmIds={lockedBunkCmIdsArray}
         lockedCount={lockedCount}
         unlockedCount={unlockedCount}
         onShowClearDialog={() => setShowClearDialog(true)}
@@ -457,7 +459,6 @@ export default function SessionView() {
             showAgArea={showAgArea}
             bunks={bunks}
             campers={campers}
-            defaultCapacity={defaultBunkCapacity}
             agSessionCmIds={agSessions.map((s) => s.cm_id)}
           />
         )}
@@ -469,7 +470,10 @@ export default function SessionView() {
           <LoadError label="board" error={boardError} onRetry={retryBoard} />
         )}
         {boardLoading && (activeTab === 'bunks' || activeTab === 'campers') && (
-          <LoadingBlock variant="sessions">Loading the board...</LoadingBlock>
+          <LoadingBlock>Loading the board...</LoadingBlock>
+        )}
+        {boardRefreshFailed && (activeTab === 'bunks' || activeTab === 'campers') && (
+          <FailedLine onRetry={retryBoard} />
         )}
 
         {/* Bunks Tab - preserves drag state and complex board state */}
@@ -554,9 +558,7 @@ export default function SessionView() {
                 />
               </BunkRequestProvider>
             ) : (
-              <StateLine tone="muted" as="div" className="text-center">
-                Loading session data...
-              </StateLine>
+              <LoadingBlock>Loading session data...</LoadingBlock>
             )}
           </Activity>
         )}
@@ -568,9 +570,7 @@ export default function SessionView() {
               <FriendGroupsView sessionCmId={selectedSessionCmId} />
             </BunkRequestProvider>
           ) : (
-            <StateLine tone="muted" as="div" className="text-center">
-              Loading session data...
-            </StateLine>
+            <LoadingBlock>Loading session data...</LoadingBlock>
           )}
         </Activity>
       </div>

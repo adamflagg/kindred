@@ -27,7 +27,7 @@
  * Deactivate, never delete (spec §3.8). The Go guard in pocketbase/lodging
  * blocks deleting a referenced unit anyway, but the UI should not offer it.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { Home, Map, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -45,7 +45,7 @@ import { keepSeason } from '../../../utils/programUrls'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { UnitHead } from '../../../kit/PanelHead'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'
@@ -207,7 +207,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               setAreasOpen(true)
             }}
-            className={BUTTON_LOOK.outlineMd}
+            className={KIT_BTN2}
           >
             <Map className="h-4 w-4" />
             Areas
@@ -217,7 +217,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               editor.open('new')
             }}
-            className={BUTTON_LOOK.solidMd}
+            className={KIT_BTN}
           >
             <Plus className="h-4 w-4" />
             New unit
@@ -333,12 +333,13 @@ export function LodgingUnitsPanel() {
                 }}
                 onCancel={editor.close}
               />
+            ) : areasQuery.isError ? (
+              <ErrorPanel
+                frame={false}
+                title="The areas could not be loaded, so a unit cannot be edited right now."
+              />
             ) : (
-              <StateLine tone="mutedSm">
-                {areasQuery.isError
-                  ? 'The areas could not be loaded, so a unit cannot be edited right now.'
-                  : 'Loading areas…'}
-              </StateLine>
+              <LoadingBlock>Loading areas…</LoadingBlock>
             )}
           </div>
         </Modal>
@@ -361,6 +362,7 @@ export function LodgingUnitsPanel() {
         // warning on `UseLodgingUnitsResult.data` in useLodgingUnits.ts.
         data={unitsQuery.data}
         label="lodging units"
+        onRetry={unitsQuery.refetch}
         emptyMessage="No lodging units yet."
       >
         {(units) =>
@@ -369,10 +371,14 @@ export function LodgingUnitsPanel() {
             // truthy and would otherwise render a headers-only table. An
             // un-rolled year seeds no rows at all, so the fix belongs one
             // click away rather than left for staff to discover.
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              No lodging units for this season yet. Carry them forward from last year under{' '}
-              <SeasonLink />.
-            </StateLine>
+            <EmptyPanel
+              title="No lodging units for this season yet."
+              detail={
+                <>
+                  Carry them forward from last year under <SeasonLink />.
+                </>
+              }
+            />
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <table className={LOOK.table}>

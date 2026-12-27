@@ -71,6 +71,20 @@ class TestSessionMax:
             ["AG Session 2 (older)"],
         )
 
+    def test_a_cabins_typed_0_is_no_places_and_the_session_keeps_its_max(self) -> None:
+        """An all-gender cabin CampMinder still lists but nobody will sleep in (owner, 2026-12-26)."""
+        configs = session_configs(
+            [record(k, {"capacity_override": n}) for k, n in (("1001", 200), ("2001", 12), ("2002", 0))]
+        )
+        assert session_max(1001, SESSIONS, configs, nobody) == (212, None)
+        assert session_max(2002, SESSIONS, configs, nobody) == (0, None)
+
+    def test_a_sessions_own_0_is_still_blank(self) -> None:
+        configs = session_configs(
+            [record(k, {"capacity_override": n}) for k, n in (("1001", 0), ("2001", 12), ("2002", 0))]
+        )
+        assert session_max(1001, SESSIONS, configs, nobody) == (None, ["Session 2"])
+
     def test_a_session_with_no_cabins_is_its_own(self) -> None:
         configs = session_configs([record("1002", {"capacity_override": 9})])
         assert session_max(1002, SESSIONS, configs, nobody) == (9, None)
@@ -86,6 +100,7 @@ class TestMaxStatus:
             (80, 100, "limited"),
             (100, 100, "full"),
             (104, 100, "full"),
+            (0, 0, "full"),
         ],
     )
     def test_reads_enrolled_against_max_and_is_never_open_without_one(

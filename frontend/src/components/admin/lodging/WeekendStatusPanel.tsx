@@ -26,7 +26,7 @@
  * be a value addition, not a type migration); with two values a per-row button
  * is the honest control, and the day a third arrives this becomes a picker.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, RotateCcw } from 'lucide-react'
 import toast from '../../../kit/toast'
@@ -39,7 +39,7 @@ import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/quer
 import { formatDayRange } from '../../../kit/dateFormats'
 import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner, StateLine } from '../../../kit/States'
+import { EmptyPanel, Spinner } from '../../../kit/States'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
@@ -104,14 +104,13 @@ export function WeekendStatusPanel() {
         error={sessionsQuery.error}
         data={sessionsQuery.data}
         label="weekend sessions"
+        onRetry={() => void sessionsQuery.refetch()}
       >
         {(data) => {
           const sessions = sortWeekendsByDate(data.sessions ?? [])
           if (sessions.length === 0) {
             return (
-              <StateLine tone="mutedSm">
-                No family or adult weekends in {currentYear} yet.
-              </StateLine>
+              <EmptyPanel title={`No family or adult weekends in ${String(currentYear)} yet.`} />
             )
           }
           return (
@@ -177,11 +176,7 @@ export function WeekendStatusPanel() {
                             aria-label={
                               isCancelled ? `Reinstate ${session.name}` : `Cancel ${session.name}`
                             }
-                            className={
-                              isCancelled
-                                ? BUTTON_LOOK.actionLinkIconPrimary
-                                : BUTTON_LOOK.actionLinkIconAmber
-                            }
+                            className={`${isCancelled ? KIT_LINK_SM : KIT_LINK_SM_DANGER} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`}
                           >
                             {pending ? (
                               <Spinner size="3.5" />

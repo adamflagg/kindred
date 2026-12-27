@@ -13,8 +13,7 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
-import { KIT_FIELD_LABEL } from '../kit/tokens'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL } from '../kit/tokens'
 
 export interface MergeOffer {
   /** The request whose camper to keep. */
@@ -379,18 +378,14 @@ function MergeRequestsForm({
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-          >
+          <button type="button" onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
           <button
             type="button"
             onClick={handleMerge}
             disabled={mergeMutation.isPending}
-            className={BUTTON_LOOK.solidMdIconDim}
+            className={KIT_BTN}
           >
             {mergeMutation.isPending ? (
               <>

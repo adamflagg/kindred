@@ -17,7 +17,7 @@
  * there is no exclusion step for that, because inventing one here would be a
  * second way to express a state the registry already has.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -28,7 +28,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { ApiError } from '../../../services/apiError'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner, StateLine } from '../../../kit/States'
+import { LoadingBlock, Spinner } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
@@ -152,7 +152,7 @@ export function SeasonRollForwardPanel() {
   // Before the season resolves there is no honest sentence to write: every
   // line below names fromYear and toYear.
   if (!yearReady) {
-    return <StateLine tone="mutedSm">Loading the season…</StateLine>
+    return <LoadingBlock>Loading the season…</LoadingBlock>
   }
 
   return (
@@ -179,6 +179,7 @@ export function SeasonRollForwardPanel() {
         error={previewQuery.error}
         data={preview}
         label="roll-forward preview"
+        onRetry={() => void previewQuery.refetch()}
         emptyMessage={`Could not read what would carry forward from ${String(fromYear)}.`}
       >
         {(plan) => (
@@ -198,7 +199,7 @@ export function SeasonRollForwardPanel() {
                 }}
                 aria-expanded={expanded}
                 aria-controls={UNIT_CODES_ID}
-                className={BUTTON_LOOK.outlineMd}
+                className={KIT_BTN2}
               >
                 Details
                 {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -233,7 +234,7 @@ export function SeasonRollForwardPanel() {
                 // pending state would render "Carrying forward…" while still
                 // announcing "Carry N forward". The visible text already says
                 // everything the label did.
-                className={BUTTON_LOOK.solidMd}
+                className={KIT_BTN}
               >
                 {applyMutation.isPending ? (
                   <>

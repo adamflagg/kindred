@@ -35,6 +35,7 @@ from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
 from bunking.solver.impossibility import filter_immaterial_requests, validate_impossibility
+from bunking.solver.planned_cabins import beds_by_area, planned_cabins, planned_cabins_warning
 
 from ..constants.collections import (
     ATTENDEES,
@@ -57,7 +58,7 @@ from ..services.camp_calendar import default_season_year
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
 from ..services.id_cache import IDLookupCache
 from ..services.session_context import build_session_context
-from ..services.solver_runner import resolve_session_relation, run_solver_task_v2
+from ..services.solver_runner import resolve_locked_bunk_occupants, resolve_session_relation, run_solver_task_v2
 from ..services.summer_assignment_service import DraftWrite, SummerAssignmentService
 from ..services.sweep_input_snapshot import snapshot_session_input
 from ..services.sweep_registry import sweep_registry
@@ -454,7 +455,7 @@ async def pre_validate_solver(
         # This guarantees the impossibility check sees identical data to what the
         # solver will see at run time (same filters, same expands).
         attendees_data, bunks_data, requests_data, assignments_data, bunk_plans_data = await fetch_session_data_v2(
-            request.session_cm_id, request.year, pb
+            request.session_cm_id, request.year, pb, scenario=request.scenario
         )
         solver_input = prepare_direct_solver_input(
             attendees_data,
@@ -474,7 +475,8 @@ async def pre_validate_solver(
         report = filter_immaterial_requests(report)
 
         # --- Statistics ---
-        total_capacity = sum(b.capacity for b in solver_input.bunks)
+        cabins = planned_cabins(solver_input)
+        total_capacity = sum(b.capacity for b in cabins.values())
         total_requests = sum(1 for r in solver_input.requests if is_counted_request(r))
         requests_by_person: dict[int, list[Any]] = {}
         for req in solver_input.requests:
@@ -496,48 +498,22 @@ async def pre_validate_solver(
             if session and getattr(session, "session_type", "") == "ag":
                 ag_session_ids.add(session.cm_id)
 
-        boys_campers = 0
-        girls_campers = 0
-        ag_campers = 0
-        for person in solver_input.persons:
-            if person.session_cm_id in ag_session_ids:
-                ag_campers += 1
-            elif person.gender == "M":
-                boys_campers += 1
-            elif person.gender == "F":
-                girls_campers += 1
-
-        boys_capacity = sum(b.capacity for b in solver_input.bunks if b.gender == "M")
-        girls_capacity = sum(b.capacity for b in solver_input.bunks if b.gender == "F")
-        ag_capacity = sum(b.capacity for b in solver_input.bunks if b.gender in ("Mixed", "AG"))
-
-        capacity_breakdown = {
-            "boys": {"campers": boys_campers, "beds": boys_capacity, "sufficient": boys_campers <= boys_capacity},
-            "girls": {"campers": girls_campers, "beds": girls_capacity, "sufficient": girls_campers <= girls_capacity},
-            "ag": {"campers": ag_campers, "beds": ag_capacity, "sufficient": ag_campers <= ag_capacity},
-        }
+        capacity_breakdown = beds_by_area(solver_input, ag_session_ids)
 
         # --- Errors / warnings ---
         errors: list[str] = []
         warnings: list[str] = []
 
-        capacity_issues = []
-        if boys_campers > boys_capacity:
-            over = boys_campers - boys_capacity
-            capacity_issues.append(f"Boys: {boys_campers} campers, {boys_capacity} beds ({over} OVER)")
-        if girls_campers > girls_capacity:
-            over = girls_campers - girls_capacity
-            capacity_issues.append(f"Girls: {girls_campers} campers, {girls_capacity} beds ({over} OVER)")
-        if ag_campers > ag_capacity:
-            over = ag_campers - ag_capacity
-            capacity_issues.append(f"AG: {ag_campers} campers, {ag_capacity} beds ({over} OVER)")
+        # Staff adjust the cabins after a plan exists, so too few beds is a heads-up, not a blocker (#2942).
+        # The run also gets the board's locked cabins, and leaves them and their campers as they are.
+        solver_input.locked_bunks = resolve_locked_bunk_occupants(
+            [b for b in request.locked_bunk_cm_ids if b in cabins],
+            [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
+        )
+        if cabins_warning := planned_cabins_warning(solver_input, ag_session_ids):
+            warnings.append(cabins_warning)
 
-        if capacity_issues:
-            errors.append("Gender capacity issues: " + "; ".join(capacity_issues))
-        elif total_campers > total_capacity:
-            errors.append(f"Insufficient capacity: {total_campers} campers but only {total_capacity} beds available")
-
-        if len(solver_input.bunks) == 0:
+        if not cabins:
             errors.append("Session has no bunks configured.")
         if total_campers == 0:
             errors.append("Session has no campers.")
@@ -581,7 +557,7 @@ async def pre_validate_solver(
             "warnings": warnings,
             "statistics": {
                 "total_campers": total_campers,
-                "total_bunks": len(solver_input.bunks),
+                "total_bunks": len(cabins),
                 "total_capacity": total_capacity,
                 "total_requests": total_requests,
                 "campers_with_requests": campers_with_requests,

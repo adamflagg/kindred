@@ -10,7 +10,6 @@ import {
   AlertCircle,
   CheckCircle2,
   PlayCircle,
-  BedDouble,
 } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
@@ -20,7 +19,6 @@ import { useYear } from '../hooks/useCurrentYear'
 import { usePermissions } from '../hooks/usePermissions'
 import { usePendingRequestCounts } from '../hooks/session/pendingRequests'
 import { Permission } from '../constants/permissions'
-import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { queryKeys } from '../utils/queryKeys'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
@@ -47,7 +45,9 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
-import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
+import { KIT_BTN } from '../kit/tokens'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip, ChipButton } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -57,7 +57,6 @@ interface SessionStatistics {
   assignedCampers: number
   unassignedCampers: number
   totalBunks: number
-  totalCapacity: number
   sexDistribution: { M: number; F: number }
   ageGroups: { '7-9': number; '10-12': number; '13-15': number; '16+': number }
   newCampers: number
@@ -280,6 +279,7 @@ function SessionRow({
                     <span className="font-semibold">{stats.assignedCampers}</span>
                     <span className="text-muted-foreground">/{stats.totalCampers}</span>
                   </span>
+                  <span className="text-muted-foreground text-xs">placed</span>
                 </div>
                 <div className="flex items-center gap-1 text-xs">
                   <svg
@@ -311,8 +311,9 @@ function SessionRow({
               <LanderFigure column="cabins">
                 <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
                 <span className="tabular-nums">{stats.totalBunks}</span>
-                <BedDouble className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
-                <span className="text-muted-foreground tabular-nums">{stats.totalCapacity}</span>
+                <span className="text-muted-foreground text-xs">
+                  {stats.totalBunks === 1 ? 'cabin' : 'cabins'}
+                </span>
               </LanderFigure>
 
               {/* New/Returning column */}
@@ -326,7 +327,7 @@ function SessionRow({
             </>
           ) : isLoading ? (
             <LanderFigure column="pending">
-              <SpinnerRing variant="lodge" size="4" />
+              <Spinner size="4" tone="primary" />
             </LanderFigure>
           ) : (
             <LanderFigure column="blank" />
@@ -389,10 +390,12 @@ function SessionRow({
                 {stats.assignedCampers}
               </span>
               <span className="text-muted-foreground">/{stats.totalCampers}</span>
+              <span>placed</span>
             </span>
             <span className="flex items-center gap-1">
               <Home className="text-bark-500 dark:text-bark-400 h-3 w-3" />
               <span className="tabular-nums">{stats.totalBunks}</span>
+              <span>{stats.totalBunks === 1 ? 'cabin' : 'cabins'}</span>
             </span>
             {stats.unassignedCampers > 0 && status === 'upcoming' && (
               <span className="flex items-center gap-0.5 font-medium text-amber-600 dark:text-amber-400">
@@ -469,7 +472,9 @@ export default function SessionList() {
   const {
     data: allSessions = [],
     isLoading,
-    error,
+    isLoadingError,
+    isRefetchError,
+    refetch,
   } = useQuery({
     queryKey: ['sessions', currentYear],
     queryFn: async () => {
@@ -507,12 +512,14 @@ export default function SessionList() {
         const allSessionIds = [session.id, ...agSessions.map((s) => s.id)]
         const sessionFilter = allSessionIds.map((id) => `session = "${id}"`).join(' || ')
 
-        const attendees = await pb
+        const attendeeRows = await pb
           .collection<AttendeesResponse<{ person?: PersonsResponse }>>('attendees')
           .getFullList({
             filter: `(${sessionFilter}) && year = ${currentYear} && status = "enrolled" && retired_at = ""`,
             expand: 'person',
           })
+        // Campers, not rows: one can be enrolled in the session and in its all-gender session.
+        const attendees = [...new Map(attendeeRows.map((a) => [a.person || a.id, a])).values()]
 
         const bunkPlans = await pb
           .collection<BunkPlansResponse<{ bunk?: BunksResponse }>>('bunk_plans')
@@ -527,26 +534,17 @@ export default function SessionList() {
             filter: `(${sessionFilter}) && year = ${currentYear}`,
           })
 
-        // Phase 2 cabin-capacity cleanup: previously queried
-        // `category="constraint" && subcategory="cabin_capacity" && config_key="default"`
-        // which never existed in the config table (the seeded row used
-        // `config_key="standard"`), so this always silently fell back to 12.
-        // Now uses the constant directly.
-        const bunkCapacity = DEFAULT_BUNK_CAPACITY
-
         const totalCampers = attendees.length
         // Staff hold bunk_assignments but aren't enrolled attendees, so counting
         // raw assignments let the numerator exceed the roster (e.g. 134/108).
         // Count only assignments whose person is in the enrolled set already
-        // loaded above (#1787).
+        // loaded above (#1787), and a camper with two rows once.
         const enrolledPersonIds = new Set(
           attendees.map((a) => a.person).filter((id): id is string => !!id)
         )
-        const assignedCampers = filterToEnrolled(
-          assignments,
-          (a) => a.person,
-          enrolledPersonIds
-        ).length
+        const assignedCampers = new Set(
+          filterToEnrolled(assignments, (a) => a.person, enrolledPersonIds).map((a) => a.person)
+        ).size
         const unassignedCampers = totalCampers - assignedCampers
 
         const filteredBunkPlans = bunkPlans.filter((bp) => {
@@ -557,8 +555,8 @@ export default function SessionList() {
           return true
         })
 
-        const totalBunks = filteredBunkPlans.length
-        const totalCapacity = totalBunks * bunkCapacity
+        // Cabins, not plans: one all-gender cabin can be planned under two of the session's all-gender sessions.
+        const totalBunks = new Set(filteredBunkPlans.map((bp) => bp.bunk)).size
 
         const sexDistribution = { M: 0, F: 0 }
         attendees.forEach((attendee) => {
@@ -591,7 +589,6 @@ export default function SessionList() {
           assignedCampers,
           unassignedCampers,
           totalBunks,
-          totalCapacity,
           sexDistribution,
           ageGroups,
           newCampers,
@@ -633,17 +630,25 @@ export default function SessionList() {
     .reduce((sum, s) => sum + (s.statistics?.unassignedCampers ?? 0), 0)
 
   if (isLoading) {
-    return <LoadingBlock variant="sessions">Loading sessions...</LoadingBlock>
+    return <LoadingBlock>Loading sessions...</LoadingBlock>
   }
 
-  if (error) {
-    return <ErrorPanel variant="lodge" title="Failed to load sessions. Please try again." />
+  if (isLoadingError) {
+    return (
+      <ErrorPanel
+        title="Failed to load sessions."
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+            Try again
+          </button>
+        }
+      />
+    )
   }
 
   if (sessions.length === 0) {
     return (
       <EmptyPanel
-        variant="sessions"
         icon={Tent}
         title="No sessions found"
         detail="Import sessions from CampMinder to get started with bunking assignments."
@@ -657,6 +662,7 @@ export default function SessionList() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
       {/* Forest Header */}
       <PageBand
         variant="lander"
@@ -672,7 +678,6 @@ export default function SessionList() {
                   <span className="hidden sm:inline">total </span>campers
                 </>
               }
-              labelSize="responsive"
             />
             {totalUnassigned > 0 && (
               <BandFigure
@@ -683,7 +688,6 @@ export default function SessionList() {
                   </>
                 }
                 ink="amber"
-                labelSize="responsive"
               />
             )}
           </>

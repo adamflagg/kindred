@@ -196,8 +196,9 @@ async function differenceRows(): Promise<string[]> {
   return rows.map((row) => row.textContent)
 }
 
-function renderModal(compare: ScenarioCompare = COMPARE, sessionType?: string) {
-  mockFetchWithAuth.mockResolvedValue(ok(compare))
+function renderModal(compare: ScenarioCompare | Error = COMPARE, sessionType?: string) {
+  if (compare instanceof Error) mockFetchWithAuth.mockRejectedValue(compare)
+  else mockFetchWithAuth.mockResolvedValue(ok(compare))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -219,6 +220,12 @@ describe('ScenarioCompareModal', () => {
     mockSyncStatus.mockReturnValue({
       data: { lodging_assignments: { status: 'success', end_time: new Date().toISOString() } },
     })
+  })
+
+  it('says a failed read inside the dialog, with no second box', async () => {
+    renderModal(new Error('timeout'))
+    const failed = await screen.findByText(/Failed to load comparison data/)
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
   })
 
   it('counts both-unassigned apart from a placed match', async () => {

@@ -50,8 +50,7 @@ import {
   FRIEND_GROUP_COLOR_NAMES,
   FRIEND_GROUP_COLORS,
 } from './friendGroups'
-import { KIT_FIELD } from '../../kit/tokens'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../kit/tokens'
 
 export interface FriendGroupActionBarProps {
   /** The households picked so far, in the order they were picked. */
@@ -146,22 +145,13 @@ export function FriendGroupActionBar({
 
         <ToolbarDivider variant="bar" aria-hidden="true" />
 
-        <button
-          type="button"
-          onClick={onClear}
-          className={BUTTON_LOOK.plainOutlineSmLockGroupAction}
-        >
+        <button type="button" onClick={onClear} className={KIT_BTN2}>
           Clear
         </button>
         {groups.length > 0 && (
           <AddToGroupPicker groups={groups} onSelect={onAddToGroup} disabled={isAddingToGroup} />
         )}
-        <button
-          type="button"
-          onClick={onCreate}
-          disabled={!canCreate}
-          className={BUTTON_LOOK.solidBar}
-        >
+        <button type="button" onClick={onCreate} disabled={!canCreate} className={KIT_BTN}>
           <Heart className="h-4 w-4" />
           {isPending ? 'Creating…' : 'Create Group'}
         </button>

@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 
 import SolverDebugPage from './index'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
+import { aidOptions } from '../../../test/aidPicker'
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useYear: () => 2026,
@@ -41,6 +42,13 @@ vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }))
 
+let refreshFailed = false
+let moreFailed = false
+const mockFetchNextPage = vi.fn()
+afterEach(() => {
+  refreshFailed = false
+  moreFailed = false
+})
 vi.mock('../../../hooks/useSolverRuns', () => ({
   useSolverRuns: () => {
     if (mode === 'loading') {
@@ -70,11 +78,13 @@ vi.mock('../../../hooks/useSolverRuns', () => ({
     return {
       data: { pages: [{ items: mockRuns, totalItems: mockRuns.length }] },
       isLoading: false,
-      isError: false,
-      isSuccess: true,
-      error: null,
+      isError: refreshFailed || moreFailed,
+      isFetchNextPageError: moreFailed,
+      isSuccess: !refreshFailed && !moreFailed,
+      error: refreshFailed || moreFailed ? new Error('boom') : null,
+      refetch: vi.fn(),
       hasNextPage: false,
-      fetchNextPage: vi.fn(),
+      fetchNextPage: mockFetchNextPage,
       isFetchingNextPage: false,
     }
   },
@@ -150,6 +160,37 @@ describe('SolverDebugPage', () => {
     render(<SolverDebugPage />, { wrapper })
     expect(screen.getByText(/failed to load solver runs/i)).toBeInTheDocument()
     expect(screen.getByText(/boom/)).toBeInTheDocument()
+  })
+
+  it('keeps the runs under one line when a later refresh fails', () => {
+    mode = 'success'
+    refreshFailed = true
+    mockRuns = [
+      {
+        id: 'a',
+        run_id: 'run_xyz',
+        status: 'success',
+        created: '2026-05-08T10:14:00Z',
+        stats: { status: 'OPTIMAL', walltime_seconds: 12 },
+      },
+    ]
+    render(<SolverDebugPage />, { wrapper })
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText(/OPTIMAL/i)).toBeInTheDocument()
+    expect(screen.queryByText(/failed to load solver runs/i)).not.toBeInTheDocument()
+  })
+
+  it('says more runs did not load, and Try again asks for those', () => {
+    mode = 'success'
+    moreFailed = true
+    mockRuns = [
+      { id: 'a', run_id: 'run_xyz', status: 'success', created: '2026-05-08T10:14:00Z', stats: {} },
+    ]
+    render(<SolverDebugPage />, { wrapper })
+    expect(screen.getByText(/Couldn't load more runs/)).toBeInTheDocument()
+    expect(screen.queryByText(/The last refresh failed/)).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(mockFetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('renders the runs table when there are runs', () => {
@@ -246,7 +287,7 @@ describe('SolverDebugPage', () => {
     expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(/sweep failed/i)
   })
 
-  it('offers no retired session in its session pickers (OD-08)', () => {
+  it('offers no retired session in its session pickers (OD-08)', async () => {
     mockSessions = [
       {
         id: 's1',
@@ -266,7 +307,7 @@ describe('SolverDebugPage', () => {
       },
     ]
     render(<SolverDebugPage />, { wrapper })
-    const optionNames = screen.getAllByRole('option').map((o) => o.textContent)
+    const optionNames = await aidOptions('Filter by session')
     expect(optionNames.some((o) => o.includes('Session 1'))).toBe(true)
     expect(optionNames.some((o) => o.includes('Session 2'))).toBe(false)
   })

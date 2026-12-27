@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const emptyGeo = { year: 2026, by_city: [], by_school: [], by_synagogue: [] }
@@ -39,8 +39,7 @@ vi.mock('../../hooks/useMetricsSession', () => ({
 vi.mock('../../components/metrics/geo', async (orig) => ({
   ...(await orig<typeof import('../../components/metrics/geo')>()),
   GeoMap: () => null,
-  GeoSummaryCards: () => null,
-  GeoDetailList: () => null,
+  GeoRanking: () => null,
   GeoLayerToggles: () => null,
 }))
 
@@ -108,7 +107,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'season-empty-state-never-synced',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
   it('SeasonEmptyState with priority line', () => {
@@ -125,7 +124,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'season-empty-state-priority-line',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
   it('WeeklyDeltaTable none', () => {
@@ -133,7 +132,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'weekly-delta-table-none',
-      normalisedOuterHtml(screen.getByText('No weekly data available').parentElement as Element)
+      stateOuterHtml(screen.getByText('No weekly data available').parentElement as Element)
     )
   })
   it('SessionBreakdownTable none', () => {
@@ -141,7 +140,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'session-breakdown-table-none',
-      normalisedOuterHtml(screen.getByText('No session data available').parentElement as Element)
+      stateOuterHtml(screen.getByText('No session data available').parentElement as Element)
     )
   })
   it('GeoComparisonDetailList none', () => {
@@ -157,7 +156,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'geo-comparison-detail-list-none',
-      normalisedOuterHtml(screen.getByText('No data to compare'))
+      stateOuterHtml(screen.getByText('No data to compare'))
     )
   })
   it('GeoAnalysis none', () => {
@@ -165,7 +164,7 @@ describe('state capture: analytics panels', () => {
     expectFixture(
       'state',
       'geo-analysis-none',
-      normalisedOuterHtml(screen.getByText('No Geographic Data').parentElement as Element)
+      stateOuterHtml(screen.getByText('No Geographic Data').parentElement as Element)
     )
   })
 })
@@ -177,7 +176,7 @@ describe('state capture: solver debug page', () => {
     expectFixture(
       'state',
       'solver-debug-page-options-failed',
-      normalisedOuterHtml(screen.getByRole('alert'))
+      stateOuterHtml(screen.getByRole('alert'))
     )
   })
   it('SolverDebugPage runs failed', () => {
@@ -192,7 +191,7 @@ describe('state capture: solver debug page', () => {
     expectFixture(
       'state',
       'solver-debug-page-runs-failed',
-      normalisedOuterHtml(screen.getByText(/Failed to load solver runs/).parentElement as Element)
+      stateOuterHtml(screen.getByText(/Failed to load solver runs/))
     )
   })
   it('SolverDebugPage no runs', () => {
@@ -200,7 +199,7 @@ describe('state capture: solver debug page', () => {
     expectFixture(
       'state',
       'solver-debug-page-no-runs',
-      normalisedOuterHtml(screen.getByText(/No solver runs yet/))
+      stateOuterHtml(screen.getByText(/No solver runs yet/))
     )
   })
 })

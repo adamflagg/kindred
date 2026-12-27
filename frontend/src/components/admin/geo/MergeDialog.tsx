@@ -5,10 +5,11 @@
  * All source variants will be reassigned to the target canonical.
  */
 
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useState, useCallback, useMemo } from 'react'
 import { Search, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { LoadError } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
@@ -31,7 +32,13 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
   const [selectedEntry, setSelectedEntry] = useState<CanonicalEntry | null>(null)
   const [searchAll, setSearchAll] = useState(false)
 
-  const { data: allCanonicals } = useAllCanonicals(category, year, !searchAll)
+  const {
+    data: allCanonicals,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = useAllCanonicals(category, year, !searchAll)
   const mergeMutation = useMergeCanonical(category, year)
 
   // Client-side filtering: exclude the source canonical and filter by query
@@ -161,30 +168,31 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
           </SearchPickList>
         )}
 
-        {filteredResults.length === 0 &&
+        {isLoading && <StateLine className="px-2">Loading entries...</StateLine>}
+        {isLoadingError && (
+          <LoadError label="entry" error={error} onRetry={() => void refetch()} frame={false} />
+        )}
+
+        {allCanonicals &&
+          filteredResults.length === 0 &&
           searchAll &&
           searchQuery.trim().length > 0 &&
           searchQuery.trim().length < 3 && (
-            <StateLine tone="mutedSm" className="px-2">
-              Type 3+ characters to search all entries.
-            </StateLine>
+            <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
           )}
 
-        {filteredResults.length === 0 &&
+        {allCanonicals &&
+          filteredResults.length === 0 &&
           (!searchAll || searchQuery.trim().length >= 3) &&
-          searchQuery.trim() && (
-            <StateLine tone="mutedSm" className="px-2">
-              No matching entries found.
-            </StateLine>
-          )}
+          searchQuery.trim() && <StateLine className="px-2">No matching entries found.</StateLine>}
 
         {/* Cancel + Merge */}
         <div className="border-border flex items-center justify-end gap-3 border-t pt-3">
-          <button className={BUTTON_LOOK.lodgeGhostMd} onClick={handleClose}>
+          <button className={KIT_BTN2} onClick={handleClose}>
             Cancel
           </button>
           <button
-            className={BUTTON_LOOK.lodgePrimaryMd}
+            className={KIT_BTN}
             onClick={() => void handleMerge()}
             disabled={!selectedEntry || mergeMutation.isPending}
           >

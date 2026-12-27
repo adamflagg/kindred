@@ -3,7 +3,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { MenuPanel } from '../../kit/MenuPanel'
 import { menuItemClass } from '../../kit/menuStyles'
 import { Checkbox } from '../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 export interface GraphDisplayMenuProps {
   showBubbles: boolean
@@ -39,7 +39,7 @@ export default function GraphDisplayMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={BUTTON_LOOK.mutedSoftSmGraphDisplayMenu}
+        className={KIT_BTN2}
         aria-haspopup="menu"
         aria-expanded={open}
       >

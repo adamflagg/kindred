@@ -239,7 +239,7 @@ describe('the empty Spend (scenarios-12)', () => {
   it('shows the pricing error, not "nothing held", when applications are held but nothing priced', () => {
     show({ draft: null, from: null, error: 'Pricing failed: the rules did not validate' })
     const note = screen.getByText('Pricing failed: the rules did not validate')
-    expect(note.className).toContain('amber')
+    expect(note.parentElement).toHaveAttribute('data-kit-state', 'error')
     expect(screen.queryByText(/No applications are held yet\./)).toBeNull()
   })
 

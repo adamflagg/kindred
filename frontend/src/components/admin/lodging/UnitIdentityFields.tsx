@@ -17,7 +17,7 @@ import { NativeSelect } from '../../../kit/NativeSelect'
 import { FIELD, LABEL } from './lodgingStyles'
 import { slugify } from './unitCode'
 import { parentCandidates } from './unitTree'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface UnitIdentity {
   name: string
@@ -114,7 +114,7 @@ export function UnitIdentityFields({
               onClick={() => {
                 setShowCode(true)
               }}
-              className={BUTTON_LOOK.actionLinkMuted}
+              className={KIT_LINK_SM}
             >
               Code will be “{derived || '…'}” — set it manually
             </button>

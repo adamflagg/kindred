@@ -8,12 +8,13 @@ import { ExternalLink, TreePine } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 import { Chip } from '../../kit/Chip'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../../kit/kitStyles'
 import { PanelFoot, PanelHeadSubject } from '../../kit/PanelHead'
-import { LoadingBlock, StateLine } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { StateLine } from '../../kit/States'
 import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
@@ -108,6 +109,8 @@ export function CampJourneySection({
   rows,
   isLoading,
   error,
+  refreshFailed = false,
+  onRetry,
   note,
   open,
   onToggle,
@@ -122,13 +125,16 @@ export function CampJourneySection({
   rows: readonly TimelineRow[]
   isLoading: boolean
   error: Error | null
+  /** What was read stands, rows or none, but its last refresh failed. */
+  refreshFailed?: boolean
+  onRetry?: (() => void) | undefined
   /** The count in the header's badge; no badge without one. */
   note: number | undefined
   open: boolean
   onToggle: () => void
 }) {
   const state = journeyDisplayState(rows.length, isLoading, error)
-  if (state === 'empty' && emptyText === undefined) return null
+  if (state === 'empty' && emptyText === undefined && !refreshFailed) return null
   return (
     <section data-testid={testId}>
       <DisclosureButton
@@ -144,30 +150,32 @@ export function CampJourneySection({
         (state === 'rows' ? (
           <div className="mt-2">
             {countLine !== '' && (
-              <StateLine tone="mutedXs" className="mb-2">
+              <StateLine small className="mb-2">
                 {countLine}
               </StateLine>
             )}
+            {refreshFailed && <FailedLine onRetry={onRetry} />}
             <TimelineGrid rows={rows} variant="compact" />
             {/* A failed prior-year read still says so (CR #1), under the rows it could not complete. */}
             {error !== null && !isLoading && (
-              <StateLine tone="red500Sm" className="mt-2 text-center">
+              <StateLine tone="error" className="mt-2 text-center">
                 Couldn't load past years
               </StateLine>
             )}
           </div>
         ) : state === 'loading' ? (
-          <LoadingBlock variant="panel" className="mt-2">
+          <StateLine loading className="mt-2">
             Loading...
-          </LoadingBlock>
-        ) : state === 'empty' ? (
-          <StateLine tone="mutedSm" className="mt-2">
-            {emptyText}
           </StateLine>
+        ) : state === 'empty' ? (
+          <>
+            {refreshFailed && <FailedLine onRetry={onRetry} className="mt-2" />}
+            {emptyText !== undefined && <StateLine className="mt-2">{emptyText}</StateLine>}
+          </>
         ) : (
-          <div className="mt-2 py-4 text-center">
-            <StateLine tone="red500Sm">Couldn't load past years</StateLine>
-          </div>
+          <StateLine tone="error" className="mt-2">
+            Couldn't load past years
+          </StateLine>
         ))}
     </section>
   )
@@ -196,7 +204,7 @@ export function PersonPanelFooter({
         to={recordUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${BUTTON_LOOK.lodgeSecondaryCentered} flex-1`}
+        className={`${KIT_BTN2} flex-1`}
       >
         Full Details
         <ExternalLink className="h-3 w-3 opacity-60" />
@@ -211,7 +219,7 @@ export function PersonPanelFooter({
           href={`https://system.campminder.com/ui/person/Record#${personCmId}:${year}`}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${BUTTON_LOOK.lodgePrimaryCentered} flex-1`}
+          className={`${KIT_BTN} flex-1`}
         >
           <CampMinderIcon className="h-4 w-4" />
           <span>CampMinder</span>

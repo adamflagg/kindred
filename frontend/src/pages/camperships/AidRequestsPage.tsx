@@ -6,7 +6,7 @@ import { QueryGuard } from '../../kit/QueryGuard'
 import { aidHref } from '../../components/camperships/view/asOf'
 import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'
-import { KIT_BTN2, KIT_EMPTY, KIT_LINK_SM } from '../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_SM } from '../../kit/tokens'
 import { FilterChip, Toolbar } from '../../kit/Toolbar'
 import type { EditorSave } from '../../components/camperships/editor/RequestEditor'
 import { useEditorWalk } from '../../components/camperships/editor/useEditorWalk'
@@ -66,6 +66,7 @@ import { listOutside, OUTSIDE_FOOTNOTE } from '../../components/camperships/requ
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { LINE_WORDS } from '../../components/camperships/today/todayModel'
 import { PageHead } from '../../kit/PageHead'
+import { EmptyPanel } from '../../kit/States'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { Permission } from '../../constants/permissions'
 import { aidTinyNamer } from '../../components/camperships/sessions/sessionShort'
@@ -700,17 +701,23 @@ export default function AidRequestsPage() {
       )}
       <QueryGuard
         isLoading={grid.isLoading}
-        // Decision 33: a failed background refetch keeps what loaded.
-        error={grid.data ? null : grid.error}
+        // Decision 33: a failed background refetch keeps what loaded, and the guard says so.
+        error={grid.error}
         data={grid.data}
         label="Requests"
+        onRetry={() => void grid.refetch()}
       >
         {(data) =>
           !live && view.key !== 'all' ? (
-            <div className={KIT_EMPTY}>
-              {view.label} needs today&apos;s data: which list a row is in isn&apos;t rebuilt for a
-              past date. All shows that day&apos;s figures.
-            </div>
+            <EmptyPanel
+              title={<>{view.label} needs today&apos;s data</>}
+              detail={
+                <>
+                  Which list a row is in isn&apos;t rebuilt for a past date. All shows that
+                  day&apos;s figures.
+                </>
+              }
+            />
           ) : (
             <RequestsGrid
               rows={visible}

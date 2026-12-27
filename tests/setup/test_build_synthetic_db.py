@@ -603,3 +603,58 @@ def test_build_removes_its_scratch_copy_when_the_gate_fails(build_mod, monkeypat
     branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
     assert build_mod.build(real_db, tmp_path / "out" / "data.db.gz", branding) == 1
     assert not work.exists()
+
+
+def test_build_writes_no_statistics_free_pages_or_row_number_gaps(build_mod, tmp_path):
+    """Pruning rows leaves what SQLite keeps beside the cells: planner statistics, freed pages and
+    each row's number. The artifact holds none of it."""
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    conn = sqlite3.connect(real_db)
+    conn.execute("ANALYZE")
+    conn.close()
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+
+    assert build_mod.build(real_db, out, branding) == 0
+
+    conn = _read_gzipped_sqlite(out, tmp_path / "artifact.db")
+    try:
+        assert conn.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").fetchall() == []
+        assert conn.execute("PRAGMA freelist_count").fetchone() == (0,)
+        for table in ("persons", "households", "attendees"):
+            numbers = [n for (n,) in conn.execute(f"SELECT rowid FROM {table} ORDER BY rowid")]
+            assert numbers
+            assert numbers == list(range(1, len(numbers) + 1)), table
+    finally:
+        conn.close()
+
+
+def test_compact_keeps_every_row_and_its_order(build_mod, tmp_path):
+    db = tmp_path / "data.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE bunks (id TEXT PRIMARY KEY, name TEXT)")
+    conn.executemany(
+        "INSERT INTO bunks (rowid, id, name) VALUES (?, ?, ?)",
+        [(4, "z", "Cabin 1"), (5, "a", "Cabin 2"), (90, "m", "")],
+    )
+    conn.execute("CREATE TABLE keyed (id INTEGER PRIMARY KEY, name TEXT)")
+    conn.execute("INSERT INTO keyed VALUES (12, 'x')")
+    conn.commit()
+    conn.close()
+
+    build_mod.compact(db)
+
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT rowid, id, name FROM bunks ORDER BY rowid").fetchall() == [
+            (1, "z", "Cabin 1"),
+            (2, "a", "Cabin 2"),
+            (3, "m", ""),
+        ]
+        assert conn.execute("SELECT id FROM bunks WHERE id = 'm'").fetchall() == [("m",)]
+        assert conn.execute("SELECT * FROM keyed").fetchall() == [(12, "x")]
+        assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert conn.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+    finally:
+        conn.close()

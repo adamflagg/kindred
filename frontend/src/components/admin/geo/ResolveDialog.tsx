@@ -11,10 +11,11 @@
  *   Lat/lng input fields for adding coordinates to an existing canonical.
  */
 
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL } from '../../../kit/tokens'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { LoadError } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
@@ -74,7 +75,13 @@ export function ResolveDialog({
   const [lat, setLat] = useState('')
   const [lng, setLng] = useState('')
 
-  const { data: allCanonicals } = useAllCanonicals(category, year, !searchAll)
+  const {
+    data: allCanonicals,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = useAllCanonicals(category, year, !searchAll)
   const createOverride = useCreateOverride()
 
   // Client-side filtering of prefetched canonicals
@@ -216,7 +223,7 @@ export function ResolveDialog({
 
           <div className="flex justify-end pt-2">
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveCoords()}
               disabled={coordsSaveDisabled}
             >
@@ -294,27 +301,30 @@ export function ResolveDialog({
             </SearchPickList>
           )}
 
-          {filteredResults.length === 0 &&
+          {isLoading && <StateLine className="px-2">Loading entries...</StateLine>}
+          {isLoadingError && (
+            <LoadError label="entry" error={error} onRetry={() => void refetch()} frame={false} />
+          )}
+
+          {allCanonicals &&
+            filteredResults.length === 0 &&
             searchAll &&
             searchQuery.trim().length > 0 &&
             searchQuery.trim().length < 3 && (
-              <StateLine tone="mutedSm" className="px-2">
-                Type 3+ characters to search all entries.
-              </StateLine>
+              <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
             )}
 
-          {filteredResults.length === 0 &&
+          {allCanonicals &&
+            filteredResults.length === 0 &&
             (!searchAll || searchQuery.trim().length >= 3) &&
             searchQuery.trim() && (
-              <StateLine tone="mutedSm" className="px-2">
-                No matching entries found.
-              </StateLine>
+              <StateLine className="px-2">No matching entries found.</StateLine>
             )}
 
           {/* Save selected + Create new */}
           <div className="border-border flex items-center justify-between border-t pt-3">
             <button
-              className={BUTTON_LOOK.forestTextSm}
+              className={`${KIT_LINK_CELL} inline-flex items-center gap-2`}
               onClick={() => {
                 setShowCreateForm(true)
                 setNewCanonicalName(gapName)
@@ -325,7 +335,7 @@ export function ResolveDialog({
             </button>
 
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveMapping()}
               disabled={!selectedEntry || createOverride.isPending}
             >
@@ -381,11 +391,11 @@ export function ResolveDialog({
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button className={BUTTON_LOOK.lodgeGhostMd} onClick={() => setShowCreateForm(false)}>
+            <button className={KIT_BTN2} onClick={() => setShowCreateForm(false)}>
               Back
             </button>
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleCreateNew()}
               disabled={!newCanonicalName.trim() || createOverride.isPending}
             >

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { stubWindowReportError } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { makeImpossibilityReport } from '../../test/impossibilityReport'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -80,7 +80,7 @@ describe('state capture: validation modals', () => {
     expectFixture(
       'state',
       'pre-validation-results-modal-all-clear',
-      normalisedOuterHtml(screen.getByText(/No conflicts found\./).parentElement as Element)
+      stateOuterHtml(screen.getByText(/No conflicts found\./).parentElement as Element)
     )
   })
   it('PreValidationResultsModal camper fallback', async () => {
@@ -98,7 +98,7 @@ describe('state capture: validation modals', () => {
     expectFixture(
       'state',
       'pre-validation-results-modal-camper-fallback',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('PostValidationResultsModal all clear', () => {
@@ -136,7 +136,7 @@ describe('state capture: validation modals', () => {
     expectFixture(
       'state',
       'post-validation-results-modal-all-clear',
-      normalisedOuterHtml(screen.getByText(/No issues detected\./).parentElement as Element)
+      stateOuterHtml(screen.getByText(/No issues detected\./).parentElement as Element)
     )
   })
   it('PostValidationResultsModal camper fallback', async () => {
@@ -185,7 +185,7 @@ describe('state capture: validation modals', () => {
     expectFixture(
       'state',
       'post-validation-results-modal-camper-fallback',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
 })

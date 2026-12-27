@@ -7,7 +7,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { AuthContext } from '../../contexts/AuthContext'
 import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const roles = vi.hoisted(
@@ -53,7 +53,7 @@ describe('state capture: modal and menu lines', () => {
     expectFixture(
       'state',
       'view-as-switcher-roles-loading',
-      normalisedOuterHtml(screen.getByText('Loading roles…'))
+      stateOuterHtml(screen.getByText('Loading roles…'))
     )
   })
   it('ViewAsSwitcher roles failed', () => {
@@ -62,7 +62,7 @@ describe('state capture: modal and menu lines', () => {
     expectFixture(
       'state',
       'view-as-switcher-roles-failed',
-      normalisedOuterHtml(screen.getByText(/Couldn.t load roles/))
+      stateOuterHtml(screen.getByText(/Couldn.t load roles/))
     )
   })
   it('GraphFilterTree no match', () => {
@@ -81,7 +81,7 @@ describe('state capture: modal and menu lines', () => {
     expectFixture(
       'state',
       'graph-filter-tree-no-match',
-      normalisedOuterHtml(screen.getByText('No matching units or bunks.'))
+      stateOuterHtml(screen.getByText('No matching units or bunks.'))
     )
   })
   it('CohortDrillDownModal none', () => {
@@ -98,7 +98,7 @@ describe('state capture: modal and menu lines', () => {
     expectFixture(
       'state',
       'cohort-drill-down-modal-none',
-      normalisedOuterHtml(screen.getByText('No other campers in this session match.'))
+      stateOuterHtml(screen.getByText('No other campers in this session match.'))
     )
   })
 })

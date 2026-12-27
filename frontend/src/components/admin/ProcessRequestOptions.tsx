@@ -11,8 +11,7 @@ import { useStaffCorrectionCount } from '../../hooks/useStaffCorrectionCount'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
-import { KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -328,7 +327,7 @@ export default function ProcessRequestOptions({
             type="button"
             onClick={onClose}
             disabled={isProcessing}
-            className={`${BUTTON_LOOK.plainOutlineSmProcessRequestOptions} flex-1`}
+            className={`${KIT_BTN2} flex-1`}
           >
             Cancel
           </button>
@@ -336,7 +335,7 @@ export default function ProcessRequestOptions({
             type="button"
             onClick={handleSubmit}
             disabled={isProcessing}
-            className={`${BUTTON_LOOK.tealBlock} flex-1`}
+            className={`${KIT_BTN} flex-1`}
           >
             {isProcessing ? (
               <>

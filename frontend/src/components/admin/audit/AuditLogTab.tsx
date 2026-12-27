@@ -7,7 +7,7 @@
  * the structured entry (auditSentences.ts). No expandable rows: hovering the
  * time shows the full date, seconds and IP.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -27,7 +27,7 @@ import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { Card } from '../../../kit/CardSurface'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { Segmented } from '../../../kit/Segmented'
@@ -113,7 +113,7 @@ function Value({
       <Chip shape="value" tone={tone} className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}>
         {value}
       </Chip>
-      <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
+      <button type="button" onClick={onShowFull} className={KIT_LINK_SM}>
         full value
       </button>
     </div>
@@ -163,7 +163,7 @@ function BeforeAfterCells({
       <td className={`${LOOK.td} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
-          <button type="button" onClick={onExpand} className={BUTTON_LOOK.linkXs}>
+          <button type="button" onClick={onExpand} className={KIT_LINK_SM}>
             show all {changes.length}
           </button>
         )}
@@ -354,7 +354,13 @@ export function AuditLogTab() {
         values.
       </ToolbarText>
 
-      <QueryGuard isLoading={log.isLoading} error={log.error} data={log.data} label="audit log">
+      <QueryGuard
+        isLoading={log.isLoading}
+        error={log.error}
+        data={log.data}
+        label="audit log"
+        onRetry={() => void log.refetch()}
+      >
         {(page) => (
           <>
             <ToolbarRow variant="auditCountLine">
@@ -365,9 +371,7 @@ export function AuditLogTab() {
             </ToolbarRow>
             <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
-                <StateLine tone="muted" as="div" className="p-10 text-center">
-                  No events match.
-                </StateLine>
+                <EmptyPanel frame={false} title="No events match." />
               ) : (
                 <div className="overflow-x-auto">
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After
@@ -376,7 +380,7 @@ export function AuditLogTab() {
                   <table className={LOOK.table}>
                     <thead className={LOOK.thead}>
                       <tr>
-                        <th className={`${LOOK.th} w-[130px]`}>When</th>
+                        <th className={`${LOOK.th} w-[166px]`}>When</th>
                         <th className={`${LOOK.th} w-[140px]`}>Who</th>
                         <th className={`${LOOK.th} w-[100px]`}>Type</th>
                         <th className={LOOK.th}>What happened</th>

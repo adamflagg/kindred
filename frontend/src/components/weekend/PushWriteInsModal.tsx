@@ -65,13 +65,13 @@ import {
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel } from '../../kit/States'
 import { StatTile } from '../../kit/Tiles'
 import { NoSizeMark } from './NoSizeMark'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows, writtenRows } from './pushCounts'
 import { VERDICT_TONE } from './verdictTone'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 /** Which screen the modal is showing. */
 export type PushStage = 'report' | 'deck' | 'done'
@@ -246,9 +246,11 @@ function ReportScreen({
 }) {
   if (preview.buildings.length === 0) {
     return (
-      <StateLine tone="mutedSm">
-        This scenario&rsquo;s write-ins already match CampMinder. Nothing to push.
-      </StateLine>
+      <EmptyPanel
+        frame={false}
+        title={<>This scenario&rsquo;s write-ins already match CampMinder.</>}
+        detail="Nothing to push."
+      />
     )
   }
 
@@ -278,16 +280,11 @@ function ReportScreen({
       </div>
       <div className="flex justify-end">
         {decisionCount > 0 ? (
-          <button type="button" className={BUTTON_LOOK.lodgePrimary} onClick={onReview}>
+          <button type="button" className={KIT_BTN} onClick={onReview}>
             {`Review ${String(decisionCount)} decision${decisionCount === 1 ? '' : 's'} →`}
           </button>
         ) : (
-          <button
-            type="button"
-            className={BUTTON_LOOK.lodgePrimaryDim}
-            disabled={isPushing}
-            onClick={onPush}
-          >
+          <button type="button" className={KIT_BTN} disabled={isPushing} onClick={onPush}>
             {isPushing
               ? 'Pushing…'
               : `Push ${String(pushCount)} write-in${pushCount === 1 ? '' : 's'}`}
@@ -354,7 +351,7 @@ function PushSuccessScreen({
   driftBuildings: readonly string[] | null
 }) {
   if (result.no_op) {
-    return <StateLine tone="mutedSm">Nothing to push — every write-in already matches.</StateLine>
+    return <EmptyPanel frame={false} title="Nothing to push — every write-in already matches." />
   }
 
   return (
@@ -383,12 +380,7 @@ function PushSuccessScreen({
         </p>
       )}
       <div className="flex justify-end">
-        <button
-          type="button"
-          className={BUTTON_LOOK.lodgeSecondaryDim}
-          disabled={isUnpushing}
-          onClick={onUnpush}
-        >
+        <button type="button" className={KIT_BTN2} disabled={isUnpushing} onClick={onUnpush}>
           {isUnpushing ? 'Unpushing…' : 'Unpush'}
         </button>
       </div>
@@ -409,7 +401,7 @@ function UnpushSuccessScreen({
         {`Unpushed — restored ${String(result.restored)}, deleted ${String(result.deleted)}.`}
       </p>
       <div className="flex justify-end">
-        <button type="button" className={BUTTON_LOOK.lodgeSecondary} onClick={onBackToReport}>
+        <button type="button" className={KIT_BTN2} onClick={onBackToReport}>
           Back to report
         </button>
       </div>
@@ -579,6 +571,8 @@ export function PushWriteInsModal({
         error={query.error}
         data={query.data}
         label="push preview"
+        onRetry={() => void query.refetch()}
+        frame={false}
         emptyMessage="This scenario's write-ins already match CampMinder. Nothing to push."
       >
         {(preview) => {

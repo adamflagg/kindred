@@ -215,9 +215,11 @@ export function AidOnNoRequestPanel({ pool }: { readonly pool: string | null }) 
     <div data-testid="aid-on-no-request" className="py-1">
       <QueryGuard
         isLoading={read.isLoading}
-        error={read.data ? null : read.error}
+        error={read.error}
         data={read.data}
         label="CampMinder aid on no request"
+        onRetry={() => void read.refetch()}
+        frame={false}
       >
         {(data) => <Lines read={data} rows={rows} view={view} pool={pool} />}
       </QueryGuard>

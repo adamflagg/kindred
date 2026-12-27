@@ -23,7 +23,7 @@
 import { useState } from 'react'
 
 import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../kit/tokens'
 import type { TimelineRow } from '../../kit/Timeline'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { sessionName } from '../../utils/sessionName'
@@ -54,7 +54,7 @@ export function SeeMembersButton({
       type="button"
       onClick={onClick}
       aria-label={`See members for ${String(year)}`}
-      className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ${className} flex-shrink-0`}
+      className={`${KIT_LINK_SM} ${className} flex-shrink-0`}
     >
       See members
     </button>
@@ -157,7 +157,7 @@ export function HouseholdHistorySection({
   householdCmId,
   currentYear,
 }: HouseholdHistorySectionProps) {
-  const { data, isLoading, error } = useHouseholdJourney(householdCmId)
+  const { data, isLoading, error, isRefetchError, refetch } = useHouseholdJourney(householdCmId)
   const [open, setOpen] = useState(true)
   const [openRow, setOpenRow] = useState<HouseholdJourneyRow | null>(null)
 
@@ -173,7 +173,9 @@ export function HouseholdHistorySection({
         emptyText="No family camp history on file"
         rows={historyRows(years, currentYear, setOpenRow)}
         isLoading={isLoading}
-        error={error}
+        error={isRefetchError ? null : error}
+        refreshFailed={isRefetchError}
+        onRetry={() => void refetch()}
         // No badge until there is a record: "0" over a spinner calls a returning family a first-timer.
         note={years.length > 0 ? years.length : undefined}
         open={open}

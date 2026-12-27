@@ -16,13 +16,14 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
+import { FailedLine } from '../../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN_DANGER2, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface CanonicalReferenceListProps {
   category: GeoCategory
@@ -51,7 +52,7 @@ export function CanonicalReferenceList({
   const [sortMode, setSortMode] = useState<SortMode>('popular')
   const [expandedName, setExpandedName] = useState<string | null>(null)
 
-  const { data, isLoading, isError } = useAllCanonicals(category, year)
+  const { data, isLoading, isError, refetch } = useAllCanonicals(category, year)
 
   // Client-side filter + sort
   const results = useMemo(() => {
@@ -127,15 +128,20 @@ export function CanonicalReferenceList({
         />
       )}
 
+      {isError && data && <FailedLine className="" onRetry={() => void refetch()} />}
+
       {/* Results */}
       {isLoading ? (
-        <div className="flex items-center justify-center px-4 py-8">
-          <StateLine tone="mutedSm" as="span">
-            Loading entries...
-          </StateLine>
-        </div>
-      ) : isError ? (
-        <ErrorPanel variant="geoDashed" title="Failed to load entries" />
+        <LoadingBlock>Loading entries...</LoadingBlock>
+      ) : isError && !data ? (
+        <ErrorPanel
+          title="Failed to load entries"
+          action={
+            <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+              Try again
+            </button>
+          }
+        />
       ) : results.length > 0 ? (
         <div className="space-y-1">
           {results.map((entry) => (
@@ -156,9 +162,9 @@ export function CanonicalReferenceList({
           ))}
         </div>
       ) : !hasData ? (
-        <EmptyPanel variant="geoDashed" title="No entries for this category" />
+        <EmptyPanel title="No entries for this category" />
       ) : (
-        <EmptyPanel variant="geoDashed" title="No results found" />
+        <EmptyPanel title="No results found" />
       )}
     </div>
   )
@@ -246,7 +252,7 @@ function CanonicalRow({
         {onMerge && (
           <button
             type="button"
-            className={`${BUTTON_LOOK.forestIconXs} shrink-0`}
+            className={KIT_GLYPH_BTN}
             onClick={() => {
               onMerge(entry)
             }}
@@ -333,7 +339,7 @@ function ExpandedSources({
               {isFuzzy && (
                 <button
                   type="button"
-                  className={`${BUTTON_LOOK.forestTextXsCanonicalReference} ml-1 shrink-0`}
+                  className={`${KIT_LINK_SM} ml-1 inline-flex shrink-0 items-center gap-1`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onReassignSource(src.original_value)
@@ -358,7 +364,7 @@ function ExpandedSources({
               onApprove?.(entry)
             }}
             disabled={approvePending}
-            className={BUTTON_LOOK.forestXsIcon}
+            className={KIT_BTN}
             aria-label="Approve suggested canonical"
           >
             <Check className="h-3 w-3" />
@@ -371,7 +377,7 @@ function ExpandedSources({
               onReject?.(entry)
             }}
             disabled={rejectPending}
-            className={BUTTON_LOOK.redFillXs}
+            className={KIT_BTN_DANGER2}
             aria-label="Reject suggested canonical"
           >
             <X className="h-3 w-3" />

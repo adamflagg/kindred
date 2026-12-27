@@ -41,7 +41,7 @@ import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -74,13 +74,17 @@ import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
 import { Checkbox } from '../kit/Checkbox'
+
+/** Stands where the Split window names a source, when the read that tells it failed. */
+const SOURCE_UNREAD = "source couldn't be read"
 
 /** How many requesters a partly failed bulk action names before "and N more". */
 const MAX_FAILED_NAMES = 5
@@ -374,7 +378,14 @@ export default function RequestReviewPanel({
   // status = "resolved". RequestReviewPanel exists to surface pending
   // and declined rows for staff approval; the status filter is dynamic,
   // driven by `filters.statuses` below.
-  const { data: requests = [], isLoading } = useQuery({
+  const {
+    data: requests = [],
+    isLoading,
+    error: requestsError,
+    isLoadingError: requestsFailed,
+    isRefetchError: requestsStale,
+    refetch: refetchRequests,
+  } = useQuery({
     queryKey: ['bunk-requests', sessionId, relatedSessionIds, year, queryKeyFilters],
     queryFn: async () => {
       let filterStr = liveRequestsFilter([sessionId, ...relatedSessionIds], year)
@@ -460,7 +471,12 @@ export default function RequestReviewPanel({
   // Staff-review exemption: absorbed-request lookup for the split modal.
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
   // These never feed satisfaction views, alerts, badges, or dots.
-  const { data: absorbedRequestsData = [], isLoading: isLoadingAbsorbedRequests } = useQuery({
+  const {
+    data: absorbedRequestsData = [],
+    isLoading: isLoadingAbsorbedRequests,
+    isLoadingError: absorbedRequestsFailed,
+    refetch: refetchAbsorbedRequests,
+  } = useQuery({
     queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
@@ -474,7 +490,12 @@ export default function RequestReviewPanel({
   })
 
   // Which source was the kept request's own: the merge wrote over it with the strongest one.
-  const { data: ownSourceLinks, isLoading: isLoadingOwnSourceLink } = useQuery({
+  const {
+    data: ownSourceLinks,
+    isLoading: isLoadingOwnSourceLink,
+    isLoadingError: ownSourceLinkFailed,
+    refetch: refetchOwnSourceLink,
+  } = useQuery({
     queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
@@ -484,6 +505,23 @@ export default function RequestReviewPanel({
     },
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
+
+  // Its merged-in requests usually tell (`ownSourceField`), else its own link does. With neither, it is not known: the
+  // strongest source is likely another request's.
+  const splitOwnSource = useMemo(() => {
+    if (!requestToSplit) return undefined
+    const linked = ownSourceLinks?.[0]?.source_field
+    const link = !linked && (ownSourceLinkFailed || absorbedRequestsFailed) ? SOURCE_UNREAD : linked
+    // An unread list explains nothing, so nothing may be read off it.
+    const mergedIn = absorbedRequestsFailed ? [requestToSplit] : absorbedRequestsData
+    return ownSourceField(requestToSplit, mergedIn, link) || 'Unknown'
+  }, [
+    requestToSplit,
+    absorbedRequestsData,
+    absorbedRequestsFailed,
+    ownSourceLinks,
+    ownSourceLinkFailed,
+  ])
 
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
@@ -506,9 +544,7 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field:
-          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
-          'Unknown',
+        source_field: splitOwnSource ?? 'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -534,7 +570,7 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData, ownSourceLinks])
+  }, [requestToSplit, absorbedRequestsData, splitOwnSource])
 
   // Loading state includes both the request itself and absorbed requests
   const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
@@ -543,7 +579,11 @@ export default function RequestReviewPanel({
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
 
   // Lazy load source links for expanded merged request dropdown
-  const { data: expandedSourceLinksData = [], isLoading: isLoadingExpandedSourceLinks } = useQuery({
+  const {
+    data: expandedSourceLinksData = [],
+    isLoading: isLoadingExpandedSourceLinks,
+    isLoadingError: expandedSourceLinksFailed,
+  } = useQuery({
     queryKey: ['expanded-source-links', expandedMergedRequestId],
     queryFn: async () => {
       if (!expandedMergedRequestId) return []
@@ -1078,6 +1118,7 @@ export default function RequestReviewPanel({
 
   return (
     <>
+      {requestsStale && <FailedLine onRetry={() => void refetchRequests()} />}
       <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
         <ToolbarRow variant="requestsHead">
@@ -1107,7 +1148,7 @@ export default function RequestReviewPanel({
           />
 
           {/* Create Button */}
-          <button onClick={() => createDialog.open(true)} className={BUTTON_LOOK.lodgePrimaryTouch}>
+          <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Create</span>
           </button>
@@ -1130,7 +1171,7 @@ export default function RequestReviewPanel({
                 )
               }}
               disabled={updateRequestMutation.isPending}
-              className={BUTTON_LOOK.lodgeSecondaryTouch}
+              className={KIT_BTN2}
               title={undoStack.peek()?.label ?? 'Undo last action'}
               aria-label={`Undo (${undoStack.stackSize})`}
             >
@@ -1139,8 +1180,10 @@ export default function RequestReviewPanel({
             </button>
           )}
 
-          {/* Total count */}
-          <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          {/* Total count: none until the list is read, never "0 total" */}
+          {!isLoading && !requestsFailed && (
+            <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          )}
         </ToolbarRow>
 
         {/* Filter Bar — always visible, single row */}
@@ -1291,13 +1334,16 @@ export default function RequestReviewPanel({
             }}
           >
             {isLoading ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                Loading requests...
-              </StateLine>
+              <LoadingBlock>Loading requests...</LoadingBlock>
+            ) : requestsFailed ? (
+              <LoadError
+                label="request"
+                error={requestsError}
+                onRetry={() => void refetchRequests()}
+                frame={false}
+              />
             ) : sortedRequests.length === 0 ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                No requests match the current filters
-              </StateLine>
+              <EmptyPanel frame={false} title="No requests match the current filters" />
             ) : (
               <>
                 {/* Desktop Table Layout */}
@@ -1357,9 +1403,13 @@ export default function RequestReviewPanel({
                                         Contributing Sources
                                       </h4>
                                       {isLoadingExpandedSourceLinks ? (
-                                        <LoadingBlock variant="inline">
+                                        <StateLine loading as="div">
                                           Loading source details...
-                                        </LoadingBlock>
+                                        </StateLine>
+                                      ) : expandedSourceLinksFailed ? (
+                                        <StateLine tone="error" as="div">
+                                          Couldn&apos;t load the source details.
+                                        </StateLine>
                                       ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
                                           {contributingSources.map((source, idx) => {
@@ -1650,6 +1700,12 @@ export default function RequestReviewPanel({
             request={splitDialog.data}
             sourceLinks={sourceLinks}
             isLoadingSourceLinks={isLoadingSourceLinks}
+            sourceLinksFailed={absorbedRequestsFailed}
+            ownSourceFailed={ownSourceLinkFailed && splitOwnSource === SOURCE_UNREAD}
+            onRetrySources={() => {
+              if (absorbedRequestsFailed) void refetchAbsorbedRequests()
+              if (ownSourceLinkFailed) void refetchOwnSourceLink()
+            }}
             onSplitComplete={() => {
               splitDialog.close()
               toast.success('Request split successfully')
@@ -1678,17 +1734,14 @@ export default function RequestReviewPanel({
               </div>
             </div>
             <div className="flex justify-end gap-3">
-              <button
-                onClick={handleCancelConflict}
-                className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-              >
+              <button onClick={handleCancelConflict} className={KIT_BTN2}>
                 Cancel
               </button>
-              <button onClick={handleMergeConflict} className={BUTTON_LOOK.solidMdIcon}>
+              <button onClick={handleMergeConflict} className={KIT_BTN}>
                 <GitMerge className="h-4 w-4" />
                 Merge Requests
               </button>
-              <button onClick={handleProceedDespiteConflict} className={BUTTON_LOOK.amberMd}>
+              <button onClick={handleProceedDespiteConflict} className={KIT_BTN2}>
                 Create Anyway
               </button>
             </div>
@@ -1719,7 +1772,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkApprove}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.forestTouch}
+            className={KIT_BTN}
           >
             <CheckCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Approve</span>
@@ -1727,7 +1780,7 @@ export default function RequestReviewPanel({
           {mergeEligibility.canMerge && (
             <button
               onClick={() => openMergeFor(selectedRequests)}
-              className={BUTTON_LOOK.solidTouch}
+              className={KIT_BTN}
               title="Merge these two requests into one"
             >
               <GitMerge className="h-4 w-4" />
@@ -1737,7 +1790,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkReject}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.dangerFill}
+            className={KIT_BTN_DANGER}
           >
             <XCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Reject</span>
@@ -1778,11 +1831,7 @@ export default function RequestReviewPanel({
               : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
           </p>
           <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setBulkConfirm(null)}
-              className={BUTTON_LOOK.mutedTextSmRequestReview}
-            >
+            <button type="button" onClick={() => setBulkConfirm(null)} className={KIT_BTN2}>
               Cancel
             </button>
             <button
@@ -1791,9 +1840,7 @@ export default function RequestReviewPanel({
                 handleBulkConfirm(bulkConfirm.action)
                 setBulkConfirm(null)
               }}
-              className={
-                bulkConfirm.action === 'approve' ? BUTTON_LOOK.approveMd : BUTTON_LOOK.rejectMd
-              }
+              className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
             >
               {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
             </button>

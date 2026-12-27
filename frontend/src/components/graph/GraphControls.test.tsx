@@ -10,8 +10,6 @@ import userEvent from '@testing-library/user-event'
 import GraphControls from './GraphControls'
 
 const baseProps = {
-  showLabels: true,
-  onToggleLabels: vi.fn(),
   showHelp: false,
   onToggleHelp: vi.fn(),
   isExpanded: false,
@@ -22,21 +20,9 @@ const baseProps = {
 }
 
 describe('GraphControls', () => {
-  describe('label toggle', () => {
-    it('calls onToggleLabels when the label button is clicked', () => {
-      const onToggleLabels = vi.fn()
-      render(<GraphControls {...baseProps} onToggleLabels={onToggleLabels} showLabels={true} />)
-      fireEvent.click(screen.getByTitle('Hide labels'))
-      expect(onToggleLabels).toHaveBeenCalledTimes(1)
-    })
-
-    it('shows Hide-labels title when showLabels is true and Show-labels when false', () => {
-      const { rerender } = render(<GraphControls {...baseProps} showLabels={true} />)
-      expect(screen.getByTitle('Hide labels')).toBeInTheDocument()
-
-      rerender(<GraphControls {...baseProps} showLabels={false} />)
-      expect(screen.getByTitle('Show labels')).toBeInTheDocument()
-    })
+  it('has no names toggle: names are always drawn', () => {
+    render(<GraphControls {...baseProps} />)
+    expect(screen.queryByTitle(/labels/i)).not.toBeInTheDocument()
   })
 
   describe('zoom controls', () => {
@@ -93,8 +79,6 @@ describe('GraphControls rendering', () => {
   it('renders filterButton slot when provided', () => {
     render(
       <GraphControls
-        showLabels={true}
-        onToggleLabels={() => {}}
         showHelp={false}
         onToggleHelp={() => {}}
         isExpanded={false}

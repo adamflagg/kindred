@@ -1,10 +1,10 @@
 import type { ReactNode, ErrorInfo } from 'react'
 import { Component } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { ErrorPanel } from '../kit/States'
+import { EmptyPanel, ErrorPanel } from '../kit/States'
 import { isChunkLoadError } from '../utils/chunkLoadError'
 import { shouldAutoReload, autoReload } from '../utils/autoReload'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 interface Props {
   children: ReactNode
@@ -70,12 +70,13 @@ export class ErrorBoundary extends Component<Props, State> {
       if (isChunkLoadError(this.state.error)) {
         return (
           <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
-            <ErrorPanel
-              variant="update"
+            <EmptyPanel
+              className="w-full max-w-md"
+              icon={RefreshCw}
               title="App Update Available"
               detail="A new version of the app has been deployed. Please reload the page to get the latest updates."
               action={
-                <button onClick={this.handleReload} className={BUTTON_LOOK.blueMdIcon}>
+                <button onClick={this.handleReload} className={KIT_BTN}>
                   <RefreshCw className="h-4 w-4" />
                   Reload Page
                 </button>
@@ -89,11 +90,11 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
           <ErrorPanel
-            variant="boundary"
+            className="w-full max-w-md"
             title="Something went wrong"
             detail={this.state.error?.message ?? 'An unexpected error occurred'}
             action={
-              <button onClick={this.reset} className={BUTTON_LOOK.redMdRounded}>
+              <button onClick={this.reset} className={KIT_BTN}>
                 Try again
               </button>
             }

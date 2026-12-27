@@ -219,6 +219,8 @@ export function GuestDetailsPanel({
         rows={journeyRows}
         isLoading={journey.isLoading}
         error={journey.error}
+        refreshFailed={journey.refreshFailed}
+        onRetry={journey.retry}
         note={journeyRows.length > 0 ? journeyRows.length : undefined}
         open={journeyOpen}
         onToggle={() => {

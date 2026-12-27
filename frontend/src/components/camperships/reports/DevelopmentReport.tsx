@@ -5,7 +5,7 @@ import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidDevelopment } from '../../../hooks/camperships/useAidDevelopment'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, StateLine } from '../../../kit/States'
 import { aidHref, type AidView } from '../view/asOf'
 import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { campToday, formatShortDate } from '../../../kit/dates'
@@ -130,9 +130,10 @@ export function DevelopmentReport({ view }: { view: AidView }) {
       />
       <QueryGuard
         isLoading={development.isLoading}
-        error={data ? null : development.error}
+        error={development.error}
         data={data}
         label="the Development report"
+        onRetry={() => void development.refetch()}
       >
         {(read) => {
           const capped = cappedWords(read)
@@ -149,7 +150,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
               rows={rows}
               csvFilename={developmentCsvName(view, 'report')}
               link={link}
-              {...(emptyWords === null ? {} : { emptyBody: emptyWords })}
+              {...(emptyWords === null ? {} : { emptyBody: <EmptyPanel title={emptyWords} /> })}
               footnote={
                 lines.length === 0
                   ? undefined
@@ -164,7 +165,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
         }}
       </QueryGuard>
       {definitions.error && definitions.entries.length === 0 ? (
-        <StateLine tone="mutedXs" className="mt-3">
+        <StateLine small className="mt-3">
           The definitions for these figures couldn&apos;t load.
         </StateLine>
       ) : (

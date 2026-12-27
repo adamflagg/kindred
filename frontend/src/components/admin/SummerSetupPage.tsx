@@ -4,7 +4,8 @@ import { useLocation, useParams } from 'react-router'
 import { PageBand } from '../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Save, RotateCcw, Search, TreePine, X } from 'lucide-react'
-import { EmptyPanel, ErrorPanel, Spinner, SpinnerRing } from '../../kit/States'
+import { FailedLine } from '../../kit/QueryGuard'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
@@ -15,7 +16,7 @@ import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from '../../config/summerSetup'
 import { keepSeason } from '../../utils/programUrls'
 import { askConfirm } from '../../kit/confirm'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../kit/tokens'
 
 export function SummerSetupPage() {
   const { tab } = useParams<{ tab?: string }>()
@@ -26,7 +27,7 @@ export function SummerSetupPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [editedValues, setEditedValues] = useState<Record<string, string>>({})
 
-  const { data: solverConfigData, isLoading, error } = useSolverConfig()
+  const { data: solverConfigData, isLoading, error, refetch } = useSolverConfig()
   const updateConfig = useUpdateSolverConfig()
   const resetConfig = useResetSolverConfig()
 
@@ -117,7 +118,7 @@ export function SummerSetupPage() {
     }
   }
 
-  const ready = !isLoading && !error
+  const ready = solverConfigData !== undefined
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -149,25 +150,18 @@ export function SummerSetupPage() {
           <button
             onClick={handleResetToDefaults}
             disabled={resetConfig.isPending}
-            className={`${BUTTON_LOOK.redTextSm} ml-auto`}
+            className={`${KIT_BTN_DANGER2} ml-auto`}
             title="Reset all settings to factory defaults"
           >
-            {resetConfig.isPending ? (
-              <Spinner icon="refresh" size="4" />
-            ) : (
-              <RotateCcw className="h-4 w-4" />
-            )}
+            {resetConfig.isPending ? <Spinner size="4" /> : <RotateCcw className="h-4 w-4" />}
             Reset to Defaults
           </button>
         )}
       </nav>
 
-      {isLoading && (
-        <div className="flex items-center justify-center py-20">
-          <SpinnerRing variant="lodge" />
-        </div>
-      )}
-      {error && <ErrorPanel variant="config" title="Failed to load configuration" />}
+      {isLoading && <LoadingBlock />}
+      {error && ready && <FailedLine onRetry={() => void refetch()} />}
+      {error && !ready && <ErrorPanel title="Failed to load configuration" />}
 
       {ready && (
         <div>
@@ -199,25 +193,21 @@ export function SummerSetupPage() {
             ))}
 
             {filteredSections.length === 0 && (
-              <EmptyPanel variant="config" icon={Search} title="No settings found" />
+              <EmptyPanel icon={Search} title="No settings found" />
             )}
           </div>
 
           {/* Floating Action Buttons */}
           {hasChanges && (
             <ToolbarRow variant="floatingSave">
-              <button
-                onClick={handleDiscard}
-                className={BUTTON_LOOK.mutedOutlineLg}
-                title="Discard unsaved changes"
-              >
+              <button onClick={handleDiscard} className={KIT_BTN2} title="Discard unsaved changes">
                 <X className="h-5 w-5" />
                 <span className="hidden sm:inline">Discard</span>
               </button>
               <button
                 onClick={saveAllChanges}
                 disabled={updateConfig.isPending}
-                className={BUTTON_LOOK.forestSaveLg}
+                className={KIT_BTN}
               >
                 {updateConfig.isPending ? (
                   <>

@@ -72,10 +72,6 @@ describe('Card', () => {
     expect(root(parchment.container).getAttribute('class')).toBe(
       'card-lodge bg-parchment-100/30 dark:bg-bark-900/20'
     )
-    const strong = render(<Card tint="parchment-strong">x</Card>)
-    expect(root(strong.container).getAttribute('class')).toBe(
-      'card-lodge bg-parchment-100/50 dark:bg-bark-900/30'
-    )
     const rose = render(<Card tint="rose">x</Card>)
     expect(root(rose.container).getAttribute('class')).toBe(
       'card-lodge !border-rose-200 bg-rose-50 dark:!border-rose-800 dark:bg-rose-950/30'

@@ -45,6 +45,7 @@ describe('card surfaces: staff cabin analysis', () => {
       bunkStaff: new Map(),
       isLoading: false,
       error: null,
+      refetch: vi.fn(),
     })
     const { container } = render(
       <QueryClientProvider

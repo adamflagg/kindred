@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
-import type { GeoCategoryExtended } from './geoCategory'
+import { CATEGORY_LABELS, CATEGORY_PLURALS, type GeoCategoryExtended } from './geoCategory'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
@@ -42,13 +42,6 @@ interface GeoComparisonDetailListProps {
   isOpen?: boolean | undefined
   /** Callback when header is clicked (for controlled mode) */
   onToggle?: (() => void) | undefined
-}
-
-const CATEGORY_PLURALS: Record<GeoCategoryExtended, string> = {
-  city: 'Cities',
-  school: 'Schools',
-  synagogue: 'Synagogues',
-  region: 'Regions',
 }
 
 export function GeoComparisonDetailList({
@@ -81,7 +74,9 @@ export function GeoComparisonDetailList({
           <span className="text-foreground font-medium">{CATEGORY_PLURALS[category]}</span>
           <span className="text-muted-foreground ml-2 text-sm">(0)</span>
         </div>
-        <EmptyPanel variant="geoCompare" title="No data to compare" />
+        <div className="border-border border-t">
+          <EmptyPanel frame={false} title="No data to compare" />
+        </div>
       </Card>
     )
   }
@@ -97,7 +92,7 @@ export function GeoComparisonDetailList({
           ? row.compareValue
           : row.change
   )
-  const singular = CATEGORY_PLURALS[category].slice(0, -1)
+  const singular = CATEGORY_LABELS[category]
 
   return (
     <Card className={`overflow-hidden ${className}`}>
