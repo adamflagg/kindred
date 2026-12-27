@@ -196,7 +196,11 @@ describe('AppNav (nav capture)', () => {
   })
 
   describe('StickyNav held under the header', () => {
-    let observers: { rowAt: (top: number) => void; rootMargin: string | undefined; live: boolean }[]
+    let observers: Array<{
+      rowAt: (top: number) => void
+      rootMargin: string | undefined
+      live: boolean
+    }>
     beforeEach(() => {
       observers = []
       vi.stubGlobal(
