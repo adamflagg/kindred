@@ -101,14 +101,12 @@ describe('AreaFilterBar', () => {
     it('should pass correct props to SessionStatsCompact', () => {
       const bunks = [{ id: '1' }, { id: '2' }]
       const campers = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
-      const defaultCapacity = 12
       const selectedArea = 'all'
       const agSessionCmIds = [1001, 1002]
 
       // Verify the data structure matches expected props
       expect(bunks).toHaveLength(2)
       expect(campers).toHaveLength(3)
-      expect(defaultCapacity).toBe(12)
       expect(selectedArea).toBe('all')
       expect(agSessionCmIds).toHaveLength(2)
     })

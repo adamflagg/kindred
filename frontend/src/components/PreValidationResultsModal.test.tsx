@@ -1063,3 +1063,45 @@ describe('PreValidationResultsModal — off-roster requester (kindred#2689)', ()
     expect(text).toMatch(/#999\s*·\s*\?/)
   })
 })
+
+// Owner, 2026-12-23 (#2942): staff adjust the cabins after a plan exists, so too few beds is one quiet warning.
+describe('PreValidationResultsModal: too few beds', () => {
+  const SHORT = "The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds."
+
+  it('is one amber line, with the beds still in the details and nothing red', () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          valid: true,
+          errors: [],
+          warnings: [SHORT],
+          statistics: {
+            total_campers: 107,
+            total_bunks: 9,
+            total_capacity: 108,
+            total_requests: 5,
+            campers_with_requests: 5,
+            campers_without_requests: 102,
+            capacity_breakdown: {
+              boys: { campers: 97, beds: 96, sufficient: false },
+              girls: { campers: 10, beds: 12, sufficient: true },
+            },
+          },
+          impossibility_report: makeImpossibilityReport({ total_impossible: 0 }),
+        }}
+        sessionLookup={() => 'Session'}
+      />
+    )
+    expect(screen.getByText('1 thing to review')).toBeInTheDocument()
+    expect(screen.getByText(SHORT).parentElement?.className).toContain('amber')
+    expect(screen.queryByText('Capacity Issues')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Details for nerds'))
+    expect(screen.getByText('1 over').className).toContain('amber')
+    expect(screen.getByText('97 / 96')).toBeInTheDocument()
+    expect(screen.queryByText(/must be resolved/)).not.toBeInTheDocument()
+  })
+})

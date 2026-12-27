@@ -16,11 +16,17 @@ right per-bunk attribute — wire it up to a real PB column at that point.
 """
 
 from bunking.logging_config import get_logger
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
+from bunking.models_v2 import DirectBunk
+from bunking.solver.constants import DEFAULT_BUNK_CAPACITY, OVERFLOW_SEATS
 
 from .base import SolverContext
 
 logger = get_logger(__name__)
+
+
+def cabin_limit(bunk: DirectBunk, *, overflow: bool) -> int:
+    """The most campers the solver puts in this cabin."""
+    return min(bunk.capacity, DEFAULT_BUNK_CAPACITY) + (OVERFLOW_SEATS if overflow else 0)
 
 
 def add_cabin_capacity_constraints(ctx: SolverContext) -> None:
@@ -40,7 +46,6 @@ def add_cabin_capacity_constraints(ctx: SolverContext) -> None:
     overflow = ctx.input.allow_overflow
     for bunk_idx, bunk in enumerate(ctx.bunks):
         total = sum(ctx.assignments[(person_idx, bunk_idx)] for person_idx in range(len(ctx.person_ids)))
-        cap = min(bunk.capacity, DEFAULT_BUNK_CAPACITY) + (1 if overflow else 0)
-        ctx.model.Add(total <= cap)
+        ctx.model.Add(total <= cabin_limit(bunk, overflow=overflow))
 
     logger.info(f"Added hard cabin capacity constraints (overflow={overflow})")

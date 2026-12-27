@@ -317,7 +317,7 @@ describe('chip capture 03a: solver and pipeline debug', () => {
     expectFixture('chip', `sweep-panel-pre-check-${key}`, normalisedHtml(container))
   })
 
-  it('PreValidationResultsModal.tsx:162 counts, +N over and a reason group', () => {
+  it('PreValidationResultsModal.tsx:162 counts, too few beds and a reason group', () => {
     const item = {
       request_id: 'r1',
       reason_code: 'grade_compatibility',
@@ -329,9 +329,9 @@ describe('chip capture 03a: solver and pipeline debug', () => {
       bucket: 'material_parent' as const,
     }
     const results = {
-      valid: false,
-      errors: ['Gender capacity issues: Boys: 97 campers, 96 beds (1 OVER)'],
-      warnings: [],
+      valid: true,
+      errors: [],
+      warnings: ["The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds."],
       statistics: {
         total_campers: 30,
         total_bunks: 4,

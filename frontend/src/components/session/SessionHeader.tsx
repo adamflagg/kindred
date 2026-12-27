@@ -58,6 +58,8 @@ export interface SessionHeaderProps {
   respectLocks: boolean
   /** Callback when respectLocks toggle changes */
   onRespectLocksChange: (value: boolean) => void
+  /** The locked cabins, for Pre-Check */
+  lockedBunkCmIds?: number[]
   /** Number of currently locked cabins (0 = full solve, >0 = partial re-solve) */
   lockedCount?: number
   /** Number of unlocked cabins that will be re-solved */
@@ -89,6 +91,7 @@ export default function SessionHeader({
   onRunSolver,
   respectLocks,
   onRespectLocksChange,
+  lockedBunkCmIds,
   lockedCount,
   unlockedCount,
   onShowClearDialog,
@@ -121,6 +124,8 @@ export default function SessionHeader({
             <PreValidateRequestsButton
               sessionCmId={session.cm_id}
               year={currentYear}
+              scenarioId={currentScenario?.id ?? null}
+              {...(lockedBunkCmIds && { lockedBunkCmIds })}
               className="px-3 py-2 text-sm"
             />
           )}

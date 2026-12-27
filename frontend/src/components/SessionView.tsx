@@ -421,6 +421,7 @@ export default function SessionView() {
         onRunSolver={handleRunSolver}
         respectLocks={respectLocks}
         onRespectLocksChange={handleRespectLocksChange}
+        lockedBunkCmIds={lockedBunkCmIdsArray}
         lockedCount={lockedCount}
         unlockedCount={unlockedCount}
         onShowClearDialog={() => setShowClearDialog(true)}
@@ -453,7 +454,6 @@ export default function SessionView() {
             showAgArea={showAgArea}
             bunks={bunks}
             campers={campers}
-            defaultCapacity={defaultBunkCapacity}
             agSessionCmIds={agSessions.map((s) => s.cm_id)}
           />
         )}
