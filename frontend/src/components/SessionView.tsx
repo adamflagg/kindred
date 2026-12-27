@@ -5,6 +5,7 @@ import { socialGraphService } from '../services/socialGraph'
 import { useAuth } from '../contexts/AuthContext'
 import { useYear } from '../hooks/useCurrentYear'
 import type { PersonsResponse } from '../types/pocketbase-types'
+import { useAppChromeHeight } from '../hooks/useAppChromeHeight'
 import { useScenario } from '../hooks/useScenario'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { usePermissions } from '../hooks/usePermissions'
@@ -110,6 +111,7 @@ export default function SessionView() {
   // express the no-snapshot variant, and this is the shape of that gap. The
   // literal is inert; only isOpen and nonce are read.
   const newScenarioDialog = useRetainedDialog<true>()
+  const headerHeight = useAppChromeHeight()
   const [showScenarioManagementModal, setShowScenarioManagementModal] = useState(false)
   const [showClearDialog, setShowClearDialog] = useState(false)
   const [selectedBunkArea, setSelectedBunkArea] = useState<BunkArea>('all')
@@ -447,7 +449,7 @@ export default function SessionView() {
       />
 
       {/* Unified Navigation Region: the tabs, with the board's figures and area filter at the end of their row */}
-      <StickyNav>
+      <StickyNav headerHeight={headerHeight}>
         <SessionTabs
           sessionId={sessionId}
           activeTab={activeTab}

@@ -189,14 +189,20 @@ export function SubBarGroup({
   return <div className={SUB_BAR_GROUP[variant]}>{children}</div>
 }
 
-/** Sticky region holding a page's tabs and filters. */
+/**
+ * Sticky region holding a page's tabs and filters. The app header is sticky too and covers the top of the window:
+ * give `headerHeight` (`useAppChromeHeight`) to keep the region in view under it. Without it the region scrolls
+ * away behind the header.
+ */
 export function StickyNav({
   printHidden = false,
   appChrome = false,
+  headerHeight,
   children,
 }: {
   readonly printHidden?: boolean
   readonly appChrome?: boolean
+  readonly headerHeight?: number
   readonly children: ReactNode
 }) {
   return (
@@ -207,6 +213,7 @@ export function StickyNav({
           ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
           : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
       }
+      style={headerHeight === undefined ? undefined : { top: headerHeight }}
     >
       {children}
     </div>

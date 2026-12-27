@@ -59,6 +59,7 @@ import {
   PushWriteInsEntry,
   ScenarioCompareEntry,
 } from '../components/weekend'
+import { useAppChromeHeight } from '../hooks/useAppChromeHeight'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
 import { useJotformWeekendQueue } from '../hooks/useJotformAdmin'
@@ -186,6 +187,7 @@ export default function WeekendRosterPage() {
   const navigate = useNavigate()
   const { search } = useLocation()
   const { currentYear } = useCurrentYear()
+  const headerHeight = useAppChromeHeight()
   // Gated on bunking.manage, which is what the lodging_* write rules gate on —
   // an admin flag would let the wrong people in and keep bunking staff out.
   const { hasPermission } = usePermissions()
@@ -581,7 +583,7 @@ export default function WeekendRosterPage() {
             <>
               {/* Unified navigation region: the tabs with the weekend's figures at the end of their
                 row, sticky, as the summer session view draws them. */}
-              <StickyNav printHidden={view === 'housing'}>
+              <StickyNav printHidden={view === 'housing'} headerHeight={headerHeight}>
                 <nav className={KIT_TABBAR} aria-label="View">
                   <div className={PAGE_TAB_BAR['row-figures']} role="tablist">
                     {TABS.map((tab) => (

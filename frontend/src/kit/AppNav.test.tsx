@@ -185,6 +185,15 @@ describe('AppNav (nav capture)', () => {
     expect(el().hasAttribute('data-app-chrome')).toBe(true)
   })
 
+  it('StickyNav: under the app header at the height given, and at the top of the window with none', () => {
+    const { container, rerender } = render(<StickyNav>x</StickyNav>)
+    const el = () => container.firstElementChild!
+    expect(el().hasAttribute('style')).toBe(false)
+    rerender(<StickyNav headerHeight={65}>x</StickyNav>)
+    expect(el()).toHaveStyle({ top: '65px' })
+    expectClasses(el(), 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm')
+  })
+
   it('PreviewStrip shell: testId, dark: partners, h-7 container, truncate message, flex-1 spacer then actions', () => {
     const { container } = render(
       <PreviewStrip
