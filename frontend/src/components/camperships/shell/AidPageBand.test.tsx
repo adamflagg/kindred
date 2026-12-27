@@ -30,6 +30,20 @@ describe('AidPageBand (D30: the compact band, no hero)', () => {
     expect(screen.getByText('Season 2027 · as of Oct 1 (live)')).toBeInTheDocument()
   })
 
+  it('puts a lead on a line of its own above the subtitle and the as-of', () => {
+    render(
+      <AidPageBand
+        icon={Inbox}
+        title="The Johnson Family"
+        lead="Emma Johnson · Samuel Johnson"
+        subtitle="555-0100"
+        asOf={{ kind: 'live' }}
+      />
+    )
+    expect(screen.getByText('Emma Johnson · Samuel Johnson')).toHaveClass('block')
+    expect(screen.getByText('555-0100 · as of Oct 1 (live)')).toBeInTheDocument()
+  })
+
   it('turns the date into an amber pill when the page shows a past day (D20)', () => {
     render(
       <AidPageBand

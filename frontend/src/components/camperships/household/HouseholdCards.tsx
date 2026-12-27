@@ -90,7 +90,7 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
  * The household cards (§6.3 item 2; D30, D32; round7.html, blend layout): one card per household
  * with a stake, side by side, each with its stripe and chip, adults, contact, CampMinder link
  * (Decision 20), its share of the money, and which shares it pays. One household has no card:
- * its details fold into the band's subtitle. The county comes from the billing ZIP (#2950) and follows the
+ * the band holds its details (`bandPeople`, `bandSubtitle`). The county comes from the billing ZIP (#2950) and follows the
  * city; a household with no readable ZIP shows none.
  */
 export function HouseholdCards({ page }: { page: ApiAidHouseholdPage }) {

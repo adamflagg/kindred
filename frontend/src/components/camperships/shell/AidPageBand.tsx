@@ -9,6 +9,8 @@ import { Chip } from '../../../kit/Chip'
 interface AidPageBandProps {
   icon: LucideIcon
   title: string
+  /** A line of its own above the subtitle (the household page's adults). */
+  lead?: ReactNode | undefined
   subtitle?: ReactNode | undefined
   /** Money pages pass it (D20: the as-of shows once, here). Pages of counts (Today) leave it out. */
   asOf?: AidAsOf | undefined
@@ -46,6 +48,7 @@ function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }
 export function AidPageBand({
   icon,
   title,
+  lead,
   subtitle,
   asOf,
   asOfTitle,
@@ -59,8 +62,9 @@ export function AidPageBand({
       ? `as of ${formatShortDate(campToday())} (live)`
       : null
   const subtitleNode =
-    subtitle !== undefined || live !== null ? (
+    lead !== undefined || subtitle !== undefined || live !== null ? (
       <>
+        {lead !== undefined && <span className="block">{lead}</span>}
         {subtitle}
         {subtitle !== undefined && live !== null ? ' · ' : null}
         {live}
