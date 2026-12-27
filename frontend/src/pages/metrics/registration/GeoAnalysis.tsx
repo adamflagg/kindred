@@ -167,7 +167,11 @@ export default function GeoAnalysis() {
   const comparing = compareYear !== null && compGeoData !== null
   const anyData =
     geoData.city.length > 0 || geoData.school.length > 0 || geoData.synagogue.length > 0
-  const failed = error ?? comparison?.error ?? null
+  // A later refresh of the other year that fails keeps the numbers already here: only a year never read fails the page
+  const compareFailed = comparison?.data ? null : (comparison?.error ?? null)
+  const failed = error ?? compareFailed
+  const guardLabel =
+    compareFailed && !error && !isLoading ? `${String(compareYear)} geographic` : 'geographic'
   const category = pickedCategory ?? GEO_CATEGORIES.find((c) => geoData[c].length > 0) ?? 'city'
 
   // Compute visible categories for row-pair expand sync
@@ -273,7 +277,7 @@ export default function GeoAnalysis() {
         isLoading={isLoading}
         error={failed}
         data={data}
-        label="geographic"
+        label={guardLabel}
       >
         {(_queryData) => {
           if (!anyData) {

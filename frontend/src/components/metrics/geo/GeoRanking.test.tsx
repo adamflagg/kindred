@@ -73,6 +73,16 @@ describe('GeoRanking', () => {
     expect(base.onCategory).toHaveBeenCalledExactlyOnceWith('school')
   })
 
+  it('starts another kind at its top, not where the last list was scrolled to', () => {
+    const box = () => screen.getByRole('list').parentElement as HTMLElement
+    const { rerender } = render(<GeoRanking {...base} />)
+    box().scrollTop = 400
+    rerender(<GeoRanking {...base} selectedItem="Hillcrest, OR" />)
+    expect(box().scrollTop).toBe(400)
+    rerender(<GeoRanking {...base} category="school" />)
+    expect(box().scrollTop).toBe(0)
+  })
+
   it('opens the campers of a place, and marks it on the map', async () => {
     render(<GeoRanking {...base} category="school" />)
     await userEvent.click(screen.getByRole('button', { name: /Oak Valley Elementary/ }))

@@ -180,6 +180,17 @@ describe('GeoAnalysis, two seasons', () => {
     expect(primary.refetch).toHaveBeenCalledOnce()
     expect(comparison.refetch).toHaveBeenCalledOnce()
   })
+
+  it('names the year that failed', () => {
+    show(query(DATA), query(undefined, { error: new Error('down') }))
+    expect(screen.getByText('Failed to load 2025 geographic data: down')).toBeInTheDocument()
+  })
+
+  it('keeps both years on screen when only a later refresh of the other year fails', () => {
+    show(query(DATA), query(COMPARED, { error: new Error('down') }))
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+  })
 })
 
 describe('the Geographic tour', () => {

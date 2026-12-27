@@ -75,8 +75,8 @@ export function GeoRanking({
       <p data-testid="ranking-print-head" className="hidden text-sm font-semibold print:block">
         {plural} ({formatCount(rows.length)})
       </p>
-      {/* As tall as the map beside it, with the switch above and the files below */}
-      <div className="max-h-[516px] overflow-y-auto pr-1">
+      {/* As tall as the map beside it, with the switch above and the files below; another kind opens at its top */}
+      <div key={category} className="max-h-[516px] overflow-y-auto pr-1">
         <RankList
           label={plural}
           rows={rows}
