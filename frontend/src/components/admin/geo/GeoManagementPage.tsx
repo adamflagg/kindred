@@ -164,7 +164,6 @@ export function GeoManagementPage() {
                 <GeoGapLists
                   gaps={gaps}
                   category={category}
-                  activeOnly={activeOnly}
                   filling={batchResolve.isPending}
                   onResolve={handleOpenResolve}
                   onFillAll={handleBatchResolve}
@@ -185,6 +184,7 @@ export function GeoManagementPage() {
           <CanonicalReferenceList
             category={category}
             year={year}
+            activeOnly={activeOnly}
             onReassignSource={(originalValue) =>
               handleOpenResolve(originalValue, 'non_canonical_grouped')
             }
@@ -205,6 +205,7 @@ export function GeoManagementPage() {
         gapType={resolveDialog.gapType}
         category={category}
         year={year}
+        activeOnly={activeOnly}
       />
 
       {/* Merge dialog */}
@@ -214,6 +215,7 @@ export function GeoManagementPage() {
         sourceCanonical={mergeDialog.sourceCanonical}
         category={category}
         year={year}
+        activeOnly={activeOnly}
       />
     </div>
   )

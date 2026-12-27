@@ -151,11 +151,13 @@ describe('GeoManagementPage', () => {
     expect(screen.getByLabelText(/active enrollees/i)).toBeInTheDocument()
   })
 
-  it('counts campers while only active enrollees are in, and sign-ups when everyone is', async () => {
+  // The server counts each camper once whether the box is ticked or not (owner, 2026-12-26).
+  it('counts campers with the box ticked and without', async () => {
     renderPage()
     expect(screen.getByText('5 campers')).toBeInTheDocument()
     await userEvent.setup().click(screen.getByLabelText(/active enrollees/i))
-    expect(screen.getByText('5 sign-ups')).toBeInTheDocument()
+    expect(useGeoGaps).toHaveBeenLastCalledWith('city', 2025, false)
+    expect(screen.getByText('5 campers')).toBeInTheDocument()
   })
 
   it('calls useGeoPagePrefetch with current category, year, and activeOnly', () => {

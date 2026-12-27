@@ -28,12 +28,10 @@ function statesOf(item: GapItem): string {
 
 function GapRows({
   items,
-  unit,
   action,
   onPick,
 }: {
   items: TypedGap[]
-  unit: string
   action: string
   onPick: (name: string, type: GapType) => void
 }) {
@@ -56,7 +54,7 @@ function GapRows({
             {statesOf(item)}
           </span>
           <span className="text-muted-foreground w-20 shrink-0 text-right text-xs tabular-nums">
-            {formatCount(item.count)} {item.count === 1 ? unit : `${unit}s`}
+            {formatCount(item.count)} {item.count === 1 ? 'camper' : 'campers'}
           </span>
           <button
             type="button"
@@ -74,7 +72,6 @@ function GapRows({
 export function GeoGapLists({
   gaps,
   category,
-  activeOnly,
   filling,
   onResolve,
   onFillAll,
@@ -82,15 +79,12 @@ export function GeoGapLists({
 }: {
   gaps: GapsResponse
   category: GeoCategory
-  /** Only campers enrolled now. Otherwise every sign-up of the season is in, a camper once per session. */
-  activeOnly: boolean
   /** The known names are being given their spots right now. */
   filling: boolean
   onResolve: (name: string, type: string) => void
   onFillAll: () => void
   unmappedRef?: Ref<HTMLElement>
 }) {
-  const unit = activeOnly ? 'camper' : 'sign-up'
   const open = useMemo(
     () =>
       [
@@ -105,7 +99,7 @@ export function GeoGapLists({
     <>
       <section data-testid="names-to-match">
         {open.length > 0 ? (
-          <GapRows items={open} unit={unit} action="Resolve" onPick={onResolve} />
+          <GapRows items={open} action="Resolve" onPick={onResolve} />
         ) : gaps.matched > 0 ? (
           <p className="flex items-center gap-2 px-1.5 py-1 text-sm text-emerald-700 dark:text-emerald-300">
             <CheckCircle className="h-4 w-4" />
@@ -129,7 +123,7 @@ export function GeoGapLists({
               {filling ? 'Filling...' : 'Fill them all in'}
             </button>
           </div>
-          <GapRows items={unmapped} unit={unit} action="Add" onPick={onResolve} />
+          <GapRows items={unmapped} action="Add" onPick={onResolve} />
         </section>
       )}
     </>

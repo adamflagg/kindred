@@ -90,7 +90,7 @@ async def search_canonicals(
     category: GeoCategory = Query(..., description="Category: city, school, or congregation"),
     q: str = Query("", description="Search query (case-insensitive substring match). Empty returns in-use entries."),
     year: int = Query(..., description="Year scope (e.g. 2025)", ge=2000, le=2100),
-    in_use: bool = Query(False, description="If true, only return entries with camper_count > 0"),
+    in_use: bool = Query(False, description="If true, only return names on a sign-up this year, whatever its status"),
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
     session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),

@@ -32,6 +32,8 @@ interface ResolveDialogProps {
   gapType: string
   category: GeoCategory
   year: number
+  /** "Active enrollees only": the names are listed by how many of those campers have them. */
+  activeOnly?: boolean
 }
 
 export function ResolveDialog({
@@ -41,6 +43,7 @@ export function ResolveDialog({
   gapType,
   category,
   year,
+  activeOnly = true,
 }: ResolveDialogProps) {
   const isCoordMode = gapType === 'canonical_no_coords'
 
@@ -81,7 +84,7 @@ export function ResolveDialog({
     isLoadingError,
     error,
     refetch,
-  } = useAllCanonicals(category, year, !searchAll)
+  } = useAllCanonicals(category, year, !searchAll, activeOnly)
   const createOverride = useCreateOverride()
 
   // Client-side filtering of prefetched canonicals

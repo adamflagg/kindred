@@ -25,9 +25,18 @@ interface MergeDialogProps {
   sourceCanonical: string
   category: GeoCategory
   year: number
+  /** "Active enrollees only": whose campers the numbers count. */
+  activeOnly?: boolean
 }
 
-export function MergeDialog({ open, onClose, sourceCanonical, category, year }: MergeDialogProps) {
+export function MergeDialog({
+  open,
+  onClose,
+  sourceCanonical,
+  category,
+  year,
+  activeOnly = true,
+}: MergeDialogProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedEntry, setSelectedEntry] = useState<CanonicalEntry | null>(null)
   const [searchAll, setSearchAll] = useState(false)
@@ -38,7 +47,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
     isLoadingError,
     error,
     refetch,
-  } = useAllCanonicals(category, year, !searchAll)
+  } = useAllCanonicals(category, year, !searchAll, activeOnly)
   const mergeMutation = useMergeCanonical(category, year)
 
   // Client-side filtering: exclude the source canonical and filter by query

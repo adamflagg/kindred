@@ -3039,7 +3039,7 @@ export type CanonicalEntry = {
   /**
    * Camper Count
    *
-   * Number of campers referencing this value
+   * Campers with this value, each once; 0 when none of those counted has it
    */
   camper_count?: number
 }
@@ -21182,7 +21182,7 @@ export type SourceItem = {
   /**
    * Count
    *
-   * Number of occurrences of this raw value
+   * Campers with this raw value, each once; 0 when none of those counted has it
    */
   count: number
   /**
@@ -33967,7 +33967,7 @@ export type SearchCanonicalsApiGeoCanonicalsGetData = {
     /**
      * In Use
      *
-     * If true, only return entries with camper_count > 0
+     * If true, only return names on a sign-up this year, whatever its status
      */
     in_use?: boolean
     /**

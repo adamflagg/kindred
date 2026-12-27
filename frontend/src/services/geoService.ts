@@ -143,16 +143,21 @@ export async function searchCanonicals(
 }
 
 /**
- * Fetch all in-use canonical entries for a category and year.
- * Returns only entries with camper_count > 0. Used for client-side filtering.
+ * Fetch all in-use canonical entries for a category and year. Used for client-side filtering.
+ * With `activeOnly` the counts are of enrolled campers; a name in use that none of them has stays, with a 0.
  */
 export async function fetchAllCanonicals(
   category: string,
   year: number,
   fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
-  inUse = true
+  { inUse, activeOnly }: { inUse: boolean; activeOnly: boolean }
 ): Promise<CanonicalSearchResponse> {
-  const params = new URLSearchParams({ category, year: String(year), in_use: String(inUse) })
+  const params = new URLSearchParams({
+    category,
+    year: String(year),
+    in_use: String(inUse),
+    active_only: String(activeOnly),
+  })
   const response = await fetchWithAuth(`${API_BASE}/canonicals?${params}`)
 
   if (!response.ok) {
@@ -168,9 +173,14 @@ export async function fetchSources(
   category: string,
   canonicalName: string,
   year: number,
-  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+  activeOnly: boolean
 ): Promise<SourcesResponse> {
-  const params = new URLSearchParams({ category, year: String(year) })
+  const params = new URLSearchParams({
+    category,
+    year: String(year),
+    active_only: String(activeOnly),
+  })
   const response = await fetchWithAuth(
     `${API_BASE}/canonicals/${encodeURIComponent(canonicalName)}/sources?${params}`
   )

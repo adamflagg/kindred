@@ -51,7 +51,9 @@ class CanonicalEntry(BaseModel):
     country: str = Field(default="", description="Country code (empty = US)")
     source: str = Field(default="", description="Data source: nces, simplemaps, curated, manual, suggested")
     has_coords: bool = Field(default=False, description="Whether coordinates are available")
-    camper_count: int = Field(default=0, description="Number of campers referencing this value")
+    camper_count: int = Field(
+        default=0, description="Campers with this value, each once; 0 when none of those counted has it"
+    )
 
 
 class CanonicalSearchResponse(BaseModel):
@@ -64,7 +66,7 @@ class SourceItem(BaseModel):
     """A raw value variant that maps to a canonical name."""
 
     original_value: str = Field(description="The original/raw value from source data")
-    count: int = Field(description="Number of occurrences of this raw value")
+    count: int = Field(description="Campers with this raw value, each once; 0 when none of those counted has it")
     confidence: float = Field(description="Normalization confidence score (0.0-1.0)")
     state_distribution: dict[str, int] = Field(
         default_factory=dict,

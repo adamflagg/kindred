@@ -28,6 +28,8 @@ import { KIT_BTN, KIT_BTN_DANGER2, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../k
 export interface CanonicalReferenceListProps {
   category: GeoCategory
   year: number
+  /** "Active enrollees only": whose campers the numbers count. */
+  activeOnly?: boolean
   onReassignSource: (originalValue: string) => void
   onApprove?: (entry: CanonicalEntry) => void
   onReject?: (entry: CanonicalEntry) => void
@@ -41,6 +43,7 @@ type SortMode = 'popular' | 'alpha'
 export function CanonicalReferenceList({
   category,
   year,
+  activeOnly = true,
   onReassignSource,
   onApprove,
   onReject,
@@ -52,7 +55,7 @@ export function CanonicalReferenceList({
   const [sortMode, setSortMode] = useState<SortMode>('popular')
   const [expandedName, setExpandedName] = useState<string | null>(null)
 
-  const { data, isLoading, isError, refetch } = useAllCanonicals(category, year)
+  const { data, isLoading, isError, refetch } = useAllCanonicals(category, year, true, activeOnly)
 
   // Client-side filter + sort
   const results = useMemo(() => {
@@ -150,6 +153,7 @@ export function CanonicalReferenceList({
               entry={entry}
               category={category}
               year={year}
+              activeOnly={activeOnly}
               isExpanded={expandedName === entry.canonical_name}
               onToggle={() => handleToggleExpand(entry.canonical_name)}
               onReassignSource={onReassignSource}
@@ -178,6 +182,7 @@ interface CanonicalRowProps {
   entry: CanonicalEntry
   category: GeoCategory
   year: number
+  activeOnly: boolean
   isExpanded: boolean
   onToggle: () => void
   onReassignSource: (originalValue: string) => void
@@ -192,6 +197,7 @@ function CanonicalRow({
   entry,
   category,
   year,
+  activeOnly,
   isExpanded,
   onToggle,
   onReassignSource,
@@ -205,7 +211,8 @@ function CanonicalRow({
     category,
     entry.canonical_name,
     year,
-    isExpanded
+    isExpanded,
+    activeOnly
   )
 
   const dimmed = entry.camper_count === 0
