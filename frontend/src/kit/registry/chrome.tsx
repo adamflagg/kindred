@@ -173,7 +173,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
     nearest: ['page-head.band-bar'],
-    note: 'solid forest-800, sticky, rounded-2xl, back arrow; only band with a dark: partner',
+    note: 'solid forest-800, rounded-2xl, back arrow; only band with a dark: partner',
     specimen: () => (
       <BackBand
         backTo="/"

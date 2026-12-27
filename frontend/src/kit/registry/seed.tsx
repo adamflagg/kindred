@@ -18,6 +18,7 @@ import { FloatingQueueBadge } from '../FloatingQueueBadge'
 import { FoldPanel, FoldToggle } from '../FoldRow'
 import { Card } from '../CardSurface'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
+import { BeforeAfter, BeforeAfterRow } from '../BeforeAfter'
 import { MatchHead, MatchRow, MatchSearch } from '../MatchList'
 import { MenuRow } from '../MenuRow'
 import { Modal } from '../Modal'
@@ -25,6 +26,7 @@ import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
 import { PageHead } from '../PageHead'
 import { PairCard, PairFrame, PairGhost, PairTag } from '../PairedCards'
+import { SidesGroup, SidesList, SidesRow } from '../SidesList'
 import { NumberBox } from '../NumberBox'
 import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
@@ -904,6 +906,78 @@ export const entries: KitEntry[] = [
   make('cut.cut', 'cut', 'Cut', 'truncates with full text in title', [], () => (
     <Cut text="Emma Johnson and Liam Garcia share a fictional, rather long sentence for the cut." />
   )),
+  make(
+    'table.sides-list',
+    'table',
+    'SidesList',
+    'two sides compared: rows in groups, the count in each coloured heading, the sides named once over their columns',
+    ['table.before-after', 'table.data-table'],
+    () => (
+      <SidesList sides={['In this plan', 'In CampMinder']}>
+        <SidesGroup tone="amber" count={1} title="Different cabin">
+          <SidesRow lead="Rowan Thornquist" sides={['Beta 1', 'Beta 2']} />
+        </SidesGroup>
+        <SidesGroup tone="ok" count={1} title="Only in this plan">
+          <SidesRow lead="Shiloh Achterberg" sides={['Beta 3', 'no cabin']} />
+        </SidesGroup>
+        <SidesGroup tone="red" count={1} title="Only in CampMinder">
+          <SidesRow lead="Pilar Birdsong" sides={['no cabin', 'Alpha 3']} />
+        </SidesGroup>
+        <SidesGroup tone="stone" count={12} title="The same in both" startsClosed>
+          <SidesRow lead="Quiana Voss" sides={['Alpha 1', 'Alpha 1']} />
+        </SidesGroup>
+      </SidesList>
+    )
+  ),
+  make(
+    'table.sides-group',
+    'table',
+    'SidesGroup',
+    'one kind of difference: a coloured heading with its count; the folded kind opens from anywhere on it',
+    ['table.sides-list'],
+    () => <SidesGroup tone="red" count={2} title="Not in scenario" aside="2 write-ins in 1 cabin" />
+  ),
+  make(
+    'table.sides-row',
+    'table',
+    'SidesRow',
+    'one line: who or where, then what each side has; long words wrap',
+    ['table.sides-list'],
+    () => <SidesRow lead="Rowan Thornquist" sides={['Beta 1', 'Beta 2']} />
+  ),
+  make(
+    'table.before-after-row',
+    'table',
+    'BeforeAfterRow',
+    'one figure, before and after; plain when it did not change',
+    ['table.before-after'],
+    () => <BeforeAfterRow label="Families to call" before={5} after={5} />
+  ),
+  make(
+    'table.before-after',
+    'table',
+    'BeforeAfter',
+    'one line a figure, before and after side by side; the arrow is its direction, the colour says better or worse',
+    ['table.sides-list', 'tile.metric'],
+    () => (
+      <BeforeAfter title="How they compare" before="Before" after="After">
+        <BeforeAfterRow
+          label="All requests"
+          before="63%"
+          after="48%"
+          change={{ moved: 'down', verdict: 'worse' }}
+          detail="37 of 59 before, 31 of 64 campers after"
+        />
+        <BeforeAfterRow
+          label="Families to call"
+          before={5}
+          after={4}
+          change={{ moved: 'down', verdict: 'better' }}
+        />
+        <BeforeAfterRow label="Campers placed" before={106} after={102} />
+      </BeforeAfter>
+    )
+  ),
   make('table.data-table', 'table', 'DataTable', "the app's table", [], () => (
     <DataTable
       rows={PEOPLE}
