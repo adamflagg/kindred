@@ -11,8 +11,6 @@ import SessionStatsCompact from '../../components/SessionStatsCompact'
 import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
 import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { WeekendStatsBar } from '../../components/weekend/WeekendStatsBar'
-import { ValidationScoreCard } from '../../pages/ScenarioComparisonPage'
-import type { ValidationResult, ValidationStatistics } from '../../pages/ScenarioComparisonPage'
 import type { Bunk, Camper } from '../../types/app-types'
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import type { SankeyData } from '../../utils/retentionTransforms'
@@ -117,65 +115,6 @@ describe('tile capture: Geo summary', () => {
       <GeoSummaryCards cityCount={42} schoolCount={17} synagogueCount={9} />
     )
     expectFixture('tile', 'geo-summary-no-top', normalisedHtml(container))
-  })
-})
-
-describe('tile capture: validation score panels', () => {
-  function stats(over: Partial<ValidationStatistics>): ValidationResult {
-    return {
-      statistics: {
-        mp_campers_total: 50,
-        mp_campers_with_at_least_one_satisfied: 45,
-        mp_campers_with_all_satisfied: 32,
-        staff_requests: 10,
-        satisfied_staff_requests: 4,
-        staff_request_satisfaction_rate: 0.4,
-        negative_request_violations: 0,
-        isolation_risks: 2,
-        ...over,
-      } as ValidationStatistics,
-      issues: [],
-    }
-  }
-
-  it('score-missing', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Draft B" validation={null} side="right" />
-    )
-    expectFixture('tile', 'score-missing', normalisedHtml(container))
-  })
-
-  it('score-production', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Live" validation={stats({})} side="left" isProduction />
-    )
-    expectFixture('tile', 'score-production', normalisedHtml(container))
-  })
-
-  it('score-left', () => {
-    const { container } = render(
-      <ValidationScoreCard label="Draft A" validation={stats({})} side="left" />
-    )
-    expectFixture('tile', 'score-left', normalisedHtml(container))
-  })
-
-  it('score-right', () => {
-    const { container } = render(
-      <ValidationScoreCard
-        label="Draft B"
-        validation={stats({
-          mp_campers_with_at_least_one_satisfied: 31,
-          mp_campers_with_all_satisfied: 12,
-          staff_requests: 10,
-          satisfied_staff_requests: 9,
-          staff_request_satisfaction_rate: 0.9,
-          negative_request_violations: 3,
-          isolation_risks: 0,
-        })}
-        side="right"
-      />
-    )
-    expectFixture('tile', 'score-right', normalisedHtml(container))
   })
 })
 

@@ -577,7 +577,7 @@ describe('ScenarioCompareModal — the write-in half mirrors the family half', (
     renderModal({
       ...COMPARE,
       write_ins: [
-        { ...abara!, cls: 'conflict', live: delacroix!.live },
+        { ...abara!, cls: 'conflict', live: delacroix!.live! },
         { ...delacroix!, key: 'gamma-3', label: 'Gamma 3', cls: 'remove', draft: [] },
       ],
     })

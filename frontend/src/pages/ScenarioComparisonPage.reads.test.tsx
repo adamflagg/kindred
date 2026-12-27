@@ -109,14 +109,14 @@ async function compare(before?: 'Draft B') {
 }
 
 function expectNoComparison() {
-  expect(screen.queryByText('Total Campers')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('compare-placed')).not.toBeInTheDocument()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^(Export|Moved|New|Gone)/ })).not.toBeInTheDocument()
   expect(screen.queryByText('Pilar Birdsong')).not.toBeInTheDocument()
 }
 const expectComparison = async () => {
   expect(await screen.findByRole('button', { name: 'Moved (1)' })).toBeInTheDocument()
-  expect(screen.getByText('1 before')).toBeInTheDocument()
+  expect(screen.getByTestId('compare-placed')).toHaveTextContent('Campers placed11')
   expect(screen.getByRole('button', { name: 'Export All' })).toBeInTheDocument()
 }
 
@@ -176,6 +176,15 @@ it('still compares a side that is read and truly has nobody in a cabin', async (
   data[FROM_CAMPMINDER] = []
   await compare()
   expect(screen.getByRole('button', { name: 'New (1)' })).toBeInTheDocument()
-  expect(screen.getByText('0 before')).toBeInTheDocument()
+  expect(screen.getByTestId('compare-placed')).toHaveTextContent('Campers placed01')
   expect(screen.getByRole('button', { name: 'Export All' })).toBeInTheDocument()
+})
+
+it('keeps the scores beside the list, on both views, when the cabins cannot be read', async () => {
+  reads.failing.add(FROM_CAMPMINDER)
+  await compare()
+  const heading = screen.getByRole('heading', { name: 'How they compare' })
+  expect(heading.closest('aside')).toHaveClass('lg:sticky')
+  fireEvent.click(screen.getByRole('button', { name: 'Split View' }))
+  expect(screen.getByRole('heading', { name: 'How they compare' })).toBeInTheDocument()
 })
