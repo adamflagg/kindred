@@ -18,6 +18,7 @@ import pytest
 
 from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
+from api.utils.session_metrics import Picked
 
 CURRENT = 2026
 PRIOR = 2025
@@ -322,7 +323,7 @@ class TestRetentionSamePoint:
         assert full.base_season_total == 6
         # A picked session nobody was in leaves the season as it is
         picked = await RetentionService(_repo(BASE_ROWS + PRIOR_ROWS)).calculate_retention(
-            BASE, PRIOR, session_cm_id=999
+            BASE, PRIOR, picked=Picked(session_cm_id=999)
         )
         assert (picked.base_year_total, picked.base_season_total) == (0, 6)
 
