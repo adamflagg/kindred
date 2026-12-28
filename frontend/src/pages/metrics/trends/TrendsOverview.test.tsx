@@ -430,6 +430,45 @@ describe('TrendsOverview — while a read is still on its way', () => {
     expect(row()).not.toHaveTextContent(/▼|▲/)
   })
 
+  const FAILED = "Couldn't load 2025 at the same registration day, so 2026's change is not shown."
+
+  it('says so when it fails, and Try again asks only for that read', () => {
+    const [sameDay, retention] = [vi.fn(), vi.fn()]
+    show(
+      { data: undefined, error: new Error('timed out'), refetch: sameDay },
+      { refetch: retention }
+    )
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(sameDay).toHaveBeenCalledTimes(1)
+    expect(retention).not.toHaveBeenCalled()
+  })
+
+  it('keeps the page, waiting, while Try again asks for it', () => {
+    show({ data: undefined, error: null, isFetched: true })
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    expect(row()).toHaveTextContent('1,927')
+  })
+
+  it('does not dim the page the first time that read is on its way', () => {
+    show({ data: undefined, error: null, isFetched: false })
+    expect(screen.queryByText(/^Loading/)).toBeNull()
+  })
+
+  it.each(['final', 'unavailable'])(
+    'has no such line when nothing waits for that read (%s)',
+    (basis) => {
+      show({ data: undefined, error: new Error('timed out') }, {}, basis)
+      expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument()
+    }
+  )
+
+  it('says when only its refresh failed, and keeps the change', () => {
+    show({ data: SAME_DAY, error: new Error('timed out') })
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(row()).toHaveTextContent('▼ −38')
+  })
+
   it("never uses the last pick's same day for this one", () => {
     show({ data: SAME_DAY, isPlaceholderData: true })
     expect(row()).not.toHaveTextContent(/▼|▲/)
@@ -535,6 +574,31 @@ describe('TrendsOverview — with one session picked', () => {
     show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
     expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
       'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2026: Session 2a (14) in 2025, and Session 2a (5) in 2024.'
+    )
+  })
+
+  it("names what the season before the oldest row added in: that row's retention follows its campers", () => {
+    pick()
+    const season = (year: number, prior: number) => ({
+      year,
+      total: 0,
+      by_gender: [],
+      by_grade: [],
+      added_in: prior === 0 ? [] : [{ name: 'Session 2a', prior }],
+    })
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      ...mockRetentionTrends,
+      data: {
+        ...mockRetentionTrends.data,
+        enrollment_by_year: [season(2023, 7), season(2024, 5), season(2025, 14), season(2026, 0)],
+      },
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+    show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
+    vi.mocked(useRetentionTrends).mockReturnValue(
+      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
+    )
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'Session 2a (14) in 2025, Session 2a (5) in 2024, and Session 2a (7) in 2023.'
     )
   })
 
@@ -741,5 +805,33 @@ describe('TrendsOverview, "Other answers" (ruling 219)', () => {
     const names = screen.getAllByText(/^(Shul \d+|Other answers)$/).map((el) => el.textContent)
     expect(names).toHaveLength(16)
     expect(names.slice(-2)).toEqual(['Shul 15', 'Other answers'])
+  })
+})
+
+describe('TrendsOverview — short synagogue names (as Retention writes them)', () => {
+  it('writes them on the axis, and the full name where two would read the same', () => {
+    const names = [
+      'Congregation Beth Hatikvah',
+      'Temple Shalom of Springfield',
+      'Temple Emeth',
+      'Congregation Emeth',
+    ]
+    const year = (y: number) => ({
+      year: y,
+      total: 90,
+      by_gender: [],
+      by_grade: [],
+      by_synagogue: names.map((synagogue, i) => ({ synagogue, count: 30 - i })),
+    })
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      ...mockRetentionTrends,
+      data: { ...mockRetentionTrends.data, enrollment_by_year: [year(2025), year(2026)] },
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+    renderWithClient()
+
+    expect(screen.getByText('Beth Hatikvah')).toBeInTheDocument()
+    expect(screen.getByText('Shalom')).toBeInTheDocument()
+    expect(screen.getByText('Temple Emeth')).toBeInTheDocument()
+    expect(screen.getByText('Congregation Emeth')).toBeInTheDocument()
   })
 })

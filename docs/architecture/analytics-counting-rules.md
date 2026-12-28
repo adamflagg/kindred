@@ -114,6 +114,9 @@ On Retention a pick is last year's group, the campers followed: the same campers
 session's campers are followed too. "Retention by <last year> Session" and Session Flow show each added-in session on its own. The year
 before (last year's own rate) is read for the season on screen as well, so it is the rate Trends > Overview shows for those two years.
 When that year before had nobody to follow (a session that first ran last year), Retention's cards and the All row show no change.
+When nobody at all was at camp that summer, neither does "Retention by <this year> Session"; when last year itself had nobody, the Returned card
+doesn't say how many had returned by this day.
+Trends > Overview also names what was added in the season before its oldest row: that row's retention rate follows its campers.
 A session's all-gender cabins are part of it, not added to it (`match_with_cabins`).
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length

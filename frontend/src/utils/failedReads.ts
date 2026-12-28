@@ -29,6 +29,7 @@ export function failedReads({
   main,
   compare,
   compareName,
+  without = 'nothing is compared',
   pairing = [],
 }: {
   main: Read
@@ -36,6 +37,8 @@ export function failedReads({
   compare: (Read & { isFetched?: boolean }) | null
   /** What the line calls them: "2025". */
   compareName: string | number | null
+  /** What the page then lacks, where it isn't every comparison. */
+  without?: string
   /** What a comparison needs beside its figures: the session lineage map, both seasons' session lists. */
   pairing?: readonly Read[]
 }): {
@@ -59,7 +62,7 @@ export function failedReads({
   const askingAgain = compareUnread && compare.error === null
   const unread =
     compareUnread && !askingAgain
-      ? `Couldn't load ${String(compareName)}, so nothing is compared.`
+      ? `Couldn't load ${String(compareName)}, so ${without}.`
       : undefined
   return {
     error: main.error ?? (compareUnread ? compare.error : null) ?? stale?.error ?? null,

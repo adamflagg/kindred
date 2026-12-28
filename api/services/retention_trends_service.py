@@ -124,7 +124,7 @@ class RetentionTrendsService:
             attendees = year_data["attendees"]
             sessions = year_data["sessions"]
 
-            cohort_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)
+            cohort_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)
             year_data["cohort_ids"] = cohort_ids
             # The view, length and picked session choose a year's group when it is the BASE of a transition.
             # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
@@ -142,6 +142,7 @@ class RetentionTrendsService:
             # Update attendees and compute person_ids
             year_data["attendees"] = attendees
             year_data["person_ids"] = self._person_ids(attendees)
+            year_data["added_in"] = compared.named(sessions, attendees) if compared else []
 
         # Calculate retention for each year transition
         retention_years = self._calculate_retention_transitions(
@@ -495,6 +496,7 @@ class RetentionTrendsService:
                     by_synagogue=synagogue_breakdown,
                     by_summer_years=summer_years_breakdown,
                     by_first_summer_year=first_summer_year_breakdown,
+                    added_in=year_data.get("added_in", []),
                 )
             )
 

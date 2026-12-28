@@ -368,6 +368,11 @@ class RetentionMetricsResponse(BaseModel):
     base_year: int = Field(description="Base year for comparison")
     compare_year: int = Field(description="Comparison year")
     base_year_total: int = Field(description="Total enrolled in base year")
+    base_season_total: int = Field(
+        default=0,
+        description="Everyone in the base year's summer who could return, whatever is picked: by_session counts its returners "
+        "among them, so at 0 its rates are not a measurement and nothing may be compared with them",
+    )
     returned_count: int = Field(description="Number who returned from base year")
     overall_retention_rate: float = Field(description="Overall retention rate (0-1)")
 
@@ -405,6 +410,13 @@ class RetentionMetricsResponse(BaseModel):
         default_factory=list, description="Session-to-session flow data for Sankey diagram"
     )
     aged_out_count: int = Field(0, description="Base year campers excluded (aged out of all eligible sessions)")
+    season_live: bool | None = Field(
+        default=None,
+        description=(
+            "Without same_point_of: whether compare_year is still registering, so its rates are 'so far'. None when its "
+            "registration dates could not be read or are not set (MG-8), and on a comparison read"
+        ),
+    )
     # #3207 PR 11 (decision 7): a prior year's retention asked for with same_point_of
     prior_basis: Literal["same_point", "final", "unavailable"] | None = Field(
         default=None,
@@ -668,6 +680,11 @@ class YearEnrollment(BaseModel):
     by_city: list[CityEnrollment] = Field(default_factory=list, description="Enrollment by city")
     by_school: list[SchoolEnrollment] = Field(default_factory=list, description="Enrollment by school")
     by_synagogue: list[SynagogueEnrollment] = Field(default_factory=list, description="Enrollment by synagogue")
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description="With a session picked: the embedded sessions of this year added to its match, each with its own campers, "
+        "as /historical names them. The first year here is one before /historical's: the first rate follows its campers",
+    )
 
 
 # ============================================================================

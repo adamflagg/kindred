@@ -18218,6 +18218,12 @@ export type RetentionMetricsResponse = {
    */
   base_year_total: number
   /**
+   * Base Season Total
+   *
+   * Everyone in the base year's summer who could return, whatever is picked: by_session counts its returners among them, so at 0 its rates are not a measurement and nothing may be compared with them
+   */
+  base_season_total?: number
+  /**
    * Returned Count
    *
    * Number who returned from base year
@@ -18319,6 +18325,12 @@ export type RetentionMetricsResponse = {
    * Base year campers excluded (aged out of all eligible sessions)
    */
   aged_out_count?: number
+  /**
+   * Season Live
+   *
+   * Without same_point_of: whether compare_year is still registering, so its rates are 'so far'. None when its registration dates could not be read or are not set (MG-8), and on a comparison read
+   */
+  season_live?: boolean | null
   /**
    * Prior Basis
    *
@@ -25165,6 +25177,12 @@ export type YearEnrollment = {
    * Enrollment by synagogue
    */
   by_synagogue?: Array<SynagogueEnrollment>
+  /**
+   * Added In
+   *
+   * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as /historical names them. The first year here is one before /historical's: the first rate follows its campers
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**
