@@ -142,8 +142,10 @@ func TestDeadTokenCheckLeavesTheRestAlone(t *testing.T) {
 		status                          int
 	}{
 		{"a live user", http.MethodGet, deadTokenUsersList, user, "live@example.com", http.StatusOK},
-		{"a live user with Bearer", http.MethodGet, deadTokenUsersList, "Bearer " + user, "live@example.com", http.StatusOK},
-		{"a live superuser", http.MethodGet, deadTokenUsersList, authTokenFor(t, superuser), "live@example.com", http.StatusOK},
+		{"a live user with Bearer", http.MethodGet, deadTokenUsersList, "Bearer " + user,
+			"live@example.com", http.StatusOK},
+		{"a live superuser", http.MethodGet, deadTokenUsersList, authTokenFor(t, superuser),
+			"live@example.com", http.StatusOK},
 		{"no token", http.MethodGet, deadTokenUsersList, "", `"totalItems":0`, http.StatusOK},
 		{"an empty Bearer", http.MethodGet, deadTokenPublic, "Bearer ", `"totalItems":1`, http.StatusOK},
 		{"dead: sign-in methods", http.MethodGet, "/api/collections/users/auth-methods", dead, "oauth2", http.StatusOK},
@@ -176,7 +178,8 @@ func TestDeadTokenCanStillOpenTheSignInPopup(t *testing.T) {
 
 	headers := map[string]string{"Authorization": dead}
 	conn := openRealtime(t, srv.URL, headers)
-	if resp := subscribe(t, nil, srv.URL, conn.clientID, []string{"@oauth2"}, headers); resp.StatusCode != http.StatusNoContent {
+	resp := subscribe(t, nil, srv.URL, conn.clientID, []string{"@oauth2"}, headers)
+	if resp.StatusCode != http.StatusNoContent {
 		t.Errorf("subscribe to @oauth2 with a dead token = %d, want 204", resp.StatusCode)
 	}
 }
@@ -190,7 +193,8 @@ func TestFailedLookupIsNotADeadToken(t *testing.T) {
 	if _, err := app.DB().NewQuery("ALTER TABLE users RENAME TO users_away").Execute(); err != nil {
 		t.Fatalf("rename users: %v", err)
 	}
-	if got := bootedRequest(mux, http.MethodGet, deadTokenPublic, token, "", ""); got.Code != http.StatusServiceUnavailable {
+	got := bootedRequest(mux, http.MethodGet, deadTokenPublic, token, "", "")
+	if got.Code != http.StatusServiceUnavailable {
 		t.Errorf("list while the lookup fails = %d, want 503 (body %s)", got.Code, got.Body)
 	}
 }
