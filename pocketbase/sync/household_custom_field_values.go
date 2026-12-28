@@ -228,8 +228,8 @@ func (s *HouseholdCustomFieldValuesSync) preloadHouseholdMapping(year int) (map[
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
-	// Year-scoped; the largest year on record holds 2,563 households.
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
+	// Year-scoped; every year on record is well under that old cap.
 	households, err := s.App.FindRecordsByFilter("households", filter, "", 0, 0, nil)
 	if err != nil {
 		return nil, fmt.Errorf("finding households: %w", err)
@@ -253,8 +253,8 @@ func (s *HouseholdCustomFieldValuesSync) preloadFieldDefMapping() (map[int]strin
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
-	// custom_field_defs is NOT year-scoped: all 1,270 rows load every time.
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
+	// custom_field_defs is NOT year-scoped: every row loads every time.
 	fieldDefs, err := s.App.FindRecordsByFilter("custom_field_defs", "", "", 0, 0, nil)
 	if err != nil {
 		return nil, fmt.Errorf("finding field definitions: %w", err)
@@ -297,8 +297,8 @@ func (s *HouseholdCustomFieldValuesSync) candidateHouseholdIDs(year int) ([]int,
 
 		// One weekend, not the season (kindred#2601). Refresh Housing is pressed while looking
 		// at ONE weekend, and the two custom-values jobs are ~96% of that chain's ~13.5 min --
-		// measured 782 persons / 448 households across the union against 175 for the largest
-		// single weekend, so scoping is a 4-5x saving on the press. "One weekend" includes
+		// and even the largest single weekend holds less than a quarter of the season's
+		// persons, so scoping is a 4-5x saving on the press. "One weekend" includes
 		// the Adult Reg guests paired with it: they are on that weekend's board.
 		//
 		// Reached ONLY through a request-scoped instance (RunSyncSequence). The
@@ -362,7 +362,7 @@ func (s *HouseholdCustomFieldValuesSync) candidateHouseholdIDs(year int) ([]int,
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
 	// Feeds sweptOwners, which is what narrows the orphan sweep. A silent
 	// truncation here would shrink the sweep's computed set as well.
 	households, err := s.App.FindRecordsByFilter("households", filter, "", 0, 0, nil)
@@ -624,8 +624,8 @@ func (s *HouseholdCustomFieldValuesSync) processHouseholdCustomFieldValue(
 // This used to be a hand-rolled loop over a single FindRecordsByFilter capped at
 // 10,000 rows with no surrounding pagination -- the latent twin in kindred#2266.
 // 10,000 is a hard cap, not a page size. It has not bitten here only because the
-// table is small: the largest year holds 1,773 rows against person_custom_values'
-// 128,606-184,458. The cap would start silently dropping this table's orphans the
+// table is small: even its largest year is a fraction of the cap, while
+// person_custom_values holds many times it. The cap would start silently dropping this table's orphans the
 // moment a year crossed it, so it goes now rather than later. Routing through the
 // shared guarded sweep replaces the cap with keyset pagination and picks up the
 // collapse guard, so there is one implementation instead of a local copy.

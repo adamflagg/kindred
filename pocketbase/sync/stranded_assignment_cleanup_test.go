@@ -525,8 +525,8 @@ func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 	}
 }
 
-// TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample: F8 -- prod hit 262 orphaned
-// production bunk_assignments and the WARN line dumped all 262 record triplets into one
+// TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample: F8 -- prod hit a few hundred
+// orphaned production bunk_assignments and the WARN line dumped every record triplet into one
 // ~30 KB log line. The log must still say how many (the true count), but the record sample
 // itself is capped, matching the precedent financial_transactions.go's logCrossSeason already
 // set for an unbounded per-run list. captureSweepLogs swaps the process-global slog default

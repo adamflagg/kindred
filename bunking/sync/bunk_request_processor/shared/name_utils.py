@@ -25,7 +25,7 @@ class ParsedName(NamedTuple):
 #
 # Known limitation: also matches single-letter+dot initials like `J. Smith`,
 # stripping them to just "Smith". A 2026-04-27 scan of production target_name
-# data found zero such inputs (out of 2633 bunk_requests), so this is theoretical
+# data found zero such inputs, so this is theoretical
 # only. If parents start submitting initial-style names, tighten the digit/letter
 # branch to digits-only.
 _ENUMERATION_PREFIX_RE = re.compile(r"^\s*(?:[\(\[]?[\dA-Za-z]+[\.\)\]]|[-*])\s+")

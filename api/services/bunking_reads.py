@@ -32,9 +32,8 @@ async def fetch_prior_year_bunking(
 ) -> list[HistoricalBunkingRecord]:
     """Last year's bunk assignments of these campers, for the level-regression check.
 
-    kindred#3198: this used to page the WHOLE prior year (23 pages of 100 on
-    the bench) on every Check Bunking click; the check only looks at the
-    session's own campers.
+    kindred#3198: this used to page the WHOLE prior year on every Check Bunking
+    click; the check only looks at the session's own campers.
 
     Persons are year-scoped records, so a prior-year assignment points at the
     camper's prior-year person row: those ids are resolved first (by CampMinder
@@ -112,8 +111,8 @@ _SCORE_PERSON_BATCH = 1000
 async def fetch_score_persons(pb_client: Any, year: int, person_cm_ids: Iterable[int]) -> list[Any]:
     """The `year` person rows of the campers the score is evaluated for.
 
-    kindred#3198: the score used to page every person of the year (27 pages
-    of 100 on the bench). `evaluate_objective` only reads people who have an
+    kindred#3198: the score used to page every person of the
+    year. `evaluate_objective` only reads people who have an
     assignment (`_calculate_age_grade_flow` keeps `p.cm_id in assignments`),
     so their rows are all it needs; `test_people_without_an_assignment_do_not_move_the_score`
     pins that. Their order does not matter: the flow sorts them by grade and age.

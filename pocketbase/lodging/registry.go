@@ -40,7 +40,7 @@ const (
 // RE-RULED by kindred#2331 (owner ruling D17, 2026-08-14). The LEAF leg used
 // to derive from `sleeps >= 12`. It never worked: no leaf in the inventory
 // ever reaches 12, so every family-pool leaf classified `single_party`
-// regardless of the owner's actual multi-family enumeration -- exactly 30
+// regardless of the owner's actual multi-family enumeration -- a fixed list of
 // leaves, named in the private registry, not a capacity threshold. A LEAF's
 // shareability is now a CURATED fact the registry file supplies per unit
 // (`curated` below), never derived. See registryUnit.Shareability for the
@@ -215,7 +215,7 @@ type registryUnit struct {
 	// Beds is the bed inventory behind Sleeps, in the shape
 	// frontend/src/types/beds.ts ships: [{"type": "queen", "count": 1}]. Nil
 	// means UNKNOWN and is left unset rather than written as an empty list —
-	// 11 units have a Master Housing row that names rooms without naming beds,
+	// some units have a Master Housing row that names rooms without naming beds,
 	// and [] would claim those rooms have none. Never a substitute for Sleeps:
 	// real capacity depends on who can share a bed, which staff judge.
 	Beds []registryBed `json:"beds"`
@@ -678,7 +678,7 @@ func seedUnits(
 		//
 		// This loader is CREATE-ONLY (skips any existing code+year), so it
 		// only ever reaches a genuinely fresh database -- a worktree, a new
-		// deployment, a rebuilt CD seed. Production's 118 existing rows are
+		// deployment, a rebuilt CD seed. Production's existing rows are
 		// untouched by this path; carrying a newly-curated value onto a row
 		// that already exists is the same "existing row" gap every other
 		// registry field has (`apply_lodging_inventory.py`'s whole reason for

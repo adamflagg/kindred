@@ -138,7 +138,7 @@ func (g OrphanSweepGuard) Check(existing int) error {
 // error, which fails the run. SkipReason answers "do we already know the computed
 // set is short", and the honest answer to that must not fail anything, because
 // Stats.Rejected is warn-only for its first season (kindred#2284): one malformed
-// record out of 156,669 must not turn a run red.
+// record out of a whole season's must not turn a run red.
 //
 // That is the whole justification, and it is worth being precise about what it is
 // NOT. An earlier revision of this comment also claimed a returned error would

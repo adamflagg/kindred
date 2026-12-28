@@ -161,8 +161,8 @@ func TestBaseDeleteOrphansInspectsEveryRecordWhileDeleting(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestPersonCustomFieldValuesDeleteOrphansSweepsPastTheTenThousandCap pins
-// kindred#2266. Production years hold 128,606-184,458 rows; the sweep asked for
-// 10,000 with no surrounding loop, so 94% of the year was unreachable and a
+// kindred#2266. A production year holds many times 10,000 rows; the sweep asked for
+// 10,000 with no surrounding loop, so most of the year was unreachable and a
 // value deleted in CampMinder was never removed.
 //
 // The fixture is 10,050 rows for one person: the first 10,000 are still
@@ -499,8 +499,8 @@ func (a *filterSpyApp) FindRecordsByFilter(
 // then uses the substituted string as a cache key (tools/search/filter.go:78,82),
 // storing it in the package-level parsedFilterData store with a hard cap of 500
 // and no eviction (tools/store/store.go:218). So a scan that puts a per-page
-// cursor in the filter mints one dead cache entry per page: ~1,553 of them for a
-// single year of person_custom_values. Once 500 accumulate, NO filter expression
+// cursor in the filter mints one dead cache entry per page: far more than 500 for
+// a single year of person_custom_values. Once 500 accumulate, NO filter expression
 // anywhere in the process can be cached again for the life of the container --
 // every API list request re-parses from scratch.
 //

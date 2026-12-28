@@ -612,7 +612,7 @@ async def get_session_attribution_conflicts(
     `leaf_conflicts` in `api/services/lodging_rules.py` carries the full reason
     -- the short version is that the capacity answer this used to defer to does
     not subtract placed families by design, so it could never demote a
-    SHAREABLE cabin however full it was, and that is 44 of 118 units.
+    SHAREABLE cabin however full it was, and that is over a third of the units.
 
     BOTH SUGGESTIONS CROSS THE WIRE. `suggested_session` in PocketBase keeps
     its unchanged timestamp value -- nothing in Go moves, and `AttributeSession`

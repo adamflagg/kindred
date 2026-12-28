@@ -9,7 +9,7 @@ restart.
 
 The consequence is that a new column lands EMPTY on every row that already
 exists. The 2026 amenity columns are exactly that case: adding them to the
-schema leaves the 93 pre-existing units with eight false-everywhere booleans, an
+schema leaves every pre-existing unit with eight false-everywhere booleans, an
 unset has_ramp and an unset max_beds. This script fills them in, deliberately
 and once, rather than making the loader a second writer with different rules.
 
@@ -250,7 +250,7 @@ def plan_updates(
         # be EMPTY, so the report would not show it.
         #
         # Not live today: no roll-forward has ever run and production is
-        # 2026-only, 118 of 118 confirmed. The mitigation is operational rather
+        # 2026-only, every row confirmed. The mitigation is operational rather
         # than code — do not re-run this against a season staff have not yet
         # reconfirmed, or pass `--year` explicitly at a season nobody rolled.
         if current.get("is_confirmed"):

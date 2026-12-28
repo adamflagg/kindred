@@ -68,9 +68,9 @@ type LodgingAssignmentsSync struct {
 	issues   *IssueRecorder
 
 	// Party-size indexes, built once per run. partySize used to query per
-	// household: a filtered scan of persons (28k rows) plus a full paged scan of
-	// family_camp_adults (10k rows) for EVERY observed cabin value. At ~700
-	// households a 2024 backfill did not finish inside a ten-minute timeout.
+	// household: a filtered scan of persons plus a full paged scan of
+	// family_camp_adults, for EVERY observed cabin value. A 2024 backfill
+	// did not finish inside a ten-minute timeout.
 	// Three scans up front make it linear.
 	personsByHouseholdCMID  map[int][]*core.Record
 	enrolledByPersonSession map[string]int // "<personPBID>|<sessionPBID>" -> count
@@ -624,7 +624,7 @@ type ingestContext struct {
 	Now         time.Time
 	// ConfirmedSessionCMID is the weekend staff picked for a party CampMinder
 	// cannot place itself, read off lodging_ingest_issues.confirmed_session_cm_id.
-	// 0 means unconfirmed, which is every party on the 98% path. It is resolved
+	// 0 means unconfirmed, which is every party on the usual path. It is resolved
 	// against Candidates below and never trusted on its own.
 	ConfirmedSessionCMID int
 
@@ -1600,7 +1600,7 @@ func (s *LodgingAssignmentsSync) cmIDsByPBID(collection string, year int) (map[s
 }
 
 // valueCountsByCMID counts observed values per source field for a year, feeding
-// spec 4.4's passive "0 values in 2026, 171 in 2025" warning.
+// spec 4.4's passive "no values this year, some last year" warning.
 func (s *LodgingAssignmentsSync) valueCountsByCMID(year int, fieldTargets map[string]string) (map[int]int, error) {
 	out := map[int]int{}
 	defs, err := findAllRecords(s.App, "custom_field_defs", "")

@@ -53,9 +53,9 @@ func oneRegistration(t *testing.T, values []customValueEntry) *registrationData 
 }
 
 // TestProcessRegistrationsJoinsDistinctFreeTextAnswers is kindred#2274 itself.
-// Measured against the production snapshot: 810 answers over these six fields
-// are discarded, 428 of them on Family Camp-Trans ETA -- the live one, which
-// staff read to plan arrivals.
+// Six fields discarded every answer after the first; about half of the discarded
+// ones were on Family Camp-Trans ETA -- the live one, which staff read to plan
+// arrivals.
 func TestProcessRegistrationsJoinsDistinctFreeTextAnswers(t *testing.T) {
 	t.Parallel()
 
@@ -154,7 +154,7 @@ func TestProcessRegistrationsFreeTextIsOrderIndependent(t *testing.T) {
 }
 
 // TestProcessRegistrationsRoutesTheSpecialOccasionDescription is kindred#2276's
-// one live gap: 343 values, 69 since 2025, 28 in 2026, synced and read by
+// one live gap: still being answered in 2026, synced and read by
 // nothing. The gate it explains (Family Camp-Special occasions) IS consumed --
 // and it is a bare Yes/No, so today the column stores "Yes" and throws away the
 // sentence saying what the occasion was.
@@ -220,7 +220,7 @@ func TestProcessRegistrationsKeepsTheOccasionGateBoundToItsDescription(t *testin
 // 200 characters by migration 1500000035, and PocketBase REJECTS an over-cap
 // text write rather than truncating it -- so an unbounded join would fail the
 // whole row's save and leave the previous run's value in place. Measured
-// against production: 3 household-years across 2017-2026 join past 200 (max
+// over 2017-2026: a few household-years join past 200 (the longest,
 // 246). Whole answers are dropped, never half a sentence, and the loss is
 // logged rather than silent.
 func TestProcessRegistrationsCapsAJoinAtTheColumnLimit(t *testing.T) {
@@ -251,8 +251,8 @@ func TestProcessRegistrationsCapsAJoinAtTheColumnLimit(t *testing.T) {
 
 // TestProcessRegistrationsIgnoresTheTwoRetiredQuestions. kindred#2276 names
 // three unrouted fields and only one is live. Family Camp-Share Cabin With died
-// after 2024 (867 lifetime values, 0 since) and Family Camp-Goals Other after
-// 2018 (58, 0 since). Routing them is explicitly out of scope, and this pins
+// after 2024 (no values since) and Family Camp-Goals Other after
+// 2018 (no values since). Routing them is explicitly out of scope, and this pins
 // that rather than leaving it to whoever reads the switch next.
 func TestProcessRegistrationsIgnoresTheTwoRetiredQuestions(t *testing.T) {
 	t.Parallel()

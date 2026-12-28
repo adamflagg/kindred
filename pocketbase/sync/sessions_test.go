@@ -876,8 +876,8 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 		expected string
 	}{
 		// The seven 2021 rows from the issue: unmapped group, but the name matches an
-		// existing getSessionTypeFromName rule. These are the 1,151 attendee rows that
-		// were hidden as "other" before the fix.
+		// existing getSessionTypeFromName rule. Their attendees were hidden as "other"
+		// before the fix.
 		{
 			name:     "2021 Family Camp 1 falls through to family",
 			session:  sessionInfo{cmID: 501, name: "2021 Family Camp 1: Spring Weekend"},

@@ -112,8 +112,8 @@ func attendeesExistingForReplay(t replayT, s *AttendeesSync, filter string) map[
 //
 // This is what closes kindred#2626's acceptance line "attendees' key
 // disagreement is covered by [the shared helper] rather than by the #2263
-// data measurement": #2263 measured ProgramID null on 2,904 of 2,904
-// SessionProgramStatus entries in one real season, a fact about that season's
+// data measurement": #2263 measured ProgramID null on every
+// SessionProgramStatus entry in one real season, a fact about that season's
 // data, not a property of the code. This test instead drives the actual
 // key-building code on both sides (processEnrollment's
 // fmt.Sprintf("%d:%d", personCMID, sessionCMID) and deleteOrphans's

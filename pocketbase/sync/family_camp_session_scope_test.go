@@ -20,10 +20,10 @@ import (
 // narrowing would let a later edit collapse the union case and go green -- which is exactly
 // the regression that matters, because the cron is unattended and silent.
 //
-// Measured cost that motivates the narrowing (2026 production snapshot, any status): the
-// union is 782 persons / 448 households across 9 attended weekends, while the largest single
-// weekend is 175 persons. The two custom-values jobs are ~96% of the ~13.5 min chain, so one
-// weekend is a ~4x saving at worst and ~5x typical.
+// Measured cost that motivates the narrowing (2026, any status): even the largest single
+// weekend holds less than a quarter of the persons in the season's union. The two
+// custom-values jobs are ~96% of the ~13.5 min chain, so one weekend is a ~4x saving at
+// worst and ~5x typical.
 
 // scopeSessionFixture builds two family-camp weekends, each with its own household and
 // person, plus one summer session that must never appear in either cohort.
@@ -242,9 +242,9 @@ func TestRefreshFamilyCampOverridesEmptyForWholeCohort(t *testing.T) {
 }
 
 // TestRefreshFamilyCampTimeoutCoversTheAidCohort: an unscoped press runs the registered
-// bounded custom-values jobs, which since campership SP1 also carry the aid cohort (about
-// 890 persons / 513 households on the prod snapshot, against the 782 / 448 family-camp
-// union). That roughly doubles the ~96% of the chain those two jobs are, taking the worst
+// bounded custom-values jobs, which since campership SP1 also carry the aid cohort
+// (measured somewhat larger than the family-camp union
+// itself). That roughly doubles the ~96% of the chain those two jobs are, taking the worst
 // observed 17m39s to about 35 minutes. The old 25-minute timeout would truncate it before
 // family_camp_derived and lodging_assignments ran.
 func TestRefreshFamilyCampTimeoutCoversTheAidCohort(t *testing.T) {

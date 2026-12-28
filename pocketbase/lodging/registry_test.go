@@ -376,7 +376,7 @@ func TestSeedRegistryCreatesAreasUnitsAndAliases(t *testing.T) {
 }
 
 // The 2026 inventory's whole point. Before it, has_power/has_ac/has_fridge/
-// is_accessible were false on all 93 units — not because the cabins lacked
+// is_accessible were false on every unit — not because the cabins lacked
 // them but because nobody filled the columns in, which is why the fit check
 // has never been meaningful. A loader that ignored these fields would carry
 // the sheet's answers into the file and drop them on the way to the database.

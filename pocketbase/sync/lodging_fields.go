@@ -401,11 +401,11 @@ func disabledFieldCMIDs(app core.App) (map[int]bool, error) {
 
 // UpsertFieldMappingStatus records this year's observed value count per source
 // field, and the previous year's, so the admin UI can show spec 4.4's passive
-// warning ("0 values in 2026, 171 in 2025").
+// warning (no values this year, some last year).
 //
 // It NEVER writes is_enabled on an existing row. Auto-inferring retirement would
-// have silently dropped "FAM CAMP-Share Comments", which had 0 values in 2023,
-// 112 in 2024, 171 in 2025 and 0 in 2026 and is still live. New rows are created
+// have silently dropped "FAM CAMP-Share Comments", which had no values in 2023,
+// many in 2024 and 2025, none in 2026 and is still live. New rows are created
 // with is_enabled explicitly true, because PocketBase has no per-field default
 // for a bool and an unset one stores as false.
 func UpsertFieldMappingStatus(app core.App, year int, counts, priorCounts map[int]int) error {

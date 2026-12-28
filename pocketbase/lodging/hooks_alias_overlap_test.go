@@ -88,7 +88,7 @@ func TestAliasOverlapGuard(t *testing.T) {
 
 // The error is the only thing the queue and the PocketBase admin UI can show,
 // so it has to name the row that clashes -- "overlaps an existing alias" alone
-// leaves staff hunting through 187 rows for it.
+// leaves staff hunting through every row for it.
 func TestAliasOverlapGuardNamesTheClash(t *testing.T) {
 	t.Parallel()
 	app := newHooksTestApp(t)

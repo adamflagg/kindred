@@ -211,7 +211,7 @@ var syncJobMeta = []JobMeta{
 	// the transform phase (below) sees today's cabin answers instead of up to 7 days stale
 	// ones. Same API cost per entity as the two rows above; scoped to family-camp attendees
 	// (any status, via SessionResolver's attendees-backed cohort) so it stays cheap: ~11.5
-	// min for ~450 households against the weekly sweep's ~43 min for everyone. The weekly
+	// min for those households against the weekly sweep's ~43 min for everyone. The weekly
 	// unrestricted sweep (Scheduler, cron "0 4 * * 0", the two rows above) is UNCHANGED and
 	// still refreshes every other custom-values consumer -- dietary, transportation,
 	// financial aid, staff skills, and so on. No Triggers: neither has an individual POST
@@ -657,9 +657,9 @@ type Stats struct {
 	// unmapped BUS-*/App-*/SVI-*/Quest-*/Q-*/HH-* answers while still creating the
 	// record they belong to (see the routed-field cases in their own
 	// loadPersonCustomValues / aggregateToRows tests) -- before this counter existed,
-	// those discards were folded into Skipped, so a toast reading "274 created, 557
-	// skipped" looked like 557 records were dropped when it was really 557 individual
-	// answers across some subset of the 274 rows that WERE created.
+	// those discards were folded into Skipped, so a toast with more skipped than
+	// created looked like that many records were dropped, when they were really
+	// individual answers across some subset of the rows that WERE created.
 	//
 	// staff_applications.go also has a second flavor (kindred#2277): the answers
 	// belonging to a person gated out entirely by the staff-row requirement, whose
@@ -754,8 +754,8 @@ type Stats struct {
 	// Its own field for the reason Stats.DuplicateStaffStatus is: base_sync.go's
 	// ProcessCompositeRecord increments Skipped for every unchanged row, so on a
 	// steady-state run Skipped is roughly the whole table and an unresolved assignment is
-	// invisible inside it. That is not hypothetical -- kindred#2465 deleted 262 staff rows
-	// an hour for 119 consecutive runs, every one of them reporting status='success' with a
+	// invisible inside it. That is not hypothetical -- kindred#2465 deleted the staff rows
+	// every hour for over a hundred consecutive runs, every one of them reporting status='success' with a
 	// flat skipped_count, because the rows only moved from the no-change bucket into the
 	// ambiguous one and both buckets were this same counter.
 	//

@@ -114,7 +114,7 @@ func TestInfrastructureErrorsFailTheRun(t *testing.T) {
 
 // TestRejectedRecordsDoNotFailTheRun pins the other half of the split. Rejected is
 // upstream data quality and is warn-only for its first season — one bad record out of
-// 156,669 must not abort the run.
+// a whole season's must not abort the run.
 func TestRejectedRecordsDoNotFailTheRun(t *testing.T) {
 	t.Parallel()
 

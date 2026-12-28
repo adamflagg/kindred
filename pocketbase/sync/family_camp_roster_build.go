@@ -20,9 +20,9 @@ import (
 // A roster can be built only for sessionTypeFamily (sessions.go).
 //
 // rosterFilterChunk bounds how many ids go into one `a = x || a = y || ...`
-// filter. A representative weekend is 63 households and 98 campers, so this
-// keeps the whole build to one query per table while staying far short of any
-// filter-length limit.
+// filter. A representative weekend has fewer households, and fewer campers, than
+// this, so the whole build stays at one query per table while staying far short of
+// any filter-length limit.
 const rosterFilterChunk = 100
 
 // Refusals. Each names a state where producing an artifact would be worse than
@@ -36,8 +36,8 @@ var (
 	// all -- a roster built for one would be a camper-only sheet that looks
 	// plausible and is wrong.
 	ErrRosterSessionNotFamily = errors.New("session is not a Family Camp weekend")
-	// ErrRosterNoEnrolledCampers guards the two of 2026's ten family weekends
-	// that are later in the season: nobody enrolled, Adult Reg included. An empty
+	// ErrRosterNoEnrolledCampers guards the family weekends that are later in the
+	// season: nobody enrolled yet, Adult Reg included. An empty
 	// tab appended to a workbook staff hand-edit is worse than a clear error.
 	ErrRosterNoEnrolledCampers = errors.New("session has no enrolled campers")
 )

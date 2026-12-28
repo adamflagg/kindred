@@ -26,7 +26,7 @@ const customFieldNameSynagogue = "Synagogue"
 //
 // The table used to hold one row per (household, year), and the HH- answers of
 // every camper in a household were folded into it first-non-empty-wins. That
-// discarded 7,781 answers across ten years (627 in 2026) and the survivor was
+// discarded thousands of answers across ten years, and the survivor was
 // whichever row SQLite's planner happened to yield first -- kindred#2260. The
 // answers are given per camper, so the table now stores them per camper.
 //

@@ -15,7 +15,7 @@ import (
 // whose work I " and "App-My closest friend at camp " with a trailing space,
 // while MapStaffAppFieldToColumn exact-matches the trimmed literal. Before the
 // fix, loadFieldDefinitions stored the untrimmed name, so the switch never
-// matched and 3,492 answers across the three columns were silently dropped.
+// matched and every answer across the three columns was silently dropped.
 func TestStaffApplicationsLoadFieldDefinitionsTrimsNames(t *testing.T) {
 	t.Parallel()
 	app := newFieldDefsTestApp(t, map[int]string{
@@ -916,8 +916,8 @@ func seedStaffApp(t *testing.T, app core.App, cmID, year int, hasStaff bool, val
 
 // TestLoadPersonCustomValuesCountsStaffGateDropsByPerson pins kindred#2277:
 // staff_applications.go's staff-row gate discarded every value with a bare
-// `continue` and counted nothing at all -- 22 of 296 people who answered the
-// 2026 App-* onboarding form in production had no staff row and vanished
+// `continue` and counted nothing at all -- a small share of the people who answered
+// the 2026 App-* onboarding form in production had no staff row and vanished
 // with no counter and no log line. A gated person who answered multiple
 // App-* fields must count as ONE dropped record on Stats.Skipped (a person
 // gated out is exactly a record this sync would otherwise have written), and

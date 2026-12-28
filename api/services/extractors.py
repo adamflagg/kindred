@@ -132,7 +132,7 @@ def extract_age_band(person: Any, season_year: int) -> str:
     """The camper's age band in `season_year`: the season year minus the birth year.
 
     Never `persons.age`, a stored snapshot that drifts from the season (wrong for
-    279 of 1,291 campers in 2026). So a camper born in late 2016 is 10 all of 2026.
+    about a fifth of 2026's campers). So a camper born in late 2016 is 10 all of 2026.
     No readable birth year reads "none". An age under 5 folds into "5-7": none was
     enrolled in 2025 or 2026, so the youngest bar is "7 and under" in practice.
     """

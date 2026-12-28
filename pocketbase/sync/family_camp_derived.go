@@ -270,9 +270,8 @@ func (a *adultData) mergeFirstNonEmpty(column, current, candidate string) string
 // are untouched. It exists because the free-text columns have no
 // kindred#2405 normaliser and a badge that fires on `Amy Johnson` vs
 // `amy johnson` is a badge staff learn to ignore. Measured by replaying
-// processAdults over data-prod.db, all years: 232 recorded losers and 189 of
-// 1,429 lit slots -- 32 of 2026's 124 -- differed from the winner in nothing
-// but case.
+// processAdults over every stored year: a noticeable share of the lit slots,
+// about a quarter of 2026's, differed from the winner in nothing but case.
 //
 // Deliberately narrow. It folds case and collapses whitespace runs; it does
 // NOT strip punctuation, reorder tokens, or fold nicknames. `Amy Johnson` vs
@@ -1024,16 +1023,16 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // splitting the names themselves, so it is a curated list rather than a
 // household contact roster. The split columns below are a best-effort extra
 // that only ever populates for adults 1-2: first_name/last_name are empty for
-// 100% of adult_number 3-5 rows in every measured year, and CampMinder itself
+// every adult_number 3-5 row in every measured year, and CampMinder itself
 // stopped filling `Family Camp-P1/P2 Last Name` (cm_id 216785/216786) after
-// 2022, so `last_name` holds 0 of 834 rows in 2026.
+// 2022, so `last_name` is empty on every 2026 row.
 //
 // TWO CONSEQUENCES, both of which have already caught someone (kindred#1945):
 //
-//   - `first_name` is a MISLABELED FULL NAME. 773 of 788 2026 values contain a
+//   - `first_name` is a MISLABELED FULL NAME. Nearly every 2026 value contains a
 //     space -- parents type their whole name into a field CampMinder labels
 //     "First Name". Nothing may treat it as a given name.
-//   - NEVER conclude a row is empty from the split columns. 196 real adults
+//   - NEVER conclude a row is empty from the split columns. Many real adults
 //     across 2022-2026 are blank in first_name/last_name and populated in
 //     `name`; a "delete the blank rows" cleanup written from that misreading
 //     would have erased every one of them.
@@ -1042,15 +1041,15 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // slice sorted by the answering person's CampMinder id (kindred#2275, owner
 // ruling 2026-08-19 -- see customValueEntry.personCMID), NOT the
 // person_custom_values record-id order loadPersonCustomValues' own paged
-// query happens to return. Measured over the 382 rostered 2026 households:
-// 254 (household, field, adult) groups have siblings that disagree, spread
-// across 113 households.
+// query happens to return. Siblings do disagree: measured over the rostered
+// 2026 households, more than a quarter of them have at least one (household,
+// field, adult) group whose siblings disagree.
 //
 // RESOLVED for email (owner ruling 2026-08-09, kindred#1945): when the
 // siblings' emails differ and are both non-empty, preferEmail breaks the tie
 // by well-formedness instead of the sibling ordering below -- see its doc
 // comment. Email got a rule because the harm is concrete and the rule is
-// crisp: 5 stored adult emails carry a domain typo in production, 4 of which
+// crisp: a few stored adult emails carry a domain typo, and nearly all of those
 // have a correct version on a sibling form. When validity does not
 // discriminate between the two (both well-formed, or both malformed),
 // preferEmail falls back to whichever answer this sort put first -- the same
@@ -1078,11 +1077,10 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // canonical form BEFORE they are stored -- see normalizeDateOfBirth and
 // normalizeRelationshipToCamper. This is not a merge policy and does not
 // change which sibling wins; it removes the disagreements that were only ever
-// two spellings of one answer. Measured against the production snapshot, all
-// years: date_of_birth divergence falls from 1,124 (household, year, adult
-// slot) groups to 541, and relationship_to_camper from 315 to 169. The 710
-// that survive are real -- 360 different birth YEARS and 92 Mother-vs-Father
-// slot collisions.
+// two spellings of one answer. Measured over every stored year, it removes
+// about half of the diverging (household, year, adult slot) groups, for
+// date_of_birth and relationship_to_camper alike. The ones that survive are
+// real -- mostly different birth YEARS and Mother-vs-Father slot collisions.
 //
 // RECORDED, also separately from the merge (kindred#2275 Option B, owner
 // ruling 2026-08-17): what survives normalisation is written to the additive
@@ -1210,8 +1208,8 @@ func (s *FamilyCampDerivedSync) processAdults(
 			// normalizeDateOfBirth. Which sibling wins is the CampMinder-id
 			// sort above (kindred#2275), not load order; what normalisation
 			// buys is that two spellings of one birthday neither swap the
-			// stored value nor raise a conflict. 583 of the 1,124 diverging
-			// production groups are exactly that, and they must stay silent.
+			// stored value nor raise a conflict. About half of the diverging
+			// groups are exactly that, and they must stay silent.
 			adult.dateOfBirth = adult.mergeFirstNonEmpty(
 				"date_of_birth", adult.dateOfBirth, normalizeDateOfBirth(v.value))
 		case strings.Contains(v.fieldName, "Relationship"):
@@ -1228,7 +1226,7 @@ func (s *FamilyCampDerivedSync) processAdults(
 	}
 
 	// Convert map to slice, only include adults with a real name somewhere.
-	// kindred#1946: the email/gender arms this filter used to carry let 194
+	// kindred#1946: the email/gender arms this filter used to carry let
 	// wholly nameless rows into production -- an adult with only a gender
 	// value (including a placeholder like "NA") or only an email is not a
 	// person on its own. A `name` with blank first_name/last_name is the
@@ -1429,16 +1427,16 @@ func coalescedAdultName(a *adultData) string {
 // dedupeAdultSlots collapses adult slots within one household that coalesce
 // to the same casefolded display name with a non-conflicting date of birth
 // (kindred#2483 -- see the correction on the issue for why name alone is
-// unsafe: it merges 27 groups of genuinely different people who share a
+// unsafe: it merges groups of genuinely different people who share a
 // name, sample DOB pairs include a child and an adult).
 //
 // "Non-conflicting" means the group's non-empty date_of_birth values are all
 // equal, or at most one slot in the group carries a DOB at all. A plain
-// equality key is not enough -- one of the two reported 2026 pairs has a
+// equality key is not enough -- one of the reported 2026 pairs has a
 // blank DOB on one side, so it looks like a single non-empty DOB, not an
 // equal pair. Any group with two or more DISTINCT non-empty DOBs is refused
-// entirely, matching the issue's measurement (MERGE 15 / REFUSE 27 over all
-// years; 2026 merges = exactly 2).
+// entirely, as the issue asked: over the stored years that refuses more groups
+// than it merges.
 //
 // Deleting a losing slot's map entry removes it from processAdults' result,
 // which is also what marks its stored row (if any) unprocessed for this run
@@ -1557,18 +1555,17 @@ func mergeAdultSlot(survivor, loser *adultData) {
 // YY < 30 means 20YY.
 //
 // The pivot is placed at 30 because it lands in a gap that is empty in the
-// production snapshot. The two-digit years actually stored in the family camp
-// DOB fields are 01-24 (52 answers -- children's birthdays typed into an adult
-// field) and 43-99 (2,188 answers -- the adults). Nothing occupies 25-42, so
+// stored answers. The two-digit years actually stored in the family camp
+// DOB fields are 01-24 (a few -- children's birthdays typed into an adult
+// field) and 43-99 (nearly all -- the adults). Nothing occupies 25-42, so
 // no value present today can be misclassified by this choice.
 const dobTwoDigitYearPivot = 30
 
 // The accepted input shapes for normalizeDateOfBirth. Every one of them
 // occurs in the production snapshot; the whole point of the list is that a
-// parser accepting only the most common shape (M/D/YYYY, 10,418 of 13,823
-// answers) reports the other 3,243 readable ones as junk, which is exactly how
-// kindred#2275
-// was mis-measured twice before.
+// parser accepting only the most common shape (M/D/YYYY, about three quarters
+// of the answers) reports the other readable ones as junk, which is exactly how
+// kindred#2275 was mis-measured twice before.
 var (
 	// M/D/YY(YY) with any of / - . or space as the separator, and tolerant of
 	// the two separators differing (`05-02/1972` occurs).
@@ -1605,8 +1602,8 @@ var dobMonthNames = map[string]int{
 // single canonical form YYYY-MM-DD.
 //
 // It NORMALISES, it does not discard: a value it cannot read comes back
-// unchanged, never blanked. 162 of the 13,823 stored family camp DOB answers
-// (1.2%) land there -- `11/13`, `6274`, `1974`, `None`, `na` -- and each is a
+// unchanged, never blanked. A very small share of the stored family camp DOB
+// answers land there -- `11/13`, `6274`, `1974`, `None`, `na` -- and each is a
 // real answer a staff member typed, so a "cleanup" that emptied them would be
 // data loss. Nor does it judge plausibility: a mistyped year (2986, 9171) is a
 // well-formed date and is rewritten like any other, because rejecting it would
@@ -1699,12 +1696,12 @@ func atoiOrZero(s string) int {
 
 // relationshipSynonyms folds the only two synonym pairs the vocabulary
 // supports. Mother and Father are deliberately NOT folded into each other:
-// 92 of the groups that still disagree after normalisation are exactly that
+// over half of the groups that still disagree after normalisation are exactly that
 // pair, and they are two children naming two DIFFERENT PEOPLE into one adult
 // slot -- the signal kindred#2275 exists to measure.
 //
 // The lookup is exact-match on the whole value, never a substring, which is
-// what keeps the small step-parent population (~21 answers: `Step Father`,
+// what keeps the small step-parent population (`Step Father`,
 // `step mother`, `Stepmom`, `Dad/Stepdad`) out of it.
 var relationshipSynonyms = map[string]string{
 	"mom":    "Mother",
@@ -1720,8 +1717,8 @@ var relationshipSynonyms = map[string]string{
 // Case folding applies only to a SINGLE all-letters token, so `mother` becomes
 // `Mother` and `spouse` becomes `Spouse`, while free text (`mother of Emma and
 // Liam`) and punctuated answers (`N/A`, `Dad/Stepdad`) keep their own
-// capitalisation. Re-casing free text would buy 2 more collapsed groups out of
-// 315 and rewrite 100 more stored values, which is not a trade worth making.
+// capitalisation. Re-casing free text would collapse hardly any more groups and
+// rewrite many more stored values, which is not a trade worth making.
 func normalizeRelationshipToCamper(raw string) string {
 	trimmed := strings.Join(strings.Fields(raw), " ")
 	if trimmed == "" {
@@ -1846,13 +1843,13 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 		// question in two fields, so they are accumulated per answering person
 		// and collapsed as a pair (kindred#2276, and the design rule in
 		// docs/reference/family-camp-field-provenance.md section 4). The gate is a
-		// bare Yes/No -- 3,665 No against 344 Yes lifetime -- so before this the
+		// bare Yes/No, and mostly No, so before this the
 		// column stored "Yes" and discarded what the occasion actually was.
 		case "Family Camp-Special occasions":
 			textFor(v.householdPBID).occasionFor(v.personPBID).gate.add(v.value)
 		case "Family Camp-describe special occasion":
 			textFor(v.householdPBID).occasionFor(v.personPBID).describe.add(v.value)
-		// Retired after 2024 (645 values that year, 0 since) and no successor
+		// Retired after 2024 (well used that year, no values since) and no successor
 		// exists. Kept because spec 4.4 forbids auto-inferring retirement and
 		// because this plan backfills 2024. The passive "0 values this year"
 		// warning lives in lodging_field_mappings (migration 1500000122), which
@@ -1867,7 +1864,7 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 		case fieldAdditionalAdults:
 			textFor(v.householdPBID).additionalAdults.add(v.value)
 		// Three generations of the same question. FAM Camp-Accommodation retired
-		// after 2024 (5 values in 2025, 0 in 2026); Housing Accommodation is the
+		// after 2024 (a few stray values in 2025, none in 2026); Housing Accommodation is the
 		// Camper successor and Housing Accomodation (one m) the Adult twin. Any
 		// "yes" among them means the household needs an accommodation, so this
 		// arm ORs rather than first-wins.
@@ -1901,7 +1898,7 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 			// Housing-suitability signal, not an accessibility need (kindred#1876).
 			// Women's and Men's Weekend share one form: for women this asks
 			// whether they are bringing an infant, which matters because of
-			// nursing; "I'm attending Men's Weekend" (21 values) is how a male
+			// nursing; "I'm attending Men's Weekend" is how a male
 			// registrant says the question does not apply. It correctly parses
 			// false and must NOT be special-cased -- the data is not dirty.
 			reg.hasInfant = reg.hasInfant || parseBoolFieldValue(v.value)
@@ -1914,8 +1911,8 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 		// Derived from the RAW per-person values with an OR, exactly as the
 		// gate above is, and never from the collapsed
 		// family_camp_medical.accommodation_explain: that column's
-		// first-non-empty flatten has already discarded 13 of 43 sibling
-		// narratives before anything can read them.
+		// first-non-empty flatten had already discarded nearly a third of the
+		// sibling narratives before anything could read them.
 		//
 		// Nothing about the sentence is stored here. The switch reads it and
 		// keeps one bit.
@@ -1935,18 +1932,16 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 			// two glyphs whose tooltips showed the same paragraph -- one family
 			// answer rendered as two independent needs.
 			//
-			// Re-measured before reversing, and the signal loss is zero. Of the
-			// 14 step-free households on the 2026 snapshot, 9 trip the keyword
-			// surface on the accommodation narrative and are unaffected; the
-			// other 5 trip only on the bathroom narrative and are ALL already
+			// Re-measured before reversing (2026 data), and the signal loss is
+			// zero. Most step-free households trip the keyword surface on the
+			// accommodation narrative and are unaffected; the others trip only
+			// on the bathroom narrative and are ALL already
 			// needs_private_bathroom, so they keep a glyph carrying the very
-			// same words. 2025: 4 step-free, none bathroom-only.
+			// same words. In 2025 none was bathroom-only.
 			//
-			// This split read 11/3 until it was re-derived read-only against
-			// the 2026 snapshot for kindred#2572. 11 is how many of the 14 HAVE
-			// an accommodation narrative at all; 2 of those 11 carry the
-			// mobility words only in their bathroom answer, so they lose the
-			// flag too. The conclusion is unchanged -- all 5 that lose it are
+			// HAVING an accommodation narrative is not the test (kindred#2572):
+			// some of those that lose the flag have one, but carry the mobility
+			// words only in their bathroom answer. They are among the ones
 			// already needs_private_bathroom.
 			if isAccommodationExplainField(v.fieldName) {
 				reg.needsStepFree = reg.needsStepFree || mentionsStepFree(v.value)
@@ -1977,15 +1972,14 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 			reg.needsFridge ||
 			// And needs_step_free, which is now PURELY DEFENSIVE and worth
 			// saying so rather than leaving a measured justification that no
-			// longer measures anything. The entry shipped because 3 of the 14
-			// mobility households on the 2026 snapshot were NOT
-			// accommodation-gated, against 0 of the 6 fridge households -- but
-			// all 3 narrated only through the BATHROOM field, and the
-			// 2026-08-23 ruling above removed that route, so none of them
-			// raises this flag any more. Re-measured over the accommodation
-			// narrative alone: all 9 step-free households are
-			// accommodation-gated, exactly as all 6 fridge households are, so
-			// no row reaches this line today. It stays because the flag is
+			// longer measures anything. The entry shipped because a few of the
+			// 2026 mobility households were NOT accommodation-gated, while
+			// every fridge household was -- but those few narrated only through
+			// the BATHROOM field, and the 2026-08-23 ruling above removed that
+			// route, so none of them raises this flag any more. Re-measured
+			// over the accommodation narrative alone: every step-free household
+			// is accommodation-gated, exactly as every fridge household is, so
+			// no row reached this line then. It stays because the flag is
 			// deliberately not gated in code and a household could narrate a
 			// step-free need without answering the gate (kindred#2438).
 			reg.needsStepFree ||
@@ -2036,12 +2030,11 @@ func isAccommodationExplainField(name string) bool {
 // overrule at a glance, while a false negative costs the ask entirely and
 // returns the household to the prose nobody parses.
 //
-// Measured over the two narrative fields on the production snapshot, 2026:
-// "fridge" and "refrigerat" together find 6 households, "cooler" adds 0 but is
+// Measured over the two narrative fields for 2026: "fridge" and "refrigerat"
+// together find a few households; "cooler" adds none but is
 // kept because a family asking for a cooler is asking the registry the same
 // question. "fridge" as a substring also catches the doubled-d misspelling of
 // "refrigerator" that families commonly type, which a word list would miss.
-// 2026 is only 16% placed, so 6 is the SHAPE of the demand, not a rate.
 var fridgeKeywords = []string{"fridge", "refrigerat", "cooler"}
 
 // mentionsFridge reports whether a free-text accommodation answer asks for cold
@@ -2095,43 +2088,41 @@ var bathroomExplainFieldNames = []string{
 // the ask entirely and returns the household to prose nobody parses.
 //
 // Measured over the ACCOMMODATION narrative alone -- the one field the live
-// derivation reads since the 2026-08-23 ruling -- on the production snapshot,
-// 2026, household grain, re-derived read-only for kindred#2572: this surface
-// finds 9 of the 43 households carrying an accommodation narrative, against 6
-// for fridge. Contributions, so the surface can be argued rather than
-// inherited (they overlap, so they sum above 9):
+// derivation reads since the 2026-08-23 ruling -- for 2026, household grain
+// (kindred#2572): this surface finds about a fifth of the households carrying
+// an accommodation narrative, somewhat more than the fridge one. What each word
+// brings, so the surface can be argued rather than inherited (they overlap):
 //
-//	"walk"          -- 6, and as a SUBSTRING, so it also catches
+//	"walk"          -- most of them, and as a SUBSTRING, so it also catches
 //	                   walking/walkway. Every one reads as a genuine step-free
 //	                   ask on inspection.
-//	"knee" / "hip"  -- 3 and 2. Every knee/hip mention in the corpus, in every
+//	"knee" / "hip"  -- some. Every knee/hip mention in the corpus, in every
 //	                   year, is a mobility limitation: a joint replacement, a
 //	                   post-surgical recovery, or a stated limit on how far
 //	                   someone can walk. Zero false positives, which is why a
 //	                   diagnosis word earns its place in an otherwise ask-shaped
 //	                   list. (Aggregate only -- the narratives themselves are
 //	                   PHI and are not quoted here.)
-//	"crutch"        -- 1.
+//	"crutch"        -- rare.
 //
-// HISTORICAL, and kept so the surface is not re-argued from a number that no
-// longer describes it: this comment read "14 of the 86" with a "walk" of 10 and
-// a "mobilit" of 2 until kindred#2572. Those figures were measured over BOTH
-// narrative fields -- 86 is the union corpus, and 5 of the 14 trip only on the
-// bathroom narrative, which nothing derives from any more.
+// HISTORICAL: measurements made before kindred#2572 covered BOTH narrative
+// fields, so they read higher. About a third of their step-free households trip
+// only on the bathroom narrative, which nothing derives from any more; do not
+// re-argue the surface from them.
 //
-// "mobilit" and "stair" match 0 households in the 2026 accommodation corpus and
-// 1 each in 2025. Every other entry matches 0 today and is kept because each is
-// the plain word for an ask `has_ramp` answers. 2026 is only 16% placed, so 9
-// is the SHAPE of the demand, not a rate.
+// "mobilit" and "stair" matched no household in the 2026 accommodation corpus
+// and next to none in 2025. Every other entry matched none, and is kept because
+// each is the plain word for an ask `has_ramp` answers. Few 2026 households were
+// placed yet at that point, so this is the SHAPE of the demand, not a rate.
 //
-// DELIBERATELY EXCLUDED: bare "close to". It matches 4 households in the
+// DELIBERATELY EXCLUDED: bare "close to". It matches a few households in the
 // accommodation corpus, and it is PROXIMITY rather than step-free access -- a
 // different ask, which the registry answers with `map_x`/`map_y` and
 // `near_bathhouse` rather than with `has_ramp`, so a household flagged on it
 // would be hatched against a column that cannot speak to what they asked for.
-// Two of the four are already caught on a genuine mobility word ("walk" and
-// "knee"); the two that remain uncaught were inspected under the earlier
-// both-field measurement and neither is a step-free ask. (This is the one
+// Some of them are already caught on a genuine mobility word ("walk" and
+// "knee"); the ones that remain uncaught were inspected under the earlier
+// both-field measurement and none is a step-free ask. (This is the one
 // exclusion, and it is a PRECISION judgement made against a specific supply
 // column -- not a retreat from the recall rule above.)
 //
@@ -2186,24 +2177,24 @@ type cpapAnswer struct {
 // family has, and parseBoolFieldValue -- which anchors on the leading token --
 // reads all of them as true.
 //
-// The four observed answer shapes, counted across FAM CAMP-CPAP and Adult-CPAP:
+// The four observed answer shapes, across FAM CAMP-CPAP and Adult-CPAP:
 //
-//	Yes                                             ->  power             (63)
-//	Yes, outlet needed for CPAP machine             ->  power             (73)
+//	Yes                                             ->  power
+//	Yes, outlet needed for CPAP machine             ->  power
 //	Yes, bathroom or other housing accommodation
 //	for a medical (not CPAP related) or
-//	accessibility-related reason needed             ->  bathroom          (75)
+//	accessibility-related reason needed             ->  bathroom
 //	Yes, {we,I} need an outlet for a CPAP machine
 //	AND need a bathroom or other housing
-//	accommodation ...                               ->  power + bathroom  (20)
+//	accommodation ...                               ->  power + bathroom
 //
-// The 75 bathroom answers say "not CPAP related" in so many words; treating
+// The bathroom answers say "not CPAP related" in so many words; treating
 // them as power reserves an outlet cabin for a family that asked for a private
 // bathroom, and loses the bathroom signal at the same time.
 //
 // The two needs are tested INDEPENDENTLY rather than as ordered branches. The
 // fourth option asks for both, and a switch returning on the first bathroom
-// match drops the outlet for all 20 of them -- leaving a CPAP machine without
+// match drops the outlet for everyone who chose it -- leaving a CPAP machine without
 // power, which is the harmful direction to get wrong. Matching on "outlet"
 // keeps the bathroom-only option out of the power bucket without needing an
 // ordering rule: that option mentions CPAP, inside "not CPAP related", but
@@ -2280,8 +2271,8 @@ func (s *FamilyCampDerivedSync) applyHouseholdRequests(
 // They matter for the first time now that a column concatenates every
 // answerer's disclosure instead of one: record.Set() past a PocketBase field's
 // max fails the whole row's save, which would lose a household rather than a
-// sentence. Worst case in the production snapshot is 2,128 of 10,000, so this
-// is a guard, not a working limit -- joinAnswers drops whole answers and the
+// sentence. The longest text measured is about a fifth of its column's limit, so
+// this is a guard, not a working limit -- joinAnswers drops whole answers and the
 // caller logs the count.
 var medicalColumnLimits = map[string]int{
 	"allergy_info":          10000,
@@ -2297,8 +2288,8 @@ var medicalColumnLimits = map[string]int{
 // The three states a family-camp medical gate can be in. The third is the whole
 // reason the column is a select and not a bool: families reach different
 // question blocks, so "answered No" and "never asked" are different facts. In
-// 2026, 430 of 900 households answered the allergy gate No and 224 never
-// answered it at all; for the physician gate it is 284 and 589. A bool would
+// 2026 about half the households answered the allergy gate No and about a quarter
+// never answered it at all; most never answered the physician gate. A bool would
 // collapse those into one false.
 const (
 	gateVerdictUnanswered = ""
@@ -2324,10 +2315,10 @@ var gateDenials = map[string]struct{}{
 // section 4's binding rule requires -- a gate and its explain must collapse as a
 // pair, and after this neither half selects a winner.
 //
-// The vocabulary is closed. Across all 35,895 stored answers to the seven gate
+// The vocabulary is closed. Of all the stored answers to the seven gate
 // fields, every one is either a leading-token "Yes" or a member of gateDenials;
 // the four pure Yes/No gates hold 2 distinct values each, 3 characters at the
-// longest, across 30,283 answers. That measurement is what licenses collapsing
+// longest. That measurement is what licenses collapsing
 // them to a single verdict rather than keeping every distinct answer the way the
 // narrative columns do.
 //
@@ -2404,10 +2395,10 @@ func orGateVerdicts(verdicts ...string) string {
 // It replaces a first-non-empty-wins map. That map discarded every answer after
 // the first because `personValues` carries one entry per person per field and
 // CampMinder asks these questions on a per-CAMPER form, so a household with two
-// enrolled children answers each question twice. 105 of 464 family-camp
-// households in 2026 (22.6%) lost a real second disclosure to it, and because
-// the gate and its explanation were chosen independently, 836 of 8,864 stored
-// rows read "No; <description of the condition it denies>" -- one person's
+// enrolled children answers each question twice. More than a fifth of the
+// family-camp households in 2026 lost a real second disclosure to it, and because
+// the gate and its explanation were chosen independently, nearly a tenth of the
+// stored rows read "No; <description of the condition it denies>" -- one person's
 // denial glued to another person's disclosure.
 type medicalAnswers map[string][]string
 
@@ -2568,8 +2559,8 @@ func (s *FamilyCampDerivedSync) processMedical(personValues []customValueEntry) 
 		// Accommodation-Yes" is the Camper-partition narrative and
 		// "Accommodation-Explain" (cm_id 224987) is its Adult-partition twin.
 		// Reading the Camper key alone dropped every household narrated only
-		// through the adult gate -- 12 of 42 accommodation-gated households in
-		// 2026 production. kindred#2224.
+		// through the adult gate -- more than a quarter of the
+		// accommodation-gated households in 2026. kindred#2224.
 		// accommodationExplainFieldNames is the ONE routing list, shared with
 		// processRegistrations' needs_fridge derivation (kindred#2224) so a
 		// generation added for one is added for both.
@@ -2580,7 +2571,7 @@ func (s *FamilyCampDerivedSync) processMedical(personValues []customValueEntry) 
 		med.accommodationExplain = s.joinMedicalColumn(
 			householdID, "accommodation_explain", accommodationParts)
 
-		// A gate answer is content. 375 of 900 2026 households have nothing else
+		// A gate answer is content. Many 2026 households have nothing else
 		// once the narratives hold the family's words alone, and without this
 		// they would be absent from the result slice and swept as orphans.
 		if med.cpapInfo != "" || med.physicianInfo != "" ||
@@ -3390,8 +3381,8 @@ func (s *FamilyCampDerivedSync) upsertMedical(
 // one of the other adult attributes: date_of_birth, email, gender, pronouns or
 // relationship_to_camper.
 //
-// kindred#2335 measured 188 such rows across 2017-2025 (plus 6 more in 2026),
-// 137 of them holding a date_of_birth and 36 an email. They are households
+// kindred#2335 found such rows across 2017-2026, most of them holding a
+// date_of_birth and some an email. They are households
 // that answered the gender or date-of-birth question for an adult but never
 // the name question -- a real adult with real attributes and no label, not the
 // wholly-empty junk row kindred#2198 stopped ADMITTING. The owner's ruling

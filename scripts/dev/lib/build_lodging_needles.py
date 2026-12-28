@@ -3,7 +3,7 @@ r"""Build the lodging-name-guard NEEDLES pattern from the private registry.
 
 kindred#2551, Option B. verify-no-hardcoded-lodging.sh's NEEDLES used to be a
 hand-picked, hand-maintained sample of "distinctive unit strings" -- 15
-literals covering a fraction of the ~90-unit registry. A full-registry
+literals covering a fraction of the registry. A full-registry
 re-measurement found that widening the sample (making it separator-tolerant,
 adding a few more entries) closes only 1 of the 14 comment-line leaks it was
 missing; the other 13 were area and unit names the sample never sampled at
@@ -20,8 +20,8 @@ carrying "alias_string") and prints exactly two lines to stdout:
 
 DISTINCTIVENESS FILTER: only a term containing a space or a hyphen is used.
 A term with neither is a BARE SINGLE TOKEN -- measured against the real
-registry (kindred#2551), 38 of its 366 distinct terms are bare single tokens;
-the remaining 328 are multi-token or hyphenated. This mirrors, and supersedes,
+registry (kindred#2551), about a tenth of its distinct terms are bare single
+tokens; the rest are multi-token or hyphenated. This mirrors, and supersedes,
 the hand-curated judgment the old NEEDLES sample made call-by-call (e.g.
 keeping some single-token names that were empirically safe) -- the
 registry-derived list makes the same call mechanically, at every unit, not
@@ -55,15 +55,15 @@ But an EARLIER DRAFT ANCHORED BOTH EDGES UNCONDITIONALLY, and claimed
 only where a word character meets a non-word one, so a trailing \b after a
 term whose LAST character is not a word character is UNSATISFIABLE: the next
 character is end-of-line, or punctuation, or a space -- never a word
-character, so the boundary can never exist. About 30 of the real registry's
-328 distinctive terms end in a non-word character (a closing parenthesis, most
+character, so the boundary can never exist. About a tenth of the real registry's
+distinctive terms end in a non-word character (a closing parenthesis, most
 often). Every one of those needles sat in the pattern looking like coverage
 and could never match anything: a silent-clean hole, which is the one
 direction this guard must never fail in.
 
 So each EDGE is anchored only when that edge's own character is a word
-character. Both edges anchored for the ~298 terms that begin and end in one;
-lead-only for the ~30 that do not. Zero dead needles, and the false-positive
+character. Both edges anchored for the terms that begin and end in one;
+lead-only for those that do not. Zero dead needles, and the false-positive
 class the leading anchor exists for is untouched -- the leading anchor is the
 half that was doing the work in "...Fridge bool" anyway.
 

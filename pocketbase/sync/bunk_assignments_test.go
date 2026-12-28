@@ -70,8 +70,8 @@ func TestBunkAssignmentsSync_findMatchingSession(t *testing.T) {
 // field -- not a locally reimplemented map -- so a change to either one
 // makes this test fail. kindred#2264: (bunkPlanCMID, bunkCMID) does NOT map
 // to exactly one session; bunk_plans can legitimately list a bunk under
-// several sessions of the same plan (e.g. the family plan's 12 bunks, each
-// present in all 8 of its sessions), and the old code silently kept
+// several sessions of the same plan (e.g. the family plan's bunks, each
+// present in all of its sessions), and the old code silently kept
 // whichever bunk_plans row PaginateRecords visited last. The field is
 // therefore map[string][]int: every candidate session survives, and
 // resolveStaffSession reports ambiguity instead of guessing.

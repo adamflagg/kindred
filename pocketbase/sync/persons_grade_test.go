@@ -61,8 +61,8 @@ func TestTransformPersonToPB_GradeMapsEveryCampGradeID(t *testing.T) {
 	}
 }
 
-// Measured 2026-09-23: one enrolled 2026 child carries CampGradeID 0 (Pre-K)
-// beside SchoolGradeID 1 (K). The camp grade wins, as it does at every other id.
+// Seen in real data: an enrolled child can carry CampGradeID 0 (Pre-K) beside
+// SchoolGradeID 1 (K). The camp grade wins, as it does at every other id.
 func TestTransformPersonToPB_PreKDoesNotFallBackToSchoolGrade(t *testing.T) {
 	t.Parallel()
 	s := &PersonsSync{missingDataStats: make(map[string]int)}
@@ -105,8 +105,8 @@ func TestTransformPersonToPB_AbsentCampGradeFallsBackToSchoolGrade(t *testing.T)
 	}
 }
 
-// Adults come through with a null grade and an empty name (196 of 2026's
-// enrolled people), occasionally with the name "Unknown" (1). Both write grade
+// Adults come through with a null grade and an empty name, very
+// rarely with the name "Unknown". Both write grade
 // 0 and an empty grade_name -- explicitly, so a stale grade is overwritten.
 func TestTransformPersonToPB_NoGradeWritesZeroAndEmptyName(t *testing.T) {
 	t.Parallel()

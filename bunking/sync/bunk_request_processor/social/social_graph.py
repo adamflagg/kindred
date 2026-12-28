@@ -278,7 +278,7 @@ class SocialGraph:
 
             # Only sessions that actually put children in a cabin can produce a
             # prior-year bunkmate. Without this predicate a Family Camp DAY
-            # GROUP -- which holds a median of 53 people and is not a cabin at
+            # GROUP -- which typically holds several cabins' worth of people and is not a cabin at
             # all -- was scored as summer bunkmate history (#2425). The same
             # predicate, from the same constant, already guards the equivalent
             # query in `bunking/graph/social_graph_builder.py`; it was never
@@ -303,7 +303,7 @@ class SocialGraph:
 
             # Group assignments by (year, bunk, session) to find who bunked
             # together. The session belongs in the key: a bunk is a BUILDING,
-            # reused by successive sessions -- 42 of the 57 bunks carrying a
+            # reused by successive sessions -- most of the bunks carrying a
             # 2025 assignment served more than one session -- so keying on
             # (year, bunk) alone paired children who occupied the same cabin in
             # different weeks and never met (#2425).

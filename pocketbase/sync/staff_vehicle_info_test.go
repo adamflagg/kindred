@@ -111,8 +111,8 @@ func TestMapSVIFieldToColumn(t *testing.T) {
 // unexercised.
 //
 // After the can_bring_others change, parseSVIBoolImpl has exactly ONE caller:
-// driving_to_camp, fed by "SVI-are you driving to camp". That field holds 1,780
-// answers with exactly two distinct values -- "Yes" and "No" -- so the tolerant
+// driving_to_camp, fed by "SVI-are you driving to camp". That field holds
+// exactly two distinct values -- "Yes" and "No" -- so the tolerant
 // arms below ("1", "y", "true") match nothing in the live data. They are pinned
 // deliberately: this parser reads a CampMinder field, and a form that starts
 // emitting 1/0 must not silently read as all-false. Narrowing this set is a
@@ -174,9 +174,9 @@ func TestStaffVehicleInfoCompositeKey(t *testing.T) {
 
 // TestMapSVIFieldToRecordKeepsBringOthersVerbatim pins kindred#2262. The
 // CampMinder field behind can_bring_others is an open-ended String question --
-// 1,044 answers, 629 distinct, longest 328 characters -- and routing it
-// through parseSVIBoolImpl stored `false` for 1,022 people who answered.
-// Prefix rules do not rescue it: 34% of real answers begin with neither "yes"
+// most of its answers are distinct, the longest 328 characters -- and routing it
+// through parseSVIBoolImpl stored `false` for nearly everyone who answered.
+// Prefix rules do not rescue it: about a third of real answers begin with neither "yes"
 // nor "no", so the sentence itself is the only honest storage.
 func TestMapSVIFieldToRecordKeepsBringOthersVerbatim(t *testing.T) {
 	t.Parallel()
@@ -203,7 +203,7 @@ func TestMapSVIFieldToRecordKeepsBringOthersVerbatim(t *testing.T) {
 
 // TestMapSVIFieldToRecordLeavesDrivingToCampABool is the guardrail. The same
 // parser serves driving_to_camp, whose source really is a two-valued enum
-// (1,780 answers, exactly 2 distinct values, 793 rows true). Nothing in
+// (exactly 2 distinct values stored). Nothing in
 // kindred#2262 may change it.
 func TestMapSVIFieldToRecordLeavesDrivingToCampABool(t *testing.T) {
 	t.Parallel()

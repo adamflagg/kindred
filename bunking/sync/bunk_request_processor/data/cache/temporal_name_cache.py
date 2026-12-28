@@ -214,7 +214,7 @@ class TemporalNameCache:
         uses mere PRESENCE here to give a person a "historical" bucket in the
         name index, and a Family Camp attendee is a perfectly real prior-year
         person to resolve a name against — filtering at the load would silently
-        drop ~922 people from name resolution. `verify_bunk_together` instead
+        drop many people from name resolution. `verify_bunk_together` instead
         wants cabins only. So each record carries its `session_type` and the
         bunk-comparison consumer does the filtering.
         """
@@ -239,8 +239,8 @@ class TemporalNameCache:
             min_year = self.year - 2
             # `sort: "id"` makes the per-(person, year) pick below deterministic.
             # PocketBase's get_full_list has no inherent order, so without it the
-            # kept row could change between runs with no code change — 442 of the
-            # 3,826 (person, year) keys in this two-year window carry more than
+            # kept row could change between runs with no code change — about a tenth
+            # of the (person, year) keys in this two-year window carry more than
             # one row, so the pick decides something real.
             assignments = self.pb.collection("bunk_assignments").get_full_list(
                 query_params={
@@ -533,7 +533,7 @@ class TemporalNameCache:
 
         Only sessions that actually put children in a cabin count. A shared
         Family Camp day group is not evidence that two children bunked
-        together — day groups run to a median of 53 people (#2427).
+        together — a typical day group is several cabins' worth of people (#2427).
 
         Returns:
             Tuple of (were_together, bunk_name):
