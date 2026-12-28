@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { ApiAidGrantors, ApiAidGrants } from '../../../types/api-types'
 import { downloadCsv } from '../../../utils/csvExport'
 import { GRID_ROWS } from '../requests/gridFixtures'
-import { GRANTS, NEVER_APPLIED_HOUSEHOLD, RILEY_COMMITMENT, grantRow } from './grantsFixtures'
+import {
+  GRANTS,
+  NEVER_APPLIED_HOUSEHOLD,
+  RILEY_APPLIED_ELSEWHERE,
+  RILEY_COMMITMENT,
+  grantRow,
+} from './grantsFixtures'
 import { RegisterTab } from './RegisterTab'
 
 vi.mock('../../../lib/pocketbase', () => ({
@@ -586,6 +592,18 @@ describe('Grants › Register (§8.2)', () => {
       expect(screen.queryByRole('button', { name: 'Record a Commitment…' })).toBeNull()
     )
     expect(screen.queryByTestId('commitment-form')).toBeNull()
+  })
+
+  it('says in the opened row that the family applied, when no request of theirs fits the grant (bug 87)', async () => {
+    served = { ...GRANTS, grants: [RILEY_APPLIED_ELSEWHERE], needs_camper: [] }
+    renderTab()
+    await userEvent.click(await screen.findByText('applied · no request fits'))
+    expect(
+      await screen.findByText(
+        'The family applied this season, but none of its aid requests fits this grant: it counts, and offsets nothing.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/has no aid request this season/)).toBeNull()
   })
 
   it("⚠ counts a never-applied household's household-level line in the total and the footer", async () => {

@@ -7,7 +7,7 @@ import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNa
 import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel } from '../../../kit/States'
 import type { AidView } from '../view/asOf'
 import { CsvButton } from '../../../kit/CsvButton'
@@ -56,6 +56,22 @@ const oneFamilyTitle = (family: string) =>
   `${family}: the household and every household that shares its requests. ✕ shows every family.`
 
 /**
+ * One line above the tab when its outside grants did not load: without it, a grant that needs a camper is just missing.
+ * A read asked again with nothing loaded loses its error, so `isFetched` keeps the line until an answer comes.
+ */
+function GrantsReadFailed({ grants }: { grants: ReturnType<typeof useAidGrants> }) {
+  const unread = grants.data === undefined && grants.isFetched
+  if (!unread && grants.error === null) return null
+  return (
+    <FailedLine className="" onRetry={() => void grants.refetch()}>
+      {unread
+        ? "Couldn't load the outside grants, so the ones that still need a camper are not shown or counted here."
+        : 'The last refresh of the outside grants failed, so they may be out of date.'}
+    </FailedLine>
+  )
+}
+
+/**
  * One read of To place and the work on it: the toolbar's one row (the open count, the switch, the
  * status of the last action, the search, the bulk buttons and Download CSV), the table with its
  * opened rows, the outside grants, and the lines left or reclassified. Keyed by season and scope, so
@@ -83,8 +99,8 @@ function ToPlaceBody({
   const navigate = useNavigate()
   const marks = useToPlaceNotes()
   const open = useMemo(() => data.groups.flatMap((g) => g.lines), [data.groups])
-  // The outside-grant lines (the fourth group) count in the open line; a failed or loading grants
-  // read counts none, and the camp-aid groups stand on their own.
+  // The outside-grant lines (the fourth group) count in the open line. Until they are read the line counts nothing and
+  // the file is held, so neither passes for the whole tab; the camp-aid groups stand on their own.
   const grants = useAidGrants()
   const grantLines = useMemo(
     () => grantLinesFor(grants.data?.needs_camper ?? [], householdCmId),
@@ -169,7 +185,7 @@ function ToPlaceBody({
     [data.year, view, householdCmId, access, inFlight, marks, onDone, onRefused]
   )
 
-  const grantAmounts = grantLines.map((n) => n.grant)
+  const grantAmounts = grants.data === undefined ? null : grantLines.map((n) => n.grant)
   const lead = leadWords(data.open_count, data.open_total, grantAmounts)
   // The one status slot (§5–6): the checked count while anything is checked, else the last write's result. It
   // truncates, with the full words in its title, so a refusal, which staff must read, gets a line of its own instead.
@@ -188,12 +204,18 @@ function ToPlaceBody({
 
   return (
     <div className="space-y-3">
+      <GrantsReadFailed grants={grants} />
       <ToPlaceTable
         data={data}
         view={view}
         marks={marks}
         csvFilename={toPlaceCsvName(data.year, householdCmId)}
         csvAppend={grantCsv}
+        csvHeld={
+          grants.data === undefined
+            ? 'The outside grants are not loaded, so the file would miss them'
+            : undefined
+        }
         renderRow={renderRow}
         selected={access.casework ? selected : undefined}
         onSelectedChange={access.casework ? setSelected : undefined}

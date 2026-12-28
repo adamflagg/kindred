@@ -244,8 +244,8 @@ function GrantLinesBody({
  * lines posted to the family, each with the dashboard's suggestion; the opened row offers Confirm and
  * Another Camper…, and a bulk confirm takes the single, exact suggestions. Reads the grants read itself
  * (the Register's own cache entry); `householdCmId` narrows it under `?household=`, and `query` is the
- * page's one search box. Hidden while it loads, when the read fails, and when no line needs a camper:
- * the camp-aid groups stand on their own.
+ * page's one search box. Hidden while it loads, when the read fails (the tab says so above its table), and
+ * when no line needs a camper: the camp-aid groups stand on their own.
  */
 export function GrantLinesGroup({
   view,

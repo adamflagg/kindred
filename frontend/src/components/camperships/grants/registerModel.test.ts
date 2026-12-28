@@ -9,6 +9,7 @@ import {
   NEVER_APPLIED_HOUSEHOLD,
   OLIVIA_AFTER_OFFER,
   OLIVIA_REVERSED,
+  RILEY_APPLIED_ELSEWHERE,
   RILEY_COMMITMENT,
   SAMUEL_CANCELLED,
   SAMUEL_POSTED_CANCELLED,
@@ -126,6 +127,17 @@ describe('the aid request it offsets (#2975: requests[].offsets/round/round_amou
     expect(offsetWords(GARCIA_HOUSEHOLD, NEEDS)).toBe('applied · no camper yet')
     expect(offsetWords(OLIVIA_REVERSED, NEEDS)).toBe('—')
     expect(offsetWords(SAMUEL_CANCELLED, NEEDS)).toBe('—')
+  })
+
+  it('says a family applied when none of its requests fits the grant (bug 87)', () => {
+    expect(offsetWords(RILEY_APPLIED_ELSEWHERE, NEEDS)).toBe('applied · no request fits')
+    expect(offsetTitle(RILEY_APPLIED_ELSEWHERE, NEEDS)).toBe(
+      'The family applied this season, but none of its aid requests fits this grant: it counts, and offsets nothing'
+    )
+    expect(didntApply(RILEY_APPLIED_ELSEWHERE, NEEDS)).toBe(false)
+    // The money is as it was: the server counts the row.
+    expect(registerTotal([RILEY_APPLIED_ELSEWHERE], NEEDS)).toBe(450)
+    expect(neverAppliedNote([RILEY_APPLIED_ELSEWHERE], NEEDS)).toBe('')
   })
 
   it('joins a grant split over two requests share by share', () => {

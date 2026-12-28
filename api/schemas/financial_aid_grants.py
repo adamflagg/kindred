@@ -196,7 +196,8 @@ class GrantRowOut(BaseModel):
     household's one camper the grant can pay for (D142), not placed by a person. counts = a live
     grant with a confirmed camper (or a household target), or an open commitment whose camper
     hasn't cancelled; whether it reduces an award is the rules' call (offset_programs, incentive
-    modes). requests = the aid requests it sits on; [] = didn't apply."""
+    modes). requests = the aid requests it sits on; [] on a row that counts = no
+    request matches it, and `household_applied` says whether the family applied at all this season."""
 
     kind: Literal["ledger", "commitment"]
     transaction_cm_id: int
@@ -225,6 +226,8 @@ class GrantRowOut(BaseModel):
     counts: bool
     fulfils_commitment_id: str
     requests: list[RequestShareOut]
+    # The family (its household, or one linked to it) has a live aid request this season, for this grant or not.
+    household_applied: bool = False
     # Slice 3 ask 9: a commitment row's own committed date (YYYY-MM-DD; recorded_on already holds it there) and its
     # stored note, so the edit form opens on what is stored (PUT replaces the whole record). "" on a ledger line,
     # which is not a commitment, even one that fulfils a commitment.

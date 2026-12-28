@@ -188,6 +188,18 @@ export const NEVER_APPLIED_HOUSEHOLD = grantRow({
   counts: false,
   requests: [],
 })
+/** Bug 87: Riley's grant, in a family that applied (for another camper or session): it counts, and no request matches it. */
+export const RILEY_APPLIED_ELSEWHERE = grantRow({
+  transaction_cm_id: 4000013,
+  household_cm_id: 1000010,
+  family_name: 'Sam',
+  label: 'Emma Sam',
+  person_cm_id: 2000004,
+  camper_name: 'Riley Sam',
+  amount: 450,
+  requests: [],
+  household_applied: true,
+})
 /** An unmapped description's line: no grantor yet (D160); known after Round 1 posted. */
 export const OLIVIA_AFTER_OFFER = grantRow({
   transaction_cm_id: 4000007,

@@ -686,6 +686,14 @@ describe('the open line and the tab count (M5)', () => {
     expect(leadWords(1, 900, [])).toEqual({ head: '1 line open', rest: '$900 camp aid' })
   })
 
+  it('counts nothing while the outside grants are not read, and keeps the camp aid', () => {
+    expect(leadWords(0, 0, null)).toEqual({
+      head: '— lines open',
+      rest: '$0 camp aid · — outside grants',
+    })
+    expect(openLineWords(5, 6920, null)).toBe('— lines open · $6,920 camp aid · — outside grants')
+  })
+
   it('the tab count is the camp-aid open_count plus the grant lines that need a camper', () => {
     expect(toPlaceCount(30, 10)).toBe(40)
     expect(toPlaceCount(0, 3)).toBe(3)
