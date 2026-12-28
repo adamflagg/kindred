@@ -102,8 +102,8 @@ function PanelHead({
  * An editor (Split…, Place on Another Request…, Reclassify…, Leave) opened from a row opens in the right
  * panel, in place of what Confirm does, as the mock draws it (owner Q13, 10-09).
  * For casework, a line that stays open `PREVIEW_SETTLE_MS` asks the server afresh what Confirm would
- * do (P-4); Confirm sends that answer's lock. Until it answers, and for view-only staff, the read's
- * own preview shows.
+ * do (P-4); Confirm sends that answer's lock. Until it answers, the read's own preview
+ * shows.
  */
 export function ToPlaceOpenRow({
   line,

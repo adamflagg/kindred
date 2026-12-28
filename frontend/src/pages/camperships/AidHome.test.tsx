@@ -10,7 +10,7 @@ vi.mock('../../hooks/usePermissions', () => ({
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 
 function Where() {
   const { pathname, search } = useLocation()

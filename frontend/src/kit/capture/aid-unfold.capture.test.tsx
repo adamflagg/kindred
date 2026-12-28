@@ -498,7 +498,7 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
 describe('Camperships: intake (HouseholdLinkChip)', () => {
   it('chip/aid-intake-aid-on-no-request-panel renders as captured', async () => {
     state.year = 2026
-    state.granted = ['financial_aid.view', 'financial_aid.casework']
+    state.granted = ['financial_aid.view']
     fetchWith((url) => {
       if (url.includes('/intake/2026/aid-on-no-request')) return json(aidOnNoRequestRead())
       if (url.includes('/intake/2026/forms')) return json(formsRead([LUCAS, OKAFOR_HH], 2026))
@@ -510,7 +510,7 @@ describe('Camperships: intake (HouseholdLinkChip)', () => {
   })
 
   it('chip/aid-intake-intake-table renders as captured', async () => {
-    state.granted = ['financial_aid.view', 'financial_aid.casework']
+    state.granted = ['financial_aid.view']
     const forms = {
       ...formsRead(ROWS_2027),
       sessions: [...SESSIONS, ...ADULT_SESSIONS],

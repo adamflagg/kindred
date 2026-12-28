@@ -83,7 +83,7 @@ export const EVERYBODY_ROWS: readonly AccessRow[] = [
     key: 'users',
     name: 'Users, Roles and Permissions',
     note: LOOK_ONLY,
-    does: 'See who can sign in, their email and which roles they hold. And your own account.',
+    does: 'See who can sign in, their email, when they were last active and which roles they hold. And your own account.',
     screens: [
       { name: 'Users', path: '/users' },
       { name: 'My Account', path: '/user' },
@@ -126,7 +126,6 @@ export const PERMISSION_PAGES: Record<
     needs: [],
     pages: ['/aid', '/aid/today', '/aid/reports/development', '/aid/reports/zip-codes'],
   },
-  [Permission.FINANCIAL_AID_CASEWORK]: { needs: [Permission.FINANCIAL_AID_VIEW], pages: [] },
   [Permission.FINANCIAL_AID_GRANTORS]: {
     // Funders opens with this alone, but no menu leads there.
     needs: [Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_SUMMARY],

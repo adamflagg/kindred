@@ -60,7 +60,7 @@ function GrantLinesBody({
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   // The keys ticked at the click while the dialog is open; the plan is derived from the read below.
   const [atClick, setAtClick] = useState<ReadonlySet<string> | null>(null)
-  // What the search leaves, by the page's own matcher: right for view-only staff and while folded too.
+  // What the search leaves, by the page's own matcher: right where no work is allowed and while folded too.
   const shown = useMemo(() => grantLinesMatching(needs, sessions, query), [needs, sessions, query])
   const matching = useMemo(() => new Set(shown.map(needsKey)), [shown])
   const searchExtra = useCallback((n: ApiAidNeedsCamper) => grantSearch(n, sessions), [sessions])

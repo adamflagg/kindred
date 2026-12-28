@@ -160,7 +160,7 @@ function renderPage(path = '/aid/today') {
   )
 }
 
-const FINANCE = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+const FINANCE = ['financial_aid.view', 'financial_aid.rules']
 const DEVELOPMENT = ['financial_aid.summary', 'financial_aid.grantors']
 
 beforeEach(() => {
@@ -177,7 +177,7 @@ beforeEach(() => {
 
 describe('AidTodayPage', () => {
   it.each([
-    [['financial_aid.view', 'financial_aid.casework'], 'The season so far', 'Your to-dos'],
+    [['financial_aid.view'], 'The season so far', 'Your to-dos'],
     [FINANCE, 'Budget, all pools', 'Waiting on you'],
     [DEVELOPMENT, "Where this season's aid came from", 'Funder upkeep'],
   ])('%j draws its own page', async (perms, hero, heading) => {
@@ -213,7 +213,7 @@ describe('AidTodayPage', () => {
   })
 
   it('the band greets and reads the day', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderPage()
     expect(await screen.findByText('Good morning')).toBeInTheDocument()
     expect(
@@ -223,7 +223,7 @@ describe('AidTodayPage', () => {
 
   // Decide walk #50 (PA-3319-4; owner 12-08): the server sends the warning from Sept 15; the page draws it under the band.
   it('warns that last season closes Oct 15 with money rows still not reconciled, when the server says so', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = {
       ...REGISTRAR_TODAY,
       season_closing: {
@@ -242,7 +242,7 @@ describe('AidTodayPage', () => {
 
   // Owner ruling 2026-12-21: after the Oct 15 rollover, last season's refunds are still due Oct 30.
   it('says what last season still owes in refunds, when the server says so', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = {
       ...REGISTRAR_TODAY,
       last_season_refunds: {
@@ -261,7 +261,7 @@ describe('AidTodayPage', () => {
 
   // Owner 2026-12-21: from Oct 1 the refund line rises above the fixed order, so the heading says so.
   it('says a due-soon line comes before the fixed order, only while there is one', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     const refund = (due_soon: boolean) => ({
       ...REGISTRAR_TODAY,
       casework: [...(REGISTRAR_TODAY.casework ?? []), line('refund_grant', 1, { due_soon })],
@@ -278,7 +278,7 @@ describe('AidTodayPage', () => {
   })
 
   it('draws no closing warning without one', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderPage()
     expect(await screen.findByText('Good morning')).toBeInTheDocument()
     expect(screen.queryByTestId('season-closing')).toBeNull()
@@ -286,7 +286,7 @@ describe('AidTodayPage', () => {
   })
 
   it('shows each page its own notes surface', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderPage()
     expect(await screen.findByText('notes:today_registrar')).toBeInTheDocument()
   })
@@ -358,13 +358,6 @@ describe('AidTodayPage', () => {
     expect(screen.getByText('TBM')).toBeInTheDocument()
   })
 
-  it('a view-only user sees the season and no queue of their own', async () => {
-    granted = ['financial_aid.view']
-    renderPage()
-    expect(await screen.findByText('Nothing is assigned to you.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'The season so far' })).toBeInTheDocument()
-  })
-
   it('refuses someone with no Camperships permission', () => {
     granted = []
     renderPage()
@@ -372,7 +365,7 @@ describe('AidTodayPage', () => {
   })
 
   it('loading zeroes nothing, a failed read says so', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayState = 'loading'
     renderPage()
     expect(screen.queryByText('0 req')).toBeNull()
@@ -468,7 +461,7 @@ describe('AidTodayPage', () => {
   })
 
   it('the registrar page gets This week beside its to-dos', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = REGISTRAR_TODAY
     renderPage()
     expect(await screen.findByText('This week')).toBeInTheDocument()
@@ -499,15 +492,8 @@ describe('AidTodayPage', () => {
     expect(label.parentElement?.textContent).not.toMatch(/[▲▼]/)
   })
 
-  it('a view-only user gets no right column', async () => {
-    granted = ['financial_aid.view']
-    renderPage()
-    await screen.findByText('Nothing is assigned to you.')
-    expect(screen.queryByText('This week')).toBeNull()
-  })
-
   it('a failed week read blanks only the right column, not the to-dos', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = REGISTRAR_TODAY
     weekFails = true
     renderPage()
@@ -553,19 +539,10 @@ describe('AidTodayPage', () => {
     expect(container.querySelector('path[data-line="posted"]')).not.toBeNull()
   })
 
-  it('a view-only user gets the registrar hero from the stages the server sends view (spec §2, §9.3)', async () => {
-    granted = ['financial_aid.view']
-    todayData = { year: 2027, casework: null, finance: null, development: null, stages: STAGES }
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'The season so far' })).toBeInTheDocument()
-    expect(screen.getAllByTestId('hero-key')[0]).toHaveTextContent('Needs an offer 31')
-    expect(screen.getByText('Nothing is assigned to you.')).toBeInTheDocument()
-  })
-
   // --- Final check (2026-10-11) -------------------------------------------------------------------------------
 
   it("S4: every feed link keeps the page's season, as the page's other links do", async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+    granted = ['financial_aid.view', 'financial_aid.rules']
     weekData.feed = [
       ...FUNDER_FEED,
       {
@@ -684,26 +661,25 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
     configuredYear = 2029
   })
 
-  it.each([
-    [['financial_aid.view', 'financial_aid.casework']],
-    [FINANCE],
-    [['financial_aid.view']],
-  ])('%j says nothing waits, and offers the open season', async (perms) => {
-    granted = perms
-    renderPage()
-    expect(await screen.findByText('Season 2027 · closed, shown as history')).toBeInTheDocument()
-    expect(screen.queryByText(/\(live\)/)).toBeNull()
-    expect(screen.getByText(/Nothing waits on you in 2027\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to 2029 ›' })).toHaveAttribute(
-      'href',
-      '/aid/today?year=2029'
-    )
-    expect(screen.queryByRole('heading', { name: 'Your to-dos' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Budget, all pools' })).toBeNull()
-  })
+  it.each([[['financial_aid.view']], [FINANCE]])(
+    '%j says nothing waits, and offers the open season',
+    async (perms) => {
+      granted = perms
+      renderPage()
+      expect(await screen.findByText('Season 2027 · closed, shown as history')).toBeInTheDocument()
+      expect(screen.queryByText(/\(live\)/)).toBeNull()
+      expect(screen.getByText(/Nothing waits on you in 2027\./)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Go to 2029 ›' })).toHaveAttribute(
+        'href',
+        '/aid/today?year=2029'
+      )
+      expect(screen.queryByRole('heading', { name: 'Your to-dos' })).toBeNull()
+      expect(screen.queryByRole('heading', { name: 'Budget, all pools' })).toBeNull()
+    }
+  )
 
   it('draws the bar as one stone Closed segment, its key "Closed 576" (CSD-4)', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderPage()
     await screen.findByText(/Nothing waits on you/)
     const segments = screen.getAllByTestId('hero-seg')
@@ -715,7 +691,7 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
   })
 
   it('counts no request where none was recorded: a dash, never "0 requests from 0 families" (owner 267)', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = {
       ...CLOSED_TODAY,
       awards_recorded: false,
@@ -727,7 +703,7 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
   })
 
   it('keeps a true zero on a closed season whose requests are recorded', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     todayData = { ...CLOSED_TODAY, stages: { ...CLOSED_STAGES, closed: 0 } }
     renderPage()
     await screen.findByText(/Nothing waits on you/)
@@ -735,7 +711,7 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
   })
 
   it('offers no link to an open season it does not know yet', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     configuredYear = undefined
     renderPage()
     await screen.findByText(/Nothing waits on you/)

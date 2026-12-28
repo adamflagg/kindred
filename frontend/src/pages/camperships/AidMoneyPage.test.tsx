@@ -80,7 +80,7 @@ beforeEach(() => {
     if (path.includes('/grants/')) return Promise.resolve(json(grantsRead))
     return Promise.resolve(new Response('{}', { status: 404 }))
   })
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
 })

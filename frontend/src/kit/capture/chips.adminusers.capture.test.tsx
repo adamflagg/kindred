@@ -97,7 +97,7 @@ describe('chip capture 03c: admin Users page', () => {
   it('components/admin/users/CanDo.tsx:58-61 gain, lose, not checked', () => {
     const { container } = render(
       <ul>
-        <CanDoItem short="Family detail" screens={[{ name: 'Camperships', path: '/aid' }]} />
+        <CanDoItem short="Casework" screens={[{ name: 'Camperships', path: '/aid' }]} />
         <CanDoItem
           short="Assign roles"
           screens={[{ name: 'Users', path: '/users' }]}

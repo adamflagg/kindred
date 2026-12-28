@@ -31,7 +31,7 @@ vi.mock('../../utils/csvExport', async (original) => ({
 let shownYear = 2027
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => shownYear }))
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 
 let fetchSpy: MockInstance<typeof fetch>

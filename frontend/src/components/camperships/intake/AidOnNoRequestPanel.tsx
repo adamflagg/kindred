@@ -86,7 +86,7 @@ function Lines({
 }) {
   const { hasPermission } = usePermissions()
   // CLOSED-SEASONS-DONE: a closed season's money on no request is history; no request will be added to it.
-  const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && read.season_done !== true
+  const canWork = hasPermission(Permission.FINANCIAL_AID_VIEW) && read.season_done !== true
   const say = useContext(SeasonStatusContext)
   const season = useAidSessionRecords(view.year)
   const names: SessionIndex = useMemo(

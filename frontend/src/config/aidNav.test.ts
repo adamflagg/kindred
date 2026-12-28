@@ -1,6 +1,6 @@
 /**
  * Camperships' nav and tabs per permission (spec §3.2, §3.3; D7, D44, D55, D62, D64, D65, D76).
- * Roles as main spec §14.2 defines them: registrar = view + casework; finance = all four;
+ * Roles as main spec §14.2 defines them: registrar = view (called Casework); finance = all;
  * development = summary (+ grantors, not needed here).
  */
 import { describe, expect, it } from 'vitest'
@@ -15,13 +15,8 @@ import {
 } from './aidNav'
 
 const holding = (...granted: string[]) => ({ hasPermission: (p: string) => granted.includes(p) })
-const REGISTRAR = holding('financial_aid.view', 'financial_aid.casework')
-const FINANCE = holding(
-  'financial_aid.view',
-  'financial_aid.casework',
-  'financial_aid.rules',
-  'financial_aid.summary'
-)
+const REGISTRAR = holding('financial_aid.view')
+const FINANCE = holding('financial_aid.view', 'financial_aid.rules', 'financial_aid.summary')
 const DEVELOPMENT = holding('financial_aid.summary')
 const ADMIN = { hasPermission: () => true }
 

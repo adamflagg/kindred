@@ -91,8 +91,8 @@ export const REGISTRY: ApiPermissionRegistry = {
     ),
     perm(
       'financial_aid.view',
-      'Camperships: family detail',
-      'Family detail',
+      'Camperships: casework',
+      'Casework',
       'Camperships',
       [{ name: 'Camperships', path: '/aid' }],
       "See each family's aid."

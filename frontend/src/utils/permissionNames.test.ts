@@ -13,8 +13,8 @@ const perm = (codename: string, area: string, short: string, label = short) => (
 const REG: ApiPermissionRegistry = {
   permissions: [
     perm('bunking.manage', 'Summer and Weekend', 'Bunking and housing'),
-    perm('financial_aid.view', 'Camperships', 'Family detail', 'Camperships: family detail'),
-    perm('financial_aid.casework', 'Camperships', 'Casework', 'Camperships: casework'),
+    perm('financial_aid.view', 'Camperships', 'Casework', 'Camperships: casework'),
+    perm('financial_aid.rules', 'Camperships', 'Rules and budget', 'Camperships: rules and budget'),
     perm('sheets.export', 'Manage tools', 'Google Sheets export'),
   ],
   areas: ['Summer and Weekend', 'Camperships', 'Manage tools'],
@@ -34,7 +34,7 @@ describe('withPermissionNames', () => {
     expect(entry(reg, 'financial_aid.view')).toMatchObject({
       short: 'Aid details',
       label: 'Camperships: aid details',
-      default_short: 'Family detail',
+      default_short: 'Casework',
     })
     expect(entry(reg, 'bunking.manage')).toMatchObject({ short: 'Cabins', label: 'Cabins' })
   })
@@ -46,9 +46,9 @@ describe('withPermissionNames', () => {
   it('a row with no name, or none at all, leaves the code’s names', () => {
     const reg = named({ 'financial_aid.view': '' })
     expect(entry(reg, 'financial_aid.view')).toMatchObject({
-      short: 'Family detail',
-      label: 'Camperships: family detail',
-      default_short: 'Family detail',
+      short: 'Casework',
+      label: 'Camperships: casework',
+      default_short: 'Casework',
     })
     expect(reg).toMatchObject({ areas: REG.areas, total: 4 })
   })
@@ -67,20 +67,20 @@ describe('nameProblem', () => {
     expect(problem('a'.repeat(43))).toBe('43 letters; 40 is the most.')
   })
   it('refuses a name another permission has, however it is typed', () => {
-    expect(problem('  casework ')).toBe('Another permission is called “Casework”.')
+    expect(problem('  rules and  budget ')).toBe('Another permission is called “Rules and budget”.')
     expect(problem('AID  details')).toBe('Another permission is called “Aid details”.')
   })
   it('refuses the default name of a renamed permission: the guide and Reset still use it', () => {
-    expect(problem('Family detail')).toBe('“Family detail” is the default name of “Aid details”.')
+    expect(problem('Casework')).toBe('“Casework” is the default name of “Aid details”.')
   })
   it('lets a permission keep its own name, or take its own default back', () => {
     expect(problem('aid details', 'financial_aid.view')).toBeNull()
-    expect(problem('Family detail', 'financial_aid.view')).toBeNull()
+    expect(problem('Casework', 'financial_aid.view')).toBeNull()
   })
 })
 
 describe('permissionGroups', () => {
-  const ALL = ['bunking.manage', 'financial_aid.casework', 'financial_aid.view', 'sheets.export']
+  const ALL = ['bunking.manage', 'financial_aid.rules', 'financial_aid.view', 'sheets.export']
   it('lists them by area and by name, in the order of the Permissions tab', () => {
     expect(permissionGroups(ALL, named({ 'financial_aid.view': 'Aid details' }))).toEqual([
       {
@@ -91,7 +91,7 @@ describe('permissionGroups', () => {
         label: 'Camperships',
         permissions: [
           { code: 'financial_aid.view', name: 'Aid details' },
-          { code: 'financial_aid.casework', name: 'Casework' },
+          { code: 'financial_aid.rules', name: 'Rules and budget' },
         ],
       },
       {
@@ -106,7 +106,7 @@ describe('permissionGroups', () => {
       {
         label: 'financial_aid',
         permissions: [
-          { code: 'financial_aid.casework', name: 'casework' },
+          { code: 'financial_aid.rules', name: 'rules' },
           { code: 'financial_aid.view', name: 'view' },
         ],
       },

@@ -233,7 +233,7 @@ export default function AidRequestsPage() {
 
   const { hasPermission } = usePermissions()
   // Casework edits a live read of an open season only: a past date shows what was, and a closed season is history.
-  const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && live && !closed
+  const canWork = hasPermission(Permission.FINANCIAL_AID_VIEW) && live && !closed
   // P-21, rework R1: Download CSV's menu offers the March File on Needs an offer with R1 lit, for casework
   // on a live read: a past date never offers the file.
   const march = useMarchFile(year)

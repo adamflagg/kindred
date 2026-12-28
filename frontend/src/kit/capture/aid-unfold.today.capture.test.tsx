@@ -125,7 +125,7 @@ function todayData(): ApiAidToday {
   }
 }
 
-const FINANCE = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+const FINANCE = ['financial_aid.view', 'financial_aid.rules']
 const DEVELOPMENT = ['financial_aid.summary', 'financial_aid.grantors']
 
 beforeEach(() => {

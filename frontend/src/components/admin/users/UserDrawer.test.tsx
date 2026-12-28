@@ -120,7 +120,7 @@ describe('UserDrawer', () => {
     renderDrawer('u-emma')
     expect(screen.getByRole('heading', { name: /Emma's roles\s*2/ })).toBeInTheDocument()
     expect(screen.getByTestId('add-role-r-fin')).toHaveTextContent(
-      '2 permissions: Family detail, Google Sheets export'
+      '2 permissions: Casework, Google Sheets export'
     )
   })
 

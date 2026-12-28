@@ -44,12 +44,7 @@ vi.mock('../../components/camperships/shell/AidDefinitionNotes', () => ({
   AidDefinitionNotes: ({ surface }: { surface: string }) => <p>{`Notes for ${surface}`}</p>,
 }))
 
-const FINANCE = [
-  'financial_aid.view',
-  'financial_aid.casework',
-  'financial_aid.rules',
-  'financial_aid.grantors',
-]
+const FINANCE = ['financial_aid.view', 'financial_aid.rules', 'financial_aid.grantors']
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const BASE = '/api/financial-aid'
 

@@ -58,14 +58,9 @@ vi.mock('../shell/AidDefinitionNotes', () => ({
   AidDefinitionNotes: ({ surface }: { surface: string }) => <p>{`Notes for ${surface}`}</p>,
 }))
 
-const FINANCE = [
-  'financial_aid.view',
-  'financial_aid.casework',
-  'financial_aid.rules',
-  'financial_aid.grantors',
-]
+const FINANCE = ['financial_aid.view', 'financial_aid.rules', 'financial_aid.grantors']
 const DEVELOPMENT = ['financial_aid.summary', 'financial_aid.grantors']
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 const BASE = '/api/financial-aid'
 
 let sourcesRead: ApiAidSources = { year: 2027, sources: [...LINES] }

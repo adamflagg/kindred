@@ -145,7 +145,7 @@ describe('checkbox capture: summer', () => {
     const { container } = render(
       <ViewAsPermissionPicker
         groups={permissionGroups(
-          ['bunking.manage', 'financial_aid.casework', 'financial_aid.rules', 'financial_aid.view'],
+          ['bunking.manage', 'financial_aid.rules', 'financial_aid.summary', 'financial_aid.view'],
           undefined
         )}
         selected={['financial_aid.rules']}

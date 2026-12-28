@@ -170,11 +170,11 @@ describe('PermissionsTab', () => {
         if (view) view.short = 'Aid details'
         reg.permissions.push(
           aid('financial_aid.summary', 'Totals only'),
-          aid('financial_aid.casework', 'Casework'),
+          aid('financial_aid.rules', 'Rules and budget'),
           aid('financial_aid.grantors', 'Grantors')
         )
       })
-      expect(screen.getByTestId('perm-financial_aid.casework')).toHaveTextContent(
+      expect(screen.getByTestId('perm-financial_aid.rules')).toHaveTextContent(
         'Needs Aid details too'
       )
       expect(screen.getByTestId('perm-financial_aid.grantors')).toHaveTextContent(
@@ -470,21 +470,21 @@ describe('PermissionsTab', () => {
       id: 'o1',
       codename: 'financial_aid.view',
       name: 'Aid details',
-      base_name: 'Family detail',
+      base_name: 'Casework',
     }
 
     it('saves the name alone and closes', async () => {
       mutate.mockImplementation((_w, opts) => opts.onSuccess())
       renderPerms()
       await userEvent.click(button('Rename'))
-      expect(within(aid()).getByRole('textbox', { name: 'Name' })).toHaveValue('Family detail')
+      expect(within(aid()).getByRole('textbox', { name: 'Name' })).toHaveValue('Casework')
       await userEvent.click(button('Cancel'))
       await typeName('Aid details{Enter}')
       expect(mutate).toHaveBeenCalledExactlyOnceWith(
         {
           kind: 'create',
           codename: 'financial_aid.view',
-          values: { name: 'Aid details', base_name: 'Family detail' },
+          values: { name: 'Aid details', base_name: 'Casework' },
         },
         expect.anything()
       )
@@ -496,7 +496,7 @@ describe('PermissionsTab', () => {
       renderPerms({}, [renamed])
       expect(aid()).toHaveTextContent('Aid details')
       expect(aid()).toHaveTextContent('financial_aid.view')
-      expect(aid()).toHaveTextContent('Default name: Family detail')
+      expect(aid()).toHaveTextContent('Default name: Casework')
       expect(screen.getByTestId('perm-metrics.geo')).not.toHaveTextContent('Default name')
       expect(within(aid()).queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument()
       expect(
@@ -523,7 +523,7 @@ describe('PermissionsTab', () => {
       ])
       await userEvent.click(button('Reset name to default'))
       expect(mutate).toHaveBeenCalledWith(
-        { kind: 'update', id: 'o1', values: { name: '', base_name: 'Family detail' } },
+        { kind: 'update', id: 'o1', values: { name: '', base_name: 'Casework' } },
         expect.anything()
       )
     })
