@@ -252,8 +252,8 @@ func lodgingSourceFieldByName(name string) (lodgingSourceField, bool) {
 // survived a CampMinder rename — but routing downstream compares display names
 // by exact equality, so a renamed field was admitted and then matched no case at
 // all. Its answer reached no column, and nothing went red. Resolving the
-// canonical Name from the CMID (family_camp_derived.go's loadFieldDefinitions) closes
-// that.
+// canonical Name from the CMID (questionName, whose list takes these fields in)
+// closes that.
 //
 // Name is therefore NOT documentation here, unlike in lodgingSourceFields: it is
 // the value the switch compares against, so it has to stay exactly in step with
