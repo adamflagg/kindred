@@ -51,9 +51,9 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "See Camperships totals by ZIP and program for reporting, without any one family's records."
     ),
     Permission.FINANCIAL_AID_VIEW: (
-        "Opens Camperships with each family's aid: applications, requests, awards and postings. And work on it, on the "
-        "Requests, Form intake and household pages: move stages, record cancellations, set appeal amounts and cost "
-        "overrides, assign grants and clear the posting worklist."
+        "Opens Camperships with each family's aid: applications, requests, awards and postings. Also lets you work on "
+        "it, on the Requests, Form intake and household pages: move stages, record cancellations, set appeal amounts "
+        "and cost overrides, assign grants and clear the posting worklist."
     ),
     Permission.METRICS_GEO: (
         "See and edit the geographic data behind the maps. Also read what a family wrote about itself under "
