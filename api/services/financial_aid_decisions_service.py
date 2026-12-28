@@ -823,6 +823,12 @@ class Season:
             state.posted for states in self.rounds.values() for state in states.values()
         )
 
+    @property
+    def requests_recorded(self) -> bool:
+        """Whether any request of this season is in Kindred (owner 267, RULED 2026-12-27): none before 2025. A past
+        read asks today's requests too: a day before the first was entered counts a true 0."""
+        return bool(self.requests or self.keys_now)
+
     def in_campminder(self) -> frozenset[tuple[str, int]]:
         """The (request, round)s with no Posted tick that CampMinder already holds money for (D162, Q1): Not
         reconciled's direction (b) and C1's pending rounds. None of them is a Needs an offer round: posting them

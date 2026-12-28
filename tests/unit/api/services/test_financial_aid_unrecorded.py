@@ -6,6 +6,7 @@ season is in Kindred, so there it is unknown too, never 0 (owner 267, RULED 2026
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
@@ -123,6 +124,21 @@ async def test_an_award_table_no_request_uses_stays_a_true_zero_where_the_reques
     assert (total.apps, total.asked) == (0, 0.0)
 
 
+async def test_a_past_date_before_the_first_request_never_says_the_seasons_requests_were_not_recorded() -> None:
+    """2025's requests are in Kindred: a day before they were entered counts none of them, a true zero for that day."""
+    service, day = _service(_store()), date(2027, 1, 1)
+    stats = await service.statistics(OLD, as_of=day)
+    assert (stats.total.apps, stats.total.asked, stats.cancelled_applicants) == (0, 0.0, 0)
+    assert stats.tier_appeals[-1].round1_apps == 0
+    assert (await service.programs(OLD, as_of=day)).total.round1.apps == 0
+
+
+async def test_a_past_date_of_a_season_with_no_request_in_kindred_is_unknown_too() -> None:
+    service, day = _service(_empty(2023)), date(2027, 1, 1)
+    assert (await service.statistics(2023, as_of=day)).cancelled_applicants is None
+    assert (await service.programs(2023, as_of=day)).total.round1.apps is None
+
+
 @pytest.mark.parametrize("year", [2026, YEAR])
 async def test_a_season_from_2026_on_with_no_request_yet_reads_true_zeros(year: int) -> None:
     service = _service(_empty(year))
@@ -153,6 +169,12 @@ async def test_an_older_season_with_a_posted_round_shows_its_figures() -> None:
 
 async def test_development_sends_no_count_of_who_was_helped_where_no_award_was_recorded() -> None:
     out = await _development_service(_development(), store=_store()).development(OLD)
+    assert (out.campers_helped, out.families_helped) == (None, None)
+
+
+async def test_development_never_counts_who_was_helped_before_2026_even_with_a_round_posted_after_all() -> None:
+    """The count is made of a season's own column, which starts in 2026."""
+    out = await _development_service(_development(), store=_store(posted=True)).development(OLD)
     assert (out.campers_helped, out.families_helped) == (None, None)
 
 

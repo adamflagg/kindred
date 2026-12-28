@@ -2,7 +2,8 @@
 2026-12-27: "a dash and a link"): Statistics and Rounds & budget send null for what nobody recorded, because the $0
 the sums come to is untrue. Year over year has those seasons' totals. What was recorded stays: who applied and asked
 in Round 1, who cancelled, and the outside grants. A season with no request in Kindred at all (every one before 2025)
-recorded none of the first three either (owner 267, RULED 2026-12-27): `requests` False."""
+recorded none of the first three either (owner 267, RULED 2026-12-27): `requests` False
+(`Season.requests_recorded`)."""
 
 from __future__ import annotations
 

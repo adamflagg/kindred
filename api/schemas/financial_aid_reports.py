@@ -519,7 +519,7 @@ class DevelopmentResponse(BaseModel):
     not_built: list[NotBuiltOut]
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
-    # Both None where the season's awards were never recorded (through 2025), so who they helped isn't known.
+    # Both None before 2026, whose requests' awards were never recorded, so who they helped isn't known.
     # The WHOLE helped count (campers and families together); the camper part alone is campers_helped - families_helped.
     campers_helped: int | None = 0
     # Of campers_helped, the households whose grant names no camper (owner 12-09: "6 helped · 4 campers · 2 families").
