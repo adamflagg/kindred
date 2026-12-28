@@ -215,9 +215,12 @@ If PocketBase doesn't start, unpack the zip by hand. In development, with the se
 ```bash
 # Keep the current data aside: old data.db-wal and data.db-shm files must not stay beside the restored data.db
 mv pocketbase/pb_data pocketbase/pb_data_old
-unzip [BACKUP].zip -d pocketbase/pb_data
 
-# Restart services
+# The backups moved with it: unpack one (or a zip kept elsewhere), then move the backups back
+unzip pocketbase/pb_data_old/backups/[BACKUP].zip -d pocketbase/pb_data \
+    && mv pocketbase/pb_data_old/backups pocketbase/pb_data/
+
+# Only if that worked: without a database, PocketBase starts on a new, empty one
 ./scripts/start_dev.sh
 ```
 
@@ -238,8 +241,9 @@ A scenario's assignments exist only in Kindred, and no history of them is kept: 
 ./scripts/start_dev.sh
 
 # Bunk request processing, run directly: it takes --debug or --trace, not LOG_LEVEL. --dry-run writes
-# nothing, but still calls the paid AI for every unprocessed answer; --test-limit N reads only a few
-uv run python -m bunking.sync.bunk_request_processor.process_requests \
+# nothing, but still calls the paid AI for every unprocessed answer; --test-limit N reads only a few.
+# It reads the PocketBase sign-in from the environment, so --env-file passes it .env
+uv run --env-file .env python -m bunking.sync.bunk_request_processor.process_requests \
     --year 2026 --session all --dry-run --test-limit 5 --trace
 ```
 
