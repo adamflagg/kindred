@@ -43,7 +43,7 @@ def _campers(*groups: tuple[int, str, int]) -> list[DirectPerson]:
 def _by_grade(sex: str, *groups: tuple[int, int, int], start: int = 1) -> list[DirectPerson]:
     """(how many, grade, year of birth) each, numbered from ``start``."""
     rows = [(grade, born) for count, grade, born in groups for _ in range(count)]
-    names = ("Miriam", "Shiloh", "Greta", "Pilar", "Quiana")
+    names = ("Bianca", "Shiloh", "Greta", "Pilar", "Quiana")
     return [
         create_person(
             cm_id=i,
@@ -371,7 +371,7 @@ SAYS = {
     ),
     "a 7th grader left, and the open cabin has 4th and 5th graders": (
         "the girls' grades don't fit the unlocked cabins (at most 2 grades in a cabin, one right after the other), "
-        "but they would without Miriam Achterberg 1."
+        "but they would without Bianca Achterberg 1."
     ),
     "girls and boys stop for different reasons": (
         "the boys don't fit even with 13 in every cabin; "
@@ -409,7 +409,7 @@ def test_the_sentence_names_one_of_the_three_whose_ages_do_not_fit(config: Any) 
         (
             [(8, 8, 2012), (3, 4, 2016)],
             [_cabin(1, "F")],
-            "without Pilar Achterberg 9, Quiana Achterberg 10 and Miriam Achterberg 11.",
+            "without Pilar Achterberg 9, Quiana Achterberg 10 and Bianca Achterberg 11.",
         ),
         ([(8, 2, 2018), (8, 5, 2015), (8, 8, 2012)], [_cabin(1, "F"), _cabin(5, "F")], "without 8 of them."),
         # Neither grade makes the 8 a cabin needs, so leaving campers out does not help.
