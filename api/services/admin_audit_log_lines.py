@@ -29,6 +29,7 @@ from api.constants.collections import (
 from api.schemas.admin_audit_log import AuditLogEntry
 from api.services.admin_audit_log_words import other_names, plain, screen_words, season_code, typed_words
 from api.services.pb_read import pb_read
+from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import TEEN_DISPLAY_NAMES
 from bunking.rbac.permissions import PERMISSION_INFO, PermissionInfo
 
@@ -163,7 +164,7 @@ def _record_names(pb: Any, items: Iterable[AuditLogEntry]) -> dict[str, str]:
         ids = sorted(record_id for in_table, record_id in held if in_table == table)
         names |= dict.fromkeys(ids, gone)
         for start in range(0, len(ids), IDS_PER_READ):
-            either = " || ".join(f'id = "{record_id}"' for record_id in ids[start : start + IDS_PER_READ])
+            either = " || ".join(f'id = "{pb_escape(record_id)}"' for record_id in ids[start : start + IDS_PER_READ])
             rows = pb.collection(table).get_full_list(
                 batch=READ_SIZE, query_params={"filter": either, "fields": f"id,{field}"}
             )
