@@ -10,6 +10,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The page's two real lazy chunks, loaded before any test's clock starts. A cold
+// import can outlast `waitFor`'s one second on a busy machine, and the first test
+// to wait for the board or the map would then fail on the import, not the page.
+import '../components/weekend/LodgingBoard'
+import '../components/weekend/LodgingMap'
 import WeekendRosterPage from './WeekendRosterPage'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { standInAppHeader } from '../test/appHeader'
@@ -1897,7 +1902,7 @@ describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
     renderPage('1000002')
     await userEvent.click(screen.getByRole('tab', { name: /Requests/ }))
     expect(screen.getByTestId('location')).toHaveTextContent('/weekend/1000002/requests')
-    expect(screen.getByTestId('requests-queue')).toBeInTheDocument()
+    expect(await screen.findByTestId('requests-queue')).toBeInTheDocument()
   })
 
   it('falls back to Housing where the tab is not offered', () => {
