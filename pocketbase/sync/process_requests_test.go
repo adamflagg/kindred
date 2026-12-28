@@ -349,7 +349,7 @@ func TestHistoricalFullRunNeverCallsProcessRequests(t *testing.T) {
 	// The skip itself, with the IS_DOCKER gate open, is pinned in registry_test.go.
 }
 
-// Why a run failed is read by staff: the upload line in the top bar and Manage > Sync both show it.
+// Why a run failed is read by staff, in the top bar after an upload and in the message on Manage > Sync.
 // It is one plain sentence; the raw answer stays in the log.
 func TestCallAPIProcessor_ReasonIsPlain(t *testing.T) {
 	t.Parallel()
@@ -359,20 +359,21 @@ func TestCallAPIProcessor_ReasonIsPlain(t *testing.T) {
 		status           int
 	}{
 		{"the service's own sentence", `{"success": false, "error": "AI model test-model is not available from OpenAI"}`,
-			"AI model test-model is not available from OpenAI", 500},
+			"AI model test-model is not available from OpenAI.", 500},
 		{"a refusal's detail", `{"detail": "process-requests covers the synced seasons 2026 and 2027"}`,
-			"process-requests covers the synced seasons 2026 and 2027", 422},
+			"process-requests covers the synced seasons 2026 and 2027.", 422},
 		{"a dump, not a sentence", `{"success": false, "error": "Status code:400. Response:{'code': 400}"}`, generic, 500},
 		{"several lines", `{"success": false, "error": "first line\nsecond line"}`, generic, 500},
 		{"a very long text", `{"success": false, "error": "` + strings.Repeat("word ", 60) + `"}`, generic, 500},
+		{"a sentence with its own full stop", `{"error": "The season has no sessions."}`, "The season has no sessions.", 500},
 		{"no reason", `{"success": false}`, generic, 500},
 		{"a list of field errors", `{"detail": [{"loc": ["body", "year"], "msg": "Field required"}]}`, generic, 422},
 		{"not JSON", `Internal Server Error`, generic, 500},
 		{"an unreadable good answer", `<html>`, generic, 200},
 		{"a run that says it failed", `{"success": false, "error": "The season has no sessions"}`,
-			"The season has no sessions", 200},
+			"The season has no sessions.", 200},
 		{"a run that says it failed, with a warning only", `{"success": false, "warnings": ["No AI key is set"]}`,
-			"No AI key is set", 200},
+			"No AI key is set.", 200},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

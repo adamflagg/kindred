@@ -185,8 +185,8 @@ func getProcessRequestsTimeout() time.Duration {
 	return time.Duration(minutes) * time.Minute
 }
 
-// matchingFailed logs why a run failed and returns the one plain sentence staff read, on the upload
-// line in the top bar and on Manage > Sync. The raw cause stays in the log.
+// matchingFailed logs why a run failed and returns the one plain sentence staff read, by the upload
+// button in the top bar and in the message on Manage > Sync. The raw cause stays in the log.
 func matchingFailed(reason string, cause error) error {
 	slog.Error("Request processing failed", "reason", reason, "error", cause)
 	return errors.New(reason)
@@ -199,7 +199,8 @@ const matchingBroke = "The matching service ran into an error."
 const maxReasonLength = 200
 
 // readableReason is text when a person can read it as a sentence, else matchingBroke. FastAPI
-// answers with whatever the exception said: a sentence of ours, or a dump of another library's.
+// answers with whatever the exception said: a sentence of ours, often with no full stop, or a dump of
+// another library's.
 func readableReason(text string) string {
 	text = strings.TrimSpace(text)
 	first, _ := utf8.DecodeRuneInString(text)
@@ -207,7 +208,7 @@ func readableReason(text string) string {
 		!strings.Contains(text, " ") || strings.ContainsAny(text, "{}<>\n") || strings.Contains(text, "://") {
 		return matchingBroke
 	}
-	return text
+	return strings.TrimSuffix(text, ".") + "."
 }
 
 // refusalReason reads the reason out of an answer that is not a 200: our handler's `error`, or
