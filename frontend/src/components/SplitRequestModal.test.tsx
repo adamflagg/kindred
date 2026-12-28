@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { KIT_NOTE_SCROLL } from '../kit/tokens'
 import SplitRequestModal from './SplitRequestModal'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
@@ -224,6 +225,117 @@ describe('SplitRequestModal', () => {
       expect(text).toContain('Greta Nakagawa(Bunking Notes)')
       expect(text).not.toMatch(/[a-z]_[a-z]/)
     })
+  })
+
+  describe('a long note', () => {
+    it('scrolls between the title and the buttons, and an error stands by the buttons', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ detail: 'Split refused' }),
+      })
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest()}
+          sourceLinks={[
+            {
+              original_request_id: 'orig_1',
+              source_field: 'bunking_notes',
+              original_content: 'A very long note. '.repeat(200),
+            },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const middle = screen.getByTestId('modal-body')
+      expect(middle).toContainElement(screen.getByText(/A very long note/))
+      expect(middle).not.toContainElement(screen.getByRole('heading', { name: 'Split Request' }))
+      expect(middle).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+      const split = screen.getByRole('button', { name: 'Split Request' })
+      expect(middle).not.toContainElement(split)
+
+      fireEvent.click(split)
+      expect(middle).not.toContainElement(await screen.findByText('Error: Split refused'))
+      expect(middle).toHaveClass('max-h-[calc(90vh-200px)]')
+    })
+
+    it('scrolls in a small box of its own: the request, each source and its AI notes', () => {
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest({ original_text: 'Kept long note. '.repeat(200) })}
+          sourceLinks={[
+            {
+              original_request_id: 'orig_1',
+              source_field: 'bunking_notes',
+              original_content: 'Source long note. '.repeat(200),
+              parse_notes: 'Parser long note. '.repeat(200),
+            },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const boxes = [/Kept long note/, /Source long note/, /Parser long note/].map((text) =>
+        screen.getByText(text).closest('.overflow-y-auto')
+      )
+      expect(new Set(boxes).size).toBe(3)
+      for (const box of boxes) expect(box).toHaveClass(...KIT_NOTE_SCROLL.split(' '))
+      expect(boxes[0]).not.toHaveTextContent('Source Fields:')
+      expect(boxes[1]).not.toHaveTextContent('Parser long note')
+    })
+  })
+
+  it('says older or younger for the request and for each one merged into it', () => {
+    const age = BunkRequestsRequestTypeOptions.age_preference
+    renderWithProviders(
+      <SplitRequestModal
+        isOpen={true}
+        onClose={() => {}}
+        request={createMergedMockRequest({
+          request_type: age,
+          requestee_id: 0,
+          requested_person_name: '',
+          age_preference_target: 'older',
+        })}
+        sourceLinks={[
+          {
+            original_request_id: 'req_merged',
+            source_field: 'socialize_with',
+            is_primary: true,
+            request_type: age,
+            age_preference_target: 'older',
+          },
+          {
+            original_request_id: 'orig_2',
+            source_field: 'bunking_notes',
+            request_type: age,
+            age_preference_target: 'younger',
+          },
+          {
+            original_request_id: 'orig_3',
+            source_field: 'internal_notes',
+            request_type: age,
+            age_preference_target: '',
+          },
+        ]}
+        onSplitComplete={() => {}}
+      />
+    )
+
+    expect(screen.getByText('Target:').parentElement).toHaveTextContent('Target: Prefers older')
+    expect(
+      screen
+        .getAllByRole('checkbox')
+        .map((box) => document.querySelector(`label[for="${box.id}"]`)?.textContent)
+    ).toEqual([
+      expect.stringMatching(/^Prefers older \(/),
+      'Prefers younger (Bunking Notes)',
+      expect.stringMatching(/^Older or younger not chosen \(/),
+    ])
   })
 
   describe('source selection', () => {

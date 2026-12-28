@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { KIT_NOTE_SCROLL } from '../kit/tokens'
 import MergeRequestsModal from './MergeRequestsModal'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
@@ -147,6 +148,98 @@ describe('MergeRequestsModal', () => {
       // Use getAllByText since source fields may appear in multiple places
       expect(screen.getAllByText('Bunk Request Form').length).toBeGreaterThan(0)
       expect(screen.getAllByText('Bunking Notes').length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('a long note', () => {
+    it('scrolls between the title and the buttons, and an error stands by the buttons', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ detail: 'Merge refused' }),
+      })
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[
+            createMockRequest({ id: 'req_1', original_text: 'A very long note. '.repeat(200) }),
+            createMockRequest({ id: 'req_2' }),
+          ]}
+          onMergeComplete={() => {}}
+        />
+      )
+
+      const middle = screen.getByTestId('modal-body')
+      expect(middle).toContainElement(screen.getByText(/A very long note/))
+      expect(middle).toContainElement(screen.getByLabelText('Final request type'))
+      expect(middle).not.toContainElement(screen.getByRole('heading', { name: 'Merge Requests' }))
+      expect(middle).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+      const merge = screen.getByRole('button', { name: 'Merge Requests' })
+      expect(middle).not.toContainElement(merge)
+
+      fireEvent.click(merge)
+      expect(middle).not.toContainElement(await screen.findByText('Error: Merge refused'))
+      expect(middle).toHaveClass('max-h-[calc(90vh-200px)]')
+    })
+
+    it('scrolls in a small box of its own, and so does the note beside it', () => {
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[
+            createMockRequest({ id: 'req_1', original_text: 'First long note. '.repeat(200) }),
+            createMockRequest({ id: 'req_2', original_text: 'Second long note. '.repeat(200) }),
+          ]}
+          onMergeComplete={() => {}}
+        />
+      )
+
+      const boxes = [/First long note/, /Second long note/].map((text) =>
+        screen.getByText(text).closest('.overflow-y-auto')
+      )
+      expect(boxes[0]).not.toBe(boxes[1])
+      for (const box of boxes) {
+        expect(box).toHaveClass(...KIT_NOTE_SCROLL.split(' '))
+        expect(box).toHaveTextContent(/^Original:/)
+        expect(box).not.toHaveTextContent('Confidence:')
+      }
+    })
+  })
+
+  describe('age preferences', () => {
+    const age = (id: string, target: string) =>
+      createMockRequest({
+        id,
+        request_type: BunkRequestsRequestTypeOptions.age_preference,
+        requestee_id: 0,
+        requested_person_name: '',
+        age_preference_target: target,
+      })
+    const targets = (requests: BunkRequestsResponse[]) => {
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={requests}
+          onMergeComplete={() => {}}
+        />
+      )
+      return screen.getAllByText('Target:').map((label) => label.parentElement?.textContent)
+    }
+
+    it('says which one asks for older and which for younger', () => {
+      expect(targets([age('req_1', 'older'), age('req_2', 'younger')])).toEqual([
+        'Target: Prefers older',
+        'Target: Prefers younger',
+      ])
+    })
+
+    it('says so where nobody chose', () => {
+      expect(targets([age('req_1', 'older'), age('req_2', '')])).toEqual([
+        'Target: Prefers older',
+        'Target: Older or younger not chosen',
+      ])
     })
   })
 

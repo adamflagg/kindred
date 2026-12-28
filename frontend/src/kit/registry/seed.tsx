@@ -31,7 +31,7 @@ import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
 import { BeforeAfter, BeforeAfterRow } from '../BeforeAfter'
 import { MatchHead, MatchRow, MatchSearch } from '../MatchList'
 import { MenuRow } from '../MenuRow'
-import { Modal } from '../Modal'
+import { Modal, ModalBody } from '../Modal'
 import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
 import { PageHead } from '../PageHead'
@@ -1377,6 +1377,18 @@ export const entries: KitEntry[] = [
     </HeroCard>
   )),
   make('dialog.modal', 'dialog', 'Modal', 'the kit dialog', [], () => <ModalSpecimen />),
+  make(
+    'dialog.modal-body',
+    'dialog',
+    'ModalBody',
+    'the part of a Modal that scrolls, around everything but the buttons a body draws itself',
+    ['dialog.modal'],
+    () => (
+      <ModalBody>
+        <p>A note as long as it likes</p>
+      </ModalBody>
+    )
+  ),
   make('type.money', 'type', 'Money', 'money figure', ['type.money-compact'], () => (
     <Money value={1250} />
   )),

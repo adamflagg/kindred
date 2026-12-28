@@ -125,6 +125,7 @@ export interface BunkRequest {
   readonly id: string
   readonly requester_id: number // CampMinder person ID
   readonly requestee_id?: number | null // CampMinder person ID
+  readonly requested_person_name?: string // The name the family typed
   readonly request_type: 'bunk_with' | 'not_bunk_with' | 'age_preference'
   readonly is_first_requested?: boolean
   readonly year: number

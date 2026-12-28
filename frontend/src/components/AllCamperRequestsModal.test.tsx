@@ -981,6 +981,21 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
     expect(screen.queryByText('→')).toBeNull()
   })
 
+  it('says so where nobody chose older or younger', async () => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        status: 'pending',
+        year: 2026,
+        request_type: 'age_preference',
+        age_preference_target: '',
+      },
+    ]
+    renderModal()
+    expect(await screen.findByText('Older or younger not chosen')).toBeInTheDocument()
+  })
+
   it('reads both age preferences as plain text, with no words and no buttons', async () => {
     userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
     bunkRequestsFixture = [

@@ -11,6 +11,8 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 export interface BunkRequestRowProps {
   /** The bunk request record to render. */
   request: BunkRequestsResponse
+  /** Every request that asks for this same wish, this one included, where a list says each wish once. */
+  asked?: BunkRequestsResponse[]
   /** Resolved target person (from cm_id lookup). If provided and request is resolved, displayName will use first_name + last_name. */
   targetPerson?: PersonsResponse | null
   /** When true, renders a "you are here" highlight ring. */
@@ -89,14 +91,29 @@ function typeDot(requestType: string) {
 }
 
 // What became of a request that isn't approved, and why. A reason left over from
-// before staff decided ("Matched" on a declined row) is not shown.
-function StatusNote({ request }: { request: BunkRequestsResponse }) {
-  if (request.status === 'resolved') return null
-  const reason = reasonInStatus(request)
+// before staff decided ("Matched" on a declined row) is not shown. Where one line stands
+// for several requests that came out differently, it counts each outcome, uncut.
+function StatusNote({ asked }: { asked: BunkRequestsResponse[] }) {
+  const outcomes = [
+    ...Map.groupBy(asked, (r) => `${r.status}:${reasonInStatus(r) ?? ''}`).values(),
+  ].flatMap((same) => {
+    const [first] = same
+    return first
+      ? [{ status: first.status, reason: reasonInStatus(first), count: same.length }]
+      : []
+  })
+  const [only] = outcomes
+  if (!only || (outcomes.length === 1 && only.status === 'resolved')) return null
   return (
-    <span className="text-muted-foreground truncate text-[11px]">
-      · {sentenceCase(request.status)}
-      {reason && ` · ${reason}`}
+    <span
+      className={clsx('text-muted-foreground', outcomes.length === 1 && 'truncate', 'text-[11px]')}
+    >
+      ·{' '}
+      {outcomes.length === 1
+        ? `${sentenceCase(only.status)}${only.reason ? ` · ${only.reason}` : ''}`
+        : outcomes
+            .map((o) => `${o.count} ${o.status}${o.reason ? ` (${o.reason})` : ''}`)
+            .join(', ')}
     </span>
   )
 }
@@ -130,6 +147,7 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
  */
 export function BunkRequestRow({
   request,
+  asked = [request],
   targetPerson,
   isCurrent = false,
   satisfied = null,
@@ -186,7 +204,7 @@ export function BunkRequestRow({
         ) : (
           <span className="text-foreground font-medium">Older or younger not chosen</span>
         )}
-        <StatusNote request={request} />
+        <StatusNote asked={asked} />
         {badge}
         {showSatisfaction && <MetPill satisfied={satisfied} detail={detail} />}
       </>
@@ -247,10 +265,10 @@ export function BunkRequestRow({
         showUnresolved={!hasMatchedTarget && !!request.requested_person_name}
       />
 
-      <StatusNote request={request} />
+      <StatusNote asked={asked} />
 
       {/* Reciprocal badge - only if reciprocal */}
-      {request.is_reciprocal && (
+      {asked.some((r) => r.is_reciprocal) && (
         <Chip shape="pill" tone="ok">
           mutual
         </Chip>

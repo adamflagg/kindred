@@ -2,7 +2,7 @@ import { formatDateLook } from '../kit/dateFormats'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
-import { Modal } from '../kit/Modal'
+import { Modal, ModalBody } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
@@ -11,9 +11,10 @@ import { Spinner, StateLine } from '../kit/States'
 import { FailedLine } from '../kit/QueryGuard'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_NOTE_SCROLL } from '../kit/tokens'
 import { formatSourceField } from '../utils/formatSourceField'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
+import { ageWishText } from './requestEditableHelpers'
 
 interface SourceLinkData {
   original_request_id: string
@@ -25,6 +26,8 @@ interface SourceLinkData {
   // Additional fields for absorbed request display
   requested_person_name?: string | undefined
   requestee_id?: number | undefined
+  request_type?: string | undefined
+  age_preference_target?: string | undefined
 }
 
 interface SplitRequestModalProps {
@@ -148,6 +151,10 @@ function SplitRequestForm({
 
   // Helper to render target display
   const renderTarget = () => {
+    if (request.request_type === 'age_preference') {
+      return <span className="font-medium">{ageWishText(request.age_preference_target)}</span>
+    }
+
     const requestedName = request.requested_person_name
 
     // Resolved: positive ID with person lookup
@@ -263,15 +270,7 @@ function SplitRequestForm({
 
   return (
     <>
-      <div className="space-y-6">
-        {/* Error display */}
-        {error && (
-          <div className="bg-destructive/10 border-destructive/20 text-destructive flex items-center gap-2 rounded-lg border p-3">
-            <AlertCircle className="h-4 w-4" />
-            <span className="text-sm">Error: {error}</span>
-          </div>
-        )}
-
+      <ModalBody look="sections" errorBelow={!!error}>
         {/* Current request info */}
         <div className="bg-muted/30 rounded-lg p-4">
           <h3 className="mb-2 text-sm font-medium">Current Request</h3>
@@ -289,7 +288,7 @@ function SplitRequestForm({
               : formatSourceField(currentSourceFields)}
           </div>
           {request.original_text && (
-            <div className="text-muted-foreground mt-1 text-sm">
+            <div className={`text-muted-foreground mt-1 text-sm ${KIT_NOTE_SCROLL}`}>
               <span className="text-foreground font-medium">Original:</span>{' '}
               <span className="text-xs italic">"{request.original_text}"</span>
             </div>
@@ -329,7 +328,14 @@ function SplitRequestForm({
                           htmlFor={`source-${link.original_request_id}`}
                           className={`text-sm font-medium ${isPrimary ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                         >
-                          {link.requested_person_name ? (
+                          {link.request_type === 'age_preference' ? (
+                            <>
+                              {ageWishText(link.age_preference_target)}{' '}
+                              <span className="text-muted-foreground text-xs">
+                                ({formatSourceField(link.source_field)})
+                              </span>
+                            </>
+                          ) : link.requested_person_name ? (
                             <span className="flex items-center gap-1.5">
                               <User className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
                               {link.requested_person_name}
@@ -349,12 +355,16 @@ function SplitRequestForm({
                         )}
                       </div>
                       {link.original_content && (
-                        <p className="text-muted-foreground mt-1 text-sm italic">
+                        <p
+                          className={`text-muted-foreground mt-1 text-sm italic ${KIT_NOTE_SCROLL}`}
+                        >
                           &quot;{link.original_content}&quot;
                         </p>
                       )}
                       {link.parse_notes && (
-                        <p className="text-muted-foreground bg-muted/50 mt-1 rounded px-2 py-1 text-xs">
+                        <p
+                          className={`text-muted-foreground bg-muted/50 mt-1 rounded px-2 py-1 text-xs ${KIT_NOTE_SCROLL}`}
+                        >
                           <span className="font-medium">AI Notes:</span> {link.parse_notes}
                         </p>
                       )}
@@ -409,26 +419,32 @@ function SplitRequestForm({
             </p>
           </div>
         )}
+      </ModalBody>
 
-        {/* Actions */}
-        <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button type="button" onClick={onClose} className={KIT_BTN2}>
-            Cancel
-          </button>
-          <button type="button" onClick={handleSplit} disabled={!canSplit} className={KIT_BTN}>
-            {splitMutation.isPending ? (
-              <>
-                <Spinner size="4" />
-                Splitting...
-              </>
-            ) : (
-              <>
-                <Scissors className="h-4 w-4" />
-                Split Request
-              </>
-            )}
-          </button>
+      {/* In view however long the notes are, and a refusal with them. */}
+      {error && (
+        <div className="bg-destructive/10 border-destructive/20 text-destructive mb-4 flex items-center gap-2 rounded-lg border p-3">
+          <AlertCircle className="h-4 w-4" />
+          <span className="text-sm">Error: {error}</span>
         </div>
+      )}
+      <div className="border-border flex justify-end gap-3 border-t pt-4">
+        <button type="button" onClick={onClose} className={KIT_BTN2}>
+          Cancel
+        </button>
+        <button type="button" onClick={handleSplit} disabled={!canSplit} className={KIT_BTN}>
+          {splitMutation.isPending ? (
+            <>
+              <Spinner size="4" />
+              Splitting...
+            </>
+          ) : (
+            <>
+              <Scissors className="h-4 w-4" />
+              Split Request
+            </>
+          )}
+        </button>
       </div>
     </>
   )

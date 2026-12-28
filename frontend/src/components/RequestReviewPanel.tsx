@@ -515,6 +515,8 @@ export default function RequestReviewPanel({
       // Additional fields for absorbed request display
       requested_person_name?: string | undefined
       requestee_id?: number | undefined
+      request_type?: string | undefined
+      age_preference_target?: string | undefined
     }
     const links: SourceLinkEntry[] = []
 
@@ -530,6 +532,8 @@ export default function RequestReviewPanel({
         is_primary: true,
         requested_person_name: requestToSplit.requested_person_name || undefined,
         requestee_id: requestToSplit.requestee_id,
+        request_type: requestToSplit.request_type,
+        age_preference_target: requestToSplit.age_preference_target,
       })
     }
 
@@ -545,6 +549,8 @@ export default function RequestReviewPanel({
         is_primary: false,
         requested_person_name: absorbed.requested_person_name || undefined,
         requestee_id: absorbed.requestee_id,
+        request_type: absorbed.request_type,
+        age_preference_target: absorbed.age_preference_target,
       })
     }
 

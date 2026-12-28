@@ -413,6 +413,9 @@ export const KIT_CUT_LAST_DRAWN =
 export const KIT_BOUNDED =
   'bg-card border-border shadow-lodge-sm max-h-[420px] overflow-auto rounded-xl border'
 
+/** A long note inside a dialog: five lines of 14px text, then its own scroll bar. It draws nothing around a short note. */
+export const KIT_NOTE_SCROLL = 'max-h-[100px] overflow-y-auto [overflow-wrap:anywhere]'
+
 /** The off-white of a bounded box on a white card (rule 14); its sticky head repeats it. */
 export const KIT_PAPER =
   'bg-[color-mix(in_oklab,var(--color-parchment-100)_70%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-bark-900)_35%,var(--color-card))]'

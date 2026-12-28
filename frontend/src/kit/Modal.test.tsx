@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { Modal } from './Modal'
+import { Modal, ModalBody } from './Modal'
 import { hasOpenModal } from './modalStack'
 
 describe('Modal', () => {
@@ -848,6 +848,51 @@ describe('Modal', () => {
       )
 
       expect(screen.queryByTestId('modal-body')).not.toBeInTheDocument()
+    })
+
+    it('scrolls a ModalBody alone, so buttons under it stay in view', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} title="Long note">
+          <ModalBody>
+            <p>Content</p>
+          </ModalBody>
+          <button type="button">Save</button>
+        </Modal>
+      )
+
+      const body = screen.getByTestId('modal-body')
+      expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-200px)]')
+      expect(body).toContainElement(screen.getByText('Content'))
+      expect(body).not.toContainElement(screen.getByRole('heading', { name: 'Long note' }))
+      expect(body).not.toContainElement(screen.getByRole('button', { name: 'Save' }))
+    })
+
+    it('leaves a sections body the room its smaller title and buttons spare', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} title="Long note">
+          <ModalBody look="sections">
+            <p>Content</p>
+          </ModalBody>
+        </Modal>
+      )
+
+      const body = screen.getByTestId('modal-body')
+      expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-132px)]')
+      expect(body).not.toHaveClass('max-h-[calc(90vh-200px)]')
+    })
+
+    it('gives that room to an error under a sections body, so a long one does not push the buttons out', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} title="Long note">
+          <ModalBody look="sections" errorBelow>
+            <p>Content</p>
+          </ModalBody>
+        </Modal>
+      )
+
+      const body = screen.getByTestId('modal-body')
+      expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-200px)]')
+      expect(body).not.toHaveClass('max-h-[calc(90vh-132px)]')
     })
   })
 
