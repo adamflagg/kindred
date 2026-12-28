@@ -111,8 +111,11 @@ export interface ForecastPriorTotals {
 /** A registration phase, for Day 1 of its opening. */
 export type Opening = 'priority' | 'early' | 'open'
 
-/** What the page is read at: a registration day, Day 1 of an opening, or now (null). */
-export type ForecastPoint = number | Opening | null
+/**
+ * What the page is read at: a registration day, Day 1 of an opening, now (null), or Final: also now, in a season whose
+ * weeks have run out.
+ */
+export type ForecastPoint = number | Opening | 'final' | null
 
 /** Full forecast response with per-session data and grand total. */
 export interface ForecastResponse {
@@ -147,11 +150,12 @@ export interface ForecastResponse {
   length_teens_only?: boolean
 }
 
-/** A selectable week in the forecast dropdown, or Day 1 of an opening. */
+/** A selectable week in the forecast dropdown, Day 1 of an opening, or Final. */
 export interface WeekOption {
   week_number: number
   day_offset: number
   label: string
   is_today: boolean
   opening?: Opening | null
+  is_final?: boolean
 }

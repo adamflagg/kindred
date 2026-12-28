@@ -1,6 +1,7 @@
 import { Calendar } from 'lucide-react'
 import type { ForecastPoint, WeekOption } from '../../types/forecast'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { pointOf } from '../../utils/resolveWeekOffset'
 
 interface WeekSelectorProps {
   point: ForecastPoint
@@ -11,9 +12,6 @@ interface WeekSelectorProps {
 /** Value used in the <select> for live/today mode. */
 const TODAY_VALUE = '__today__'
 
-/** What an option reads the page at. An opening's day can also be a week's last, so its name is what's picked. */
-const pointOf = (option: WeekOption) => option.opening ?? option.day_offset
-
 export function SnapshotDateSelector({ point, onPointChange, weekOptions }: WeekSelectorProps) {
   if (!weekOptions.length) return null
 
@@ -23,7 +21,7 @@ export function SnapshotDateSelector({ point, onPointChange, weekOptions }: Week
 
   // Resolve the effective value: if nothing is picked but no today option exists
   // (past season), fall back to the last week
-  const lastWeek = historicalOptions.find((o) => !o.opening)
+  const lastWeek = historicalOptions.find((o) => typeof pointOf(o) === 'number')
   const effectiveValue =
     point == null
       ? todayOption

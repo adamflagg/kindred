@@ -24497,6 +24497,12 @@ export type WeekOption = {
    * Set on 'Priority Day 1' and the like: the forecast's `opening` param, sent instead of `day_offset`, since each earlier season is read at its own opening
    */
   opening?: 'priority' | 'early' | 'open' | null
+  /**
+   * Is Final
+   *
+   * The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with neither `day_offset` nor `opening`
+   */
+  is_final?: boolean
 }
 
 /**

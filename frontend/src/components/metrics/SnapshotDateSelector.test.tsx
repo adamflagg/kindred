@@ -137,4 +137,23 @@ describe('SnapshotDateSelector', () => {
     )
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('286')
   })
+
+  it('picks Final by name, not by its day', async () => {
+    const onPointChange = vi.fn()
+    const options = [
+      weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
+      weekOption({ label: 'Final', day_offset: 410, week_number: 41, is_final: true }),
+    ]
+    const { rerender } = render(
+      <SnapshotDateSelector point={286} onPointChange={onPointChange} weekOptions={options} />
+    )
+    const select = screen.getByRole<HTMLSelectElement>('combobox')
+    await userEvent.selectOptions(select, 'Final')
+    expect(onPointChange).toHaveBeenLastCalledWith('final')
+
+    rerender(
+      <SnapshotDateSelector point="final" onPointChange={onPointChange} weekOptions={options} />
+    )
+    expect(select.selectedOptions[0]).toHaveTextContent('Final')
+  })
 })

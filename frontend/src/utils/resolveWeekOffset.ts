@@ -1,13 +1,17 @@
 import type { ForecastPoint, WeekOption } from '../types/forecast'
 
+/** What an option reads the page at. An opening's day can also be a week's last, so its name is what's picked. */
+export const pointOf = (option: WeekOption) =>
+  option.is_final ? 'final' : (option.opening ?? option.day_offset)
+
 /**
  * Resolve the picked point when weekOptions change (e.g., year switch or initial load).
  * Returns the new point to use, or undefined if no change needed.
  *
- * Day 1 of an opening stays picked in a season that has it, else the page goes to today's point. A week is never
- * resolved to one. The week today is in is Today (null), never a day: a day would read it as a past week.
+ * Day 1 of an opening, or Final, stays picked in a season that has it, else the page goes to today's point. A week is
+ * never resolved to one. The week today is in is Today (null), never a day: a day would read it as a past week.
  *
- * @param current - Current point (a day offset, an opening, or null = "Today")
+ * @param current - Current point (a day offset, an opening, Final, or null = "Today")
  * @param newOptions - Week options for the selected year, once loaded. None means its registration has not opened,
  *   so nothing stays picked
  * @param todayWeek - Today's week number in the current season (from the
@@ -22,16 +26,16 @@ export function resolveWeekOffset(
   if (newOptions.length === 0) return current === null ? undefined : null
 
   const hasTodayOption = newOptions.some((o) => o.is_today)
-  const weeks = newOptions.filter((o) => !o.opening)
-  const isOpening = typeof current === 'string'
+  const weeks = newOptions.filter((o) => typeof pointOf(o) === 'number')
+  const isNamed = typeof current === 'string'
 
-  if (isOpening && newOptions.some((o) => o.opening === current)) return undefined
+  if (isNamed && newOptions.some((o) => pointOf(o) === current)) return undefined
 
   // Current season with Today → live mode (null)
-  if ((current === null || isOpening) && hasTodayOption) return isOpening ? null : undefined
+  if ((current === null || isNamed) && hasTodayOption) return isNamed ? null : undefined
 
   // Past season (no Today): find the equivalent of today's week
-  if (current === null || isOpening) {
+  if (current === null || isNamed) {
     if (todayWeek !== null) {
       return findClosestWeek(weeks, todayWeek)
     }
