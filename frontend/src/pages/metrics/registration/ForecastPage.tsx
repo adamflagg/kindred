@@ -4,15 +4,14 @@
  * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. A length
  * picked is a plain filter, as on Today (owner, 2026-12-23): both tables stay, cut to its rows, and no row's figure moves.
  */
-import { Fragment, useState, useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast, useForecastPrograms } from '../../../hooks/useForecast'
 import { metricsFilter } from '../../../hooks/useMetrics'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
-import { useWeekOptions } from '../../../hooks/useWeekOptions'
-import type { ForecastPoint } from '../../../types/forecast'
+import { useForecastPoint } from '../../../hooks/useForecastPoint'
 import { SnapshotDateSelector } from '../../../components/metrics/SnapshotDateSelector'
 import {
   buildSessionDateLookup,
@@ -23,7 +22,6 @@ import { listedSessionName } from '../../../utils/sessionName'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { noProgramIn } from '../../../utils/noProgramIn'
-import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
 import { formatLongDate } from '../../../kit/dates'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -51,7 +49,7 @@ import { ForecastSessionNotes, GoalCountNote, MaxCountNote } from './ForecastSes
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
-  const { currentYear, availableYears } = useCurrentYear()
+  const { currentYear } = useCurrentYear()
   const {
     selectedSessionCmId,
     selectedTeenType,
@@ -60,25 +58,8 @@ export default function ForecastPage() {
     viewMode,
     sessions: metricsSessions,
   } = useMetricsSession()
-  const [picked, setPicked] = useState<ForecastPoint>(null)
+  const { point, setPoint, weekOptions, waiting: pointUnknown } = useForecastPoint()
   const sort = useTableSort<ForecastField>('name')
-  const { data: weekOptions, isPending: optionsPending } = useWeekOptions(currentYear)
-
-  // Always know "today's week" from the latest (current) season — React Query
-  // deduplicates when currentYear === latestYear, so no extra fetch in that case
-  const latestYear = Math.max(0, ...availableYears)
-  const { data: latestYearOptions = [] } = useWeekOptions(latestYear)
-  const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
-
-  // Where the pick lands in this season; undefined when it stands. Only once the season's weeks have loaded: while they
-  // load, or when they fail to, the pick is kept. Set while drawing, so once they are known another season's day is never
-  // asked for
-  const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek)
-  if (moved !== undefined) setPicked(moved)
-  // An opening picked in another season is asked for only once this one is known to have it
-  const offered =
-    typeof picked !== 'string' || (weekOptions ?? []).some((o) => o.opening === picked)
-  const point = offered ? picked : null
 
   // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's. A link can name a
   // session or a teen program beside a length; the filter's label reads that one, so the page does too
@@ -89,17 +70,13 @@ export default function ForecastPage() {
     sessionTypes: byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam,
     point,
     duration: length,
-    hold: !offered && optionsPending,
+    hold: pointUnknown,
   })
 
   // The weekend and Bay Area programs stand below all of summer, so no narrower pick shows them
   const allSummer =
     viewMode === 'all' && selectedSessionCmId === null && !selectedTeenType && !selectedDuration
-  const programs = useForecastPrograms(
-    currentYear,
-    point,
-    allSummer && (offered || !optionsPending)
-  )
+  const programs = useForecastPrograms(currentYear, point, allSummer && !pointUnknown)
 
   // Beside today's count only: a past week does not rise. A picked session lists every part, so all are counted
   const waiting = useWaitingForApproval(
@@ -125,7 +102,8 @@ export default function ForecastPage() {
     [data, dateLookup, typeLookup]
   )
 
-  if (isLoading) {
+  // A link to Day 1 or Final asks for nothing until the season's weeks are in
+  if (isLoading || (pointUnknown && !data)) {
     return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 
@@ -276,8 +254,8 @@ export default function ForecastPage() {
               <div data-app-chrome>
                 <SnapshotDateSelector
                   point={point}
-                  onPointChange={setPicked}
-                  weekOptions={weekOptions ?? []}
+                  onPointChange={setPoint}
+                  weekOptions={weekOptions}
                 />
               </div>
             </div>
@@ -292,7 +270,9 @@ export default function ForecastPage() {
                   }`
                 : typeof point === 'number'
                   ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
-                  : `Budget goals and revenue projections for ${currentYear}`}
+                  : point === 'final'
+                    ? `Final counts for ${currentYear}: everyone enrolled now, with the sign-ups after the last week`
+                    : `Budget goals and revenue projections for ${currentYear}`}
             </p>
             <WaitingLine count={waiting} />
           </div>

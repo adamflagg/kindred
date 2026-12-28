@@ -26,6 +26,13 @@ class WeekOption(BaseModel):
             "each earlier season is read at its own opening"
         ),
     )
+    is_final: bool = Field(
+        default=False,
+        description=(
+            "The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with "
+            "neither `day_offset` nor `opening`"
+        ),
+    )
 
 
 class SessionForecast(BaseModel):

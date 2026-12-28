@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const registrationForecastTour: TourDefinition = {
   id: 'registration-forecast',
-  version: 3,
+  version: 4,
   layers: ['metrics-header'],
   steps: [
     {
@@ -11,7 +11,7 @@ const registrationForecastTour: TourDefinition = {
       popover: {
         title: 'Snapshot Date',
         description:
-          'Pick a week to see who was enrolled at its end, this year and in the years before. Priority, Early and Open Day 1 count everyone enrolled by the day after that opening, each year at its own opening.',
+          'Pick a week to see who was enrolled at its end, this year and in the years before. Priority, Early and Open Day 1 count everyone enrolled by the day after that opening, each year at its own opening. When the weeks of a season have run out, Final at the end of the list counts everyone enrolled now, fall weekends included.',
         side: 'bottom',
         align: 'start',
       },

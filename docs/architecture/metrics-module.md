@@ -143,6 +143,12 @@ the season, prior seasons are compared at their final. Two questions, one place 
   approved. Each season is read at the day after its own opening, never at a count of days since the anchor. The dropdown offers it once that day comes, among
   the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
   figure to compare.
+- **Forecast's Final** (ruling 227, owner, 2026-12-27): the last choice in the dropdown, offered once week 41 has passed and
+  Today is gone, because the fall weekends sign people up after it. It is the read with neither `day_offset` nor
+  `opening`, so it needs no parameter of its own and moves no week: who is enrolled now, beside last year's final for all
+  of summer and every program that has started. A past season still opens on the week today is in. The pick is in the
+  link (`week=35`, `week=early`, `week=final`; `useForecastPoint.ts`), so changing season keeps it; the page's own choice
+  is never written there.
 - **Forecast by session** pairs each session as Today does (owner, 2026-12-22): both pages read
   `api/services/season_pairing.py` (the lineage match with its all-gender cabins, plus the embedded sessions with no
   match this year that it contains). 2yr Prior reads the season before by the same rule, each season paired with this

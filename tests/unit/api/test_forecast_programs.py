@@ -520,6 +520,25 @@ class TestLastYear:
         assert (weekend.prior_year_count, weekend.prior_as_of_date) == (2, None)
         assert (retreat.prior_year_count, retreat.prior_as_of_date) == (1, "2026-10-15")
 
+    async def test_final_counts_the_sign_ups_after_the_last_week(self) -> None:
+        """Ruling 227: week 41 ends in August, and the autumn weekend signs people up until October."""
+        seasons = Seasons(
+            {
+                2027: [
+                    app(1, WEEKEND, "2026-11-03"),
+                    app(2, WEEKEND, "2027-09-20"),
+                    app(3, WEEKEND, "2027-09-21", status=CANCELLED),
+                ],
+                2026: [app(1, WEEKEND, "2025-11-12"), app(2, WEEKEND, "2026-09-20"), app(3, WEEKEND, "2026-10-01")],
+            }
+        )
+        over = date(2027, 12, 27)
+        week_41 = row((await seasons.programs(today=over, day_offset=286)).weekend, "Autumn Adult Weekend")
+        final = row((await seasons.programs(today=over)).weekend, "Autumn Adult Weekend")
+
+        assert (week_41.enrolled, week_41.prior_year_count) == (1, 1)
+        assert (final.enrolled, final.prior_year_count, final.prior_as_of_date) == (2, 3, None)
+
     async def test_week_0_reads_the_week_before_registration_in_both_years(self) -> None:
         page = await Seasons(
             {

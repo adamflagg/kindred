@@ -150,3 +150,28 @@ describe('Day 1 of an opening', () => {
     expect(resolveWeekOffset(null, past, 3)).toBe(makeOption(3).day_offset)
   })
 })
+
+describe('Final', () => {
+  // As the server sends it: on the last week's number, with today's day
+  const final: WeekOption = {
+    week_number: 41,
+    day_offset: 410,
+    label: 'Final',
+    is_today: false,
+    is_final: true,
+  }
+  const past = [makeOption(41), makeOption(20), makeOption(19), final]
+
+  it('stays picked in another season that is over', () => {
+    expect(resolveWeekOffset('final', past, 19)).toBeUndefined()
+  })
+
+  it('goes to Today in the live season, which has no final yet', () => {
+    expect(resolveWeekOffset('final', [makeOption(19, true), makeOption(18)], 19)).toBeNull()
+  })
+
+  it('is never what a week or Today lands on', () => {
+    expect(resolveWeekOffset(null, past, 42)).toBe(makeOption(41).day_offset)
+    expect(resolveWeekOffset(final.day_offset, past, 19)).toBe(makeOption(41).day_offset)
+  })
+})
