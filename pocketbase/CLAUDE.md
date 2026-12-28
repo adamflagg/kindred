@@ -124,6 +124,10 @@ every collection save (newSyncTestApp: 3.7s vs 0.9s under `-race`), and
 uses the helper needs `func TestMain(m *testing.M) { testapp.Main(m) }`.
 `internal/testapp/guard_test.go` fails on all three.
 
+**Capture logs with `testlog.Capture(t, w)` (`internal/testlog`), never your own `slog.SetDefault`.**
+It leaves the time off each line, so a test that looks for a short id cannot match the clock. A test
+that uses it runs serially. `internal/testlog/testlog_test.go` fails on a hand-written capture.
+
 **A fixture that builds the same schema for every test uses `testapp.FromTemplate(t, key,
 buildSchema)`.** `buildSchema` runs ONCE per test binary, on a clone of the empty base, and every
 call returns a private clone of the result. It must do DB work only: collections, fields, indexes,

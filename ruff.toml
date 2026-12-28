@@ -89,7 +89,7 @@ unfixable = []
 
 # Configure import sorting
 [lint.isort]
-known-first-party = ["bunking", "campminder", "data", "exports", "analysis", "config"]
+known-first-party = ["bunking", "data", "exports", "analysis", "config"]
 
 # Format configuration (ruff format replaces Black)
 [format]

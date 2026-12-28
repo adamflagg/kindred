@@ -104,8 +104,8 @@ class CircularImportDetector:
             path.append(module)
 
             for imported in self.import_graph.get(module, set()):
-                # Handle submodule imports (e.g., if we import scripts.sync.base_sync,
-                # we also implicitly import scripts.sync)
+                # Handle submodule imports (e.g., if we import bunking.sync.bunk_request_processor,
+                # we also implicitly import bunking.sync)
                 modules_to_check = [imported]
 
                 # Add parent modules

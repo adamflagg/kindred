@@ -3,7 +3,6 @@ package lodging
 import (
 	"bytes"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
+	"github.com/camp/kindred/pocketbase/internal/testlog"
 )
 
 // setupRegistryCollections builds lodging_areas, lodging_units and
@@ -173,9 +173,7 @@ func findByCode(t *testing.T, app core.App, collection, code string, year int) *
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	testlog.Capture(t, buf)
 	return buf
 }
 

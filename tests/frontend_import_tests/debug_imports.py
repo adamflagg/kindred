@@ -3,8 +3,8 @@
 
 Usage:
     python debug_imports.py <module_name>
-    python debug_imports.py scripts.sync.base_sync
-    python debug_imports.py --trace scripts.sync.sync_01_camp_sessions
+    python debug_imports.py api.main
+    python debug_imports.py --trace bunking.sync.bunk_request_processor.process_requests
 """
 
 import argparse
@@ -163,8 +163,6 @@ class ImportTracer:
         mock_modules = {
             "pocketbase": Mock(),
             "pocketbase.Client": Mock(),
-            "campminder": Mock(),
-            "campminder.client": Mock(CampMinderClient=Mock, load_config_from_file=Mock(return_value=Mock())),
             "openai": Mock(),
             "anthropic": Mock(),
             "ollama": Mock(),
@@ -199,7 +197,7 @@ class ImportTracer:
 def main():
     """Main entry point"""
     parser = argparse.ArgumentParser(description="Debug Python import issues")
-    parser.add_argument("module", help="Module name to import (e.g., scripts.sync.base_sync)")
+    parser.add_argument("module", help="Module name to import (e.g., api.main)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
     parser.add_argument("-d", "--dependencies", action="store_true", help="Check all dependencies")
     parser.add_argument("-m", "--mock", action="store_true", help="Try import with mocked dependencies")

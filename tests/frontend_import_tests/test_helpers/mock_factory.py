@@ -69,31 +69,6 @@ class MockFactory:
         return mock_pb
 
     @staticmethod
-    def create_campminder_client(season_id: int = 2025) -> Mock:
-        """Create a mock CampMinder client"""
-        mock_cm = Mock()
-
-        # Config
-        mock_cm.config = Mock()
-        mock_cm.config.season_id = season_id
-        mock_cm.config.username = "test_user"
-        mock_cm.config.subdomain = "test"
-
-        # Auth
-        mock_cm.authenticate = Mock()
-        mock_cm._jwt_token = "mock_jwt_token"
-        mock_cm._get_jwt_token = Mock(return_value="mock_jwt_token")
-
-        # API methods
-        mock_cm.get_from_endpoint = Mock(return_value={"status": "ok", "data": []})
-        mock_cm.get_persons = Mock(return_value=[])
-        mock_cm.get_sessions = Mock(return_value=[])
-        mock_cm.get_divisions = Mock(return_value=[])
-        mock_cm.get_bunks = Mock(return_value=[])
-
-        return mock_cm
-
-    @staticmethod
     def create_mock_person(person_id: int = 12345, **kwargs: Any) -> dict[str, Any]:
         """Create a mock person/camper object"""
         defaults: dict[str, Any] = {
@@ -203,7 +178,6 @@ class MockFactory:
         Example:
             patches = MockFactory.patch_module_imports({
                 'pocketbase': MockFactory.create_pocketbase_client(),
-                'campminder.client': Mock(CampMinderClient=MockFactory.create_campminder_client)
             })
 
             with patch.dict(sys.modules, patches):
