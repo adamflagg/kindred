@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
+import { bunkAreaTone } from '../utils/bunkAreaTone'
 import { keepSeason } from '../utils/programUrls'
 import { Search, Home, X, Settings } from 'lucide-react'
 import {
@@ -116,15 +117,6 @@ function sessionChipTone(sessionName: string): ChipTone {
   }
   const index = Math.abs(hash) % SESSION_CHIP_TONES.length
   return SESSION_CHIP_TONES[index] ?? 'stone'
-}
-
-// Bunk area color with dark mode support
-function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
-  if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky'
-  if (bunkName.startsWith('G-')) return 'pink'
-  if (bunkName.startsWith('AG-')) return 'purple'
-  return 'stone'
 }
 
 /**

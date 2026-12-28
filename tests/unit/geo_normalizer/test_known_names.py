@@ -162,3 +162,48 @@ class TestOtherCountries:
     def test_a_school_abroad_names_no_group_here(self) -> None:
         names = known("last_season", KEPT, country="GB")
         assert set(named("school", SPELLINGS, names).values()) == {"Quillfeather Academy"}
+
+
+class TestTownsAbroad:
+    """Nothing lists them, so only a spelling that differs in capitals, spaces or hyphens is the same town."""
+
+    @staticmethod
+    def _named(typed: list[tuple[str, str]], names: list[KnownName] | None = None) -> dict[str, str]:
+        items = [{"value": value, "state": "", "country": country} for value, country in typed]
+        return {value: r["canonical"] for value, r in normalize_values("city", items, names or []).items()}
+
+    def test_capitals_spaces_and_hyphens_are_one_town(self) -> None:
+        typed = ["tel aviv", "Tel Aviv", "Tel-Aviv", "TELAVIV", "Tel  Aviv"]
+        assert set(self._named([(value, "IL") for value in typed]).values()) == {"Tel Aviv"}
+
+    @pytest.mark.parametrize("other", ["Tel Aviv-Yafo", "Tel Avi", "Tel Aviv North"])
+    def test_any_other_difference_is_another_town(self, other: str) -> None:
+        assert self._named([("Tel Aviv", "IL"), (other, "IL")]) == {"Tel Aviv": "Tel Aviv", other: other}
+
+    def test_the_same_name_in_another_country_is_its_own(self) -> None:
+        assert self._named([("san jose", "CR"), ("San Jose", "PH")]) == {"san jose": "san jose", "San Jose": "San Jose"}
+
+    def test_one_spelling_stays_as_typed(self) -> None:
+        assert self._named([("rio verde", "BR")]) == {"rio verde": "rio verde"}
+
+    @pytest.mark.parametrize("kind", ["approved", "saved", "last_season"])
+    def test_the_name_it_goes_by_holds(self, kind: KnownNameKind) -> None:
+        typed = [("tel aviv", "IL"), ("Tel Aviv", "IL")]
+        assert self._named(typed[:1], known(kind, "Tel Aviv", country="IL")) == {"tel aviv": "Tel Aviv"}
+        assert set(self._named(typed, known(kind, "Tel-Aviv", country="IL")).values()) == {"Tel-Aviv"}
+        assert self._named(typed[:1], known(kind, "Tel Aviv", country="JO")) == {"tel aviv": "tel aviv"}
+
+    @pytest.mark.parametrize("kind", ["approved", "saved"])
+    def test_a_name_saved_without_its_country_holds(self, kind: KnownNameKind) -> None:
+        """A merge, a rename and a spot are saved with none. A merge finds the exact name only."""
+        typed = [("tel aviv", "IL"), ("Tel Aviv", "IL")]
+        names = [*known(kind, "tel aviv"), *known("last_season", "Tel Aviv", country="IL")]
+        assert set(self._named(typed, names).values()) == {"tel aviv"}
+
+    def test_staff_before_last_season(self) -> None:
+        names = [*known("last_season", "tel aviv", country="IL"), *known("approved", "Tel-Aviv", country="IL")]
+        assert self._named([("Tel Aviv", "IL")], names) == {"Tel Aviv": "Tel-Aviv"}
+
+    def test_a_spelling_staff_took_out_stays_out(self) -> None:
+        names = known("one_spelling", "tel aviv", country="IL")
+        assert self._named([("Tel Aviv", "IL"), ("tel aviv", "IL")], names)["tel aviv"] == "tel aviv"

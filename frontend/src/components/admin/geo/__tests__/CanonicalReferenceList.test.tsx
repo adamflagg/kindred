@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CanonicalReferenceList } from '../CanonicalReferenceList'
 import { useAllCanonicals, useCanonicalSources } from '../../../../hooks/useGeoData'
 import type { CanonicalEntry } from '../../../../services/geoService'
+import type { GeoCategory } from '../../geoConstants'
 
 vi.mock('../../../../hooks/useGeoData', () => ({
   useAllCanonicals: vi.fn(),
@@ -233,19 +234,62 @@ describe('CanonicalReferenceList', () => {
 
   // ---------- [Fix] button ----------
 
-  it('shows Fix button only on fuzzy matches (confidence < 1.0)', async () => {
+  it.each<[GeoCategory, string, string[], string[]]>([
+    [
+      'school',
+      'Riverside Elementary',
+      ['Riverside Elem', 'Riverside Elementary School', 'River Side'],
+      // A saved name ignores capitals, so fixing the last one would move the first one too.
+      ['Riverside Elementary', 'riverside elementary'],
+    ],
+    // A city goes by its town and state, and families type the state in a box of its own.
+    ['city', 'Riverside, CA', ['Riversid', 'Riverside CA'], ['Riverside', 'riverside, ca']],
+  ])('has Fix beside every spelling of a %s that is not the name itself', async (...args) => {
+    const [category, name, others, itself] = args
+    mockUseAllCanonicals.mockReturnValue({
+      data: { results: [{ ...entries[0]!, canonical_name: name }] },
+      isLoading: false,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any)
+    mockUseCanonicalSources.mockReturnValue({
+      data: {
+        canonical_name: name,
+        city: 'Oakland',
+        state: 'CA',
+        sources: [...others, ...itself].map((original_value) => ({
+          original_value,
+          count: 1,
+          confidence: 1,
+          state_distribution: {},
+        })),
+      },
+      isLoading: false,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any)
+    const onReassignSource = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <CanonicalReferenceList category={category} year={2025} onReassignSource={onReassignSource} />
+    )
+    await user.click(screen.getByTestId('canonical-name'))
+
+    for (const button of screen.getAllByRole('button', { name: 'Fix' })) await user.click(button)
+
+    expect(onReassignSource.mock.calls.flat()).toEqual(others)
+  })
+
+  it('keeps Fix beside the name itself when the match is not certain', async () => {
+    // "Lafayette" with no state is Louisiana's, and a guess.
     mockUseCanonicalSources.mockReturnValue({
       data: {
         canonical_name: 'Riverside Elementary',
-        city: 'Oakland',
-        state: 'CA',
-        country: '',
+        city: '',
+        state: '',
         sources: [
-          { original_value: 'Riverside Elem', count: 7, confidence: 0.92, state_distribution: {} },
           {
-            original_value: 'Riverside Elementary School',
-            count: 5,
-            confidence: 1.0,
+            original_value: 'Riverside Elementary',
+            count: 1,
+            confidence: 0.9,
             state_distribution: {},
           },
         ],
@@ -253,20 +297,11 @@ describe('CanonicalReferenceList', () => {
       isLoading: false,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any)
-
     const user = userEvent.setup()
     render(<CanonicalReferenceList category="school" year={2025} onReassignSource={vi.fn()} />)
+    await user.click(screen.getAllByTestId('canonical-name')[0]!)
 
-    // Expand the first row
-    const rows = screen.getAllByTestId('canonical-row')
-    // The toggle affordance is a real <button> wrapping the row's name/badges
-    // (kindred#2063 pattern) rather than a click handler on the row `<div>`
-    // itself, so the click targets the name inside it.
-    await user.click(within(rows[0]!).getByTestId('canonical-name'))
-
-    // Only one Fix button (for the 0.92 confidence match)
-    const fixButtons = screen.getAllByRole('button', { name: /fix/i })
-    expect(fixButtons).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Fix' })).toBeInTheDocument()
   })
 
   it('calls onReassignSource with original_value when Fix is clicked', async () => {

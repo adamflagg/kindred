@@ -285,7 +285,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Braly Elementary': [37.3645, -122.0185],
   'Branciforte Middle': [36.9843, -122.0095],
   'Brandeis Marin': [37.9453, -122.5097],
-  'Brandeis School of San Francisco': [37.7849, -122.4094],
+  'Brandeis School of San Francisco': [37.7135, -122.4756],
   'Branham High': [37.2538, -121.8992],
   'Breen Elementary': [38.8181, -121.2597],
   'Brenkwitz High': [37.6726, -122.0983],

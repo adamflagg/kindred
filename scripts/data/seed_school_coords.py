@@ -57,7 +57,7 @@ OUTPUT_PATH = REPO_ROOT / "bunking" / "geo_normalizer" / "data" / "schools.json"
 # Format: name -> {"coords": [lat, lon], "city": city, "state": state}
 SUPPLEMENTAL_SCHOOLS: dict[str, dict[str, Any]] = {
     "Brandeis Marin": {"coords": [37.9453, -122.5097], "city": "San Rafael", "state": "CA"},
-    "Brandeis School of San Francisco": {"coords": [37.7849, -122.4094], "city": "San Francisco", "state": "CA"},
+    "Brandeis School of San Francisco": {"coords": [37.7135, -122.4756], "city": "San Francisco", "state": "CA"},
     "Gideon Hausner Jewish Day School": {"coords": [37.4419, -122.1430], "city": "Palo Alto", "state": "CA"},
     "Jewish Community High School of the Bay": {"coords": [37.7749, -122.4194], "city": "San Francisco", "state": "CA"},
     "Kehillah Jewish High School": {"coords": [37.4419, -122.1430], "city": "Palo Alto", "state": "CA"},

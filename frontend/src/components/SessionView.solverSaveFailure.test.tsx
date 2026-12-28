@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, it, vi } from 'vitest'
 
 const outcome = vi.hoisted((): { current: Record<string, unknown> } => ({ current: {} }))
+const CAMPERS = vi.hoisted(() => [
+  { person_cm_id: 1, first_name: 'Pilar', last_name: 'Birdsong' },
+  { person_cm_id: 2, first_name: 'Odette', last_name: 'Fairweather' },
+])
 
 const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
 
@@ -49,7 +53,7 @@ vi.mock('../hooks/session', () => ({
   }),
   useCamperMovement: () => ({ moveCamper: vi.fn() }),
   useSessionBunks: () => ({ data: [] }),
-  useSessionCampers: () => ({ data: [] }),
+  useSessionCampers: () => ({ data: CAMPERS }),
   useBunkRequestsCount: () => ({ data: 3 }),
   useLockedBunks: () => ({
     lockedBunkCmIds: new Set<number>(),
@@ -130,3 +134,98 @@ it('names the campers a finished save skipped', async () => {
 
   expect(await screen.findByText('Pilar Birdsong: cabin G-9 was not found')).toBeInTheDocument()
 })
+
+it('names the staff keep-aparts a run did not keep, and the campers it left out', async () => {
+  outcome.current = {
+    success: true,
+    saved: true,
+    stats: {
+      request_validation: {
+        impossible_requests: 0,
+        affected_campers: 0,
+        staff_separations_broken: [
+          { subject_cm: 1, target_cm: 2, bunk_name: 'G-2', protected_camper_cm: null },
+        ],
+        campers_without_family_request: [{ person_cm: 2, bunk_name: 'G-2' }],
+      },
+    },
+  }
+  runSolver()
+
+  expect(await screen.findByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Pilar Birdsong and Odette Fairweather G-2',
+    'Odette Fairweather G-2',
+  ])
+})
+
+it('does not say a camper the save skipped is in the cabin the solver picked', async () => {
+  outcome.current = {
+    success: true,
+    saved: true,
+    skipped: [{ person_cm_id: 2, name: 'Odette Fairweather', reason: 'cabin G-2 was not found' }],
+    stats: {
+      request_validation: {
+        impossible_requests: 0,
+        affected_campers: 0,
+        staff_separations_broken: [
+          { subject_cm: 1, target_cm: 2, bunk_name: 'G-2', protected_camper_cm: null },
+        ],
+        campers_without_family_request: [
+          { person_cm: 1, bunk_name: 'G-2' },
+          { person_cm: 2, bunk_name: 'G-2' },
+        ],
+      },
+    },
+  }
+  runSolver()
+
+  expect(await screen.findByText('Optimization finished!')).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Odette Fairweather: cabin G-2 was not found',
+    'Pilar Birdsong G-2',
+  ])
+})
+
+const RUN_WITH_PARENT_YIELD = {
+  success: true,
+  saved: true,
+  stats: {
+    request_validation: {
+      impossible_requests: 0,
+      affected_campers: 0,
+      parent_nbw_yielded: [
+        {
+          nbw_request_id: 'n1',
+          subject_cm: 1,
+          target_cm: 2,
+          protected_parent_request_id: 'p1',
+          protected_camper_cm: 2,
+        },
+      ],
+    },
+  },
+}
+
+it('names a family do-not-bunk that gave way', async () => {
+  outcome.current = RUN_WITH_PARENT_YIELD
+  runSolver()
+
+  expect(await screen.findByText(/do-not-bunk.* overridden/)).toBeInTheDocument()
+  expect(screen.getByRole('listitem')).toHaveTextContent('Pilar Birdsong ↔ Odette Fairweather')
+})
+
+it.each([1, 2])(
+  'does not say a pair was placed together when the save skipped camper %i',
+  async (person_cm_id) => {
+    outcome.current = {
+      ...RUN_WITH_PARENT_YIELD,
+      skipped: [{ person_cm_id, name: 'The skipped one', reason: 'cabin G-2 was not found' }],
+    }
+    runSolver()
+
+    expect(await screen.findByText('Optimization finished!')).toBeInTheDocument()
+    expect(screen.queryByText(/placed together/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/overridden/)).not.toBeInTheDocument()
+  }
+)

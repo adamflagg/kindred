@@ -12,6 +12,7 @@ import {
 } from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import { BandFigure, LoudCard, StatTile } from '../Tiles'
+import { FigureStrip, StripFigure } from '../FigureStrip'
 import { TabRowFigure, TabRowFigures, TabRowNoteLink, TabRowTodo } from '../TabRowFigures'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
@@ -23,6 +24,7 @@ const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
+const SOLVER_WINDOW = 'frontend/src/components/SolverProgressModal.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
@@ -418,6 +420,32 @@ export const entries: KitEntry[] = [
     specimen: () => (
       <TabRowTodo count={3} one="needs a bunk" many="need a bunk" onClick={() => {}} />
     ),
+  },
+  // A result's figures in a dialog (owner, 2026-12-26: one tight row, no boxes).
+  {
+    id: 'tile.figure-strip',
+    family: 'tile',
+    export: 'FigureStrip',
+    status: 'final',
+    origin: [SOLVER_WINDOW],
+    nearest: ['tile.metric', 'tile.tab-row'],
+    note: "a result's few figures in a dialog: one row on the green band, edge to edge, no boxes",
+    specimen: () => (
+      <FigureStrip>
+        <StripFigure value="200/220" note="91%" label="Requests satisfied" />
+        <StripFigure value={3} label="Campers moved" />
+      </FigureStrip>
+    ),
+  },
+  {
+    id: 'tile.strip-figure',
+    family: 'tile',
+    export: 'StripFigure',
+    status: 'final',
+    origin: [SOLVER_WINDOW],
+    nearest: ['tile.figure-strip'],
+    note: 'a 16px figure over its 12px words, with its share small beside it',
+    specimen: () => <StripFigure value="200/220" note="91%" label="Requests satisfied" />,
   },
   make(
     'tile.band',

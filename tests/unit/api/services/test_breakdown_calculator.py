@@ -240,6 +240,12 @@ class TestExtractors:
         person = MockPerson(person_id=1, address_city="Oakland")
         assert extract_city(person) == "Oakland"
 
+    def test_extract_city_no_answer(self) -> None:
+        """The clean-up empties normalized_city for "TBA", and what was typed is still no town."""
+        from api.services.extractors import extract_city
+
+        assert extract_city(MockPerson(person_id=1, address_city="TBA")) == ""
+
     def test_extract_city_none(self) -> None:
         """extract_city returns empty string for None."""
         from api.services.extractors import extract_city

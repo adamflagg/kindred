@@ -13,6 +13,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from functools import lru_cache
 from importlib.resources import files
 from typing import Any
 
@@ -50,6 +51,8 @@ from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
 from bunking.clear_guard import ClearGuard
 from bunking.geo_normalizer.known_schools import rename_listed_schools
+from bunking.geo_normalizer.normalizer import is_us, normalize_city_value
+from bunking.geo_normalizer.school_levels import Place, school_map
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
@@ -144,6 +147,12 @@ def _get_source_badge(category: str, canonical_name: str) -> str:
     # Map category to source badge
     badge_map = {"school": "nces", "city": "simplemaps", "congregation": "curated"}
     return badge_map.get(category, "")
+
+
+@lru_cache(maxsize=4096)
+def _town_name(city: str, state: str) -> str:
+    """An address's town as "City, ST"."""
+    return normalize_city_value(city, state)[0]
 
 
 def _is_us_state(state: str) -> bool:
@@ -513,6 +522,25 @@ class GeoService:
             result.append(m)
         return result
 
+    @classmethod
+    def _schools_near_their_campers(cls, signups: list[Any]) -> dict[str, Place]:
+        """Of the season's schools whose name several towns have, the one its campers live nearest, by name."""
+        schools = school_map()
+        towns: dict[str, list[str]] = {}
+        for m in cls._campers_once(signups, None):
+            if schools.has_several(m.normalized_value) and is_us(m.address_country):
+                towns.setdefault(m.normalized_value, []).append(_town_name(m.address_city, m.address_state))
+        nearest = {name: schools.nearest_place(name, from_towns) for name, from_towns in towns.items()}
+        return {name: place for name, place in nearest.items() if place}
+
+    def _locations(self, category: str, signups: list[Any]) -> dict[str, dict[str, str]]:
+        """The town beside each listed name. For a school it is the town the map draws it in."""
+        location = _load_static_location(category)
+        if category != "school":
+            return location
+        near = self._schools_near_their_campers(signups)
+        return location | {name: {"city": place.town, "state": "CA"} for name, place in near.items()}
+
     async def get_gaps(
         self,
         category: str,
@@ -649,7 +677,6 @@ class GeoService:
         """
         lookup = _load_static_lookup(category)
         coords = _load_static_coords(category)
-        location = _load_static_location(category)
 
         # Fetch PB data in parallel
         mappings_task = asyncio.to_thread(
@@ -669,6 +696,7 @@ class GeoService:
         signups: list[Any] = mappings_raw
         overrides: list[Any] = overrides_raw
         mappings = self._campers_once(signups, person_ids)
+        location = self._locations(category, signups)
 
         # Every name in use this season stays, with a 0 when none of the campers counted has it: staff can still
         # merge, approve or fix it.
@@ -769,8 +797,6 @@ class GeoService:
 
         Groups by original_value with camper counts and confidence scores.
         """
-        location = _load_static_location(category)
-
         # Fetch normalized_mappings for this canonical
         mappings: list[Any] = await asyncio.to_thread(
             self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
@@ -812,7 +838,7 @@ class GeoService:
         # Sort by count descending
         sources.sort(key=lambda x: -x.count)
 
-        loc = location.get(canonical_name, {})
+        loc = self._locations(category, mappings).get(canonical_name, {})
 
         return SourcesResponse(
             canonical_name=canonical_name,
@@ -822,12 +848,26 @@ class GeoService:
         )
 
     async def place_coords(self, year: int) -> list[PlaceCoords]:
-        """Every spot staff saved up to `year`, one per place: what the Geographic map draws over its own table."""
-        overrides: list[Any] = await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).get_full_list,
-            query_params=self._overrides_query(None, year),
+        """What the Geographic map draws over its own table, one spot per place: the ones staff saved up to `year`,
+        and for a school name that several towns have, the school nearest that season's campers."""
+        found: tuple[list[Any], list[Any]] = await asyncio.gather(
+            asyncio.to_thread(
+                self.pb.collection(GEO_OVERRIDES).get_full_list,
+                query_params=self._overrides_query(None, year),
+            ),
+            asyncio.to_thread(
+                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
+                query_params={
+                    "filter": f'category = "school" && year = {year}',
+                    "fields": "id,person,normalized_value,address_city,address_state,address_country",
+                },
+            ),
         )
-        places: dict[tuple[str, str], PlaceCoords] = {}
+        overrides, signups = found
+        places: dict[tuple[str, str], PlaceCoords] = {
+            ("school", name): PlaceCoords(category="school", name=name, lat=place.at[0], lng=place.at[1])
+            for name, place in self._schools_near_their_campers(signups).items()
+        }
         for ov in overrides:
             if coords := _saved_coords(ov):
                 places[(ov.category, ov.canonical_name)] = PlaceCoords(

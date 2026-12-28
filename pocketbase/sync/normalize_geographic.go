@@ -725,8 +725,12 @@ func (n *NormalizeGeographicSync) normalizeWithPython(
 		return nil, err
 	}
 
-	// Convert to normalizedEntry map (preserving confidence from API)
+	// Convert to normalizedEntry map (preserving confidence from API). An answer the reply leaves out
+	// names no place ("n/a"): it stays in the map with no name, unlike one that was never asked about.
 	result := make(map[string]normalizedEntry)
+	for key := range valuesWithContext {
+		result[key.Value] = normalizedEntry{}
+	}
 	for original, normalized := range results {
 		result[original] = normalizedEntry(normalized)
 	}
@@ -765,6 +769,9 @@ func cityLookupKey(city, state, country string) string {
 // values inside them are sent in sorted order, so the result does not depend
 // on map iteration order. The service clusters unknown spellings within one
 // request, so that clustering now runs per (state, country) group.
+//
+// Abroad a country is one group. The normalizer reads no state there, and what
+// families put in that box ("", "Israel") would keep "tel aviv" from "Tel Aviv".
 func (n *NormalizeGeographicSync) normalizeCitiesByContext(
 	ctx context.Context, cities map[geoLookupKey]geoContext, names []knownName,
 ) (map[string]normalizedEntry, error) {
@@ -775,10 +782,14 @@ func (n *NormalizeGeographicSync) normalizeCitiesByContext(
 
 	groups := make(map[geoContext]map[geoLookupKey]geoContext)
 	for key, geoCtx := range cities {
-		if groups[geoCtx] == nil {
-			groups[geoCtx] = make(map[geoLookupKey]geoContext)
+		group := geoCtx
+		if !isUSOrUnknown(group.Country) {
+			group.State = ""
 		}
-		groups[geoCtx][key] = geoCtx
+		if groups[group] == nil {
+			groups[group] = make(map[geoLookupKey]geoContext)
+		}
+		groups[group][key] = geoCtx
 	}
 	contexts := make([]geoContext, 0, len(groups))
 	for geoCtx := range groups {
@@ -794,8 +805,9 @@ func (n *NormalizeGeographicSync) normalizeCitiesByContext(
 		if err != nil {
 			return nil, err
 		}
-		for original, normalized := range results {
-			result[cityLookupKey(original, geoCtx.State, geoCtx.Country)] = normalizedEntry(normalized)
+		for key := range groups[geoCtx] {
+			// One left out of the reply names no place, as in normalizeWithPython
+			result[cityLookupKey(key.Value, key.State, key.Country)] = normalizedEntry(results[key.Value])
 		}
 	}
 	return result, nil
@@ -1228,9 +1240,9 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 					needsUpdate = true
 				}
 			}
-			// An answer the normalizer never saw leaves the column as it is.
-			setResolved := func(column, name string) {
-				if name != "" {
+			// An answer the normalizer never saw leaves the column as it is. One it read as no answer empties it.
+			setResolved := func(column, name string, seen bool) {
+				if name != "" || seen {
 					set(column, name)
 				}
 			}
@@ -1250,7 +1262,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 				if town == "" {
 					town = lookup.cityNameAnyCountry(city, state, aliasOverrides, mergeOverrides)
 				}
-				setResolved("normalized_city", town)
+				_, seen := lookup.cityByState[cityLookupKey(city, state, "")]
+				setResolved("normalized_city", town, seen)
 			} else if clearCity {
 				set("normalized_city", "")
 			}
@@ -1258,7 +1271,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 			// School
 			if school := record.GetString("school"); school != "" {
 				name, _ := lookup.schoolName(school, town, aliasOverrides, mergeOverrides)
-				setResolved("normalized_school", name)
+				_, seen := lookup.school[school]
+				setResolved("normalized_school", name, seen)
 			} else if clearSchool {
 				set("normalized_school", "")
 			}
@@ -1267,7 +1281,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 			if congregation, ok := congregationByPerson[record.Id]; ok {
 				familyTown := lookup.congregationTown(geoByPerson[record.Id])
 				name, _ := lookup.congregationName(congregation, familyTown, aliasOverrides, mergeOverrides)
-				setResolved("normalized_congregation", name)
+				_, seen := lookup.congregation[congregation]
+				setResolved("normalized_congregation", name, seen)
 			} else if clearCongregation && geoByPerson[record.Id] != nil {
 				// Nobody else's answer is read, so a parent's blank means nothing.
 				set("normalized_congregation", "")

@@ -35,6 +35,14 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     ),
     "Stone Bridge": ("Stonebridge",),
     "Stanbridge Academy": ("Stanbridge",),
+    # "Brandeis" alone is this one or San Rafael's Brandeis Marin, so it is not here.
+    "Brandeis School of San Francisco": (
+        "The Brandeis School Of San Francisco",
+        "Brandeis School of SF",
+        "Brandeis San Francisco",
+        "Brandeis SF",
+        "Brandeis S.F.",
+    ),
     # Labelled one way in one season and another way in the next.
     "San Francisco Friends School": ("SF Friends",),
     "San Francisco Day School": ("SF Day",),
@@ -92,6 +100,7 @@ ALSO_CALLED: dict[str, tuple[str, ...]] = {
     "Jewish Community High School Of The Bay": ("Jewish Community High",),
     "Kehillah Jewish High School": ("Kehillah High",),
     "King (Thomas Starr) Elementary": ("Starr King Elementary",),
+    "Lincoln (Abraham) High": ("Lincoln High", "Abraham Lincoln High"),
     "Longfellow Arts And Technology Middle": ("Longfellow Middle",),
     "Louis E. Stocklmeir Elementary": ("Stocklmeir Elementary",),
     "M. H. Stanley Middle": ("Stanley Middle",),
