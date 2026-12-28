@@ -50,7 +50,7 @@ vi.mock('../../../hooks/camperships/useAidRulesWrites', () => ({
   useFreshAidRulesDraft: () => () => Promise.resolve(draft as ApiAidRulesDraft),
 }))
 
-const FINANCE = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+const FINANCE = ['financial_aid.view', 'financial_aid.rules']
 
 function Notice() {
   const { setNotice } = useSeasonChrome()
@@ -180,7 +180,7 @@ describe('SeasonChrome (spec §4)', () => {
   })
 
   it('offers nothing to the registrar', () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderChrome()
     expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull()
   })
@@ -328,7 +328,7 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
   })
 
   it('the registrar reads done from the approved rules', () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     approved = { season_done: true }
     const { chrome } = renderProbe({ seasonDone: false })
     expect([chrome().done, chrome().locked]).toEqual([true, true])
@@ -407,7 +407,7 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
   })
 })
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 
 /** The tab bar's right (Approve…, Unlock…) and the panel under it, over a done season by default. */
 function renderUnlock({

@@ -341,7 +341,7 @@ export function ToPlaceTab({
   const { hasPermission } = usePermissions()
   const access = useMemo(
     (): LineAccess => ({
-      casework: hasPermission(Permission.FINANCIAL_AID_CASEWORK),
+      casework: hasPermission(Permission.FINANCIAL_AID_VIEW),
       rules: hasPermission(Permission.FINANCIAL_AID_RULES),
     }),
     [hasPermission]

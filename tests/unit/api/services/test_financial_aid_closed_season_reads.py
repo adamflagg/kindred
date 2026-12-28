@@ -171,7 +171,7 @@ def _today(store: FakeDecisionsStore, **kwargs: object) -> TodayService:
 async def test_a_done_seasons_today_has_nothing_waiting() -> None:
     """Every line is 0 and the bar counts no live request; the closed requests are counted, so they don't vanish
     (CSD-4)."""
-    out = await _today(_two_requests(), season_done=_done).read(YEAR, casework=True, finance=True, view=True)
+    out = await _today(_two_requests(), season_done=_done).read(YEAR, casework=True, finance=True)
     assert out.season_done is True
     assert out.casework is not None
     assert out.finance is not None
@@ -187,8 +187,8 @@ async def test_a_done_seasons_today_has_nothing_waiting() -> None:
 
 @pytest.mark.asyncio
 async def test_an_open_seasons_today_is_exactly_as_before() -> None:
-    gated = await _today(_two_requests(), season_done=_open).read(YEAR, casework=True, finance=True, view=True)
-    plain = await _today(_two_requests()).read(YEAR, casework=True, finance=True, view=True)
+    gated = await _today(_two_requests(), season_done=_open).read(YEAR, casework=True, finance=True)
+    plain = await _today(_two_requests()).read(YEAR, casework=True, finance=True)
     assert gated.season_done is False
     assert gated.model_dump() == plain.model_dump()
     assert _line(gated.casework, "needs_offer").items == 2  # the premise: an open season has work

@@ -63,12 +63,11 @@ class TestPersonas:
             PERSONA_DEVELOPMENT,
         }
 
-    def test_financial_aid_permissions_are_the_five(self):
-        """Spec §14.1's four, financial_aid.grantors (owner ruling 2026-10-01, D160) and D100's Funding sources edit
-        (D100's Funding sources edit folded into grantors, owner ruling 2026-10-09: back to five)."""
+    def test_financial_aid_permissions_are_the_four(self):
+        """Spec §14.1's, with financial_aid.grantors (owner ruling 2026-10-01, D160; it took in D100's Funding sources
+        edit on 2026-10-09) and without casework, which is part of view (owner ruling 310)."""
         assert {
             "financial_aid.view",
-            "financial_aid.casework",
             "financial_aid.grantors",
             "financial_aid.rules",
             "financial_aid.summary",
@@ -85,9 +84,9 @@ class TestPersonas:
 
     def test_registrar_matches_the_role_grant(self):
         held = PERSONAS[PERSONA_REGISTRAR]
-        assert held & FINANCIAL_AID_PERMISSIONS == {Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_CASEWORK}
+        assert held & FINANCIAL_AID_PERMISSIONS == {Permission.FINANCIAL_AID_VIEW}
 
-    def test_finance_holds_all_five(self):
+    def test_finance_holds_all_four(self):
         assert PERSONAS[PERSONA_FINANCE] >= FINANCIAL_AID_PERMISSIONS
 
     def test_development_holds_summary_and_grantors(self):

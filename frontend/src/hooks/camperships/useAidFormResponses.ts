@@ -35,10 +35,7 @@ export function useAidLinkCandidates(recordId: string | null, q = '') {
     queryKey: queryKeys.aidIntakeLinkCandidates(year, recordId ?? '', query),
     queryFn: () => fetchAidLinkCandidates(fetchWithAuth, year, recordId ?? '', query),
     enabled:
-      recordId !== null &&
-      year > 0 &&
-      !isLoading &&
-      hasPermission(Permission.FINANCIAL_AID_CASEWORK),
+      recordId !== null && year > 0 && !isLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
   })
 }
 

@@ -556,33 +556,15 @@ function DevelopmentBody({
   )
 }
 
-function ViewOnlyBody({ today, view }: { today: ApiAidToday; view: AidView }) {
-  return (
-    <>
-      {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
-      <EmptyPanel
-        title="Nothing is assigned to you."
-        detail="Your role can read Camperships but has no queue of its own."
-      />
-    </>
-  )
-}
-
-function RegistrarPersona({ view, viewOnly }: { view: AidView; viewOnly: boolean }) {
+function RegistrarPersona({ view }: { view: AidView }) {
   const today = useAidToday()
   return (
     <TodayShell
       today={today}
       view={view}
-      subtitle={(data) => bandSentence(viewOnly ? 'viewOnly' : 'registrar', data, undefined, null)}
+      subtitle={(data) => bandSentence('registrar', data, undefined, null)}
     >
-      {(data) =>
-        viewOnly ? (
-          <ViewOnlyBody today={data} view={view} />
-        ) : (
-          <RegistrarBody today={data} view={view} />
-        )
-      }
+      {(data) => <RegistrarBody today={data} view={view} />}
     </TodayShell>
   )
 }
@@ -619,8 +601,8 @@ function DevelopmentPersona({ view }: { view: AidView }) {
 }
 
 /**
- * `/aid/today` (spec 2026-10-10 §2-§7): one home page per permission set (finance, registrar, development, or a
- * read-only user), all drawn from the one Today read. Development never sees a household: the server sends it
+ * `/aid/today` (spec 2026-10-10 §2-§7): one home page per permission set (finance, registrar, development),
+ * all drawn from the one Today read. Development never sees a household: the server sends it
  * funder names only, and nothing on its page asks for a family.
  */
 export default function AidTodayPage() {
@@ -642,5 +624,5 @@ export default function AidTodayPage() {
   if (page === 'none') return <PermissionDeniedPage />
   if (page === 'finance') return <FinancePersona view={view} />
   if (page === 'development') return <DevelopmentPersona view={view} />
-  return <RegistrarPersona view={view} viewOnly={page === 'viewOnly'} />
+  return <RegistrarPersona view={view} />
 }

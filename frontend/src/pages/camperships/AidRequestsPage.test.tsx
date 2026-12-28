@@ -946,6 +946,7 @@ describe('AidRequestsPage views strip (T4; RULED P1, P2, P4)', () => {
   it("orders the Appeals view's columns by the identity rule under the lens: Camper first, Requested by just left of Needs attention (T2, T3)", () => {
     renderAt('/aid/requests?view=needs-offer&lens=appeals')
     expect(headers()).toEqual([
+      '', // the checkboxes
       'Camper',
       'Session',
       'Stage',
@@ -1005,7 +1006,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     )[2] as HTMLElement
 
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
   })
 
   it('opens under a row whose Round 1 is posted, on its Round 2 ask', async () => {
@@ -1359,17 +1360,6 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     )
   })
 
-  it('opens no editor without casework: the row only highlights', async () => {
-    granted = ['financial_aid.view']
-    renderAt('/aid/requests')
-    await userEvent.click(sessionCell('Olivia Chen'))
-    expect(screen.queryByLabelText('Round 2 ask')).toBeNull()
-    expect(screen.getByText('Olivia Chen').closest('tr')).toHaveAttribute(
-      'data-highlighted',
-      'true'
-    )
-  })
-
   it('lets staff dismiss a refusal on a row that can no longer be keyed, and every exit works again (C1)', async () => {
     keyAsk.mockImplementationOnce(() => {
       // Meanwhile Round 2 was posted elsewhere: the refetch has the row un-keyable.
@@ -1614,7 +1604,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
 
 describe('ticks (§4.10, §5.2)', () => {
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     tickAccepted.mockReset()
     // Riley stands in for a second checkable family here: its fixture's CampMinder cancellation
     // would refuse the check since #3023 (any cancellation), so these bulk tests drop it.
@@ -1663,13 +1653,6 @@ describe('ticks (§4.10, §5.2)', () => {
     renderAt('/aid/requests?view=waiting')
     await userEvent.click(inRows().getByRole('button', { name: 'Accepted' }))
     expect(screen.getByText('Check Accepted on 1 request · 1 family')).toBeInTheDocument()
-  })
-
-  it('offers no selection and no Tick column without casework', () => {
-    granted = ['financial_aid.view']
-    renderAt('/aid/requests?view=waiting')
-    expect(screen.queryByRole('checkbox', { name: 'Select all' })).toBeNull()
-    expect(inRows().queryByRole('button', { name: 'Accepted' })).toBeNull()
   })
 
   it('computes the confirmation at the click: a refetch afterwards does not rewrite it', async () => {
@@ -1886,7 +1869,7 @@ describe('ticks (§4.10, §5.2)', () => {
 // #2996 hand tick: "Mark Posted" in a Not reconciled row's opened line is the existing Posted write.
 describe('Mark Posted on a Not reconciled row (#2996)', () => {
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     tickPosted.mockClear()
   })
 
@@ -1953,7 +1936,7 @@ describe('the March file in the Download CSV menu (slice 3 rework R1; variant A)
   const caret = () => screen.queryByRole('button', { name: 'More downloads' })
 
   it('puts a caret after Download CSV and the March item in its menu, on Needs an offer with R1 lit, for casework', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderAt('/aid/requests?view=needs-offer&round=1')
     expect(marchItem()).toBeNull()
     await userEvent.click(caret() as HTMLElement)
@@ -1962,7 +1945,7 @@ describe('the March file in the Download CSV menu (slice 3 rework R1; variant A)
   })
 
   it('is a plain Download CSV without the R1 chip, on another round, or on another view', () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     const { unmount } = renderAt('/aid/requests?view=needs-offer')
     expect(caret()).toBeNull()
     unmount()
@@ -1973,19 +1956,14 @@ describe('the March file in the Download CSV menu (slice 3 rework R1; variant A)
     expect(caret()).toBeNull()
   })
 
-  it('is a plain Download CSV without casework, and on a past date', () => {
-    granted = ['financial_aid.view']
-    const { unmount } = renderAt('/aid/requests?view=needs-offer&round=1')
-    expect(caret()).toBeNull()
-    unmount()
-    granted = ['financial_aid.view', 'financial_aid.casework']
+  it('is a plain Download CSV on a past date', () => {
     grid = { data: { ...LIVE, as_of: '2027-03-01' }, isLoading: false, error: null }
     renderAt('/aid/requests?view=needs-offer&round=1&as_of=2027-03-01')
     expect(caret()).toBeNull()
   })
 
   it('puts the March File result in the toolbar’s status slot, only where the split control is (§6)', () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     const { unmount } = renderAt('/aid/requests?view=needs-offer&round=1')
     expect(screen.getByText('March result 2027')).toBeInTheDocument()
     unmount()
@@ -2028,7 +2006,7 @@ describe('a closed season reads as history (CLOSED-SEASONS-DONE)', () => {
   }
 
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     grid = { data: CLOSED, isLoading: false, error: null }
   })
 

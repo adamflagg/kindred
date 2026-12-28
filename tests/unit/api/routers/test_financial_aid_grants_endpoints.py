@@ -24,8 +24,7 @@ from tests.unit.rbac.permission_personas import (
     persona_user,
 )
 
-VIEW, CASEWORK = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_CASEWORK
-GRANTORS = Permission.FINANCIAL_AID_GRANTORS
+VIEW, GRANTORS = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_GRANTORS
 
 GRANTOR = GrantorOut(
     key="regional_fund", name="Regional Fund", pays_after_camp_aid=False, retired_at="", descriptions=[]
@@ -61,14 +60,14 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, str | tuple[str, ...], int]]
     ("GET", "/api/financial-aid/grantors?include_retired=true", None, (VIEW, GRANTORS), 200),
     ("GET", "/api/financial-aid/grantors?year=2031", None, (VIEW, GRANTORS), 200),
     ("GET", "/api/financial-aid/grants/2031", None, VIEW, 200),
-    ("POST", "/api/financial-aid/grants/2031/placements", PLACE_BODY, CASEWORK, 200),
-    ("POST", "/api/financial-aid/grants/2031/commitments", COMMITMENT_BODY, CASEWORK, 201),
-    ("PUT", "/api/financial-aid/grants/2031/commitments/com000000000001", COMMITMENT_BODY, CASEWORK, 200),
+    ("POST", "/api/financial-aid/grants/2031/placements", PLACE_BODY, VIEW, 200),
+    ("POST", "/api/financial-aid/grants/2031/commitments", COMMITMENT_BODY, VIEW, 201),
+    ("PUT", "/api/financial-aid/grants/2031/commitments/com000000000001", COMMITMENT_BODY, VIEW, 200),
     (
         "POST",
         "/api/financial-aid/grants/2031/commitments/com000000000001/withdraw",
         {"reason": "Declined"},
-        CASEWORK,
+        VIEW,
         200,
     ),
 ]

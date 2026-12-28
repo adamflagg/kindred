@@ -2,8 +2,8 @@
 
 Thin: parse input, call the service, map its errors. Sub-project 4 adds the
 ledger (aid_sources / aid_postings / aid_household_links / overrides /
-dispositions); sub-project 5 adds intake reads (financial_aid.view), casework
-writes including payer shares and the income override (financial_aid.casework).
+dispositions); sub-project 5 adds intake reads and casework
+writes, payer shares and the income override among them (financial_aid.view, called Casework: owner ruling 310).
 The rules routes (`/rules/...`, the rules loader) read, validate, create, save
 and approve a season's rules document (financial_aid.rules); an approval's note
 names the approving body (D39). SP9a adds the rules draft read, the section editor's save, a new version, and D76's approved
@@ -398,7 +398,6 @@ router = APIRouter(prefix="/api/financial-aid", tags=["financial-aid"])
 logger = get_logger(__name__)
 
 _VIEW = Depends(require_permission(Permission.FINANCIAL_AID_VIEW))
-_CASEWORK = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK))
 _RULES = Depends(require_permission(Permission.FINANCIAL_AID_RULES))
 # Owner ruling 2026-10-01: the grantor list and the source list are readable with view OR grantors, so the
 # development role (grantors, no view) sees what it edits. No other read widens.
@@ -797,7 +796,7 @@ async def add_aid_correction(
     body: CorrectionCreate,
     year: int = Path(ge=2017, le=2100),
     household_cm_id: int = Path(gt=0),
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> CorrectionOut:
     try:
         return await _casework().add_correction(
@@ -823,7 +822,7 @@ async def use_aid_form(
     body: UseFormIn,
     year: int = Path(ge=2017, le=2100),
     household_cm_id: int = Path(gt=0),
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> UseFormOut:
     """Use X's Form: one sibling's form answers every question the household's forms disagree on, as one operation of
     ordinary corrections (household-v3 section 3)."""
@@ -837,7 +836,7 @@ async def use_aid_form(
 async def resolve_aid_request_session(
     body: SessionResolve,
     request_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> RequestOut:
     try:
         return await _casework().resolve_session(request_id, body.session_cm_id, body.reason, user.email)
@@ -849,7 +848,7 @@ async def resolve_aid_request_session(
 async def mark_aid_request_duplicate(
     body: DuplicateMark,
     request_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> RequestOut:
     try:
         return await _casework().mark_duplicate(request_id, body.duplicate_of, body.reason, user.email)
@@ -861,7 +860,7 @@ async def mark_aid_request_duplicate(
 async def set_aid_request_headcount(
     body: HeadcountSet,
     request_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> RequestOut:
     try:
         return await _casework().set_headcount(
@@ -875,7 +874,7 @@ async def set_aid_request_headcount(
 async def set_aid_request_payer_shares(
     body: PayerSharesSet,
     request_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> RequestOut:
     shares = [ShareSpec(s.household_cm_id, s.share_pct) for s in body.shares]
     try:
@@ -891,7 +890,7 @@ async def set_aid_request_household_share(
     body: HouseholdShareSet,
     request_id: PBRecordId,
     household_cm_id: int = Path(gt=0),
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> RequestOut:
     """One household's share as a %; the other share of a two-way split gets the remainder."""
     try:
@@ -931,7 +930,7 @@ def _addition_item(body: AdditionCreate) -> AdditionItem:
 async def add_aid_request(
     body: AdditionCreate,
     year: _Year,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> AddedRequestOut:
     """Add a request the aid form never named (a winter retreat or B*Mitzvah request beside a summer one, or a
     Family Camp household's with person 0): stored in aid_request_additions, so intake keeps it. With
@@ -958,7 +957,7 @@ async def add_aid_request(
 async def add_aid_requests_bulk(
     body: AdditionBulkCreate,
     year: _Year,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> AdditionBulkResult:
     """A load of added requests, all or nothing. A dry run reports what each item would add, or why it is refused,
     and writes nothing. A real load with any refused item writes nothing either, and answers 422 with the same
@@ -980,7 +979,7 @@ async def retire_aid_request_addition(
     body: AdditionRetire,
     year: _Year,
     addition_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> AddedRequestOut:
     """Remove an added request: the addition is retired and its request withdrawn at once. Nothing is deleted; the
     request keeps its decisions. Owner #83: Remove… for a request that's wrong; a family that declined uses Cancel
@@ -1057,7 +1056,7 @@ _GOOGLE_FORM_PULL_ROUTE: Final = "/api/custom/sync/aid-google-form-responses"
 async def _pull_google_form(year: int) -> object:
     """Ask PocketBase to read the season's adult aid form now, as FastAPI's superuser: the route is
     an administrator's for people, which Camperships staff are not, so the gate here is
-    financial_aid.casework and PocketBase lets its superuser through. The job rebuilds intake itself on a change.
+    financial_aid.view and PocketBase lets its superuser through. The job rebuilds intake itself on a change.
     A 409 (the job is already running) is a started pull too: the form is being read now, as staff asked."""
     try:
         return await asyncio.to_thread(pb.send, _GOOGLE_FORM_PULL_ROUTE, {"method": "POST", "params": {"year": year}})
@@ -1088,7 +1087,7 @@ async def link_form_response(
     body: FormResponseLink,
     year: _Year,
     record_id: _FORM_RESPONSE_ID,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> FormResponseActionOut:
     """Link…: this adult aid form response is this person's (registered this season). Never re-matched by the
     job; an ignored response linked here is un-ignored. Logged; the season's intake is rebuilt so the request lands."""
@@ -1108,7 +1107,7 @@ async def ignore_form_response(
     body: FormResponseIgnore,
     year: _Year,
     record_id: _FORM_RESPONSE_ID,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> FormResponseActionOut:
     """Ignore…: a test, a duplicate, someone not asking, or (with a reason, required only then) other. It stays listed under All forms with the
     reason, who and when, and Link… undoes it. Logged; the season's intake is rebuilt."""
@@ -1126,7 +1125,7 @@ async def get_form_response_candidates(
     year: _Year,
     record_id: _FORM_RESPONSE_ID,
     q: Annotated[str, Query(max_length=200)] = "",
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> LinkCandidatesOut:
     """Link…'s dialog: the response's candidates, named, with the respondent email (read here and nowhere else).
     With `q`, the season's registered people found by CampMinder id, birthdate (YYYY-MM-DD) or name instead."""
@@ -1139,7 +1138,7 @@ async def get_form_response_candidates(
 @router.post("/intake/{year}/form-responses/pull", status_code=202, dependencies=[_OPEN_YEAR])
 async def pull_google_form(
     year: _Year,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> dict[str, str]:
     """Pull now: read the season's adult aid Google Form at once ("the registrar just told me one came in"). Fire and
     forget: PocketBase starts (or queues) the job and answers at once; the job rebuilds intake itself on a change."""
@@ -1154,7 +1153,7 @@ async def pull_google_form(
 async def review_form_change(
     year: _Year,
     request_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> FormChangeReviewedOut:
     """Mark Reviewed (owner Q2): a decided request's adult aid form changed or was deleted in Google, and the change
     was not applied (GF-4). Clears its Needs a look until a different change arrives. Logged; intake is rebuilt."""
@@ -1176,7 +1175,7 @@ def _gap_reviews() -> IntakeGapReviewService:
 async def review_intake_gaps(
     body: IntakeGapReviewIn,
     year: _Year,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> IntakeGapReviewOut:
     """Mark Reviewed on a row's gaps (OD-19, owner 2026-12-08): enrolled sessions no request holds that staff checked
     and need no request for. They leave Needs a look and Today's count until the facts change (the camper drops and
@@ -1196,7 +1195,7 @@ async def reopen_intake_gaps(
     household_cm_id: Annotated[int, Query(gt=0)],
     person_cm_id: Annotated[int, Query(ge=0)],
     session_cm_id: Annotated[list[int], Query(min_length=1, max_length=50)],
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_VIEW)),
 ) -> IntakeGapReviewOut:
     """Undo Mark Reviewed on a row's gaps (`session_cm_id` repeated): the marks are deleted and the gaps need a look
     again. A session with no mark is left alone. Logged."""
@@ -1297,7 +1296,7 @@ async def list_sources(
 
 
 @router.post("/household-links", response_model=HouseholdLinkRow, status_code=201, dependencies=[_OPEN_BODY])
-async def create_household_link(body: HouseholdLinkCreate, user: AuthUser = _CASEWORK) -> HouseholdLinkRow:
+async def create_household_link(body: HouseholdLinkCreate, user: AuthUser = _VIEW) -> HouseholdLinkRow:
     try:
         return await _writes().create_link(body, user.email)
     except AidWriteConflictError as exc:
@@ -1307,7 +1306,7 @@ async def create_household_link(body: HouseholdLinkCreate, user: AuthUser = _CAS
 
 
 @router.delete("/household-links/{link_id}", status_code=204, response_class=Response, dependencies=[_OPEN_LINK])
-async def delete_household_link(link_id: PBRecordId, reason: _Reason, user: AuthUser = _CASEWORK) -> Response:
+async def delete_household_link(link_id: PBRecordId, reason: _Reason, user: AuthUser = _VIEW) -> Response:
     try:
         await _writes().delete_link(link_id, user.email, reason)
     except (FinancialAidNotFoundError, FinancialAidValidationError) as exc:
@@ -1607,7 +1606,7 @@ async def get_grants(year: _Year, offsets: bool = Query(True), user: AuthUser = 
 
 
 @router.post("/grants/{year}/placements", response_model=PlaceGrantsOut, dependencies=[_OPEN_YEAR])
-async def place_grants(year: _Year, body: PlaceGrantsIn, user: AuthUser = _CASEWORK) -> PlaceGrantsOut:
+async def place_grants(year: _Year, body: PlaceGrantsIn, user: AuthUser = _VIEW) -> PlaceGrantsOut:
     try:
         return await _grants().place(year, body, user.email)
     except FinancialAidError as exc:
@@ -1618,7 +1617,7 @@ _CommitmentId = Annotated[str, Path(min_length=15, max_length=15, pattern=r"^[a-
 
 
 @router.post("/grants/{year}/commitments", response_model=CommitmentOut, status_code=201, dependencies=[_OPEN_YEAR])
-async def create_grant_commitment(year: _Year, body: CommitmentIn, user: AuthUser = _CASEWORK) -> CommitmentOut:
+async def create_grant_commitment(year: _Year, body: CommitmentIn, user: AuthUser = _VIEW) -> CommitmentOut:
     try:
         return await _grants().create_commitment(year, body, user.email)
     except FinancialAidError as exc:
@@ -1627,7 +1626,7 @@ async def create_grant_commitment(year: _Year, body: CommitmentIn, user: AuthUse
 
 @router.put("/grants/{year}/commitments/{commitment_id}", response_model=CommitmentOut, dependencies=[_OPEN_YEAR])
 async def save_grant_commitment(
-    year: _Year, commitment_id: _CommitmentId, body: CommitmentIn, user: AuthUser = _CASEWORK
+    year: _Year, commitment_id: _CommitmentId, body: CommitmentIn, user: AuthUser = _VIEW
 ) -> CommitmentOut:
     try:
         return await _grants().save_commitment(year, commitment_id, body, user.email)
@@ -1639,7 +1638,7 @@ async def save_grant_commitment(
     "/grants/{year}/commitments/{commitment_id}/withdraw", response_model=CommitmentOut, dependencies=[_OPEN_YEAR]
 )
 async def withdraw_grant_commitment(
-    year: _Year, commitment_id: _CommitmentId, body: WithdrawIn, user: AuthUser = _CASEWORK
+    year: _Year, commitment_id: _CommitmentId, body: WithdrawIn, user: AuthUser = _VIEW
 ) -> CommitmentOut:
     try:
         return await _grants().withdraw_commitment(year, commitment_id, body, user.email)
@@ -1735,7 +1734,7 @@ def _march_file() -> MarchFileService:
 
 
 @router.get("/decisions/{year}/march-file", response_model=MarchFileOut)
-async def get_march_file(year: _Year, user: AuthUser = _CASEWORK) -> MarchFileOut:
+async def get_march_file(year: _Year, user: AuthUser = _VIEW) -> MarchFileOut:
     """The March bulk file (§8.3; D73; S3-7): one row per payer share of each Round 1 offer still to make, at that
     share's part of Round 1's decided amount, for CampMinder's staff. Live only; changes nothing."""
     try:
@@ -1745,7 +1744,7 @@ async def get_march_file(year: _Year, user: AuthUser = _CASEWORK) -> MarchFileOu
 
 
 @router.post("/requests/{request_id}/asks", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
-async def key_aid_ask(request_id: _RequestIdPath, body: AskIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def key_aid_ask(request_id: _RequestIdPath, body: AskIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     try:
         return await _decisions().key_ask(request_id, body, user.email)
     except FinancialAidError as exc:
@@ -1754,7 +1753,7 @@ async def key_aid_ask(request_id: _RequestIdPath, body: AskIn, user: AuthUser = 
 
 @router.post("/requests/{request_id}/round3-amount", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
 async def key_round3_amount(
-    request_id: _RequestIdPath, body: Round3AmountIn, user: AuthUser = _CASEWORK
+    request_id: _RequestIdPath, body: Round3AmountIn, user: AuthUser = _VIEW
 ) -> DecisionWriteOut:
     # D22, D79: finance's own Round 3 amount needs no approval; the registrar's above the limit waits.
     can_approve = _holds(user, Permission.FINANCIAL_AID_RULES)
@@ -1775,7 +1774,7 @@ async def decide_round3_amount(
 
 
 @router.post("/decisions/{year}/posted", response_model=DecisionWriteOut, dependencies=[_OPEN_YEAR])
-async def tick_posted(year: _Year, body: PostedIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def tick_posted(year: _Year, body: PostedIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     try:
         return await _decisions().tick_posted(year, body, user.email)
     except FinancialAidError as exc:
@@ -1783,7 +1782,7 @@ async def tick_posted(year: _Year, body: PostedIn, user: AuthUser = _CASEWORK) -
 
 
 @router.post("/decisions/{year}/unposted", response_model=DecisionWriteOut, dependencies=[_OPEN_YEAR])
-async def undo_posted(year: _Year, body: UnpostIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def undo_posted(year: _Year, body: UnpostIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     try:
         return await _decisions().undo_posted(year, body, user.email)
     except FinancialAidError as exc:
@@ -1791,7 +1790,7 @@ async def undo_posted(year: _Year, body: UnpostIn, user: AuthUser = _CASEWORK) -
 
 
 @router.post("/decisions/{year}/accepted", response_model=DecisionWriteOut, dependencies=[_OPEN_YEAR])
-async def tick_accepted(year: _Year, body: AcceptedIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def tick_accepted(year: _Year, body: AcceptedIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     try:
         return await _decisions().tick_accepted(year, body, user.email)
     except FinancialAidError as exc:
@@ -1799,9 +1798,7 @@ async def tick_accepted(year: _Year, body: AcceptedIn, user: AuthUser = _CASEWOR
 
 
 @router.post("/requests/{request_id}/hold-release", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
-async def set_hold_release(
-    request_id: _RequestIdPath, body: HoldReleaseIn, user: AuthUser = _CASEWORK
-) -> DecisionWriteOut:
+async def set_hold_release(request_id: _RequestIdPath, body: HoldReleaseIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     """Release a check's hold with a note, or put it back (main spec §10.5; follow-up 3b)."""
     try:
         return await _decisions().set_hold_release(request_id, body, user.email)
@@ -1810,9 +1807,7 @@ async def set_hold_release(
 
 
 @router.post("/requests/{request_id}/manual-hold", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
-async def set_manual_hold(
-    request_id: _RequestIdPath, body: ManualHoldIn, user: AuthUser = _CASEWORK
-) -> DecisionWriteOut:
+async def set_manual_hold(request_id: _RequestIdPath, body: ManualHoldIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     """Put the request on hold by hand with a reason, or lift it (app spec §6.3; follow-up 3b)."""
     try:
         return await _decisions().set_manual_hold(request_id, body, user.email)
@@ -1822,7 +1817,7 @@ async def set_manual_hold(
 
 @router.post("/requests/{request_id}/cost-override", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
 async def set_cost_override(
-    request_id: _RequestIdPath, body: CostOverrideIn, user: AuthUser = _CASEWORK
+    request_id: _RequestIdPath, body: CostOverrideIn, user: AuthUser = _VIEW
 ) -> DecisionWriteOut:
     """A cost override with its reason code, or clearing it (D22; app spec §2: casework)."""
     try:
@@ -1832,7 +1827,7 @@ async def set_cost_override(
 
 
 @router.post("/requests/{request_id}/match", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
-async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     """Record the camp's match on a request's Round 1, or remove it with amount 0 (spec A v2; app spec §2: casework)."""
     try:
         return await _decisions().record_match(request_id, body, user.email)
@@ -1841,7 +1836,7 @@ async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser
 
 
 @router.post("/requests/{request_id}/award-type", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
-async def set_award_type(request_id: _RequestIdPath, body: AwardTypeIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+async def set_award_type(request_id: _RequestIdPath, body: AwardTypeIn, user: AuthUser = _VIEW) -> DecisionWriteOut:
     """Mark a 2027+ summer request with a full-cost award type from the season's rules, or take the mark off with a
     null type (CS-5; casework, like Set Match…). Refused once Round 1 is posted."""
     try:
@@ -1852,7 +1847,7 @@ async def set_award_type(request_id: _RequestIdPath, body: AwardTypeIn, user: Au
 
 @router.post("/requests/{request_id}/award-type/preview", response_model=AwardTypePreviewOut)
 async def preview_award_type(
-    request_id: _RequestIdPath, body: AwardTypePreviewIn, user: AuthUser = _CASEWORK
+    request_id: _RequestIdPath, body: AwardTypePreviewIn, user: AuthUser = _VIEW
 ) -> AwardTypePreviewOut:
     """The award-type editor's line while staff pick: Round 1 as it stands and as the type would price it, from the
     real pricing path. Writes nothing."""
@@ -2422,7 +2417,7 @@ async def make_scenario_rules_draft(
 
 @router.post("/requests/{request_id}/cancellation", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
 async def set_request_cancellation(
-    request_id: _RequestIdPath, body: CancellationIn, user: AuthUser = _CASEWORK
+    request_id: _RequestIdPath, body: CancellationIn, user: AuthUser = _VIEW
 ) -> DecisionWriteOut:
     """D101, D141: cancel with a reason from the fixed list, give the reason for a CampMinder
     cancellation, or reopen a Kindred cancellation (sub-project 10b-2)."""
@@ -2484,7 +2479,7 @@ def _holds(user: AuthUser, permission: str) -> bool:
 
 @router.get("/today/{year}", response_model=TodayResponse)
 async def get_today(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> TodayResponse:
-    """Today (spec 2026-10-10): the home page's one read. Casework lines for casework, finance lines for rules,
+    """Today (spec 2026-10-10): the home page's one read. Casework lines for view, finance lines for rules,
     funder upkeep for grantors or summary; development's section carries no family data (§9.4)."""
     store = FinancialAidDecisionsRepository(pb)
     service = TodayService(
@@ -2504,10 +2499,9 @@ async def get_today(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> TodayRes
     )
     return await service.read(
         year,
-        casework=_holds(user, Permission.FINANCIAL_AID_CASEWORK),
+        casework=_holds(user, Permission.FINANCIAL_AID_VIEW),
         finance=_holds(user, Permission.FINANCIAL_AID_RULES),
         development=_holds(user, Permission.FINANCIAL_AID_GRANTORS) or _holds(user, Permission.FINANCIAL_AID_SUMMARY),
-        view=_holds(user, Permission.FINANCIAL_AID_VIEW),  # the registrar hero, for a view-only page too (§2, §9.3)
     )
 
 
@@ -2527,7 +2521,7 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
     )
     return await service.read(
         year,
-        casework=_holds(user, Permission.FINANCIAL_AID_CASEWORK),
+        casework=_holds(user, Permission.FINANCIAL_AID_VIEW),
         finance=_holds(user, Permission.FINANCIAL_AID_RULES),
         development=_holds(user, Permission.FINANCIAL_AID_GRANTORS) or _holds(user, Permission.FINANCIAL_AID_SUMMARY),
     )
@@ -2566,9 +2560,7 @@ async def get_household_past_seasons(
 
 
 @router.post("/requests/{request_id}/preview", response_model=EditorPreviewOut)
-async def preview_request_edit(
-    request_id: _RequestIdPath, body: PreviewIn, user: AuthUser = _CASEWORK
-) -> EditorPreviewOut:
+async def preview_request_edit(request_id: _RequestIdPath, body: PreviewIn, user: AuthUser = _VIEW) -> EditorPreviewOut:
     """The request editor's line while typing (§4.6, D22): priced as the write would price it; writes nothing."""
     can_approve = _holds(user, Permission.FINANCIAL_AID_RULES)
     try:
@@ -2599,7 +2591,7 @@ async def get_to_place(
 
 
 @router.post("/money/{year}/to-place/place", response_model=PlaceOut, dependencies=[_OPEN_YEAR])
-async def place_lines(year: _Year, body: PlaceLinesIn, user: AuthUser = _CASEWORK) -> PlaceOut:
+async def place_lines(year: _Year, body: PlaceLinesIn, user: AuthUser = _VIEW) -> PlaceOut:
     """Confirm a whole class of lines at once (D16), all or nothing, as one operation with the ticks they make."""
     try:
         return await _to_place().place_lines(year, body, user.email)
@@ -2609,7 +2601,7 @@ async def place_lines(year: _Year, body: PlaceLinesIn, user: AuthUser = _CASEWOR
 
 @router.post("/money/{year}/to-place/{transaction_cm_id}/place", response_model=PlaceOut, dependencies=[_OPEN_YEAR])
 async def place_line(
-    year: _Year, transaction_cm_id: _TransactionId, body: PlaceLineIn, user: AuthUser = _CASEWORK
+    year: _Year, transaction_cm_id: _TransactionId, body: PlaceLineIn, user: AuthUser = _VIEW
 ) -> PlaceOut:
     """Confirm or Split (D12): the staff placement and the Posted ticks it makes, as one operation (D81)."""
     try:
@@ -2620,7 +2612,7 @@ async def place_line(
 
 @router.post("/money/{year}/to-place/{transaction_cm_id}/preview", response_model=PlacePreviewOut)
 async def preview_place_line(
-    year: _Year, transaction_cm_id: _TransactionId, body: PlacePreviewIn, user: AuthUser = _CASEWORK
+    year: _Year, transaction_cm_id: _TransactionId, body: PlacePreviewIn, user: AuthUser = _VIEW
 ) -> PlacePreviewOut:
     """What a typed Split… or Place on another request would tick, lock and withhold (slice 3, ask 8), from the plan
     the write runs. Writes nothing; refuses as the write would."""
@@ -2634,7 +2626,7 @@ async def preview_place_line(
     "/money/{year}/to-place/{transaction_cm_id}/leave", response_model=ToPlaceWriteOut, dependencies=[_OPEN_YEAR]
 )
 async def leave_line(
-    year: _Year, transaction_cm_id: _TransactionId, body: LeaveLineIn, user: AuthUser = _CASEWORK
+    year: _Year, transaction_cm_id: _TransactionId, body: LeaveLineIn, user: AuthUser = _VIEW
 ) -> ToPlaceWriteOut:
     """Leave at family level, with a note (D58)."""
     try:
@@ -2647,7 +2639,7 @@ async def leave_line(
     "/money/{year}/to-place/{transaction_cm_id}/leave", response_model=ToPlaceWriteOut, dependencies=[_OPEN_YEAR]
 )
 async def reopen_line(
-    year: _Year, transaction_cm_id: _TransactionId, reason: _Reason, user: AuthUser = _CASEWORK
+    year: _Year, transaction_cm_id: _TransactionId, reason: _Reason, user: AuthUser = _VIEW
 ) -> ToPlaceWriteOut:
     """Undo Leave at family level: the line is open in To place again."""
     try:

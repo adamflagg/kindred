@@ -2102,7 +2102,7 @@ jobs:
       working-directory: ./pocketbase
       run: |
         set -o pipefail
-        TESTS="TestMirrorTextCapsHoldTheLongestMeasuredAnswer TestMirrorTextCapsCoverEverySiblingColumn TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean TestBunkRequestWordsNeedBunkingManage TestBunkingStaffStillSaveARequestsWords TestPermissionNamesMigrationKeepsEveryDescription TestPermissionNameCanChangeAloneAndIsHeldByOnePermission TestRolesDropIsSystemKeepsEveryRoleAndEverybodysRoles TestRolesDropIsSystemWayBackMarksTheRolesTheMigrationsMade TestDropMetricsFinancialTakesOneEntryAndLeavesTheRest TestAFreshDatabaseHasNoMetricsFinancial"
+        TESTS="TestMirrorTextCapsHoldTheLongestMeasuredAnswer TestMirrorTextCapsCoverEverySiblingColumn TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean TestBunkRequestWordsNeedBunkingManage TestBunkingStaffStillSaveARequestsWords TestPermissionNamesMigrationKeepsEveryDescription TestPermissionNameCanChangeAloneAndIsHeldByOnePermission TestRolesDropIsSystemKeepsEveryRoleAndEverybodysRoles TestRolesDropIsSystemWayBackMarksTheRolesTheMigrationsMade TestDropMetricsFinancialTakesOneEntryAndLeavesTheRest TestAFreshDatabaseHasNoMetricsFinancial TestOneCaseworkPermissionJoinsTheTwoAndLeavesTheRest TestOneCaseworkPermissionDropsTheNamesOfTheHalves TestAFreshDatabaseHasOneCaseworkPermission"
         go test -count=1 . -run "^($(echo "$TESTS" | tr ' ' '|'))\$" -v 2>&1 \
           | tee "$RUNNER_TEMP/migrated-schema.log"
         for t in $TESTS; do

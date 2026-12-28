@@ -138,8 +138,7 @@ func TestWhoMayStartAndStopSyncs(t *testing.T) {
 		service     = "service"     // the server's own account
 	)
 	aid := []string{
-		"financial_aid.view", "financial_aid.casework", "financial_aid.grantors", "financial_aid.rules",
-		"financial_aid.summary",
+		"financial_aid.view", "financial_aid.grantors", "financial_aid.rules", "financial_aid.summary",
 	}
 	tokens := map[string]string{"signed out": ""}
 	for name, perms := range map[string][]string{

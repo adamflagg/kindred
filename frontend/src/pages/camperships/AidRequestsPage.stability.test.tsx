@@ -7,6 +7,7 @@ import { GRID_ROWS } from '../../components/camperships/requests/gridFixtures'
 import type { HouseholdLinks } from '../../components/camperships/requests/RequestsGrid'
 import AidRequestsPage from './AidRequestsPage'
 
+let asOf: string | null = null
 const seen: Array<{ links: HouseholdLinks; onHighlight: (key: string | null) => void }> = []
 vi.mock('../../components/camperships/requests/RequestsGrid', () => ({
   RequestsGrid: (props: { links: HouseholdLinks; onHighlight: (key: string | null) => void }) => {
@@ -27,7 +28,7 @@ vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
 }))
 vi.mock('../../hooks/camperships/useAidGrid', () => ({
   useAidGrid: () => ({
-    data: { year: 2027, rules_version: 1, rows: [...GRID_ROWS] },
+    data: { year: 2027, rules_version: 1, rows: [...GRID_ROWS], as_of: asOf },
     isLoading: false,
     error: null,
   }),
@@ -91,6 +92,7 @@ function Where() {
 
 beforeEach(() => {
   seen.length = 0
+  asOf = null
   granted = ['financial_aid.view']
 })
 
@@ -113,7 +115,8 @@ function renderPage() {
 }
 
 describe('AidRequestsPage URL writes', () => {
-  it('keeps links and onHighlight stable across a highlight move, and writes with replace', async () => {
+  it('keeps links and onHighlight stable across a highlight move on a past date, and writes with replace', async () => {
+    asOf = '2027-03-01'
     renderPage()
     const first = seen[seen.length - 1]
     await userEvent.click(screen.getByRole('button', { name: 'Highlight' }))
@@ -125,8 +128,7 @@ describe('AidRequestsPage URL writes', () => {
     expect(last?.onHighlight).toBe(first?.onHighlight)
   })
 
-  it('keeps links stable across a highlight move for casework holders too (the walk is stable)', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+  it('keeps links stable across a highlight move on a live read too (the walk is stable)', async () => {
     renderPage()
     const first = seen[seen.length - 1]
     await userEvent.click(screen.getByRole('button', { name: 'Highlight' }))

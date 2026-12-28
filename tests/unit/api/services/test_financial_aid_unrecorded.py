@@ -186,7 +186,7 @@ async def test_developments_count_of_who_was_helped_starts_at_a_true_zero_from_2
 
 @pytest.mark.parametrize(("year", "recorded"), [(2023, False), (OLD, False), (2026, True), (YEAR, True)])
 async def test_a_closed_seasons_today_says_whether_its_awards_were_recorded(year: int, recorded: bool) -> None:
-    out = await _today(_empty(year), season_done=_done).read(year, casework=True, finance=True, view=True)
+    out = await _today(_empty(year), season_done=_done).read(year, casework=True, finance=True)
     assert out.awards_recorded is recorded
 
 

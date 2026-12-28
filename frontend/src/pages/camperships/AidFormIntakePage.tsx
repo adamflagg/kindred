@@ -160,7 +160,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   const segment = readGridSegment(params.get('show'), closed)
   const cmaidOnly = params.get('cmaid') === '1'
   const { hasPermission } = usePermissions()
-  const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && !closed
+  const canWork = hasPermission(Permission.FINANCIAL_AID_VIEW) && !closed
   const programs = useAidProgramNames()
   // Until the season's sessions are read, only the sessions on this list decide the names that would read the same.
   const season = useAidSessionRecords(view.year)

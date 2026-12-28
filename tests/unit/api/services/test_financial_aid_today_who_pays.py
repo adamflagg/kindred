@@ -156,7 +156,7 @@ async def _today(pb: SeasonPb, form_intake: Callable[[int], Awaitable[FormIntake
         form_intake=form_intake or _form_intake(pb).needs_a_look,
         clock=lambda: NOW,
     )
-    out = await service.read(SEASON_YEAR, casework=True, finance=True, development=True, view=True)
+    out = await service.read(SEASON_YEAR, casework=True, finance=True, development=True)
     assert pb.refused == [], pb.refused
     return out
 

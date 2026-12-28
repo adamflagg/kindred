@@ -39,21 +39,30 @@ def _client(persona: str = PERSONA_REGISTRAR) -> TestClient:
 @pytest.mark.parametrize("persona", sorted(PERSONAS))
 def test_only_casework_downloads_the_march_file(persona: str) -> None:
     _stub()
-    expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+    expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
     assert _client(persona).get(URL).status_code == expected, persona
 
 
-def test_view_alone_cannot_download_it() -> None:
-    """No persona holds view without casework, so the gate is checked on its own (S3-7: casework)."""
+@pytest.mark.parametrize(
+    ("held", "status"),
+    [
+        (Permission.FINANCIAL_AID_VIEW, 200),
+        (Permission.FINANCIAL_AID_RULES, 403),
+        (Permission.FINANCIAL_AID_GRANTORS, 403),
+        (Permission.FINANCIAL_AID_SUMMARY, 403),
+    ],
+)
+def test_the_one_casework_permission_is_enough_and_no_other_is(held: str, status: int) -> None:
+    """No persona holds one Camperships permission alone, so the gate is checked on its own (ruling 310)."""
     from api.routers.financial_aid import router
 
     _stub()
     user = persona_user(PERSONA_REGISTRAR)
-    user.permissions = {Permission.FINANCIAL_AID_VIEW}
+    user.permissions = {held}
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_user] = lambda: user
-    assert TestClient(app, raise_server_exceptions=False).get(URL).status_code == 403
+    assert TestClient(app, raise_server_exceptions=False).get(URL).status_code == status
 
 
 def test_the_route_reads_the_season_asked_for() -> None:

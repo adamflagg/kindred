@@ -48,21 +48,24 @@ def _client(persona: str = PERSONA_REGISTRAR) -> TestClient:
 @pytest.mark.parametrize("persona", sorted(PERSONAS))
 def test_only_casework_previews_a_placement(persona: str) -> None:
     _stub()
-    expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+    expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
     assert _client(persona).post(URL, json=BODY).status_code == expected, persona
 
 
-def test_view_alone_cannot_preview() -> None:
-    """No persona holds view without casework, so the gate is checked on its own."""
+@pytest.mark.parametrize(
+    ("held", "status"), [(Permission.FINANCIAL_AID_VIEW, 200), (Permission.FINANCIAL_AID_RULES, 403)]
+)
+def test_the_one_casework_permission_is_enough(held: str, status: int) -> None:
+    """No persona holds one Camperships permission alone, so the gate is checked on its own (ruling 310)."""
     from api.routers.financial_aid import router
 
     _stub()
     user = persona_user(PERSONA_REGISTRAR)
-    user.permissions = {Permission.FINANCIAL_AID_VIEW}
+    user.permissions = {held}
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_user] = lambda: user
-    assert TestClient(app, raise_server_exceptions=False).post(URL, json=BODY).status_code == 403
+    assert TestClient(app, raise_server_exceptions=False).post(URL, json=BODY).status_code == status
 
 
 def test_the_route_previews_the_line_and_body_and_never_writes() -> None:

@@ -47,7 +47,7 @@ def _stop_patches() -> Any:
 @pytest.mark.parametrize(("url", "body"), ROUTES)
 def test_permission_matrix(persona: str, url: str, body: dict[str, Any]) -> None:
     _stub()
-    expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+    expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
     assert _client(persona).post(url, json=body).status_code == expected, (persona, url)
 
 

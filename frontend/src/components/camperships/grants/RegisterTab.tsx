@@ -150,8 +150,7 @@ export function RegisterTab({ view }: { view: AidView }) {
   const defs = useAidDefinitions('grants')
   const { hasPermission } = usePermissions()
   // CLOSED-SEASONS-DONE: a closed season's register is history, and the server refuses its commitment writes.
-  const canWork =
-    hasPermission(Permission.FINANCIAL_AID_CASEWORK) && grants.data?.season_done !== true
+  const canWork = hasPermission(Permission.FINANCIAL_AID_VIEW) && grants.data?.season_done !== true
   const [params, setParams] = useSearchParams()
   // Question 286: false for a season whose aid requests were never recorded. Nobody can say then who didn't apply, or
   // what came after the offer.

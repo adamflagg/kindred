@@ -43,7 +43,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   client = new QueryClient()
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() => Promise.resolve(new Response(JSON.stringify(BODY), { status: 200 })))

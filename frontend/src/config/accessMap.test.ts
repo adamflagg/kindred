@@ -218,6 +218,14 @@ describe('reading the app', () => {
   })
 })
 
+describe('what everybody can open', () => {
+  it('says all that Users shows of a person: their email, when they were last active and their roles (ruling 311)', () => {
+    expect(EVERYBODY_ROWS.find((r) => r.key === 'users')?.does).toBe(
+      'See who can sign in, their email, when they were last active and which roles they hold. And your own account.'
+    )
+  })
+})
+
 describe('the map is complete', () => {
   it('names every page, for everybody who can open it', () => {
     const missing = PAGES.flatMap((page) =>

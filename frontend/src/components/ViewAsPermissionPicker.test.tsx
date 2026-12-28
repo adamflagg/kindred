@@ -6,7 +6,6 @@ import { permissionGroups } from '../utils/permissionNames'
 
 const ALL = [
   'bunking.manage',
-  'financial_aid.casework',
   'financial_aid.rules',
   'financial_aid.summary',
   'financial_aid.view',
@@ -14,12 +13,7 @@ const ALL = [
   'metrics.other',
   'sheets.export',
 ]
-const AID = [
-  'financial_aid.casework',
-  'financial_aid.rules',
-  'financial_aid.summary',
-  'financial_aid.view',
-]
+const AID = ['financial_aid.rules', 'financial_aid.summary', 'financial_aid.view']
 
 describe('groupPermissions', () => {
   it('groups codenames by the family before the dot, keeping order', () => {
@@ -48,7 +42,7 @@ describe('ViewAsPermissionPicker', () => {
   it('shows a multi-permission family as a parent with short child labels', () => {
     renderPicker([])
     expect(screen.getByLabelText('financial_aid')).toBeTruthy()
-    expect(screen.getByLabelText('casework')).toBeTruthy()
+    expect(screen.getByLabelText('summary')).toBeTruthy()
     expect(screen.getByLabelText('view')).toBeTruthy()
   })
 
@@ -56,7 +50,6 @@ describe('ViewAsPermissionPicker', () => {
     const onChange = renderPicker(['sheets.export'])
     fireEvent.click(screen.getByLabelText('financial_aid'))
     expect(onChange).toHaveBeenCalledWith([
-      'financial_aid.casework',
       'financial_aid.rules',
       'financial_aid.summary',
       'financial_aid.view',
@@ -102,7 +95,7 @@ describe('ViewAsPermissionPicker', () => {
         label: 'Camperships',
         permissions: [
           { code: 'financial_aid.view', name: 'Aid details' },
-          { code: 'financial_aid.casework', name: 'Casework' },
+          { code: 'financial_aid.rules', name: 'Rules and budget' },
         ],
       },
     ]
@@ -114,6 +107,6 @@ describe('ViewAsPermissionPicker', () => {
     fireEvent.click(screen.getByLabelText('Aid details'))
     expect(onChange).toHaveBeenLastCalledWith(['financial_aid.view'])
     fireEvent.click(screen.getByLabelText('Camperships'))
-    expect(onChange).toHaveBeenLastCalledWith(['financial_aid.casework', 'financial_aid.view'])
+    expect(onChange).toHaveBeenLastCalledWith(['financial_aid.rules', 'financial_aid.view'])
   })
 })

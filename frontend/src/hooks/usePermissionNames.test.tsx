@@ -16,8 +16,8 @@ const REGISTRY = {
   permissions: [
     {
       codename: 'financial_aid.view',
-      short: 'Family detail',
-      label: 'Camperships: family detail',
+      short: 'Casework',
+      label: 'Camperships: casework',
       area: 'Camperships',
       description: '',
       screens: [],
@@ -46,7 +46,7 @@ describe('usePermissionNames', () => {
     expect(result.current.data?.permissions[0]).toMatchObject({
       short: 'Aid details',
       label: 'Camperships: aid details',
-      default_short: 'Family detail',
+      default_short: 'Casework',
     })
   })
 
@@ -62,7 +62,7 @@ describe('usePermissionNames', () => {
     overridesRead.mockReturnValue(read({ error: new Error('down') }))
     const { result } = renderHook(() => usePermissionNames())
     expect(result.current).toMatchObject({ isLoading: false, error: null })
-    expect(result.current.data?.permissions[0]?.short).toBe('Family detail')
+    expect(result.current.data?.permissions[0]?.short).toBe('Casework')
   })
 
   it('passes a failed registry through, and reads nothing while it is off', () => {

@@ -8,7 +8,7 @@ describe('canOpenCamperships (D5 as amended by D65)', () => {
   it.each([
     [['financial_aid.view'], true],
     [['financial_aid.summary'], true],
-    [['financial_aid.casework'], false],
+    [['financial_aid.rules'], false],
     [['bunking.manage'], false],
     [[], false],
   ])('%j → %s', (granted, expected) => {

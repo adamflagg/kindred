@@ -48,7 +48,7 @@ def _stop_patches() -> Any:
 @pytest.mark.parametrize("persona", sorted(PERSONAS))
 def test_only_casework_cancels(persona: str) -> None:
     _stub()
-    expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+    expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
     assert _client(persona).post(URL, json=BODY).status_code == expected
 
 

@@ -38,7 +38,7 @@ vi.mock('../../../utils/csvExport', async (original) => ({
 let shownYear = 2027
 vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => shownYear }))
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 
 let fetchSpy: MockInstance<typeof fetch>
@@ -552,15 +552,6 @@ describe('Grants › Register (§8.2)', () => {
         "✓ Commitment withdrawn, with your reason · it leaves the calculator's grants from now"
       )
     ).toBeInTheDocument()
-  })
-
-  it('offers view-only staff no commitment work', async () => {
-    granted = ['financial_aid.view']
-    renderTab('/aid/grants/register?row=ccmtriley0000001')
-    await screen.findByRole('group', { name: 'Show' })
-    const actions = document.querySelector('[data-panel="actions"]') as HTMLElement
-    expect(within(actions).queryByRole('button')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Record a Commitment…' })).toBeNull()
   })
 
   // CLOSED-SEASONS-DONE (owner ruling NG-01): a closed season's register is history; the server refuses its writes.

@@ -71,7 +71,7 @@ describe('useAidDefinitions (§4.8; D20)', () => {
   })
 
   it('reads nothing for a user the back end would refuse (neither view nor summary)', async () => {
-    granted = ['financial_aid.casework']
+    granted = ['financial_aid.rules']
     renderHook(() => useAidDefinitions('requests'), { wrapper })
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(fetchSpy).not.toHaveBeenCalled()

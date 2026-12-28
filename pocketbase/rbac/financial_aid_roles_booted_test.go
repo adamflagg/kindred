@@ -16,7 +16,6 @@ import (
 // shared: the assertion's value is that it fails when the migrations drift from
 // the spec.
 var financialAidPermissions = []string{
-	"financial_aid.casework",
 	"financial_aid.grantors",
 	"financial_aid.rules",
 	"financial_aid.summary",
@@ -73,7 +72,7 @@ func loadBootedRoles(t *testing.T) map[string]bootedRole {
 
 // TestBootedRolesCarryFinancialAidGrants proves migrations 1500000185 and
 // 1500000227 and the funding-sources permission migration (D100) and its 2026-10-09 retirement (1500000240) against the
-// booted database: finance holds all five, registrar view+casework only, the
+// booted database: finance holds all four, registrar view (Casework) only, the
 // development role holds summary and grantors alone, and no
 // other seeded role picked any of them up. (A fresh database has no exec role;
 // that exec is untouched is proven by pocketbase/pb_sp2/check-role-migration.sh and pinned
@@ -112,7 +111,7 @@ func TestBootedRolesCarryFinancialAidGrants(t *testing.T) {
 	holds("finance", finance, "registration.manage") // kindred#3236: Finance sets the aid deadline too
 
 	registrar := get("registrar")
-	holds("registrar", registrar, "financial_aid.view", "financial_aid.casework", "metrics.geo", "registration.manage")
+	holds("registrar", registrar, "financial_aid.view", "metrics.geo", "registration.manage")
 	lacks("registrar", registrar,
 		"financial_aid.rules", "financial_aid.summary", "financial_aid.grantors", "financial_aid.funding_sources")
 
@@ -125,8 +124,9 @@ func TestBootedRolesCarryFinancialAidGrants(t *testing.T) {
 	}
 
 	// Owner ruling 2026-10-09: funding_sources was folded into grantors and retired from every role.
+	// Owner ruling 310: casework is part of view (migration 1500000297).
 	for slug, r := range roles {
-		lacks(slug, r, "financial_aid.funding_sources")
+		lacks(slug, r, "financial_aid.funding_sources", "financial_aid.casework")
 	}
 
 	for slug, r := range roles {
