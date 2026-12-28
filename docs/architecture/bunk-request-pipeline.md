@@ -267,9 +267,10 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   └─ Extract notes from bunking_notes + internal_notes
     │   └─ Build global staff/parent name set for filtering during resolution
     │
-    ├── 2. CLEAR (after the AI model check)
+    ├── 2. CLEAR (runs right before step 11 saves the new requests, so a run that stops early deletes nothing)
     │   └─ Always: the requests of each answer marked content_changed
     │   └─ If clear_existing=true (a forced rebuild): those of every answer being read
+    │   └─ Never those of an answer whose AI call failed: they stay until a run reads it
     │
     ├── 3. PREPARE PARSE REQUESTS (_prepare_parse_requests)
     │   │  For each raw_request row, for each of 5 fields:
@@ -345,6 +346,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   ├─ ConflictDetector (enriched with AttendeeRepository for full session visibility)
     │   │   ├─ Build session map from requester data + bulk attendee lookup for unknown targets
     │   │   ├─ TARGET_NOT_ENROLLED: target has no bunking enrollment → DECLINED (checked first)
+    │   │   ├─ A friend enrolled in the request's session too is not cross-session (see "Which Session a Request Counts In")
     │   │   ├─ BUNK_WITH cross-session → SESSION_MISMATCH → DECLINED
     │   │   ├─ NOT_BUNK_WITH cross-session → CROSS_SESSION_SATISFIED → auto-RESOLVED
     │   │   ├─ AG silo: AG sessions are distinct session IDs, so regular↔AG requests
@@ -616,6 +618,18 @@ A camper no longer enrolled is not covered: theirs still go.
 
 **Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 
+### Which Session a Request Counts In
+
+**File:** `bunk_request_processor/shared/request_session.py`
+
+A camper can be enrolled in two summer sessions, and their answer is read for one of them. When the friend it names is not in that one but shares another with the camper, the request is saved in the session they share (owner ruling 2026-12-23). The rule is `session_to_count_in`:
+
+1. The friend is in the session the answer was read for: it stays there.
+2. Otherwise, a session both are enrolled in that has not ended (the lowest CampMinder id, if there are several).
+3. Otherwise it stays, and the disposition rules above decline a `bunk_with` or settle a `not_bunk_with`.
+
+Two places ask it: the processor before it saves, and Phase C (below) for a request already stored, so a request also moves when the second enrollment comes later. A session that has ended takes no request, so a finished summer stays as it was. A name nobody in the first session answers to is looked for once more from the camper's other sessions (`ResolutionPipeline.batch_resolve`).
+
 ### When a Camper Switches Session
 
 **File:** `pocketbase/sync/reconcile_request_lifecycle.go` (nightly, before `process_requests`)
@@ -649,6 +663,8 @@ The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`). It r
 | Enrolled in another summer session | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge |
 | Enrolled only in a family weekend or another session without cabins to request | DECLINED `session_mismatch` | The same |
 | Enrolled nowhere: cancelled, or only waitlisted (or applied, or asked about it) | DECLINED `target_not_attending` | The same |
+
+"The session" is the one the request counts in (above). Phase C moves a request there first, unless the requester has left the session it is in or the same request already exists in the other one. A move keeps the status and reason unless the table changes them, and it waits for a complete attendee sync as a decline does.
 
 Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or another. A request naming a waitlisted camper stays declined until that camper gets in, then comes back for staff to approve. If staff approve one before that, the next night's run declines it again.
 
