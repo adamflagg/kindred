@@ -190,8 +190,9 @@ describe('heading styles', () => {
     let worked = 0
     for (const [path, text] of Object.entries(SOURCES))
       // `<h3 className={`text-sm ${tone}`}>` and `<h1 className={on ? 'text-lg' : 'text-xl'}>`: every string in it at once
+      // A heading the kit cuts, `<Cut as="h3" className={…} />`, is one too.
       for (const [, tag = '', expression = ''] of text.matchAll(
-        /<(h[1-3])\b[^>]*?className=\{([^A-Z][\s\S]*?)\}\s*(?:>|[a-z][\w-]*=)/g
+        /<(?:Cut as=")?(h[1-3])\b[^>]*?className=\{([^A-Z][\s\S]*?)\}\s*(?:\/?>|[a-z][\w-]*=)/g
       )) {
         if (/^`\$\{[A-Z][\w.]*\}[^`$]*`$/.test(expression.trim())) continue // a named look, checked above
         const className = expression.replace(/[`'"${}?:()]/g, (c) => (c === ':' ? c : ' '))
