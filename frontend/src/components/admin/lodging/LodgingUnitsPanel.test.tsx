@@ -1,6 +1,6 @@
 /** Units list: sortable, grouped by area, confirm in one click, never delete. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,6 +151,89 @@ async function renderPanel() {
     expect(screen.getByText('Cabin A')).toBeInTheDocument()
   })
 }
+
+describe('LodgingUnitsPanel opened from a note on a weekend', () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+  const row = (name: string) => screen.getByText(name).closest('tr')
+  const looks = () =>
+    screen.getAllByTestId('unit-name').map((cell) => cell.closest('tr')?.className)
+
+  beforeEach(() => {
+    scrolled.mockClear()
+    listLodgingUnits.mockResolvedValue([
+      fixtureUnit({ id: 'u1', name: 'Cabin A', code: 'cabin-a' }),
+      fixtureUnit({ id: 'u2', name: 'Cabin B', code: 'cabin-b' }),
+      fixtureUnit({ id: 'u3', name: 'Cabin C', code: 'cabin-c' }),
+      fixtureUnit({ id: 'u4', name: 'Cabin D', code: 'cabin-d' }),
+    ])
+  })
+
+  const open = async (cabins: string[]) => {
+    render(<LodgingUnitsPanel cabinsToMeasure={cabins} />, { wrapper })
+    await screen.findByText('North Zone')
+    await screen.findByText('Cabin A')
+  }
+
+  it('brings the first of its cabins into view', async () => {
+    await open(['cabin-c', 'cabin-b'])
+    expect(scrolled).toHaveBeenCalledOnce()
+    expect(scrolled.mock.contexts[0]).toBe(row('Cabin B'))
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center' })
+  })
+
+  it('draws its cabins like every other row', async () => {
+    await open(['cabin-b'])
+    const [first, ...others] = looks()
+    expect(others).toEqual([first, first, first])
+  })
+
+  it('passes over a cabin that has its number by now', async () => {
+    listLodgingUnits.mockResolvedValue([
+      fixtureUnit({ id: 'u1', name: 'Cabin A', code: 'cabin-a', sleeps: 4 }),
+      fixtureUnit({ id: 'u2', name: 'Cabin B', code: 'cabin-b' }),
+    ])
+    await open(['cabin-a', 'cabin-b'])
+    expect(scrolled.mock.contexts).toEqual([row('Cabin B')])
+  })
+
+  it('leaves the list where it is when the list is read again', async () => {
+    await open(['cabin-b'])
+    await act(() => client.invalidateQueries())
+    expect(listLodgingUnits).toHaveBeenCalledTimes(2)
+    expect(scrolled).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the list where it is when a read fails and the next one works', async () => {
+    await open(['cabin-b'])
+    listLodgingUnits.mockRejectedValueOnce(new Error('offline'))
+    const status = () =>
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.status)
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(status()).toContain('error'))
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(status()).not.toContain('error'))
+    expect(screen.getByText('Cabin B')).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalledOnce()
+  })
+
+  it('waits for the areas, which decide where each row stands', async () => {
+    let areas: (rows: typeof AREAS) => void = () => {}
+    listLodgingAreas.mockReturnValue(new Promise((resolve) => (areas = resolve)))
+    render(<LodgingUnitsPanel cabinsToMeasure={['cabin-b']} />, { wrapper })
+    await screen.findByText('Cabin B')
+    expect(scrolled).not.toHaveBeenCalled()
+    await act(async () => areas(AREAS))
+    await waitFor(() => expect(scrolled).toHaveBeenCalledOnce())
+  })
+
+  it('moves nothing when opened by its tab', async () => {
+    await open([])
+    expect(scrolled).not.toHaveBeenCalled()
+  })
+})
 
 describe('LodgingUnitsPanel', () => {
   it('asks for the current season only', async () => {

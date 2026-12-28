@@ -30,6 +30,7 @@ import { NEED_GLYPHS, resolveNeedGlyphs } from './needGlyphs'
 import {
   attentionSections,
   cabinFitAlerts,
+  cabinsWithoutSleeps,
   countUnmeasuredSpaces,
   partyAttention,
   partySpots,
@@ -1208,6 +1209,37 @@ describe('countUnmeasuredSpaces', () => {
         unit({ code: 'r2', parent_code: 'house', sleeps: null }),
       ])
     ).toBe(2)
+  })
+})
+
+describe('cabinsWithoutSleeps', () => {
+  it('names the cabins behind the count, and none that is measured or closed', () => {
+    expect(
+      cabinsWithoutSleeps([
+        unit({ code: 'a', sleeps: null }),
+        unit({ code: 'b', sleeps: 5 }),
+        unit({ code: 'c', sleeps: null, is_family_available: false }),
+      ])
+    ).toEqual(['a'])
+  })
+
+  it('names the ROOMS a combined house is waiting for, since the number is typed there', () => {
+    expect(
+      cabinsWithoutSleeps([
+        unit({ code: 'house', is_container: true, is_combined: true, sleeps: 6 }),
+        unit({ code: 'r1', parent_code: 'house', sleeps: null }),
+        unit({ code: 'r2', parent_code: 'house', sleeps: 4 }),
+        unit({ code: 'r3', parent_code: 'house', sleeps: null, is_active: false }),
+      ])
+    ).toEqual(['r1'])
+  })
+
+  it('names the house itself when it has no room to measure', () => {
+    expect(
+      cabinsWithoutSleeps([
+        unit({ code: 'house', is_container: true, is_combined: true, sleeps: null }),
+      ])
+    ).toEqual(['house'])
   })
 })
 

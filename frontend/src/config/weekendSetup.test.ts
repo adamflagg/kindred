@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
 import { describe, expect, it } from 'vitest'
 import helpKeys from '../help/helpKeys.json'
-import { WEEKEND_SETUP_PATH } from './weekendSetup'
+import { WEEKEND_SETUP_PATH, cabinsToMeasure, setupUnitsPath } from './weekendSetup'
 
 const SRC = resolve(__dirname, '..')
 const read = (path: string) => readFileSync(resolve(SRC, path), 'utf-8')
@@ -57,5 +57,21 @@ describe('the routes in App.tsx', () => {
   it('sends the old address on, whatever section it names', () => {
     const manage = between('{/* Manage routes', '{/* Summer Camp routes')
     expect(manage).toMatch(/path="lodging\/:section\?"\s+element=\{<LodgingMovedRedirect \/>\}/)
+  })
+})
+
+describe('the cabins a link to Units points at', () => {
+  it('are in its address, and read back from it', () => {
+    const path = setupUnitsPath(['maple-front', 'lodge & annex'])
+    expect(path.startsWith(`${WEEKEND_SETUP_PATH}/units?`)).toBe(true)
+    expect(cabinsToMeasure(`${path.slice(path.indexOf('?'))}&year=2027`)).toEqual([
+      'maple-front',
+      'lodge & annex',
+    ])
+  })
+
+  it('leave the address alone when there are none', () => {
+    expect(setupUnitsPath([])).toBe(`${WEEKEND_SETUP_PATH}/units`)
+    expect(cabinsToMeasure('?year=2027')).toEqual([])
   })
 })

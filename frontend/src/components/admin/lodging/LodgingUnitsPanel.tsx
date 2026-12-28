@@ -71,7 +71,14 @@ function SeasonLink() {
   )
 }
 
-export function LodgingUnitsPanel() {
+const NO_CABINS: string[] = []
+
+export interface LodgingUnitsPanelProps {
+  /** The codes of the cabins a weekend's "not measured" note opened this list for. */
+  cabinsToMeasure?: string[]
+}
+
+export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsPanelProps) {
   const queryClient = useQueryClient()
   const { currentYear } = useCurrentYear()
   // The retained-snapshot pattern, one hook (kindred#2541), and this is the
@@ -126,6 +133,19 @@ export function LodgingUnitsPanel() {
     if (!editor.isOpen) return
     formRef.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
   }, [editor.isOpen, editor.nonce, areasQuery.isSuccess])
+
+  // Opened for a cabin: bring the first one into view, once per address, so a later read of the list never pulls the
+  // page back. After the areas, which decide where each row stands.
+  const tableRef = useRef<HTMLTableElement>(null)
+  const asked = cabinsToMeasure.join('\n')
+  const listed = unitsQuery.isSuccess && !areasQuery.isLoading
+  const shown = useRef('')
+  useEffect(() => {
+    // `listed` goes false and true again when a later read fails and the next one works.
+    if (!listed || asked === shown.current) return
+    shown.current = asked
+    tableRef.current?.querySelector('tr[data-to-measure]')?.scrollIntoView({ block: 'center' })
+  }, [asked, listed])
 
   const refresh = () => {
     editor.close()
@@ -381,7 +401,7 @@ export function LodgingUnitsPanel() {
             />
           ) : (
             <Card pad="4" className="overflow-x-auto">
-              <table className={LOOK.table}>
+              <table ref={tableRef} className={LOOK.table}>
                 <UnitsTableHeader sort={sort} onToggleSort={toggleSort} />
                 {groupUnitsByArea(units, areasQuery.items).map((group) => (
                   <UnitAreaGroup
@@ -390,6 +410,7 @@ export function LodgingUnitsPanel() {
                     sort={sort}
                     isCollapsed={collapsed.has(group.areaId)}
                     selected={selected}
+                    cabinsToMeasure={cabinsToMeasure}
                     onToggleCollapse={toggleGroup}
                     onToggleSelect={(unitId) => {
                       setSelected((s) => toggleIn(s, unitId))

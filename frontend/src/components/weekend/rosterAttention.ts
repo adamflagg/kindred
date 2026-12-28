@@ -504,9 +504,25 @@ export function countUnmeasuredSpaces(units: LodgingUnitRow[]): number {
   // made the second mistake too, and the two were fixed together — they cannot
   // be allowed to disagree, because `WeekendStatsBar` prints this number on
   // the same line as the backend's `spots_family_available`.
+  return unmeasuredSpaces(units).length
+}
+
+function unmeasuredSpaces(units: LodgingUnitRow[]): LodgingUnitRow[] {
   return drawnUnits(units).filter(
     (unit) => unit.is_family_available === true && effectiveSleeps(unit, units) === null
-  ).length
+  )
+}
+
+/**
+ * The codes of the cabins whose missing number makes those spaces unmeasured: where staff type it. A combined house
+ * is waiting for its ROOMS, so it names those, and itself only when it has none.
+ */
+export function cabinsWithoutSleeps(units: LodgingUnitRow[]): string[] {
+  return unmeasuredSpaces(units).flatMap((unit) => {
+    const rooms = unit.is_container === true ? activeRoomsUnder(unit, units) : []
+    const waiting = rooms.filter((room) => (room.sleeps ?? null) === null)
+    return (waiting.length > 0 ? waiting : [unit]).map((cabin) => cabin.code)
+  })
 }
 
 /**

@@ -6,15 +6,20 @@
  * noticed. Every section now has a case, including `status` (kindred#2092).
  */
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MANAGE_TABS } from '../../../config/manageTabs'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
 import { Permission } from '../../../constants/permissions'
 import { WeekendSetupPage } from './WeekendSetupPage'
 
-vi.mock('./LodgingUnitsPanel', () => ({ LodgingUnitsPanel: () => <div>UNITS PANEL</div> }))
+vi.mock('./LodgingUnitsPanel', () => ({
+  LodgingUnitsPanel: ({ cabinsToMeasure }: { cabinsToMeasure: string[] }) => (
+    <div data-cabins={cabinsToMeasure.join()}>UNITS PANEL</div>
+  ),
+}))
 vi.mock('./LodgingAliasesPanel', () => ({ LodgingAliasesPanel: () => <div>ALIASES PANEL</div> }))
 vi.mock('./UnresolvedAliasQueue', () => ({ UnresolvedAliasQueue: () => <div>QUEUE PANEL</div> }))
 vi.mock('./CabinConflictQueue', () => ({
@@ -59,10 +64,52 @@ describe('who can open it, and where', () => {
   })
 })
 
+describe('coming from a board that is scrolled down (its tabs and notes stay in view)', () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  beforeEach(() => scrollTo.mockClear())
+
+  const go = async (name: string) => userEvent.click(screen.getByRole('link', { name }))
+  const renderBoard = () =>
+    render(
+      <MemoryRouter initialEntries={['/weekend/1000001/housing']}>
+        <Routes>
+          <Route
+            path="/weekend/1000001/housing"
+            element={<Link to="/weekend/setup/unresolved">3 cabin names need mapping</Link>}
+          />
+          <Route path="/weekend/setup/:section" element={<WeekendSetupPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+  it('opens at the top, and its own tabs leave the page where it is', async () => {
+    renderBoard()
+    await go('3 cabin names need mapping')
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' })
+    await go('Units')
+    expect(scrollTo).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Back, Forward and a reload to the browser', async () => {
+    renderAt('/weekend/setup/unresolved')
+    await go('Units')
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+})
+
 describe('WeekendSetupPage', () => {
   it('defaults to the units section', () => {
     renderAt('/weekend/setup')
     expect(screen.getByText('UNITS PANEL')).toBeInTheDocument()
+  })
+
+  it('hands Units the cabins its address names, and the tabs drop them', () => {
+    renderAt('/weekend/setup/units?cabin=maple-front&cabin=maple-back&year=2027')
+    expect(screen.getByText('UNITS PANEL')).toHaveAttribute('data-cabins', 'maple-front,maple-back')
+    expect(screen.getByRole('link', { name: 'Unresolved names' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/unresolved?year=2027'
+    )
   })
 
   it('renders the aliases section', () => {

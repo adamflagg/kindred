@@ -1750,6 +1750,37 @@ describe('the figures beside the tabs (owner, 2026-12-26)', () => {
   })
 })
 
+describe('the grey notes under the figures (owner, 2026-12-26)', () => {
+  beforeEach(() => {
+    rosterQuery.data = {
+      ...ONE_UNIT,
+      units: [{ ...ONE_UNIT.units[0], sleeps: null }],
+      counts: { unresolved_aliases: 3 },
+    }
+  })
+
+  it('go to Setup, at the cabin, in the season on screen, with bunking.manage', () => {
+    isAdmin = false
+    permissions = new Set(['bunking.manage'])
+    renderPage('1000001', 'housing', '?year=2026&q=sam')
+    expect(screen.getByRole('link', { name: '1 space not measured' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/units?cabin=ridge-a&year=2026'
+    )
+    expect(screen.getByRole('link', { name: '3 cabin names need mapping' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/unresolved?year=2026'
+    )
+  })
+
+  it('are plain words without it: Setup would turn them away', () => {
+    isAdmin = false
+    renderPage()
+    expect(screen.getByText('1 space not measured, 3 cabin names need mapping')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /not measured|need mapping/ })).toBeNull()
+  })
+})
+
 describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
   it('ends the tab strip on an adult weekend, counting the filings that need a guest', () => {
     renderPage('1000002')

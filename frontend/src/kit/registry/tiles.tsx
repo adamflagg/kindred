@@ -14,7 +14,7 @@ import {
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import { BandFigure, LoudCard, StatTile } from '../Tiles'
 import { FigureStrip, StripFigure } from '../FigureStrip'
-import { TabRowFigure, TabRowFigures, TabRowTodo } from '../TabRowFigures'
+import { TabRowFigure, TabRowFigures, TabRowNoteLink, TabRowTodo } from '../TabRowFigures'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -417,6 +417,20 @@ export const entries: KitEntry[] = [
     nearest: ['tile.tab-row'],
     note: 'one figure and its words, never split; small for a note about the data',
     specimen: () => <TabRowFigure small>3 cabin names need mapping</TabRowFigure>,
+  },
+  {
+    id: 'tile.tab-row-note-link',
+    family: 'tile',
+    export: 'TabRowNoteLink',
+    status: 'final',
+    origin: [STATS_BAR],
+    nearest: ['tile.tab-row-figure'],
+    note: 'a note that opens the place where it is put right',
+    specimen: () => (
+      <TabRowFigure small>
+        <TabRowNoteLink to="/">3 cabin names need mapping</TabRowNoteLink>
+      </TabRowFigure>
+    ),
   },
   {
     id: 'tile.tab-row-todo',

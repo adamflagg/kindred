@@ -6,6 +6,7 @@
  * registry rather than warning about it.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
@@ -241,6 +242,46 @@ describe('WeekendStatsBar', () => {
   it('renders no attribution-chip wrapper when the slot is empty', () => {
     render(<WeekendStatsBar counts={counts({})} spotsNeeded={0} spacesUnmeasured={0} />)
     expect(screen.queryByRole('button', { name: /need.*a weekend/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('WeekendStatsBar notes, for staff who may open Setup (owner, 2026-12-26)', () => {
+  const everyNote = counts({
+    unresolved_aliases: 3,
+    units_missing_allocation: 1,
+    units_unconfirmed: 11,
+  })
+
+  it('are links, each to the place in Setup where it is fixed', () => {
+    render(
+      <MemoryRouter>
+        <WeekendStatsBar
+          counts={everyNote}
+          spotsNeeded={223}
+          spacesUnmeasured={2}
+          unmeasuredCabins={['maple-front', 'maple-back']}
+          setupLink={(path) => `${path}#season`}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
+      [
+        ['2 spaces not measured', '/weekend/setup/units?cabin=maple-front&cabin=maple-back#season'],
+        ['11 of 82 cabins have unconfirmed amenities', '/weekend/setup/units#season'],
+        ['3 cabin names need mapping', '/weekend/setup/unresolved#season'],
+        ['1 cabin has no allocation default', '/weekend/setup/units#season'],
+      ]
+    )
+  })
+
+  it('stay one line of plain words for everybody else', () => {
+    render(<WeekendStatsBar counts={everyNote} spotsNeeded={223} spacesUnmeasured={2} />)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(
+      screen.getByText(
+        '2 spaces not measured, 11 of 82 cabins have unconfirmed amenities, 3 cabin names need mapping, 1 cabin has no allocation default'
+      )
+    ).toBeInTheDocument()
   })
 })
 
