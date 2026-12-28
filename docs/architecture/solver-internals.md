@@ -100,7 +100,8 @@ rather than a parallel code path.
   `level_progression`, the preferred minimum occupancy) to hard. Those are
   trade-offs by design. `grade_spread` is already a hard ceiling, and so is
   `age_spread`'s 24-month cap, except that an edge bunk may exceed it at a
-  penalty (`EDGE_AGE_OVERFLOW_PENALTY`).
+  penalty (`EDGE_AGE_OVERFLOW_PENALTY`). For this, every bunk of the lowest or
+  highest level is an edge bunk: with a 6A and a 6B on top, both are.
 - Multi-MP minimum (≥2 MP honored per camper). Camp policy is ≥1.
 
 ### Code references

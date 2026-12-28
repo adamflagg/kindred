@@ -284,6 +284,21 @@ def test_an_edge_cabin_with_a_wide_age_range_is_charged(monkeypatch: pytest.Monk
     assert score.penalties["edge_age_overflow"] == EDGE_AGE_OVERFLOW_PENALTY
 
 
+def test_a_wide_age_range_is_charged_in_each_of_two_top_cabins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B-6A and B-6B are both the highest level, so both may go over 24 months, and both pay for it (bug 226)."""
+    boys = [*range(1, 10), *range(11, 20)]
+    session = _session(
+        persons=[_person(n, "M", 5 if n < 10 else 6, birthdate="2010-06-15" if n in (1, 11) else None) for n in boys]
+        + [_person(n, "M", 4) for n in range(21, 30)],
+        bunks=[create_bunk(503, "B-5", "M"), create_bunk(B1, "B-6A", "M"), create_bunk(B2, "B-6B", "M")],
+    )
+    placement = {n: B1 if n < 10 else B2 for n in boys} | dict.fromkeys(range(21, 30), 503)
+
+    _, score = _compare(monkeypatch, session, placement)
+
+    assert score.penalties["edge_age_overflow"] == 2 * EDGE_AGE_OVERFLOW_PENALTY
+
+
 def test_a_step_down_from_last_years_cabin_is_charged(monkeypatch: pytest.MonkeyPatch) -> None:
     session = _session(
         historical_bunking=[

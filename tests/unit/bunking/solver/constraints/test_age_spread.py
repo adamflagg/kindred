@@ -14,6 +14,7 @@ The pre-Phase-2 ``excess_spread`` / ``has_violation`` machinery is gone —
 
 from datetime import UTC, datetime
 
+import pytest
 from ortools.sat.python import cp_model
 
 from bunking.models_v2 import DirectPerson
@@ -427,6 +428,42 @@ class TestEdgeBunkCarveOut:
         assert "edge_age_overflow_b0" in ctx.soft_constraint_violations
         overflow_var, _ = ctx.soft_constraint_violations["edge_age_overflow_b0"]
         assert solver.Value(overflow_var) == 1
+
+
+class TestCabinsOfTheSameLevel:
+    """6A and 6B are one level: when it is the highest (or lowest), each of them gets the allowance (bug 226)."""
+
+    @staticmethod
+    def _solve_in(cabin: str, cabins: list[str]) -> int:
+        """Force two campers 25 months apart into ``cabin``."""
+        ctx = build_solver_context(
+            persons=[_person_with_age_months(1001, 144), _person_with_age_months(1002, 169)],
+            bunks=[create_bunk(cm_id=2001 + i, name=name, gender="M") for i, name in enumerate(cabins)],
+        )
+        add_age_spread_constraints(ctx)
+        bunk_idx = [b.name for b in ctx.bunks].index(cabin)
+        for person_idx in range(2):
+            ctx.model.Add(ctx.assignments[(person_idx, bunk_idx)] == 1)
+        return int(cp_model.CpSolver().Solve(ctx.model))
+
+    @pytest.mark.parametrize("cabins", [["B-4", "B-5", "B-6A", "B-6B"], ["B-6B", "B-6A", "B-5", "B-4"]])
+    @pytest.mark.parametrize("cabin", ["B-6A", "B-6B"])
+    def test_both_top_cabins_may_exceed_the_cap(self, cabin: str, cabins: list[str]) -> None:
+        assert is_optimal_or_feasible(self._solve_in(cabin, cabins))
+
+    @pytest.mark.parametrize("cabin", ["B-4A", "B-4B"])
+    def test_both_lowest_cabins_may_exceed_the_cap(self, cabin: str) -> None:
+        assert is_optimal_or_feasible(self._solve_in(cabin, ["B-4A", "B-4B", "B-5", "B-6"]))
+
+    def test_all_three_may_when_the_session_has_one_level(self) -> None:
+        assert is_optimal_or_feasible(self._solve_in("B-6B", ["B-6A", "B-6B", "B-6C"]))
+
+    @pytest.mark.parametrize("cabin", ["B-5A", "B-5B"])
+    def test_two_cabins_of_a_middle_level_keep_the_cap(self, cabin: str) -> None:
+        assert self._solve_in(cabin, ["B-4", "B-5A", "B-5B", "B-6"]) == cp_model.INFEASIBLE
+
+    def test_cabins_whose_name_has_no_level_are_not_one_level(self) -> None:
+        assert self._solve_in("Oak", ["Birch", "Cedar", "Oak", "Pine"]) == cp_model.INFEASIBLE
 
 
 class TestNoBirthdate:

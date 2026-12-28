@@ -130,6 +130,23 @@ def is_edge_bunk_for_grades(bunk: DirectBunk, bunks: list[DirectBunk]) -> tuple[
         return False, "none"
 
 
+def may_exceed_age_cap(bunk: DirectBunk, bunks: list[DirectBunk]) -> bool:
+    """Whether the bunk may go over the age cap at a penalty: every bunk of the lowest or highest level.
+
+    ``is_edge_bunk_for_grades`` picks one bunk per end, so of G-6A and G-6B only one is an edge there.
+    """
+    level = extract_bunk_level(bunk.name)
+    return is_edge_bunk_for_grades(bunk, bunks)[0] or any(
+        level is not None
+        and extract_bunk_level(other.name) == level
+        and other.gender == bunk.gender
+        and other.session_cm_id == bunk.session_cm_id
+        and not is_ag_session_bunk(other)
+        and is_edge_bunk_for_grades(other, bunks)[0]
+        for other in bunks
+    )
+
+
 def should_exempt_edge_bunk_from_ratio(
     bunk: DirectBunk,
     bunks: list[DirectBunk],

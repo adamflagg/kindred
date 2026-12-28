@@ -2,8 +2,9 @@
 Age Spread Constraints - cap on age range within non-AG bunks.
 
 Enforces ``max_age_months - min_age_months <= MAX_AGE_SPREAD_MONTHS`` per
-non-AG bunk. Middle bunks treat this as a hard constraint; edge bunks (lowest
-or highest level for their gender+session) get a soft escape hatch with
+non-AG bunk. Middle bunks treat this as a hard constraint; edge bunks (every
+bunk of the lowest or highest level for their gender+session, so both 6A and
+6B) get a soft escape hatch with
 ``EDGE_AGE_OVERFLOW_PENALTY`` so structurally forced overflow (e.g., hard
 MSO chains into the top cabin) is feasible. Bunks with spread within
 ``PREFERRED_AGE_SPREAD_MONTHS`` earn a configurable soft bonus
@@ -27,7 +28,7 @@ from bunking.solver.constants import (
 )
 
 from .base import SolverContext
-from .helpers import age_to_months, get_eligible_campers_for_bunk, is_ag_session_bunk, is_edge_bunk_for_grades
+from .helpers import age_to_months, get_eligible_campers_for_bunk, is_ag_session_bunk, may_exceed_age_cap
 
 logger = get_logger(__name__)
 
@@ -100,8 +101,7 @@ def add_age_spread_constraints(ctx: SolverContext) -> None:
         spread = ctx.model.NewIntVar(0, max_possible - min_possible, f"age_spread_b{bunk_idx}")
         ctx.model.Add(spread == max_age_in_bunk - min_age_in_bunk)
 
-        is_edge, _ = is_edge_bunk_for_grades(bunk, ctx.bunks)
-        if is_edge:
+        if may_exceed_age_cap(bunk, ctx.bunks):
             # Soft escape hatch: solver pays EDGE_AGE_OVERFLOW_PENALTY to exceed 24mo.
             # Only fires when a hard constraint (MSO, locked group) forces it.
             edge_overflow = ctx.model.NewBoolVar(f"edge_age_overflow_b{bunk_idx}")

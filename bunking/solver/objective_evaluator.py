@@ -38,8 +38,8 @@ from bunking.solver.constraints.helpers import (
     get_level_order,
     is_ag_cabin,
     is_ag_session_bunk,
-    is_edge_bunk_for_grades,
     is_eligible_for_bunk,
+    may_exceed_age_cap,
     should_exempt_edge_bunk_from_ratio,
 )
 from bunking.solver.direct_solver import (
@@ -537,7 +537,7 @@ def _soft_rules(
         ages = [age_to_months(p.age) for p in inside if p.age is not None]
         if ages and sum(p.age is not None for p in eligible) >= 2:
             spread = max(ages) - min(ages)
-            if spread > MAX_AGE_SPREAD_MONTHS and is_edge_bunk_for_grades(bunk, solver_input.bunks)[0]:
+            if spread > MAX_AGE_SPREAD_MONTHS and may_exceed_age_cap(bunk, solver_input.bunks):
                 charges["edge_age_overflow"] += EDGE_AGE_OVERFLOW_PENALTY
             if spread <= PREFERRED_AGE_SPREAD_MONTHS and preferred_age_bonus > 0:
                 age_bonus += preferred_age_bonus
