@@ -906,7 +906,7 @@ export function PostCheckContents({
     ].filter(Boolean) as string[]
     const sublabel = totalActionable === 0 ? 'Nothing to review' : sublabelParts.join(' · ')
 
-    // Counts campers. `errorCount` counts problem lines: one line says how many have no cabin, and a full cabin is one too.
+    // Counts campers. `errorCount` counts problem lines: one line says how many have no cabin, and an over-full cabin is one too.
     const everyonePlaced = statistics.unassigned_campers === 0
 
     // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),

@@ -307,6 +307,7 @@ describe('Check Bunking, the top of the window', () => {
     ['everyone placed, 50% met', 'Needs Attention', 'amber', 'circle-alert', 0, 0.5],
     ['everyone placed, 49% met', 'Needs Work', 'red', 'triangle-alert', 0, 0.49],
     ['one without a cabin, 90% met', 'Needs Attention', 'amber', 'circle-alert', 1, 0.9],
+    ['one without a cabin, 75% met', 'Needs Attention', 'amber', 'circle-alert', 1, 0.75],
     ['9 without a cabin, 30% met', 'Needs Work', 'red', 'triangle-alert', 9, 0.3],
   ])(
     'with one cabin to review, %s: "%s" on %s, and still the count',
