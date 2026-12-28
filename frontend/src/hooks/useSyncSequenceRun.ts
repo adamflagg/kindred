@@ -165,6 +165,9 @@ export const BUNKING_REFRESH_CHAIN: readonly SyncSequenceJob[] = [
 
 export type SyncSequenceOutcome = 'success' | 'failed'
 
+/** `last_job_failed`: every job before the last one landed, so there is something new to read. */
+export type SyncChainOutcome = SyncSequenceOutcome | 'last_job_failed'
+
 export interface SyncSequenceRun {
   /** True from the press until the cutover, and true again after a reload mid-run. */
   isRunning: boolean
@@ -244,7 +247,7 @@ export function useSyncSequenceRun({
    * the auth half in itself, so a permission flag is enough here.
    */
   enabled?: boolean
-  onComplete?: (outcome: SyncSequenceOutcome) => void
+  onComplete?: (outcome: SyncChainOutcome) => void
   /**
    * The weekend this surface is about, as a session cm_id. Omit for a chain that
    * is not per-weekend (summer's bunking refresh).
@@ -457,7 +460,15 @@ export function useSyncSequenceRun({
       lastSeen >= 0 && jobStatus(syncStatus, chain[lastSeen]?.service ?? '')?.status === 'failed'
 
     if (terminalMoved || lastSeenFailed) {
-      const outcome: SyncSequenceOutcome = lastSeenFailed ? 'failed' : 'success'
+      // The last job is often too short to be seen running, so it answers for itself: its
+      // end_time moves on a failure too.
+      const lastJobFailed =
+        terminalMoved && jobStatus(syncStatus, terminalService)?.status === 'failed'
+      const outcome: SyncChainOutcome = lastJobFailed
+        ? 'last_job_failed'
+        : lastSeenFailed
+          ? 'failed'
+          : 'success'
       reset()
       onCompleteRef.current?.(outcome)
     }
@@ -468,6 +479,7 @@ export function useSyncSequenceRun({
     activeIndex,
     observedIndex,
     terminalEndTime,
+    terminalService,
     syncStatus,
     chain,
     reset,

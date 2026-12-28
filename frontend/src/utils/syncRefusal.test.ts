@@ -121,6 +121,17 @@ const REWORDED: Array<[sent: string, shown: string, go: string]> = [
     "You're signed out. Sign in again.",
     'NewUnauthorizedError("Authentication required"',
   ],
+  ['no CSV file provided', 'The file is empty.', 'no CSV file provided'],
+  ['invalid CSV format: EOF', "The file couldn't be read as a CSV.", 'invalid CSV format: %w'],
+  [
+    'failed to create directory',
+    "The server couldn't save the file.",
+    'failed to create directory',
+  ],
+  ['failed to save CSV file', "The server couldn't save the file.", 'failed to save CSV file'],
+  ['Invalid multipart form', NO_REASON, 'Invalid multipart form'],
+  ['error reading form data', NO_REASON, 'error reading form data'],
+  ['error reading CSV file', NO_REASON, 'error reading CSV file'],
 ]
 
 describe('plainSyncRefusal', () => {
@@ -140,6 +151,8 @@ describe('plainSyncRefusal', () => {
     'Only an administrator can force a rebuild of bunk requests.',
     "The requested resource wasn't found.",
     'Hourly sync already in progress',
+    'CSV file exceeds maximum size of 50MB',
+    'This file has only 3 of the 12 campers whose 2027 requests are already here, so nothing was changed.',
   ])('leaves a plain sentence as it is: %s', (sent) => {
     expect(plainSyncRefusal(sent)).toBe(sent)
   })

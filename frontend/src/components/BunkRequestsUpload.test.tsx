@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -118,6 +119,36 @@ describe('BunkRequestsUpload when the upload has to wait', () => {
       )
     })
   })
+})
+
+describe('BunkRequestsUpload when the server refuses the file', () => {
+  async function refuseWith(error: unknown) {
+    mockToast.error.mockClear()
+    const { syncService } = await import('../services/sync')
+    renderUpload()
+    vi.mocked(syncService.uploadBunkRequestsCSV).mockReset().mockRejectedValueOnce(error)
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'test.csv', { type: 'text/csv' })] },
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: /Upload/i })).at(-1)!)
+    await waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1))
+    return render(mockToast.error.mock.calls[0]?.[0] as ReactElement).container
+  }
+
+  // "This sync runs only for ..." alone does not say what it is about.
+  it('says the upload failed, then why', async () => {
+    const said = await refuseWith({ error: 'This sync runs only for 2027 and 2026, not 2025.' })
+    expect(said.textContent).toBe(
+      'Failed to upload CSV: This sync runs only for 2027 and 2026, not 2025.'
+    )
+  })
+
+  it.each([[{ error: '' }], [new TypeError('Failed to fetch')]])(
+    'says only that it failed when there is no reason to give',
+    async (error) => {
+      expect((await refuseWith(error)).textContent).toBe('Failed to upload CSV')
+    }
+  )
 })
 
 // kindred#2478 §4 TRAP 3: the weekend surface renders this same component as

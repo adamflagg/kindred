@@ -306,6 +306,8 @@ export const AppLayout = () => {
         toast.error('Refreshing cabin assignments failed. The board still shows the previous data.')
         return
       }
+      // Also after `last_job_failed`: that job only clears out-of-date draft
+      // placements, and the new assignments landed before it.
       invalidateBunkingQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
     },
