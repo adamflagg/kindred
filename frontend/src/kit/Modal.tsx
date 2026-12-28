@@ -210,14 +210,19 @@ export function ModalBody({
   look = 'plain',
   children,
 }: {
-  /** `sections` spaces its sections and puts the scroll bar at the window's edge, over buttons the body draws itself. */
+  /** `sections` spaces its sections and puts the scroll bar at the window's edge, over buttons the body draws itself.
+   * It may be taller than the plain one: a plain title and one row of buttons take 151px, and an error line 62 more. */
   look?: 'plain' | 'sections'
   children: ReactNode
 }) {
   return (
     <div
       data-testid="modal-body"
-      className={`max-h-[calc(90vh-200px)] overflow-y-auto ${look === 'sections' ? '-mx-6 space-y-6 px-6 pb-6' : ''}`.trim()}
+      className={
+        look === 'sections'
+          ? '-mx-6 max-h-[calc(90vh-132px)] space-y-6 overflow-y-auto px-6 pb-6'
+          : 'max-h-[calc(90vh-200px)] overflow-y-auto'
+      }
     >
       {children}
     </div>

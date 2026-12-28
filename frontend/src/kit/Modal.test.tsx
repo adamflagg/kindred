@@ -866,6 +866,20 @@ describe('Modal', () => {
       expect(body).not.toContainElement(screen.getByRole('heading', { name: 'Long note' }))
       expect(body).not.toContainElement(screen.getByRole('button', { name: 'Save' }))
     })
+
+    it('leaves a sections body the room its smaller title and buttons spare', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} title="Long note">
+          <ModalBody look="sections">
+            <p>Content</p>
+          </ModalBody>
+        </Modal>
+      )
+
+      const body = screen.getByTestId('modal-body')
+      expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-132px)]')
+      expect(body).not.toHaveClass('max-h-[calc(90vh-200px)]')
+    })
   })
 
   describe('Escape ownership when a second `ui/Modal` opens on top (kindred#2205)', () => {

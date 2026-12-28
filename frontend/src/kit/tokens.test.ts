@@ -434,6 +434,12 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     expect(kit.SCROLL_BOX).not.toContain('overscroll-contain')
   })
 
+  it('KIT_NOTE_SCROLL: a long note scrolls by itself, and nothing else about a short one changes', () => {
+    expect(classes(cs.KIT_NOTE_SCROLL)).toEqual(
+      classes('max-h-[100px] overflow-y-auto [overflow-wrap:anywhere]')
+    )
+  })
+
   it('§5: the toolbar is one row that never wraps', () => {
     expect(classes(cs.KIT_TOOLBAR)).toEqual(expect.arrayContaining(['flex', 'flex-nowrap']))
   })

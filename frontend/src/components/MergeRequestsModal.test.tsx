@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { KIT_NOTE_SCROLL } from '../kit/tokens'
 import MergeRequestsModal from './MergeRequestsModal'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
@@ -178,6 +179,30 @@ describe('MergeRequestsModal', () => {
 
       fireEvent.click(merge)
       expect(middle).not.toContainElement(await screen.findByText('Error: Merge refused'))
+    })
+
+    it('scrolls in a small box of its own, and so does the note beside it', () => {
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[
+            createMockRequest({ id: 'req_1', original_text: 'First long note. '.repeat(200) }),
+            createMockRequest({ id: 'req_2', original_text: 'Second long note. '.repeat(200) }),
+          ]}
+          onMergeComplete={() => {}}
+        />
+      )
+
+      const boxes = [/First long note/, /Second long note/].map((text) =>
+        screen.getByText(text).closest('.overflow-y-auto')
+      )
+      expect(boxes[0]).not.toBe(boxes[1])
+      for (const box of boxes) {
+        expect(box).toHaveClass(...KIT_NOTE_SCROLL.split(' '))
+        expect(box).toHaveTextContent(/^Original:/)
+        expect(box).not.toHaveTextContent('Confidence:')
+      }
     })
   })
 

@@ -11,7 +11,7 @@ import { Spinner, StateLine } from '../kit/States'
 import { FailedLine } from '../kit/QueryGuard'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_NOTE_SCROLL } from '../kit/tokens'
 import { formatSourceField } from '../utils/formatSourceField'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import { ageWishText } from './requestEditableHelpers'
@@ -288,7 +288,7 @@ function SplitRequestForm({
               : formatSourceField(currentSourceFields)}
           </div>
           {request.original_text && (
-            <div className="text-muted-foreground mt-1 text-sm">
+            <div className={`text-muted-foreground mt-1 text-sm ${KIT_NOTE_SCROLL}`}>
               <span className="text-foreground font-medium">Original:</span>{' '}
               <span className="text-xs italic">"{request.original_text}"</span>
             </div>
@@ -355,12 +355,16 @@ function SplitRequestForm({
                         )}
                       </div>
                       {link.original_content && (
-                        <p className="text-muted-foreground mt-1 text-sm italic">
+                        <p
+                          className={`text-muted-foreground mt-1 text-sm italic ${KIT_NOTE_SCROLL}`}
+                        >
                           &quot;{link.original_content}&quot;
                         </p>
                       )}
                       {link.parse_notes && (
-                        <p className="text-muted-foreground bg-muted/50 mt-1 rounded px-2 py-1 text-xs">
+                        <p
+                          className={`text-muted-foreground bg-muted/50 mt-1 rounded px-2 py-1 text-xs ${KIT_NOTE_SCROLL}`}
+                        >
                           <span className="font-medium">AI Notes:</span> {link.parse_notes}
                         </p>
                       )}

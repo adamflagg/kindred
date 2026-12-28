@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { KIT_NOTE_SCROLL } from '../kit/tokens'
 import SplitRequestModal from './SplitRequestModal'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
@@ -257,6 +258,33 @@ describe('SplitRequestModal', () => {
 
       fireEvent.click(split)
       expect(middle).not.toContainElement(await screen.findByText('Error: Split refused'))
+    })
+
+    it('scrolls in a small box of its own: the request, each source and its AI notes', () => {
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest({ original_text: 'Kept long note. '.repeat(200) })}
+          sourceLinks={[
+            {
+              original_request_id: 'orig_1',
+              source_field: 'bunking_notes',
+              original_content: 'Source long note. '.repeat(200),
+              parse_notes: 'Parser long note. '.repeat(200),
+            },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const boxes = [/Kept long note/, /Source long note/, /Parser long note/].map((text) =>
+        screen.getByText(text).closest('.overflow-y-auto')
+      )
+      expect(new Set(boxes).size).toBe(3)
+      for (const box of boxes) expect(box).toHaveClass(...KIT_NOTE_SCROLL.split(' '))
+      expect(boxes[0]).not.toHaveTextContent('Source Fields:')
+      expect(boxes[1]).not.toHaveTextContent('Parser long note')
     })
   })
 

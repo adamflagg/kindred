@@ -13,7 +13,7 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
-import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL, KIT_NOTE_SCROLL } from '../kit/tokens'
 import { ageWishText } from './requestEditableHelpers'
 
 export interface MergeOffer {
@@ -312,7 +312,7 @@ function MergeRequestsForm({
                     </span>
                   </div>
                   {request.original_text && (
-                    <div className="text-sm">
+                    <div className={`text-sm ${KIT_NOTE_SCROLL}`}>
                       <span className="font-medium">Original:</span>{' '}
                       <span className="text-muted-foreground text-xs italic">
                         "{request.original_text}"
