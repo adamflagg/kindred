@@ -9,13 +9,23 @@ from api.services.extractors import abroad_towns, extract_city
 from api.services.home_towns import HouseholdAddress, NamedTown, name_towns, set_countries
 
 
-def _person(city: str, state: str = "", *, country: str = "US", named: str = "") -> Any:
-    return SimpleNamespace(address_city=city, address_state=state, address_country=country, normalized_city=named)
+def _person(city: str, state: str = "", *, country: str = "US", named: str = "", id: str = "new") -> Any:
+    return SimpleNamespace(
+        id=id, address_city=city, address_state=state, address_country=country, normalized_city=named
+    )
 
 
-def _town_of(person: Any, season: list[NamedTown] | None = None) -> str:
-    name_towns([person], season or [])
+def _town_of(person: Any, season: list[NamedTown] | None = None, saves: list[Any] | None = None) -> str:
+    name_towns([person], season or [], saves or [])
     return extract_city(person)
+
+
+def _merge(name: str, into: str) -> Any:
+    return SimpleNamespace(id=name, override_type="merge", raw_value="", canonical_name=name, merged_into=into)
+
+
+def _mapping(typed: str, name: str) -> Any:
+    return SimpleNamespace(id=typed, override_type="alias", raw_value=typed, canonical_name=name, merged_into="")
 
 
 class TestNameTowns:
@@ -70,9 +80,47 @@ class TestNameTowns:
 
     def test_same_named_towns_of_two_new_campers_stay_apart(self) -> None:
         people = [_person("Dublin", "CA"), _person("Dublin", "OH"), _person("Dublin", country="IE")]
-        name_towns(people, [])
+        name_towns(people, [], [])
 
         assert [extract_city(p) for p in people] == ["Dublin, CA", "Dublin, OH", "Dublin"]
+
+    @pytest.mark.parametrize(("city", "state"), [("Denver", "Colorado"), ("Denver, CO", "CO"), ("Denverr", "CO")])
+    def test_another_spelling_of_a_renamed_town_joins_its_row(self, city: str, state: str) -> None:
+        season = [NamedTown("Denver", "CO", "US", "Greater Denver, CO")]
+
+        assert _town_of(_person(city, state), season) == "Greater Denver, CO"
+
+    def test_another_spelling_of_a_renamed_town_abroad_joins_its_row(self) -> None:
+        season = [NamedTown("Tel Aviv", "", "IL", "Tel Aviv-Yafo")]
+
+        assert _town_of(_person("tel-aviv", country="IL"), season) == "Tel Aviv-Yafo"
+        assert _town_of(_person("tel-aviv", country="IE"), season) == "tel-aviv"
+
+    def test_a_town_renamed_today_keeps_its_name_until_the_nightly(self) -> None:
+        """The save moves the mappings at once, but the town's other campers only with Normalize Geo."""
+        emma = _person("Denver", "CO", named="Denver, CO", id="emma")
+        liam, olivia = _person("Denver", "CO", id="liam"), _person("Denverr", "CO", id="olivia")
+        name_towns(
+            [emma, liam, olivia],
+            [NamedTown("Denver", "CO", "US", "Greater Denver, CO", "emma")],
+            [_merge("Denver, CO", "Greater Denver, CO")],
+        )
+
+        assert [extract_city(p) for p in (emma, liam, olivia)] == ["Denver, CO"] * 3
+
+    def test_a_camper_who_moved_today_does_not_give_the_new_town_the_old_name(self) -> None:
+        moved = _person("London", country="GB", named="Berkeley, CA", id="emma")
+        new = _person("London", country="GB", id="liam")
+        name_towns([moved, new], [NamedTown("Berkeley", "CA", "US", "Berkeley, CA", "emma")], [])
+
+        assert extract_city(new) == "London"
+
+    def test_the_first_camper_of_the_season_follows_what_staff_saved(self) -> None:
+        saves = [_merge("Winnetka, CA", "Los Angeles, CA"), _mapping("the valley", "Los Angeles, CA")]
+
+        assert _town_of(_person("Winnetka", "CA"), saves=saves) == "Los Angeles, CA"
+        assert _town_of(_person("The Valley", "CA"), saves=saves) == "Los Angeles, CA"
+        assert _town_of(_person("Winnetka", "IL"), saves=saves) == "Winnetka, IL"
 
 
 HOMES = {
@@ -128,3 +176,28 @@ class TestAbroadTowns:
 
     def test_a_camper_whose_country_nobody_read_is_not_abroad(self) -> None:
         assert abroad_towns({1}, {1: SimpleNamespace(address_city="London", normalized_city="")}) == set()
+
+    def test_a_camper_who_moved_abroad_today_does_not_take_the_old_town_along(self) -> None:
+        """The hourly sync brings the new address, the nightly the new name."""
+        persons = {1: _person("London", country="GB", named="Berkeley, CA")}
+
+        assert abroad_towns({1}, persons) == set()
+
+    def test_a_camper_who_moved_to_the_us_today_does_not_bring_the_town_abroad_along(self) -> None:
+        persons = {
+            1: _person("Dublin", country="IE", named="Dublin"),
+            2: _person("Boston", "MA", named="Dublin"),
+        }
+
+        assert abroad_towns({1, 2}, persons) == {"Dublin"}
+
+    def test_a_town_abroad_typed_with_two_letters_after_it_is_abroad(self) -> None:
+        """WA is Western Australia here."""
+        persons = {1: _person("Perth, WA", country="AU", named="Perth, WA")}
+
+        assert abroad_towns({1}, persons) == {"Perth, WA"}
+
+    def test_a_town_abroad_that_staff_renamed_is_abroad(self) -> None:
+        persons = {1: _person("tel-aviv", country="IL", named="Tel Aviv-Yafo")}
+
+        assert abroad_towns({1}, persons) == {"Tel Aviv-Yafo"}

@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from bunking.gender_identity import NOT_GIVEN, gender_label, has_identity_answer
-from bunking.geo_normalizer.normalizer import is_no_answer, is_us
+from bunking.geo_normalizer.normalizer import is_no_answer, is_us, split_state
 
 # Grade boundaries for retention aged-out logic (spec §8).
 # RETENTION_AGED_OUT_GRADE is the main-camp ceiling (the 10th-grade -> teen bridge);
@@ -122,9 +122,17 @@ def abroad_towns(person_ids: Iterable[int], persons: Mapping[int, Any]) -> set[s
     abroad: set[str] = set()
     here: set[str] = set()
     for pid in person_ids:
-        if (person := persons.get(pid)) is not None:
+        if (person := persons.get(pid)) is not None and not _moved_since_named(person):
             (here if is_us(_text(person, "address_country")) else abroad).add(extract_city(person))
     return abroad - here - {""}
+
+
+def _moved_since_named(person: Any) -> bool:
+    """Whether the town's name can't be of today's address: the hourly sync brings a new address before the nightly
+    names it. A US town has its state and one abroad none, unless the name is what the family typed."""
+    town, state = split_state(extract_city(person))
+    typed, _ = split_state(_text(person, "address_city"))
+    return is_us(_text(person, "address_country")) != bool(state) and town.casefold() != typed.casefold()
 
 
 def extract_synagogue(person: Any) -> str:

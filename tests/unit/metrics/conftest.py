@@ -167,7 +167,22 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             original_value TEXT,
             normalized_value TEXT,
             address_state TEXT DEFAULT '',
-            address_country TEXT DEFAULT ''
+            address_country TEXT DEFAULT '',
+            person TEXT DEFAULT ''
+        );
+
+        CREATE TABLE geo_overrides (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            category TEXT,
+            override_type TEXT,
+            raw_value TEXT DEFAULT '',
+            canonical_name TEXT DEFAULT '',
+            merged_into TEXT DEFAULT '',
+            lat REAL DEFAULT 0,
+            lng REAL DEFAULT 0,
+            nominatim_status TEXT DEFAULT '',
+            updated TEXT DEFAULT ''
         );
     """)
 

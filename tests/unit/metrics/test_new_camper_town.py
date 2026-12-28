@@ -63,20 +63,54 @@ async def test_the_list_behind_the_town_holds_them_all(summer: Any) -> None:
     assert {(r.first_name, r.city, r.state) for r in rows} == {("Emma", "Denver", "CO"), ("Liam", "Denver", "CO")}
 
 
+MAPPING = "INSERT INTO normalized_mappings VALUES (?,?,?,?,?,?,?,?)"
+MERGE = (
+    "INSERT INTO geo_overrides (id, year, category, override_type, canonical_name, merged_into, updated)"
+    " VALUES (?,?,?,'merge',?,?,?)"
+)
+
+
 @pytest.mark.asyncio
 async def test_the_name_this_season_gave_the_same_address_wins(summer: Any, sql_db: sqlite3.Connection) -> None:
     """Staff merged Denver into another name. Another season's name for it is not this one's."""
+    sql_db.execute("UPDATE persons SET normalized_city = 'Greater Denver, CO' WHERE id = 'per_emma'")
     sql_db.executemany(
-        "INSERT INTO normalized_mappings VALUES (?,?,?,?,?,?,?)",
+        MAPPING,
         [
-            ("m1", 2025, "city", "Denver", "Greater Denver, CO", "CO", "US"),
-            ("m2", 2024, "city", "Denver", "Old Denver, CO", "CO", "US"),
-            ("m3", 2025, "school", "Denver", "Denver School", "CO", "US"),
+            ("m1", 2025, "city", "Denver", "Greater Denver, CO", "CO", "US", "per_emma"),
+            ("m2", 2024, "city", "Denver", "Old Denver, CO", "CO", "US", "per_emma_24"),
+            ("m3", 2025, "school", "Denver", "Denver School", "CO", "US", "per_emma"),
         ],
     )
     sql_db.commit()
 
     assert (await summer.fetch_persons(2025))[1002].normalized_city == "Greater Denver, CO"
+
+
+@pytest.mark.asyncio
+async def test_a_merge_saved_today_does_not_split_the_town(summer: Any, sql_db: sqlite3.Connection) -> None:
+    """Emma keeps "Denver, CO" until tonight, so Liam stands beside her."""
+    sql_db.execute(MAPPING, ("m1", 2025, "city", "Denver", "Greater Denver, CO", "CO", "US", "per_emma"))
+    sql_db.execute(MERGE, ("o1", 2025, "city", "Denver, CO", "Greater Denver, CO", "2025-03-01"))
+    sql_db.commit()
+
+    assert (await summer.fetch_persons(2025))[1002].normalized_city == "Denver, CO"
+
+
+@pytest.mark.asyncio
+async def test_a_towns_first_camper_follows_the_season_s_saves(summer: Any, sql_db: sqlite3.Connection) -> None:
+    sql_db.execute("UPDATE persons SET address_city = 'Winnetka', address_state = 'CA' WHERE id = 'per_liam'")
+    sql_db.executemany(
+        MERGE,
+        [
+            ("o1", 2024, "city", "Winnetka, CA", "Los Angeles, CA", "2024-03-01"),
+            ("o2", 2027, "city", "Winnetka, CA", "Too late, CA", "2025-03-01"),
+            ("o3", 2025, "school", "Winnetka, CA", "Winnetka School", "2025-03-02"),
+        ],
+    )
+    sql_db.commit()
+
+    assert (await summer.fetch_persons(2025))[1002].normalized_city == "Los Angeles, CA"
 
 
 @pytest.mark.asyncio
@@ -89,7 +123,7 @@ async def test_a_season_all_named_reads_no_names(summer: Any, sql_db: sqlite3.Co
     sql_db.set_trace_callback(None)
 
     assert asked
-    assert not any("normalized_mappings" in sql for sql in asked)
+    assert not any(table in sql for sql in asked for table in ("normalized_mappings", "geo_overrides"))
 
 
 @pytest.mark.asyncio
@@ -99,10 +133,13 @@ async def test_the_pocketbase_repository_names_them_the_same() -> None:
     tables = {
         "persons": [
             SimpleNamespace(
-                cm_id=1, address_city="Denver", address_state="CO", normalized_city="", age=9, household="h1"
+                id="p1", cm_id=1, address_city="Denver", address_state="CO", normalized_city="", age=9, household="h1"
             ),
             SimpleNamespace(
-                cm_id=2, address_city="Dublin", address_state="", normalized_city="", age=9, household="h2"
+                id="p2", cm_id=2, address_city="Dublin", address_state="", normalized_city="", age=9, household="h2"
+            ),
+            SimpleNamespace(
+                id="p3", cm_id=3, address_city="Winnetka", address_state="CA", normalized_city="", age=9, household="h3"
             ),
         ],
         "households": [
@@ -111,7 +148,21 @@ async def test_the_pocketbase_repository_names_them_the_same() -> None:
         ],
         "normalized_mappings": [
             SimpleNamespace(
-                original_value="Denver", address_state="CO", address_country="US", normalized_value="Greater Denver, CO"
+                original_value="Denver",
+                address_state="CO",
+                address_country="US",
+                normalized_value="Greater Denver, CO",
+                person="gone",
+            )
+        ],
+        "geo_overrides": [
+            SimpleNamespace(
+                id="o1",
+                year=2024,
+                override_type="merge",
+                raw_value="",
+                canonical_name="Winnetka, CA",
+                merged_into="Los Angeles, CA",
             )
         ],
     }
@@ -122,3 +173,4 @@ async def test_the_pocketbase_repository_names_them_the_same() -> None:
 
     assert (persons[1].normalized_city, persons[1].address_country) == ("Greater Denver, CO", "US")
     assert (persons[2].normalized_city, persons[2].address_country) == ("Dublin", "IE")
+    assert persons[3].normalized_city == "Los Angeles, CA"

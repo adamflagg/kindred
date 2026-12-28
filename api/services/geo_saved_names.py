@@ -127,6 +127,11 @@ class NameRules:
             name = rule.to
             passed.add(name)
 
+    def mapped(self, typed: str) -> str | None:
+        """The name staff gave what a family typed. It goes before what the normalizer reads (`resolveValueKeyed`)."""
+        rule = self._aliases.get(typed.lower())
+        return self.lead(rule.to) if rule else None
+
     def uses(self, row_id: str) -> bool:
         return any(rule.row_id == row_id for rules in (self._aliases, self._merges) for rule in rules.values())
 
