@@ -77,29 +77,20 @@ async def test_check_bunking_reads_last_years_bunks_of_its_assigned_campers() ->
     assert prior_year == YEAR - 1
 
 
-SOLVER_READS = (["attendee"], ["bunk"], ["request"], ["assignment"], ["bunk plan"])
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scenario_id", [None, "scen00000000001"])
 async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: str | None) -> None:
-    """The solver's own reads, last year's cabins included: a read of its own let the score drift from the solver."""
+    """The solver's own input, last year's cabins included: a read of its own let the score drift from the solver."""
     pb = FakePB()
-    session_data = AsyncMock(return_value=SOLVER_READS)
-    history = AsyncMock(return_value=["last year"])
-    prepare = MagicMock(return_value="solver input")
+    snapshot = AsyncMock(return_value="solver input")
     evaluate = MagicMock()
 
     with (
         patch("api.routers.scenarios.pb", pb),
-        patch("api.routers.scenarios.fetch_session_data_v2", session_data),
-        patch("api.routers.scenarios.fetch_historical_bunking", history),
-        patch("api.routers.scenarios.prepare_direct_solver_input", prepare),
+        patch("api.routers.scenarios.snapshot_session_input", snapshot),
         patch("api.routers.scenarios.evaluate_solver_input", evaluate),
     ):
         await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=scenario_id, user=MagicMock())
 
-    session_data.assert_awaited_once_with(SESSION, YEAR, pb, scenario=scenario_id)
-    history.assert_awaited_once_with(SESSION, YEAR, pb)
-    prepare.assert_called_once_with(*SOLVER_READS, year=YEAR, historical_bunking=["last year"])
+    snapshot.assert_awaited_once_with(pb, SESSION, YEAR, scenario_id)
     evaluate.assert_called_once_with("solver input")

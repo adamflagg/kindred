@@ -45,8 +45,8 @@ from ..constants.collections import (
     SAVED_SCENARIOS,
 )
 from ..dependencies import graph_cache, pb
-from ..services.data_fetcher import fetch_historical_bunking, fetch_session_data_v2, prepare_direct_solver_input
 from ..services.session_context import SessionContext, build_session_context
+from ..services.sweep_input_snapshot import snapshot_session_input
 from ..utils.pb_error import batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_session_from_expand
@@ -354,19 +354,7 @@ async def evaluate_score(
     - Penalties (under-occupancy, grade ratio, age range of the edge cabins, step down from last year)
     """
     try:
-        attendees, bunks, requests, assignments, bunk_plans = await fetch_session_data_v2(
-            session_id, year, pb, scenario=scenario_id
-        )
-        solver_input = prepare_direct_solver_input(
-            attendees,
-            bunks,
-            requests,
-            assignments,
-            bunk_plans,
-            year=year,
-            historical_bunking=await fetch_historical_bunking(session_id, year, pb),
-        )
-        breakdown = evaluate_solver_input(solver_input)
+        breakdown = evaluate_solver_input(await snapshot_session_input(pb, session_id, year, scenario_id))
 
         return {
             "scenario_id": scenario_id,
