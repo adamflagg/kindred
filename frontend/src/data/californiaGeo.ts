@@ -11,7 +11,7 @@
  * Also includes major California cities for out-of-area campers.
  */
 
-import { US_CITY_COORDS, getLowerCoordsMap, getBareCityCoordsMap } from './cityGeo'
+import { US_CITY_COORDS, getLowerCoordsMap } from './cityGeo'
 
 /** Coordinates as [latitude, longitude] */
 export type LatLng = [number, number]
@@ -863,8 +863,11 @@ export const BAY_AREA_REGION_POLYGONS: Record<keyof typeof BAY_AREA_REGIONS, Reg
 /**
  * Look up coordinates for a city name.
  * Checks Bay Area coords first (fast path), then comprehensive US city coords,
- * with case-insensitive fallback. A name that ends in a state never gets the spot
- * of a same-named town in another state: no spot is better than a wrong one.
+ * with case-insensitive fallback. No spot is better than a wrong one: a name that ends
+ * in a state never gets the spot of a same-named town in another state, and one that ends
+ * in none is taken for a town abroad ("London"), drawn only where staff saved its spot. A new
+ * camper's US town has no state either until the nightly Normalize Geo adds it. The names of
+ * the short California list are the exception: it holds them without a state.
  *
  * @param cityName - City name to look up
  * @returns Coordinates [lat, lng] or undefined if not found
@@ -886,21 +889,10 @@ export function getCityCoords(cityName: string): LatLng | undefined {
   const lowerMatch = getLowerCoordsMap().get(lowerName)
   if (lowerMatch) return lowerMatch
 
-  // 4. "City, ST" that the US list lacks: only the short CA list, whose names have no state, is left
-  const withState = /^(.+), ([a-z]{2})$/.exec(lowerName)
-  if (withState) {
-    const [, bareName, state] = withState
-    if (state !== 'ca') return undefined
-    return Object.entries(CA_CITY_COORDS).find(([city]) => city.toLowerCase() === bareName)?.[1]
-  }
-  const cityOnly = cityName.split(',')[0]?.trim() ?? cityName
-  if (cityOnly !== cityName) return getCityCoords(cityOnly)
-
-  // 5. Bare name → first "Name, XX" match via pre-computed Map
-  const bareMatch = getBareCityCoordsMap().get(lowerName)
-  if (bareMatch) return bareMatch
-
-  return undefined
+  // 4. A California town the US list lacks: the short CA list has its name without the state
+  if (!lowerName.endsWith(', ca')) return undefined
+  const bareName = lowerName.slice(0, -', ca'.length)
+  return Object.entries(CA_CITY_COORDS).find(([city]) => city.toLowerCase() === bareName)?.[1]
 }
 
 /**

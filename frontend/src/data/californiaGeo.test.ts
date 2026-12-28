@@ -69,10 +69,10 @@ describe('getCityCoords (regression)', () => {
 
   it('returns coordinates for out-of-state US cities via US_CITY_COORDS', () => {
     // These are NOT in CA_CITY_COORDS but should resolve via US_CITY_COORDS
-    expect(getCityCoords('Denver')).toBeDefined()
-    expect(getCityCoords('Portland')).toBeDefined()
-    expect(getCityCoords('Seattle')).toBeDefined()
-    expect(getCityCoords('Chicago')).toBeDefined()
+    expect(getCityCoords('Denver, CO')).toBeDefined()
+    expect(getCityCoords('Portland, OR')).toBeDefined()
+    expect(getCityCoords('Seattle, WA')).toBeDefined()
+    expect(getCityCoords('Chicago, IL')).toBeDefined()
   })
 
   it('prefers CA_CITY_COORDS over US_CITY_COORDS for Bay Area cities', () => {
@@ -83,14 +83,9 @@ describe('getCityCoords (regression)', () => {
     expect(coords![0]).toBeCloseTo(37.7749, 2) // CA_CITY_COORDS value
   })
 
-  it('handles city names with state suffix via US_CITY_COORDS fallback', () => {
-    // "Denver, CO" should strip to "Denver" and find via US_CITY_COORDS
-    expect(getCityCoords('Denver, CO')).toBeDefined()
-  })
-
   it('handles case-insensitive US city lookup', () => {
-    expect(getCityCoords('denver')).toBeDefined()
-    expect(getCityCoords('PORTLAND')).toBeDefined()
+    expect(getCityCoords('denver, co')).toEqual(getCityCoords('Denver, CO'))
+    expect(getCityCoords('PORTLAND, or')).toEqual(getCityCoords('Portland, OR'))
   })
 })
 
@@ -116,6 +111,28 @@ describe('getCityCoords keeps the state in the name', () => {
   it('still finds a California town that only the short California list has', () => {
     expect(getCityCoords('Carmel, CA')).toEqual(getCityCoords('Carmel'))
     expect(getCityCoords('redwood shores, ca')).toEqual(getCityCoords('Redwood Shores'))
+  })
+})
+
+describe('getCityCoords has no spot for a town abroad', () => {
+  // A US town's name ends in its state; a town abroad stands as the family typed it
+  it.each([
+    'London',
+    'Vienna',
+    'toronto',
+    'Tel Aviv',
+    'London, England',
+    'Paris, France',
+    'Dublin, Ireland',
+    'Vancouver, BC',
+  ])('%s is not put on an American town of that name', (town) => {
+    expect(getCityCoords(town)).toBeUndefined()
+  })
+
+  it('leaves the American towns of those names where they are', () => {
+    expect(getCityCoords('London, KY')).toEqual([37.1175, -84.0767])
+    expect(getCityCoords('Vienna, VA')).toEqual([38.8996, -77.2597])
+    expect(getCityCoords('Dublin, CA')).toEqual([37.7161, -121.8963])
   })
 })
 

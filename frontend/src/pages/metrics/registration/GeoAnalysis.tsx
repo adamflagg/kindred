@@ -29,6 +29,7 @@ import {
   type GeoMapLayer,
 } from '../../../components/metrics/geo'
 import { GEO_CATEGORIES } from '../../../components/metrics/geo/geoCategory'
+import { largestFirst } from '../../../components/metrics/geo/placeOrder'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
 import { failedReads } from '../../../utils/failedReads'
 import { QueryGuard } from '../../../kit/QueryGuard'
@@ -38,12 +39,42 @@ import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../util
 import { EmptyPanel } from '../../../kit/States'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { otherAnswersLast } from '../../../utils/otherAnswers'
+import type { RegistrationMetrics } from '../../../types/metrics'
 
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
 
 /** The map's height in pixels, and the ranking's beside it */
 const MAP_HEIGHT = 600
+
+type Places = Pick<RegistrationMetrics, 'by_city' | 'by_school' | 'by_synagogue'>
+
+/** One season's places of each kind, most campers first. */
+function placesOf(season: Places | undefined): Record<GeoCategoryExtended, GeoDataItem[]> {
+  const cities = season?.by_city ?? []
+  const listed = (places: GeoDataItem[]) => places.sort(largestFirst)
+  return {
+    city: listed(cities.map(({ city, ...figures }) => ({ name: city, ...figures }))),
+    school: listed(
+      (season?.by_school ?? []).map(({ school, ...figures }) => ({ name: school, ...figures }))
+    ),
+    synagogue: otherAnswersLast(
+      listed(
+        (season?.by_synagogue ?? []).map(({ synagogue, ...figures }) => ({
+          name: synagogue,
+          ...figures,
+        }))
+      ),
+      (place) => place.name
+    ),
+    region: listed(
+      aggregateCityCountsByRegion(cities).map(({ region, ...figures }) => ({
+        name: REGION_DISPLAY_NAMES[region] ?? region,
+        ...figures,
+      }))
+    ),
+  }
+}
 
 export default function GeoAnalysis() {
   const { currentYear } = useCurrentYear()
@@ -112,76 +143,8 @@ export default function GeoAnalysis() {
     isPlaceholderData || comparison?.isPlaceholderData === true || comparison?.isLoading === true
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
-  // Transform data for display
-  const geoData = useMemo(() => {
-    if (!data) {
-      return {
-        city: [] as GeoDataItem[],
-        school: [] as GeoDataItem[],
-        synagogue: [] as GeoDataItem[],
-        region: [] as GeoDataItem[],
-      }
-    }
-
-    const sortByCount = (a: GeoDataItem, b: GeoDataItem) => b.count - a.count
-
-    const regionData = aggregateCityCountsByRegion(data.by_city ?? []).map((r) => ({
-      name: REGION_DISPLAY_NAMES[r.region] ?? r.region,
-      count: r.count,
-      percentage: r.percentage,
-    }))
-
-    return {
-      city: (data.by_city ?? [])
-        .map((c) => ({
-          name: c.city,
-          count: c.count,
-          percentage: c.percentage,
-        }))
-        .sort(sortByCount),
-      school: (data.by_school ?? [])
-        .map((s) => ({
-          name: s.school,
-          count: s.count,
-          percentage: s.percentage,
-        }))
-        .sort(sortByCount),
-      synagogue: otherAnswersLast(
-        (data.by_synagogue ?? [])
-          .map((s) => ({
-            name: s.synagogue,
-            count: s.count,
-            percentage: s.percentage,
-          }))
-          .sort(sortByCount),
-        (s) => s.name
-      ),
-      region: regionData,
-    }
-  }, [data])
-
-  // Build comparison geo data
-  const compGeoData = useMemo(() => {
-    if (!compData) return null
-    const sortByCount = (a: GeoDataItem, b: GeoDataItem) => b.count - a.count
-    const regionData = aggregateCityCountsByRegion(compData.by_city ?? []).map((r) => ({
-      name: REGION_DISPLAY_NAMES[r.region] ?? r.region,
-      count: r.count,
-      percentage: r.percentage,
-    }))
-    return {
-      city: (compData.by_city ?? [])
-        .map((c) => ({ name: c.city, count: c.count, percentage: c.percentage }))
-        .sort(sortByCount),
-      school: (compData.by_school ?? [])
-        .map((s) => ({ name: s.school, count: s.count, percentage: s.percentage }))
-        .sort(sortByCount),
-      synagogue: (compData.by_synagogue ?? [])
-        .map((s) => ({ name: s.synagogue, count: s.count, percentage: s.percentage }))
-        .sort(sortByCount),
-      region: regionData,
-    }
-  }, [compData])
+  const geoData = useMemo(() => placesOf(data), [data])
+  const compGeoData = useMemo(() => (compData ? placesOf(compData) : null), [compData])
 
   // With no comparison to show (MG-8, or a compare year never read) the page reads as one year: the map stays
   const comparing = compareYear !== null && compGeoData !== null
