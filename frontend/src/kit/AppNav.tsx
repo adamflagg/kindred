@@ -2,7 +2,7 @@ import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 
-import { heldTabsContext } from './heldTabs'
+import { heldTabsContext, placeInPage } from './heldTabs'
 
 /**
  * App navigation chrome: the top bar, its links and menu triggers, the secondary bar, the sticky
@@ -265,11 +265,7 @@ function useOpenAtStart(
               const el = row.current
               if (clicked.current !== tab || el === null) return
               clicked.current = null
-              // Its own place in the page, which a held row does not report.
-              el.style.position = 'static'
-              const place = el.getBoundingClientRect().top + window.scrollY
-              el.style.position = ''
-              start.current = Math.ceil(place - headerHeight)
+              start.current = Math.ceil(placeInPage(el) - headerHeight)
               // A line the tab draws late would scroll the page by its height, to keep what is under it in place.
               document.body.style.setProperty(ANCHOR, 'none')
               window.scrollTo({ top: start.current, behavior: 'instant' })
@@ -302,6 +298,8 @@ export function StickyNav({
   return (
     <div
       ref={ref}
+      // The corner list of who is still to place stays under a board's row (`useRoomUnderTabs`).
+      data-tab-row={headerHeight === undefined ? undefined : ''}
       {...(appChrome ? { 'data-app-chrome': true } : {})}
       className={[
         'bg-background/95 sticky top-0 backdrop-blur-sm',

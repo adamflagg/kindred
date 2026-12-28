@@ -3,12 +3,13 @@
  * unplaced families are the same interaction over different rows, so the
  * chrome lives here once and the two programs cannot drift apart.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FloatingQueueBadge } from './FloatingQueueBadge'
+import { TabRowFigures } from './TabRowFigures'
 
 interface Row {
   first: string
@@ -460,5 +461,79 @@ describe('the optional filter seam', () => {
   it('counts N/M in the header while a group filter is active, with no search term', () => {
     render(shell({ itemFilter: (i: string) => i === 'Alvarez' }))
     expect(screen.getByText('1/3')).toBeInTheDocument()
+  })
+})
+
+describe('FloatingQueueBadge — under the row of tabs and figures', () => {
+  // The page's own row, 48px high at `top` in the page, and scrolled or not.
+  function Row({ top, scrolled = 0 }: { top: number; scrolled?: number }) {
+    return (
+      <div
+        data-tab-row
+        ref={(el) => {
+          if (!el) return
+          // Held in view by `sticky` it reports the held place; on its own it reports where it belongs.
+          el.getBoundingClientRect = () =>
+            ({ top: el.style.position === 'static' ? top - scrolled : 73, height: 48 }) as DOMRect
+        }}
+      >
+        <TabRowFigures>73 to place</TabRowFigures>
+      </div>
+    )
+  }
+  const height = window.innerHeight
+  afterEach(() => {
+    window.innerHeight = height
+    window.scrollY = 0
+  })
+  const openCard = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /unplaced families/i }))
+    return screen.getByText('Unplaced').closest<HTMLElement>('.card-lodge')
+  }
+
+  it('is never so tall that it covers the row', async () => {
+    window.innerHeight = 900
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    // 900 high, less 56 under the list, the row down to 280 and a gap of 8.
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 556px)')
+  })
+
+  it('leaves the same room when it is opened further down the page', async () => {
+    window.innerHeight = 900
+    window.scrollY = 600
+    render(
+      <>
+        <Row top={232} scrolled={600} />
+        <Harness />
+      </>
+    )
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 556px)')
+  })
+
+  it('follows the window, and lets the list go below its least height in a low one', async () => {
+    window.innerHeight = 900
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    const card = await openCard()
+    const list = card?.querySelector('.overflow-y-auto')
+    expect(list).toHaveClass('min-h-[200px]')
+    window.innerHeight = 650
+    fireEvent(window, new Event('resize'))
+    expect(card?.style.maxHeight).toBe('min(70vh, 306px)')
+    expect(list).not.toHaveClass('min-h-[200px]')
+  })
+
+  it('keeps its own height on a page with no such row', async () => {
+    render(<Harness />)
+    expect((await openCard())?.style.maxHeight).toBe('')
   })
 })

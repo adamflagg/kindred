@@ -22,6 +22,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { useRoomUnderTabs } from './useRoomUnderTabs'
+
+/** Under this the list gives up its least height of 200px, so that its own head and filters still fit. */
+const LOW_CARD = 380
 
 /**
  * One node, two owners: the shell's own click-outside ref and the caller's
@@ -149,6 +153,7 @@ export function FloatingQueueBadge<T>({
   const listRef = useRef<HTMLDivElement>(null)
   const unfilteredListHeight = useRef<number | null>(null)
   const isGroupFiltered = itemFilter !== undefined
+  const room = useRoomUnderTabs(isExpanded, items)
 
   const visible = useMemo(() => {
     const sorted = items.toSorted((a, b) => {
@@ -288,6 +293,7 @@ export function FloatingQueueBadge<T>({
             'border-2',
             isDropTarget ? 'border-primary' : 'border-border'
           )}
+          style={room === null ? undefined : { maxHeight: `min(70vh, ${String(room)}px)` }}
         >
           <div className="border-border bg-muted/30 flex flex-shrink-0 items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2">
@@ -364,7 +370,8 @@ export function FloatingQueueBadge<T>({
                 : undefined
             }
             className={clsx(
-              'min-h-[200px] flex-1 overflow-y-auto p-3',
+              'flex-1 overflow-y-auto p-3',
+              (room === null || room >= LOW_CARD) && 'min-h-[200px]',
               isDropTarget && 'bg-primary/5'
             )}
           >

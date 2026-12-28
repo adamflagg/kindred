@@ -2866,6 +2866,13 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
   const renderUnit = (overrides: Partial<LodgingUnitRow>) =>
     render(<LodgingUnitCard slot={slot({ unit: unit(overrides) })} onOpenParty={vi.fn()} />)
 
+  it('wraps a long name rather than cut it, so rooms that differ in the last letter can be told apart', () => {
+    renderUnit({ name: 'Maple Downstairs B', bathroom: 'private', has_power: true, has_ac: true })
+    const name = screen.getByRole('heading', { name: 'Maple Downstairs B' })
+    expect(name).not.toHaveClass('truncate')
+    expect(name).toHaveClass('wrap-break-word')
+  })
+
   it('draws only what the room actually has', () => {
     const { container } = renderUnit({
       bathroom: 'shared',
@@ -3460,6 +3467,33 @@ describe('LodgingUnitCard — the FOOTER row', () => {
     expect(
       within(screen.getByTestId('unit-footer')).getByRole('button', { name: /split cedar 1/i })
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    [true, 'four'],
+    [false, 'fewer'],
+  ])('draws its buttons narrower only when there are four of them (%s: %s)', (combined) => {
+    // At the board's narrowest column four buttons are wider than the card, and the last one took a line of its own.
+    render(
+      <LodgingUnitCard
+        slot={slot({
+          unit: unit({ parent_code: 'house', is_container: combined, is_combined: combined }),
+          parties: [party()],
+        })}
+        canPlace={true}
+        unplacedParties={[]}
+        onPlaceParty={vi.fn()}
+        onSwap={vi.fn()}
+        canMerge={true}
+        onMerge={vi.fn()}
+        onSplit={vi.fn()}
+        onOpenParty={vi.fn()}
+      />
+    )
+    const footer = screen.getByTestId('unit-footer')
+    expect(within(footer).getAllByRole('button')).toHaveLength(combined ? 4 : 3)
+    expect(footer.classList.contains('gap-1')).toBe(combined)
+    expect(footer.classList.contains('gap-1.5')).toBe(!combined)
   })
 
   it('is absent entirely when the card offers no control at all', () => {

@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+import { lineAboveContext } from './lineAbove'
+
 import {
   acquireBackgroundInert,
   acquireOverlayToken,
@@ -560,14 +562,16 @@ export function Modal({
             </div>
           )}
 
-          {/* Content area - optionally scrollable */}
-          {scrollable ? (
-            <div data-testid="modal-body" className="max-h-[calc(90vh-200px)] overflow-y-auto">
-              {children}
-            </div>
-          ) : (
-            children
-          )}
+          {/* Content area - optionally scrollable. A failed refresh in here says so itself: the page's line is behind. */}
+          <lineAboveContext.Provider value={null}>
+            {scrollable ? (
+              <div data-testid="modal-body" className="max-h-[calc(90vh-200px)] overflow-y-auto">
+                {children}
+              </div>
+            ) : (
+              children
+            )}
+          </lineAboveContext.Provider>
 
           {/* Footer */}
           {footer && <div data-testid="modal-footer">{footer}</div>}

@@ -701,6 +701,15 @@ describe('query states', () => {
   })
 })
 
+describe('a later refresh fails', () => {
+  it('says so once, though the Groups tab has a read of its own that failed too', () => {
+    rosterQuery.error = new Error('down')
+    friendGroups = { data: { groups: [] }, error: new Error('down') }
+    renderPage('1000001', 'groups')
+    expect(screen.getAllByText(/The last refresh failed/)).toHaveLength(1)
+  })
+})
+
 describe('the list of weekends has not been read', () => {
   // The roster of a numeric address is read beside the list, so it can be here without it. Then nobody knows whether
   // this is an adult weekend, and its figures would be a family weekend's.
