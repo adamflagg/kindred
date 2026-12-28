@@ -118,6 +118,8 @@ export const TABLE = 'w-full table-fixed border-separate border-spacing-0 text-s
  * on a head's fill (owner, 2026-12-27). The same grey as ever in dark mode.
  */
 export const TH_GREY = 'text-table-head'
+/** The amber of a column heading whose figures are amber (not final yet): as easy to read as the grey beside it. */
+export const TH_AMBER = 'text-table-head-amber'
 /** The header (§8): 12/15 600 in TH_GREY on bg-muted, padded 5px 8px, the light column rule. */
 export const TH = `bg-muted ${TH_GREY} border-border border-b px-2 py-[5px] align-bottom text-left text-xs leading-tight font-semibold whitespace-normal ${KIT_RULE} first:border-l-0`
 /**

@@ -577,7 +577,7 @@ describe('ReportTable', () => {
       expect(screen.getByText('4').closest('td')).not.toHaveAttribute('title')
     })
 
-    it("draws a decided-ink column in amber ink alone, header and cells, with no fill (the mock's .cf-dec)", () => {
+    it("draws a decided-ink column in amber ink alone, header and cells, with no fill (the mock's .cf-dec); the header in the headings' own amber", () => {
       renderTable({
         columns: [
           ...COLUMNS.slice(0, 2),
@@ -585,10 +585,11 @@ describe('ReportTable', () => {
         ],
       })
       const head = screen.getByRole('columnheader', { name: 'Dollars' })
-      expect(head.className).toContain('text-amber-700')
+      // The heading has one ink: the headings' amber, not the cells' and not a grey (question 255).
+      expect(
+        head.className.split(' ').filter((c) => /^(?:dark:)?text-(?!xs$|right$)/.test(c))
+      ).toEqual(['text-table-head-amber'])
       expect(head.className).not.toContain('bg-amber-50')
-      expect(head.className).not.toContain('text-muted-foreground')
-      expect(head.className).not.toContain('text-table-head')
       const cell = screen.getByText('$1,200').closest('td') as HTMLElement
       expect(cell.className).toContain('text-amber-700')
       expect(cell.className).not.toContain('bg-amber-50')

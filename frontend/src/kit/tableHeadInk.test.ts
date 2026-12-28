@@ -1,15 +1,16 @@
 /**
  * The grey of a table's column headings (owner, 2026-12-27, question 241). On a head's full `bg-muted` fill the app's
  * muted grey is 4.3 to 1 in light mode; 4.5 is the usual line for small words. Headings have their own grey, a little
- * darker, in every table. Dark mode reads well as it was, so there it is the muted grey.
+ * darker, in every table. Dark mode reads well as it was, so there it is the muted grey. The amber headings (a column of
+ * figures not final yet) sat at the same 4.3 and follow the same rule (question 255).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { FIXTURE_ROOT } from './capture/fixture'
-import { HH_TH, HH_TH_NUM, TH } from './kitStyles'
-import { TH_GROUP, TH_LABEL, TH_NUMBER, TH_SHAPE } from './reportStyles'
+import { HH_TH, HH_TH_NUM, TH, TH_AMBER } from './kitStyles'
+import { AMBER_INK, TH_GROUP, TH_LABEL, TH_NUMBER, TH_SHAPE } from './reportStyles'
 import { TABLE_LOOK } from './tableLooks'
 import { KIT_TH_GREY } from './tokens'
 
@@ -21,7 +22,7 @@ const block = (selector: string) =>
   new RegExp(`\\n {2}${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
 type Hsl = readonly [number, number, number]
 const read = (theme: string, name: string): Hsl => {
-  const m = new RegExp(`--${name}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%`).exec(theme)
+  const m = new RegExp(`--${name}:\\s*(?:hsl\\()?([\\d.]+) ([\\d.]+)% ([\\d.]+)%`).exec(theme)
   if (!m) throw new Error(`--${name} is not set`)
   return [Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100]
 }
@@ -38,6 +39,20 @@ const contrast = (a: Hsl, b: Hsl) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
   return (hi + 0.05) / (lo + 0.05)
 }
+
+/** Every element inside a captured column head that has words of its own, with its file. */
+const headWords = (): Array<[string, Element]> =>
+  readdirSync(FIXTURE_ROOT, { recursive: true, encoding: 'utf-8' })
+    .filter((file) => file.endsWith('.html'))
+    .flatMap((file) => {
+      const box = document.createElement('div')
+      box.innerHTML = readFileSync(join(FIXTURE_ROOT, file), 'utf-8')
+      return [
+        ...box.querySelectorAll('thead, thead *, [role="columnheader"], [role="columnheader"] *'),
+      ]
+        .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .map((el): [string, Element] => [file, el])
+    })
 
 describe('the grey of a table heading', () => {
   const light = block(':root')
@@ -65,6 +80,39 @@ describe('the grey of a table heading', () => {
   it('has its utility: the colour is declared inside @theme', () => {
     expect(/@theme[^{]*\{([\s\S]*?)\n\}/.exec(css)?.[1]).toContain('--color-table-head:')
     expect(KIT_TH_GREY).toBe('text-table-head')
+  })
+})
+
+describe('the amber of a table heading', () => {
+  const light = block(':root')
+
+  it('reads as well as the grey beside it in light mode', () => {
+    const paper = read(light, 'muted')
+    const amber = contrast(read(light, 'table-head-amber'), paper)
+    expect(amber).toBeGreaterThanOrEqual(5)
+    expect(amber).toBeLessThan(contrast(read(light, 'table-head'), paper) + 0.25)
+  })
+
+  it('is the amber of its figures in dark mode, as it was', () => {
+    expect(block('.dark')).toMatch(/--table-head-amber:\s*var\(--color-amber-300\);/)
+    expect(AMBER_INK.split(' ')).toContain('dark:text-amber-300')
+  })
+
+  it('has its utility: the colour is declared inside @theme', () => {
+    expect(/@theme[^{]*\{([\s\S]*?)\n\}/.exec(css)?.[1]).toContain('--color-table-head-amber:')
+    expect(TH_AMBER).toBe('text-table-head-amber')
+  })
+
+  it('is the only amber any captured column heading is written in', () => {
+    const own: string[] = []
+    const other: string[] = []
+    for (const [file, el] of headWords()) {
+      const inks = [...el.classList].filter((c) => /^text-(?:amber-|table-head-amber$)/.test(c))
+      if (inks.length === 0) continue
+      ;(inks.includes(TH_AMBER) ? own : other).push(`${file}: ${el.textContent}`)
+    }
+    expect(own.length).toBeGreaterThanOrEqual(3)
+    expect(other).toEqual([])
   })
 })
 

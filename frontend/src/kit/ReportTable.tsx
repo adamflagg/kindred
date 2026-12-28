@@ -6,7 +6,7 @@ import { SortableColumnHeader } from './SortableColumnHeader'
 import { KIT_BOUNDED, KIT_CUT, KIT_LINK_CELL, KIT_SEARCH, KIT_TOOLBAR_STATUS } from './tokens'
 import { CopyButton, CsvButton } from './CsvButton'
 import { DefRef, type DefinitionNote } from './DefinitionNotes'
-import { KIT_BAND, KIT_RULE, TABLE_CARD, TH_GREY } from './kitStyles'
+import { KIT_BAND, KIT_RULE, TABLE_CARD, TH_AMBER, TH_GREY } from './kitStyles'
 import { Money } from './MoneyText'
 import {
   formatCount,
@@ -44,7 +44,7 @@ import { useReportExport } from './useReportExport'
 // "Decided (not yet offered)" columns: the amber fill, or the amber ink alone. Their only user.
 const TH_DECIDED = `${DECIDED_FILL} ${TH_SHAPE} text-right`
 const TD_DECIDED = `${TD_NUMBER} ${DECIDED_FILL}`
-const TH_DECIDED_INK = `${TH_SHAPE.replace(TH_GREY, AMBER_INK)} bg-muted text-right`
+const TH_DECIDED_INK = `${TH_SHAPE.replace(TH_GREY, TH_AMBER)} bg-muted text-right`
 const TD_DECIDED_INK = `${TD_NUMBER} ${AMBER_INK}`
 
 export interface ReportTableProps {

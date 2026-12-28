@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
@@ -355,7 +355,23 @@ function renderEditor(
   return render(<ProgramsCostsCard {...props({ editor })} />)
 }
 
+/** The row of column headings that starts with `first`, by its own ink and its words'. */
+const expectHeadingGrey = (first: string) => {
+  const heads = screen.getAllByText(first, { selector: 'span' }).map((el) => el.parentElement)
+  for (const head of heads) {
+    expect(head).toHaveClass('text-table-head', 'text-xs', 'font-semibold')
+    expect(head).not.toHaveClass('text-muted-foreground')
+    for (const word of head?.children ?? []) expect(word).not.toHaveClass('text-muted-foreground')
+  }
+}
+
 describe('ProgramsCostsEditor', () => {
+  it("writes its column headings in the tables' heading grey", () => {
+    mockSave()
+    renderEditor()
+    expectHeadingGrey('Off')
+  })
+
   it('lists every session, never pre-checks Not running, and offers only reachable groups', async () => {
     mockSave()
     renderEditor({ cancelled: new Set([1000202]) })
@@ -632,6 +648,14 @@ describe('a season of weekends', () => {
     const alone = within(screen.getByTestId('pc-row-1002309'))
     expect(alone.getByText('matches no weekend')).toHaveClass(/amber/)
     expect(alone.getByText('$480')).toBeInTheDocument()
+  })
+
+  it("writes the weekends' column headings in the tables' heading grey, read and edited", () => {
+    render(<ProgramsCostsCard {...seasonProps()} />)
+    expectHeadingGrey("This year's name")
+    cleanup()
+    edit()
+    expectHeadingGrey("This year's name")
   })
 
   it('while fees load, claims nothing about Adult Reg', () => {

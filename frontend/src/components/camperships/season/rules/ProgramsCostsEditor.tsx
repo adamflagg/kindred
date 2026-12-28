@@ -17,7 +17,14 @@ import type { ApiAidGroup, ApiAidRulesDraft } from '../../../../types/api-types'
 import { FoldToggle } from '../../../../kit/FoldRow'
 import { Picker } from '../../../../kit/Picker'
 import { EditorActions } from '../../../../kit/EditorLayout'
-import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_ROW_RULE, KIT_SMALL } from '../../../../kit/tokens'
+import {
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_ROW_RULE,
+  KIT_SMALL,
+  KIT_TH_GREY,
+} from '../../../../kit/tokens'
 import { MIN_COLUMN } from './programsCostsFlow'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'
 import { flowItems, useBoxWidth } from './programsCostsLayout'
@@ -61,7 +68,9 @@ const inPlace = (rows: readonly CardRow[]): CardRow[] =>
 
 const COLUMNS = 'grid grid-cols-[22px_minmax(0,1fr)_64px_134px] items-center gap-x-3'
 const COLUMN_HEAD = (
-  <div className={`${COLUMNS} ${KIT_SMALL} border-border border-b leading-[22px] font-semibold`}>
+  <div
+    className={`${COLUMNS} ${KIT_TH_GREY} border-border border-b text-xs leading-[22px] font-semibold`}
+  >
     <span>Off</span>
     <span>Session</span>
     <span className="text-right">Fee</span>

@@ -5,7 +5,7 @@ import { FoldToggle } from '../../../kit/FoldRow'
 import { NumberBox } from '../../../kit/NumberBox'
 import { StatusPill } from '../../../kit/Pills'
 import { Picker } from '../../../kit/Picker'
-import { KIT_PANEL_HEAD, KIT_ROW_RULE, KIT_SMALL } from '../../../kit/tokens'
+import { KIT_PANEL_HEAD, KIT_ROW_RULE, KIT_SMALL, KIT_TH_GREY } from '../../../kit/tokens'
 import { formatGradeOrdinal } from '../../../utils/gradeUtils'
 import type { RegistrationSection } from '../../../utils/sessionTypePredicates'
 import {
@@ -20,7 +20,7 @@ import {
 
 const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_148px_48px_52px_92px] items-center gap-x-3'
 const FEE_GRID = 'grid grid-cols-[minmax(0,1fr)_52px_84px_76px] items-center gap-x-3'
-const HEAD = `${KIT_SMALL} border-border border-b leading-[22px] font-semibold`
+const HEAD = `${KIT_TH_GREY} border-border border-b text-xs leading-[22px] font-semibold`
 const ROW = `${KIT_ROW_RULE} min-h-[30px]`
 /** A box's width, shared with its heading, which sits centered over it (Adam, 2026-12-23). The "$" is outside both. */
 const WIDTH = {
