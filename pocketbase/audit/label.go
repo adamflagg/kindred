@@ -27,7 +27,7 @@ func targetLabel(app core.App, record *core.Record, before map[string]any) (labe
 		return firstNonEmpty(record.GetString("name"), record.Email()), nil
 	case core.CollectionNameSuperusers:
 		return record.Email(), nil
-	case "roles":
+	case rolesCollection:
 		return record.GetString("name"), nil
 	case "permission_descriptions":
 		return record.GetString("codename"), nil
@@ -64,14 +64,14 @@ func userRoleLabel(app core.App, record *core.Record, before map[string]any) (la
 	}
 	detail = map[string]any{}
 	roleID := record.GetString("role")
-	if role, err := app.FindRecordById("roles", roleID); err == nil {
+	if role, err := app.FindRecordById(rolesCollection, roleID); err == nil {
 		detail["role"] = role.GetString("name")
 	}
 	if before == nil {
 		return label, detail
 	}
 	if oldRoleID, _ := before["role"].(string); oldRoleID != "" && oldRoleID != roleID {
-		if oldRole, err := app.FindRecordById("roles", oldRoleID); err == nil {
+		if oldRole, err := app.FindRecordById(rolesCollection, oldRoleID); err == nil {
 			detail["role_before"] = oldRole.GetString("name")
 		}
 	}

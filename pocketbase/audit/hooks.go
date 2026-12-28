@@ -79,7 +79,7 @@ func auditRecordRequest(e *core.RecordRequestEvent, action string) error {
 	return inTransaction(e.RequestEvent, func(txApp core.App) error {
 		// Read before the delete: the links to a role go with it.
 		var heldBy []string
-		deletesRole := action == ActionDelete && e.Collection.Name == "roles"
+		deletesRole := action == ActionDelete && e.Collection.Name == rolesCollection
 		if deletesRole {
 			var err error
 			if heldBy, err = roleHolders(txApp, e.Record.Id); err != nil {

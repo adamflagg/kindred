@@ -79,7 +79,7 @@ func TestDeletingARole(t *testing.T) {
 		{
 			Name: "its holders lose at once what only it gave them", Method: http.MethodDelete,
 			URL:            "/api/collections/roles/records/" + urRoleBunking,
-			TestAppFactory: func(t testing.TB) *tests.TestApp { return newRoleDeleteApp(t) },
+			TestAppFactory: newRoleDeleteApp,
 			BeforeTestFunc: as(urAdminID), Headers: headers, ExpectedStatus: 204,
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
 				want := []string{"registration.manage", "users.manage"}
@@ -124,7 +124,7 @@ func TestDeletingARole(t *testing.T) {
 		{
 			Name: "somebody who may assign roles may not delete one", Method: http.MethodDelete,
 			URL:            "/api/collections/roles/records/" + urRoleBunking,
-			TestAppFactory: func(t testing.TB) *tests.TestApp { return newRoleDeleteApp(t) },
+			TestAppFactory: newRoleDeleteApp,
 			BeforeTestFunc: as(urManagerID), Headers: headers,
 			ExpectedStatus: 404, ExpectedContent: []string{`"status":404`},
 			AfterTestFunc: untouched,
@@ -186,7 +186,8 @@ func TestBootedSchemaDeletesARoleWithItsLinks(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	var deleteRule sql.NullString
-	if err := db.NewQuery("SELECT deleteRule FROM _collections WHERE name = 'roles'").Row(&deleteRule); err != nil {
+	err = db.NewQuery("SELECT deleteRule FROM _collections WHERE name = 'roles'").Row(&deleteRule)
+	if err != nil {
 		t.Fatalf("read the roles rules: %v", err)
 	}
 	if deleteRule.String != adminOnlyRule {
