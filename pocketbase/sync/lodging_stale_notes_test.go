@@ -516,7 +516,8 @@ func TestStaleNotes_AnUnknownNameNobodyWaitsForCloses(t *testing.T) {
 		t.Helper()
 		f = seedStaleFamily(t, status)
 		setField(t, f.app, "household_custom_values", f.value, "value", typedUnknown)
-		return f, f.seedNameNote(t, fieldNameFamilyCampCabin)
+		note = f.seedNameNote(t, fieldNameFamilyCampCabin)
+		return f, note
 	}
 
 	t.Run("they cancelled, and it opens again when they book again", func(t *testing.T) {
