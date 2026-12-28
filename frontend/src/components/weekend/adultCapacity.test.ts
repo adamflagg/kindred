@@ -220,4 +220,17 @@ describe('adultLodgingTally — the stats bar on an adult weekend', () => {
     })
     expect(adultLodgingTally([], [shared[0] as LodgingUnitRow, closed]).sharedPlaces).toBe(8)
   })
+
+  it('leaves a deactivated shared cabin out of the denominator, and counts its write-in as other lodging', () => {
+    // The board still draws it for the person written in, but nobody else can be put there.
+    const retired = unit({
+      unit_id: 'u2',
+      code: 'ridge-e',
+      name: 'Ridge E',
+      is_active: false,
+      write_ins: [writeIn({ unit_id: 'u2', unit_code: 'ridge-e', unit_name: 'Ridge E' })],
+    })
+    const tally = adultLodgingTally([guest(1, 'ridge-d')], [shared[0] as LodgingUnitRow, retired])
+    expect(tally).toEqual({ placed: 2, sharedGuests: 1, sharedPlaces: 8, otherGuests: 1 })
+  })
 })

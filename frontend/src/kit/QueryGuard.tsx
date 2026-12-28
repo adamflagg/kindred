@@ -8,11 +8,12 @@
  * connection drops or the server is briefly away: utils/queryRetry.ts), and while the previous result stands in for
  * the next one (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
  * label never sits over the old season's numbers unmarked. When a refresh fails after the page is up, the page stays
- * under one line that says so (`FailedLine`). Pages that handle their states inline use `LoadError`,
+ * under one line that says so (`FailedLine`), also when parts of it with a guard of their own failed too. Pages that handle their states inline use `LoadError`,
  * `FailedLine` and `Busy` directly.
  */
 
-import type { ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { lineAboveContext } from './lineAbove'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, StateLine } from './States'
 import { KIT_BTN, KIT_LINK_SM } from './tokens'
 
@@ -78,6 +79,8 @@ export function FailedLine({
  * The busy cue: while `busy`, the children dim and go inert under "Loading {what}…". By default they are drawn afresh when
  * it starts and ends, so a table forgets its sort; `steady` keeps them, for a page whose own controls start the wait. It
  * puts two plain wrappers around the children, so use it round a page's one root element.
+ *
+ * One line for a page: a part inside whose refresh failed too draws none, and Try again asks for it as well.
  */
 export function Busy({
   busy,
@@ -98,13 +101,32 @@ export function Busy({
   onRetry?: (() => void) | undefined
   children: ReactNode
 }) {
+  const above = useContext(lineAboveContext)
+  // Words of its own say something else than the line above, so they always show.
+  const plain = refreshFailed && failedWords === undefined
+  const joins = plain && above !== null
+  useEffect(() => (joins && onRetry ? above(onRetry) : undefined), [joins, above, onRetry])
+  const [parts] = useState(() => new Set<() => void>())
+  const join = useCallback(
+    (retry: () => void) => {
+      parts.add(retry)
+      return () => void parts.delete(retry)
+    },
+    [parts]
+  )
+  const retryAll = onRetry && (() => [onRetry, ...parts].forEach((retry) => retry()))
   // The note keeps its own place in the tree, so the page under it is never drawn afresh when it comes or goes.
-  const note = refreshFailed && <FailedLine onRetry={onRetry}>{failedWords}</FailedLine>
+  const note = refreshFailed && !joins && <FailedLine onRetry={retryAll}>{failedWords}</FailedLine>
+  const page = (
+    <lineAboveContext.Provider value={plain && !joins && onRetry ? join : above}>
+      {children}
+    </lineAboveContext.Provider>
+  )
   if (!busy && !steady) {
     return (
       <>
         {note}
-        {children}
+        {page}
       </>
     )
   }
@@ -122,7 +144,7 @@ export function Busy({
           busy ? 'pointer-events-none opacity-50 transition-opacity select-none' : undefined
         }
       >
-        {children}
+        {page}
       </div>
     </div>
   )

@@ -18,7 +18,15 @@
  * Fictional names only.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { configure, getConfig, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  configure,
+  fireEvent,
+  getConfig,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -514,7 +522,7 @@ describe('WeekendRosterPage — a cold hard refresh on /requests (scan of #2839)
     expect(screen.getByRole('button', { name: /Loading weekends/ })).toBeInTheDocument()
   })
 
-  it('falls back to Housing when the weekend list fails, rather than waiting forever', async () => {
+  it('says so when the weekend list fails, and Try again opens the tab the address names', async () => {
     sessionsFail = true
     year.current = 0
     const client = appDefaultsClient()
@@ -523,8 +531,15 @@ describe('WeekendRosterPage — a cold hard refresh on /requests (scan of #2839)
     year.current = 2026
     rerender(page(client))
 
-    await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /housing/i })).toHaveAttribute('aria-selected', 'true')
-    })
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: /Weekend not loaded/ })).toBeInTheDocument()
+
+    sessionsFail = false
+    fireEvent.click(again)
+    expect(await screen.findByRole('tab', { name: /requests/i })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(housingPanelChildren()).toBe(0)
   })
 })

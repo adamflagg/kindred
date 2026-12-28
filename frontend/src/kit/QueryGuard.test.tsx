@@ -8,8 +8,9 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { describe, it, expect, vi } from 'vitest'
+import { Modal } from './Modal'
 import { Busy, QueryGuard } from './QueryGuard'
 
 describe('QueryGuard', () => {
@@ -353,5 +354,83 @@ describe('QueryGuard, a refresh that failed after the page was up', () => {
     render(page(new Error('down')))
     expect(screen.getByText(FAILED)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  describe('with guards inside it, for the parts of the page it does not read', () => {
+    const DOWN = new Error('down')
+    const part = (label: string, error: Error | null, onRetry: () => void, words?: string) => (
+      <QueryGuard
+        isLoading={false}
+        error={error}
+        data={{ n: 1 }}
+        label={label}
+        onRetry={onRetry}
+        failedWords={words}
+      >
+        {() => <p>{label}</p>}
+      </QueryGuard>
+    )
+    const whole = (error: Error | null, onRetry: () => void, parts: ReactNode) => (
+      <QueryGuard isLoading={false} error={error} data={{ n: 1 }} label="page" onRetry={onRetry}>
+        {() => parts}
+      </QueryGuard>
+    )
+
+    it('says it once when they all failed, and Try again asks for every one of them', () => {
+      const [page, week, budget] = [vi.fn(), vi.fn(), vi.fn()]
+      render(
+        whole(
+          DOWN,
+          page,
+          <>
+            {part('week', DOWN, week)}
+            {part('budget', DOWN, budget)}
+          </>
+        )
+      )
+      expect(screen.getAllByText(FAILED)).toHaveLength(1)
+      expect(screen.getByText('week')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      for (const retry of [page, week, budget]) expect(retry).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves out of that Try again a part that has loaded since', () => {
+      const week = vi.fn()
+      const { rerender } = render(whole(DOWN, vi.fn(), part('week', DOWN, week)))
+      rerender(whole(DOWN, vi.fn(), part('week', null, week)))
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(week).not.toHaveBeenCalled()
+    })
+
+    it('says it on the part when only the part failed', () => {
+      const week = vi.fn()
+      const { rerender } = render(whole(null, vi.fn(), part('week', DOWN, week)))
+      expect(screen.getAllByText(FAILED)).toHaveLength(1)
+      // The page's own read fails too, and then comes back alone.
+      rerender(whole(DOWN, vi.fn(), part('week', DOWN, week)))
+      expect(screen.getAllByText(FAILED)).toHaveLength(1)
+      rerender(whole(null, vi.fn(), part('week', DOWN, week)))
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(week).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a line that says something else', () => {
+      render(whole(DOWN, vi.fn(), part('week', DOWN, vi.fn(), "Couldn't load 2025.")))
+      expect(screen.getByText(FAILED)).toBeInTheDocument()
+      expect(screen.getByText("Couldn't load 2025.")).toBeInTheDocument()
+    })
+
+    it('keeps the line of a dialog, which covers the page', () => {
+      render(
+        whole(
+          DOWN,
+          vi.fn(),
+          <Modal isOpen onClose={vi.fn()} title="A dialog">
+            {part('week', DOWN, vi.fn())}
+          </Modal>
+        )
+      )
+      expect(screen.getAllByText(FAILED)).toHaveLength(2)
+    })
   })
 })

@@ -63,7 +63,7 @@ def test_the_write_in_is_written_then_linked() -> None:
 
     assert response.status_code == 200
     assert order == ["check", "write", "link"]
-    jot.check_write_in_filing.assert_awaited_once_with("6600000000000000001", 2026, 1000002)
+    jot.check_write_in_filing.assert_awaited_once_with("6600000000000000001", 2026, 1000002, "u_cedar", "Pat Doe")
     jot.link_write_in.assert_awaited_once_with("6600000000000000001", "u_cedar", "Pat Doe", "staff@example.com")
 
 

@@ -201,6 +201,12 @@ const AMENITY_MARK_META: Record<AmenityMarkKey, { Icon: LucideIcon; ariaLabel: s
 }
 
 /**
+ * The footer when a card has all four of its buttons (Assign, Swap, Merge, Split). At the board's narrowest column they
+ * have 252px, and at their own size they need 265 before any gap, so Split took a second line.
+ */
+const FOUR_BUTTONS = 'gap-1 *:gap-0.5! *:px-[5px]!'
+
+/**
  * The order the row has always drawn these seven in — unchanged by the cap.
  * `amenityCap.ts`'s `AMENITY_PRIORITY` decides WHICH 3 survive; this decides
  * where in the row they sit once they do (`capAmenityMarks` returns its
@@ -1532,8 +1538,12 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
 
             `min-w-0` is what lets `truncate` fire at all: a flex child's
             default `min-width: auto` refuses to shrink below its content, and
-            the title now has icons beside it competing for the row. */}
-        <h3 className={`min-w-0 truncate text-lg ${titleClassName}`}>{unit.name}</h3>
+            the title now has icons beside it competing for the row. The
+            native `title` tells apart two rooms that differ in the letter
+            the row cut off. */}
+        <h3 className={`min-w-0 truncate text-lg ${titleClassName}`} title={unit.name}>
+          {unit.name}
+        </h3>
         {/* The seven marks' own presence rules are computed above, beside
             `visibleAmenityMarks`/`overflowAmenityMarks` — see that block's
             comments for what each one means and why. This is only the
@@ -1943,7 +1953,11 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
       {(canPickFamily || canSwap || showMergeHandle || showSplitControl) && (
         <div
           data-testid="unit-footer"
-          className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
+          className={`text-muted-foreground flex flex-wrap items-center text-sm ${
+            canPickFamily && canSwap && showMergeHandle && showSplitControl
+              ? FOUR_BUTTONS
+              : 'gap-1.5'
+          }`}
         >
           {/* kindred#2080 — the space's own placement path, for the staff
               member who has the cabin on screen and not the family.

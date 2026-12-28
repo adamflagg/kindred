@@ -100,12 +100,13 @@ export interface AdultLodgingTally {
  *
  * - Built over the BOARD's own model (`buildBoard`), so a guest counts where
  *   the board draws them and a card the board does not draw is not a cabin.
- * - A shared cabin enters the denominator when the server calls it open
- *   (`is_family_available`), which since kindred#2765 charges an unsized
- *   write-in one guest on an adult weekend — so a cabin holding a note-style
- *   write-in stays in, and its card reads "1 of 8" rather than vanishing from
- *   the bar. Only guests in those same cabins count against it; everyone else
- *   is "other lodging", including a combined shareable house.
+ * - A shared cabin enters the denominator when it is active and the server calls
+ *   it open (`is_family_available`, which does not look at `is_active`). Since
+ *   kindred#2765 that charges an unsized write-in one guest on an adult weekend
+ *   — so a cabin holding a note-style write-in stays in, and its card reads
+ *   "1 of 8" rather than vanishing from the bar. Only guests in those same
+ *   cabins count against it; everyone else is "other lodging", including a
+ *   combined shareable house and somebody still in a deactivated cabin.
  * - A write-in is a guest: its `party_size`, or ONE when unsized (owner
  *   ruling 2026-09-23) — the rule `writeInDemand`'s adult branch applies —
  *   counted once per ROW, so a split house's row (an `ancestor` cover on each
@@ -127,7 +128,11 @@ export function adultLodgingTally(
 
   for (const area of board.areas) {
     for (const slot of area.slots) {
-      const shared = isAdultSharedCabin(slot.unit) && slot.unit.is_family_available === true
+      // The board draws a deactivated cabin for whoever is still in it. It has no places to give.
+      const shared =
+        isAdultSharedCabin(slot.unit) &&
+        slot.unit.is_family_available === true &&
+        slot.unit.is_active !== false
       if (shared) openSharedCabins += 1
       // One ROW, one count, keyed on `writeInEntries`' key — identical on every
       // room that inherits the same row. Not `writeInDemand`'s per-card

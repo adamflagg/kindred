@@ -348,7 +348,7 @@ describe('swapChoices', () => {
     expect(ids(choicesFrom('cabin2', parties, units))).toEqual(['id_room1', 'id_room2', 'id_room3'])
   })
 
-  it('never sends a write-in into a staff cabin, where the board would stop drawing it', () => {
+  it('never sends a write-in into a staff cabin', () => {
     const units = inventory(false, {
       cabin1: { write_ins: [writeIn('cabin1', 'Riley Sam')] },
       cabin2: { inventory_class: 'staff_default', is_family_available: true },

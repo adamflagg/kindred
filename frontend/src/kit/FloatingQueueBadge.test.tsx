@@ -3,12 +3,13 @@
  * unplaced families are the same interaction over different rows, so the
  * chrome lives here once and the two programs cannot drift apart.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FloatingQueueBadge } from './FloatingQueueBadge'
+import { TabRowFigures } from './TabRowFigures'
 
 interface Row {
   first: string
@@ -32,6 +33,7 @@ function Harness({
   isDropTarget = false,
   footer,
   dropRef,
+  itemFilter,
 }: {
   items?: Row[]
   rowSortKey?: (row: Row) => Array<string | number>
@@ -39,6 +41,7 @@ function Harness({
   isDropTarget?: boolean
   footer?: ReactNode
   dropRef?: ((node: HTMLElement | null) => void) | undefined
+  itemFilter?: ((row: Row) => boolean) | undefined
 }) {
   const [isExpanded, setIsExpanded] = useState(false)
   return (
@@ -70,6 +73,7 @@ function Harness({
       isPanelOpen={isPanelOpen}
       isDropTarget={isDropTarget}
       {...(dropRef ? { dropRef } : {})}
+      {...(itemFilter ? { itemFilter } : {})}
     />
   )
 }
@@ -460,5 +464,138 @@ describe('the optional filter seam', () => {
   it('counts N/M in the header while a group filter is active, with no search term', () => {
     render(shell({ itemFilter: (i: string) => i === 'Alvarez' }))
     expect(screen.getByText('1/3')).toBeInTheDocument()
+  })
+})
+
+describe('FloatingQueueBadge — under the row of tabs and figures', () => {
+  // The page's own row, 48px high at `top` in the page, and scrolled or not.
+  function Row({ top, scrolled = 0 }: { top: number; scrolled?: number }) {
+    return (
+      <div
+        data-tab-row
+        ref={(el) => {
+          if (!el) return
+          // Held in view by `sticky` it reports the held place; on its own it reports where it belongs.
+          el.getBoundingClientRect = () =>
+            ({ top: el.style.position === 'static' ? top - scrolled : 73, height: 48 }) as DOMRect
+        }}
+      >
+        <TabRowFigures>73 to place</TabRowFigures>
+      </div>
+    )
+  }
+  const height = window.innerHeight
+  afterEach(() => {
+    window.innerHeight = height
+    window.scrollY = 0
+  })
+  const openCard = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /unplaced families/i }))
+    return screen.getByText('Unplaced').closest<HTMLElement>('.card-lodge')
+  }
+
+  it('is never so tall that it covers the row', async () => {
+    window.innerHeight = 900
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    // 900 high, less 56 under the list, the row down to 280 and a gap of 8.
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 556px)')
+  })
+
+  it('leaves the same room when it is opened further down the page', async () => {
+    window.innerHeight = 900
+    window.scrollY = 600
+    render(
+      <>
+        <Row top={232} scrolled={600} />
+        <Harness />
+      </>
+    )
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 556px)')
+  })
+
+  it('follows the window, and lets the list go below its least height in a low one', async () => {
+    window.innerHeight = 900
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    const card = await openCard()
+    const list = card?.querySelector('.overflow-y-auto')
+    expect(list).toHaveClass('min-h-[200px]')
+    window.innerHeight = 650
+    fireEvent(window, new Event('resize'))
+    expect(card?.style.maxHeight).toBe('min(70vh, 306px)')
+    expect(list).not.toHaveClass('min-h-[200px]')
+  })
+
+  it('covers the row in a very low window rather than show nobody', async () => {
+    window.innerHeight = 475
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    // Only 131 is free under the row, which the head and the filters fill by themselves.
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 280px)')
+  })
+
+  it('leaves the page where it was scrolled to', async () => {
+    // Taken out of its held place for a moment, the row no longer keeps a short tab's page long, so the browser
+    // scrolls it up.
+    window.innerHeight = 900
+    window.scrollY = 600
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    render(
+      <>
+        <div
+          data-tab-row
+          ref={(el) => {
+            if (!el) return
+            el.getBoundingClientRect = () => {
+              if (el.style.position === 'static') window.scrollY = 0
+              return { top: 232, height: 48 } as DOMRect
+            }
+          }}
+        />
+        <Harness />
+      </>
+    )
+    await openCard()
+    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'instant' })
+    scrollTo.mockRestore()
+  })
+
+  it('holds a filtered list at the height it has under the row, not at the taller one before', async () => {
+    window.innerHeight = 900
+    // The list is what the card leaves it: 150 for the head and the filters, out of 70% of the window or less.
+    const listHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    listHeight.mockImplementation(function (this: HTMLElement) {
+      const cap = /(\d+)px/.exec(this.closest<HTMLElement>('.card-lodge')?.style.maxHeight ?? '')
+      return Math.min(630, Number(cap?.[1] ?? 630)) - 150
+    })
+    const page = (filter?: (row: Row) => boolean) => (
+      <>
+        <Row top={232} />
+        <Harness itemFilter={filter} />
+      </>
+    )
+    const { rerender } = render(page())
+    const card = await openCard()
+    rerender(page((row) => row.last === 'Chen'))
+    expect(card?.querySelector<HTMLElement>('.overflow-y-auto')?.style.minHeight).toBe('406px')
+    listHeight.mockRestore()
+  })
+
+  it('keeps its own height on a page with no such row', async () => {
+    render(<Harness />)
+    expect((await openCard())?.style.maxHeight).toBe('')
   })
 })

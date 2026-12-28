@@ -14,7 +14,13 @@ import type {
 } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { occupancyClaim } from './adultCapacity'
-import { occupiedCodes, placementUnitNamer, type BoardModel, type BoardSlot } from './boardLayout'
+import {
+  hasWriteInInside,
+  occupiedCodes,
+  placementUnitNamer,
+  type BoardModel,
+  type BoardSlot,
+} from './boardLayout'
 import { partyNoun } from './partyNoun'
 import { effectiveSleeps } from './rosterAttention'
 import { indexUnitsByCode, mapBuildingChain, representingCodes } from './unitLevel'
@@ -158,8 +164,7 @@ export function applySwap(roster: WeekendRoster, aCode: string, bCode: string): 
 
 /** Somebody the card shows is in this space itself, not only written in for the building around it. */
 export function hasSomebodyToSwap(slot: BoardSlot): boolean {
-  if (slot.parties.length > 0) return true
-  return (slot.unit.write_ins ?? []).some((cover) => cover.relation !== 'ancestor')
+  return slot.parties.length > 0 || hasWriteInInside(slot.unit)
 }
 
 /**
@@ -192,7 +197,7 @@ function refusesArrivals(
   if (arriving === 0) return false
   // Retired: the board draws it only while somebody is still in it.
   if (into.is_active === false) return true
-  // `buildBoard` hides a staff cabin that holds only write-ins, so the person would leave the board.
+  // Staff housing takes a family by a swap, never somebody written in.
   return into.inventory_class === 'staff_default' && writeInsWithin(from, units).length > 0
 }
 

@@ -17,7 +17,13 @@ import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
 
-const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const sessionsQuery = {
+  data: undefined as unknown,
+  isLoading: false,
+  isFetched: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
 const rosterQuery = {
   data: undefined as unknown,
   isLoading: false,
@@ -387,6 +393,8 @@ beforeEach(() => {
   sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS] }
   sessionsQuery.isLoading = false
   sessionsQuery.error = null
+  sessionsQuery.isFetched = false
+  sessionsQuery.refetch.mockReset()
   rosterQuery.data = { year: 2026, session_cm_id: 1000001, parties: [], units: [], counts: {} }
   rosterQuery.isLoading = false
   rosterQuery.error = null
@@ -695,6 +703,65 @@ describe('query states', () => {
   })
 })
 
+describe('a later refresh fails', () => {
+  it('says so once, though the Groups tab has a read of its own that failed too', () => {
+    rosterQuery.error = new Error('down')
+    friendGroups = { data: { groups: [] }, error: new Error('down') }
+    renderPage('1000001', 'groups')
+    expect(screen.getAllByText(/The last refresh failed/)).toHaveLength(1)
+  })
+})
+
+describe('the list of weekends has not been read', () => {
+  // The roster of a numeric address is read beside the list, so it can be here without it. Then nobody knows whether
+  // this is an adult weekend, and its figures would be a family weekend's.
+  it.each(['1000002', 'ww'])(
+    'says it could not be loaded, with Try again, when that read failed (%s)',
+    async (ref) => {
+      sessionsQuery.data = undefined
+      sessionsQuery.error = new Error('read timed out')
+      if (ref === 'ww') rosterQuery.data = undefined
+      renderPage(ref)
+
+      expect(screen.getByRole('button', { name: /Weekend not loaded/ })).toBeInTheDocument()
+      expect(screen.queryByText(/not found|No data available/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: /Housing/ })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(sessionsQuery.refetch).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it.each([
+    ['1000002', 'Loading weekend roster data...'],
+    ['ww', 'Loading sessions...'],
+  ])('says it is loading while it is (%s)', (ref, words) => {
+    // Year 0, or a slug: neither read has been asked for, so neither says it is loading.
+    sessionsQuery.data = undefined
+    rosterQuery.data = undefined
+    renderPage(ref)
+
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(screen.queryByText(/not found|No data available/)).not.toBeInTheDocument()
+  })
+
+  it('draws nothing of the weekend while Try again asks for it, though the roster is here', () => {
+    sessionsQuery.data = undefined
+    sessionsQuery.isFetched = true
+    renderPage('1000002')
+
+    expect(screen.getByText('Loading sessions...')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Housing/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the page when only a later refresh of it failed', () => {
+    sessionsQuery.error = new Error('read timed out')
+    renderPage()
+
+    expect(screen.getByRole('button', { name: /Family Camp 1/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Housing/ })).toBeInTheDocument()
+  })
+})
+
 describe('addressing a weekend by slug', () => {
   it('opens the weekend a slug names', () => {
     renderPage('fc1')
@@ -720,6 +787,7 @@ describe('addressing a weekend by slug', () => {
   it('says so once the list has loaded and the slug still names nothing', () => {
     renderPage('zz')
     expect(screen.getByRole('button', { name: /Weekend not found/ })).toBeInTheDocument()
+    expect(screen.getByText('Session not found')).toBeInTheDocument()
   })
 })
 

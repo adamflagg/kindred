@@ -964,6 +964,11 @@ function joinUnitNames(
       .join(' + ')
 }
 
+/** Somebody is written into this space itself or a room of it, not only for the building around it. */
+export function hasWriteInInside(unit: LodgingUnitRow): boolean {
+  return (unit.write_ins ?? []).some((cover) => cover.relation !== 'ancestor')
+}
+
 function indexPayload(parties: RosterPartyRow[], units: LodgingUnitRow[]) {
   const { drawn: candidates, cardCodesFor } = cardCodeResolver(units)
 
@@ -1003,7 +1008,8 @@ function indexPayload(parties: RosterPartyRow[], units: LodgingUnitRow[]) {
   const drawn = candidates.filter(
     (unit) =>
       (unit.is_active !== false && isPlanningInventory(unit)) ||
-      (partiesByCode.get(unit.code)?.length ?? 0) > 0
+      (partiesByCode.get(unit.code)?.length ?? 0) > 0 ||
+      hasWriteInInside(unit)
   )
 
   return { drawn, partiesByCode, unplaced, offBoard }
