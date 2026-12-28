@@ -263,6 +263,35 @@ describe('with one session picked (owner, 2026-12-26: the same sessions as every
     }
   })
 
+  // A session that first ran last year: nobody the year before to follow, so its whole rate is not a gain
+  describe('when the year before had nobody', () => {
+    const nobody = { base_year_total: 0, returned_count: 0, overall_retention_rate: 0 }
+    const none = { ...nobody, by_gender: [], by_grade: [], by_prior_session: [], by_city: [] }
+
+    it.each([
+      ['live', priorLive],
+      ['final', priorFinal],
+    ])('shows no change on the cards or in the All row (%s)', (_when, basis) => {
+      pick()
+      prior = { ...basis, ...none }
+      render(<RetentionOverview />)
+      expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/by this day of/)).not.toBeInTheDocument()
+      const all = screen.getByRole('cell', { name: 'All' }).closest('tr') as HTMLElement
+      expect(within(all).getAllByRole('cell').at(-1)).toHaveTextContent(/^—$/)
+      // The figures of its own stay
+      expect(card(/^Overall Retention Rate$/)).toHaveTextContent('65.5%')
+    })
+
+    it('still shows the change when it had campers and none returned', () => {
+      pick()
+      prior = { ...priorLive, returned_count: 0, overall_retention_rate: 0 }
+      render(<RetentionOverview />)
+      expect(within(card(/^Overall Retention Rate$/)).getByText('▲ +65.5 pts')).toBeInTheDocument()
+      expect(screen.getByText('2025 had 0 by this day of 2025 (+1,220)')).toBeInTheDocument()
+    })
+  })
+
   it('says nothing when nothing was added', () => {
     pick()
     render(<RetentionOverview />)

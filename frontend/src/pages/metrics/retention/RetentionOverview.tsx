@@ -56,6 +56,7 @@ import { RetentionChange } from '../../../components/metrics/RetentionChange'
 import {
   describeRetentionBasis,
   firstSummerPairKeys,
+  priorOverallRate,
   regionPriorBars,
   retentionCompareView,
   retentionUnavailableText,
@@ -173,6 +174,8 @@ export default function RetentionOverview() {
     return <EmptyPanel title="No retention data available" />
   }
 
+  // Null when the year before had nobody to follow: the cards then show no change, never a gain from nothing
+  const priorRate = prior ? priorOverallRate(prior) : null
   const didNotReturn = data.base_year_total - data.returned_count
 
   // The basis notes come first (#86); the gender note follows them.
@@ -302,7 +305,7 @@ export default function RetentionOverview() {
             value={data.returned_count}
             subtitle={`${formatRate(data.overall_retention_rate)} ${live ? 'retention so far' : 'retention rate'}`}
             detail={
-              basis?.live && prior
+              basis?.live && prior && priorRate !== null
                 ? `${priorYear} had ${formatCount(prior.returned_count)} by this day of ${priorYear} (${formatSignedCount(data.returned_count - prior.returned_count)})`
                 : undefined
             }
@@ -339,13 +342,13 @@ export default function RetentionOverview() {
             title="Overall Retention Rate"
             value={formatRate(data.overall_retention_rate)}
             subtitle={`${priorYear} → ${currentYear}`}
-            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads, or with nobody to follow
+            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads, or with nobody to follow in either year
             badge={
-              compare && prior && data.base_year_total > 0 ? (
+              compare && priorRate !== null && data.base_year_total > 0 ? (
                 <>
                   <RetentionChange
                     rate={data.overall_retention_rate}
-                    priorRate={prior.overall_retention_rate}
+                    priorRate={priorRate}
                     baseCount={data.base_year_total}
                     suffix={live ? '' : ' vs final'}
                   />

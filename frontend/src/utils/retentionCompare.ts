@@ -153,6 +153,16 @@ export function retentionCompareView(basis: RetentionBasis, year: number): Reten
   }
 }
 
+/**
+ * Last year's overall rate, or null when nobody was there to follow (a session that first ran last year): the server
+ * sends 0 for that, and a change from it would read as a gain of the whole rate.
+ */
+export function priorOverallRate(
+  prior: Pick<RetentionMetrics, 'base_year_total' | 'overall_retention_rate'>
+): number | null {
+  return prior.base_year_total > 0 ? prior.overall_retention_rate : null
+}
+
 type PairKey = (bar: RetentionRateBarItem) => string
 
 /**

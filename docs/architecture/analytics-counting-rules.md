@@ -97,6 +97,7 @@ never maps it itself; the answer's `added_in` names what was added.
 On Retention a pick is last year's group, the campers followed: the same campers Overview counts for it that year, so an added-in
 session's campers are followed too. "Retention by <last year> Session" and Session Flow show each added-in session on its own. The year
 before (last year's own rate) is read for the season on screen as well, so it is the rate Trends > Overview shows for those two years.
+When that year before had nobody to follow (a session that first ran last year), Retention's cards and the All row show no change.
 A session's all-gender cabins are part of it, not added to it (`match_with_cabins`).
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
