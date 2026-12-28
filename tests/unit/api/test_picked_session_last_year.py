@@ -288,6 +288,11 @@ class TestRetention:
         assert sum(g.base_count for g in two.by_gender) == 16
         assert _added(two) == [("Session 2a", 6, True), ("Starter Camp 2", 5, True)]
 
+    async def test_a_camper_in_a_session_added_in_and_in_its_cabin_is_named_once(self) -> None:
+        both = [_app(1, 0, sid=INSIDE, year=2026), _app(1, 0, sid=INSIDE_CABIN, year=2026)]
+        page = await RetentionService(_served(both)).calculate_retention(2026, 2027, CAMP, SECOND)
+        assert (page.base_year_total, _added(page)) == (1, [("Session 2a", 1, True)])
+
     async def test_last_years_sessions_and_the_flow_show_each_session_added_in(self) -> None:
         two = await self._retention(SECOND)
         assert [(b.prior_session, b.base_count) for b in two.by_prior_session] == [
@@ -386,6 +391,10 @@ class TestWaitlist:
         assert sum(g.count for g in two.by_gender) == 7
         # Starter Camp 2: two who wait, and the one who was let in
         assert _added(two) == [("Session 2a", 4, True), ("Starter Camp 2", 3, True)]
+
+    async def test_a_camper_who_waits_for_a_session_added_in_and_its_cabin_is_named_once(self) -> None:
+        two = await self._waitlist(SECOND, picked_in=2027, waiting=(_waits(1, INSIDE), _waits(1, INSIDE_CABIN)))
+        assert (two.total_waitlisted, _added(two)[0]) == (1, ("Session 2a", 1, True))
 
     async def test_a_session_nobody_waits_for_any_more_is_still_named(self) -> None:
         """Accepted and Declined count its campers, so the page says it was added in."""

@@ -187,7 +187,7 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **Geo** reads the same `/registration?same_point_of=` compare as Overview, and says which basis in
   Overview's grammar (`describeGeoCompareBasis`). A place's list of the compare year is asked for on that same day
   (`/drilldown?as_of=<as_of_date>`), with `picked_in` when a session is picked, so it is as long as the number it opened from.
-- **A picked session on Overview, Geo, Cancellations and Today's cards** (owner, 2026-12-22): the compare year is asked with
+- **A picked session on Overview, Geo, Cancellations, Waitlist, Retention and Today's cards** (owner, 2026-12-22 and 2026-12-26): the compare year is asked with
   the pick's own id and its season (`picked_in`), and the server reads the sessions it compares with (`pick_in_season` in
   `season_pairing.py`: the lineage match, every part, plus the embedded sessions added to it), each camper once and on one
   `by_session` row. `added_in` names the sessions added, each with its own figure, and one line under the comparison shows

@@ -536,12 +536,13 @@ class PickedSessions:
     """Each session added in, and its cabins → the matched session it is added to."""
 
     def named(self, sessions: Mapping[int, Any], records: Iterable[Any]) -> list[TodayPriorPart]:
-        """What was added in, each with its own campers among ``records``. One with nobody is left out, as Today does."""
-        counts = count_prior_by_session(records)
+        """What was added in, each with its own campers among ``records``: one in it and in its all-gender cabin once,
+        as every figure on the page counts them. One with nobody is left out, as Today does."""
+        held = list(records)
         return [
             TodayPriorPart(name=str(getattr(sessions[sid], "name", "") or ""), prior=n, folded=True)
             for sid in self.added_in
-            if (n := own_figure(sid, sessions, counts, None)) > 0
+            if (n := count_campers_once(held, with_ag(sessions, [sid]))) > 0
         ]
 
 
@@ -575,7 +576,7 @@ def scope_across_seasons(
     pick: SessionPick | None,
     duration: str | None = None,
 ) -> tuple[set[int], PickedSessions | None]:
-    """The sessions one of several seasons counts (Trends > Overview), and what a pick compares with there.
+    """The sessions one of several seasons counts (Trends > Overview, Waitlist), and what a pick compares with there.
 
     The season the pick was made in reads the session itself. Any other reads ``pick_in_season``: what Registration >
     Overview reads for that season. ``sessions_by_year`` holds whole seasons, the pick's own included.

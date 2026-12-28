@@ -258,11 +258,7 @@ class WaitlistService:
         # Everyone the page counts in a session added in, once: who still waits, and who was let in or is gone since,
         # unless that season's offers are no comparison (the page then shows neither)
         offers = [] if offers_recorded is False else accepted_in_scope + declined_in_scope
-        counted = {
-            (int(record.person_id), int(get_session_from_expand(record).cm_id)): record
-            for record in waitlisted_attendees + offers
-            if getattr(record, "person_id", None)
-        }.values()
+        counted = waitlisted_attendees + offers
 
         # --- Build per-session breakdown ---
         by_session: list[WaitlistSessionBreakdown] = []
