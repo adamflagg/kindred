@@ -43,7 +43,7 @@ export function useApiWithAuth() {
     // 503 when it could not check the token, and that session is still good. A sign-in made since
     // the request left (another tab) is not the one refused, and stays.
     if (response.status === 401 && (!pb.authStore.token || pb.authStore.token === sentToken)) {
-      noteUnsavedChange(fetchOptions.method)
+      noteUnsavedChange(fetchOptions.method, url)
       pb.authStore.clear()
       goToLogin()
     }
