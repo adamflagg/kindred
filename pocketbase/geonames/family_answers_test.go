@@ -124,10 +124,10 @@ func TestAFamilysSentenceIsReadWithTheGeoDataPermissionOnly(t *testing.T) {
 	for who, words := range map[string]bool{"viewer": false, "editor": true, "admin": true, "service": true} {
 		for path, all := range map[string]bool{
 			"persons/records": true,
-			"persons/records?fields=normalized_congregation":         true,
-			"attendees/records?expand=person":                        true,
-			"persons/records/" + first:                               false,
-			"persons/records?filter=" + url.QueryEscape("year=2026"): true,
+			"persons/records?fields=normalized_congregation":           true,
+			"attendees/records?expand=person":                          true,
+			"persons/records/" + first:                                 false,
+			"persons/records?filter=" + url.QueryEscape("year = 2026"): true,
 		} {
 			status, body := s.read(who, path)
 			if status != http.StatusOK {

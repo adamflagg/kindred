@@ -26,14 +26,15 @@ const (
 )
 
 // aboutFamily has the words of bunking/geo_normalizer/family_answers.py. No synagogue on Kindred's own
-// list has one of them; a Python test holds that.
+// list has one of them; a Python test holds that. Not "sons", "brothers" or "children", which synagogues
+// are named with ("Sons of ...").
 var aboutFamily = regexp.MustCompile(`(?i)\b(` +
 	`i|we|my|our|he|she|they|his|her|their` +
-	`|mom|mother|dad|father|parents?|husband|wife|son|daughter|brother|sister` +
-	`|grandmother|grandfather|grandparents?|kids?` +
+	`|moms?|mothers?|dads?|fathers?|parents?|husbands?|wife|wives|son|daughters?|brother|sisters?` +
+	`|grandmothers?|grandfathers?|grandparents?|grandmas?|grandpas?|kids?` +
 	`|members?|membership|attend\w*|particip\w*|belong\w*|affiliated|unaffiliated|enrolled` +
 	`|previously|formerly|currently|moved|moving|join|joined|joining|part of` +
-	`|none|not|did|\w+n['’]t|no longer|used to|occ?as\w*|active` +
+	`|none|not|did|\w+n['’]t|no longer|used to|looking for|occ?as\w*|active` +
 	`)\b`)
 
 // RegisterHooks keeps those sentences out of what PocketBase sends, on every persons row, expanded ones
