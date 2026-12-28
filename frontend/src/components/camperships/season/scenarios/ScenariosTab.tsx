@@ -406,7 +406,9 @@ export function ScenariosTab() {
       label="Scenarios"
       onRetry={() => void workspace.refetch()}
     >
-      {(data) => <Workspace workspace={data} />}
+      {/* Keyed by season: another season's typing, fit answer and notices never carry over (a cached season
+          doesn't unmount this). */}
+      {(data) => <Workspace key={data.year} workspace={data} />}
     </QueryGuard>
   )
 }

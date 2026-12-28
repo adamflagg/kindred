@@ -37,7 +37,8 @@ const message = (caught: unknown, fallback: string) =>
  * - `release` (leaving a box, or Enter) records the typed document in one PUT /draft: one trail row per release;
  *   a refusal (a conflict, a write that failed) keeps the typing and puts the server's words in `error`. A posted
  *   round's lock never refuses one: the sandbox never locks (owner, 2026-10-10). With no applications
- *   held yet, nothing is sent and the typing stays (disagreement 17);
+ *   held yet, nothing is sent and the typing stays (disagreement 17). A good tier figure beside a bad one stays
+ *   typed too: the bands need all three;
  * - every write (release, load, discard, keep, update, Use It) runs after the one before, in the order asked, so a
  *   load or a keep clicked while a box still holds typing waits for that typing to be recorded first;
  * - `error` stays until the next action: typing or another write clears it.
@@ -155,7 +156,9 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
           if (draft === null) return
           const sent = editsRef.current
           const out = applyEdits(draft.document, sent)
-          const good = new Map([...sent].filter(([key]) => !out.problems.has(key)))
+          const good = new Map(
+            [...sent].filter(([key]) => !out.problems.has(key) && !out.waiting.has(key))
+          )
           if (documentKey(out.document) !== documentKey(draft.document)) {
             settleDraft(
               await saveAidScenarioDraft(fetchWithAuth, year, {
@@ -166,14 +169,16 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
           }
           settleEdits(good)
         },
-        // Nothing typed, or only bad figures: nothing to record, and nothing on screen changes. Before any
+        // Nothing typed, or only bad figures and ones waiting for them: nothing to record, and nothing on screen changes. Before any
         // applications are held a trail row can't be written (§S5 M; disagreement 17): nothing is sent, the typing
         // stays in its boxes, and the next release after Update Applications records it.
         () => {
           const draft = draftRef.current
           if (draft === null || !heldRef.current || editsRef.current.size === 0) return true
           const out = applyEdits(draft.document, editsRef.current)
-          return [...editsRef.current.keys()].every((key) => out.problems.has(key))
+          return [...editsRef.current.keys()].every(
+            (key) => out.problems.has(key) || out.waiting.has(key)
+          )
         }
       ),
     [run, fetchWithAuth, year, settleDraft, settleEdits]

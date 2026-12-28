@@ -63,6 +63,37 @@ describe('the bands (§S5 F1)', () => {
     expect(tables(more)['teen']?.overrides).toEqual({ '3': { r1_pct: '25' } })
     expect(more.tiers.bands).toHaveLength(5)
   })
+
+  it('fills each new tier from the last tier there was, not from another new tier just typed', () => {
+    const typed = doc({
+      [TIER_COUNT]: '5',
+      [cellKey('r1', 'general', 5)]: '5',
+      [cellKey('cap', 'general', 5)]: '10',
+    })
+    const row = (d: Record<string, unknown> | undefined) => Object.values(d ?? {})
+    expect(row(tables(typed)['general']?.tiers)).toEqual(
+      ['90', '60', '20', '20', '5'].map((r1_pct) => ({ r1_pct }))
+    )
+    expect(row(caps(typed)['general']?.tiers)).toEqual(
+      ['95', '80', '50', '50', '10'].map((total_pct) => ({ total_pct }))
+    )
+  })
+
+  it('fills the same way whichever was typed first, and copies a last tier typed before the count', () => {
+    const cellFirst = doc({ [cellKey('r1', 'general', 5)]: '5', [TIER_COUNT]: '5' })
+    expect(tables(cellFirst)['general']?.tiers?.['4']).toEqual({ r1_pct: '20' })
+    const lastTyped = doc({ [cellKey('r1', 'general', 3)]: '30', [TIER_COUNT]: '4' })
+    expect(tables(lastTyped)['general']?.tiers?.['3']).toEqual({ r1_pct: '30' })
+    expect(tables(lastTyped)['general']?.tiers?.['4']).toEqual({ r1_pct: '30' })
+  })
+
+  it('leaves a removed tier out when its cell was typed too', () => {
+    const fewer = doc({ [TIER_COUNT]: '2', [cellKey('r1', 'general', 3)]: '15' })
+    expect(tables(fewer)['general']?.tiers).toEqual({
+      '1': { r1_pct: '90' },
+      '2': { r1_pct: '60' },
+    })
+  })
 })
 
 describe('bad figures (§S5 F; disagreement 6)', () => {
@@ -89,6 +120,24 @@ describe('bad figures (§S5 F; disagreement 6)', () => {
     expect(fixFirstWords(applied.problems, SANDBOX_DOC)).toBe(
       'Fix first: Minimum award (needs a figure)'
     )
+  })
+
+  it('says which good tier boxes wait for a bad one beside them', () => {
+    const waiting = applyEdits(
+      SANDBOX_DOC,
+      edits({
+        [TIER_COUNT]: '',
+        [TIER_WIDTH]: '35000',
+        [cellKey('r1', 'general', 5)]: '5',
+        [cellKey('r1', 'general', 1)]: '85',
+      })
+    )
+    expect(waiting.problems).toEqual(new Map([[TIER_COUNT, 'needs a figure']]))
+    expect([...waiting.waiting]).toEqual([TIER_WIDTH, cellKey('r1', 'general', 5)])
+    expect(waiting.document.tiers.bands).toEqual(SANDBOX_DOC.tiers.bands)
+    expect(Object.keys(tables(waiting.document)['general']?.tiers ?? {})).toEqual(['1', '2', '3'])
+    expect(tables(waiting.document)['general']?.tiers?.['1']).toEqual({ r1_pct: '85' })
+    expect(applyEdits(SANDBOX_DOC, edits({ [TIER_WIDTH]: '35000' })).waiting.size).toBe(0)
   })
 
   it('reads a blank income ceiling as none', () => {
