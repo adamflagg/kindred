@@ -9,7 +9,7 @@ import type { PreviewHousehold } from '../editor/editorPreview'
 import { isTypingAttempt } from '../../../kit/keyboard'
 import { RequestEditor } from '../editor/RequestEditor'
 import type { WalkEditorProps } from '../editor/useEditorWalk'
-import { appealTarget } from './gridEditor'
+import { appealTarget, askNote } from './gridEditor'
 
 function AppealEditor({
   row,
@@ -37,6 +37,7 @@ function AppealEditor({
       amountLabel="Round 2 ask"
       initialAmount={initialAmount}
       policy={REASON_POLICY.appeal_ask}
+      initialNote={askNote(row, 2)}
       today={campToday()}
       preview={preview}
       onAmountChange={onAmountChange}

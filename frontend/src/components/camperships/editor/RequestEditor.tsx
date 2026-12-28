@@ -102,6 +102,11 @@ interface RequestEditorProps {
   readonly amountLabel: string
   readonly initialAmount: number | null
   readonly policy: TextReasonPolicy
+  /**
+   * An ask already keyed: the note (or statement) it carries, '' for none. The editor opens on it, never on
+   * the note that fills itself in (owner 12-26, 207). Leave it out for a first ask.
+   */
+  readonly initialNote?: string | undefined
   /** Today on camp time, for the pre-filled note. */
   readonly today: string
   readonly preview: EditorPreview
@@ -267,7 +272,7 @@ interface Baseline {
  * - A Round 3 above the registrar's limit says it goes to finance (D79).
  */
 export function RequestEditor(props: RequestEditorProps) {
-  const noteStart = initialReason(props.policy, props.today)
+  const noteStart = props.initialNote ?? initialReason(props.policy, props.today)
   const [raw, setRaw] = useState(
     props.draft?.raw ?? (props.initialAmount === null ? '' : String(props.initialAmount))
   )
@@ -280,6 +285,7 @@ export function RequestEditor(props: RequestEditorProps) {
     note: noteStart,
   })
   const [seenInitial, setSeenInitial] = useState(props.initialAmount)
+  const [seenNote, setSeenNote] = useState(props.initialNote)
   const [tried, setTried] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
   // Set by a save; cleared by an edit or by a save finishing. A second Enter before either is
@@ -292,19 +298,43 @@ export function RequestEditor(props: RequestEditorProps) {
   const advanced = useRef<{ saved: Baseline; before: Baseline } | null>(null)
   const parsed = parseMoneyInput(raw)
 
-  const untouched =
-    reason === base.note &&
-    (parsed.kind === 'ok'
+  const noteUntouched = reason === base.note
+  const amountUntouched =
+    parsed.kind === 'ok'
       ? parsed.amount === base.amount
-      : parsed.kind === 'empty' && base.amount === null)
+      : parsed.kind === 'empty' && base.amount === null
+  const untouched = noteUntouched && amountUntouched
 
+  // Each field follows a refetch on its own while nothing is typed in it, so correcting one never
+  // writes a colleague's old value back in the other.
+  const [followed, setFollowed] = useState<{ readonly amount: number | null } | null>(null)
   if (props.initialAmount !== seenInitial) {
-    setSeenInitial(props.initialAmount)
-    if (untouched) {
-      setRaw(props.initialAmount === null ? '' : String(props.initialAmount))
-      setBase({ amount: props.initialAmount, note: base.note })
+    const amount = props.initialAmount
+    setSeenInitial(amount)
+    if (amountUntouched) {
+      setRaw(amount === null ? '' : String(amount))
+      setBase((b) => ({ ...b, amount }))
+      // Not after this editor's own save: that amount is on screen, and priced, already.
+      if (amount !== base.amount) setFollowed({ amount })
     }
   }
+  if (props.initialNote !== seenNote) {
+    const note = props.initialNote
+    setSeenNote(note)
+    if (noteUntouched && note !== undefined) {
+      setReason(note)
+      setBase((b) => ({ ...b, note }))
+    }
+  }
+
+  const priceTo = useRef(props.onAmountChange)
+  useEffect(() => {
+    priceTo.current = props.onAmountChange
+  })
+  // An amount that changed under the editor is priced like a typed one: the award shown is its own.
+  useEffect(() => {
+    if (followed !== null) priceTo.current(followed.amount)
+  }, [followed])
 
   useEffect(() => {
     amountRef.current?.focus()

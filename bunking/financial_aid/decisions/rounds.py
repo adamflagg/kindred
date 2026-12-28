@@ -88,6 +88,7 @@ class RoundState:
     ask: Decimal | None = None
     asked_on: date | None = None
     statement_of_need: str = ""
+    ask_note: str = ""  # the standing ask's note (Round 2's; a Round 3 ask carries its statement of need instead)
     award: Decimal | None = None
     approval: Approval = "not_needed"
     discretionary: Decimal | None = None
@@ -246,7 +247,13 @@ def _unmarked(state: RoundState) -> RoundState:
 def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     kind = event.kind
     if kind == "ask":
-        return replace(state, ask=event.amount, asked_on=event.effective_on, statement_of_need=event.statement_of_need)
+        return replace(
+            state,
+            ask=event.amount,
+            asked_on=event.effective_on,
+            statement_of_need=event.statement_of_need,
+            ask_note=event.note,
+        )
     if kind == "award" and event.decision_type:
         # CS-5: like `unmark`, a mark never changes a posted round (the type is part of the posted money).
         if state.posted:

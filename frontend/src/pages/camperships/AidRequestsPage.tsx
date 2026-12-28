@@ -1,5 +1,5 @@
 import { ListChecks } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
@@ -8,11 +8,13 @@ import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'
 import { KIT_BTN2, KIT_LINK_SM } from '../../kit/tokens'
 import { FilterChip, Toolbar } from '../../kit/Toolbar'
+import { EMPTY_NOTE_KEPT } from '../../components/camperships/editor/editor'
 import type { EditorSave } from '../../components/camperships/editor/RequestEditor'
 import { useEditorWalk } from '../../components/camperships/editor/useEditorWalk'
 import { toPlaceHref } from '../../components/camperships/money/moneyTabs'
 import { BulkConfirmDialog } from '../../components/camperships/requests/BulkConfirmDialog'
 import { IntakeBandLink } from '../../components/camperships/intake/IntakeBandLink'
+import { askDay, askNote } from '../../components/camperships/requests/gridEditor'
 import { GridEditorRow } from '../../components/camperships/requests/GridEditorRow'
 import { GridFiltersBar, ShowIdsToggle } from '../../components/camperships/requests/GridFiltersBar'
 import { MarchFileItem } from '../../components/camperships/requests/MarchFileButton'
@@ -277,13 +279,22 @@ export default function AidRequestsPage() {
     },
     [tickPosted, year]
   )
+  // The rows now, for `save`, which must stay stable (the walk and the table's key listener follow it).
+  const rowsNow = useRef(rows)
+  useEffect(() => {
+    rowsNow.current = rows
+  }, [rows])
   const save = useCallback(
-    (requestId: string, entry: EditorSave) =>
-      keyAsk({
+    async (requestId: string, entry: EditorSave) => {
+      const row = rowsNow.current?.find((r) => r.request_id === requestId)
+      const out = await keyAsk({
         requestId,
-        // Decision 14: an appeal is dated the day it is keyed, camp time.
-        body: { round: 2, amount: entry.amount, asked_on: campToday(), note: entry.reason },
-      }),
+        // Decision 14: a first appeal is dated the day it is keyed, camp time; a correction keeps that day.
+        body: { round: 2, amount: entry.amount, asked_on: askDay(row, 2), note: entry.reason },
+      })
+      if (out.written === 0 && entry.reason === '' && row && askNote(row, 2))
+        throw new Error(EMPTY_NOTE_KEPT)
+    },
     [keyAsk]
   )
   // Build ruling 2: a failure on a row the read no longer has is pruned, so it can't block a leave.
