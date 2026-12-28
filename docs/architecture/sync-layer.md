@@ -685,8 +685,13 @@ person it could not look up, and the sweep of the first three could then delete 
 
 Two reads don't stop the run, because what comes after them is still right; they are counted, so the run
 is failed all the same: the `persons` job's second read of the households, which links people already
-written, and the genders behind `enrollment_snapshots`, whose totals are kept. A CampMinder staff list
-the `persons` job cannot read is neither: the campers are synced, nobody is swept, and the job succeeds.
+written, and the genders behind `enrollment_snapshots`, whose totals are kept (counts by gender that an
+earlier run of the day stored stay too).
+
+Three failures are only logged, and the job succeeds. When the `persons` job cannot read CampMinder's
+staff list, the campers are synced and nobody is swept. When the daily custom answers jobs cannot read
+the aid families, or the person job the people never fetched before, they go on without them, because
+the weekend board needs the rest.
 
 A division CampMinder no longer puts under another loses the stored `parent_division`, as a session
 loses its `parent_id`. A run for a closed season keeps it, and so does a parent CampMinder still names

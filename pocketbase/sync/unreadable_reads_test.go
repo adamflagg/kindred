@@ -2,10 +2,12 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
@@ -479,33 +481,133 @@ func TestAnUnreadableTableIsNotAnEmptyOne(t *testing.T) {
 	}
 }
 
-// Without the persons a snapshot's counts by gender are all 0. The totals are right, so they are
-// kept, and the run says that something failed.
-func TestAnUnreadableGenderFailsTheSnapshots(t *testing.T) {
-	t.Parallel()
+// newSnapshotsFixture is one session with one enrolled boy.
+func newSnapshotsFixture(t *testing.T) core.App {
+	t.Helper()
 	app := newUnreadableReadsApp(t)
-	saveRecord(t, app, "camp_sessions", map[string]any{
+	ensureFields(t, app, "persons", &core.TextField{Name: "gender"})
+	session := saveRecord(t, app, "camp_sessions", map[string]any{
 		"cm_id": 5601, "year": quietTestYear, "session_type": sessionTypeMain,
+	})
+	saveRecord(t, app, "persons", map[string]any{"cm_id": 9300001, "year": quietTestYear, "gender": "M"})
+	saveRecord(t, app, attendeesCollection, map[string]any{
+		"person_id": 9300001, "session": session, "status_id": 2, "status": "enrolled", "year": quietTestYear,
 	})
 	snapshots := core.NewBaseCollection("enrollment_snapshots")
 	snapshots.Fields.Add(&core.TextField{Name: "snapshot_datetime"}, &core.NumberField{Name: "year"},
-		&core.NumberField{Name: "session_cm_id"})
+		&core.NumberField{Name: "session_cm_id"}, &core.NumberField{Name: "enrolled_count"},
+		&core.NumberField{Name: "enrolled_male_count"})
 	saveCollection(t, app, snapshots)
-	failing := &failingReadApp{App: app, fail: nthPlainRead("persons", 1)}
-	s := NewEnrollmentSnapshotsSync(failing)
+	return app
+}
+
+// failingFirstApp refuses the reads of one collection that ask for its first match.
+type failingFirstApp struct {
+	core.App
+	collection string
+}
+
+func (a *failingFirstApp) FindFirstRecordByFilter(
+	collection any, filter string, params ...dbx.Params,
+) (*core.Record, error) {
+	if collection == a.collection {
+		return nil, errors.New("database is locked")
+	}
+	return a.App.FindFirstRecordByFilter(collection, filter, params...) //nolint:wrapcheck // a stand-in
+}
+
+// Without the persons a snapshot's counts by gender are not known. The totals are right, so they are
+// kept, and the run says that something failed. Counts an earlier run of the day stored stay.
+func TestAnUnreadableGenderFailsTheSnapshots(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		earlier bool // a good run came before it on the same day
+		male    int
+	}{
+		{"the first run of the day", false, 0},
+		{"a later run of the day", true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			app := newSnapshotsFixture(t)
+			failing := &failingReadApp{App: app, fail: func(string, string, string) bool { return false }}
+			s := NewEnrollmentSnapshotsSync(failing)
+			s.Year = quietTestYear
+			if tc.earlier {
+				if status := quietVerdict(s); status.Status != statusSuccess {
+					t.Fatalf("the earlier run: status = %q, error = %q", status.Status, status.Error)
+				}
+			}
+			failing.fail = nthPlainRead("persons", 1)
+
+			status := quietVerdict(s)
+
+			if failing.refused != 1 {
+				t.Fatalf("%d reads were refused, want 1", failing.refused)
+			}
+			rows, err := app.FindRecordsByFilter("enrollment_snapshots", "session_cm_id = 5601", "", 0, 0)
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("%d snapshots, error %v; want 1", len(rows), err)
+			}
+			if total, male := rows[0].GetInt("enrolled_count"), rows[0].GetInt("enrolled_male_count"); total != 1 ||
+				male != tc.male {
+				t.Errorf("enrolled = %d, boys = %d; want 1 and %d", total, male, tc.male)
+			}
+			if status.Status != statusFailed || status.Error != "1 database operations failed" {
+				t.Errorf("status = %q, error = %q; want %q and one failed database operation",
+					status.Status, status.Error, statusFailed)
+			}
+		})
+	}
+}
+
+// The day's stored snapshot is looked up before it is written again. A lookup that failed was taken
+// for "none yet", and the session got a second one: the unique index holds the time, not the day.
+func TestAnUnreadableSnapshotIsNotAMissingOne(t *testing.T) {
+	t.Parallel()
+	app := newSnapshotsFixture(t)
+	s := NewEnrollmentSnapshotsSync(app)
 	s.Year = quietTestYear
+	if status := quietVerdict(s); status.Status != statusSuccess {
+		t.Fatalf("the first run: status = %q, error = %q", status.Status, status.Error)
+	}
+	s.App = &failingFirstApp{App: app, collection: "enrollment_snapshots"}
 
 	status := quietVerdict(s)
 
-	if failing.refused != 1 {
-		t.Fatalf("%d reads were refused, want 1", failing.refused)
-	}
 	if n := countRows(t, app, "enrollment_snapshots", "session_cm_id = 5601"); n != 1 {
-		t.Errorf("%d snapshots, want 1", n)
+		t.Errorf("%d snapshots of the session on one day, want 1", n)
 	}
 	if status.Status != statusFailed || status.Error != "1 database operations failed" {
 		t.Errorf("status = %q, error = %q; want %q and one failed database operation",
 			status.Status, status.Error, statusFailed)
+	}
+}
+
+// The server keeps one attendees job for every run. A session deleted between two of them is no
+// longer a known one: its enrollments are left out, as they are after a restart.
+func TestADeletedSessionIsForgottenByTheNextAttendeesRun(t *testing.T) {
+	t.Parallel()
+	app := storedAttendees(t, 0)
+	s := NewAttendeesSync(app, newParallelTestCampMinderClient(t, quietTestYear))
+	if err := s.loadSessionIDs(); err != nil || !s.sessionCMIDs["5601"] {
+		t.Fatalf("the first load: %v, error %v; want session 5601", s.sessionCMIDs, err)
+	}
+	session, err := app.FindFirstRecordByFilter("camp_sessions", "cm_id = 5601")
+	if err != nil {
+		t.Fatalf("find the session: %v", err)
+	}
+	if err := app.Delete(session); err != nil {
+		t.Fatalf("delete the session: %v", err)
+	}
+
+	if err := s.loadSessionIDs(); err != nil {
+		t.Fatalf("the second load: %v", err)
+	}
+
+	if len(s.sessionCMIDs) != 0 {
+		t.Errorf("sessions = %v after the only one was deleted, want none", s.sessionCMIDs)
 	}
 }
 
@@ -611,5 +713,45 @@ func TestADivisionThatLosesItsParentLosesItInKindredToo(t *testing.T) {
 				t.Errorf("the same answer again wrote something: %+v", again)
 			}
 		})
+	}
+}
+
+// The link to a parent is written after the division itself. Each division counts once, whether the
+// link is the only change or not.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestADivisionThatMovesIsCountedOnce(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+	app := newQuietLookupsApp(t)
+	ensureFields(t, app, "divisions", &core.TextField{Name: "description"},
+		&core.BoolField{Name: "assign_on_enrollment"}, &core.BoolField{Name: "staff_only"})
+	run := func(name string, parentID int) Stats {
+		t.Helper()
+		serveCampMinder(t, fakeCampMinder{"divisions": {
+			{"ID": 1, "Name": "Upper"}, {"ID": 2, "Name": "Middle"}, {"ID": 3, "Name": name, "SubOfDivisionID": parentID},
+		}})
+		s := NewDivisionsSync(app, newTestCampMinderClient(t, quietTestYear))
+		if err := s.Sync(context.Background()); err != nil {
+			t.Fatalf("Sync: %v", err)
+		}
+		return s.Stats
+	}
+	for _, tc := range []struct {
+		step             string
+		name             string
+		parent           int
+		created, updated int
+		skipped          int
+	}{
+		{"new, with a parent", "Lower", 1, 3, 0, 0},
+		{"only the parent changes", "Lower", 2, 0, 1, 2},
+		{"the name and the parent change", "Lowest", 1, 0, 1, 2},
+		{"nothing changes", "Lowest", 1, 0, 0, 3},
+	} {
+		if got := run(tc.name, tc.parent); got.Created != tc.created || got.Updated != tc.updated ||
+			got.Skipped != tc.skipped {
+			t.Errorf("%s: created %d, updated %d, skipped %d; want %d, %d, %d", tc.step,
+				got.Created, got.Updated, got.Skipped, tc.created, tc.updated, tc.skipped)
+		}
 	}
 }

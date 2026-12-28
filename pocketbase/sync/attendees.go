@@ -185,6 +185,9 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 func (s *AttendeesSync) loadSessionIDs() error {
 	slog.Info("Loading session CampMinder IDs")
 
+	// Afresh: the server keeps this service between runs, and a session may be deleted meanwhile.
+	s.sessionCMIDs = make(map[string]bool)
+
 	// Use PaginateRecords which will automatically add year filtering
 	// for the camp_sessions collection
 	if err := s.PaginateRecords("camp_sessions", "", func(record *core.Record) error {

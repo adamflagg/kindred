@@ -66,6 +66,7 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 
 	// Track parent division IDs for second pass
 	parentDivisionIDs := make(map[int]int) // cm_id -> parent_cm_id
+	skipped := make(map[int]bool)          // the divisions the first pass found unchanged
 
 	// Divisions have no season. A run for a closed season keeps a parent CampMinder no longer
 	// names, as a session keeps its own there (sessions.go).
@@ -111,15 +112,17 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 		// Process the record using cm_id as key
 		compareFields := []string{"cm_id", "name", "description", "start_grade_id", "end_grade_id",
 			"gender_id", "capacity", "assign_on_enrollment", "staff_only", "parent_division"}
+		before := s.Stats.Skipped
 		if err := s.ProcessSimpleRecordGlobal("divisions", cmID, pbData, existingRecords, compareFields); err != nil {
 			slog.Error("Error processing division", "cm_id", cmID, "error", err)
 			s.Stats.Errors++
 		}
+		skipped[cmID] = s.Stats.Skipped > before
 	}
 
 	// Second pass: Resolve parent_division relations
 	if len(parentDivisionIDs) > 0 {
-		if err := s.resolveParentDivisionRelations(parentDivisionIDs); err != nil {
+		if err := s.resolveParentDivisionRelations(parentDivisionIDs, skipped); err != nil {
 			slog.Error("Error resolving parent division relations", "error", err)
 			s.Stats.Errors++
 		}
@@ -153,8 +156,9 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	return nil
 }
 
-// resolveParentDivisionRelations updates division records with parent_division relations
-func (s *DivisionsSync) resolveParentDivisionRelations(parentDivisionIDs map[int]int) error {
+// resolveParentDivisionRelations updates division records with parent_division relations. skipped
+// names the divisions the first pass counted as unchanged; one whose parent changes is an update.
+func (s *DivisionsSync) resolveParentDivisionRelations(parentDivisionIDs map[int]int, skipped map[int]bool) error {
 	slog.Debug("Checking parent division relations", "divisions_with_parents", len(parentDivisionIDs))
 
 	// Build a map of cm_id -> PocketBase record ID
@@ -204,6 +208,10 @@ func (s *DivisionsSync) resolveParentDivisionRelations(parentDivisionIDs map[int
 			s.Stats.Errors++
 		} else {
 			updated++
+			if skipped[cmID] {
+				s.Stats.Updated++
+				s.Stats.Skipped--
+			}
 		}
 	}
 

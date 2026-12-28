@@ -193,6 +193,7 @@ var serialGroups = []struct {
 			"TestAnUnreadableSecondReadOfHouseholdsFailsThePersonsRun",
 			"TestAnUnreadableLookupStopsTheAttendeesRun",
 			"TestADivisionThatLosesItsParentLosesItInKindredToo",
+			"TestADivisionThatMovesIsCountedOnce",
 			"TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered",
 			"TestTheDefinitionSweepKeepsAnUncollectedQuestion",
 			"TestTheDefinitionsSyncRemembersARename",
