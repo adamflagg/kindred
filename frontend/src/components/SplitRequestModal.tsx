@@ -12,6 +12,7 @@ import { FailedLine } from '../kit/QueryGuard'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2, KIT_NOTE_SCROLL } from '../kit/tokens'
+import { unreadWords } from '../utils/failedReads'
 import { formatSourceField } from '../utils/formatSourceField'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import { ageWishText } from './requestEditableHelpers'
@@ -53,6 +54,8 @@ interface SplitRequestModalProps {
   isLoadingSourceLinks?: boolean
   /** The merged requests could not be read, so `sourceLinks` holds only the one being split. */
   sourceLinksFailed?: boolean
+  /** Their last refresh failed: one merged in since may be missing. */
+  sourceLinksStale?: boolean
   /** The kept request's own source could not be read, and nothing else tells it. */
   ownSourceFailed?: boolean
   onRetrySources?: (() => void) | undefined
@@ -111,6 +114,7 @@ function SplitRequestForm({
   sourceLinks,
   isLoadingSourceLinks = false,
   sourceLinksFailed = false,
+  sourceLinksStale = false,
   ownSourceFailed = false,
   onRetrySources,
   onSplitComplete,
@@ -386,10 +390,13 @@ function SplitRequestForm({
             </StateLine>
           )}
 
-          {(sourceLinksFailed || ownSourceFailed) && (
+          {(sourceLinksFailed || ownSourceFailed || sourceLinksStale) && (
             <FailedLine onRetry={onRetrySources} className="mt-2">
-              Couldn&apos;t load{' '}
-              {sourceLinksFailed ? 'the merged requests' : "this request's own source"}.
+              {sourceLinksFailed
+                ? "Couldn't load the merged requests."
+                : ownSourceFailed
+                  ? unreadWords("Couldn't load this request's own source.", sourceLinksStale)
+                  : undefined}
             </FailedLine>
           )}
 

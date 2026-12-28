@@ -79,6 +79,7 @@ vi.mock('../hooks/camper', () => ({
     allBunkRequests: [],
     isLoading: false,
     error: mockRequestsError,
+    unread: mockRequestsError !== null,
   }),
 }))
 
@@ -479,7 +480,7 @@ describe('CamperDetail when the bunk requests cannot be read', () => {
     mockAuthValue = { user: { is_admin: true, cached_permissions: [] }, isLoading: false }
     mockRequestsError = new Error('boom')
     renderDetail()
-    expect(await screen.findByText("Couldn't load bunk requests")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load bunk requests.")).toBeInTheDocument()
     expect(screen.queryByText('No bunk requests on file')).toBeNull()
     expect(screen.queryByText(/0 requests/)).toBeNull()
   })
@@ -487,7 +488,7 @@ describe('CamperDetail when the bunk requests cannot be read', () => {
   it('still says there are none when the read worked and found none', async () => {
     renderDetail()
     expect(await screen.findByText('No bunk requests on file')).toBeInTheDocument()
-    expect(screen.queryByText("Couldn't load bunk requests")).toBeNull()
+    expect(screen.queryByText(/Couldn't load bunk requests/)).toBeNull()
   })
 })
 

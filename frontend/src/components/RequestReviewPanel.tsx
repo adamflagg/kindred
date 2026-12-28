@@ -2,6 +2,7 @@ import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { ownSourceField } from '../utils/ownSourceField'
+import { unreadWords } from '../utils/failedReads'
 import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { liveRequestsFilter } from '../hooks/session/pendingRequests'
@@ -461,6 +462,7 @@ export default function RequestReviewPanel({
     data: absorbedRequestsData = [],
     isLoading: isLoadingAbsorbedRequests,
     isLoadingError: absorbedRequestsFailed,
+    isRefetchError: absorbedRequestsStale,
     refetch: refetchAbsorbedRequests,
   } = useQuery({
     queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
@@ -575,6 +577,7 @@ export default function RequestReviewPanel({
     data: expandedSourceLinksData = [],
     isLoading: isLoadingExpandedSourceLinks,
     isLoadingError: expandedSourceLinksFailed,
+    isRefetchError: expandedSourceLinksStale,
     refetch: refetchExpandedSourceLinks,
   } = useQuery({
     queryKey: ['expanded-source-links', expandedMergedRequestId],
@@ -1343,6 +1346,15 @@ export default function RequestReviewPanel({
                                       <h4 className="text-foreground mb-2 text-sm font-semibold">
                                         Contributing Sources
                                       </h4>
+                                      {/* By `Busy`, so it joins the page's own line when both failed. */}
+                                      <Busy
+                                        busy={false}
+                                        what={undefined}
+                                        refreshFailed={expandedSourceLinksStale}
+                                        onRetry={() => void refetchExpandedSourceLinks()}
+                                      >
+                                        {null}
+                                      </Busy>
                                       {isLoadingExpandedSourceLinks ? (
                                         <StateLine loading as="div">
                                           Loading source details...
@@ -1643,9 +1655,10 @@ export default function RequestReviewPanel({
             sourceLinks={sourceLinks}
             isLoadingSourceLinks={isLoadingSourceLinks}
             sourceLinksFailed={absorbedRequestsFailed}
+            sourceLinksStale={absorbedRequestsStale}
             ownSourceFailed={ownSourceLinkFailed && splitOwnSource === SOURCE_UNREAD}
             onRetrySources={() => {
-              if (absorbedRequestsFailed) void refetchAbsorbedRequests()
+              if (absorbedRequestsFailed || absorbedRequestsStale) void refetchAbsorbedRequests()
               if (ownSourceLinkFailed) void refetchOwnSourceLink()
             }}
             onSplitComplete={() => {
@@ -1795,9 +1808,7 @@ export default function RequestReviewPanel({
       what={undefined}
       refreshFailed={requestsStale || namesFailed || namesStale}
       failedWords={
-        namesFailed
-          ? `Couldn't load the campers' names.${requestsStale ? ' The last refresh failed, so this may be out of date.' : ''}`
-          : undefined
+        namesFailed ? unreadWords("Couldn't load the campers' names.", requestsStale) : undefined
       }
       onRetry={() => {
         if (requestsStale) void refetchRequests()

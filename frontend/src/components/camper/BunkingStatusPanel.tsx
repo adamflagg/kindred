@@ -24,6 +24,7 @@ import type {
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { SourceField } from '../../types/sourceField'
 import { Card } from '../../kit/CardSurface'
+import { FailedLine } from '../../kit/QueryGuard'
 import { StateLine } from '../../kit/States'
 import { KIT_BTN2 } from '../../kit/tokens'
 
@@ -62,6 +63,7 @@ interface BunkingStatusPanelProps {
   allBunkRequests: EnhancedBunkRequest[]
   /** The requests could not be read: say so, never "none on file". */
   requestsFailed?: boolean
+  onRetryRequests?: (() => void) | undefined
   agePreferenceRequests: EnhancedBunkRequest[]
   /**
    * Lookup function returning {satisfied, detail} for a given request id.
@@ -84,6 +86,7 @@ export function BunkingStatusPanel({
   sessionShortName,
   allBunkRequests,
   requestsFailed = false,
+  onRetryRequests,
   agePreferenceRequests,
   getRequestSatisfaction,
   camperSatisfaction,
@@ -372,7 +375,9 @@ export function BunkingStatusPanel({
         ) : (
           <div className="py-4 text-center">
             {requestsFailed ? (
-              <StateLine tone="error">Couldn't load bunk requests</StateLine>
+              <FailedLine onRetry={onRetryRequests} className="">
+                Couldn&apos;t load bunk requests.
+              </FailedLine>
             ) : (
               <StateLine>No bunk requests on file</StateLine>
             )}

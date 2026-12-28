@@ -562,7 +562,11 @@ export default function AllCampersView() {
               </button>
             )}
 
-            <Link to="/manage" className={KIT_GLYPH_BTN_ON_GREEN} title="Admin Settings">
+            <Link
+              to={keepSeason('/manage', search)}
+              className={KIT_GLYPH_BTN_ON_GREEN}
+              title="Admin Settings"
+            >
               <Settings className="h-4 w-4" />
             </Link>
           </div>

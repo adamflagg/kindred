@@ -6,7 +6,7 @@
  */
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
@@ -18,6 +18,7 @@ import {
   KIT_ROW_RULE,
   KIT_SMALL,
 } from '../../../../kit/tokens'
+import { keepSeason } from '../../../../utils/programUrls'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
@@ -133,6 +134,7 @@ function Changed({ children }: { children: string }) {
 }
 
 export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
+  const { search } = useLocation()
   const [boxRef, width] = useBoxWidth()
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
   const cancelled = p.cancelled ?? NO_SESSIONS
@@ -287,7 +289,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
                 ? 'Fees are on their way from the season record… '
                 : ''}
             Fees are set on{' '}
-            <Link to="/manage/registration" className={KIT_LINK_SM}>
+            <Link to={keepSeason('/manage/registration', search)} className={KIT_LINK_SM}>
               Manage › Registration ›
             </Link>
           </span>

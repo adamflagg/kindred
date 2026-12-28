@@ -212,4 +212,46 @@ describe('RequestReviewPanel when the list cannot be read', () => {
     expect(await screen.findByText('Asked for Tariq')).toBeInTheDocument()
     expect(screen.queryByText("Couldn't load the source details.")).not.toBeInTheDocument()
   })
+
+  describe("a merged request's sources, read before", () => {
+    const openRow = async () => {
+      reads.sources.mockResolvedValue([
+        { original_request: 'o1', source_field: 'share_bunk_with', parse_notes: 'Asked for Tariq' },
+      ])
+      renderPanel()
+      await screen.findByText('1 total')
+      fireEvent.click(screen.getByTestId('request-row-expand-button'))
+      await screen.findByText('Asked for Tariq')
+    }
+
+    it('stay under one line when a later refresh of them fails, until Try again works', async () => {
+      await openRow()
+      reads.sources.mockImplementationOnce(failing)
+      await act(() => client.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() }))
+      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+      expect(screen.getByText('Asked for Tariq')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    })
+
+    it("join the page's own line when both failed", async () => {
+      await openRow()
+      reads.requests.mockImplementation(failing)
+      reads.sources.mockImplementation(failing)
+      await act(() => client.invalidateQueries())
+      await waitFor(() =>
+        expect(client.getQueryState([...queryKeys.expandedSourceLinksPrefix(), 'r1'])?.status).toBe(
+          'error'
+        )
+      )
+      expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+
+      reads.requests.mockResolvedValue([REQUEST])
+      reads.sources.mockResolvedValue([])
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+      expect(screen.getByText('Source details not available')).toBeInTheDocument()
+    })
+  })
 })

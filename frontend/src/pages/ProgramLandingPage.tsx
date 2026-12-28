@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { type Program, useProgram } from '../contexts/ProgramContext'
-import { getProgramHomeUrl } from '../utils/programUrls'
+import { getProgramHomeUrl, keepSeason } from '../utils/programUrls'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { useGlowGroup } from '../kit/useGlowGroup'
 import { getCampName } from '../config/branding'
@@ -165,6 +165,7 @@ function ProgramCard({
 
 export default function ProgramLandingPage() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const { setProgram } = useProgram()
   const glow = useGlowGroup<HTMLDivElement>()
   const { hasPermission } = usePermissions()
@@ -177,7 +178,7 @@ export default function ProgramLandingPage() {
 
   const handleProgramSelect = (program: Program) => {
     setProgram(program)
-    void navigate(getProgramHomeUrl(program))
+    void navigate(keepSeason(getProgramHomeUrl(program), search))
   }
 
   return (

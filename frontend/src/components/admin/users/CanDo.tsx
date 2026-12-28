@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { ArrowUpRight, Check, Minus } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
 import { TEXT_LOOK } from '../../../kit/textLooks'
+import { keepSeason } from '../../../utils/programUrls'
 
 interface Screen {
   name: string
@@ -11,9 +12,10 @@ interface Screen {
 
 /** A screen a permission opens. The arrow leads; size comes from the parent. */
 export function ScreenLink({ screen }: { screen: Screen }) {
+  const { search } = useLocation()
   return (
     <Link
-      to={screen.path}
+      to={keepSeason(screen.path, search)}
       className="text-primary inline-flex items-center gap-[3px] font-medium whitespace-nowrap hover:underline"
     >
       <ArrowUpRight className="h-[13px] w-[13px] flex-shrink-0" />

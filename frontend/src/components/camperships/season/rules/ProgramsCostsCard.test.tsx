@@ -28,7 +28,9 @@ vi.mock('../../../../hooks/camperships/useAidRulesWrites', () => ({
 }))
 
 // The card links to Manage › Registration, so every render sits in a router (the rerender keeps it).
-const inRouter = (ui: ReactElement) => <MemoryRouter>{ui}</MemoryRouter>
+const inRouter = (ui: ReactElement, at = '/') => (
+  <MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>
+)
 function render(ui: ReactElement) {
   const out = rtlRender(inRouter(ui))
   return { ...out, rerender: (next: ReactElement) => out.rerender(inRouter(next)) }
@@ -824,4 +826,12 @@ describe('a season of weekends', () => {
     const { container } = edit()
     expect(container.innerHTML).not.toContain('var(--border)')
   })
+})
+
+it("links to Manage › Registration in the season the address names, for that season's fees", () => {
+  rtlRender(inRouter(<ProgramsCostsCard {...props()} />, '/aid/season/rules?year=2026'))
+  expect(screen.getByRole('link', { name: /Manage › Registration/ })).toHaveAttribute(
+    'href',
+    '/manage/registration?year=2026'
+  )
 })

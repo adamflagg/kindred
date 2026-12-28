@@ -351,9 +351,7 @@ describe('CamperDetailsPanel', () => {
       mockGetFullListBunkRequests.mockRejectedValue(new Error('read timed out'))
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
-      expect(
-        await screen.findByText("Couldn't load bunk requests. Try refreshing.")
-      ).toBeInTheDocument()
+      expect(await screen.findByText("Couldn't load bunk requests.")).toBeInTheDocument()
     })
 
     it("says the camper's siblings could not be read, instead of leaving the section out", async () => {
@@ -361,7 +359,11 @@ describe('CamperDetailsPanel', () => {
       mockGetListPersons.mockRejectedValue(new Error('read timed out'))
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
-      expect(await screen.findByText("Couldn't load siblings. Try refreshing.")).toBeInTheDocument()
+      expect(await screen.findByText("Couldn't load siblings.")).toBeInTheDocument()
+
+      mockGetListPersons.mockResolvedValue({ items: [EMMA], totalItems: 1 })
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(screen.queryByText("Couldn't load siblings.")).toBeNull())
     })
 
     it('surfaces loading state for the parent-input fetch (#1558)', async () => {

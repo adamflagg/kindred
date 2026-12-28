@@ -19,6 +19,8 @@ export interface UseAllBunkRequestsResult {
   allBunkRequests: EnhancedBunkRequest[]
   isLoading: boolean
   error: Error | null
+  /** Asked for and never read. It stays so while they are asked for again, when `error` is gone. */
+  unread: boolean
   /** The last refresh failed; what was read before stays on screen. */
   refreshFailed: boolean
 }
@@ -27,12 +29,7 @@ export function useAllBunkRequests(
   personCmId: number | undefined,
   currentYear: number
 ): UseAllBunkRequestsResult {
-  const {
-    data: allBunkRequests = [],
-    isLoading,
-    error,
-    isRefetchError,
-  } = useQuery<EnhancedBunkRequest[]>({
+  const { data, isLoading, error, isFetched, isRefetchError } = useQuery<EnhancedBunkRequest[]>({
     queryKey: queryKeys.personAllBunkRequests(personCmId, currentYear),
     queryFn: async () => {
       if (!personCmId) {
@@ -90,9 +87,10 @@ export function useAllBunkRequests(
   })
 
   return {
-    allBunkRequests,
+    allBunkRequests: data ?? [],
     isLoading,
     error: error,
+    unread: isFetched && data === undefined,
     refreshFailed: isRefetchError,
   }
 }

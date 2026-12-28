@@ -19,6 +19,11 @@ export function readFailure({
   return error ? 'stale' : null
 }
 
+/** Words for something never read, and the usual sentence after them when what is on screen could not be refreshed either. */
+export function unreadWords(words: string, alsoStale: boolean): string {
+  return alsoStale ? `${words} The last refresh failed, so this may be out of date.` : words
+}
+
 /**
  * What a page that compares two years says in its one line (`FailedLine`), and what that line's Try again asks for:
  * only the reads that failed. The page fails only when `main`, the season on screen, was never read. Another year never
@@ -70,9 +75,11 @@ export function failedReads({
   return {
     error: main.error ?? (compareUnread ? compare.error : null) ?? stale?.error ?? null,
     words:
-      unread && [main, ...beside].some((read) => read.error)
-        ? `${unread} The last refresh failed, so this may be out of date.`
-        : unread,
+      unread &&
+      unreadWords(
+        unread,
+        [main, ...beside].some((read) => read.error)
+      ),
     compareUnread,
     askingAgain,
     retry: () => failed.forEach((read) => void read?.refetch()),

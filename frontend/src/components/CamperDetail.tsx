@@ -5,7 +5,8 @@
  * delegates rendering to extracted UI components.
  */
 import { useEffect, useMemo } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useLocation, useParams, useSearchParams } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
@@ -52,7 +53,7 @@ import type {
   OriginalBunkData,
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
-import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { ErrorPanel, LoadingBlock } from '../kit/States'
 import { FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { KIT_BTN } from '../kit/tokens'
@@ -92,6 +93,8 @@ interface CamperDetailBodyProps {
   allBunkRequests: EnhancedBunkRequest[]
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
+  /** Asks again for every read on the page that failed. */
+  onRetryFailedReads: () => void
   originalBunkData: OriginalBunkData | null | undefined
   /** The read failed and there is nothing to show in its place. */
   originalBunkDataFailed: boolean
@@ -120,6 +123,7 @@ function CamperDetailBody({
   person,
   allBunkRequests,
   requestsFailed,
+  onRetryFailedReads,
   originalBunkData,
   originalBunkDataFailed,
   siblings,
@@ -261,6 +265,7 @@ function CamperDetailBody({
                 sessionShortName={sessionShortName}
                 allBunkRequests={allBunkRequests}
                 requestsFailed={requestsFailed}
+                onRetryRequests={onRetryFailedReads}
                 agePreferenceRequests={agePreferenceRequests}
                 getRequestSatisfaction={getRequestSatisfaction}
                 camperSatisfaction={camperSatisfaction}
@@ -272,9 +277,9 @@ function CamperDetailBody({
               )}
 
               {canManageBunking && originalBunkDataFailed && (
-                <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
-                  Couldn&apos;t load parent input. Try refreshing.
-                </StateLine>
+                <FailedLine onRetry={onRetryFailedReads} className="px-3 py-2">
+                  Couldn&apos;t load parent input.
+                </FailedLine>
               )}
 
               {/* Parsed Bunk Requests (admin only) */}
@@ -322,6 +327,7 @@ export default function CamperDetail() {
   const parsedYearParam = yearParam !== null ? Number(yearParam) : NaN
   const currentYear =
     Number.isInteger(parsedYearParam) && parsedYearParam > 0 ? parsedYearParam : appCurrentYear
+  const { search } = useLocation()
   const { hasPermission, isAdmin } = usePermissions()
   const canManageBunking = hasPermission(Permission.BUNKING_MANAGE)
 
@@ -401,7 +407,7 @@ export default function CamperDetail() {
   // Fetch all bunk requests using extracted hook
   const {
     allBunkRequests,
-    error: requestsError,
+    unread: requestsUnread,
     refreshFailed: requestsStale,
   } = useAllBunkRequests(camper?.person_cm_id, currentYear)
 
@@ -473,7 +479,7 @@ export default function CamperDetail() {
         <div className="space-y-6">
           {refreshFailed && <FailedLine onRetry={retryFailedReads} className="" />}
           <RecordCardHead
-            back={{ to: '/campers', label: '← Back to All Campers' }}
+            back={{ to: keepSeason('/campers', search), label: '← Back to All Campers' }}
             title={
               <>
                 {displayPerson.first_name} {displayPerson.last_name}
@@ -514,7 +520,8 @@ export default function CamperDetail() {
         appCurrentYear={appCurrentYear}
         person={person}
         allBunkRequests={allBunkRequests}
-        requestsFailed={requestsError !== null && !requestsStale}
+        requestsFailed={requestsUnread}
+        onRetryFailedReads={retryFailedReads}
         originalBunkData={originalBunkData}
         originalBunkDataFailed={originalBunkDataError !== null}
         siblings={siblings}

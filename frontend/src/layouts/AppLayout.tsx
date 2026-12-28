@@ -404,7 +404,7 @@ export const AppLayout = () => {
                       onClick={() => {
                         clearProgram()
                         setIsProgramMenuOpen(false)
-                        void navigate('/')
+                        void navigate(keepSeason('/', location.search))
                       }}
                       className={menuItemClass('account-muted')}
                     >
@@ -519,7 +519,7 @@ export const AppLayout = () => {
 
                       {/* Menu items */}
                       <Link
-                        to="/user"
+                        to={keepSeason('/user', location.search)}
                         onClick={() => setIsUserMenuOpen(false)}
                         className={menuItemClass('account')}
                       >
@@ -527,7 +527,7 @@ export const AppLayout = () => {
                         My Account
                       </Link>
                       <Link
-                        to="/users"
+                        to={keepSeason('/users', location.search)}
                         onClick={() => setIsUserMenuOpen(false)}
                         className={menuItemClass(
                           'account',

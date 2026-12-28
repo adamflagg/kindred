@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SyncStatus, SyncStatusResponse } from '../hooks/useSyncStatusAPI'
@@ -89,11 +89,17 @@ vi.mock('../hooks/useCanViewAs', () => ({ useCanViewAs: () => false }))
 import { forgetStaleRefetches } from '../hooks/useStaleSync'
 import { AppLayout } from './AppLayout'
 
+function Where() {
+  const { pathname, search } = useLocation()
+  return <div data-testid="where">{pathname + search}</div>
+}
+
 function open(route: string) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[route]}>
         <AppLayout />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -202,7 +208,7 @@ describe("Summer's bar is about the season on screen", () => {
   })
 })
 
-describe('the ways into Debug and Manage keep the season', () => {
+describe('the ways out of the top bar keep the season', () => {
   beforeEach(() => {
     isAdmin = true
   })
@@ -218,5 +224,14 @@ describe('the ways into Debug and Manage keep the season', () => {
     )
     fireEvent.click(screen.getByText('Test User'))
     expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute('href', `/manage${season}`)
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', `/users${season}`)
+    expect(screen.getByRole('link', { name: 'My Account' })).toHaveAttribute(
+      'href',
+      `/user${season}`
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Summer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Programs' }))
+    expect(screen.getByTestId('where').textContent).toBe(`/${season}`)
   })
 })

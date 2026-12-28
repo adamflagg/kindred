@@ -427,6 +427,35 @@ describe('CamperRequestSummary', () => {
     })
   })
 
+  it("says both when the names were never read and the list's own refresh fails too", async () => {
+    mockGetFullList.mockImplementation(({ filter }: { filter: string }) =>
+      filter.includes('requester_id')
+        ? Promise.resolve(mockRequests)
+        : Promise.reject(new Error('Network error'))
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    rtlRender(
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />
+        </BrowserRouter>
+      </QueryClientProvider>
+    )
+    const names = await screen.findByText(/Couldn't load the campers' names/)
+    expect(names).not.toHaveTextContent(/The last refresh failed/)
+
+    mockGetFullList.mockRejectedValue(new Error('Network error'))
+    await act(() => queryClient.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toHaveTextContent(
+      "Couldn't load the campers' names. The last refresh failed, so this may be out of date."
+    )
+
+    mockFetch()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    expect(screen.queryByText(/Couldn't load the campers' names/)).not.toBeInTheDocument()
+  })
+
   it("keeps the list, and the line above it, until the campers' names are read", async () => {
     // A camper without a name reads "Unknown" until then, so the line that says why stays.
     let namesRead = 0
