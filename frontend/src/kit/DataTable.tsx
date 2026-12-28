@@ -353,6 +353,12 @@ export interface DataTableProps<Row> {
    */
   readonly rowTone?: ((row: Row) => 'group' | 'warn' | undefined) | undefined
   /**
+   * False for a row that opens nothing (Money › Funders' headings, "+ more"): a click on it leaves the highlight
+   * where it is, and it shows no hand. ↑/↓ still report it to `onHighlight`, so the page steps past it. Unset, a
+   * click opens every row.
+   */
+  readonly rowOpens?: ((row: Row) => boolean) | undefined
+  /**
    * One full-width tone row first in the body (design-language rule 8), for a fact that holds for every row in view:
    * Form intake's refused Google read. It is not a data row, so the search, the footer's count, the CSV and the
    * highlight never see it, and it stays when the search empties the list. Flat tables only.
@@ -506,6 +512,7 @@ export function DataTable<Row>({
   onLeave,
   foldScope,
   rowTone,
+  rowOpens,
   bandRow,
   firstCellSpan,
   sortable = true,
@@ -1108,6 +1115,7 @@ export function DataTable<Row>({
       const isHighlighted = key === highlighted
       const isMarked = markedKeys?.has(key) === true
       const tone = rowTone?.(row)
+      const clickable = rowOpens?.(row) !== false
       // A row's first cell may own the columns beside it (firstCellSpan); the cells it covers are not drawn.
       const covers = Math.max(1, Math.min(firstCellSpan?.(row) ?? 1, columns.length))
       return (
@@ -1122,11 +1130,11 @@ export function DataTable<Row>({
               else rowRefs.current.delete(key)
             }}
             onClick={() => {
-              if (key !== highlighted) setHighlight(key)
+              if (clickable && key !== highlighted) setHighlight(key)
             }}
             data-row-tone={tone}
             className={join(
-              'cursor-pointer',
+              clickable && 'cursor-pointer',
               tone && (isHighlighted ? ROW_HIGHLIGHT : TONE_BG[tone])
             )}
             style={scrollMargins}

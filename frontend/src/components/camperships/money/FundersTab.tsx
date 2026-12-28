@@ -9,7 +9,7 @@ import { useAidFundingSources } from '../../../hooks/camperships/useAidFundingSo
 import { useAidFunds } from '../../../hooks/camperships/useAidFunds'
 import { useAidProgramNames } from '../../../hooks/camperships/useAidProgramNames'
 import { useAidSources } from '../../../hooks/camperships/useAidSources'
-import { useYear } from '../../../hooks/useCurrentYear'
+import { useConfiguredYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
@@ -69,8 +69,9 @@ const firstCellSpan = (row: FundersRow) =>
 const CARET = 'text-muted-foreground inline-block w-3 flex-none text-[10px]'
 const LABEL_WHY = "For Development's report only; changes no money"
 const NEEDS_GROUP_WHY = 'Pick the one program group its money is reported under'
-/** Rows a click opens; the rest (captions, heads, "+ more") are stepped over. */
+/** Rows a click opens; the rest (captions, heads, "+ more") open nothing on a click, and ↑/↓ step over them. */
 const opens = (key: string) => key.startsWith('line:') || key.startsWith('fund:')
+const rowOpens = (row: FundersRow) => opens(rowKey(row))
 
 const linesOf = (row: FundersRow): number | null => {
   switch (row.kind) {
@@ -147,7 +148,8 @@ export function FundersTab({ view }: { view: AidView }) {
   const rules = hasPermission(Permission.FINANCIAL_AID_RULES)
   const canDecide = rules || hasPermission(Permission.FINANCIAL_AID_GRANTORS)
   const camp = getCampNameShort()
-  const currentSeason = useYear()
+  // The dashboard's own season, whichever one the picker shows: the only one whose lines hold an archive.
+  const currentSeason = useConfiguredYear()
   const [params, setParams] = useSearchParams()
   const filter = parseFundersFilter(params.get('show'))
   const rowParam = params.get('row')
@@ -155,7 +157,9 @@ export function FundersTab({ view }: { view: AidView }) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [notAidOpen, setNotAidOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
+  /** New Funder's form, by the season it is open on; null is shut. It stays open, emptied, through a season switch. */
+  const [creating, setCreating] = useState<number | null>(null)
+  if (creating !== null && creating !== view.year) setCreating(view.year)
   const [result, setResult] = useState<{ words: string; year: number } | null>(null)
 
   const sourceList = sources.data?.sources
@@ -238,7 +242,7 @@ export function FundersTab({ view }: { view: AidView }) {
   )
   /**
    * A line is `?row=`, a fund `?funder=`. ↑/↓ onto a caption, a head or "+ more" steps on past it to the next line
-   * or fund (their own clicks are their buttons'); a click on one with nothing open does nothing.
+   * or fund. A click on one never gets here (`rowOpens`): it opens nothing, and their own buttons do the rest.
    */
   const onHighlight = useCallback(
     (key: string | null) => {
@@ -394,11 +398,13 @@ export function FundersTab({ view }: { view: AidView }) {
     [markOf, expand, camp, notAidShown]
   )
 
+  // Keyed by season too: an editor holds what it was opened with, so one left open through a season switch would
+  // save the other season's settings into this one.
   const renderDetail = (row: FundersRow): ReactNode => {
     if (row.kind === 'line') {
       return (
         <LineOpenRow
-          key={row.id}
+          key={`${String(view.year)}:${row.id}`}
           source={row.source}
           funds={fundList ?? []}
           terms={terms}
@@ -413,15 +419,13 @@ export function FundersTab({ view }: { view: AidView }) {
       const campSide = row.side === 'camp'
       return (
         <FundOpenRow
-          key={row.id}
+          key={`${String(view.year)}:${row.id}`}
           row={row}
           liveLineNames={
-            // Another season's lines don't hold Archive…: the server refuses (409, shown inline) if it must.
-            view.year !== currentSeason
-              ? 0
-              : (sourceList ?? []).filter((s) => s.payer === row.fund.key && (s.lines ?? 0) > 0)
-                  .length
+            (sourceList ?? []).filter((s) => s.payer === row.fund.key && (s.lines ?? 0) > 0).length
           }
+          // Another season's lines don't hold Archive…: the server refuses (409, shown inline) if it must.
+          linesHoldArchive={view.year === currentSeason}
           year={view.year}
           pools={pools}
           poolsState={poolsState}
@@ -463,6 +467,7 @@ export function FundersTab({ view }: { view: AidView }) {
             columns={columns}
             rowKey={rowKey}
             rowTone={rowTone}
+            rowOpens={rowOpens}
             firstCellSpan={firstCellSpan}
             nowrapHeaders
             sortable={false}
@@ -516,15 +521,16 @@ export function FundersTab({ view }: { view: AidView }) {
             }
             toolbarStatus={status}
             toolbarActions={
-              canDecide && !creating ? (
-                <button type="button" className={KIT_BTN} onClick={() => setCreating(true)}>
+              canDecide && creating === null ? (
+                <button type="button" className={KIT_BTN} onClick={() => setCreating(view.year)}>
                   New Funder…
                 </button>
               ) : undefined
             }
             belowToolbar={
-              creating ? (
+              creating !== null ? (
                 <FundEditor
+                  key={view.year}
                   fund={null}
                   terms={null}
                   year={view.year}
@@ -534,9 +540,10 @@ export function FundersTab({ view }: { view: AidView }) {
                   canPickCampSide={rules}
                   lineNames={0}
                   liveLineNames={0}
-                  onCancel={() => setCreating(false)}
+                  onCancel={() => setCreating(null)}
                   onDone={(words, key) => {
-                    setCreating(false)
+                    // A save begun on another season leaves the form open here: it is a new one.
+                    setCreating((open) => (open === view.year ? null : open))
                     onDone(words)
                     expand(key)
                     setUrl({ funder: key, row: null, grantor: null })

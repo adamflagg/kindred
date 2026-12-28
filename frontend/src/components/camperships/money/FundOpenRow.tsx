@@ -19,6 +19,7 @@ type Mode = 'none' | 'edit' | 'archive' | 'restore'
 export function FundOpenRow({
   row,
   liveLineNames,
+  linesHoldArchive,
   year,
   pools,
   poolsState,
@@ -29,8 +30,10 @@ export function FundOpenRow({
   onDone,
 }: {
   row: FundersFund
-  /** Its line names with money this season. */
+  /** Its line names with money in the season shown. */
   liveLineNames: number
+  /** The season shown is the current one, whose lines the server counts before it archives. */
+  linesHoldArchive: boolean
   year: number
   pools: readonly Pool[]
   poolsState: PoolsState
@@ -61,7 +64,7 @@ export function FundOpenRow({
           names={names}
           canPickCampSide={canPickCampSide}
           lineNames={row.lineNames}
-          liveLineNames={liveLineNames}
+          liveLineNames={linesHoldArchive ? liveLineNames : 0}
           onCancel={() => setMode('none')}
           onDone={(words) => done(words)}
           onArchive={() => setMode('archive')}

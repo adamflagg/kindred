@@ -6,7 +6,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { DataTable, type DataColumn } from './DataTable'
 import { KIT_BAND, KIT_BAND_EDGE, KIT_BAND_WARN, KIT_RULE } from './tokens'
@@ -49,6 +49,37 @@ const rowOf = (key: string) => {
   if (!(row instanceof HTMLElement)) throw new Error(`no row ${key}`)
   return row
 }
+
+describe('DataTable rowOpens', () => {
+  const opens = (r: Row) => r.kind === 'item'
+
+  it('ignores a click on a row that opens nothing, and shows no hand over it', async () => {
+    const onHighlight = vi.fn()
+    renderTable({ rowTone: tone, rowOpens: opens, highlighted: 'i1', onHighlight })
+    await userEvent.click(screen.getByText('Fund A'))
+    await userEvent.click(screen.getByText('No funder yet'))
+    expect(onHighlight).not.toHaveBeenCalled()
+    expect(rowOf('h1')).not.toHaveClass('cursor-pointer')
+    expect(rowOf('i2')).toHaveClass('cursor-pointer')
+    await userEvent.click(screen.getByText('Scholarship'))
+    expect(onHighlight).toHaveBeenCalledExactlyOnceWith('i2')
+  })
+
+  it('leaves ↑/↓ to the page: the arrows still report every row', async () => {
+    const onHighlight = vi.fn()
+    renderTable({ rowOpens: opens, highlighted: 'i1', onHighlight, arrowKeys: true })
+    await userEvent.keyboard('{ArrowDown}')
+    expect(onHighlight).toHaveBeenCalledExactlyOnceWith('h2')
+  })
+
+  it('opens every row on a click when it is not set', async () => {
+    const onHighlight = vi.fn()
+    renderTable({ rowTone: tone, highlighted: null, onHighlight })
+    await userEvent.click(screen.getByText('Fund A'))
+    expect(onHighlight).toHaveBeenCalledExactlyOnceWith('h1')
+    expect(rowOf('h1')).toHaveClass('cursor-pointer')
+  })
+})
 
 describe('DataTable rowTone', () => {
   // Design language §9 (owner: "wrong green on the header sections?"): a group row is the one green

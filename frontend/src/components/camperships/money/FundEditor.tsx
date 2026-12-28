@@ -115,7 +115,7 @@ export function FundEditor({
   poolsState: PoolsState
   names: Readonly<Record<string, string>>
   canPickCampSide: boolean
-  /** How many line names it pays, and how many of them have money this season (Archive… waits for none). */
+  /** How many line names it pays, and how many of them have money in the current season (Archive… waits for none). */
   lineNames: number
   liveLineNames: number
   onCancel: () => void
