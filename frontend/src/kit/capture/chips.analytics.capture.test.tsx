@@ -58,11 +58,11 @@ describe('chip capture 03b: analytics', () => {
       },
       {
         name: 'Shelbyville',
-        retentionRate: 0.421,
-        baseCount: 40,
-        returnedCount: 17,
+        retentionRate: 0.323,
+        baseCount: 31,
+        returnedCount: 10,
         deviation: -14,
-        impact: 5.6,
+        impact: 4.3,
       },
     ] as RetentionOutlier[]
     const { container } = render(<OutlierSection outliers={outliers} max={5} />)

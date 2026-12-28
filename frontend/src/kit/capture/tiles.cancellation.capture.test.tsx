@@ -11,7 +11,7 @@ const mockData = {
   year: 2026,
   total_cancelled: 120,
   was_enrolled: 90,
-  was_waitlisted: 40,
+  was_waitlisted: 30,
   was_applied: 0,
   other_prior_status: 0,
   has_other_sessions: 52,

@@ -14,11 +14,11 @@ const outliers = [
   },
   {
     name: 'Shelbyville',
-    retentionRate: 0.421,
-    baseCount: 40,
-    returnedCount: 17,
+    retentionRate: 0.323,
+    baseCount: 31,
+    returnedCount: 10,
     deviation: -14,
-    impact: 5.6,
+    impact: 4.3,
   },
 ] as RetentionOutlier[]
 
@@ -26,7 +26,7 @@ describe('OutlierSection number format', () => {
   it('writes each rate to one decimal and the counts with separators', () => {
     render(<OutlierSection outliers={outliers} max={5} />)
     expect(screen.getByText('58.3%')).toBeInTheDocument()
-    expect(screen.getByText('42.1%')).toBeInTheDocument()
+    expect(screen.getByText('32.3%')).toBeInTheDocument()
     expect(screen.getByText('787 of 1,350 returned')).toBeInTheDocument()
   })
 
