@@ -10,6 +10,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
+from functools import lru_cache
 from importlib.resources import files
 from itertools import chain
 from typing import Literal, NamedTuple, TypedDict
@@ -340,6 +341,7 @@ def _clean_state(state: str) -> str:
     return _STATE_CODES.get(bare) or (bare.upper() if len(bare) == 2 else state)
 
 
+@lru_cache(maxsize=4096)  # a town the list lacks is compared with every name on it
 def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     """Normalize a city value within the state the family typed.
 
