@@ -44,7 +44,7 @@ from api.services.today_service import (
     build_session_fill_rows,
     count_waitlist_joins,
 )
-from api.utils.session_metrics import SessionLength
+from api.utils.session_metrics import Picked, SessionLength
 from bunking.session_lineage import LineageRow, SessionLineages
 from tests.unit.api.conftest import (
     create_mock_attendee,
@@ -765,7 +765,7 @@ class TestSessionFillSamePoint:
         service = TodayService(_repo_for_fill(prior_dated, reg_dates, charges))
         service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
         result = await service.session_fill(
-            2027, ["main", "embedded", "ag"], duration=duration, today=date(2026, 11, 21)
+            2027, ["main", "embedded", "ag"], picked=Picked(duration=duration), today=date(2026, 11, 21)
         )
         if duration is None:
             assert next(r for r in result.rows if r.session_name == "Session 2").prior == 1
@@ -856,7 +856,7 @@ class TestSeasonHasGoals:
 
     @pytest.mark.asyncio
     async def test_a_pick_that_shows_no_goal_does_not_hide_the_season_s(self) -> None:
-        result = await self._fill({1000200: {"participant_goal": 40}}, self.REG, session_cm_id=1000901)
+        result = await self._fill({1000200: {"participant_goal": 40}}, self.REG, picked=Picked(1000901))
         assert result.season_has_goals is True
 
     @pytest.mark.asyncio
@@ -1059,7 +1059,7 @@ class TestRecentSignupsScope:
             ),
         )
 
-        result = await TodayService(repo).recent_signups(2027, ["tli"], session_cm_id=9100011, today=TODAY)
+        result = await TodayService(repo).recent_signups(2027, ["tli"], picked=Picked(9100011), today=TODAY)
 
         assert sorted(ln.first_name for ln in result.lines) == ["Emma", "Liam"]
 
@@ -1276,7 +1276,7 @@ class TestFoldedSessionFill:
         avail.sessions = [s for s in avail.sessions if s.session_cm_id == 1000200]
         avail.teen_sessions = []
         service._availability = AsyncMock(return_value=avail)  # type: ignore[method-assign]
-        result = await service.session_fill(2027, None, session_cm_id=1000200, today=date(2026, 11, 21))
+        result = await service.session_fill(2027, None, picked=Picked(1000200), today=date(2026, 11, 21))
         assert result.headline_prior == 3
         assert result.rows[0].prior == 4
 
@@ -1295,7 +1295,7 @@ class TestFoldedSessionFill:
         avail.ag_sessions = []
         avail.teen_sessions = []
         service._availability = AsyncMock(return_value=avail)  # type: ignore[method-assign]
-        result = await service.session_fill(2027, None, session_cm_id=1000901, today=date(2026, 11, 21))
+        result = await service.session_fill(2027, None, picked=Picked(1000901), today=date(2026, 11, 21))
         assert result.headline_prior is None
 
     @pytest.mark.asyncio
@@ -1404,7 +1404,7 @@ async def _fill(
     repo.fetch_attendees_with_persons = AsyncMock(return_value=enrolled)
     wire_session_lineages(repo, {**(older or {}), 2026: prior, 2027: current}, rows)
     return await TodayService(repo).session_fill(
-        2027, list(types), session_cm_id=pick, duration=duration, today=date(2026, 11, 21)
+        2027, list(types), picked=Picked(pick, duration=duration), today=date(2026, 11, 21)
     )
 
 

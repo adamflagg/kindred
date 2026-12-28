@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.day1_service import Day1Service
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -397,7 +398,7 @@ async def test_single_session_pick_counts_only_that_session_and_its_ag():
     }
     atts = _atts(2, 1001) + [_att(1101, "ag")] + _atts(3, 1002)
     repo = _repo_by_year({2026: sessions, 2025: sessions}, {2026: atts, 2025: [_att(1001)] + _atts(4, 1002)})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1001)
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(1001))
 
     assert _total(result) == 3  # 2 in Session 2 + 1 in its AG cabin
     assert _total(result, "prior1") == 1  # same session last year, not the whole summer
@@ -418,7 +419,7 @@ async def test_renamed_session_matches_prior_years_through_its_lineage_row():
         },
         (LineageRow(2024, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
     )
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(1000802))
 
     assert _total(result) == 2
     assert _total(result, "prior1") == 3
@@ -431,7 +432,7 @@ async def test_a_new_id_with_last_years_name_and_no_lineage_row_is_a_new_session
     cur = {9100031: _make_session(9100031, "main", name="Session B")}
     prior = {9100030: _make_session(9100030, "main", name="Session B")}
     repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(9100031)], 2025: _atts(4, 9100030)})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=9100031)
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(9100031))
 
     assert _total(result) == 1
     assert _total(result, "prior1") == 0
@@ -442,7 +443,7 @@ async def test_pick_with_no_match_in_prior_year_counts_zero_not_whole_summer():
     cur = {1000802: _make_session(1000802, "embedded", name="Starter Camp 1"), 1002: _make_session(1002, "main")}
     prior = {1002: _make_session(1002, "main")}
     repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(1000802, "embedded")], 2025: _atts(5, 1002)})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(1000802))
 
     assert _total(result) == 1
     assert _total(result, "prior1") == 0
@@ -472,7 +473,7 @@ async def test_duration_pick_scopes_day1():
     }
     atts = _atts(2, 1001) + _atts(5, 1002)
     repo = _repo_by_year({2026: sessions}, {2026: atts})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(duration="1-week"))
 
     assert _total(result) == 2
 
@@ -486,7 +487,7 @@ async def test_a_length_counts_no_teens_even_with_no_types_asked_for():
     }
     atts = _atts(2, 1001) + _atts(3, 1301, "scit")
     repo = _repo_by_year({2026: sessions}, {2026: atts})
-    result = await Day1Service(repo).get_day1(2026, duration="1-week")
+    result = await Day1Service(repo).get_day1(2026, picked=Picked(duration="1-week"))
 
     assert _categories(result) == {"at_camp": 2}
     assert _total(result) == 2
@@ -514,7 +515,7 @@ async def test_day1_summer_numbers_unchanged_by_family_adult_and_bmitzvah_sessio
     for kw in (
         {},
         {"session_types": _SUMMER_TYPES},
-        {"session_types": _SUMMER_TYPES, "session_cm_id": 1001},
+        {"session_types": _SUMMER_TYPES, "picked": Picked(1001)},
         {"session_types": ["family", "adult"]},
     ):
         plain, mixed = await run(False, **kw), await run(True, **kw)
@@ -565,8 +566,8 @@ async def test_a_picked_session_lists_only_its_own_program():
     sessions = {1001: _make_session(1001, "main"), 1002: _make_session(1002, "quest")}
     repo = _repo_by_year({2026: sessions, 2025: sessions}, {2026: [_att(1001), _att(1002, "quest")]})
 
-    camp = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1001)
-    quest = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1002)
+    camp = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(1001))
+    quest = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(1002))
 
     assert _categories(camp) == {"at_camp": 1}
     assert _categories(quest) == {"quest": 1}
@@ -586,8 +587,8 @@ async def test_a_duration_lists_at_camp_alone():
     repo = _repo_by_year({2026: sessions}, {2026: [_att(1001), _att(1002, "quest")]})
     types = [*_SUMMER_TYPES, "scit", "tli"]
 
-    one_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="1-week")
-    three_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="3-week")
+    one_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(duration="1-week"))
+    three_week = await Day1Service(repo).get_day1(2026, session_types=types, picked=Picked(duration="3-week"))
 
     assert _categories(one_week) == {"at_camp": 1}
     assert _categories(three_week) == {}
@@ -599,7 +600,7 @@ async def test_a_program_only_a_prior_year_ran_at_that_length_is_listed_in_every
     this_year = {1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-07-11")}
     last_year = {1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28")}
     repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: _atts(3, 1001)})
-    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, picked=Picked(duration="1-week"))
 
     assert _categories(result) == {"at_camp": 0}
     assert _categories(result, "prior1") == {"at_camp": 3}

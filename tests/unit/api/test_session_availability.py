@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.session_availability_service import SessionAvailabilityService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session
 
 # ============================================================================
@@ -162,7 +163,7 @@ class TestOneMaxAndOneStatusPerSession:
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=5)
 
-        result = await service.calculate_availability(year=2026, session_cm_id=1001)
+        result = await service.calculate_availability(year=2026, picked=Picked(1001))
 
         assert [s.max for s in result.sessions] == [15]
 
@@ -420,7 +421,7 @@ class TestSessionCmIdFiltering:
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_attendees_with_persons.return_value = []
 
-        result = await service.calculate_availability(year=2026, session_cm_id=1001)
+        result = await service.calculate_availability(year=2026, picked=Picked(1001))
 
         # Only Session 1 in sessions list
         assert len(result.sessions) == 1
@@ -433,7 +434,7 @@ class TestSessionCmIdFiltering:
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         # Filter to Session 1 (cm_id=1001), AG Session 1 has parent_id=1001
-        result = await service.calculate_availability(year=2026, session_cm_id=1001)
+        result = await service.calculate_availability(year=2026, picked=Picked(1001))
 
         assert len(result.sessions) == 1
         assert result.sessions[0].session_cm_id == 1001
@@ -448,7 +449,7 @@ class TestSessionCmIdFiltering:
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         # Filter to Session 2 (cm_id=1002), which has no AG children
-        result = await service.calculate_availability(year=2026, session_cm_id=1002)
+        result = await service.calculate_availability(year=2026, picked=Picked(1002))
 
         assert len(result.sessions) == 1
         assert result.sessions[0].session_cm_id == 1002

@@ -20,6 +20,7 @@ from api.services import geo_service
 from api.services.geo_service import GeoService, clear_person_id_cache
 from api.services.pb_read import PB_READ_CONCURRENCY
 from api.services.season_facts_repository import Editor
+from api.utils.session_metrics import Picked
 from pocketbase import PocketBase
 from tests.unit.api.services.test_pb_read import bare_to_thread_calls
 
@@ -144,7 +145,7 @@ async def test_every_camper_is_counted_whatever_the_number_of_pages(
 
 READS: dict[str, Callable[[GeoService], Awaitable[Any]]] = {
     "gaps": lambda s: s.get_gaps("school", 2026, active_only=True),
-    "gaps of a length": lambda s: s.get_gaps("school", 2026, duration="1-week"),
+    "gaps of a length": lambda s: s.get_gaps("school", 2026, picked=Picked(duration="1-week")),
     "names": lambda s: s.search_canonicals("school", "", 2026),
     "spellings": lambda s: s.get_sources("school", NAMES[0], 2026),
     "map spots": lambda s: s.place_coords(2026),

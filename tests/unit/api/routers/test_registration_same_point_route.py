@@ -112,4 +112,4 @@ async def test_route_forwards_the_picks_season_and_keys_the_cache_by_it() -> Non
     await _call(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=None)
     await _call(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=2026)
 
-    assert [c["picked_in"] for c in calls] == [2026, None]
+    assert [c["picked"].picked_in for c in calls] == [2026, None]

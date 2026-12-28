@@ -287,7 +287,7 @@ Only the most recent ring has words; the line under the table says what a ring i
   does, and a last part ("in more than one") takes the repeats off; its cancellations still add up. An added session has no summary of its own. A last-year session nothing continues and
   nothing contains keeps one, with `current_session_cm_id` null: "Not offered this year".
 - **A picked session** reads the same sessions for the prior curve, the seasons table, the week table and the cancelled figures
-  (`picked_sessions_in`, with their all-gender cabins). Applications counts a camper once across them, so the total can
+  (`scope_across_seasons`, with their all-gender cabins). Applications counts a camper once across them, so the total can
   be a little under the row's sum; Enrolled counts places and equals it. Today's Pace reads this curve, so it follows.
 - **A picked length** matches and adds nothing: `current_session_cm_id` is always null, and the summaries only name what
   the total counts. By Session shows this year's sessions alone and one total row that compares by the seasons table's own
@@ -332,7 +332,7 @@ Week 0 captures enrollments that occur before the registration anchor date (prio
 
 1. Add Pydantic response model in `api/schemas/metrics.py`
 2. Create service in `api/services/` following existing pattern (constructor takes `MetricsRepository`)
-3. Add endpoint in `api/routers/metrics.py` with standard query params (`year`, `session_types`, `session_cm_id`)
+3. Add endpoint in `api/routers/metrics.py` with standard query params (`year`, `session_types`, `session_cm_id`, `duration`). Read the last two into one `Picked` (`read_picked`) and hand that to the service as `picked`; the sessions it counts in a season come from `season_pairing.py` (`scope_across_seasons`, or `read_picked_sessions` for a page that lists the picked session itself), never from a rule of the service's own
 4. Add React Query hook in `frontend/src/hooks/useMetrics.ts`
 5. Create page in appropriate `frontend/src/pages/metrics/` subsection
 6. Register in `metricsNav.ts` for navigation

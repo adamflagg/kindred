@@ -15,6 +15,7 @@ import pytest
 from api.services.cancellation_service import CancellationService
 from api.services.drilldown_service import DrilldownService
 from api.services.waitlist_service import WaitlistService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
@@ -133,9 +134,9 @@ class TestWaitlistListsReadTheCardsScope:
         )
         value = "all"
 
-        card = await WaitlistService(repo).calculate_waitlist(YEAR, ALL_SUMMER, PART_A.cm_id)
+        card = await WaitlistService(repo).calculate_waitlist(YEAR, ALL_SUMMER, Picked(PART_A.cm_id))
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            YEAR, breakdown_type, value, session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER, all_parts=True
+            YEAR, breakdown_type, value, picked=Picked(PART_A.cm_id, all_parts=True), session_types=ALL_SUMMER
         )
 
         assert getattr(card, figure) == 2
@@ -164,9 +165,9 @@ class TestReEnrolledCardFollowsThePick:
     ]
 
     async def _both(self, repo: AsyncMock, pick: int | None, types: list[str]) -> tuple[int | None, int]:
-        card = await CancellationService(repo).calculate_cancellations(YEAR, session_types=types, session_cm_id=pick)
+        card = await CancellationService(repo).calculate_cancellations(YEAR, session_types=types, picked=Picked(pick))
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            YEAR, "cancellation_re_enrolled", "true", session_cm_id=pick, session_types=types
+            YEAR, "cancellation_re_enrolled", "true", picked=Picked(pick), session_types=types
         )
         return card.total_re_enrolled, len(rows)
 
@@ -200,7 +201,7 @@ class TestReEnrolledCardFollowsThePick:
         repo = _repo(attendees=[(1, PART_A, "waitlisted"), (2, PART_B, "waitlisted")])
 
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            YEAR, "waitlist_total", "all", session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER
+            YEAR, "waitlist_total", "all", picked=Picked(PART_A.cm_id), session_types=ALL_SUMMER
         )
 
         assert [r.person_id for r in rows] == [1]

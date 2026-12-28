@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -80,6 +80,7 @@ from api.services.season_pairing import (
     prior_figure_for_program,
     prior_figure_for_session,
     read_season,
+    scope_across_seasons,
     season_ran_teens_of_length,
     sessions_that_ran,
     split_lead_length,
@@ -89,7 +90,7 @@ from api.services.season_pairing import (
 )
 from api.services.session_availability_service import SessionAvailabilityService
 from api.services.session_goals import goal_with_cabins, never_ran
-from api.services.session_lineage_loader import load_session_lineages, load_session_pick
+from api.services.session_lineage_loader import load_lineages_if_picked, load_session_lineages
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -97,8 +98,8 @@ from api.utils.session_metrics import (
     LENGTH_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
     SUMMER_TEEN_TYPES,
+    Picked,
     SessionLength,
-    SessionPick,
     get_person_from_expand,
     get_session_from_expand,
     resolve_scope_ids,
@@ -563,10 +564,10 @@ class TodayService:
         self.repo = repository
 
     async def _availability(
-        self, year: int, session_types: list[str] | None, session_cm_id: int | None
+        self, year: int, session_types: list[str] | None, picked: Picked
     ) -> SessionAvailabilityResponse:
         return await SessionAvailabilityService(self.repo).calculate_availability(
-            year=year, session_types=session_types, session_cm_id=session_cm_id
+            year=year, session_types=session_types, picked=picked
         )
 
     async def _availability_of_parts(
@@ -577,7 +578,7 @@ class TodayService:
         sessions: Mapping[int, Any],
     ) -> SessionAvailabilityResponse:
         """A picked session that runs in parts: every part's row, as the headline of the same pick counts them all."""
-        full = await self._availability(year, session_types, None)
+        full = await self._availability(year, session_types, Picked())
         cabins = with_ag(sessions, parts)
         return full.model_copy(
             update={
@@ -591,14 +592,15 @@ class TodayService:
         self,
         year: int,
         session_types: list[str] | None,
-        session_cm_id: int | None = None,
-        duration: SessionLength | None = None,
+        picked: Picked = Picked(),
         today: date | None = None,
     ) -> TodaySessionsResponse:
         prior_year = year - 1
+        duration = picked.duration
         lineages, availability, current_sessions, prior_sessions, goals, point = await asyncio.gather(
             load_session_lineages(self.repo),
-            self._availability(year, session_types, session_cm_id),
+            # A length only chooses among the rows below, each as it is with none picked
+            self._availability(year, session_types, replace(picked, duration=None)),
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_sessions(prior_year, None),
             self.repo.fetch_budget_config(year),
@@ -610,23 +612,22 @@ class TodayService:
         named_types = types_by_name(prior_sessions, current_sessions, only=DISPLAY_SESSION_TYPES)
         season_has_goals = any(_set_goal(goals, key) for key in [*summers, *map(teen_config_key, SUMMER_TEEN_TYPES)])
         picked_parts: list[str] | None = None
-        picked: set[int] = set()
-        if session_cm_id is not None:
-            pick = SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages)
-            scope = resolve_scope_ids(current_sessions, session_types, pick, duration, year=year)
+        picked_rows: set[int] = set()
+        if picked.session_cm_id is not None:
+            scope, _ = scope_across_seasons({year: current_sessions}, year, session_types, picked, lineages)
             parts = [s for sid in scope if (s := current_sessions[sid]).session_type != "ag"]
             if len(parts) > 1:
                 picked_parts = [str(s.name) for s in sorted(parts, key=lambda s: (str(s.start_date), int(s.cm_id)))]
-            picked = {int(s.cm_id) for s in parts if is_row_session(s)}
-            if len(picked) > 1:
-                availability = await self._availability_of_parts(year, session_types, picked, current_sessions)
+            picked_rows = {int(s.cm_id) for s in parts if is_row_session(s)}
+            if len(picked_rows) > 1:
+                availability = await self._availability_of_parts(year, session_types, picked_rows, current_sessions)
 
         def cut(
             rows: list[TodaySessionRow], lengths: TodayLengths | None
         ) -> tuple[list[TodaySessionRow], TodayLengths | None]:
             """The answer's rows and by-length table. A length picked (owner, 2026-12-23) keeps its own of each, as they
             are with none picked; a session picked is part of one length already, so it has no table."""
-            if session_cm_id is not None:
+            if picked.session_cm_id is not None:
                 lengths = None
             if duration is None:
                 return rows, lengths
@@ -704,7 +705,7 @@ class TodayService:
         headline_prior: int | None = None
         # A pick counts every part: each one's match, a split's being on whichever part's row carries it
         lead_of = pairing.lead_of
-        leads = {lead_of.get(sid, sid) for sid in picked}
+        leads = {lead_of.get(sid, sid) for sid in picked_rows}
         hosts = sorted({prior_sid for sid in leads for prior_sid in matched.get(sid, ())})
         folded = folded_into(hosts, folds)
         if folded or leads & pairing.counted_once:
@@ -723,7 +724,7 @@ class TodayService:
             ),
         )
         total = None
-        if session_cm_id is None:
+        if picked.session_cm_id is None:
             last_year = PriorSeason(prior_sessions, resolve_scope_ids(prior_sessions, types), campers, pairing, {})
             total = build_total(every_row, current_sessions, last_year, duration)
         return TodaySessionsResponse(
@@ -767,8 +768,7 @@ class TodayService:
         self,
         year: int,
         session_types: list[str] | None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         today: date | None = None,
     ) -> RecentSignupsResponse:
         camp_today = today if today is not None else get_camp_today()
@@ -778,9 +778,9 @@ class TodayService:
             self.repo.fetch_attendees_with_persons(year, status_filter=NOT_ENROLLED_STATUSES),
             self.repo.fetch_status_history(year),
         )
-        # The pick is (year, session_cm_id): Today lists `year`'s sessions. Its lineage reaches every TLI part.
-        pick = await load_session_pick(self.repo, year, session_cm_id)
-        scope = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
+        # Today lists `year`'s sessions, so that is the season the pick was made in. Its lineage reaches every TLI part.
+        lineages = await load_lineages_if_picked(self.repo, picked)
+        scope, _ = scope_across_seasons({year: sessions}, year, session_types, picked, lineages)
         summer = resolve_scope_ids(sessions, None)
         summer_attendees = [
             a for a in attendees if as_int(getattr(get_session_from_expand(a), "cm_id", None)) in summer

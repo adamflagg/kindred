@@ -20,6 +20,7 @@ from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
+from api.utils.session_metrics import Picked
 from tests.unit.api.test_velocity_enrolled import (
     AG,
     CAMP,
@@ -106,7 +107,7 @@ async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
     velocity: dict[int, int | None] = {}
     for sid in (S1, S2):
         page = await VelocityService(repo).get_velocity(
-            2027, sid, compare_years=[2026], session_types=CAMP, today=today
+            2027, Picked(sid), compare_years=[2026], session_types=CAMP, today=today
         )
         velocity[sid] = page.daily[-1].enrolled if live else page.prior_years[0].at_current_point
     retention = await RetentionService(repo).calculate_retention(
@@ -119,15 +120,13 @@ async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
         picked = await RegistrationService(repo).calculate_registration(
             year,
             CAMP,
-            session_cm_id=sid,
-            all_parts=True,
-            picked_in=2027,
+            picked=Picked(sid, all_parts=True, picked_in=2027),
             same_point_of=None if live else 2027,
             today=today,
         )
         geographic[sid] = sum(city.count for city in picked.by_city)
         # Its rows by year read every season as it stands; its live row sets that beside last year on the same day
-        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, sid)).years
+        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, Picked(sid))).years
         trends[sid] = now.total_enrolled if live else picked.total_enrolled
     overview_rows = {row.session_cm_id: row.count for row in overview.by_session}
     # Length Enrollment Comparison and the length charts read these
@@ -196,17 +195,19 @@ async def _cancelled_per_session(
     """Each page's cancelled count for ``year``, looked at on 2027's registration day ``day``."""
     repo, today = _served({2027: season(2027), 2026: season(2026)}), STARTS[2027] + timedelta(days=day)
     live = year == 2027
-    ask: dict[str, Any] = {"picked_in": 2027, "same_point_of": None if live else 2027, "today": today}
+    ask: dict[str, Any] = {"same_point_of": None if live else 2027, "today": today}
     counts: dict[str, dict[int, int | None]] = {page: {} for page in CANCELLED_PAGES}
     for sid in (S1, S2):
         overview = await RegistrationService(repo).calculate_registration(
-            year, CAMP, session_cm_id=sid, all_parts=True, **ask
+            year, CAMP, picked=Picked(sid, picked_in=2027, all_parts=True), **ask
         )
-        page = await CancellationService(repo).calculate_cancellations(year, CAMP, session_cm_id=sid, **ask)
+        page = await CancellationService(repo).calculate_cancellations(
+            year, CAMP, picked=Picked(sid, picked_in=2027), **ask
+        )
         curve = await VelocityService(repo).get_velocity(
-            2027, sid, compare_years=[2026], session_types=CAMP, metric="cancellation", today=today
+            2027, Picked(sid), compare_years=[2026], session_types=CAMP, metric="cancellation", today=today
         )
-        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, sid)).years
+        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, Picked(sid))).years
         [last_year] = curve.prior_year_cancelled_to_date
         counts["overview"][sid] = overview.total_cancelled
         counts["cancellations"][sid] = page.total_cancelled
@@ -255,6 +256,15 @@ async def test_a_move_inside_a_session_is_a_cancellation_on_no_page(year: int, d
     assert await _cancelled_per_session(year, day, _season_of_moves) == {
         page: {S1: left, S2: left} for page in CANCELLED_PAGES
     }
+
+
+@pytest.mark.asyncio
+async def test_a_move_to_the_other_half_is_none_with_one_half_picked_alone() -> None:
+    """Overview asked for the picked half alone, not every part: its camper went to the other half and is still camp's."""
+    page = await RegistrationService(_served({2027: _season_of_moves(2027)})).calculate_registration(
+        2027, CAMP, picked=Picked(NORTH), today=STARTS[2027] + timedelta(days=21)
+    )
+    assert (page.total_enrolled, page.total_cancelled) == (0, 0)
 
 
 @pytest.mark.asyncio

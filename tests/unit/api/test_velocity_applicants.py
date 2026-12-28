@@ -15,6 +15,7 @@ import pytest
 
 from api.schemas.velocity import DailyDataPoint, VelocityResponse
 from api.services.velocity_service import VelocityService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 
 STARTS = {2026: date(2025, 11, 12), 2025: date(2024, 11, 12)}
@@ -140,7 +141,7 @@ class TestWhoCounts:
     @pytest.mark.asyncio
     async def test_a_picked_session_counts_only_its_own_applications(self) -> None:
         """First application in the page's scope: the day they applied to this session, not to the one before it."""
-        result = await _velocity([_app(1, 0), _app(1, 3, session=S2)], on=5, session_cm_id=S2)
+        result = await _velocity([_app(1, 0), _app(1, 3, session=S2)], on=5, picked=Picked(S2))
         assert _applied(result.daily)[2] == 0
         assert _applied(result.daily)[3] == 1
 
@@ -272,7 +273,7 @@ class TestTheSeasonBefore:
     @pytest.mark.asyncio
     async def test_a_season_that_ran_none_of_it_is_a_line_at_zero_and_one_with_no_records_is_no_line(self) -> None:
         elsewhere = _repo({2026: [_app(1, 0, session=S2)], 2025: [_app(1, 0, year=2025)]})
-        result = await _velocity([], on=5, repo=elsewhere, session_cm_id=S2, compare_years=[2025])
+        result = await _velocity([], on=5, repo=elsewhere, picked=Picked(S2), compare_years=[2025])
         assert result.prior_years[0].applications_at_current_point == 0
         assert len(result.prior_years[0].daily) == LAST_DAY + 1
 

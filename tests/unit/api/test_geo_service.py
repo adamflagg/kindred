@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 import pytest
 
 from api.services.season_facts_repository import Editor
+from api.utils.session_metrics import Picked
 
 if TYPE_CHECKING:
     from api.services.geo_service import GeoService
@@ -1442,8 +1443,10 @@ class TestPersonIdCache:
 
         service = GeoService(mock_pb)
 
-        active_result = await service._fetch_active_person_pb_ids(2025, ["main"], None, "1-week")
-        duration_result = await service._fetch_duration_person_pb_ids(2025, "1-week", session_types=["main"])
+        active_result = await service._fetch_active_person_pb_ids(2025, ["main"], Picked(duration="1-week"))
+        duration_result = await service._fetch_duration_person_pb_ids(
+            2025, Picked(duration="1-week"), session_types=["main"]
+        )
 
         # Each helper must produce its own result; cross-mode collision would serve the
         # first helper's cached set to the second.
@@ -1757,7 +1760,7 @@ class TestDurationFilteringWithoutActiveOnly:
             )
 
             # Request 1-week duration, active_only=False
-            result = await service.get_gaps("school", 2025, active_only=False, duration="1-week")
+            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(duration="1-week"))
 
         # Only p1 is in a 1-week session, so only Riverside Elementary should appear
         all_gap_names = [g.name for g in result.non_canonical_ungrouped + result.non_canonical_grouped]
@@ -1803,7 +1806,9 @@ class TestDurationFilteringWithoutActiveOnly:
                 }
             )
 
-            result = await service.search_canonicals("school", "park", 2025, active_only=False, duration="1-week")
+            result = await service.search_canonicals(
+                "school", "park", 2025, active_only=False, picked=Picked(duration="1-week")
+            )
 
         # Only p1 and p2 are in 1-week sessions, so camper_count should be 2
         assert result.results[0].camper_count == 2
@@ -1836,7 +1841,7 @@ class TestDurationFilteringWithoutActiveOnly:
             ]
 
             result = await service.get_sources(
-                "school", "Riverside Elementary", 2025, active_only=False, duration="1-week"
+                "school", "Riverside Elementary", 2025, active_only=False, picked=Picked(duration="1-week")
             )
 
         # Only p1 and p2 are in 1-week sessions
@@ -1871,7 +1876,7 @@ class TestDurationFilteringWithoutActiveOnly:
             )
 
             # Request 1-week but only 2-week sessions exist
-            result = await service.get_gaps("school", 2025, active_only=False, duration="1-week")
+            result = await service.get_gaps("school", 2025, active_only=False, picked=Picked(duration="1-week"))
 
         assert result.total_gaps == 0
 
@@ -1953,7 +1958,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         mock_pb.collection.side_effect = collection_router
 
-        await service._fetch_duration_person_pb_ids(2025, "1-week", session_types=["main"])
+        await service._fetch_duration_person_pb_ids(2025, Picked(duration="1-week"), session_types=["main"])
 
         # The attendee filter should only include session 1001 (main), not 1002 (quest)
         assert len(call_filters) == 1
@@ -1990,7 +1995,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         mock_pb.collection.side_effect = collection_router
 
-        await service._fetch_duration_person_pb_ids(2025, "1-week")
+        await service._fetch_duration_person_pb_ids(2025, Picked(duration="1-week"))
 
         assert len(call_filters) == 1
         assert "1001" in call_filters[0]
@@ -2029,7 +2034,7 @@ class TestDurationFilteringRespectsSessionTypes:
 
         clear_person_id_cache()
 
-        await service._fetch_duration_person_pb_ids(2025, "1-week", session_cm_id=1001)
+        await service._fetch_duration_person_pb_ids(2025, Picked(1001, duration="1-week"))
 
         # Should only include session 1001, not 1002
         assert len(call_filters) == 1
@@ -3076,7 +3081,7 @@ class TestGeoSessionScopeUsesResolver:
 
         pb = MagicMock()
         filters = self._wire(pb)
-        await GeoService(pb)._fetch_active_person_pb_ids(2025, ["main", "ag"], session_cm_id=1001)
+        await GeoService(pb)._fetch_active_person_pb_ids(2025, ["main", "ag"], picked=Picked(1001))
 
         assert self._ids(filters[0]) == {1001, 1101}
 
@@ -3105,7 +3110,7 @@ class TestGeoSessionScopeUsesResolver:
         ]
         pb = MagicMock()
         filters = self._wire(pb, sessions, rows)
-        await GeoService(pb)._fetch_active_person_pb_ids(2025, ["tli"], session_cm_id=9100011)
+        await GeoService(pb)._fetch_active_person_pb_ids(2025, ["tli"], picked=Picked(9100011))
 
         assert self._ids(filters[0]) == {9100010, 9100011, 9100012}
 
@@ -3126,7 +3131,7 @@ class TestGeoSessionScopeUsesResolver:
         pb = MagicMock()
         filters = self._wire(pb)
         await GeoService(pb)._fetch_duration_person_pb_ids(
-            2025, "3-week", session_types=["main", "ag"], session_cm_id=1001
+            2025, Picked(1001, duration="3-week"), session_types=["main", "ag"]
         )
 
         assert self._ids(filters[0]) == {1001, 1101}
@@ -3138,7 +3143,9 @@ class TestGeoSessionScopeUsesResolver:
         pb = MagicMock()
         filters = self._wire(pb)
         # 1302 is the only 1-week teen session and it is off-season: empty scope, no query.
-        result = await GeoService(pb)._fetch_duration_person_pb_ids(2025, "1-week", session_types=["scit"])
+        result = await GeoService(pb)._fetch_duration_person_pb_ids(
+            2025, Picked(duration="1-week"), session_types=["scit"]
+        )
 
         assert result == set()
         assert filters == []
@@ -3151,7 +3158,7 @@ class TestGeoSessionScopeUsesResolver:
         filters = self._wire(pb)
         svc = GeoService(pb)
         assert await svc._fetch_active_person_pb_ids(2025, ["family"]) == set()
-        assert await svc._fetch_active_person_pb_ids(2025, ["main"], session_cm_id=1401) == set()
+        assert await svc._fetch_active_person_pb_ids(2025, ["main"], picked=Picked(1401)) == set()
         assert filters == []  # empty scope never queries attendees
 
     @pytest.mark.asyncio

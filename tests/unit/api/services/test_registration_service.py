@@ -11,6 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from api.utils.session_metrics import Picked
+
 
 @dataclass
 class MockPerson:
@@ -214,7 +216,7 @@ class TestRegistrationServiceCalculate:
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
         service = RegistrationService(mock_repo)
-        result = await service.calculate_registration(2025, session_cm_id=1000)
+        result = await service.calculate_registration(2025, picked=Picked(1000))
 
         assert result.total_enrolled == 1
 
@@ -244,7 +246,7 @@ class TestRegistrationServiceCalculate:
 
         service = RegistrationService(mock_repo)
         # Filter to session 1000 - should also include AG session 1001
-        result = await service.calculate_registration(2025, session_cm_id=1000)
+        result = await service.calculate_registration(2025, picked=Picked(1000))
 
         assert result.total_enrolled == 2  # Both main and AG attendees
 
@@ -867,7 +869,7 @@ class TestRegistrationTeenCohortGating:
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(
-            2026, session_types=["scit"], status_filter=["enrolled"], duration="1-week"
+            2026, session_types=["scit"], status_filter=["enrolled"], picked=Picked(duration="1-week")
         )
 
         assert result.total_enrolled == 0, (

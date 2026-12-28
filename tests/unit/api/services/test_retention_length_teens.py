@@ -21,6 +21,7 @@ import pytest
 from api.services.drilldown_service import DrilldownService
 from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
+from api.utils.session_metrics import Picked, SessionLength
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import (
     create_mock_attendee,
@@ -79,7 +80,9 @@ def _repo(
     return repo
 
 
-async def _card(*, types: list[str] | None, duration: str | None, pipeline: bool, session: int | None = None) -> Any:
+async def _card(
+    *, types: list[str] | None, duration: SessionLength | None, pipeline: bool, session: int | None = None
+) -> Any:
     repo = _repo()
     wire_session_lineages(
         repo,
@@ -90,7 +93,7 @@ async def _card(*, types: list[str] | None, duration: str | None, pipeline: bool
         ],
     )
     return await RetentionService(repo).calculate_retention(
-        2025, 2026, session_types=types, duration=duration, include_teen_pipeline=pipeline, session_cm_id=session
+        2025, 2026, session_types=types, picked=Picked(session, duration=duration), include_teen_pipeline=pipeline
     )
 
 
@@ -188,10 +191,18 @@ class TestTrendsWithALength:
     @pytest.mark.asyncio
     async def test_the_transition_credits_the_bridge_with_the_box_on(self) -> None:
         on = await RetentionTrendsService(_repo()).calculate_retention_trends(
-            current_year=2026, num_years=1, session_types=AT_CAMP, duration="3-week", include_teen_pipeline=True
+            current_year=2026,
+            num_years=1,
+            session_types=AT_CAMP,
+            picked=Picked(duration="3-week"),
+            include_teen_pipeline=True,
         )
         off = await RetentionTrendsService(_repo()).calculate_retention_trends(
-            current_year=2026, num_years=1, session_types=AT_CAMP, duration="3-week", include_teen_pipeline=False
+            current_year=2026,
+            num_years=1,
+            session_types=AT_CAMP,
+            picked=Picked(duration="3-week"),
+            include_teen_pipeline=False,
         )
 
         assert (on.years[0].base_count, on.years[0].returned_count) == (3, 2)
@@ -222,7 +233,7 @@ class TestDrilldownMatchesTheCardWithALength:
             breakdown_value="all",
             compare_year=2026,
             session_types=AT_CAMP,
-            duration="3-week",
+            picked=Picked(duration="3-week"),
             include_teen_pipeline=True,
         )
 

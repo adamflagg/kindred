@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.session_availability_service import SessionAvailabilityService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session
 
 # ============================================================================
@@ -296,7 +297,7 @@ class TestTeenAggregation:
         mock_repository.fetch_availability_config.return_value = config_records
 
         result = await service.calculate_availability(
-            year=2026, session_types=["main", "scit", "tli"], session_cm_id=1001
+            year=2026, session_types=["main", "scit", "tli"], picked=Picked(1001)
         )
 
         assert result.teen_sessions == []

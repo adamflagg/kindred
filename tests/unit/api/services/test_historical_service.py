@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.metrics_repository import MetricsRepository
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -692,10 +693,7 @@ class TestHistoricalServiceSessionFiltering:
         wire_session_lineages(mock_repository, {2024: sessions})
 
         service = HistoricalService(mock_repository)
-        result = await service.calculate_historical_trends(
-            years=[2024],
-            session_cm_id=1001,
-        )
+        result = await service.calculate_historical_trends(years=[2024], picked=Picked(1001))
 
         assert result is not None
         assert len(result.years) == 1
@@ -755,10 +753,7 @@ class TestHistoricalServiceSessionFiltering:
         )
 
         service = HistoricalService(mock_repository)
-        result = await service.calculate_historical_trends(
-            years=[2024, 2025],
-            session_cm_id=3002,  # "Session 2" in 2025
-        )
+        result = await service.calculate_historical_trends(years=[2024, 2025], picked=Picked(3002))
 
         year_dict = {y.year: y for y in result.years}
         # 2024: only Session 2 campers (persons 1002, 1003) = 2
@@ -825,10 +820,7 @@ class TestHistoricalServiceSessionFiltering:
         wire_session_lineages(mock_repository, {2024: sessions_2024, 2025: sessions_2025})
 
         service = HistoricalService(mock_repository)
-        result = await service.calculate_historical_trends(
-            years=[2024, 2025],
-            session_cm_id=3002,  # "Session 2" only exists in 2025
-        )
+        result = await service.calculate_historical_trends(years=[2024, 2025], picked=Picked(3002))
 
         year_dict = {y.year: y for y in result.years}
         # 2024 has no "Session 2" so should be empty
@@ -975,7 +967,7 @@ class TestHistoricalSessionResolver:
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
-            years=[2025, 2026], session_types=["main"], session_cm_id=1000802
+            years=[2025, 2026], session_types=["main"], picked=Picked(1000802)
         )
 
         assert {y.year: y.total_enrolled for y in result.years} == {2025: 2, 2026: 1}
@@ -997,7 +989,7 @@ class TestHistoricalSessionResolver:
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
-            years=[2025, 2026], session_types=["main"], session_cm_id=9100031
+            years=[2025, 2026], session_types=["main"], picked=Picked(9100031)
         )
 
         assert {y.year: y.total_enrolled for y in result.years} == {2025: 0, 2026: 1}
@@ -1020,7 +1012,7 @@ class TestHistoricalSessionResolver:
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
-            years=[2025, 2026], session_types=["main", "quest"], session_cm_id=9100020
+            years=[2025, 2026], session_types=["main", "quest"], picked=Picked(9100020)
         )
 
         assert {y.year: y.total_enrolled for y in result.years} == {2025: 0, 2026: 1}
@@ -1043,7 +1035,7 @@ class TestHistoricalSessionResolver:
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
-            years=[2025, 2026], session_types=["main"], session_cm_id=1000802
+            years=[2025, 2026], session_types=["main"], picked=Picked(1000802)
         )
 
         assert {y.year: y.total_cancelled for y in result.years} == {2025: 1, 2026: 0}
@@ -1070,7 +1062,7 @@ class TestHistoricalSessionResolver:
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
-            years=[2025], session_types=["main", "ag"], session_cm_id=5001
+            years=[2025], session_types=["main", "ag"], picked=Picked(5001)
         )
 
         assert result.years[0].total_enrolled == 2
@@ -1123,7 +1115,7 @@ class TestHistoricalSessionResolver:
         ]
         cancelled = [make_mock_attendee(2, 2, "Family Camp", "family"), make_mock_attendee(1, 1)]
 
-        for kwargs in ({}, {"session_types": ["main", "family", "adult"]}, {"session_cm_id": 2}):
+        for kwargs in ({}, {"session_types": ["main", "family", "adult"]}, {"picked": Picked(2)}):
             clean = _year_repo({2025: sessions}, {2025: summer_only}, {2025: [make_mock_attendee(1, 1)]})
             dirty = _year_repo({2025: sessions}, {2025: summer_only + extras}, {2025: cancelled})
             a = await HistoricalService(clean).calculate_historical_trends(years=[2025], **kwargs)

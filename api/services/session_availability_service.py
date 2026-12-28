@@ -22,11 +22,12 @@ from api.schemas.session_availability import (
     TeenSessionAvailability,
     WaitlistedPerson,
 )
-from api.services.season_pairing import ag_children, as_int
+from api.services.season_pairing import ag_children, as_int, picked_in_its_season
 from api.services.session_goals import never_ran
 from api.services.session_max import SessionConfigs, cabin_max, max_status, own_max, session_configs, session_max
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    Picked,
     get_person_from_expand,
     get_session_from_expand,
     get_summer_window,
@@ -51,8 +52,7 @@ class SessionAvailabilityService:
         self,
         year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> SessionAvailabilityResponse:
         """Calculate session availability matrix for a year."""
         effective_types = session_types if session_types is not None else self._DEFAULT_SESSION_TYPES
@@ -77,8 +77,8 @@ class SessionAvailabilityService:
             }
 
         # Filter sessions by duration category
-        if duration:
-            duration_session_ids = resolve_duration_sessions(sessions, duration)
+        if picked.duration:
+            duration_session_ids = resolve_duration_sessions(sessions, picked.duration)
             sessions = {sid: s for sid, s in sessions.items() if sid in duration_session_ids}
 
         configs = session_configs(config_records)
@@ -171,21 +171,17 @@ class SessionAvailabilityService:
         # Build aggregated teen rows (window-gated sessions already filtered above).
         # Suppressed on single-session drill-down: teens have no single-session
         # drill target (mirrors forecast_service's session_cm_id guard).
+        picked_ids = picked_in_its_season(sessions, year, session_types, picked)
         teen_sessions = (
             self._build_teen_availability_rows(sessions, configs, enrollment, waitlist_data, threshold)
-            if session_cm_id is None
+            if picked_ids is None
             else []
         )
 
-        # Filter by specific session if requested
-        if session_cm_id is not None:
-            result_sessions = [s for s in result_sessions if s.session_cm_id == session_cm_id]
-            result_ag = [
-                a
-                for a in result_ag
-                if a.session_cm_id == session_cm_id
-                or getattr(sessions.get(a.session_cm_id), "parent_id", None) == session_cm_id
-            ]
+        # The picked session alone, with its all-gender cabins
+        if picked_ids is not None:
+            result_sessions = [s for s in result_sessions if s.session_cm_id in picked_ids]
+            result_ag = [a for a in result_ag if a.session_cm_id in picked_ids]
 
         return SessionAvailabilityResponse(
             sessions=result_sessions,

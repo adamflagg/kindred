@@ -26,6 +26,7 @@ from api.schemas.metrics import (
     YearEnrollment,
 )
 from api.utils.session_metrics import (
+    Picked,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
@@ -50,7 +51,7 @@ from .extractors import (
 )
 from .same_point import read_live_same_point, registration_anchor
 from .season_pairing import scope_across_seasons
-from .session_lineage_loader import load_session_pick
+from .session_lineage_loader import load_lineages_if_picked
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -74,8 +75,7 @@ class RetentionTrendsService:
         current_year: int,
         num_years: int = 3,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         include_teen_pipeline: bool = False,
         same_point: bool = False,
         today: date | None = None,
@@ -86,10 +86,8 @@ class RetentionTrendsService:
             current_year: The current/most recent year.
             num_years: Number of year-to-year transitions to include (default: 3).
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week"). With the view and the
-                picked session it narrows a year when it is the base of a transition, never when it
-                is the year returned to (any summer program there is a return).
+            picked: The session or session length picked. With the view it narrows a year when it is the
+                base of a transition, never when it is the year returned to (any summer program there is a return).
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
                 bridge (so grade-10 campers are kept in the base pool), for every scope.
             same_point: While ``current_year`` is live, give each transition its retention at the
@@ -113,10 +111,10 @@ class RetentionTrendsService:
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, `current_year`.
         # Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = {y: data_by_year[y]["sessions"] for y in years}
-        pick = None
-        if session_cm_id is not None:
-            picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
-            pick = await load_session_pick(self.repo, picked_year or current_year, session_cm_id)
+        if picked.session_cm_id is not None:
+            picked_year = newest_year_with_session(sessions_by_year, picked.session_cm_id)
+            picked = picked.made_in(picked_year or current_year)
+        lineages = await load_lineages_if_picked(self.repo, picked)
 
         # Scope each year through the one session resolver: type membership, the
         # teen summer window, duration, and what the picked session compares with there
@@ -126,7 +124,7 @@ class RetentionTrendsService:
             attendees = year_data["attendees"]
             sessions = year_data["sessions"]
 
-            cohort_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
+            cohort_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)
             year_data["cohort_ids"] = cohort_ids
             # The view, length and picked session choose a year's group when it is the BASE of a transition.
             # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).

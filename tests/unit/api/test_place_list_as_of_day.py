@@ -20,6 +20,7 @@ from api.schemas.metrics import DrilldownAttendee
 from api.services.drilldown_service import DrilldownService
 from api.services.metrics_cache import MetricsCache
 from api.services.registration_service import RegistrationService
+from api.utils.session_metrics import Picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from tests.unit.api import test_picked_session_last_year as picked
 from tests.unit.api.test_velocity_added_in import LAST_YEAR, SECOND
@@ -85,17 +86,17 @@ async def _list(repo: Any, kind: str, place: str, **ask: Any) -> list[DrilldownA
     return await DrilldownService(repo).get_attendees_for_breakdown(2026, kind, place, session_types=CAMP, **ask)
 
 
-async def _agree(repo: Any, *, today: date, pick: dict[str, Any], same_point: bool = True) -> int:
+async def _agree(repo: Any, *, today: date, pick: Picked = Picked(), same_point: bool = True) -> int:
     """Every place's number against its own list; how many campers its cities add up to."""
     page = await RegistrationService(repo).calculate_registration(
-        2026, CAMP, same_point_of=2027 if same_point else None, today=today, **pick
+        2026, CAMP, same_point_of=2027 if same_point else None, today=today, picked=pick
     )
     as_of = date.fromisoformat(page.as_of_date) if page.as_of_date else None
     assert (as_of is not None) is same_point
     counts = {("city", c.city): c.count for c in page.by_city}
     counts |= {("school", s.school): s.count for s in page.by_school}
     counts |= {("synagogue", s.synagogue): s.count for s in page.by_synagogue}
-    lists = {key: len(await _list(repo, *key, as_of=as_of, **pick)) for key in counts}
+    lists = {key: len(await _list(repo, *key, as_of=as_of, picked=pick)) for key in counts}
     assert lists == counts
     return sum(c.count for c in page.by_city)
 
@@ -104,17 +105,17 @@ async def _agree(repo: Any, *, today: date, pick: dict[str, Any], same_point: bo
 class TestTheListIsTheNumber:
     @pytest.mark.parametrize("day", [0, 1, 4, DAY, 25, 40])
     async def test_on_every_registration_day(self, day: int) -> None:
-        total = await _agree(_served(), today=STARTS[2027] + timedelta(days=day), pick={})
+        total = await _agree(_served(), today=STARTS[2027] + timedelta(days=day))
         assert total == {0: 0, 1: 3, 4: 3, DAY: 5, 25: 6, 40: 5}[day]
 
     async def test_at_the_final_once_the_season_is_over(self) -> None:
-        assert await _agree(_served(), today=STARTS[2027], pick={}, same_point=False) == 5
+        assert await _agree(_served(), today=STARTS[2027], same_point=False) == 5
 
     @pytest.mark.parametrize("same_point", [True, False])
     async def test_with_a_session_picked_in_this_season(self, same_point: bool) -> None:
         """The pick's id means nothing last year: its match and the sessions added to it are read, as the number is."""
         repo = _with_places(picked._served(LAST_YEAR))
-        pick = {"session_cm_id": SECOND, "picked_in": 2027}
+        pick = Picked(SECOND, picked_in=2027)
         assert await _agree(repo, today=picked.DAY, pick=pick, same_point=same_point) == (13 if same_point else 16)
 
 

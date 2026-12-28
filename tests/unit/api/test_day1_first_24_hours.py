@@ -226,7 +226,7 @@ async def test_a_picked_session_does_not_change_which_source_a_phase_reads() -> 
     elsewhere.expand = {"session": SimpleNamespace(cm_id=2002, session_type="quest")}
     service = _service([elsewhere, _camper(1, "2025-11-13", created="2025-11-12 18:00:03.000Z")])
 
-    result = await service.get_day1(2026, session_types=["main"], session_cm_id=None)
+    result = await service.get_day1(2026, session_types=["main"])
 
     assert result.tiers[0].total.count == 1
 
