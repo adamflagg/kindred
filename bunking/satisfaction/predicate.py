@@ -1,7 +1,7 @@
 """Per-request satisfaction predicate.
 
 Replaces the inline branching in:
-- bunking/solver/score_evaluator.py (evaluate_scenario_score)
+- a former solver scorer (removed; nothing called it)
 - bunking/graph/social_graph_builder.py (_calculate_node_metrics._bucket)
 - frontend/src/utils/computeSatisfiedRequestInfo.ts (deleted by this refactor)
 
@@ -18,7 +18,7 @@ Production cm_ids are always positive, so the asymmetry has no practical
 effect; the docstring just records the intent so future readers don't
 silently flip one branch and break the other.
 
-Two parallel impls — `is_request_satisfied` (bool-only, solver hot path) and
+Two parallel impls — `is_request_satisfied` (bool-only, solver and validator) and
 `evaluate_request` (detail-bearing, /api/satisfaction). They MUST stay in
 sync; their branching is identical, only the return shape differs.
 """
@@ -37,8 +37,9 @@ def is_request_satisfied(
 ) -> bool:
     """Return whether `request` is satisfied under the given assignments.
 
-    Canonical bool-only impl, called per-request in the solver hot path
-    (`bunking/solver/score_evaluator.py`) and the bunking_validator adapter.
+    Canonical bool-only impl, called per-request by the solver
+    (`bunking/satisfaction/batch.py`, `bunking/solver/direct_solver.py`) and the
+    bunking_validator adapter.
     Allocation-free along the happy path — does not construct or destructure
     the (bool, detail) tuple that `evaluate_request` builds for tooltip
     consumers.

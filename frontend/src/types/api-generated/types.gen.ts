@@ -13789,10 +13789,6 @@ export type PermissionRegistryResponse = {
    */
   areas: Array<string>
   /**
-   * Admin Only
-   */
-  admin_only: Array<string>
-  /**
    * Total
    */
   total: number

@@ -11,7 +11,7 @@ Single source of truth for the two axes keyed by (source_field, request_type):
 One row per valid combo — the 14 entries below are the universe. `report_group`
 is source-determined; `_build_source_to_group` enforces that invariant at
 import (raises if a source's rows disagree).
-  * `weight_key` is consumed by the objective evaluators via `weight_for`
+  * `weight_key` is consumed by the solver and the objective evaluator via `weight_for`
     (Phase 3). `weight_for` raises `ValueError` on a `(source, type)` combo
     not in the registry — there is no source-keyed fallback. Off-axis data
     (a strict source paired with a request_type it doesn't admit) is a
@@ -123,10 +123,10 @@ _SOURCE_TO_GROUP: dict[str, RequestBucket] = _build_source_to_group()
 
 COUNTED_BUCKETS: frozenset[RequestBucket] = frozenset(rc.report_group for rc in _REGISTRY.values() if rc.counted)
 
-# Per-config-key fallback defaults — the values the objective evaluators
-# (score_evaluator / objective_evaluator) hardcode, mirroring the seed in
+# Per-config-key fallback defaults — the values the solver and the objective
+# evaluator fall back to, mirroring the seed in
 # pocketbase/pb_migrations/1500000011_config.js. `weight_for` passes these so a
-# config missing the key reproduces the evaluators' historical fallback exactly.
+# config missing the key reproduces that historical fallback exactly.
 _WEIGHT_DEFAULTS: dict[str, float] = {
     f"{_MULT}.share_bunk_with": 1.75,
     f"{_MULT}.do_not_share_with": 1.5,

@@ -98,8 +98,8 @@ class TestComputeTargetReconcileActionsDeclineDirection:
     def test_skips_rows_with_unresolved_placeholder_id(self) -> None:
         """Negative MD5-hash requestee_ids (unresolved names) are not real cm_ids."""
         bunk_requests: list[dict[str, Any]] = [
-            {"id": "br1", "requestee_id": -383633306, "session_id": 100, "status": "pending", "disposition_reason": ""},
-            {"id": "br2", "requestee_id": -645220167, "session_id": 100, "status": "pending", "disposition_reason": ""},
+            {"id": "br1", "requestee_id": -333333333, "session_id": 100, "status": "pending", "disposition_reason": ""},
+            {"id": "br2", "requestee_id": -444444444, "session_id": 100, "status": "pending", "disposition_reason": ""},
         ]
         actions = compute_target_reconcile_actions(
             bunk_requests=bunk_requests,

@@ -11,7 +11,7 @@ import (
 )
 
 // Past-season answers longer than their mirror column's cap made PocketBase refuse the whole
-// record, so 22 records across 2018-2025 failed on every re-read and marked that season's sync job
+// record, so a few records across 2018-2025 failed on every re-read and marked that season's sync job
 // failed. 1500000260 raises those caps and their sibling columns. Each value below is the longest
 // answer measured in the 2026-10-16 production snapshot (read-only, 2018-2027).
 // main_text_caps_raise_schema_test.go writes a value of exactly that length through each migrated

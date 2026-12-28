@@ -285,11 +285,11 @@ describe('RefreshHousingButton — scoped to the weekend in view (kindred#2601)'
   /**
    * The press covers ONE weekend, not the season. Before kindred#2601 the two
    * bounded custom-values jobs swept every family-camp weekend in the year —
-   * measured 782 persons against 175 for the largest single weekend, and those
-   * two jobs are ~96% of the chain's runtime.
+   * measured, several times the people of the largest single weekend — and
+   * those two jobs are ~96% of the chain's runtime.
    *
    * Asserting the ARGUMENT rather than the elapsed time is the point: a press
-   * that silently refreshed all ten weekends would look identical on screen.
+   * that silently refreshed every weekend would look identical on screen.
    */
   it('refreshes the weekend on screen, not the whole season', async () => {
     renderButton()

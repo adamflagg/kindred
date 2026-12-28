@@ -11,7 +11,7 @@ writer, one reader -- fix it in the ingest layer" contract. That contract is
 for household-grain flags, which the Go ingest derives into
 `family_camp_registrations`. There is no person-grain derived table, and the
 household row is the WRONG source for a guest: about a third of adult-cohort
-households have one, 27% of a measured sample were false positives (the answer
+households have one, over a quarter of a measured sample were false positives (the answer
 belonged to a different weekend, or a different person), and two guests from
 one household would share one flag.
 

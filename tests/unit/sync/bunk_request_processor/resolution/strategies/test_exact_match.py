@@ -254,8 +254,8 @@ class TestExactMatchStrategy:
 
     def test_multi_match_disambiguation_uses_session_cm_ids(self, strategy):
         """Multi-match disambiguation should check session_cm_ids, not just session_cm_id."""
-        target_a = Person(cm_id=2000001, first_name="Erez", last_name="Costello")
-        target_b = Person(cm_id=2000002, first_name="Erez", last_name="Costello")
+        target_a = Person(cm_id=2000001, first_name="Tariq", last_name="Castellanos")
+        target_b = Person(cm_id=2000002, first_name="Tariq", last_name="Castellanos")
         attendee_info = {
             1000001: {"session_cm_id": 1000010},
             2000001: {
@@ -269,7 +269,7 @@ class TestExactMatchStrategy:
         }
 
         result = strategy.resolve(
-            name="Erez Costello",
+            name="Tariq Castellanos",
             requester_cm_id=1000001,
             session_cm_id=1000010,
             year=2026,
@@ -803,14 +803,14 @@ class TestResolveSessionHandling:
         target2 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
         target3 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
         attendee_info = {
-            1000001: {"session_cm_id": 9235405},
-            1000777: {"session_cm_id": 9235405, "session_cm_ids": [9235405]},
+            1000001: {"session_cm_id": 940000003},
+            1000777: {"session_cm_id": 940000003, "session_cm_ids": [940000003]},
         }
 
         result = strategy.resolve(
             name="Olivia Chen",
             requester_cm_id=1000001,
-            session_cm_id=9235405,
+            session_cm_id=940000003,
             year=2026,
             candidates=[target1, target2, target3],
             attendee_info=attendee_info,
@@ -823,7 +823,7 @@ class TestResolveSessionHandling:
 
     def test_multi_session_target_matches_any_session(self, strategy):
         """Target enrolled in multiple sessions → matches if requester's session is ANY of them."""
-        target = Person(cm_id=1234567, first_name="Erez", last_name="Costello")
+        target = Person(cm_id=1234567, first_name="Tariq", last_name="Castellanos")
         attendee_info = {
             1000001: {"session_cm_id": 1000010},
             1234567: {
@@ -833,7 +833,7 @@ class TestResolveSessionHandling:
         }
 
         result = strategy.resolve(
-            name="Erez Costello",
+            name="Tariq Castellanos",
             requester_cm_id=1000001,
             session_cm_id=1000010,
             year=2026,
@@ -846,7 +846,7 @@ class TestResolveSessionHandling:
 
     def test_multi_session_target_no_overlap_returns_different(self, strategy):
         """Target in multiple sessions but none match requester → still 'different'."""
-        target = Person(cm_id=1234567, first_name="Erez", last_name="Costello")
+        target = Person(cm_id=1234567, first_name="Tariq", last_name="Castellanos")
         attendee_info = {
             1000001: {"session_cm_id": 1000010},
             1234567: {
@@ -856,7 +856,7 @@ class TestResolveSessionHandling:
         }
 
         result = strategy.resolve(
-            name="Erez Costello",
+            name="Tariq Castellanos",
             requester_cm_id=1000001,
             session_cm_id=1000010,
             year=2026,

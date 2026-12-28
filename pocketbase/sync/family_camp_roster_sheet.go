@@ -51,8 +51,8 @@ const (
 // (design §5). They REPLACE the banding rather than sitting alongside it, so a
 // linked pair is visible whichever parity it lands on.
 //
-// Only three of 2026's ten family weekends contain any linked households at all,
-// and the most in one weekend is two groups -- six is already generous, and
+// Most of 2026's family weekends contain no linked households at all, and none
+// comes near six groups -- six is already generous, and
 // group numbers wrap rather than run out.
 var rosterLinkTints = [...]string{
 	"#FFF8E1", // amber

@@ -202,12 +202,24 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	filter := fmt.Sprintf("year = %d", year)
 
 	// Pre-load lookup data
-	existingPersons := s.preloadExistingPersons(filter, year)
-	existingHouseholds := s.preloadExistingHouseholds(filter, year)
+	existingPersons, err := s.preloadExistingPersons(filter, year)
+	if err != nil {
+		return err
+	}
+	existingHouseholds, err := s.preloadExistingHouseholds(filter, year)
+	if err != nil {
+		return err
+	}
 	// A closed season keeps its family structure (closed_season_freeze.go); nil when open.
 	s.freeze = s.seasonFreeze(year, existingPersons)
-	tagDefsByName := s.preloadTagDefinitions()
-	divisionsByID := s.preloadDivisions()
+	tagDefsByName, err := s.preloadTagDefinitions()
+	if err != nil {
+		return err
+	}
+	divisionsByID, err := s.preloadDivisions()
+	if err != nil {
+		return err
+	}
 
 	// Process persons and collect household data
 	processResult, err := s.processPersonBatches(
@@ -224,11 +236,17 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	householdStats := s.processHouseholds(processResult.extractedHouseholds, existingHouseholds, year)
 
 	// Reload households for relation updates
-	householdsByID := s.preloadExistingHouseholds(filter, year)
+	householdsByID, reloadErr := s.preloadExistingHouseholds(filter, year)
 
 	// Update relations and cleanup
 	s.updateRelationsAndCleanup(year, householdsByID, processResult.personHouseholdMap,
 		processResult.processedHouseholdIDs)
+	if reloadErr != nil {
+		// The rows are written, so the run goes on. Without the households no person was linked to
+		// one: counted, so the run is failed. The next run links them.
+		slog.Error("Failed to reload households for relation updates", "error", reloadErr)
+		s.householdRelationStats.Errors++
+	}
 
 	// Camperships: name the aid cohort's households' adults (aid_adults.go). After the orphan
 	// sweep, so no household it writes is about to go. Counted, not propagated, like the sweep:
@@ -287,12 +305,11 @@ func (s *PersonsSync) gatherPersonIDs(year int) (*gatherPersonIDsResult, error) 
 }
 
 // preloadExistingPersons loads existing person records indexed by cm_id.
-func (s *PersonsSync) preloadExistingPersons(filter string, year int) map[int]*core.Record {
+func (s *PersonsSync) preloadExistingPersons(filter string, year int) (map[int]*core.Record, error) {
 	result := make(map[int]*core.Record)
 	records, err := s.App.FindRecordsByFilter("persons", filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading existing persons", "year", year, "error", err)
-		return result
+		return nil, fmt.Errorf("loading existing persons: %w", err)
 	}
 	for _, record := range records {
 		if cmID, ok := record.Get("cm_id").(float64); ok {
@@ -300,16 +317,15 @@ func (s *PersonsSync) preloadExistingPersons(filter string, year int) map[int]*c
 		}
 	}
 	slog.Info("Loaded existing persons from database", "count", len(result), "year", year)
-	return result
+	return result, nil
 }
 
 // preloadExistingHouseholds loads existing household records indexed by cm_id.
-func (s *PersonsSync) preloadExistingHouseholds(filter string, year int) map[int]*core.Record {
+func (s *PersonsSync) preloadExistingHouseholds(filter string, year int) (map[int]*core.Record, error) {
 	result := make(map[int]*core.Record)
 	records, err := s.App.FindRecordsByFilter("households", filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading existing households", "year", year, "error", err)
-		return result
+		return nil, fmt.Errorf("loading existing households: %w", err)
 	}
 	for _, record := range records {
 		if cmID, ok := record.Get("cm_id").(float64); ok {
@@ -317,16 +333,15 @@ func (s *PersonsSync) preloadExistingHouseholds(filter string, year int) map[int
 		}
 	}
 	slog.Info("Loaded existing households from database", "count", len(result), "year", year)
-	return result
+	return result, nil
 }
 
 // preloadTagDefinitions loads tag definitions indexed by name.
-func (s *PersonsSync) preloadTagDefinitions() map[string]string {
+func (s *PersonsSync) preloadTagDefinitions() (map[string]string, error) {
 	result := make(map[string]string)
 	tagDefs, err := s.App.FindRecordsByFilter("person_tag_defs", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading tag definitions", "error", err)
-		return result
+		return nil, fmt.Errorf("loading person_tag_defs: %w", err)
 	}
 	for _, td := range tagDefs {
 		if name, ok := td.Get("name").(string); ok && name != "" {
@@ -334,16 +349,15 @@ func (s *PersonsSync) preloadTagDefinitions() map[string]string {
 		}
 	}
 	slog.Info("Loaded tag definitions for tags field", "count", len(result))
-	return result
+	return result, nil
 }
 
 // preloadDivisions loads division records indexed by cm_id.
-func (s *PersonsSync) preloadDivisions() map[int]string {
+func (s *PersonsSync) preloadDivisions() (map[int]string, error) {
 	result := make(map[int]string)
 	divisions, err := s.App.FindRecordsByFilter("divisions", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading divisions", "error", err)
-		return result
+		return nil, fmt.Errorf("loading divisions: %w", err)
 	}
 	for _, div := range divisions {
 		if cmID, ok := div.Get("cm_id").(float64); ok && cmID > 0 {
@@ -351,7 +365,7 @@ func (s *PersonsSync) preloadDivisions() map[int]string {
 		}
 	}
 	slog.Info("Loaded divisions for division relation", "count", len(result))
-	return result
+	return result, nil
 }
 
 // personBatchResult holds results from processing person batches.
@@ -619,8 +633,8 @@ func (s *PersonsSync) processPerson(
 		// because they have never been a camper. Returning here without tracking
 		// left their stored row untracked, and the sweep reads untracked as
 		// "CampMinder no longer returns this person" and deletes it. That is the
-		// opposite of what the run observed: it saw them. 26 staff a night, every
-		// night, each delete blanking staff.person as it went.
+		// opposite of what the run observed: it saw them. It happened every night,
+		// each delete blanking staff.person as it went.
 		//
 		// Skipped stays as it was, deliberately: no row was written, and that is
 		// what Skipped counts. Skipped and orphaned are different facts, and this
@@ -1024,7 +1038,7 @@ func (s *PersonsSync) extractGrade(camperDetails map[string]any) (grade int, gra
 // order, when extracting a person's hometown (kindred#2777).
 //
 // Owner ruling 2026-09-23: an adult (21+, CampMinder's age) most likely lives
-// away from their childhood home — 2 of 4 adult weekend guests measured with
+// away from their childhood home — some adult weekend guests measured with
 // a childhood household on file are former campers in their late twenties
 // whose childhood household is still their parents' home in another city, so
 // their own household (PrincipalHousehold) is tried first. Anyone under 21,

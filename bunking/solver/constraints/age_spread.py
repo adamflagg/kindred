@@ -11,7 +11,7 @@ MSO chains into the top cabin) is feasible. Bunks with spread within
 to reduce constraint count from O(n²) to O(bunks).
 
 Phase 2 collapsed the prior all-bunks soft penalty path (``excess_spread`` /
-``has_violation`` reified machinery, absorbed by ~6% of bunks in production)
+``has_violation`` reified machinery, absorbed by few bunks in production)
 into the current hard-middle / soft-edge split — the validator
 (``bunking/bunking_validator.py``) still warns post-solve on any >24mo
 spread regardless of edge/middle, and the feasibility-warning hook in

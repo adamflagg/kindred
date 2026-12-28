@@ -20,6 +20,7 @@ from api.services import data_fetcher
 from api.services.session_context import SessionContext
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.social_graph_builder import SocialGraphBuilder
+from bunking.models_v2 import DirectSolverInput
 from bunking.satisfaction import aggregate
 from tests.unit.bunking.graph.bunk_graph_fake_pb import BUNK_CM_ID, SESSION_CM_ID, YEAR, person_row
 
@@ -142,11 +143,11 @@ def test_check_bunking_does_not_count_it(pb: MagicMock, monkeypatch: pytest.Monk
 def test_the_score_does_not_count_it(pb: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
     scored: list[int] = []
 
-    def evaluate(_assignments: Any, requests: list[dict[str, Any]], *_rest: Any) -> MagicMock:
-        scored.extend(r["requestee_id"] for r in requests)
+    def evaluate(solver_input: DirectSolverInput) -> MagicMock:
+        scored.extend(r.requested_person_cm_id or 0 for r in solver_input.requests)
         return MagicMock()
 
-    monkeypatch.setattr(scenarios, "evaluate_objective", evaluate)
+    monkeypatch.setattr(scenarios, "evaluate_solver_input", evaluate)
 
     asyncio.run(scenarios.evaluate_score(SESSION_CM_ID, YEAR, scenario_id=None, user=MagicMock()))
 

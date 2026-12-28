@@ -205,8 +205,8 @@ func (s *QuestRegistrationsSync) Sync(ctx context.Context) error {
 	slog.Info("Loaded admission set", "count", len(personHasAttendee))
 	if multiQuest > 0 {
 		// Zero on every year 2021-2026 -- but NOT on every year this sync can be
-		// asked for. 2017 has one person with two active Quest sessions, and
-		// quest_registrations holds 72 rows for 2017, so a pre-2021 backfill fires
+		// asked for. 2017 has someone with two active Quest sessions, and
+		// quest_registrations holds rows for 2017, so a pre-2021 backfill fires
 		// this benignly. For a CURRENT season it means the assumption behind
 		// kindred#2261 -- that the questionnaire is person x year -- has changed
 		// upstream, and the table needs a session dimension before anyone trusts it.
@@ -321,7 +321,7 @@ func isQuestRegistrationField(name string) bool {
 // isCountableQuestEnrollment decides whether one attendees row counts toward the
 // multi-Quest tripwire. Pure so the rule is testable without a database -- the
 // bug it exists to prevent (counting every session type, not just Quest) would
-// have fired on 201-338 people a year instead of 0, i.e. on every single run.
+// have fired on hundreds of people a year instead of 0, i.e. on every single run.
 func isCountableQuestEnrollment(statusID int, sessionID string, questSessionIDs map[string]bool) bool {
 	// Only ACTIVE enrollments: a cancelled Quest followed by a different one is
 	// one Quest, not two.
@@ -376,8 +376,8 @@ func (s *QuestRegistrationsSync) loadQuestSessionIDs() (map[string]bool, error) 
 // established by joining `(person_id, year)` on `status_id = 2`, not by
 // traversing a link. Picking one of a person's several attendee rows to store
 // was therefore arbitrary AND unusable; measured on the production snapshot,
-// 125 of 679 rows pointed at a non-enrolled attendee and 71 of those discarded
-// an enrolled candidate.
+// almost a fifth of the rows pointed at a non-enrolled attendee and more than
+// half of those discarded an enrolled candidate.
 //
 // The ADMISSION half is preserved exactly. A person with Quest values but no
 // attendees row for the year is still excluded. On the production snapshot that
@@ -452,7 +452,7 @@ func (s *QuestRegistrationsSync) loadPersonsWithAttendee(
 // countMultiQuestEnrollments counts people holding two or more distinct active
 // QUEST enrollments in one year. The caller pre-filters every row through
 // isCountableQuestEnrollment, so a person doing two summer sessions must never
-// reach this map -- broadening the caller restores 201-338 false fires a year.
+// reach this map -- broadening the caller restores hundreds of false fires a year.
 //
 // This guards the assumption the kindred#2261 fix rests on, and it exists
 // because "has never happened" is not "cannot happen". Nobody has held two
@@ -528,7 +528,10 @@ func (s *QuestRegistrationsSync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID

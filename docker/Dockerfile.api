@@ -51,7 +51,6 @@ COPY --link --chown=65532:65532 \
      config/staff_list*.json \
      config/nicknames_override*.json \
      ./config/
-COPY --link --chown=65532:65532 campminder/ ./campminder/
 COPY --link --chown=65532:65532 api/ ./api/
 COPY --link --chown=65532:65532 bunking/ ./bunking/
 

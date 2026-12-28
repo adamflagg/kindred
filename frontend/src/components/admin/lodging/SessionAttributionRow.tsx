@@ -275,8 +275,8 @@ export function SessionAttributionRow({
  * drew conflicts only and was not chosen.
  *
  * ⚠️ `no_data` IS WORDED AS "NO PLACEMENTS", never as "empty". It means the
- * weekend has no placements at all — six of the eight live 2026 queue rows have
- * such a candidate, and one of those weekends carries three write-ins. A
+ * weekend has no placements at all — most of the live 2026 queue rows have
+ * such a candidate, and one of those weekends carries write-ins. A
  * weekend with write-ins and no placements is not empty; calling it that would
  * report an absence of PLANNING as a fact about the cabin.
  *

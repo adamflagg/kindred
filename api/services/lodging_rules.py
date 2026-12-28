@@ -13,7 +13,7 @@ Python would fork two documented fixes that only exist on the Go side:
 
 - ``NormalizeShareGate`` requires the sentence to contain "shar" before it
   reads a leading "no" as a decline, because the modes field's own
-  "No requests" option (209 rows across 2025-2026) otherwise parses as a hard
+  "No requests" option (a common answer) otherwise parses as a hard
   no and silently strips the household's eligibility for staff pairing.
 - ``ParseSharedCabinModes`` tests NEAR and WITH independently rather than as
   ordered arms, so an option naming both sets both.
@@ -41,8 +41,8 @@ def unit_capacity(sleeps: int | None) -> int | None:
     """Return the bed count, or None when capacity is unknown.
 
     PocketBase declares number columns `NUMERIC DEFAULT 0 NOT NULL`, so a
-    `sleeps` value staff never filled in stores as 0 and never as NULL. Nine
-    seeded units are in that state, five of them bookable -- the other four
+    `sleeps` value staff never filled in stores as 0 and never as NULL. A few
+    seeded units are in that state, some of them bookable -- the others
     are container rows, which no capacity count includes anyway. 0 therefore
     means UNKNOWN: never render it as "sleeps 0" and never sum it into a
     capacity total.
@@ -437,9 +437,9 @@ def amenity_coverage(values: Sequence[bool | None]) -> str:
     A container's stored amenity flags describe the CONTAINER, not its rooms.
     That is the same shape as the settled "a container's `sleeps` is a delta
     over its rooms" ruling, on a different column, and it is the trap this
-    function exists for: twelve of the fourteen 2026 family-pool containers
+    function exists for: most of the 2026 family-pool containers
     record `has_power = 0` while every leaf beneath them has power, so a
-    caller reading the container's own row marks twelve entirely-powered
+    caller reading the container's own row marks those entirely-powered
     buildings unpowered.
 
     THREE grains, not a boolean, because both boolean policies fall out of it
@@ -461,7 +461,7 @@ def amenity_coverage(values: Sequence[bool | None]) -> str:
     THE INVARIANT THAT MAKES THAT SAFE: `is_accessible` is a STRICT SUBSET of
     `has_ramp = 'yes'` on the 2026 registry, so the swap can only ever NARROW a
     ramp assessment and can never promise a wheelchair user access a ramp
-    assessment denies. `has_ramp` stays STORED as provenance for the 14 staff
+    assessment denies. `has_ramp` stays STORED as provenance for the staff
     assessments; no verdict reads it.
 
     ⚠️ THE MEASUREMENT ITSELF LIVES IN ONE PLACE, AND IT IS NOT HERE:
@@ -579,7 +579,7 @@ def container_bathroom(leaves: frozenset[tuple[str, str]]) -> tuple[str, str]:
 #
 # It has to be raw, because the derived column cannot be un-joined.
 # `CollapseToHouseholdGrain` (pocketbase/sync/lodging_requests.go) dedupes
-# across fields and then `strings.Join(a.textParts, "; ")`, and 10 of 422
+# across fields and then `strings.Join(a.textParts, "; ")`, and some of the
 # non-blank 2026 request values contain `'; '` themselves -- so no split of
 # `request_text` is possible on either side of the wire.
 
@@ -591,7 +591,7 @@ class RequestTextSource(NamedTuple):
 
     `label` is the CampMinder field name VERBATIM, including the misnamed
     `COVID-19 Bunking Requests` -- the field that has plainly been repurposed
-    as the general bunking-request question and carries 238 of the 479
+    as the general bunking-request question and is filled in by about half the
     households rostered into a 2026 family-camp registration (kindred#2476,
     re-measured 2026-08-21). Owner ruling 2026-08-17: "call them the original
     fieldnames for now until staff can weigh in after it's live". A
@@ -608,39 +608,39 @@ class RequestTextSource(NamedTuple):
 # kindred#2476, owner ruling 2026-08-21: this order is what STAFF ASKED FOR.
 # It is NOT derived from authorship or volume, and it must NOT be re-derived
 # from the data by a later reader. On 2026 family-camp households
-# `Share Bunk With` is the SECOND MOST POPULATED of the six blocks (234 of
-# 479) -- ahead of `Shared-request` (114) and `FAM CAMP-Share Comments` (0)
-# -- yet staff placed it last. The order used to be "family-authored fields
+# `Share Bunk With` is the SECOND MOST POPULATED of the six blocks
+# -- well ahead of `Shared-request`, and of `FAM CAMP-Share Comments`, which is
+# empty -- yet staff placed it last. The order used to be "family-authored fields
 # first, staff notes last, each lane sorted by 2026 coverage"; that rule no
 # longer holds (`Share Bunk With` is family-authored and sorts after both
 # staff notes) and must not be reinstated by "correcting" the order back to
 # match volume or authorship.
 #
-# Counts are rostered households on `pocketbase/pb_data/data-prod.db`,
-# denominator 479 (2026 family-camp registrations):
-# COVID-19 Bunking Requests 238, Share Bunk With 234, Shared-request 114,
-# BunkingNotes Notes 111, Internal Bunk Notes 10.
+# How many of the rostered households with a 2026 family-camp registration fill
+# each one: COVID-19 Bunking Requests and Share Bunk With about half each,
+# Shared-request and BunkingNotes Notes about a quarter each, Internal Bunk
+# Notes very few.
 #
-# `FAM CAMP-Share Comments` is 0 for 2026 and is carried anyway. It is one of
+# `FAM CAMP-Share Comments` is empty for 2026 and is carried anyway. It is one of
 # the three fields the Go ingest already joins into `request_text` (live
 # 2024-2025), so leaving it out would make the split lose text the joined
 # column shows today for those years.
 #
 # TWO fields are deliberately ABSENT and both absences are load-bearing:
 #
-#   `Do Not Share Bunk With` (`staff_not_bunk_with`, 3 rostered households)
+#   `Do Not Share Bunk With` (`staff_not_bunk_with`, a few rostered households)
 #   travels this same code path and the 2026-08-17 ruling did not name it.
 #   Silence is not a yes. Adding it is one row here plus one entry in
 #   BUNKING_CSV_REQUEST_TEXT_FIELDS below.
 #
-#   `RetParent-Socializewithbest` (`socialize_with`, 107 rostered households)
+#   `RetParent-Socializewithbest` (`socialize_with`, widely filled in)
 #   is NOT free text: it has exactly two distinct values in 2026, both 40
 #   characters, and `frontend/src/utils/requestBucket.ts` already classes it
 #   an immaterial source field.
 # Owner ruling 2026-08-23, after the form-label correction on this same PR:
 # the REGISTRATION-form box renders first. `Shared-request` (274133) is the
-# registration-time comments box — its writes land in the radio's sitting,
-# 93/94 people, a median 181d before the Information form — and `COVID-19
+# registration-time comments box — its writes land in the radio's sitting for
+# nearly everyone, months before the Information form — and `COVID-19
 # Bunking Requests` (206286) is the Information form's names box. The prior
 # order only LOOKED reg-first because the friendly labels were attributed
 # backwards. `FAM CAMP-Share Comments` is the registration box `Shared-request`
@@ -668,7 +668,7 @@ FAMILY_CAMP_REQUEST_TEXT_CM_IDS: dict[int, str] = {
 
 # The bunking-CSV lane: `original_bunk_requests.field` slugs mapped back to the
 # CampMinder report column they were read from -- the inverse of `csvFieldMap`
-# in pocketbase/sync/bunk_requests.go. 32 rostered 2026 households carry
+# in pocketbase/sync/bunk_requests.go. Some rostered 2026 households carry
 # request text ONLY here, which is why the weekend surface showed them nothing
 # before kindred#2330.
 BUNKING_CSV_REQUEST_TEXT_FIELDS: dict[str, str] = {
@@ -765,7 +765,7 @@ def special_occasion_text(stored: str) -> str:
 # to FINDING the unit and never to NAMING it: once the unit is identified, its
 # present-day `lodging_units.name` is what renders. A 2022 row displaying a
 # name nobody has used since 2023 is a lookup task, not information -- and
-# renames are routine here, fourteen of the 118 units having been renamed one
+# renames are routine here, more than a tenth of the units having been renamed one
 # at a time in the admin GUI inside two minutes on 2026-08-15.
 #
 # Deliberately a MIRROR of `AliasResolver` (`pocketbase/sync/lodging_alias_resolver.go`)
@@ -781,7 +781,7 @@ class RegistryUnit(NamedTuple):
 
     `parent_id` is the raw `parent_unit` RELATION VALUE, which is a PocketBase
     record id and not a code -- joining it against `code` returns nothing, with
-    no error (18 of the 118 units are grandchildren, so the silence is not even
+    no error (some of the units are grandchildren, so the silence is not even
     total).
     """
 
@@ -797,7 +797,7 @@ class UnitAlias(NamedTuple):
 
     `valid_from_year` / `valid_to_year` are PocketBase number columns, declared
     `NUMERIC DEFAULT 0 NOT NULL`. An unset bound stores as 0, never NULL --
-    181 of the 187 seeded rows are unbounded on both sides -- so 0 means "no
+    nearly every seeded row is unbounded on both sides -- so 0 means "no
     bound" and must never be compared as a real year.
     """
 
@@ -824,8 +824,8 @@ def housing_lookup_key(raw: str) -> str:
 
 
 # What two or more member names are joined with when they share no parent. No
-# production row reaches this branch -- all seven in-use multi-member aliases
-# resolve to siblings under one container -- and the separator changes no
+# production row reaches this branch -- every in-use multi-member alias
+# resolves to siblings under one container -- and the separator changes no
 # measured figure. It exists so the rule stays total.
 _MEMBER_JOIN = " + "
 
@@ -834,8 +834,8 @@ class HousingNameResolver:
     """Raw staff-written cabin string -> the name that unit carries TODAY.
 
     Built from the whole `lodging_units` table and the whole alias table, and
-    read once per string. Both are small (118 units, 187 aliases) and there are
-    only 88 distinct raw values across 2022-2026 to resolve.
+    read once per string. Both are small, and there are few distinct raw values
+    across 2022-2026 to resolve.
     """
 
     __slots__ = ("_alias_by_key", "_code_by_unit_id", "_current_by_code", "_direct_by_key", "registry_year")
@@ -861,7 +861,7 @@ class HousingNameResolver:
 
         THE REGISTRY YEAR IS THE LATEST SEASON THE TABLE HOLDS, not the year
         being rostered and not the year the row came from. `lodging_units` is
-        year-scoped and holds 2026 only today (118 of 118), so resolving a 2023
+        year-scoped and holds 2026 only today, so resolving a 2023
         string against 2023's units would find nothing at all -- that is the
         trap that makes this look impossible (kindred#2392). Naming a unit is a
         question about the present, so the present season answers it.
@@ -942,7 +942,7 @@ class HousingNameResolver:
 
         matches = [alias for alias in self._alias_by_key.get(key, ()) if alias.covers(year)]
         if len(matches) != 1:
-            # 0 is a work-queue item, not an error -- three of the 88 distinct
+            # 0 is a work-queue item, not an error -- a few of the distinct
             # strings name a unit FAMILY rather than a unit and need staff
             # knowledge (kindred#2392). 2+ is the overlapping-window pair the
             # unique index on (alias_string, valid_from_year) permits; picking
@@ -1032,9 +1032,9 @@ class HousingNameResolver:
 # candidate weekend starting on or after the value's `last_updated`.
 #
 # ⛔ THAT PREMISE DOES NOT HOLD AT HOUSEHOLD GRAIN. Measured on the 2026
-# snapshot: the 136 cabin values carry only SEVEN distinct `last_updated` days,
-# 83% of them on two. `last_updated` records when staff did a bulk pass over a
-# whole weekend, not when one household's cabin was set -- it has no
+# snapshot: all the cabin values together carry only a handful of distinct
+# `last_updated` days, and most values share two of those days. `last_updated`
+# records when staff did a bulk pass over a whole weekend, not when one household's cabin was set -- it has no
 # per-household resolution at all. So this rule outranks it, on the one signal
 # that IS per-household: whether the cabin is already occupied that weekend.
 #
@@ -1042,7 +1042,7 @@ class HousingNameResolver:
 # "Taken" is a POSITIVE LOCAL FACT -- one cabin, one other party, one weekend
 # -- true regardless of how complete that weekend's planning is. "Free" is an
 # ABSENCE, and an absence is evidence only in proportion to planning
-# completeness, which nothing measures: the last bulk pass wrote 53 values in
+# completeness, which nothing measures: the last bulk pass wrote many values in
 # one day, so "partly planned" is a real recurring state and a cabin the pass
 # had not yet reached reads free. `free` and `no_data` therefore carry NO
 # RANKING POWER; they are published for display and nothing else.
@@ -1059,9 +1059,9 @@ class HousingNameResolver:
 # work: those functions deliberately do NOT subtract placed families (their own
 # docstring says so, because the stats bar counts them in the other numerator),
 # so a shareable cabin whose beds were entirely taken by PLACED families read
-# `free` and could never be demoted. Measured on the 2026 snapshot: 44 of 118
-# units are shareable and 5 of the 10 open queue rows name one -- half the live
-# queue, invisible to the feature.
+# `free` and could never be demoted. Measured on the 2026 snapshot: over a third
+# of the units are shareable and half the open queue rows name one -- half the
+# live queue, invisible to the feature.
 #
 # Consulting nothing is what makes that correct rather than merely simpler:
 # there is now no second implementation of availability to drift (the class
@@ -1070,9 +1070,9 @@ class HousingNameResolver:
 # `family_camp_derived.go`), and the role<->occupancy conflation that came with
 # it is gone too. `is_family_available` returns False for a `staff_default`
 # unit with no release row REGARDLESS of occupancy; reading that as "taken"
-# published a `conflict` verdict with an empty occupant list. 25 units are
-# `staff_default` and 2026 holds zero `lodging_availability` rows, so the state
-# was one value away -- though measured, 0 of the 10 open queue rows name one.
+# published a `conflict` verdict with an empty occupant list. Some units are
+# `staff_default` and 2026 held no `lodging_availability` rows, so the state
+# was one value away -- though measured, no open queue row named one.
 #
 # Pure over `(leaves, occupancy, candidates)` for the reason
 # `_resolve_write_in_covers` states about its own pure counterpart: the rule is
@@ -1148,10 +1148,10 @@ class CandidateOccupancy(NamedTuple):
     """One candidate weekend, with what the resolved leaves hold in it.
 
     `weekend_has_placements` is the `no_data` axis and it is WEEKEND-WIDE, not
-    leaf-wide. ⚠️ `no_data` means NO PLACEMENTS, not no occupancy: six of the
-    2026 snapshot's eight live queue rows have a candidate weekend with zero
-    placements (FC4/FC6/FC7 are Sep-Oct weekends nobody has planned yet), and
-    one of those weekends carries three write-ins. Write-ins make a weekend
+    leaf-wide. ⚠️ `no_data` means NO PLACEMENTS, not no occupancy: most of the
+    2026 snapshot's live queue rows have a candidate weekend with zero
+    placements (FC4/FC6/FC7 are Sep-Oct weekends nobody had planned yet), and
+    one of those weekends carries write-ins. Write-ins make a weekend
     look non-empty; they do not make it PLANNED, and the distinction is what
     stops "free" being read as a finding on a weekend nobody has touched.
     """
@@ -1470,8 +1470,8 @@ def push_building_key(unit: Any, units_by_code: dict[str, Any], parent_code: str
     belongs to its immediate parent when the registry knows it; an orphan is
     itself. Deliberately NOT the TS `buildingKey` (unitLevel.ts) -- that one
     feeds #2008's whole-building-held marker and lacks the container clause on
-    purpose for its own consumer. Root-walking was measured wrong: 36 groups
-    by immediate parent vs 35 by top ancestor on the draft set."""
+    purpose for its own consumer. Root-walking was measured wrong: on the draft
+    set it gave fewer groups than the immediate parent does."""
     if _b(unit, "is_container"):
         return _s(unit, "code")
     if parent_code and parent_code in units_by_code:

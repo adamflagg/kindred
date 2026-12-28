@@ -122,7 +122,6 @@ jobs:
           python:
             - 'api/**/*.py'
             - 'bunking/**/*.py'
-            - 'campminder/**/*.py'
             - 'scripts/**/*.py'
             - 'pyproject.toml'
             - 'ruff.toml'
@@ -236,7 +235,6 @@ jobs:
             # be able to trigger them.
             - 'api/**/*.py'
             - 'bunking/**/*.py'
-            - 'campminder/**/*.py'
             - 'scripts/**/*.py'
             - 'tests/**'
             - 'conftest.py'
@@ -400,6 +398,8 @@ jobs:
             - 'bunking/satisfaction/test_fixtures/predicate_cases.json'
             - 'bunking/gender_identity.py'
             - 'bunking/financial_aid/definitions.py'
+            # Each permission's screens, which accessMap.test.ts holds against the app's gates.
+            - 'scripts/guide/facts.json'
             # The sync refusals the frontend rewords, read from the Go that sends them.
             - 'pocketbase/google/writes.go'
             - 'pocketbase/sync/api.go'

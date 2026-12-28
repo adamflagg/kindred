@@ -509,8 +509,8 @@ class Phase2ResolutionService:
         """Extract last-name tokens from a family/household reference.
 
         Examples:
-            "Burke/Kurlaender families" → ["Burke", "Kurlaender"]
-            "Lizzy Diamond and Harper" → ["Diamond", "Harper"]
+            "Rook/Achterberg families" → ["Rook", "Achterberg"]
+            "Maggie Umber and Finch" → ["Umber", "Finch"]
         """
         # Strip family/families suffix
         cleaned = target.strip()

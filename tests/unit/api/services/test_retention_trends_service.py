@@ -1006,15 +1006,15 @@ class TestRetentionTrendsSessionResolver:
 
     @pytest.mark.asyncio
     async def test_renamed_session_matched_through_its_lineage_row(self, mock_repository: MagicMock) -> None:
-        """2025 "Taste of Camp 1" reads 2024's "Taste of Camp" (a different cm_id) through a lineage row."""
+        """2025 "Starter Camp 1" reads 2024's "Starter Camp" (a different cm_id) through a lineage row."""
         from api.services.retention_trends_service import RetentionTrendsService
 
         sessions = {
             2024: {
-                200: make_mock_session(200, "main", "Taste of Camp"),
+                200: make_mock_session(200, "main", "Starter Camp"),
                 201: make_mock_session(201, "main", "Session 1"),
             },
-            2025: {300: make_mock_session(300, "main", "Taste of Camp 1")},
+            2025: {300: make_mock_session(300, "main", "Starter Camp 1")},
         }
         attendees = {
             2024: [make_mock_attendee(1, 200), make_mock_attendee(2, 200), make_mock_attendee(3, 201)],
@@ -1026,7 +1026,7 @@ class TestRetentionTrendsSessionResolver:
         mock_repository.fetch_persons = AsyncMock(return_value=persons)
         mock_repository.fetch_sessions = AsyncMock(side_effect=lambda y, *a, **k: sessions[y])
         wire_session_lineages(
-            mock_repository, sessions, (LineageRow(2024, 200, "SUM:taste"), LineageRow(2025, 300, "SUM:taste"))
+            mock_repository, sessions, (LineageRow(2024, 200, "SUM:starter"), LineageRow(2025, 300, "SUM:starter"))
         )
 
         result = await RetentionTrendsService(mock_repository).calculate_retention_trends(

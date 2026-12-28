@@ -76,7 +76,7 @@ The solver enforces this as a hard constraint; staff never put fewer than
 PREFERRED_BUNK_OCCUPANCY = 10
 """Soft target: the under-fill penalty (configured weight) is charged per
 spot below this threshold for used non-AG bunks. The OR-Tools cost path
-and the two post-solve evaluators all read the same constant to keep the
+and the post-solve evaluator read the same constant to keep the
 displayed score in sync with what the solver actually optimized (B5 fix)."""
 
 MAX_UNIQUE_GRADES_PER_BUNK = 2

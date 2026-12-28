@@ -18,11 +18,11 @@
  *
  * Measured on 2026 family-camp attendees, the old rule was wrong BOTH ways:
  *
- *   - 3 households said no at registration, then named a partner on the form.
- *     Legitimately placed; the board flagged them.
- *   - 12 said yes at registration then declined on the form, plus 39 more from
- *     maybe_mutual. The board was SILENT and handed staff a clean card. This is
- *     the dangerous direction and it is ~17x the first (51 against 3).
+ *   - A few households said no at registration, then named a partner on the
+ *     form. Legitimately placed; the board flagged them.
+ *   - Many more said yes, or maybe_mutual, at registration then declined on the
+ *     form. The board was SILENT and handed staff a clean card. This is the
+ *     dangerous direction, and by far the more common of the two.
  *
  * WHY THREE COLUMNS RATHER THAN ONE
  *

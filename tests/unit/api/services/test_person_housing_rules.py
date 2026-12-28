@@ -28,7 +28,7 @@ from bunking.session_lineage import LineageRow, SessionLineages
 OLD_FIELD = 212997  # Adult Weekend Program Cabin, 2022-23
 NEW_FIELD = 223823  # Reportable Family Camp Cabin, 2022+
 WW = 1001  # a Women's-Weekend-shaped session (fictional id)
-DD = 1002  # a Divorce-&-Discovery-shaped session (fictional id)
+DD = 1002  # a fall-retreat-shaped session (fictional id)
 
 
 def _at(text: str) -> datetime:
@@ -158,7 +158,7 @@ class TestOneWeekend:
         assert [c.cabin_name for c in out] == ["Last day"]
 
     def test_a_lone_late_edit_is_still_the_answer(self) -> None:
-        """1 of 1,027 single values. The Go ingest treats one weekend as certain."""
+        """Very rare among single values. The Go ingest treats one weekend as certain."""
         out = attribute_adult_cabins(
             [_value(2023, "Ridge B", "2023-11-02T12:00")], [_weekend(2023, WW, "2023-10-15")], _no_codes
         )
@@ -183,7 +183,7 @@ class TestOneWeekend:
 
 class TestTwoWeekends:
     def test_a_value_written_between_them_belongs_to_the_second(self) -> None:
-        """8 of the 10 measured cases. The first weekend's value was
+        """Most of the measured cases. The first weekend's value was
         overwritten, so a blank there is the honest answer."""
         out = attribute_adult_cabins(
             [_value(2024, "Tioga 4", "2024-10-21T12:00")],
@@ -254,7 +254,7 @@ class TestTwoWeekends:
         regression guard alongside the two-weekend fix above, since three
         weekends is the shape most likely to expose an off-by-one in the
         per-weekend pool split."""
-        au = 1003  # an Adults-Unplugged-shaped session (fictional id)
+        au = 1003  # a third adult-weekend-shaped session (fictional id)
         out = attribute_adult_cabins(
             [
                 _value(2022, "Ridge A", "2022-08-01T12:00"),
@@ -277,7 +277,7 @@ class TestTwoWeekends:
 
 class TestScope:
     def test_a_year_with_no_enrolled_weekend_gets_nothing(self) -> None:
-        """A cancelled enrollment is never passed in as a weekend (54 such cabins)."""
+        """A cancelled enrollment is never passed in as a weekend, even with a cabin on file."""
         assert attribute_adult_cabins([_value(2023, "Ridge H", "2023-10-16T12:00")], [], _no_codes) == []
 
     def test_a_weekend_with_no_value_gets_nothing(self) -> None:

@@ -55,18 +55,19 @@ def get_level_order() -> dict[str, int]:
     return {level: idx for idx, level in enumerate(levels)}
 
 
+def is_ag_cabin(gender: str | None, name: str) -> bool:
+    """Whether a cabin with this gender and name is an AG (Any Gender) cabin."""
+    # The name is the backup: an AG cabin can carry another gender value.
+    return gender == "AG" or "AG" in name.upper()
+
+
 def is_ag_session_bunk(bunk: DirectBunk) -> bool:
     """Check if this bunk is for an AG (Any Gender) session.
 
     AG bunks are completely exempt from all constraints except basic assignment.
     They simply take whoever is enrolled in that AG session.
     """
-    # Check if bunk gender is AG
-    if bunk.gender == "AG":
-        return True
-
-    # Also check if the bunk name contains "AG" (as backup)
-    return "AG" in bunk.name.upper()
+    return is_ag_cabin(bunk.gender, bunk.name)
 
 
 def is_ag_session(bunks: list[DirectBunk]) -> bool:
@@ -187,6 +188,13 @@ def should_exempt_edge_bunk_from_ratio(
         )
 
 
+def is_eligible_for_bunk(person: DirectPerson, bunk: DirectBunk) -> bool:
+    """Whether the camper is in the bunk's session and of its gender (Mixed/AG bunks accept all)."""
+    return person.session_cm_id == bunk.session_cm_id and (
+        bunk.gender in ("Mixed", "AG") or person.gender == bunk.gender
+    )
+
+
 def get_eligible_campers_for_bunk(ctx: SolverContext, bunk: DirectBunk) -> list[tuple[int, DirectPerson]]:
     """Get list of (person_idx, person) tuples for campers eligible for this bunk.
 
@@ -201,12 +209,7 @@ def get_eligible_campers_for_bunk(ctx: SolverContext, bunk: DirectBunk) -> list[
     for person_idx, person_cm_id in enumerate(ctx.person_ids):
         person = ctx.person_by_cm_id[person_cm_id]
 
-        # Check session match
-        if person.session_cm_id != bunk.session_cm_id:
-            continue
-
-        # Check gender match (Mixed/AG bunks accept all genders)
-        if bunk.gender not in ["Mixed", "AG"] and person.gender != bunk.gender:
+        if not is_eligible_for_bunk(person, bunk):
             continue
 
         eligible.append((person_idx, person))

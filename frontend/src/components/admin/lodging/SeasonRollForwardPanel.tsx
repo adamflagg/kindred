@@ -6,8 +6,8 @@
  * apply, idempotent by existence check rather than a flag.
  *
  * THE WRITE IS SERVER-SIDE, which is where this diverges from it.
- * It applies a few dozen flat config rows through the JS SDK; this is ~10 areas
- * plus ~118 units plus parent relinking, in an order that matters, and a
+ * It applies a few dozen flat config rows through the JS SDK; this is every area
+ * plus every unit plus parent relinking, in an order that matters, and a
  * half-applied roll-forward is a broken registry.
  *
  * Values and `code` carry forward; `is_confirmed` does NOT (kindred#2500) — it

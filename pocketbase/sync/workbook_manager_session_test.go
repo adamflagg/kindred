@@ -84,7 +84,7 @@ func rosterWorkbook(sessionCMID int, spreadsheetID string) *WorkbookRecord {
 // SaveWorkbookRecord uses it as its existence check. Copying that for
 // fc_roster makes the SECOND weekend of a season match the FIRST weekend's row,
 // take the UPDATE branch, and silently overwrite its spreadsheet_id -- collapsing
-// all eight of 2026's enrolled weekends into one workbook. The unique index does
+// every enrolled weekend of the season into one workbook. The unique index does
 // NOT save you: the ORM check short-circuits ahead of it.
 func TestSaveWorkbookRecordKeepsRosterWorkbooksApartBySession(t *testing.T) {
 	t.Parallel()
@@ -212,8 +212,8 @@ func TestGetWorkbookForSessionReturnsNilWhenAbsent(t *testing.T) {
 // split IS the privacy control (design §2). Listing a roster workbook's title
 // and a clickable link there would publish the existence, the weekend name and
 // the URL of a workbook full of family contact details to that wider audience.
-// Every roster row also renders as its year, so eight 2026 weekends would arrive
-// as eight rows all labeled 2026.
+// Every roster row also renders as its year, so every 2026 weekend would arrive
+// as one more row labeled 2026.
 func TestBuildIndexSheetDataOmitsRosterWorkbooks(t *testing.T) {
 	t.Parallel()
 	data := BuildIndexSheetData([]WorkbookRecord{

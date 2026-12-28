@@ -674,6 +674,35 @@ same "orphan sweep refused" heading, the rest as a failed database operation. Re
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
 sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
 
+### A read that fails before the writes stops the run
+
+A job reads what it needs from Kindred's own tables before it writes: the rows it already holds, and
+the lists its links point at. When one of those reads fails, the job stops there, writes nothing more
+and ends as failed, with the table named on Manage › Sync. Going on would store new rows without their
+links, or take every stored row for a new one (the unique indexes refuse those). In the jobs built from
+custom answers (dietary, transportation, quests, the three staff ones) it left out the answers of a
+person it could not look up, and the sweep of the first three could then delete that person's row.
+
+Two reads don't stop the run, because what comes after them is still right; they are counted, so the run
+is failed all the same: the `persons` job's second read of the households, which links people already
+written, and the genders behind `enrollment_snapshots`, whose totals are kept (counts by gender that an
+earlier run of the day stored stay too).
+
+`attendees`, `bunk_plans` and `bunk_assignments` also look up what each row links to while they write.
+A lookup that fails is not "Kindred has no such row": that one row is left as it was (a new one is not
+stored), the others are written, and the run ends as failed with the first such lookup named. A row that
+is truly missing goes on as before: a bunk plan is skipped, an enrollment is stored without its person,
+an assignment without its bunk plan.
+
+Three failures are only logged, and the job succeeds. When the `persons` job cannot read CampMinder's
+staff list, the campers are synced and nobody is swept. When the daily custom answers jobs cannot read
+the aid families, or the person job the people never fetched before, they go on without them, because
+the weekend board needs the rest.
+
+A division CampMinder no longer puts under another loses the stored `parent_division`, as a session
+loses its `parent_id`. A run for a closed season keeps it, and so does a parent CampMinder still names
+that Kindred doesn't hold. A session's stored `session_group` is still kept when CampMinder drops it.
+
 ### Financial transactions: rolling seasons and the one-off backfill
 
 The daily cron's `financial_transactions` re-syncs seasons **N−1, N and N+1** around

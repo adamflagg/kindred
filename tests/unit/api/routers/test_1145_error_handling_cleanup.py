@@ -89,6 +89,7 @@ def _scenarios_client_boom_on_ctx() -> Iterator[TestClient]:
     app = _make_app(router)
     with (
         patch("api.routers.scenarios.build_session_context", side_effect=_generic_boom()),
+        patch("api.services.data_fetcher.build_session_context", side_effect=_generic_boom()),  # evaluate
         patch("api.routers.scenarios.pb", MagicMock()),
     ):
         yield TestClient(app, raise_server_exceptions=False)
@@ -336,7 +337,7 @@ def _evaluate_score_client_with_pb_status(status: int) -> Iterator[TestClient]:
 
     app = _make_app(router)
     with (
-        patch("api.routers.scenarios.build_session_context", side_effect=_make_pb_error(status=status)),
+        patch("api.services.data_fetcher.build_session_context", side_effect=_make_pb_error(status=status)),
         patch("api.routers.scenarios.pb", MagicMock()),
     ):
         yield TestClient(app, raise_server_exceptions=False)

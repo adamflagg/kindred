@@ -14,7 +14,7 @@ type aliasRow struct {
 	MemberUnitIDs []string
 	// ValidFromYear / ValidToYear are PocketBase number columns, declared
 	// NUMERIC DEFAULT 0 NOT NULL. An unset bound stores as 0, never NULL --
-	// 94 of the 100 seeded rows are unbounded on both sides -- so 0 means
+	// and nearly every seeded row is unbounded on both sides -- so 0 means
 	// "no bound" and must never be compared as a real year.
 	ValidFromYear int
 	ValidToYear   int
@@ -75,7 +75,7 @@ type AliasResolver struct {
 }
 
 // NewAliasResolver loads the unit and alias tables into memory. Build one per
-// sync run: the tables are small (118 units, 187 aliases) and Resolve is
+// sync run: the tables are small and Resolve is
 // called once per observed cabin value.
 func NewAliasResolver(app core.App) (*AliasResolver, error) {
 	r := &AliasResolver{

@@ -200,8 +200,8 @@ export function UnitAmenityFieldset({
             {/* In the same wrap as the chips, so adding a room reads as
                 extending the set rather than operating a separate control.
 
-                DISABLED IS THE ORDINARY STATE, not an edge case: nine of the
-                ten groups on site already cover every room under their parent,
+                DISABLED IS THE ORDINARY STATE, not an edge case: nearly every
+                group on site already covers every room under its parent,
                 so there is usually nothing left to add. It takes
                 KIT_BTN2's own `disabled:opacity-45` — the admin form's
                 idiom — and deliberately NOT opacity-40, which the weekend
@@ -259,7 +259,7 @@ export function UnitAmenityFieldset({
               </button>
             </p>
           )}
-          {/* Muted, NOT amber — nine of the ten groups on site are in exactly
+          {/* Muted, NOT amber — nearly every group on site is in exactly
               this state, so colouring it as a warning would report the
               healthiest possible group as a problem. */}
           {nothingLeftToAdd && (

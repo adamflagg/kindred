@@ -599,7 +599,7 @@ function adultWriteInDemand(
  *
  * BOUND 20, NOT THE UNIT'S CAPACITY, and both halves are deliberate.
  * Measured against the registry: the largest unit sleeps 19, so 20 covers
- * every real cabin; and 15 of 118 units record no capacity at all, so a
+ * every real cabin; and some units record no capacity at all, so a
  * capacity-derived list would collapse to blank-only on exactly the units
  * where writing a headcount down matters most.
  *

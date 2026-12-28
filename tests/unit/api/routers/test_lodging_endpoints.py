@@ -2480,7 +2480,7 @@ class TestSessionAttributionConflictsEndpoint:
                 SessionAttributionConflictRow(
                     issue_id="iss_1",
                     raw_value="Maple Upper 1",
-                    household_cm_id=7990954,
+                    household_cm_id=2000001,
                     resolved_unit_codes=["maple-1"],
                     resolved_leaf_codes=["maple-1"],
                     candidates=[

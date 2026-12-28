@@ -35,7 +35,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     QUEST,
     SEASON_SESSIONS,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     TWR,
     ask,
     build,
@@ -71,15 +71,15 @@ def dated(person: int, session: int, status: int = 2, day: str = ASK_DAY) -> Att
 def test_a_same_day_registration_that_is_not_enrolled_does_not_make_the_ask_ambiguous(status: int) -> None:
     """Noah (his own row files summer) is enrolled in Starter Camp 1 and, the same day, holds another summer
     registration that is not enrolled: his ask is his Starter Camp 1's."""
-    attendees = [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1), dated(NOAH, QUEST, status)]
+    attendees = [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1), dated(NOAH, QUEST, status)]
     found = run([summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN], attendees, [AskHistoryRow(NOAH, 1500.0, ASK_AT)])
     assert found == RegistrationAskFacts()
 
 
 def test_two_enrolled_registrations_the_same_day_are_ambiguous() -> None:
-    attendees = [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1), dated(NOAH, QUEST)]
+    attendees = [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1), dated(NOAH, QUEST)]
     found = run([summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN], attendees, [AskHistoryRow(NOAH, 1500.0, ASK_AT)])
-    assert facts(found.ambiguous) == [(NOAH, TASTE_1), (NOAH, QUEST)]
+    assert facts(found.ambiguous) == [(NOAH, STARTER_1), (NOAH, QUEST)]
 
 
 # == Ruling 1: "always ambiguous" over the OPEN enrolled registrations (reading b) =========================================
@@ -158,11 +158,11 @@ def test_two_open_enrolled_registrations_make_the_ask_ambiguous_whatever_the_dat
     Quest. Both are open, so one amount on a shared field cannot be split: ambiguous for both."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1, day="2026-11-12"), dated(NOAH, QUEST, day="2027-02-19")],
+        [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1, day="2026-11-12"), dated(NOAH, QUEST, day="2027-02-19")],
         [AskHistoryRow(NOAH, 1500.0, "2027-02-19T18:00:00.000+00:00")],
         requests=[request(EMMA, SESSION_2)],
     )
-    assert facts(result.ambiguous) == [(NOAH, TASTE_1), (NOAH, QUEST)]
+    assert facts(result.ambiguous) == [(NOAH, STARTER_1), (NOAH, QUEST)]
     assert result.unattributed == ()
 
 
@@ -173,7 +173,7 @@ def test_an_open_family_camp_registration_the_household_did_not_file_leaves_the_
     With Family Camp filed and open it still counts (test_a_filed_open_family_camp_registration_still_makes_...)."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
+        [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
@@ -185,12 +185,12 @@ def test_a_filed_open_family_camp_registration_still_makes_a_summer_ask_ambiguou
     Noah's summer ask cannot be told from a Family Camp one."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN, fc_filed()],
-        [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
+        [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
     # Both open registrations: Noah's Starter Camp 1, and Family Camp 3's family request (person 0).
-    assert facts(result.ambiguous) == [(0, FC3), (NOAH, TASTE_1)]
+    assert facts(result.ambiguous) == [(0, FC3), (NOAH, STARTER_1)]
     assert result.unattributed == ()
 
 
@@ -199,7 +199,7 @@ def test_a_family_camp_session_the_familys_own_request_holds_does_not_count() ->
     Noah's summer ask is matched by date as before (typed at Starter Camp 1's registration)."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN, fc_filed()],
-        [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
+        [dated(EMMA, SESSION_2), dated(NOAH, STARTER_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2), request(0, FC3, program="family_camp")],
     )
@@ -230,7 +230,7 @@ def test_a_held_registration_the_same_day_still_makes_the_ask_ambiguous() -> Non
                     EMMA,
                     0,
                     status="unmatched_session",
-                    flags=[{"code": "unmatched_session", "detail": {"candidates": [SESSION_2, TASTE_1]}}],
+                    flags=[{"code": "unmatched_session", "detail": {"candidates": [SESSION_2, STARTER_1]}}],
                 )
             ],
             id="unmatched-candidate",
@@ -323,9 +323,9 @@ def test_a_family_camp_asker_also_open_in_summer_is_ambiguous_for_the_family() -
     """Noah is also enrolled in Starter Camp 1, which no request holds, and his own row files summer: his ask is
     ambiguous for the family's Family Camp 6 and for his summer session."""
     fa_rows, attendees, history = _two_fc((NOAH, 1200.0, FC6_DAY))
-    attendees.append(dated(NOAH, TASTE_1, day="2026-11-12"))
+    attendees.append(dated(NOAH, STARTER_1, day="2026-11-12"))
     result = run([*fa_rows, summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN], attendees, history, requests=FC3_HELD)
-    assert facts(result.ambiguous) == [(0, FC6), (NOAH, TASTE_1)]
+    assert facts(result.ambiguous) == [(0, FC6), (NOAH, STARTER_1)]
     assert all(not f.asks_differ for f in result.ambiguous)
 
 

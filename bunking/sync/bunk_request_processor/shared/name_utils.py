@@ -25,7 +25,7 @@ class ParsedName(NamedTuple):
 #
 # Known limitation: also matches single-letter+dot initials like `J. Smith`,
 # stripping them to just "Smith". A 2026-04-27 scan of production target_name
-# data found zero such inputs (out of 2633 bunk_requests), so this is theoretical
+# data found zero such inputs, so this is theoretical
 # only. If parents start submitting initial-style names, tighten the digit/letter
 # branch to digits-only.
 _ENUMERATION_PREFIX_RE = re.compile(r"^\s*(?:[\(\[]?[\dA-Za-z]+[\.\)\]]|[-*])\s+")
@@ -46,9 +46,9 @@ def split_last_name_words(last_name: str) -> list[str]:
     """Split a last name into words on spaces and hyphens.
 
     Examples:
-        "Zarlin" -> ["zarlin"]
-        "Simons Zarlin" -> ["simons", "zarlin"]
-        "Simon-Harris" -> ["simon", "harris"]
+        "Zapata" -> ["zapata"]
+        "Quesada Zapata" -> ["quesada", "zapata"]
+        "Thistlewood-Igwe" -> ["thistlewood", "igwe"]
         "De La Cruz" -> ["de", "la", "cruz"]
     """
     return [w.lower() for w in re.split(r"[\s-]+", last_name.strip()) if w]
@@ -94,8 +94,8 @@ def last_name_matches(search_last: str, db_last: str, threshold: float = 0.90) -
     Jaro-Winkler fuzzy matching for near-misses.
 
     Examples:
-        ("Zarlin", "Simons Zarlin") -> True (suffix match)
-        ("Harris", "Simon-Harris") -> True (suffix match)
+        ("Zapata", "Quesada Zapata") -> True (suffix match)
+        ("Igwe", "Thistlewood-Igwe") -> True (suffix match)
         ("Cruz", "De La Cruz") -> True (suffix match)
         ("Kiefer", "Kieffer") -> True (Jaro-Winkler fuzzy)
         ("O'Brian", "O'Brien") -> True (normalized + Jaro-Winkler)

@@ -73,7 +73,7 @@ const _exhaustivePartyChild: Required<PartyChildRow> = {
   // because the roster is already one weekend. `[]` is "not knowable", never
   // "attended nothing", and the members modal keeps such a child visible on
   // every weekend tab rather than hiding them from all of them.
-  session_cm_ids: [9309514, 9309517],
+  session_cm_ids: [940000009, 940000011],
 }
 void _exhaustivePartyChild
 
@@ -130,11 +130,15 @@ const _exhaustiveHouseholdJourneyRow: Required<HouseholdJourneyRow> = {
   // cabin.
   sessions: [
     {
-      session_cm_id: 9309514,
+      session_cm_id: 940000009,
       name: 'Family Camp 1: Memorial Day Weekend',
       start_date: '2026-05-22',
     },
-    { session_cm_id: 9309517, name: 'Family Camp 4: Labor Day Weekend', start_date: '2026-09-04' },
+    {
+      session_cm_id: 940000011,
+      name: 'Family Camp 4: Labor Day Weekend',
+      start_date: '2026-09-04',
+    },
   ],
   // `null` because there are two weekends and CampMinder holds ONE cabin
   // string per household-year, so nothing can say which weekend it describes

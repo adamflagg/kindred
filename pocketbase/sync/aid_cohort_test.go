@@ -77,7 +77,7 @@ func TestAidCohort_ApplicantsAndPostingsInSeasonsNAndNPlus1(t *testing.T) {
 	aidPosting(t, app, year+1, 9300003, 0, aidCategoryFinancialAssistance)
 	aidPosting(t, app, year, 0, 9310004, aidCategoryFamilyIncentive)             // household-only: in
 	aidPosting(t, app, year-1, 9300005, 9310005, aidCategoryFinancialAssistance) // N-1: out
-	aidPosting(t, app, year, 9300006, 9310006, 22650)                            // tuition: out
+	aidPosting(t, app, year, 9300006, 9310006, 99001)                            // tuition: out
 	aidApplication(t, app, year-1, 9300007, true)                                // wrong-year applicant: out
 	aidPosting(t, app, year, 0, 0, aidCategoryFinancialAssistance)               // all-zero ids: out
 

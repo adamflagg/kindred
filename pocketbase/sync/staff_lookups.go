@@ -242,12 +242,11 @@ func (s *StaffLookupsSync) syncPositions(ctx context.Context) error {
 	programAreaMap := make(map[int]string) // cm_id -> PB ID
 	programAreas, err := s.App.FindRecordsByFilter("staff_program_areas", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading program areas for relation resolution", "error", err)
-	} else {
-		for _, record := range programAreas {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				programAreaMap[int(cmID)] = record.Id
-			}
+		return fmt.Errorf("loading staff_program_areas to link positions: %w", err)
+	}
+	for _, record := range programAreas {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			programAreaMap[int(cmID)] = record.Id
 		}
 	}
 

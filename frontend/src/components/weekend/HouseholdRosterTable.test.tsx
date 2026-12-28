@@ -292,7 +292,7 @@ describe('HouseholdRosterTable', () => {
   })
 
   it('keeps the Requests column for a household whose only text is in a block', () => {
-    // kindred#2330: 32 rostered 2026 households carry their ask ONLY in the
+    // kindred#2330: some rostered 2026 households carry their ask ONLY in the
     // bunking-CSV lane, so `request_text` is blank for them while
     // `request_blocks` is not. Testing the joined column alone would drop the
     // column on a roster whose every request is one of those.
@@ -1190,7 +1190,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
   )
 
   it('narrows the roster to the fridge need (kindred#2224)', async () => {
-    // Six 2026 households ask for a fridge; before this the roster had no way
+    // A few 2026 households ask for a fridge; before this the roster had no way
     // to find them at all.
     render(
       <HouseholdRosterTable year={2026} parties={[fridgeFamily, powerFamily, noNeedsFamily]} />,

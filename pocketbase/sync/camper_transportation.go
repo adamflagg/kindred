@@ -435,7 +435,10 @@ func (s *CamperTransportationSync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID
@@ -512,7 +515,7 @@ func (s *CamperTransportationSync) loadPersonCustomValues(
 		s.Stats.SkippedValues += total
 
 		// One aggregated warning per run, not one per discarded value -- a
-		// historical backfill over 2017-2020 would otherwise log 1,628 lines.
+		// historical backfill over 2017-2020 would otherwise log one line for each.
 		// unexpected is the bucket that actually needs a human: a name not in
 		// retiredBusFieldReasons is either a new CampMinder "BUS-*" field with
 		// no routing case yet, or a retired field this list has not been told
@@ -610,9 +613,9 @@ func mapTransportFieldToRecord(rec *camperTransportationRecord, fieldName, value
 // retiredBusFieldReasons documents the eleven CampMinder "BUS-*" custom field
 // definitions that MapTransportationFieldToColumn deliberately has no case
 // for. They belonged to an airport/flight-transfer form retired after the
-// 2020 season: kindred#2272 measured 1,299 discarded source values (1,628
-// discard events once fanned out per multi-session camper) across 188
-// people, every one of them dated 2017-2020, and zero in every year since
+// 2020 season: kindred#2272 measured the discarded source values (and the
+// discard events once fanned out per multi-session camper), every one of
+// them dated 2017-2020, and zero in every year since
 // 2021 -- nothing has been lost since, and nothing is being lost today. A
 // name landing in this map is a closed question, not an oversight; do not
 // add a routing case for one without first checking whether CampMinder

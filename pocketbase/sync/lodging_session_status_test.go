@@ -20,7 +20,7 @@ const statusCollection = "lodging_session_status"
 // were tried and retracted on measured production data: "attendee rows exist
 // but none are enrolled" misses a weekend cancelled before anyone registered
 // (indistinguishable from one that has not opened yet), and `is_active` is a
-// passthrough of CampMinder's own field measuring 25% precise for this.
+// passthrough of CampMinder's own field, which is wrong far more often than right for this.
 //
 // So the value is typed by a staff member and there is no upstream to
 // reconcile against. The failure mode this guards is silent and expensive: a

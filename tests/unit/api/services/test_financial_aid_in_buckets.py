@@ -46,7 +46,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     QUEST,
     SEASON_SESSIONS,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     TWR,
     ask,
     make_store,
@@ -146,7 +146,7 @@ async def test_a_siblings_bmitzvah_filing_tells_nothing_about_a_campers_own_ask(
 def test_an_adult_weekend_registration_the_same_day_does_not_make_a_summer_ask_ambiguous() -> None:
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, ADULT_WEEKEND_A)],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, STARTER_1), dated(NOAH, ADULT_WEEKEND_A)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
     assert result == RegistrationAskFacts()
@@ -160,19 +160,19 @@ def test_a_family_camp_registration_the_same_day_makes_a_summer_ask_ambiguous() 
     # reads every enrolled registration, filed or not (the cautious reading, kept 2026-12-09).
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, FAMILY_CAMP_2)],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, STARTER_1), dated(NOAH, FAMILY_CAMP_2)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, TASTE_1)]
+    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, STARTER_1)]
 
 
 def test_two_summer_registrations_the_same_day_are_still_ambiguous() -> None:
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, TWR)],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, STARTER_1), dated(NOAH, TWR)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, TASTE_1), (NOAH, TWR)]
+    assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, STARTER_1), (NOAH, TWR)]
 
 
 def test_with_both_buckets_filed_one_ask_on_a_summer_and_a_bmitzvah_registration_is_ambiguous_for_both() -> None:
@@ -184,12 +184,12 @@ def test_with_both_buckets_filed_one_ask_on_a_summer_and_a_bmitzvah_registration
         [
             dated(EMMA, SESSION_2, "2026-11-12"),
             dated(EMMA, BMITZVAH, "2026-11-12"),
-            dated(NOAH, TASTE_1),
+            dated(NOAH, STARTER_1),
             dated(NOAH, BMITZVAH),
         ],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, TASTE_1), (NOAH, BMITZVAH)]
+    assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, STARTER_1), (NOAH, BMITZVAH)]
 
 
 def test_a_bmitzvah_registration_the_same_day_makes_a_summer_ask_ambiguous_even_when_only_summer_is_filed() -> None:
@@ -197,10 +197,10 @@ def test_a_bmitzvah_registration_the_same_day_makes_a_summer_ask_ambiguous_even_
     # (filed) target. Noah's own row files summer only.
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
-        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, BMITZVAH)],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, STARTER_1), dated(NOAH, BMITZVAH)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, TASTE_1)]
+    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, STARTER_1)]
 
 
 def test_one_bmitzvah_registration_alone_is_tied() -> None:

@@ -46,7 +46,7 @@ export function Slider({ value, onChange, config = {} }: SliderProps) {
   const { min = 0, max = 100, step = 1, suffix = '', precision = 0 } = config
   const numValue = typeof value === 'string' ? parseFloat(value) || min : value
 
-  // Use local state during dragging for smooth interaction
+  // Use local state while it moves (dragged, or an arrow key held) for smooth interaction
   const [localValue, setLocalValue] = useState<number | null>(null)
   const displayValue = localValue ?? numValue
 

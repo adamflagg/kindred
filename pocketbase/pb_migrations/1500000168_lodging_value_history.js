@@ -3,9 +3,9 @@
  * lodging_value_history — append-only capture of cabin-value changes.
  *
  * Dark on arrival for every reader. This migration creates one empty table and
- * moves nothing; no published value changes because of it, and the nine open
- * `ambiguous_session` rows in the lodging work queue (8 distinct households,
- * production snapshot 2026-08-18 22:11) stay exactly as they are.
+ * moves nothing; no published value changes because of it, and the open
+ * `ambiguous_session` rows in the lodging work queue (production snapshot
+ * 2026-08-18 22:11) stay exactly as they are.
  * The write hook in pocketbase/sync/lodging_value_history.go fills it going
  * forward. Deriving a weekend from these rows is a separate change.
  *
@@ -43,7 +43,7 @@
  *      beg the question. Session is derived on read.
  *
  *   2. old_value / new_value are `text`, NOT `select`. `attendee_status_history`
- *      can enumerate its statuses; there are 88 distinct hand-typed cabin
+ *      can enumerate its statuses; there are dozens of distinct hand-typed cabin
  *      strings for 218072 across all years. A select rejects the first
  *      unanticipated name and loses the change at the moment it matters.
  *      `lodging_assignment_history` already learned this and says so at
@@ -53,7 +53,7 @@
  *
  *   3. DUAL CLOCK. `source_changed_at` is CampMinder's own `last_updated` for
  *      the value; `observed_at` is when this sync saw it. They are different
- *      facts and the retroactive-entry case needs both: 21 of 2025's household
+ *      facts and the retroactive-entry case needs both: some of 2025's household
  *      cabin values were last edited in December, after every 2025 weekend.
  *
  *   4. THE CREATE BRANCH WRITES TOO, as `is_genesis`. The first observed cabin

@@ -6,7 +6,7 @@
  * this one table. Landing them separately would mean three migrations on one
  * table and three ten-year backfills, so they are merged here.
  *
- * 1. license_plate 20 -> 100.  22 of the 798 real values exceed 20 characters
+ * 1. license_plate 20 -> 100.  A few of the real values exceed 20 characters
  *    (longest 83). upsertRecords sets all columns then calls Save ONCE, so an
  *    over-cap plate fails the WHOLE row -- make, model and driver for that
  *    staff member are lost too, and `errors` increments. 100 matches
@@ -15,16 +15,16 @@
  *    else is widened speculatively.
  *
  * 2. can_bring_others bool -> text(1000).  The CampMinder field behind it,
- *    'SVI - bring others', is an open-ended String question: 1,044 answers,
- *    629 distinct, longest 328 characters. The bool is true on 18 of 1,772
- *    rows and on 0 of 200 for 2026. 34% of answers match no yes/no prefix
- *    rule in either direction, so no derived verdict is trustworthy -- the
- *    raw sentence IS the data. Empty string means "never asked" (732
- *    person-years); a non-empty value means they answered.
+ *    'SVI - bring others', is an open-ended String question: more than half of
+ *    the answers are distinct, longest 328 characters. The bool is true on
+ *    almost no rows, and on none for 2026. About a third of answers match no
+ *    yes/no prefix rule in either direction, so no derived verdict is
+ *    trustworthy -- the raw sentence IS the data. Empty string means "never
+ *    asked"; a non-empty value means they answered.
  *
  * 3./4. ride_from and transport_notes are new destinations for
- *    'SVI- Where do you need a ride from' (475 staff-linked values, longest
- *    352) and 'SVI - other' (447, longest 328), which have had nowhere to
+ *    'SVI- Where do you need a ride from' (longest staff-linked value
+ *    352) and 'SVI - other' (longest 328), which have had nowhere to
  *    land since the table was created. max 1000 clears both with headroom;
  *    max 100 would truncate both.
  *
@@ -37,8 +37,8 @@
  * The existing can_bring_others booleans are DERIVED, not authoritative, which
  * is what makes drop-then-add safe: there is nothing worth preserving through
  * the type change, and the sync rebuilds the column from person_custom_values.
- * They could not be preserved anyway -- 732 of the false values mean "never
- * asked" and 1,022 mean "answered and flattened", and nothing on disk
+ * They could not be preserved anyway -- some of the false values mean "never
+ * asked" and more mean "answered and flattened", and nothing on disk
  * distinguishes them.
  *
  * PocketBase v0.23 syntax: fields.add(new Field({...})) with properties

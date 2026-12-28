@@ -14,8 +14,8 @@ import (
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
-// newTransactionsTestApp builds camp_sessions and a financial_transactions collection
-// shaped like production after migration 1500000183, including its (cm_id, amount, year)
+// newTransactionsTestApp builds the tables a transaction links to and a financial_transactions
+// collection shaped like production after migration 1500000183, including its (cm_id, amount, year)
 // unique index. Dates and relations are text: the sync compares them as strings.
 func newTransactionsTestApp(t *testing.T) core.App {
 	t.Helper()
@@ -25,11 +25,14 @@ func newTransactionsTestApp(t *testing.T) core.App {
 	}
 	t.Cleanup(app.Cleanup)
 
-	sessions := core.NewBaseCollection("camp_sessions")
-	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
-	sessions.Fields.Add(&core.NumberField{Name: "year"})
-	if err := app.Save(sessions); err != nil {
-		t.Fatalf("save camp_sessions: %v", err)
+	for _, name := range []string{
+		"camp_sessions", "financial_categories", "payment_methods", "session_groups", "divisions", "persons", "households",
+	} {
+		linked := core.NewBaseCollection(name)
+		linked.Fields.Add(&core.NumberField{Name: "cm_id"}, &core.NumberField{Name: "year"})
+		if err := app.Save(linked); err != nil {
+			t.Fatalf("save %s: %v", name, err)
+		}
 	}
 
 	col := core.NewBaseCollection("financial_transactions")
@@ -92,7 +95,7 @@ func TestFinancialTransactionsSync_StoresSeasonRawIDsAndUTC(t *testing.T) {
 	s := newTestTransactionsSync(app, map[int][]map[string]any{2026: {
 		txnRow(5001, 2026, 250, map[string]any{
 			"personId": float64(9100001), "householdId": float64(9110001),
-			"sessionId": float64(9120001), "financialCategoryId": float64(22650),
+			"sessionId": float64(9120001), "financialCategoryId": float64(99001),
 		}),
 	}})
 	if err := s.SyncForYear(context.Background(), 2026); err != nil {
@@ -104,7 +107,7 @@ func TestFinancialTransactionsSync_StoresSeasonRawIDsAndUTC(t *testing.T) {
 	}
 	if rec.GetInt("year") != 2026 || rec.GetInt("person_cm_id") != 9100001 ||
 		rec.GetInt("household_cm_id") != 9110001 || rec.GetInt("session_cm_id") != 9120001 ||
-		rec.GetInt("financial_category_cm_id") != 22650 {
+		rec.GetInt("financial_category_cm_id") != 99001 {
 		t.Errorf("stored year/raw ids wrong: %v", rec.FieldsData())
 	}
 	if got := rec.GetString("post_date"); got != "2026-01-15 19:00:00Z" {

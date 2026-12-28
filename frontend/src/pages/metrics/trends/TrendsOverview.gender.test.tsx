@@ -55,17 +55,17 @@ function year(y: number, fallback: number, byGender: Array<[string, number]>) {
 }
 
 const years = [
-  year(2017, 798, [
-    ['Girl/woman', 600],
-    ['Boy/man', 530],
-    ['Non-binary', 9],
-  ]),
-  year(2018, 762, [
-    ['Girl/woman', 596],
-    ['Boy/man', 548],
+  year(2017, 620, [
+    ['Girl/woman', 500],
+    ['Boy/man', 480],
     ['Non-binary', 20],
-    ['Transgender boy/man', 5],
-    ['not given', 2],
+  ]),
+  year(2018, 510, [
+    ['Girl/woman', 520],
+    ['Boy/man', 480],
+    ['Non-binary', 30],
+    ['Transgender boy/man', 15],
+    ['not given', 5],
   ]),
 ]
 
@@ -130,7 +130,7 @@ describe('Trends › gender identity (#2898)', () => {
   it('lists the seasons that fell back under the line chart, numbered 4', () => {
     renderPage()
     expect(card('Enrollment by Gender').textContent).toContain(
-      '4 Campers with no gender identity answer, counted by the Gender field: 2017: 798 of 1,139 · 2018: 762 of 1,171.'
+      '4 Campers with no gender identity answer, counted by the Gender field: 2017: 620 of 1,000 · 2018: 510 of 1,050.'
     )
   })
 
@@ -158,7 +158,7 @@ describe('Trends › gender identity (#2898)', () => {
       tr.textContent.startsWith('2018')
     )
     expect(row2018?.querySelector('td')?.textContent).toBe('20184')
-    expect(row2018?.textContent).toContain('596548205') // girl/woman, boy/man, non-binary, another identity
+    expect(row2018?.textContent).toContain('5204803015') // girl/woman, boy/man, non-binary, another identity
   })
 
   it('lists only the seasons the Gender Composition card draws under it', () => {
@@ -212,7 +212,7 @@ describe('Trends › gender identity (#2898)', () => {
   it('adds the Gender note as note 4 under the table', () => {
     renderPage()
     expect(screen.getByText(/gender identity from CampMinder/).textContent).toContain(
-      '798 campers in 2017 and 762 in 2018 with no gender identity answer are counted by the Gender field'
+      '620 campers in 2017 and 510 in 2018 with no gender identity answer are counted by the Gender field'
     )
   })
 })

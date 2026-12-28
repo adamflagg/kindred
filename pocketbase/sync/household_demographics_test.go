@@ -680,7 +680,7 @@ func TestAggregateFullRecord(t *testing.T) {
 
 // TestAggregatePreservesMultiSelectVerbatim covers the pipe-delimited
 // multi-selects, which is why kindred#2260 rejected both a newest-wins collapse
-// and a union: the newest answer is missing a token a sibling carries in 86% of
+// and a union: the newest answer is missing a token a sibling carries in most
 // colliding cells, and pairs like "Prefer not to answer" against a named
 // affiliation cannot be unioned coherently. Each camper's string is stored as
 // given, untouched.
@@ -914,7 +914,7 @@ func countDemographicsRows(t *testing.T, app core.App) int {
 // setColumn is the must-be-unique rule that REPLACED first-non-empty-wins, and
 // it is the behavioral core of kindred#2260. Nothing covered it, so a refactor
 // restoring `if *dst == "" { *dst = value }` -- the exact shape that discarded
-// 7,781 answers over ten years -- passed the whole suite green.
+// thousands of answers over ten years -- passed the whole suite green.
 //
 // The three arms are pinned separately because only the third one distinguishes
 // the new rule from the old one.

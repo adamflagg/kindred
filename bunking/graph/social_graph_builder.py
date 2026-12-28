@@ -3,6 +3,7 @@ Social Graph Builder using NetworkX for advanced friend group detection
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import batched
 from typing import Any, cast
@@ -37,6 +38,12 @@ from bunking.sync.bunk_request_processor.shared.constants import SourceField
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
+
+
+def any_session(field: str, session_cm_ids: Sequence[int]) -> str:
+    """The filter clause for a row of any of these sessions."""
+    clause = " || ".join(f"{field} = {int(cm_id)}" for cm_id in session_cm_ids)
+    return f"({clause})" if len(session_cm_ids) > 1 else clause
 
 
 def filter_to_enrolled(member_cm_ids: list[int], enrolled_cm_ids: set[int]) -> list[int]:
@@ -347,6 +354,7 @@ class SocialGraphBuilder:
         bunk_cm_id: int,
         session_cm_id: int,
         scenario_id: str | None = None,
+        related_session_cm_ids: Sequence[int] = (),
     ) -> nx.DiGraph:
         """Build a graph specifically for a single bunk with only request edges.
 
@@ -362,7 +370,13 @@ class SocialGraphBuilder:
                 filtered by the scenario; otherwise the production
                 ``bunk_assignments`` collection is used. This mirrors
                 ``OptimizedSocialGraphBuilder.build_social_network``.
+            related_session_cm_ids: The sessions one board shows together
+                (``get_related_session_ids``). A main session's board opens
+                its all-gender cabins too, and their campers and requests are
+                filed under the all-gender session. Read all of them, so the
+                graph and the board's dots (``/api/satisfaction``) agree.
         """
+        session_cm_ids = related_session_cm_ids or (session_cm_id,)
         logger.info(
             f"Building bunk-specific graph for bunk {bunk_cm_id} in session {session_cm_id}, year {year}"
             + (f" (scenario={scenario_id})" if scenario_id else "")
@@ -376,83 +390,27 @@ class SocialGraphBuilder:
         # collection. Production path behavior is unchanged.
         assignment_collection, scenario_clause = self._assignment_source(scenario_id)
         primary_filter = (
-            f"bunk.cm_id = {bunk_cm_id} && year = {year} && session.cm_id = {session_cm_id}{scenario_clause}"
+            f"bunk.cm_id = {bunk_cm_id} && year = {year} && "
+            f"{any_session('session.cm_id', session_cm_ids)}{scenario_clause}"
         )
 
-        # Get all members of this bunk for the specific session (uses relations)
+        # Get all members of this bunk for these sessions (uses relations)
+        # A failed read raises, here and for the requests below: the board then offers a
+        # retry, where an empty cabin or one with nobody joined would be believed.
         bunk_members = []
-        try:
-            assignments = self.pb.collection(assignment_collection).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": primary_filter,
-                    "expand": "person,bunk,session",
-                },
-            )
-            # Extract person cm_ids from expanded relation
-            for a in assignments:
-                person_data = get_person_from_expand(a)
-                if person_data and hasattr(person_data, "cm_id"):
-                    bunk_members.append(person_data.cm_id)
-            logger.info(f"Found {len(bunk_members)} members in bunk {bunk_cm_id} for session {session_cm_id}")
-        except Exception as e:
-            logger.error(f"Error getting bunk members: {e}")
-            return bunk_graph
-
-        # If no members found for the specific session, check if this is an AG bunk
-        # that might have assignments in a different session
-        if not bunk_members:
-            logger.warning(f"No members found for bunk {bunk_cm_id} in session {session_cm_id}")
-
-            # Get bunk details to check if it's an AG bunk
-            try:
-                bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {bunk_cm_id} && year = {year}")
-                bunk_name = getattr(bunk, "name", "")
-
-                if "AG" in bunk_name or bunk_name.startswith("AG"):
-                    logger.info(f"AG bunk detected: {bunk_name}, checking all sessions for assignments")
-
-                    # Find all sessions this bunk is assigned to (uses relations).
-                    # Stay on the same source (draft vs prod) as the primary
-                    # lookup above so scenario and production data never mix.
-                    if scenario_id:
-                        ag_filter = (
-                            f'bunk.cm_id = {bunk_cm_id} && year = {year} && scenario = "{pb_escape(scenario_id)}"'
-                        )
-                    else:
-                        ag_filter = f"bunk.cm_id = {bunk_cm_id} && year = {year}"
-                    all_assignments = self.pb.collection(assignment_collection).get_full_list(
-                        batch=PB_PAGE_SIZE,
-                        query_params={
-                            "filter": ag_filter,
-                            "expand": "person,session",
-                        },
-                    )
-
-                    # Group by session to find which session has assignments
-                    session_counts: dict[int, int] = {}
-                    for assignment in all_assignments:
-                        session_data = get_session_from_expand(assignment)
-                        sess_id = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
-                        if sess_id:
-                            session_counts[sess_id] = session_counts.get(sess_id, 0) + 1
-
-                    if session_counts:
-                        # Use the session with the most assignments
-                        best_session = max(session_counts.items(), key=lambda x: x[1])
-                        logger.info(f"Found assignments in sessions: {session_counts}")
-                        logger.info(f"Using session {best_session[0]} with {best_session[1]} assignments")
-
-                        # Get assignments from the best session and extract person cm_ids
-                        for a in all_assignments:
-                            session_data = get_session_from_expand(a)
-                            person_data = get_person_from_expand(a)
-                            sess_id = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
-                            if sess_id == best_session[0] and person_data and hasattr(person_data, "cm_id"):
-                                bunk_members.append(person_data.cm_id)
-                        logger.info(f"Found {len(bunk_members)} members in AG bunk using session {best_session[0]}")
-            except Exception as e:
-                logger.error(f"Error checking for AG bunk assignments: {e}")
+        assignments = self.pb.collection(assignment_collection).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": primary_filter,
+                "expand": "person,bunk,session",
+            },
+        )
+        # Extract person cm_ids from expanded relation
+        for a in assignments:
+            person_data = get_person_from_expand(a)
+            if person_data and hasattr(person_data, "cm_id"):
+                bunk_members.append(person_data.cm_id)
+        logger.info(f"Found {len(bunk_members)} members in bunk {bunk_cm_id} for sessions {list(session_cm_ids)}")
 
         # Exclude staff before building nodes: staff hold bunk_assignments but
         # aren't enrolled attendees, so they'd otherwise render as grade-null,
@@ -463,7 +421,7 @@ class SocialGraphBuilder:
             bunk_members = filter_to_enrolled(bunk_members, enrolled)
 
         if not bunk_members:
-            logger.warning(f"No members found for bunk {bunk_cm_id} after AG check")
+            logger.warning(f"No members found for bunk {bunk_cm_id} in sessions {list(session_cm_ids)}")
             return bunk_graph
 
         # Read every member's person row and last year's history up front, in a
@@ -503,24 +461,24 @@ class SocialGraphBuilder:
                 bunk_graph.add_node(person_cm_id, bunk_cm_id=bunk_cm_id)
 
         # Add ONLY request edges between bunk members
-        try:
-            # Get all requests for members of this bunk. Both bunk_with
-            # (parent) and not_bunk_with (staff) edges land here; not_bunk_with
-            # edges between bunkmates are violations and render red, and the
-            # bucketer inverts the satisfaction rule for them. age_preference
-            # rows have no paired requestee.
-            # session_id filter is required: a person in multiple sessions in
-            # the same year would otherwise leak cross-session rows into this
-            # bunk's graph. Keep parity with _add_request_edges.
-            requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"year = {year} && session_id = {session_cm_id} && "
-                    f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                    f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
-                },
-            )
+        # Get all requests for members of this bunk. Both bunk_with
+        # (parent) and not_bunk_with (staff) edges land here; not_bunk_with
+        # edges between bunkmates are violations and render red, and the
+        # bucketer inverts the satisfaction rule for them. age_preference
+        # rows have no paired requestee.
+        # session_id filter is required: a person in multiple sessions in
+        # the same year would otherwise leak rows from another board's
+        # sessions into this bunk's graph.
+        requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": f"year = {year} && {any_session('session_id', session_cm_ids)} && "
+                f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
+                f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
+            },
+        )
 
+        try:
             logger.info(f"Processing {len(requests)} total resolved requests for year {year}")
 
             # Group by (pair, request_type) so opposite types don't collide.

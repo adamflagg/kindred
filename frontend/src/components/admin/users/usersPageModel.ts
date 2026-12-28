@@ -145,6 +145,8 @@ export function roleHolders<U extends UserLike>(
   return users.filter((u) => (held.get(u.id) ?? []).some((r) => r.id === roleId))
 }
 
+export const peopleLabel = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
+
 export function permissionHolders<U extends UserLike>(
   code: string,
   users: U[],

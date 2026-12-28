@@ -109,7 +109,7 @@ func TestPersonsOrphanSweep_SurvivesReplay(t *testing.T) {
 			// rather than a second create. Skipping it would trip the unique
 			// index above, a bug in this harness rather than the key
 			// disagreement the test exists to catch.
-			existing := s.preloadExistingPersons(filter, year)
+			existing := loaded(t)(s.preloadExistingPersons(filter, year))
 
 			for _, personData := range people {
 				if err := s.processPerson(

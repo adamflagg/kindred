@@ -13,10 +13,10 @@ class TestLastNameMatchesExisting:
         assert last_name_matches("garcia", "Garcia") is True
 
     def test_suffix_match_compound(self):
-        assert last_name_matches("Zarlin", "Simons Zarlin") is True
+        assert last_name_matches("Zapata", "Quesada Zapata") is True
 
     def test_suffix_match_hyphenated(self):
-        assert last_name_matches("Harris", "Simon-Harris") is True
+        assert last_name_matches("Igwe", "Thistlewood-Igwe") is True
 
     def test_suffix_match_multi_word(self):
         assert last_name_matches("Cruz", "De La Cruz") is True

@@ -23,12 +23,6 @@ class TestCoreImports:
         assert DirectBunkingSolver is not None
         assert DirectSolverInput is not None
 
-    def test_sync_imports(self):
-        """Ensure sync modules can be imported"""
-        from bunking.sync.base_sync import BaseSyncService
-
-        assert BaseSyncService is not None
-
     def test_bunk_request_processor_imports(self):
         """Ensure bunk request processor modules can be imported"""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator

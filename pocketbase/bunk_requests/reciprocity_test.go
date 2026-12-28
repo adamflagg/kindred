@@ -108,7 +108,7 @@ func makeRequestWithID(
 	r.Set("request_type", rtype)
 	r.Set("status", status)
 	r.Set("year", 2026)
-	r.Set("session_id", 9235404)
+	r.Set("session_id", 940000002)
 	r.Set("is_reciprocal", false)
 	if err := app.Save(r); err != nil {
 		t.Fatalf("makeRequest: save: %v", err)
@@ -132,7 +132,7 @@ func TestRecomputePairReciprocity_CreatesPair(t *testing.T) {
 	rowBA := makeRequest(t, app, 200, 100, "bunk_with", "resolved")
 
 	// Call helper directly — it should fix both rows.
-	err = RecomputePairReciprocity(app, 2026, 9235404, 100, 200, "bunk_with")
+	err = RecomputePairReciprocity(app, 2026, 940000002, 100, 200, "bunk_with")
 	if err != nil {
 		t.Fatalf("RecomputePairReciprocity: %v", err)
 	}
@@ -402,7 +402,7 @@ func TestHook_CrossSessionNotReciprocal(t *testing.T) {
 	rowAB.Set("request_type", "bunk_with")
 	rowAB.Set("status", "resolved")
 	rowAB.Set("year", 2026)
-	rowAB.Set("session_id", 9235404)
+	rowAB.Set("session_id", 940000002)
 	rowAB.Set("is_reciprocal", false)
 	if err := app.Save(rowAB); err != nil {
 		t.Fatal(err)
@@ -468,7 +468,7 @@ func TestHook_AgePreferenceNoop(t *testing.T) {
 	r.Set("request_type", "age_preference")
 	r.Set("status", "resolved")
 	r.Set("year", 2026)
-	r.Set("session_id", 9235404)
+	r.Set("session_id", 940000002)
 	r.Set("is_reciprocal", false)
 
 	if err := app.Save(r); err != nil {
@@ -526,7 +526,7 @@ func TestRecomputePairReciprocity_IdempotentOnAlreadyCorrect(t *testing.T) {
 	baUpdated := gotBA.GetDateTime("updated").Time()
 
 	// Direct invocation on already-correct pair.
-	if err := RecomputePairReciprocity(app, 2026, 9235404, 100, 200, "bunk_with"); err != nil {
+	if err := RecomputePairReciprocity(app, 2026, 940000002, 100, 200, "bunk_with"); err != nil {
 		t.Fatalf("RecomputePairReciprocity: %v", err)
 	}
 

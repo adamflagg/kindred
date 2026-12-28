@@ -31,13 +31,13 @@ const session = (
 ): SetupSession => ({ cm_id, name, session_type, section, start_date, end_date, parent_id })
 
 const SESSIONS: SetupSession[] = [
-  session(1001, 'Taste of Camp', 'main', 'summer', '2027-06-08', '2027-06-13'),
+  session(1001, 'Starter Camp', 'main', 'summer', '2027-06-08', '2027-06-13'),
   session(1002, 'Session 2', 'main', 'summer', '2027-06-14', '2027-06-26'),
   session(1003, 'Session 2a', 'embedded', 'summer', '2027-06-14', '2027-06-22'),
   session(2001, 'AG Session 2', 'ag', 'summer', '2027-06-14', '2027-06-26', 1002),
   session(1004, 'Session 3', 'main', 'summer', '2027-07-01', '2027-07-20'),
-  session(3001, 'Rock and River Quest', 'quest', 'quest', '2027-06-14', '2027-06-26'),
-  session(3002, 'Sierra Slam Quest', 'quest', 'quest', '2027-07-01', '2027-07-13'),
+  session(3001, 'Pine and Creek Quest', 'quest', 'quest', '2027-06-14', '2027-06-26'),
+  session(3002, 'Summit Sprint Quest', 'quest', 'quest', '2027-07-01', '2027-07-13'),
   session(5001, 'Counselor In-Training', 'scit', 'teen', '2027-06-14', '2027-06-26'),
   session(5002, 'Specialist In-Training', 'scit', 'teen', '2027-06-14', '2027-06-26'),
   session(4001, 'Family Camp 1: Spring Weekend', 'family', 'family', '2027-05-28', '2027-05-31'),
@@ -272,7 +272,7 @@ describe('fees by length', () => {
   it('quests fill among themselves', () => {
     const rows = rowsOf()
     const edits = type(rows, {}, 'session_3001', 'price', 3900)
-    expect(fee(rows, edits, 'session_3002')).toEqual([3900, 'Rock and River Quest'])
+    expect(fee(rows, edits, 'session_3002')).toEqual([3900, 'Pine and Creek Quest'])
     expect(fee(rows, edits, 'session_1002')).toEqual([null, undefined])
   })
 

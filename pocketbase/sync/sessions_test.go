@@ -780,7 +780,7 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 		{
 			name:        "adult group",
 			groupCMID:   groupAdult,
-			sessionName: "Adults Unplugged",
+			sessionName: "Grown-Ups Offline",
 			expected:    "adult",
 		},
 		// kindred#3213: the 2027 "Adult Reg: …" sessions sit in the Adult Programs
@@ -812,7 +812,7 @@ func TestGetSessionTypeFromGroupID(t *testing.T) {
 		{
 			name:        "adult group service weekend stays adult",
 			groupCMID:   groupAdult,
-			sessionName: "Winter Service Weekend",
+			sessionName: "Winter Helpers Weekend",
 			expected:    sessionTypeAdult,
 		},
 		// Family School group
@@ -876,8 +876,8 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 		expected string
 	}{
 		// The seven 2021 rows from the issue: unmapped group, but the name matches an
-		// existing getSessionTypeFromName rule. These are the 1,151 attendee rows that
-		// were hidden as "other" before the fix.
+		// existing getSessionTypeFromName rule. Their attendees were hidden as "other"
+		// before the fix.
 		{
 			name:     "2021 Family Camp 1 falls through to family",
 			session:  sessionInfo{cmID: 501, name: "2021 Family Camp 1: Spring Weekend"},
@@ -931,7 +931,7 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 		},
 		{
 			name:     "mapped adult group is unaffected by the fall-through branch",
-			session:  sessionInfo{cmID: 602, name: "Adults Unplugged"},
+			session:  sessionInfo{cmID: 602, name: "Grown-Ups Offline"},
 			groupID:  groupAdult,
 			expected: sessionTypeAdult,
 		},
@@ -956,23 +956,23 @@ func TestClassifySessionType_UnmappedGroupFallsThroughToNameRules(t *testing.T) 
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,
 		},
-		// Issue #2114's fold-in checkbox: that group also covers "Gold Rush" and
-		// "Staff Kids at Camp" in production, every year 2017-2026 (verified against
-		// prod, read-only). Neither name matches any getSessionTypeFromName rule, so the
+		// Issue #2114's fold-in checkbox: that group also covers programs
+		// for staff families, every year (the two names below are made up). Neither name
+		// matches any getSessionTypeFromName rule, so the
 		// fall-through does NOT recover them - they remain "other" both before and after
 		// this fix. Left unmapped deliberately: their correct target type is a domain
 		// call the issue doesn't make, and the group is a heterogeneous catch-all (it
 		// also holds a non-attendee governance session), so a blind name-pattern rule
 		// risks misclassifying it.
 		{
-			name:     "Gold Rush stays other - unmapped group fold-in, not recovered by name rules",
-			session:  sessionInfo{cmID: 606, name: "Gold Rush"},
+			name:     "Acorn Rally stays other - unmapped group fold-in, not recovered by name rules",
+			session:  sessionInfo{cmID: 606, name: "Acorn Rally"},
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,
 		},
 		{
-			name:     "Staff Kids at Camp stays other - unmapped group fold-in, not recovered by name rules",
-			session:  sessionInfo{cmID: 607, name: "Staff Kids at Camp"},
+			name:     "Crew Kids at Camp stays other - unmapped group fold-in, not recovered by name rules",
+			session:  sessionInfo{cmID: 607, name: "Crew Kids at Camp"},
 			groupID:  groupUnmapped,
 			expected: sessionTypeOther,
 		},

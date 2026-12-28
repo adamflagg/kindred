@@ -1221,11 +1221,11 @@ class TestSummerWindowsFromSessions:
     def test_teen_only_history_has_a_first_summer_with_supplied_windows(self) -> None:
         from api.utils.session_metrics import compute_first_summer_years
 
-        tli_2025 = create_mock_session(9274420, "Teen Leadership Institute", 2025, "tli", "2025-07-11", "2025-08-03")
-        tli_2026 = create_mock_session(9274420, "Teen Leadership Institute", 2026, "tli", "2026-07-10", "2026-08-02")
+        tli_2025 = create_mock_session(940000008, "Teen Leadership Institute", 2025, "tli", "2025-07-11", "2025-08-03")
+        tli_2026 = create_mock_session(940000008, "Teen Leadership Institute", 2026, "tli", "2026-07-10", "2026-08-02")
         history = [
-            create_mock_attendee(401, 9274420, session=tli_2025, year=2025),
-            create_mock_attendee(401, 9274420, session=tli_2026, year=2026),
+            create_mock_attendee(401, 940000008, session=tli_2025, year=2025),
+            create_mock_attendee(401, 940000008, session=tli_2026, year=2026),
         ]
         windows = {2025: ("2025-06-08", "2025-08-08"), 2026: ("2026-06-07", "2026-08-07")}
         assert compute_first_summer_years(history, {401}) == {}
@@ -1235,10 +1235,10 @@ class TestSummerWindowsFromSessions:
         from api.utils.session_metrics import compute_first_summer_years
 
         fc_cit = create_mock_session(1000541, "Family Camp 5 CIT", 2024, "scit", "2024-09-12", "2024-09-15")
-        tli_2025 = create_mock_session(9274420, "Teen Leadership Institute", 2025, "tli", "2025-07-11", "2025-08-03")
+        tli_2025 = create_mock_session(940000008, "Teen Leadership Institute", 2025, "tli", "2025-07-11", "2025-08-03")
         history = [
             create_mock_attendee(402, 1000541, session=fc_cit, year=2024),
-            create_mock_attendee(402, 9274420, session=tli_2025, year=2025),
+            create_mock_attendee(402, 940000008, session=tli_2025, year=2025),
         ]
         windows = {2024: ("2024-06-09", "2024-08-09"), 2025: ("2025-06-08", "2025-08-08")}
         assert compute_first_summer_years(history, {402}, summer_windows=windows) == {402: 2025}

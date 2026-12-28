@@ -867,7 +867,7 @@ func TestUpsertMedicalIdempotency(t *testing.T) {
 }
 
 // TestMedicalNeedsUpdateSeesAGateOnlyChange is the silent-no-op guard on the
-// UPDATE side. 375 of 900 2026 households have no narrative at all, so for them
+// UPDATE side. Many 2026 households have no narrative at all, so for them
 // the gate columns are the only thing that can ever change; a comparison blind
 // to them would skip the row forever and the panel would show a stale answer.
 //
@@ -2055,9 +2055,9 @@ const cpapBathroomOption = "Yes, bathroom or other housing accommodation for a m
 	"(not CPAP related) or accessibility-related reason needed"
 
 // The two spellings of the fourth CPAP option, which asks for BOTH needs at
-// once. "we need" is the FAM CAMP-CPAP wording (13 values), "I need" the
-// Adult-CPAP one (7). Both contain "bathroom", so a classifier that returns on
-// the first bathroom match silently drops the outlet half for all 20.
+// once. "we need" is the FAM CAMP-CPAP wording, "I need" the
+// Adult-CPAP one. Both contain "bathroom", so a classifier that returns on
+// the first bathroom match silently drops the outlet half for all of them.
 const cpapBothOptionFamily = "Yes, we need an outlet for a CPAP machine and need a bathroom " +
 	"or other housing accommodation for a medical or accessibility-related reason"
 const cpapBothOptionAdult = "Yes, I need an outlet for a CPAP machine and need a bathroom " +
@@ -2116,7 +2116,7 @@ func TestProcessRegistrationsParsesGateAndModes(t *testing.T) {
 		t.Errorf("shareCabinGate = %q, want %q", regs[0].shareCabinGate, gateMaybeMutual)
 	}
 	if !regs[0].wantsNear || !regs[0].wantsWithNamed {
-		t.Errorf("wantsNear=%v wantsWithNamed=%v; 24 households ask for both",
+		t.Errorf("wantsNear=%v wantsWithNamed=%v; a household can ask for both",
 			regs[0].wantsNear, regs[0].wantsWithNamed)
 	}
 }
@@ -2202,7 +2202,7 @@ func TestProcessRegistrationsCPAPBathroomIsNotPower(t *testing.T) {
 		t.Fatalf("registrations = %d, want 1", len(regs))
 	}
 	if regs[0].needsPower {
-		t.Error(`"not CPAP related" must not set needsPower (75 records)`)
+		t.Error(`"not CPAP related" must not set needsPower`)
 	}
 	if !regs[0].needsPrivateBathroom {
 		t.Error("the bathroom-qualified CPAP answer is a needsPrivateBathroom signal")
@@ -2297,9 +2297,9 @@ func TestProcessMedicalCPAPIncludesAdultField(t *testing.T) {
 // admitted by extraFieldCMIDs -- lost its narrative outright even though the
 // field was in the map. kindred#2224.
 //
-// Measured against production, 2026: of 42 accommodation-gated households, 12
-// had no Camper-side narrative, and all 12 have text in this field -- so
-// admitting it alone takes the un-narrated count from 12 to 0.
+// Measured for 2026: more than a quarter of the accommodation-gated households
+// had no Camper-side narrative, and every one of those has text in this field --
+// so admitting it alone leaves none un-narrated.
 func TestProcessMedicalAccommodationExplainIncludesAdultField(t *testing.T) {
 	t.Parallel()
 	s := NewFamilyCampDerivedSync(nil)
@@ -2459,8 +2459,8 @@ func TestProcessMedicalRoutesNarrativeToTheAdminGatedTable(t *testing.T) {
 // A household with no request values at all keeps Go's zero value "" on the
 // struct, while setRegistrationRequestFields writes "unknown" to the row. If
 // only the write normalised, every such household would compare unequal on
-// every pass and be re-saved forever -- 35 rows on 2026 alone. Verified by hand
-// against a real sync (a third pass touched 0 rows); this pins it.
+// every pass and be re-saved forever. Verified by hand against a real sync (a
+// third pass touched 0 rows); this pins it.
 func TestRegistrationNeedsUpdateIgnoresTheUnknownSpelling(t *testing.T) {
 	t.Parallel()
 	col := core.NewBaseCollection("family_camp_registrations")
@@ -2568,11 +2568,9 @@ func TestProcessAdultsMergeTiebreaksOnCampMinderID(t *testing.T) {
 }
 
 // TestProcessAdultsCampMinderIDTiebreakAppliesToDateOfBirth is the headline
-// case: date_of_birth is the single largest loss in this file -- 1,159
-// answers discarded across all years, raw and unnormalised, re-measured
-// 2026-08-21 against pocketbase/pb_data/data-prod.db (drift of +8 from the
-// 1,151 last recorded 2026-08-19; counts here move with ongoing 2026
-// registration and are not a stable constant to cite blindly).
+// case: date_of_birth is the single largest loss in this file, counting the
+// answers discarded across all years, raw and unnormalised (measured
+// 2026-08-21).
 // Confirms the same CampMinder-id tiebreak governs date_of_birth, normalised
 // before the merge exactly as processAdults already does, and stays
 // order-independent under every permutation of the source rows.
@@ -2614,9 +2612,9 @@ func TestProcessAdultsCampMinderIDTiebreakAppliesToDateOfBirth(t *testing.T) {
 
 // TestProcessAdultsKeepsANameOnlyAdult guards the shape that makes the
 // household `name` column authoritative: adults 3-5 arrive with ONLY `name`,
-// and first_name/last_name empty for 100% of those rows in every measured
+// and first_name/last_name empty for every one of those rows in every measured
 // year. An admission filter that reads the split columns to decide whether a
-// row is real would drop them -- 196 real adults across 2022-2026 are blank in
+// row is real would drop them -- many real adults across 2022-2026 are blank in
 // first_name/last_name and populated in `name` (kindred#1945).
 func TestProcessAdultsKeepsANameOnlyAdult(t *testing.T) {
 	t.Parallel()
@@ -2642,9 +2640,9 @@ func TestProcessAdultsKeepsANameOnlyAdult(t *testing.T) {
 // TestProcessAdultsDropsNamelessRows pins kindred#1946: an adult with no
 // name in ANY field (name/first_name/last_name) must not be admitted, even
 // if email or gender data exists for it -- those two arms of the old
-// admission OR-chain let 194 wholly nameless rows into production. A real
+// admission OR-chain let wholly nameless rows into production. A real
 // `name` with blank split columns is the OPPOSITE case (kindred#1945/#1946
-// safety point, ~196 real adults across 2022-2026) and must still survive.
+// safety point, many real adults across 2022-2026) and must still survive.
 func TestProcessAdultsDropsNamelessRows(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -2791,8 +2789,8 @@ func TestProcessAdultsEmailBothWellFormedKeepsFirstLoaded(t *testing.T) {
 
 // TestProcessAdultsEmailGapFillStillWins is the regression guard the issue
 // asks for: gap-fill (one sibling blank, the other filled) must keep
-// producing the filled value, in both iteration orders. This is ~246 of
-// what the merge does across the dataset, and a validity change that broke
+// producing the filled value, in both iteration orders. Real data relies on
+// it, and a validity change that broke
 // it would be a regression, not a fix.
 func TestProcessAdultsEmailGapFillStillWins(t *testing.T) {
 	t.Parallel()
@@ -2838,8 +2836,8 @@ func TestProcessAdultsEmailGapFillStillWins(t *testing.T) {
 
 // TestNormalizeDateOfBirthAcceptsEveryStoredFormat is the guard against the
 // trap that cost the measurement of kindred#2275 three rounds: a date parser
-// that only accepts M/D/YYYY reports the other 3,243 readable production
-// answers as junk. Every case below is a shape that actually occurs in the family camp
+// that only accepts M/D/YYYY reports every other readable answer as junk.
+// Every case below is a shape that actually occurs in the family camp
 // DOB fields (cm_id 34166/34167), and every one must come out as the single
 // canonical form YYYY-MM-DD.
 func TestNormalizeDateOfBirthAcceptsEveryStoredFormat(t *testing.T) {
@@ -2852,18 +2850,18 @@ func TestNormalizeDateOfBirthAcceptsEveryStoredFormat(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{name: "M/D/YYYY (10,418 of 13,823)", raw: "9/2/1979", want: want},
+		{name: "M/D/YYYY, the most common", raw: "9/2/1979", want: want},
 		{name: "MM/DD/YYYY zero padded", raw: "09/02/1979", want: want},
-		{name: "M/D/YY (2,042)", raw: "9/2/79", want: want},
-		{name: "M-D-YYYY (384)", raw: "9-2-1979", want: want},
+		{name: "M/D/YY", raw: "9/2/79", want: want},
+		{name: "M-D-YYYY", raw: "9-2-1979", want: want},
 		{name: "MM-DD-YYYY zero padded", raw: "09-02-1979", want: want},
-		{name: "M-D-YY (147)", raw: "9-2-79", want: want},
-		{name: "M.D.YYYY (45)", raw: "9.2.1979", want: want},
-		{name: "M.D.YY (49)", raw: "2.13.80", want: "1980-02-13"},
-		{name: "MMDDYYYY (369)", raw: "09021979", want: want},
+		{name: "M-D-YY", raw: "9-2-79", want: want},
+		{name: "M.D.YYYY", raw: "9.2.1979", want: want},
+		{name: "M.D.YY", raw: "2.13.80", want: "1980-02-13"},
+		{name: "MMDDYYYY", raw: "09021979", want: want},
 		{name: "MMDDYYYY without leading zero month", raw: "10221978", want: "1978-10-22"},
 		{name: "MMDDYY six digits", raw: "090279", want: want},
-		{name: "ISO already canonical (1)", raw: "1979-09-02", want: want},
+		{name: "ISO already canonical", raw: "1979-09-02", want: want},
 		{name: "ISO with single digit parts", raw: "1979-9-2", want: want},
 		{name: "long month name", raw: "October 28, 1981", want: "1981-10-28"},
 		{name: "abbreviated month name", raw: "Oct 6, 1981", want: "1981-10-06"},
@@ -2887,8 +2885,8 @@ func TestNormalizeDateOfBirthAcceptsEveryStoredFormat(t *testing.T) {
 
 // TestNormalizeDateOfBirthNormalisesRatherThanDiscards pins the half of the
 // contract that is easy to get backwards: a value the parser cannot read is
-// returned UNCHANGED, never blanked. Only 162 of 13,823 production answers
-// (1.2%) land here, and every one of them is a real answer a staff member
+// returned UNCHANGED, never blanked. Only a very small share of the stored
+// answers land here, and every one of them is a real answer a staff member
 // typed -- discarding them would be a data loss dressed up as a cleanup.
 func TestNormalizeDateOfBirthNormalisesRatherThanDiscards(t *testing.T) {
 	t.Parallel()
@@ -2927,8 +2925,8 @@ func TestNormalizeDateOfBirthNormalisesRatherThanDiscards(t *testing.T) {
 // explicitly, because a two-digit year is genuinely ambiguous and a silent
 // choice here would be a guess. Rule: YY >= 30 is 19YY, YY < 30 is 20YY.
 // The pivot sits in a gap that is empty in production -- the two-digit years
-// actually stored are 01-24 (52 answers, children's dates typed into an adult
-// field) and 43-99 (2,188 answers), with 25-42 absent -- so it cannot
+// actually stored are 01-24 (a few, children's dates typed into an adult
+// field) and 43-99 (nearly all), with 25-42 absent -- so it cannot
 // misclassify any value present today.
 func TestNormalizeDateOfBirthTwoDigitYearPivot(t *testing.T) {
 	t.Parallel()
@@ -2969,8 +2967,8 @@ func TestNormalizeDateOfBirthDoesNotValidatePlausibility(t *testing.T) {
 }
 
 // TestNormalizeRelationshipToCamperFoldsCaseAndTheTwoSynonymPairs covers the
-// second normalisation. 315 of 5,751 (household, year, adult slot) groups
-// disagree on relationship_to_camper in production, and the largest single
+// second normalisation. A small share of the (household, year, adult slot) groups
+// disagree on relationship_to_camper as stored, and the largest single
 // cause is case: `Father`/`father`/`FAther`/`FATHER` are four spellings of one
 // answer. Mom<->Mother and Dad<->Father are the only synonym pairs folded.
 func TestNormalizeRelationshipToCamperFoldsCaseAndTheTwoSynonymPairs(t *testing.T) {
@@ -3015,13 +3013,13 @@ func TestNormalizeRelationshipToCamperFoldsCaseAndTheTwoSynonymPairs(t *testing.
 // TestNormalizeRelationshipToCamperKeepsDistinctAnswersDistinct is the guard
 // on what must NOT be folded.
 //
-//   - Mother and Father must never collapse into each other. 92 of the 167
+//   - Mother and Father must never collapse into each other. Over half of the
 //     groups that still disagree after normalisation are exactly this pair --
 //     two children naming two DIFFERENT PEOPLE into one adult slot. That is
 //     the signal kindred#2275 exists to measure; folding it would delete the
 //     evidence and make the residual look artificially small.
-//   - Step-parents are a real if small population (~21 production answers:
-//     `Step Father`, `step mother`, `Stepmom`, `Dad/Stepdad` ...). Synonym
+//   - Step-parents are a real if small population (`Step Father`,
+//     `step mother`, `Stepmom`, `Dad/Stepdad` ...). Synonym
 //     folding is exact-match on the whole value, never a substring, so none of
 //     them is rewritten into `Mother` or `Father`.
 //   - Free text keeps the capitalisation the parent typed. Only a single
@@ -3059,8 +3057,8 @@ func TestNormalizeRelationshipToCamperKeepsDistinctAnswersDistinct(t *testing.T)
 // TestProcessAdultsNormalisesSiblingDateFormats is the end-to-end half: two
 // enrolled siblings type the SAME birthday in two different formats into the
 // same adult slot. Before normalisation the merge kept whichever row loaded
-// first and the two values compared as different, which is 583 of the 1,124
-// diverging production groups. After it, both orders produce the same stored
+// first and the two values compared as different, which is about half of the
+// diverging groups. After it, both orders produce the same stored
 // value and the divergence is gone.
 func TestProcessAdultsNormalisesSiblingDateFormats(t *testing.T) {
 	t.Parallel()
@@ -3175,10 +3173,10 @@ func TestNormalizeDateOfBirthIsIdempotent(t *testing.T) {
 // ============================================================================
 
 // TestProcessAdultsRecordsResidualAttributeConflicts is the core of Option B:
-// only the RESIDUAL lights up. The 583 date_of_birth and 146
+// only the RESIDUAL lights up. The date_of_birth and
 // relationship_to_camper divergences that the kindred#2405 normalisers
-// already collapse must stay silent, or the badge fires on 1,439 slots
-// instead of the ~700 that are real.
+// already collapse must stay silent, or the badge fires on about twice as
+// many slots as are real.
 func TestProcessAdultsRecordsResidualAttributeConflicts(t *testing.T) {
 	t.Parallel()
 
@@ -3241,10 +3239,10 @@ func TestProcessAdultsRecordsResidualAttributeConflicts(t *testing.T) {
 		},
 		{
 			// The free-text columns have no kindred#2405 normaliser, so the
-			// only thing standing between staff and 232 badges that say
+			// only thing standing between staff and badges that say
 			// "Amy Johnson vs amy johnson" is the conflict comparison itself.
-			// Measured over data-prod.db, all years: 189 of 1,429 lit slots
-			// (32 of 2026's 124) light up on nothing but letter case.
+			// Measured over all years, a noticeable share of the lit slots
+			// (about a quarter of 2026's) light up on nothing but letter case.
 			name:          "a case-only difference is one answer, not two",
 			fieldName:     "Family Camp-P1 First Name",
 			values:        []string{"Amy Johnson", "amy johnson"},
@@ -3399,7 +3397,7 @@ func TestProcessAdultsEmailConflictRecordsTheDisplacedValue(t *testing.T) {
 }
 
 // TestProcessAdultsEmailCaseVariantIsNotAConflict covers the column with the
-// highest case-noise rate in production: 111 of 325 recorded email conflicts,
+// highest case-noise rate: about a third of the recorded email conflicts,
 // before this guard, were one address typed with a capitalised first letter.
 // A mail domain is case-insensitive by RFC 1035 and every provider treats the
 // local part that way in practice, so `Amy@example.com` and `amy@example.com`
@@ -3934,8 +3932,8 @@ func TestProcessMedicalKeepsTwoDifferentCPAPNeeds(t *testing.T) {
 // "No" on Family Camp-CPAP hid a disclosure on FAM CAMP-CPAP entirely -- while
 // processRegistrations ORs BOTH fields into needs_power and
 // needs_private_bathroom, so the household got a housing flag with a cpap_info
-// that denies it. 27 households in 2025 and 1 in 2026 on the production
-// snapshot. Each generation is asked for on its own so the union cannot pass by
+// that denies it. It happened to real households, nearly all of them in
+// 2025. Each generation is asked for on its own so the union cannot pass by
 // reading only one of the two names.
 func TestProcessMedicalUnionsBothCamperCPAPFields(t *testing.T) {
 	t.Parallel()
@@ -3997,13 +3995,12 @@ func TestProcessMedicalKeepsAnUnanimousCPAPDenial(t *testing.T) {
 // ---------------------------------------------------------------- needs_fridge
 //
 // kindred#2224. The accommodation gate is a bare Yes/No; the substance lands in
-// a separate narrative field the product never read. Nine of the free-text asks
-// name a refrigerator and twelve cabins have one, and nothing connected them.
+// a separate narrative field the product never read. Some of the free-text asks
+// name a refrigerator and some cabins have one, and nothing connected them.
 //
-// Measured on the production snapshot, 2026: 6 of the 42 accommodation-gated
-// households name a fridge across the two narrative fields (274058 Camper,
-// 224987 Adult), against 12 of 118 units carrying `has_fridge`. 2026 is only
-// 16% placed, so 6 is the SHAPE of the demand, not a rate.
+// Measured for 2026: some of the accommodation-gated households name a fridge
+// across the two narrative fields (274058 Camper, 224987 Adult), and only about
+// a tenth of the units carry `has_fridge`.
 //
 // The narrative itself is PHI-adjacent -- it names diagnoses, medications and
 // feeding disorders -- so only the BOOLEAN is derived here. The sentence stays
@@ -4062,7 +4059,7 @@ func TestMentionsFridgeVocabulary(t *testing.T) {
 		// CampMinder free text is unspellchecked; this misspelling is common
 		// enough that a substring match on "fridge" has to cover it.
 		{"somewhere to keep a refridgerator", true}, //nolint:misspell // the misspelling is the fixture
-		// Adds 0 households on the 2026 snapshot, kept for recall: a family
+		// Adds no household in the 2026 data, kept for recall: a family
 		// asking for a cooler is asking the same question of the registry.
 		{"space for a cooler with ice", true},
 		{"", false},
@@ -4243,7 +4240,7 @@ func TestProcessAdultsDedupesCaseOnlyNameMatch(t *testing.T) {
 }
 
 // TestProcessAdultsRefusesConflictingDOBSameName pins the falsification in
-// the issue's correction: a name-only key would merge 27 groups of DIFFERENT
+// the issue's correction: a name-only key would merge groups of DIFFERENT
 // people who happen to share a name. Same casefolded name with a genuinely
 // conflicting (both populated, unequal) date_of_birth must NOT be merged.
 func TestProcessAdultsRefusesConflictingDOBSameName(t *testing.T) {
@@ -4265,7 +4262,7 @@ func TestProcessAdultsRefusesConflictingDOBSameName(t *testing.T) {
 }
 
 // TestProcessAdultsDedupesHandlesThreeRowGroup pins the n>2 requirement:
-// one production 2024 group holds three rows for the same person, and the
+// a stored group can hold three rows for the same person, and the
 // merge must not assume a pair.
 func TestProcessAdultsDedupesHandlesThreeRowGroup(t *testing.T) {
 	t.Parallel()
@@ -4741,17 +4738,16 @@ func TestProcessAdultsLogsHowManyFormsItSwapped(t *testing.T) {
 // (kindred#2224) one column over: the family's ask is resolved out of the same
 // free-text narrative, and the registry answers it with `has_ramp`.
 //
-// Measured on the production snapshot, 2026, at the household grain and over
-// the ACCOMMODATION narrative alone -- the one field the live derivation reads
-// since the 2026-08-23 ruling: 43 households carry an accommodation narrative,
-// 6 name cold storage, and 9 describe a mobility or step-free need. Supply: 14
-// of 118 units carry a staff `has_ramp` assessment (5 yes / 5 partial / 4 no),
-// which a boolean read of that three-value select reports as 0.
+// Measured for 2026, at the household grain and over the ACCOMMODATION narrative
+// alone -- the one field the live derivation reads since the 2026-08-23 ruling:
+// about a fifth of the households carrying that narrative describe a mobility or
+// step-free need, and somewhat fewer name cold storage. Supply: a small share of
+// the units carry a staff `has_ramp` assessment (a mix of yes, partial and no),
+// which a boolean read of that three-value select reports as none.
 //
-// HISTORICAL: this read 86 / 6 / 14 when the column shipped, measured over BOTH
-// narrative fields. The 5 households that trip only on the bathroom narrative
-// are all already needs_private_bathroom, which is why the ruling cost no
-// signal. Re-derived read-only for kindred#2572.
+// HISTORICAL: when the column shipped it read BOTH narrative fields. The
+// households that trip only on the bathroom narrative are all already
+// needs_private_bathroom, which is why the ruling cost no signal (kindred#2572).
 //
 // The narrative is PHI-adjacent, so only the BOOLEAN is derived here; the
 // sentence stays in family_camp_medical, which is admin-gated and absent from
@@ -4788,16 +4784,13 @@ func TestProcessRegistrationsDerivesNeedsStepFreeFromTheAccommodationNarrative(t
 // seeing it: "we should only be scanning over accommodation, not bathroom
 // narratives, else we can surface up dupes."
 //
-// Re-measured on the 2026 snapshot before reversing, and the signal loss is
-// zero: of 14 step-free households, 11 narrate through the accommodation field
-// and keep their glyph unchanged; the other 3 narrate ONLY through the bathroom
-// field, and ALL 3 are already needs_private_bathroom, so they keep a bathroom
-// glyph carrying the very same words. 2025: 4 step-free households, none
-// bathroom-only. Nobody loses a mark or a sentence -- the duplicate collapses
-// onto the answer the family actually gave.
-//
-// (The superseded comment cited 5 of 14 rather than 3; that figure predates the
-// kindred#2542 narrative split and is not what the current data shows.)
+// Re-measured on 2026 data before reversing, and the signal loss is zero: most
+// step-free households carry the mobility words in the accommodation field and
+// keep their glyph unchanged; the others carry them ONLY in the bathroom field,
+// and ALL of those are already needs_private_bathroom, so they keep a bathroom
+// glyph carrying the very same words. In 2025 none was bathroom-only. Nobody
+// loses a mark or a sentence -- the duplicate collapses onto the answer the
+// family actually gave.
 //
 // needs_fridge already read the accommodation narrative alone, so the two
 // routes are now identical rather than deliberately different.
@@ -4838,7 +4831,7 @@ func TestProcessRegistrationsStillDerivesNeedsStepFreeFromTheAccommodationNarrat
 }
 
 // The two routings stay DISTINCT. needs_fridge deliberately reads only the
-// accommodation narrative (kindred#2224 measured 0 fridge asks in the bathroom
+// accommodation narrative (kindred#2224 measured no fridge asks in the bathroom
 // field), so widening the step-free route must not widen the fridge one with it.
 func TestProcessRegistrationsDoesNotDeriveNeedsFridgeFromTheBathroomNarrative(t *testing.T) {
 	t.Parallel()
@@ -4869,15 +4862,15 @@ func TestMentionsStepFreeVocabulary(t *testing.T) {
 		text string
 		want bool
 	}{
-		// "walk" carries most of the signal on its own: 10 of the 14 2026
-		// households, as a SUBSTRING so it also catches walking/walkway.
+		// "walk" carries most of the signal on its own, as a SUBSTRING so it
+		// also catches walking/walkway.
 		{"cannot walk to the bathhouse in the dark", true},
 		{"trouble walking on uneven ground", true},
 		{"somewhere with an even walkway from the parking area", true},
 		{"limited mobility", true},
 		{"MOBILITY ISSUES, please", true},
 		{"she walks on crutches", true},
-		// Zero households on the 2026 snapshot, kept for recall: each is the
+		// No household in the 2026 data, kept for recall: each is the
 		// plain word for an ask the registry's has_ramp column answers.
 		{"we need a wheelchair accessible cabin", true},
 		{"a cabin with a ramp", true},
@@ -4891,7 +4884,7 @@ func TestMentionsStepFreeVocabulary(t *testing.T) {
 		// Diagnosis words, admitted on evidence rather than on shape: every
 		// knee/hip mention in the corpus, in every year, is a mobility
 		// limitation -- a joint replacement, a post-surgical recovery, or a
-		// stated limit on distance -- and three are households nothing else in
+		// stated limit on distance -- and some are households nothing else in
 		// this surface catches.
 		{"her knee replacement is still healing", true},
 		{"post-op hip, cannot manage a slope", true},
@@ -4908,7 +4901,7 @@ func TestMentionsStepFreeVocabulary(t *testing.T) {
 		{"", false},
 		{"We need a private bathroom", false},
 		{"a mini fridge for insulin", false},
-		// Deliberately OUT of the surface. Bare "close to" matches 5 of the 86
+		// Deliberately OUT of the surface. Bare "close to" matches a few of the
 		// 2026 narrative households and is PROXIMITY, not step-free access --
 		// the registry answers it with map coordinates and near_bathhouse, not
 		// with has_ramp, so flagging on it hatches cards against a column that
@@ -4929,12 +4922,12 @@ func TestMentionsStepFreeVocabulary(t *testing.T) {
 // is written at all; without step-free in that check the row is dropped before
 // it is stored and the flag is invisible.
 //
-// The comment here used to justify it with "3 of the 14 2026 mobility
-// households are NOT accommodation-gated". That was true while the bathroom
-// narrative also raised the flag -- and those 3 were precisely the
-// bathroom-only households. After the 2026-08-23 owner ruling narrowed the
-// route to the accommodation narrative alone, the measured count is **0 of 11**:
-// every remaining step-free household is accommodation-gated.
+// The comment here used to justify it with the few 2026 mobility households that
+// are NOT accommodation-gated. That was true while the bathroom narrative also
+// raised the flag -- and those few narrated only through the bathroom field.
+// After the 2026-08-23 owner ruling narrowed the route to the accommodation
+// narrative alone, none is left: every remaining step-free household is
+// accommodation-gated.
 //
 // The guard stays because the two fields are independent custom values. A
 // household can hold the accommodation EXPLAIN (274058) while the accommodation
@@ -5215,8 +5208,8 @@ func TestProcessMedicalSplitsTheGateFromTheNarrative(t *testing.T) {
 	}
 }
 
-// TestProcessMedicalKeepsANarrativeBesideADenial is the 836-row rendered
-// contradiction, now expressible without a contradiction: the household says No
+// TestProcessMedicalKeepsANarrativeBesideADenial is the contradiction many rows
+// used to render, now expressible without a contradiction: the household says No
 // and someone still wrote a sentence. Both survive, in different columns.
 func TestProcessMedicalKeepsANarrativeBesideADenial(t *testing.T) {
 	t.Parallel()
@@ -5240,9 +5233,9 @@ func TestProcessMedicalKeepsANarrativeBesideADenial(t *testing.T) {
 	}
 }
 
-// TestProcessMedicalDistinguishesADenialFromSilence is ruling D15: 224 of 900
-// 2026 households never answered the allergy gate and 430 answered it No. A
-// non-nullable boolean would render both as the same false.
+// TestProcessMedicalDistinguishesADenialFromSilence is ruling D15: about a
+// quarter of the 2026 households never answered the allergy gate and about half
+// answered it No. A non-nullable boolean would render both as the same false.
 func TestProcessMedicalDistinguishesADenialFromSilence(t *testing.T) {
 	t.Parallel()
 	s := NewFamilyCampDerivedSync(nil)
@@ -5303,7 +5296,7 @@ func TestProcessMedicalCPAPGateUnionsAllThreeGenerations(t *testing.T) {
 	}
 }
 
-// TestProcessMedicalKeepsAGateOnlyHousehold: 375 of 900 2026 households have
+// TestProcessMedicalKeepsAGateOnlyHousehold: many 2026 households have
 // nothing but gate answers once the narratives are clean. Without the gates in
 // the has-data guard they vanish from the result slice and deleteOrphanedMedical
 // removes their rows -- taking the gate answers with them.

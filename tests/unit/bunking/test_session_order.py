@@ -29,21 +29,21 @@ def names(sessions: list[S]) -> list[str]:
 def test_summer_sessions_run_by_start_date_and_a_longer_session_comes_before_a_shorter_one_on_the_same_day() -> None:
     sessions = [
         S(3, "Session 3", "main", "2027-07-05", "2027-07-24"),
-        S(1, "Taste One", "main", "2027-06-07", "2027-06-12"),
+        S(1, "Starter One", "main", "2027-06-07", "2027-06-12"),
         S(2, "Session 2a", "embedded", "2027-06-14", "2027-06-26"),
         S(4, "Session 2", "main", "2027-06-14", "2027-07-03"),
     ]
-    assert names(sessions) == ["Taste One", "Session 2", "Session 2a", "Session 3"]
+    assert names(sessions) == ["Starter One", "Session 2", "Session 2a", "Session 3"]
 
 
 def test_an_embedded_session_after_its_parent_starts_sits_by_its_own_start_date() -> None:
     sessions = [
         S(1, "Session 2", "main", "2027-06-14", "2027-07-03"),
-        S(2, "Taste Two", "embedded", "2027-06-28", "2027-07-03", parent_cm_id=1),
+        S(2, "Starter Two", "embedded", "2027-06-28", "2027-07-03", parent_cm_id=1),
         S(3, "Session 2a", "embedded", "2027-06-14", "2027-06-26", parent_cm_id=1),
         S(4, "Session 3", "main", "2027-07-05", "2027-07-24"),
     ]
-    assert names(sessions) == ["Session 2", "Session 2a", "Taste Two", "Session 3"]
+    assert names(sessions) == ["Session 2", "Session 2a", "Starter Two", "Session 3"]
 
 
 def test_an_ag_session_goes_right_under_its_parent() -> None:
@@ -71,12 +71,12 @@ def test_quest_then_tli_then_scit_then_the_teen_retreat_after_all_the_summer_ses
         S(2, "Leadership Institute", "tli", "2027-07-10", "2027-08-02"),
         S(3, "Counselor Training", "scit", "2027-06-07", "2027-07-03"),
         S(4, "Rock Quest", "quest", "2027-07-12", "2027-07-24"),
-        S(5, "Surf Quest", "quest", "2027-06-14", "2027-06-26"),
+        S(5, "Ridge Quest", "quest", "2027-06-14", "2027-06-26"),
         S(6, "Session 4", "main", "2027-07-26", "2027-08-07"),
     ]
     assert names(sessions) == [
         "Session 4",
-        "Surf Quest",
+        "Ridge Quest",
         "Rock Quest",
         "Leadership Institute",
         "Counselor Training",
@@ -129,8 +129,8 @@ def test_a_numbered_b_mitzvah_or_hebrew_program_goes_by_its_number_before_its_st
 
 
 def test_a_number_in_a_quest_name_is_not_an_order_number() -> None:
-    """Only Family Camp, B*Mitzvah and Hebrew go by a number in the name: a quest's "H20" is part of its name."""
-    sessions = [S(1, "Quest Lakeshore", "quest", "2027-07-05", "2027-07-24"), S(2, "Rock Quest", "quest", "2027-06-14")]
+    """Only Family Camp, B*Mitzvah and Hebrew go by a number in the name: a quest's "L20" is part of its name."""
+    sessions = [S(1, "Quest L20", "quest", "2027-07-05", "2027-07-24"), S(2, "Rock Quest", "quest", "2027-06-14")]
     assert session_order(sessions) == [2, 1]
 
 

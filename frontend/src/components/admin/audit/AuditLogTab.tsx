@@ -238,7 +238,10 @@ function FullValueDialog({
   const change = view
     ? (fieldChanges(view.entry).find((c) => c.field === view.field) ?? null)
     : null
-  const title = view && change ? `${change.field} — ${sentenceText(describeEntry(view.entry))}` : ''
+  const sentence = view ? sentenceText(describeEntry(view.entry)) : ''
+  // An edit of one lodging field ends with that field already.
+  const named = change === null || sentence.endsWith(`: ${change.field}`)
+  const title = named ? sentence : `${change.field} — ${sentence}`
   return (
     <Modal isOpen={isOpen} onClose={onClose} afterLeave={afterLeave} title={title} size="lg">
       {change && (

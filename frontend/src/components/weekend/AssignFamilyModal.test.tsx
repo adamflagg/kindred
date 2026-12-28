@@ -333,9 +333,9 @@ describe('AssignFamilyModal — the header states beds FREE (owner ruling 2026-0
      *
      * THE SPECIFICATION IS THE RESOLVED FIELD, not this test's old fixture:
      * `needGlyphs.ts` and `LodgingUnitCard.tsx` both already read the resolved
-     * coverage, and the reason is measured — twelve of the fourteen 2026
+     * coverage, and the reason is measured — most of the 2026
      * family-pool containers record `has_power = 0` while every leaf beneath
-     * them has power. The raw flag is the wrong answer on twelve buildings.
+     * them has power. The raw flag is the wrong answer on all of those.
      *
      * The fridge word is NEW. It is one of the four ruled need dimensions, the
      * rows below draw a fridge glyph, and a header silent about it was silent
@@ -425,7 +425,7 @@ describe('AssignFamilyModal — the header states beds FREE (owner ruling 2026-0
     // Owner ruling 2026-08-20, on the glyphs: *"unknown values should not
     // equal fits… its unconfirmed information."* The same reading here, for
     // the same reason — a word in the header is a CLAIM about the room, and
-    // there is no third state to fall back on. 102 of 118 cabins carry an
+    // there is no third state to fall back on. Most cabins carried an
     // unassessed grade on at least one dimension.
     renderModal({
       unit: unit({
@@ -1029,8 +1029,8 @@ describe('AssignFamilyModal — the candidate rows', () => {
   })
 
   it('NEVER hides a family, however badly it fits', () => {
-    // The ruling `placementCandidates` exists to carry: 36 of 118 units answer
-    // the bathroom need against 41 bathroom-asking households rostered across
+    // The ruling `placementCandidates` exists to carry: fewer units answer
+    // the bathroom need than there are bathroom-asking households rostered across
     // 2026's family weekends, so a list narrowed to "what fits" would be empty
     // most of the time and staff would go back to dragging.
     renderModal({
@@ -1115,7 +1115,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
 
   it('is a real button, so a keyboard reaches it without the search box saving', () => {
     // The list lives inside a focus-trapped dialog, so tab stops here cost
-    // nothing — unlike the ~82 inline comboboxes this replaced, where every row
+    // nothing — unlike the inline comboboxes this replaced, one per card, where every row
     // being a tab stop would have walked staff through the whole queue on
     // every card. This is what keeps a keyboard path open while `Enter` in
     // the search box stays inert.
@@ -1704,7 +1704,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // THE BOUND IS 20 (owner ruling 2026-08-23) and it is not derived from the
     // unit's capacity, deliberately. Two reasons, both measured against the
     // registry: the largest unit sleeps 19, so 20 covers every real cabin; and
-    // 15 of 118 units record no capacity at all, so a capacity-derived list
+    // some units record no capacity at all, so a capacity-derived list
     // would collapse to blank-only on exactly the units where writing a
     // headcount down matters most.
     //
@@ -1920,8 +1920,8 @@ describe('AssignFamilyModal — it is the shared dialog, not a second pattern', 
  *
  * The load-bearing property is that nothing is hidden. `placementCandidates`'
  * "annotate and order, never hide" ruling is what makes the picker usable at
- * all — 4 of 62 parties ask for a bathroom, so a hiding filter would leave 4
- * rows where pinning surfaces 4 and keeps 58.
+ * all — only a few parties ask for a bathroom, so a hiding filter would leave
+ * just those rows where pinning surfaces them and keeps the rest.
  */
 describe('the staff-group chips (kindred#2480)', () => {
   const BATHROOMER = party({

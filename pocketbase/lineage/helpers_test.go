@@ -2,10 +2,10 @@ package lineage
 
 import (
 	"bytes"
-	"log/slog"
 	"testing"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
+	"github.com/camp/kindred/pocketbase/internal/testlog"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
 )
@@ -84,8 +84,6 @@ func tableRows(t *testing.T, app core.App) map[[2]int]Row {
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	testlog.Capture(t, buf)
 	return buf
 }

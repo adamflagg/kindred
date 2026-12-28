@@ -279,7 +279,7 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 	// One index for the whole grain, indexed into per party -- the same call and
 	// the same result the sync's grain pass uses. reachFor is the wrong tool at
 	// this scale: it runs a whole-year attendee scan, so calling it inside this
-	// loop would run one such scan per household, and a string 300 households
+	// loop would run one such scan per household, and a string many households
 	// wrote is a common shape.
 	indexes, err := buildSessionIndexes(
 		app, year, sessionTypesForGrain(byHousehold), byHousehold, allParties)

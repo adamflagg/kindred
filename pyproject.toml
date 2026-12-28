@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
     # Web framework
-    "fastapi>=0.168.3",
+    "fastapi>=0.168.4",
     "python-multipart>=0.0.37",
     "uvicorn[standard]>=0.58.0",
     # Database
@@ -33,7 +33,7 @@ dependencies = [
     "aiohttp>=3.14.5",
     "requests>=2.34.2",
     # AI/ML
-    "openai>=3.74.1",
+    "openai>=3.76.1",
     "ortools>=9.15.6755",
     # Data processing
     "pandas>=3.1.2",
@@ -46,11 +46,6 @@ dependencies = [
     "PyYAML>=6.0.3",
     # Auth
     "PyJWT[crypto]>=2.13.0",
-    # CLI & utilities
-    "rich>=15.0.0",
-    "tqdm>=4.70.2",
-    # Scheduling
-    "APScheduler>=3.11.3",
     # File processing
     "openpyxl>=3.1.5",
     # System
@@ -75,7 +70,7 @@ dev = [
     "mypy>=2.5.0",
     "types-requests>=2.33.0.20261030",
     "types-PyYAML>=6.0.12.20260724",
-    "types-psutil>=7.2.2.20261217",
+    "types-psutil>=7.2.2.20261223",
     "pandas-stubs>=3.1.2.261202",
     # Security
     "pip-audit>=2.10.1",
@@ -87,7 +82,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["bunking*", "campminder*", "config*", "scripts*"]
+include = ["bunking*", "config*", "scripts*"]
 exclude = ["tests*", "docs*", "htmlcov*"]
 
 [tool.ruff]
@@ -145,7 +140,7 @@ markers = [
 # Note: Performance profiling scripts should be excluded with --ignore when needed
 
 [tool.coverage.run]
-source = ["scripts/sync", "bunking"]
+source = ["bunking"]
 omit = [
     "*/test/*",
     "*/tests/*",

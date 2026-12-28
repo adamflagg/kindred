@@ -1,3 +1,4 @@
+import { ADMIN_ROWS } from '../../../config/accessMap'
 import { formatDateLook } from '../../../kit/dateFormats'
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useId, useState } from 'react'
@@ -246,7 +247,7 @@ function DrawerBody({
         }))
         .filter((a) => a.items.length > 0)
     : []
-  const adminOnly = reg?.admin_only.map((s) => s.split(' (')[0]).join(', ')
+  const adminOnly = reg && ADMIN_ROWS.map((r) => r.name).join(', ')
 
   const changeLine = [
     ...diff.added.map((r) => ({ key: `+${r.id}`, text: `+ ${r.name}`, add: true })),

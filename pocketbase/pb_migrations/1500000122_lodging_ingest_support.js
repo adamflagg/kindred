@@ -11,13 +11,13 @@
  *
  * It also carries the two attribution failures, which are drops of the same kind:
  *   ambiguous_session - household attends 2+ weekends and CampMinder holds one
- *                       cabin value for the year (6-10 households per year)
+ *                       cabin value for the year (a few households every year)
  *   no_session        - a cabin value whose household has no active enrollment
- *                       (53 such values in 2025)
+ *                       (some in 2025)
  *
  * lodging_field_mappings holds ONLY the human-set status spec 4.4 asks for
  * ("leaves the mapping active until a human disables it") plus the observed
- * counts behind its passive warning ("0 values in 2026, 171 in 2025"). The
+ * counts behind its passive warning ("0 values in 2026, 40 in 2025", say). The
  * mapping itself lives in Go (sync/lodging_fields.go): a new source field needs
  * a new target column, so it is a code change either way.
  *

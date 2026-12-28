@@ -50,7 +50,7 @@ export interface FloatingUnplacedBadgeProps extends QueueOpenProps {
 //
 // The tiebreaker is `partyIdentityLabel`, not `party.display_name` --
 // kindred#2084: the latter is CampMinder's mailing_title salutation, which
-// disagreed with the real attending-adult list on 26.7% of 2026's rostered
+// disagreed with the real attending-adult list on about a quarter of 2026's rostered
 // households. Same construction FamilyCard uses (`householdIdentity.ts`).
 const sortKey = (party: RosterPartyRow): string[] => [
   party.sort_name ?? '',

@@ -407,8 +407,8 @@ async def test_single_session_pick_counts_only_that_session_and_its_ag():
 async def test_renamed_session_matches_prior_years_through_its_lineage_row():
     """The picked session is this year's (2026); a lineage row ties its new id to the earlier one (session lineages
     PR2: the alias list is gone). 2025 keeps the 2024 id, so it inherits the key with no row of its own."""
-    cur = {1000802: _make_session(1000802, "embedded", name="Taste of Camp 1"), 1002: _make_session(1002, "main")}
-    prior = {1000103: _make_session(1000103, "embedded", name="Taste of Camp"), 1002: _make_session(1002, "main")}
+    cur = {1000802: _make_session(1000802, "embedded", name="Starter Camp 1"), 1002: _make_session(1002, "main")}
+    prior = {1000103: _make_session(1000103, "embedded", name="Starter Camp"), 1002: _make_session(1002, "main")}
     repo = _repo_by_year(
         {2026: cur, 2025: prior, 2024: prior},
         {
@@ -416,7 +416,7 @@ async def test_renamed_session_matches_prior_years_through_its_lineage_row():
             2025: _atts(3, 1000103, "embedded") + _atts(5, 1002),
             2024: _atts(4, 1000103, "embedded"),
         },
-        (LineageRow(2024, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
+        (LineageRow(2024, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
     )
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)
 
@@ -439,7 +439,7 @@ async def test_a_new_id_with_last_years_name_and_no_lineage_row_is_a_new_session
 
 @pytest.mark.asyncio
 async def test_pick_with_no_match_in_prior_year_counts_zero_not_whole_summer():
-    cur = {1000802: _make_session(1000802, "embedded", name="Taste of Camp 1"), 1002: _make_session(1002, "main")}
+    cur = {1000802: _make_session(1000802, "embedded", name="Starter Camp 1"), 1002: _make_session(1002, "main")}
     prior = {1002: _make_session(1002, "main")}
     repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(1000802, "embedded")], 2025: _atts(5, 1002)})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)

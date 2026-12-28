@@ -390,9 +390,9 @@ func todayHouseholdFixture(t *testing.T, retired7002 bool) (core.App, *PersonsSy
 	})
 	s := NewPersonsSync(app, nil)
 	filter := fmt.Sprintf("year = %d", closedYear)
-	existing := s.preloadExistingPersons(filter, closedYear)
+	existing := loaded(t)(s.preloadExistingPersons(filter, closedYear))
 	s.freeze = startClosedSeasonFreeze(closedYear, existing)
-	households := s.preloadExistingHouseholds(filter, closedYear)
+	households := loaded(t)(s.preloadExistingHouseholds(filter, closedYear))
 	return app, s, households
 }
 

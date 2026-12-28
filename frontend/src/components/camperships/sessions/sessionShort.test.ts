@@ -18,7 +18,7 @@ describe('aidSessionName', () => {
   it('reads every other session in the short form', () => {
     expect(aidSessionName('Session 2', 'main')).toBe('Session 2')
     expect(aidSessionName('All-Gender Cabin-Session 2 (7th & 8th grades)', 'ag')).toBe('AG 2 (7-8)')
-    expect(aidSessionName('Rock and River Quest', 'quest')).toBe('Rock and River Quest')
+    expect(aidSessionName('Pine and Creek Quest', 'quest')).toBe('Pine and Creek Quest')
   })
 
   it('leaves a session with no type as the short form of its name', () => {

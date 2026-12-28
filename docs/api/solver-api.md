@@ -368,7 +368,24 @@ Clear all assignments from a scenario.
 ---
 
 #### GET /api/scenarios/score
-Evaluate the solver objective score of a scenario or of production. Query: `session_id`, `year` (both required), `scenario_id` (omit for production). Returns the same score the optimizer would compute, so scenarios can be compared.
+Work out the solver's objective score of a scenario or of production, without solving. For developers: no page shows it. Query: `session_id`, `year` (both required), `scenario_id` (omit for production).
+
+It reads what a solver run reads and counts what the solver counts:
+
+- `request_satisfaction_score`: only requests the solver can meet. One it rules out as impossible takes no place in the camper's order, and `total_requests` leaves it out too.
+- `age_grade_flow_score` and `age_spread_bonus`: the bonuses.
+- `soft_penalty_score`, split by rule in `penalties`: `under_occupancy` (all-gender cabins excepted), `grade_ratio`, `edge_age_overflow`, `level_regression`.
+- `total_score`: requests plus bonuses minus penalties.
+
+It equals a run's `objective_value` when the run placed everyone within its rules on the same data and settings. It differs from it in these cases:
+
+- The run needed a 13th place in a cabin or gave up a must-have request. Its value then holds the large charges of those fallback passes, which the score leaves out.
+- The run stopped at its time limit (`status` is not `OPTIMAL`). It can then still carry an age charge its placement doesn't call for.
+- The run kept some cabins locked. Its value covers only the other cabins.
+- The session has one cabin. The run has no `objective_value`.
+- An all-gender cabin is planned for two all-gender sessions, and a camper of one asks not to bunk with a camper of the other. The run counts that as met; the score counts it as missed, since they share the cabin.
+
+A placement made by hand can break a rule the solver never breaks, such as cabin capacity or grade spread. The score charges nothing for that: use `POST /api/validate-bunking` to find it.
 
 ---
 
@@ -701,6 +718,8 @@ GET /api/bunks/{bunk_cm_id}/social-graph
 ```
 
 Analyze social dynamics within a specific bunk.
+
+With a main session's id it reads its all-gender sessions too (campers, requests and, with `cross_scope`, friends in other cabins), as `/api/satisfaction` does. The session graph above reads `session_cm_id` alone.
 
 #### Query Parameters
 - `session_cm_id` (required): Session ID

@@ -2,7 +2,6 @@ package sync
 
 import (
 	"fmt"
-	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -71,14 +70,13 @@ func (r *SessionResolver) ResolveSessionCMIDs(session string, year int) ([]int, 
 		agFilter := fmt.Sprintf("year = %d && session_type = 'ag' && parent_id = %d", year, cmID)
 		agSessions, err := r.app.FindRecordsByFilter("camp_sessions", agFilter, "", 0, 0)
 		if err != nil {
-			slog.Warn("Failed to find AG sessions", "error", err)
-		} else {
-			for _, ag := range agSessions {
-				if agCMID, ok := ag.Get("cm_id").(float64); ok {
-					agIDInt := int(agCMID)
-					if agIDInt != cmID {
-						relatedIDs = append(relatedIDs, agIDInt)
-					}
+			return nil, fmt.Errorf("querying the all-gender sessions of cm_id=%d: %w", cmID, err)
+		}
+		for _, ag := range agSessions {
+			if agCMID, ok := ag.Get("cm_id").(float64); ok {
+				agIDInt := int(agCMID)
+				if agIDInt != cmID {
+					relatedIDs = append(relatedIDs, agIDInt)
 				}
 			}
 		}
@@ -237,8 +235,7 @@ func (r *SessionResolver) householdIDsForSession(session string, year int, enrol
 		idFilter, idParams := equalsAnyFilter("id", batch)
 		persons, err := r.app.FindRecordsByFilter("persons", idFilter, "", 0, 0, idParams)
 		if err != nil {
-			slog.Warn("Failed to query persons batch", "error", err)
-			continue
+			return nil, fmt.Errorf("querying persons: %w", err)
 		}
 
 		for _, person := range persons {

@@ -33,7 +33,7 @@ from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_r
 
 OLD, NEW, OTHER = 1000001, 1000005, 1000009
 EMMA, SAMUEL = 1000011, 1000012  # siblings: Emma and Samuel Johnson
-SESSION_2, TASTE_1 = 1000101, 1000104
+SESSION_2, STARTER_1 = 1000101, 1000104
 MOVE = "move_household"
 
 
@@ -244,7 +244,7 @@ async def test_a_camper_with_a_withdrawn_request_still_moves_in_place_and_the_wi
     store = FakeAidStore()
     store.rules = intake_rules()
     store.fa_rows = [fa_row(EMMA, OLD, summer="Starter Camp 1", summer_ask=900.0, total_gross_income=60000.0)]
-    store.attendees = [AttendeeRow(EMMA, OLD, SESSION_2, 2), AttendeeRow(EMMA, OLD, TASTE_1, 2)]
+    store.attendees = [AttendeeRow(EMMA, OLD, SESSION_2, 2), AttendeeRow(EMMA, OLD, STARTER_1, 2)]
     store.links = [link(OLD, "staff:family-1"), link(NEW, "staff:family-1")]
     await build(store)
     store.fa_rows = [fa_row(EMMA, OLD, summer="Session 2", summer_ask=3000.0, total_gross_income=60000.0)]
@@ -419,14 +419,14 @@ async def test_a_moved_campers_added_request_and_its_addition_follow_the_camper(
     """Case 6: the addition row is keyed on its household; it moves with the camper's request in the same run, so
     the next run neither withdraws the added request nor rebuilds it on the old household."""
     store = siblings_store()
-    store.attendees.append(AttendeeRow(SAMUEL, OLD, TASTE_1, 2))
+    store.attendees.append(AttendeeRow(SAMUEL, OLD, STARTER_1, 2))
     added = AdditionRecord(
         id="add000000000001",
         year=YEAR,
         household_cm_id=OLD,
         person_cm_id=SAMUEL,
         program_key="summer",
-        session_cm_id=TASTE_1,
+        session_cm_id=STARTER_1,
         ask=400.0,
         source="staff",
         reason="Second session, staff added",
@@ -434,7 +434,7 @@ async def test_a_moved_campers_added_request_and_its_addition_follow_the_camper(
     )
     store.additions[added.id] = added
     await build(store)
-    added_request = next(r for r in store.requests.values() if r.program_option_key == f"added:{TASTE_1}")
+    added_request = next(r for r in store.requests.values() if r.program_option_key == f"added:{STARTER_1}")
     assert (added_request.status, added_request.household_cm_id) == ("active", OLD)
     start = len(store.change_log)
 

@@ -250,8 +250,7 @@ def test_dict_without_source_field_does_not_raise_keyerror() -> None:
 
 class TestCamperSatisfactionPredicateExceptionHandling:
     """Finding #4: is_request_satisfied() raises on bad rows; one bad row should
-    not 500 the whole endpoint. Solver path (score_evaluator.py) wraps with
-    try/except already; the new aggregator path should match.
+    not 500 the whole endpoint.
     """
 
     def test_unknown_request_type_treated_as_unsatisfied_not_raised(self) -> None:

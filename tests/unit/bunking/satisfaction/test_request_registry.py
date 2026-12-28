@@ -182,8 +182,8 @@ class _StubConfig:
 
 
 # Per-combo expected default multiplier, keyed by the weight_key suffix from
-# EXPECTED. Mirrors the fallback defaults the objective evaluators hardcode
-# today; None suffix (manual) → neutral 1.0.
+# EXPECTED. Mirrors the fallback defaults the solver and the objective
+# evaluator had hardcoded; None suffix (manual) → neutral 1.0.
 _DEFAULT_BY_SUFFIX: dict[str | None, float] = {
     "share_bunk_with": 1.75,
     "do_not_share_with": 1.5,
@@ -199,7 +199,7 @@ def test_weight_for_uses_per_combo_default_when_unconfigured(
     key: tuple[str, str],
     expected: tuple[RequestBucket, bool, SolverRule, str | None],
 ) -> None:
-    """No-op pin: with no config override, weight_for returns the evaluators'
+    """No-op pin: with no config override, weight_for returns the
     historical per-source multiplier default for every valid combo."""
     source, rtype = key
     weight_suffix = expected[3]
@@ -239,8 +239,8 @@ def test_weight_for_manual_is_neutral() -> None:
 
 
 def test_weight_defaults_match_evaluator_fallbacks() -> None:
-    """_WEIGHT_DEFAULTS must equal the fallback defaults the objective evaluators
-    hardcode (score_evaluator / objective_evaluator). Pins the Phase-3 reroute as
+    """_WEIGHT_DEFAULTS must equal the fallback defaults the solver and the
+    objective evaluator had hardcoded. Pins the Phase-3 reroute as
     a no-op: a config missing a key resolves to the same value as before.
     """
     from bunking.satisfaction import request_registry

@@ -78,8 +78,8 @@ pre=$(sqlite3 "$DB" "SELECT COUNT(*) FROM lodging_write_ins")
   || { echo "error: lodging_write_ins already holds $pre row(s) without $MIGRATION" >&2; exit 2; }
 
 # Four synthetic rows, standing in for the shapes production actually holds: an
-# occupancy with a name only (all 21 production rows carry one), an occupancy
-# with a name AND a prospective note (3 of the 21), a ROLE release naming
+# occupancy with a name only (every production row carries one), an occupancy
+# with a name AND a prospective note (a few of them), a ROLE release naming
 # nobody, and a second weekend so the move cannot be keyed on one session.
 # `unit` and `session` are plain TEXT relation columns; nothing here joins them,
 # so bare ids keep the fixture free of registry coupling.

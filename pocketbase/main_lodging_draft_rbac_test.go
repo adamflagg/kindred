@@ -95,7 +95,7 @@ func TestLodgingDraftMigrationLeavesTheRecordOfTruthAdminOnly(t *testing.T) {
 // the design: scenario is a property of PLANNING, not of record.
 //
 // Both truth grains were created carrying a scenario relation that nothing ever
-// wrote -- all 67 assignment rows had scenario = ” when this was written. Left
+// wrote -- every assignment row had scenario = ” when this was written. Left
 // in place it is an invitation to widen the truth table and scope staff by a
 // `scenario != ""` write rule, which is a guard by convention: one string edit
 // from opening the synced rows.

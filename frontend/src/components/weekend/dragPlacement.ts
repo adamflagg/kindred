@@ -16,7 +16,7 @@
  * afterwards.
  *
  * This once rested on "every cabin is `is_confirmed = false` until staff walk
- * the property". That is no longer true — 118 of 118 units are confirmed in the
+ * the property". That is no longer true — every unit is confirmed in the
  * production snapshot of 2026-08-06 — but the rule never depended on it.
  *
  * **It never validates a unit SET.** A merge-legality rule was built across
@@ -265,7 +265,7 @@ export function resolveDrop({
   // blocker at the time). `dragCapacity`'s `freeBeds` (LodgingUnitCard.tsx)
   // now subtracts a write-in's recorded `party_size`, and withholds the
   // free-bed claim via `known` rather than assert a wrong one when nobody
-  // recorded a size -- which is still every one of the 24 production rows
+  // recorded a size -- which is still every one of the production rows
   // today, so this drop path's behaviour is unchanged in practice.
   // A COMBINED container IS a card now — Task 6 draws its own row in place of
   // its rooms (unitLevel.ts, `drawnUnits`) — so it must accept a drop exactly

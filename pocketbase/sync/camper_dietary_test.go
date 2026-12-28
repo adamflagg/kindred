@@ -585,8 +585,8 @@ func TestCamperDietaryDeleteOrphansStillSweepsGenuineOrphans(t *testing.T) {
 
 // TestAggregateDietaryEntriesKeepsAdmissionFilter pins the behavior that must
 // NOT change: a person holding Family Medical-* values but no attendees row for
-// the year stays excluded. Unlike Quest this is NOT a no-op -- on the production
-// snapshot 19-35 such people exist per year (2024-2026), so dropping the filter
+// the year stays excluded. Unlike Quest this is NOT a no-op -- some
+// such people exist in every recent season, so dropping the filter
 // with the link would silently widen the table. That is a separate decision
 // (kindred#2306's shape) and is not this change.
 func TestAggregateDietaryEntriesKeepsAdmissionFilter(t *testing.T) {

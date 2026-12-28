@@ -6,14 +6,15 @@
  * free-text explanation -- and processMedical stored the pair in ONE column. So
  * `allergy_info` read "Yes; <the family's sentence>", where the leading "Yes; "
  * is not something the family wrote, and a household that answered No got a
- * narrative consisting of the bare word "No" (418 of 676 populated allergy rows
- * in 2026). These five columns take the gate, and the narrative columns keep the
+ * narrative consisting of the bare word "No" (more than half of the populated
+ * allergy rows in 2026). These five columns take the gate, and the narrative columns keep the
  * family's own words alone.
  *
  * THREE STATES, and the third is the reason this is a select and not a bool.
  * Families reach different question blocks, so "answered No" and "never asked"
- * are different facts: in 2026, 430 of 900 households answered the allergy gate
- * No and 224 never answered it at all; for the physician gate it is 284 and 589.
+ * are different facts: in 2026 almost half of the households answered the allergy
+ * gate No and a quarter never answered it at all; for the physician gate about a
+ * third answered No and most never answered.
  * A non-nullable bool would collapse those into one `false`. The empty string is
  * the third state, exactly as family_camp_registrations.share_cabin_gate does it
  * (migration 1500000126) -- a non-required select, with the empty string named

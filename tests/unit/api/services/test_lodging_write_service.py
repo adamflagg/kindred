@@ -355,7 +355,7 @@ class TestCopyFromMirror:
         self, write_service: LodgingWriteService, repo: MagicMock
     ) -> None:
         """`staff_touched` answers "has a human moved this party?", and a seed
-        has not. Marking all 62 copied rows touched would answer it wrong for
+        has not. Marking every copied row touched would answer it wrong for
         the whole weekend at once, and the flag is one-way. `source` carries
         the mirror row's own provenance for the same reason: the placement
         came from CampMinder even though staff asked for the copy."""
@@ -2419,8 +2419,8 @@ class TestAWriteInIsAddressedByItsUnitAndItsOccupant:
 
     Before this, `set_availability` resolved the target row BY UNIT and
     `_upsert_row` updated it, so writing a second family into an occupied
-    cabin silently overwrote the first -- live in production on all 118
-    units, with no warning anywhere on the path.
+    cabin silently overwrote the first -- live in production on every
+    unit, with no warning anywhere on the path.
 
     LIVE AS OF STEP 8. This read "DARK UNTIL STEP 8 ...
     `idx_lodging_write_in_unique` still forces at most one live row per

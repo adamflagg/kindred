@@ -228,7 +228,7 @@ def test_a_known_max_beds_still_updates() -> None:
 def test_a_null_beds_never_downgrades_a_known_inventory() -> None:
     """`beds` takes the same null-means-unknown contract as max_beds.
 
-    6 of the 94 Master Housing rows describe rooms without naming beds ("3 rm 2
+    A few of the Master Housing rows describe rooms without naming beds ("3 rm 2
     bth"), or name a space whose beds are not listed ("guest room"). The parser
     refuses those rather than guessing, so they arrive here as null — and a null
     must never erase an inventory a human entered through the admin form.

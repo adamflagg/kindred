@@ -186,12 +186,12 @@ def test_roster_exposes_presence_flags_not_narrative() -> None:
 
     names = set(AccessibilityFlagSummary.model_fields.keys())
     # kindred#1889: `has_medical_narrative` is GONE, and its absence is the
-    # point. It was true for 745/745 households in 2026 and 100.0% in each of
+    # point. It was true for every household in 2026 and in each of
     # 2024-26 -- the negative answers to these questions are stored as the
     # text "No", which is non-empty. A flag that is always on carries no
     # information, and the boilerplate-negative filter the issue proposed
-    # still lands at 67.7% / 52.6% / 55.9% across those years, swinging 15
-    # points annually.
+    # still lands on more than half of them in every one of those years, and
+    # swings from year to year.
     #
     # Deleting it rather than fixing it is what removes the year's medical map
     # from the roster read entirely -- see

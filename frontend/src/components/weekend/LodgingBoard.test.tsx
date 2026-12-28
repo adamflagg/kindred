@@ -286,15 +286,15 @@ describe('LodgingBoard — layout', () => {
      * `xl:grid-cols-4` arrived at from the other direction.
      *
      * Two things bought, both measured:
-     *   - truncated unit titles fall from 12 of 82 to 2, since an 18px title
+     *   - truncated unit titles nearly disappear, since an 18px title
      *     has only ~180px to work with at 228px once padding and the capacity
      *     figure are out;
      *   - the amenity row gains ~60px of free space on its last line (median
      *     153px → 213px, 25th percentile 115px → 175px), which is roughly one
      *     more indicator chip on every card.
      *
-     * It does NOT reduce how often that row wraps — 28/29/25 cards at one,
-     * two and three lines at BOTH widths. The wrapping is structural, not a
+     * It does NOT reduce how often that row wraps — the same share of cards sit at
+     * one, two and three lines at BOTH widths. The wrapping is structural, not a
      * width problem: the card's full-width rows — the write-in cards' own
      * frames, and the reason line — take their own line whatever the card is.
      * (This measurement was taken while `UnitAvailabilityControl` still drew
@@ -319,7 +319,7 @@ describe('LodgingBoard — layout', () => {
     /*
      * `items-start` left a short card at its natural height with page
      * background showing below it, which is why the board read as broken
-     * rather than empty. Board-wide that was 3,034px of gap across 24 rows.
+     * rather than empty. Board-wide that was about 3,000px of gap.
      *
      * Removing it reclaims nothing on its own -- the row is already as tall as
      * its tallest card -- so this only works alongside the occupant well in
@@ -373,7 +373,7 @@ describe('LodgingBoard — collapsed areas live in the URL', () => {
   /*
    * CLAUDE.md §4: tab state lives in the URL so it is linkable and survives a
    * reload. Collapse is not a tab, but it is the same claim -- collapsing
-   * seven of eight areas IS the filter this board was said to lack, and held
+   * most of the areas IS the filter this board was said to lack, and held
    * in `useState` it evaporated on every reload. The board is 6,208px tall
    * since the slot-shape change, so collapsing is now how you keep one area on
    * screen.

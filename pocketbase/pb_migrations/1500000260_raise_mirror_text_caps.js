@@ -3,7 +3,7 @@
  * Migration: raise the text caps on four CampMinder mirror tables.
  *
  * One answer over its column's cap makes PocketBase refuse the WHOLE record, so a re-read of that
- * season fails and its sync job shows failed in Admin > Sync. 22 records in 2018-2025 did exactly
+ * season fails and its sync job shows failed in Admin > Sync. A few records in 2018-2025 did exactly
  * that. Owner ruling 2026-12-08 (NOD-DB-1, answer A): raise the caps and their sibling columns
  * after a read-only check of the real maximum lengths.
  *

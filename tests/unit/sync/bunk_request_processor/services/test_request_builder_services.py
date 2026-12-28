@@ -36,8 +36,8 @@ class TestRequestBuilderMetadata:
     def parsed_request_with_reasoning(self):
         """Create a ParsedRequest with reasoning in metadata (as AI provides it)"""
         return ParsedRequest(
-            raw_text="Kyla Udell",
-            target_name="Kyla Udell",
+            raw_text="Keiko Chukwu",
+            target_name="Keiko Chukwu",
             request_type=RequestType.NOT_BUNK_WITH,
             age_preference=None,
             confidence=0.95,
@@ -46,7 +46,7 @@ class TestRequestBuilderMetadata:
             metadata={
                 "requester_cm_id": 12345,
                 "parse_notes": "Direct separation request",
-                "reasoning": "Direct mention of name Kyla Udell indicating a request to not be bunked together.",
+                "reasoning": "Direct mention of name Keiko Chukwu indicating a request to not be bunked together.",
                 "keywords_found": [],
             },
             notes=None,
@@ -62,7 +62,7 @@ class TestRequestBuilderMetadata:
             "requester_cm_id": 12345,
             "requester_name": "Test Camper",
             "person_cm_id": 67890,
-            "person_name": "Kyla Udell",
+            "person_name": "Keiko Chukwu",
         }
         ai_parsed = False  # Phase 1 parsing, not Phase 3 disambiguation
 
@@ -70,7 +70,7 @@ class TestRequestBuilderMetadata:
 
         # The bug: metadata uses "ai_reasoning" key but AI provider stores "reasoning"
         # Expected: ai_p1_reasoning should contain the reasoning string
-        expected_reasoning = "Direct mention of name Kyla Udell indicating a request to not be bunked together."
+        expected_reasoning = "Direct mention of name Keiko Chukwu indicating a request to not be bunked together."
         assert metadata["ai_p1_reasoning"] == expected_reasoning, (
             f"ai_p1_reasoning should be '{expected_reasoning}', "
             f"got '{metadata['ai_p1_reasoning']}'. "
@@ -671,37 +671,37 @@ class TestBuildMetadataSourceFragment:
     def test_narrows_fragment_when_ai_copied_whole_comma_list(self, builder: RequestBuilder) -> None:
         """Comma-separated list + AI returned the whole list → narrow to just the target name."""
         parsed_req = ParsedRequest(
-            target_name="Edo Firstenberg",
-            raw_text="Sasha Doerig-Krugman, Edo Firstenberg, Dean Roitman",
+            target_name="Felix Gyamfi",
+            raw_text="Rosamund Thistlewood-Igwe, Felix Gyamfi, Orson Marchetti",
             request_type=RequestType.BUNK_WITH,
             age_preference=None,
             confidence=0.9,
             source_field="bunk_request_form",
             csv_position=0,
             metadata={
-                "source_fragment": "Sasha Doerig-Krugman, Edo Firstenberg, Dean Roitman",
+                "source_fragment": "Rosamund Thistlewood-Igwe, Felix Gyamfi, Orson Marchetti",
             },
         )
 
         metadata = builder.build_request_metadata(parsed_req, {}, ai_parsed=True)
 
-        assert metadata["source_fragment"] == "Edo Firstenberg"
+        assert metadata["source_fragment"] == "Felix Gyamfi"
 
     def test_narrows_fragment_for_semicolon_list(self, builder: RequestBuilder) -> None:
         parsed_req = ParsedRequest(
-            target_name="Elizabeth Gordon",
-            raw_text="Miya Marks; Elizabeth Gordon; Roslyn Euser",
+            target_name="Winifred Ocampo",
+            raw_text="Greta Nakagawa; Winifred Ocampo; Freya Mahlangu",
             request_type=RequestType.BUNK_WITH,
             age_preference=None,
             confidence=0.9,
             source_field="bunk_request_form",
             csv_position=0,
-            metadata={"source_fragment": "Miya Marks; Elizabeth Gordon; Roslyn Euser"},
+            metadata={"source_fragment": "Greta Nakagawa; Winifred Ocampo; Freya Mahlangu"},
         )
 
         metadata = builder.build_request_metadata(parsed_req, {}, ai_parsed=True)
 
-        assert metadata["source_fragment"] == "Elizabeth Gordon"
+        assert metadata["source_fragment"] == "Winifred Ocampo"
 
     def test_keeps_ai_fragment_when_subset_of_source(self, builder: RequestBuilder) -> None:
         """AI returned a minimal fragment (not the whole list) → keep it as-is."""
@@ -738,24 +738,24 @@ class TestBuildMetadataSourceFragment:
         assert metadata["source_fragment"] == "Emma Wilson"
 
     def test_keeps_ai_fragment_when_target_not_in_text(self, builder: RequestBuilder) -> None:
-        """Parenthetical case: target='Levi Weissenborn' not contiguous in 'Levi (Fern) Weissenborn'.
+        """Parenthetical case: target='Rowan Llewellyn' not contiguous in 'Rowan (Wren) Llewellyn'.
         We can't safely narrow → trust the AI's fragment even if it equals the whole input.
         """
         parsed_req = ParsedRequest(
-            target_name="Levi Weissenborn",
-            raw_text="Levi (Fern) Weissenborn, Nico Mosseri",
+            target_name="Rowan Llewellyn",
+            raw_text="Rowan (Wren) Llewellyn, Diego Kingsolver",
             request_type=RequestType.BUNK_WITH,
             age_preference=None,
             confidence=0.9,
             source_field="bunk_request_form",
             csv_position=0,
-            metadata={"source_fragment": "Levi (Fern) Weissenborn, Nico Mosseri"},
+            metadata={"source_fragment": "Rowan (Wren) Llewellyn, Diego Kingsolver"},
         )
 
         metadata = builder.build_request_metadata(parsed_req, {}, ai_parsed=True)
 
         # target_name not in raw_text contiguously → can't narrow → keep AI fragment as-is
-        assert metadata["source_fragment"] == "Levi (Fern) Weissenborn, Nico Mosseri"
+        assert metadata["source_fragment"] == "Rowan (Wren) Llewellyn, Diego Kingsolver"
 
 
 class TestBuilderPlaceholderInvariant:

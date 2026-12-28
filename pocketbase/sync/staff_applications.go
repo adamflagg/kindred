@@ -377,7 +377,10 @@ func (s *StaffApplicationsSync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID
@@ -411,8 +414,8 @@ func (s *StaffApplicationsSync) loadPersonCustomValues(
 	unmappedCounts := make(map[string]int)
 	// gatedPeople tracks the staff-row gate drops by PERSON, not by value
 	// (kindred#2277). A person who substantially completed the App-*
-	// onboarding form (production: 11-26 fields, mean 15.8) would otherwise
-	// inflate a single dropped record into a dozen-plus Stats.Skipped
+	// onboarding form (production: well over a dozen fields on average) would
+	// otherwise inflate a single dropped record into a dozen-plus Stats.Skipped
 	// increments. gatedValues is the companion value-level count, which
 	// lands on Stats.SkippedValues alongside the unmapped-field discards
 	// below -- the record itself was never created either way, but knowing

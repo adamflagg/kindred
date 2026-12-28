@@ -195,10 +195,12 @@ export function useSeasonSetup(year: number) {
     return outcome
   }
 
+  const readError = reads.find((r) => r.error !== null)?.error ?? null
   return {
     loaded,
-    // A failed background refetch keeps the card, and what staff typed, on screen.
-    error: loaded === null ? (reads.find((r) => r.error !== null)?.error ?? null) : null,
+    error: loaded === null ? readError : null,
+    /** A later refresh failed. The card, and what staff typed, stay on screen under a line that says so. */
+    refreshFailed: loaded !== null && readError !== null,
     retry: () => {
       for (const r of reads) if (r.error !== null) void r.refetch()
     },

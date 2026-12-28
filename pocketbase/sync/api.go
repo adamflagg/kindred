@@ -949,12 +949,12 @@ const refreshFamilyCampTimeout = 45 * time.Minute
 // The timeout (refreshFamilyCampTimeout) is 45 minutes, not handleRefreshBunking's 10.
 // Measured against sync_runs (production snapshot 2026-08-23, status='success'), this
 // chain averaged 13m31s and was seen at 17m39s -- almost entirely the two bounded
-// custom-values jobs, over a family-camp union of 782 persons / 448 households. That
-// sized the old 25-minute timeout.
+// custom-values jobs, over the union of the season's family-camp persons and
+// households. That sized the old 25-minute timeout.
 //
 // Since campership SP1 the unscoped chain also carries the aid cohort: those same two
-// registered jobs widen by it (withAidCohort), measured at about 890 persons / 513
-// households on the prod snapshot, before the newly fetched Nov-Dec postings
+// registered jobs widen by it (withAidCohort), measured somewhat larger than that
+// union itself, before the newly fetched Nov-Dec postings
 // (a posting household brings in every member). That roughly doubles the custom-values
 // share, so the estimate is ~27 minutes typical and ~35 at the old worst case. 45 minutes
 // leaves ~25% above that; 25 would cut the chain off before family_camp_derived and

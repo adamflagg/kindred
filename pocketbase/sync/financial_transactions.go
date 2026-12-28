@@ -304,7 +304,8 @@ func (s *FinancialTransactionsSync) logCrossSeason(year int) {
 		"year", year, "count", len(s.crossSeason), "sample_transaction_cm_ids", sample)
 }
 
-// buildLookupMaps builds all the lookup maps needed for relation resolution
+// buildLookupMaps builds all the lookup maps needed for relation resolution. A table that cannot
+// be read is an error: every new transaction would be stored without that link.
 func (s *FinancialTransactionsSync) buildLookupMaps(year int) (TransactionLookupMaps, error) {
 	maps := TransactionLookupMaps{
 		FinancialCategories: make(map[int]string),
@@ -320,24 +321,22 @@ func (s *FinancialTransactionsSync) buildLookupMaps(year int) (TransactionLookup
 	// Financial categories (global table)
 	categories, err := s.App.FindRecordsByFilter("financial_categories", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading financial categories", "error", err)
-	} else {
-		for _, record := range categories {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.FinancialCategories[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading financial_categories: %w", err)
+	}
+	for _, record := range categories {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.FinancialCategories[int(cmID)] = record.Id
 		}
 	}
 
 	// Payment methods (global table)
 	methods, err := s.App.FindRecordsByFilter("payment_methods", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading payment methods", "error", err)
-	} else {
-		for _, record := range methods {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.PaymentMethods[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading payment_methods: %w", err)
+	}
+	for _, record := range methods {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.PaymentMethods[int(cmID)] = record.Id
 		}
 	}
 
@@ -345,12 +344,11 @@ func (s *FinancialTransactionsSync) buildLookupMaps(year int) (TransactionLookup
 	yearFilter := fmt.Sprintf("year = %d", year)
 	sessions, err := s.App.FindRecordsByFilter("camp_sessions", yearFilter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading sessions", "error", err)
-	} else {
-		for _, record := range sessions {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.Sessions[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading camp_sessions: %w", err)
+	}
+	for _, record := range sessions {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.Sessions[int(cmID)] = record.Id
 		}
 	}
 
@@ -358,65 +356,60 @@ func (s *FinancialTransactionsSync) buildLookupMaps(year int) (TransactionLookup
 	// reuses session ids across seasons, so this is a set per id.
 	allSessions, err := s.App.FindRecordsByFilter("camp_sessions", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading sessions across seasons", "error", err)
-	} else {
-		for _, record := range allSessions {
-			cmID, season := record.GetInt("cm_id"), record.GetInt("year")
-			if cmID <= 0 || season <= 0 {
-				continue
-			}
-			if maps.SessionSeasons[cmID] == nil {
-				maps.SessionSeasons[cmID] = map[int]bool{}
-			}
-			maps.SessionSeasons[cmID][season] = true
+		return maps, fmt.Errorf("loading every season's camp_sessions: %w", err)
+	}
+	for _, record := range allSessions {
+		cmID, season := record.GetInt("cm_id"), record.GetInt("year")
+		if cmID <= 0 || season <= 0 {
+			continue
 		}
+		if maps.SessionSeasons[cmID] == nil {
+			maps.SessionSeasons[cmID] = map[int]bool{}
+		}
+		maps.SessionSeasons[cmID][season] = true
 	}
 
 	// Session groups (global table)
 	groups, err := s.App.FindRecordsByFilter("session_groups", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading session groups", "error", err)
-	} else {
-		for _, record := range groups {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.SessionGroups[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading session_groups: %w", err)
+	}
+	for _, record := range groups {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.SessionGroups[int(cmID)] = record.Id
 		}
 	}
 
 	// Divisions (global table)
 	divisions, err := s.App.FindRecordsByFilter("divisions", "", "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading divisions", "error", err)
-	} else {
-		for _, record := range divisions {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.Divisions[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading divisions: %w", err)
+	}
+	for _, record := range divisions {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.Divisions[int(cmID)] = record.Id
 		}
 	}
 
 	// Persons (year-scoped)
 	persons, err := s.App.FindRecordsByFilter("persons", yearFilter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading persons", "error", err)
-	} else {
-		for _, record := range persons {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.Persons[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading persons: %w", err)
+	}
+	for _, record := range persons {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.Persons[int(cmID)] = record.Id
 		}
 	}
 
 	// Households (year-scoped)
 	households, err := s.App.FindRecordsByFilter("households", yearFilter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading households", "error", err)
-	} else {
-		for _, record := range households {
-			if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-				maps.Households[int(cmID)] = record.Id
-			}
+		return maps, fmt.Errorf("loading households: %w", err)
+	}
+	for _, record := range households {
+		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
+			maps.Households[int(cmID)] = record.Id
 		}
 	}
 

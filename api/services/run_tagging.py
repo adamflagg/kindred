@@ -25,7 +25,7 @@ logger = get_logger(__name__)
 async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> str:
     """Look up a session in PocketBase and give its tiny name ("S2", "AG 2").
 
-    Falls back to the raw ``{cm_id}`` (e.g. ``"9235406"``) when the lookup
+    Falls back to the raw ``{cm_id}`` (e.g. ``"940000004"``) when the lookup
     fails so the solver run still records — a cosmetic source-label
     divergence is preferable to a failed run.
     """

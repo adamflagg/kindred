@@ -30,7 +30,7 @@ func TestAidReportsSourcesMigrationAddsTheIncentiveFlag(t *testing.T) {
 	}
 }
 
-// Owner ruling 2026-10-02: a source whose funder type is "incentive" starts with the flag set (96 live 2026 lines
+// Owner ruling 2026-10-02: a source whose funder type is "incentive" starts with the flag set (its live 2026 lines
 // would otherwise read need-based until staff set it); every other source keeps the false default. The backfill
 // sets only the new field, and never a row that already reads true.
 func TestAidReportsSourcesMigrationSeedsTheFlagFromTheIncentiveFunderType(t *testing.T) {

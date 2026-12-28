@@ -75,7 +75,7 @@ const (
 //
 // The sentence must also be ABOUT sharing a cabin, which is what the "shar"
 // guard below tests. Without it "No requests" -- the modes field's own
-// no-preference option, 269 rows in 2025 -- matches the "no " prefix and reads
+// no-preference option, a common answer -- matches the "no " prefix and reads
 // as a hard decline. Because that field wins a timestamp tie and is normally
 // edited later than the registration gate, it then overwrote a genuine "Yes, I
 // would like to share" with no_share, and the household lost its eligibility for
@@ -102,9 +102,9 @@ func NormalizeShareGate(raw string) string {
 // ParseSharedCabinModes reads the pipe-delimited multi-select "FAM CAMP-Shared
 // Cabin" into the two edge types spec 4.3 distinguishes: NEAR is proximity,
 // satisfied by map distance between assigned units; WITH is co-housing,
-// satisfied by sharing a slot. 24 households ask for both.
+// satisfied by sharing a slot. Some households ask for both.
 //
-// "No requests" is NOT a veto: it co-occurs with a real request in six observed
+// "No requests" is NOT a veto: it co-occurs with a real request in a few
 // rows, so each option is read independently and a real one wins.
 // The three modes are tested INDEPENDENTLY, not as ordered switch arms, for the
 // same reason classifyCPAPAnswer's power and bathroom needs are: an option
@@ -114,8 +114,7 @@ func NormalizeShareGate(raw string) string {
 // begins "Share a cabin WITH", so it is a co-housing request too -- what differs
 // is that the partner is unnamed, which makes these the households staff can
 // pair with each other. It therefore sets the with superset, and anything
-// reading with alone still sees the household. Observed on 22 households
-// across 2025-2026.
+// reading with alone still sees the household. Observed across 2025-2026.
 //
 // withNamed records the named-family option SPECIFICALLY -- for the board's
 // per-tick icons (owner ruling 2026-08-22: the checkbox ticks are stored as
@@ -160,15 +159,15 @@ func ParseSharedCabinModes(raw string) (near, with, withNamed, similarAges bool)
 //
 // formAnswered is the PRESENCE of a "FAM CAMP-Shared Cabin" value, not whether
 // that value asked for anything. It is what separates "declined" from "never
-// answered", and it matters: the form is returned by 88% of households but its
+// answered", and it matters: the form is returned by most households but its
 // share question is skipped by roughly half of them, so an absent answer is
 // usually a skipped question rather than a missing form.
 //
 // Only WITH options make a party shareable. NEAR is a SEPARATE AXIS -- its
 // option text is "House my family NEAR a specific family", explicitly not in my
-// cabin -- and it reaches this function as wantsWith=false. 298 households
-// across 2025-2026 selected NEAR alone, so reading it as consent would make the
-// largest cohort on the board look shareable.
+// cabin -- and it reaches this function as wantsWith=false. In 2025 and 2026
+// the households that selected NEAR alone were the largest cohort on the
+// board, so reading it as consent would make that cohort look shareable.
 //
 // anySiblingDeclined reports whether ANY of the household's person-partition
 // gate answers normalised to no_share, regardless of which one winsGate
@@ -203,7 +202,7 @@ func DeriveShareEligibility(
 	// A recorded decline anywhere in the household outranks a later permissive
 	// sibling answer. winsGate resolves the gate by newest-wins with no
 	// fail-safe direction, which is right for a display column and wrong for a
-	// consent verdict: measured on 2026, 4 households would otherwise fall back
+	// consent verdict: measured on 2026, a few households would otherwise fall back
 	// to `open` off a sibling's recorded no_share. Same fail-safe shape as
 	// accommodation_is_mandatory's blocker-wins OR in family_camp_derived.
 	//
@@ -234,9 +233,9 @@ func DeriveShareEligibility(
 // A household with NO request-field values at all never gets a bucket in
 // CollapseToHouseholdGrain, so its derived fields keep Go's zero value and the
 // column would store "" rather than "unknown" -- two spellings of one state.
-// Measured on 2026 after a real family_camp_derived run: 35 rows "" against 2
-// rows "unknown", so `WHERE share_eligibility = 'unknown'` would silently miss
-// 35 households.
+// Measured on 2026 after a real family_camp_derived run, nearly every household
+// with an unknown verdict was stored as "", so
+// `WHERE share_eligibility = 'unknown'` would silently miss nearly all of them.
 //
 // Every consumer already reads "" as unknown, which is precisely what makes
 // this latent rather than visible: the column looks fine until somebody
@@ -393,8 +392,8 @@ func CollapseToHouseholdGrain(values []PersonRequestValue) map[string]*Household
 	for hh, a := range byHousehold {
 		a.req.RequestText = strings.Join(a.textParts, "; ")
 		// Derived last, because it reads the collapsed modes: the form fields
-		// are person-partition, and siblings DO disagree (11 households in
-		// 2025, 5 in 2026). ParseSharedCabinModes ORs them, so one child's
+		// are person-partition, and siblings DO disagree (in both 2025 and
+		// 2026). ParseSharedCabinModes ORs them, so one child's
 		// real request survives another's "No requests" -- which is the
 		// correct reading and the reason most such combinations exist.
 		//

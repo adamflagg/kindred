@@ -21,9 +21,6 @@ secrets.json
 # Google Sheets service account credentials
 google_sheets.json
 
-# CampMinder token cache
-.campminder_token_cache.json
-
 # CSV history tracking backups
 csv_history/*.backup.*
 
@@ -248,7 +245,6 @@ tmp/
 !config/session_lineages.example.json
 !config/branding.json
 !**/example_*.json
-!campminder/**/*.json
 !tests/fixtures/unit_mapping_cases.json
 !tests/fixtures/jotform_filer_match_cases.json
 !tests/fixtures/camperships_frontend_mirrors.json

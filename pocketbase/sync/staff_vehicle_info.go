@@ -143,7 +143,7 @@ func (s *StaffVehicleInfoSync) Sync(ctx context.Context) error {
 			"column", column)
 	}
 	// Once per field NAME per run, never per value: per-value would emit
-	// ~1,700 lines per full backfill for fields working as intended.
+	// one line per answer on a full backfill for fields working as intended.
 	for _, name := range unmapped {
 		slog.Warn("SVI field is admitted but routes to no column", "field", name)
 	}
@@ -329,7 +329,10 @@ func (s *StaffVehicleInfoSync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID
@@ -358,7 +361,7 @@ func (s *StaffVehicleInfoSync) loadPersonCustomValues(
 	result := make(map[string]*staffVehicleInfoRecord)
 	// gatedPeople tracks the staff-row gate drops by PERSON, not by value
 	// (kindred#2277). A person who substantially completed the SVI form
-	// (production: 2-10 fields, mean 4.8 -- the SVI form has only 10 fields
+	// (production: about half of it on average -- the SVI form has only 10 fields
 	// total, far smaller than the App-* onboarding form) would otherwise
 	// inflate a single dropped record into up to ten Stats.Skipped increments.
 	gatedPeople := make(map[int]bool)

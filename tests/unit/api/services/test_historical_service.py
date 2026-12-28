@@ -952,26 +952,26 @@ def _year_repo(
 class TestHistoricalSessionResolver:
     @pytest.mark.asyncio
     async def test_renamed_session_matched_through_its_lineage_row(self) -> None:
-        """2026 "Taste of Camp 1" reads its 2025 predecessor "Taste of Camp" (new cm_id) through a lineage row."""
+        """2026 "Starter Camp 1" reads its 2025 predecessor "Starter Camp" (new cm_id) through a lineage row."""
         from api.services.historical_service import HistoricalService
 
         repo = _year_repo(
             {
                 2025: {
-                    1000103: make_mock_session(1000103, "Taste of Camp"),
+                    1000103: make_mock_session(1000103, "Starter Camp"),
                     1000101: make_mock_session(1000101, "Session 1"),
                 },
-                2026: {1000802: make_mock_session(1000802, "Taste of Camp 1")},
+                2026: {1000802: make_mock_session(1000802, "Starter Camp 1")},
             },
             {
                 2025: [
-                    make_mock_attendee(1, 1000103, "Taste of Camp"),
-                    make_mock_attendee(2, 1000103, "Taste of Camp"),
+                    make_mock_attendee(1, 1000103, "Starter Camp"),
+                    make_mock_attendee(2, 1000103, "Starter Camp"),
                     make_mock_attendee(3, 1000101, "Session 1"),
                 ],
-                2026: [make_mock_attendee(4, 1000802, "Taste of Camp 1")],
+                2026: [make_mock_attendee(4, 1000802, "Starter Camp 1")],
             },
-            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
@@ -1032,14 +1032,14 @@ class TestHistoricalSessionResolver:
         repo = _year_repo(
             {
                 2025: {
-                    1000103: make_mock_session(1000103, "Taste of Camp"),
+                    1000103: make_mock_session(1000103, "Starter Camp"),
                     1000101: make_mock_session(1000101, "Session 1"),
                 },
-                2026: {1000802: make_mock_session(1000802, "Taste of Camp 1")},
+                2026: {1000802: make_mock_session(1000802, "Starter Camp 1")},
             },
-            {2025: [make_mock_attendee(1, 1000103, "Taste of Camp")], 2026: []},
-            {2025: [make_mock_attendee(10, 1000103, "Taste of Camp"), make_mock_attendee(11, 1000101)]},
-            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
+            {2025: [make_mock_attendee(1, 1000103, "Starter Camp")], 2026: []},
+            {2025: [make_mock_attendee(10, 1000103, "Starter Camp"), make_mock_attendee(11, 1000101)]},
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
@@ -1077,7 +1077,7 @@ class TestHistoricalSessionResolver:
 
     @pytest.mark.asyncio
     async def test_offseason_teen_sessions_excluded_by_summer_window(self) -> None:
-        """Trends Teens: Aug->May Teen Interns and the Feb L.A. Trip are not summer."""
+        """Trends Teens: Aug->May Teen Interns and the Feb city trip are not summer."""
         from api.services.historical_service import HistoricalService
 
         repo = _year_repo(
@@ -1086,14 +1086,14 @@ class TestHistoricalSessionResolver:
                     1: make_mock_session(1, "Session 1", "main", start_date="2018-06-20", end_date="2018-08-10"),
                     2: make_mock_session(2, "SCIT", "scit", start_date="2018-06-22", end_date="2018-08-01"),
                     3: make_mock_session(3, "Teen Interns", "tli", start_date="2018-08-20", end_date="2019-05-20"),
-                    4: make_mock_session(4, "Teen L.A. Trip", "tli", start_date="2018-02-10", end_date="2018-02-14"),
+                    4: make_mock_session(4, "Teen City Trip", "tli", start_date="2018-02-10", end_date="2018-02-14"),
                 }
             },
             {
                 2018: [
                     make_mock_attendee(10, 2, "SCIT", "scit"),
                     make_mock_attendee(11, 3, "Teen Interns", "tli"),
-                    make_mock_attendee(12, 4, "Teen L.A. Trip", "tli"),
+                    make_mock_attendee(12, 4, "Teen City Trip", "tli"),
                 ]
             },
         )

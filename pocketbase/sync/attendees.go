@@ -76,6 +76,7 @@ func (s *AttendeesSync) SetDryRun(dryRun bool) {
 func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncStart(serviceNameAttendees)
 	s.Stats = Stats{}                 // Reset stats
+	s.failedLookup = nil              // Reset the failed lookup the run names
 	s.SyncSuccessful = false          // Reset sync status
 	s.ClearProcessedKeys()            // Reset processed tracking
 	s.DuplicateSessionEnrollments = 0 // Reset kindred#2263 observation counter
@@ -95,7 +96,10 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 		if sessionID := record.GetString("session"); sessionID != "" {
 			sessions, err := s.App.FindRecordsByFilter("camp_sessions", "id = {:id}", "", 1, 0,
 				dbx.Params{"id": sessionID})
-			if err == nil && len(sessions) > 0 {
+			if err != nil {
+				return fmt.Errorf("looking up session %s: %w", sessionID, err)
+			}
+			if len(sessions) > 0 {
 				if cmID, ok := sessions[0].Get("cm_id").(float64); ok {
 					sessionMappings[sessionID] = int(cmID)
 				}
@@ -175,12 +179,15 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Attendees",
 		fmt.Sprintf("duplicate_session_enrollments=%d", s.DuplicateSessionEnrollments))
 
-	return wrapOrphanSweepError(sweepErr)
+	return s.failedRunError(wrapOrphanSweepError(sweepErr))
 }
 
 // loadSessionIDs loads all session CampMinder IDs for validation
 func (s *AttendeesSync) loadSessionIDs() error {
 	slog.Info("Loading session CampMinder IDs")
+
+	// Afresh: the server keeps this service between runs, and a session may be deleted meanwhile.
+	s.sessionCMIDs = make(map[string]bool)
 
 	// Use PaginateRecords which will automatically add year filtering
 	// for the camp_sessions collection
@@ -369,7 +376,7 @@ func (s *AttendeesSync) processEnrollment(
 	}
 
 	// PostDate and LastUpdatedUTC are true UTC instants (measured 2026-10-14: read as UTC, the
-	// Pacific day matched CampMinder's "Enrolled on" on 2,188 of 2,191 rows; as Mountain, 2,148).
+	// Pacific day matched CampMinder's "Enrolled on" on nearly every row; as Mountain, on fewer).
 	// EffectiveDate is a calendar date. All three stay on ParseDate; none should move to
 	// ParseCampMinderInstant, which is for the financial-transactions API only.
 
@@ -398,8 +405,8 @@ func (s *AttendeesSync) processEnrollment(
 	// CampMinder returns NO per-enrollment ID: there is no enrollment["ID"] key.
 	// An enrollment is identified only by (PersonID, SessionID), which is why
 	// this sync's composite key is what it is -- it could not be refined even
-	// if someone wanted to. Measured 2026-08-17 over the whole season: 2,315
-	// attendees, 2,904 SessionProgramStatus entries, 0 carrying an "ID" key
+	// if someone wanted to. Measured 2026-08-17 over the whole season: not one
+	// SessionProgramStatus entry of any attendee carried an "ID" key
 	// (kindred#2263). The comment this replaces asserted the key existed.
 
 	// Prepare record data
@@ -433,23 +440,32 @@ func (s *AttendeesSync) processEnrollment(
 		return fmt.Errorf("populating relations: %w", err)
 	}
 
-	// Detect status changes for history tracking
+	// The save changes existing, so its status is read first.
+	oldStatus := ""
 	if hasExisting {
-		oldStatus := existing.GetString("status")
-		if oldStatus != "" && oldStatus != status {
-			if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
-				slog.Warn("Failed to log status change",
-					"person", personCMID,
-					"session", sessionCMID,
-					"old_status", oldStatus,
-					"new_status", status,
-					"error", err)
-			}
-		}
+		oldStatus = existing.GetString("status")
 	}
 
 	// Use ProcessCompositeRecord utility with year field skipped for idempotency
-	return s.ProcessCompositeRecord(attendeesCollection, key, recordData, existingAttendees, []string{"year"})
+	if err := s.ProcessCompositeRecord(
+		attendeesCollection, key, recordData, existingAttendees, []string{"year"}); err != nil {
+		return err
+	}
+
+	// Detect status changes for history tracking, once they are stored: a change whose save failed is
+	// met again by the next run, and would be kept a second time.
+	if oldStatus != "" && oldStatus != status {
+		if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
+			slog.Warn("Failed to log status change",
+				"person", personCMID,
+				"session", sessionCMID,
+				"old_status", oldStatus,
+				"new_status", status,
+				"error", err)
+		}
+	}
+
+	return nil
 }
 
 // logStatusChange creates a record in attendee_status_history when a status transition is detected.

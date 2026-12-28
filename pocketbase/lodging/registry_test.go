@@ -3,7 +3,6 @@ package lodging
 import (
 	"bytes"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
+	"github.com/camp/kindred/pocketbase/internal/testlog"
 )
 
 // setupRegistryCollections builds lodging_areas, lodging_units and
@@ -173,9 +173,7 @@ func findByCode(t *testing.T, app core.App, collection, code string, year int) *
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	testlog.Capture(t, buf)
 	return buf
 }
 
@@ -378,7 +376,7 @@ func TestSeedRegistryCreatesAreasUnitsAndAliases(t *testing.T) {
 }
 
 // The 2026 inventory's whole point. Before it, has_power/has_ac/has_fridge/
-// is_accessible were false on all 93 units — not because the cabins lacked
+// is_accessible were false on every unit — not because the cabins lacked
 // them but because nobody filled the columns in, which is why the fit check
 // has never been meaningful. A loader that ignored these fields would carry
 // the sheet's answers into the file and drop them on the way to the database.

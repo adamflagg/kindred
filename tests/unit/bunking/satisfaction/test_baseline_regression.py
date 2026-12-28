@@ -11,6 +11,7 @@ To recapture (after intentional spec change): RECAPTURE=1 uv run pytest \\
 
 import json
 import os
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -40,22 +41,13 @@ def _save_or_compare(name: str, actual: dict[str, Any]) -> None:
 
 
 class _MinimalConfig:
-    """Minimal config stub for score_evaluator — returns all defaults.
+    """Minimal config stub for the objective evaluator — returns all defaults.
 
-    Includes BOTH the legacy keys (for back-compat with anything still
-    reading them) AND the canonical keys that score_evaluator now reads
-    via the centralized accessors in ``bunking.solver.penalties``. The
-    canonical values are intentionally identical to the legacy values
-    here so this baseline JSON stays byte-identical across the B1/B2/B4
-    centralization. Callers that want to test the production magnitudes
-    (50000/2000/3000) should set those canonical keys explicitly.
+    The values are made up for this snapshot; they are not the production
+    magnitudes.
     """
 
     _defaults: ClassVar[dict[str, int | float]] = {
-        "objective.enable_diminishing_returns": 1,
-        "objective.first_request_multiplier": 10,
-        "objective.second_request_multiplier": 5,
-        "objective.third_plus_request_multiplier": 1,
         # Pin Stream 4 mutual boost off — this baseline is a centralization-
         # invariant snapshot, not a feature-shipping baseline. The synthetic
         # fixture contains r6↔r7 (4↔5 bunk_with) which the default 2.0 boost
@@ -67,20 +59,8 @@ class _MinimalConfig:
         "objective.source_multipliers.bunking_notes": 1.2,
         "objective.source_multipliers.internal_notes": 1.0,
         "objective.source_multipliers.socialize_preference": 0.8,
-        # Legacy keys (no longer read by score_evaluator after B1/B2/B4 fix)
-        "penalty.grade_spread": 100,
-        "penalty.over_capacity": 500,
-        "constraint.cabin_occupancy.minimum": 8,
-        "penalty.under_occupancy": 50,
-        # Canonical keys used by the centralized accessors. Values match
-        # the legacy ones above so this snapshot test pins behavior, not
-        # production magnitudes.
-        "constraint.grade_spread.penalty": 100,
-        "constraint.cabin_capacity.penalty": 500,
+        # Read via the centralized accessor in ``bunking.solver.penalties``.
         "constraint.cabin_minimum_occupancy.penalty": 50,
-        # Other canonical keys
-        "constraint.grade_spread.max_spread": 2,
-        "constraint.cabin_capacity.standard": 12,
     }
 
     def get_int(self, key: str, default: int | None = None) -> int:
@@ -102,36 +82,29 @@ def test_solver_score_baseline(
     synthetic_assignments: list[dict[str, Any]],
     synthetic_requests: list[dict[str, Any]],
 ) -> None:
-    """Pin solver score breakdown for the synthetic fixture."""
+    """Pin solver score breakdown for the synthetic fixture.
+
+    The scores were captured from an older, separate scorer and carried over
+    when that one was removed: both gave the same request score, penalty and
+    total here. The age_preference row is not counted, as in the solver.
+    """
     from bunking.config import ConfigLoader
-    from bunking.solver.score_evaluator import evaluate_scenario_score
+    from bunking.solver.objective_evaluator import evaluate_objective
 
     minimal = _MinimalConfig()
-    # The score_evaluator's centralized accessors (grade_spread_penalty,
-    # cabin_capacity_penalty, etc.) read via ConfigLoader.get_instance(),
-    # so install our _MinimalConfig there in addition to passing it
-    # through the `config=` parameter.
+    # min_occupancy_penalty() reads via ConfigLoader.get_instance(), so install
+    # our _MinimalConfig there in addition to passing it as `config=`.
     with ConfigLoader.use(minimal):  # type: ignore[arg-type]
-        breakdown = evaluate_scenario_score(
+        breakdown = evaluate_objective(
+            assignments={a["person_cm_id"]: a["bunk_cm_id"] for a in synthetic_assignments},
             requests=synthetic_requests,
-            assignments=synthetic_assignments,
             persons=synthetic_persons,
             bunks=synthetic_bunks,
-            config=minimal,
+            config=minimal,  # type: ignore[arg-type]
         )
-    # Snapshot the full ScoreBreakdown — partial snapshots let parts of the
+    # Snapshot the full ObjectiveBreakdown — partial snapshots let parts of the
     # solver contract regress silently (#16).
-    actual = {
-        "total_score": breakdown.total_score,
-        "request_satisfaction_score": breakdown.request_satisfaction_score,
-        "soft_penalty_score": breakdown.soft_penalty_score,
-        "total_requests": breakdown.total_requests,
-        "satisfied_requests": breakdown.satisfied_requests,
-        "satisfaction_rate": breakdown.satisfaction_rate,
-        "field_scores": breakdown.field_scores,
-        "penalties": breakdown.penalties,
-    }
-    _save_or_compare("solver_score", actual)
+    _save_or_compare("solver_score", asdict(breakdown))
 
 
 # NOTE: The graph_node_metrics.json baseline was regenerated as part of T9

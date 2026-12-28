@@ -124,7 +124,7 @@ def sample_persons_2026() -> list[Mock]:
 @pytest.fixture
 def sample_attendees_2026(sample_sessions_2026: list[Mock]) -> list[Mock]:
     """Sample attendees for 2026, organized by session."""
-    session_2, session_3, session_4, taste, ag_session = sample_sessions_2026
+    session_2, session_3, session_4, starter, ag_session = sample_sessions_2026
     return [
         # Session 2 attendees (4 campers)
         create_mock_attendee(101, session_cm_id=session_2.cm_id, session=session_2, year=2026),  # Emma F G5
@@ -243,7 +243,7 @@ class TestRegistrationSessionFilter:
         - Attendees in session 2001 should be included
         - Attendees in AG session 2005 (parent_id=2001) should also be included
         """
-        session_2, _session_3, _session_4, _taste, ag_session = sample_sessions_2026
+        session_2, _session_3, _session_4, _starter, ag_session = sample_sessions_2026
 
         # Verify AG session has correct parent
         assert ag_session.parent_id == session_2.cm_id
@@ -641,7 +641,7 @@ class TestWaitlistedCancelledDeduplication:
         Bug scenario: If person 101 is waitlisted in sessions 2, 3, and 4,
         total_waitlisted should be 1 (one unique person), not 3.
         """
-        session_2, session_3, session_4, _taste, _ag = sample_sessions_2026
+        session_2, session_3, session_4, _starter, _ag = sample_sessions_2026
 
         # One person (ID 101) waitlisted in 3 different sessions
         waitlisted_attendees = [
@@ -676,7 +676,7 @@ class TestWaitlistedCancelledDeduplication:
         Bug scenario: If person 102 cancelled from sessions 2, 3, and 4,
         total_cancelled should be 1 (one unique person), not 3.
         """
-        session_2, session_3, session_4, _taste, _ag = sample_sessions_2026
+        session_2, session_3, session_4, _starter, _ag = sample_sessions_2026
 
         # One person (ID 102) cancelled from 3 different sessions
         cancelled_attendees = [
@@ -710,7 +710,7 @@ class TestWaitlistedCancelledDeduplication:
 
         Person enrolled in 2 sessions should count as 1 in total_enrolled.
         """
-        session_2, session_3, _session_4, _taste, _ag = sample_sessions_2026
+        session_2, session_3, _session_4, _starter, _ag = sample_sessions_2026
 
         # One person (ID 103) enrolled in 2 different sessions
         enrolled_attendees = [
@@ -738,7 +738,7 @@ class TestWaitlistedCancelledDeduplication:
         A single person can have different statuses in different sessions.
         They should appear once in each relevant total.
         """
-        session_2, session_3, session_4, _taste, _ag = sample_sessions_2026
+        session_2, session_3, session_4, _starter, _ag = sample_sessions_2026
 
         # Person 104: enrolled in session 2, waitlisted in session 3
         enrolled_attendees = [
@@ -796,7 +796,7 @@ class TestWaitlistedCancelledDeduplication:
 
         3 persons waitlisted across various sessions should count as 3.
         """
-        session_2, session_3, session_4, _taste, _ag = sample_sessions_2026
+        session_2, session_3, session_4, _starter, _ag = sample_sessions_2026
 
         waitlisted_attendees = [
             # Person 101 waitlisted in 2 sessions
@@ -903,12 +903,12 @@ class TestSessionLengthBySessionBreakdown:
         from api.utils.session_metrics import get_session_length_category
 
         # Verify session lengths from fixtures
-        session_2, session_3, session_4, taste, ag_session = sample_sessions_2026
+        session_2, session_3, session_4, starter, ag_session = sample_sessions_2026
 
         assert get_session_length_category(session_2.start_date, session_2.end_date) == "3-week"
         assert get_session_length_category(session_3.start_date, session_3.end_date) == "3-week"
         assert get_session_length_category(session_4.start_date, session_4.end_date) == "3-week"
-        assert get_session_length_category(taste.start_date, taste.end_date) == "1-week"
+        assert get_session_length_category(starter.start_date, starter.end_date) == "1-week"
         assert get_session_length_category(ag_session.start_date, ag_session.end_date) == "3-week"
 
         # Simulate the grouping logic
@@ -989,22 +989,22 @@ class TestSessionLengthBySessionBreakdown:
         from api.services.registration_service import RegistrationService
 
         # Create sessions of different lengths
-        taste = create_mock_session(
+        starter = create_mock_session(
             1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23"
         )  # 4 days = 1-week
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")  # 21 days = 3-week
         session_3 = create_mock_session(2002, "Session 3", 2026, "main", "2026-07-07", "2026-07-27")  # 21 days = 3-week
 
         sessions_dict = {
-            1001: taste,
+            1001: starter,
             2001: session_2,
             2002: session_3,
         }
 
         # Create attendees in different sessions
         attendees = [
-            create_mock_attendee(101, session_cm_id=taste.cm_id, session=taste, year=2026),
-            create_mock_attendee(102, session_cm_id=taste.cm_id, session=taste, year=2026),
+            create_mock_attendee(101, session_cm_id=starter.cm_id, session=starter, year=2026),
+            create_mock_attendee(102, session_cm_id=starter.cm_id, session=starter, year=2026),
             create_mock_attendee(103, session_cm_id=session_2.cm_id, session=session_2, year=2026),
             create_mock_attendee(104, session_cm_id=session_2.cm_id, session=session_2, year=2026),
             create_mock_attendee(105, session_cm_id=session_2.cm_id, session=session_2, year=2026),
@@ -1189,15 +1189,15 @@ class TestSessionLengthBySessionAGMerging:
         from api.services.registration_service import RegistrationService
 
         # 1-week session
-        taste = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
+        starter = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
         # 3-week session with AG
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
         ag_session_2 = create_mock_session(2005, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=2001)
 
-        sessions_dict = {1001: taste, 2001: session_2, 2005: ag_session_2}
+        sessions_dict = {1001: starter, 2001: session_2, 2005: ag_session_2}
 
         attendees = [
-            create_mock_attendee(101, session_cm_id=taste.cm_id, session=taste, year=2026),
+            create_mock_attendee(101, session_cm_id=starter.cm_id, session=starter, year=2026),
             create_mock_attendee(102, session_cm_id=session_2.cm_id, session=session_2, year=2026),
             create_mock_attendee(103, session_cm_id=ag_session_2.cm_id, session=ag_session_2, year=2026),
         ]
@@ -1928,10 +1928,10 @@ class TestGenderBySessionLength:
         from api.services.registration_service import RegistrationService
 
         # 1-week session and 3-week session
-        taste = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
+        starter = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
 
-        sessions_dict = {1001: taste, 2001: session_2}
+        sessions_dict = {1001: starter, 2001: session_2}
 
         persons_dict = {
             101: create_mock_person(101, "Emma", "Johnson", "F", 5),
@@ -1942,8 +1942,8 @@ class TestGenderBySessionLength:
         }
 
         attendees = [
-            create_mock_attendee(101, session_cm_id=taste.cm_id, session=taste, year=2026),  # Emma F -> 1-week
-            create_mock_attendee(102, session_cm_id=taste.cm_id, session=taste, year=2026),  # Liam M -> 1-week
+            create_mock_attendee(101, session_cm_id=starter.cm_id, session=starter, year=2026),  # Emma F -> 1-week
+            create_mock_attendee(102, session_cm_id=starter.cm_id, session=starter, year=2026),  # Liam M -> 1-week
             create_mock_attendee(
                 103, session_cm_id=session_2.cm_id, session=session_2, year=2026
             ),  # Olivia F -> 3-week

@@ -536,7 +536,7 @@ class TestRetentionServiceCalculateRetention:
     async def test_session_cm_id_resolves_through_its_lineage_row_across_years(self) -> None:
         """When session_cm_id only exists in compare year, its lineage row finds the base year equivalent.
 
-        Scenario: User picks "Taste of Camp 2" (cm_id=2000) from the 2026 dropdown.
+        Scenario: User picks "Starter Camp 2" (cm_id=2000) from the 2026 dropdown.
         2025 has "Session 2b" (cm_id=1001), the same session under another id: a lineage row says so.
         The service should find the base year equivalent and include those campers.
         """
@@ -558,12 +558,12 @@ class TestRetentionServiceCalculateRetention:
                     expand={"session": MockSession(cm_id=1000, name="Session 2", session_type="main")},
                 ),
             ],
-            # Compare year: person 1 returned to Taste of Camp 2 (cm_id=2000)
+            # Compare year: person 1 returned to Starter Camp 2 (cm_id=2000)
             [
                 MockAttendee(
                     person_id=1,
                     year=2026,
-                    expand={"session": MockSession(cm_id=2000, name="Taste of Camp 2", session_type="embedded")},
+                    expand={"session": MockSession(cm_id=2000, name="Starter Camp 2", session_type="embedded")},
                 ),
                 MockAttendee(
                     person_id=3,
@@ -588,12 +588,12 @@ class TestRetentionServiceCalculateRetention:
             # compare year sessions (filtered by type)
             {
                 1000: MockSession(cm_id=1000, name="Session 2", session_type="main"),
-                2000: MockSession(cm_id=2000, name="Taste of Camp 2", session_type="embedded"),
+                2000: MockSession(cm_id=2000, name="Starter Camp 2", session_type="embedded"),
             },
             # compare year sessions (unfiltered)
             {
                 1000: MockSession(cm_id=1000, name="Session 2", session_type="main"),
-                2000: MockSession(cm_id=2000, name="Taste of Camp 2", session_type="embedded"),
+                2000: MockSession(cm_id=2000, name="Starter Camp 2", session_type="embedded"),
             },
         ]
         mock_repo.fetch_bunk_assignments.return_value = []
@@ -608,22 +608,22 @@ class TestRetentionServiceCalculateRetention:
                 },
                 2026: {
                     1000: MockSession(cm_id=1000, name="Session 2", session_type="main"),
-                    2000: MockSession(cm_id=2000, name="Taste of Camp 2", session_type="embedded"),
+                    2000: MockSession(cm_id=2000, name="Starter Camp 2", session_type="embedded"),
                 },
             },
-            (LineageRow(2025, 1001, "SUM:taste-2"), LineageRow(2026, 2000, "SUM:taste-2")),
+            (LineageRow(2025, 1001, "SUM:starter-2"), LineageRow(2026, 2000, "SUM:starter-2")),
         )
         service = RetentionService(mock_repo)
         result = await service.calculate_retention(
             base_year=2025,
             compare_year=2026,
-            session_cm_id=2000,  # "Taste of Camp 2" - only exists in 2026
+            session_cm_id=2000,  # "Starter Camp 2" - only exists in 2026
         )
 
-        # Base year: person 1 should be included (Session 2b is Taste of Camp 2 by its lineage row)
+        # Base year: person 1 should be included (Session 2b is Starter Camp 2 by its lineage row)
         # Person 2 should NOT be included (Session 2 is a different session)
         assert result.base_year_total == 1
-        # Compare year: person 1 in Taste of Camp 2 (cm_id=2000)
+        # Compare year: person 1 in Starter Camp 2 (cm_id=2000)
         assert result.returned_count == 1
 
     @pytest.mark.asyncio

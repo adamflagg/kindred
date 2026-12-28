@@ -249,7 +249,7 @@ want_ik='["unresolved_alias","ambiguous_alias","ambiguous_session","no_session",
 [[ "$ik" == "$want_ik" ]] \
   || note "lodging_ingest_issues.kind values are $ik, want $want_ik"
 
-# The dedup index is what keeps a 472-row backfill from writing 472 issue rows.
+# The dedup index is what keeps a backfill from writing one issue per row.
 # Assert its COLUMNS, not just its name: an index that keeps the name but loses a
 # key column (dropping `year` would merge every season's queue into one row)
 # passes a name-only check while silently breaking dedup. These six must stay in

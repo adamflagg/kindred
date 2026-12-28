@@ -14,7 +14,7 @@
  *   predicate has to be applied.
  * * **An empty child list is not a childless family.** 2020's family season
  *   was cancelled outright and 2021 has no family attendee rows at all
- *   despite 247 registrations — while adults exist for both years.
+ *   although it has registrations — while adults exist for both years.
  */
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -337,7 +337,7 @@ describe('navigating to a linked camper unwinds the modal stack (kindred#2329)',
  * ★ THIS IS THE HALF THAT ACTUALLY NEEDED THE SESSION GRAIN. A journey row is
  * a household-YEAR, so a family that booked two of a season's weekends
  * collapses into one merged member list. Measured on the production snapshot,
- * 64 of 5,438 journey household-years are multi-weekend and 7 of those 64
+ * about one journey household-year in a hundred is multi-weekend, and some of those
  * carry a child who did not attend every weekend — so today's list silently
  * overstates at least one weekend's party, and once the weekends appear on
  * the panel it becomes visibly wrong.
@@ -349,12 +349,12 @@ describe('navigating to a linked camper unwinds the modal stack (kindred#2329)',
  */
 describe('the weekend tabs', () => {
   const FC1 = {
-    session_cm_id: 9309514,
+    session_cm_id: 940000009,
     name: 'Family Camp 1: Memorial Day Weekend',
     start_date: '2025-05-23',
   }
   const FC4 = {
-    session_cm_id: 9309517,
+    session_cm_id: 940000011,
     name: 'Family Camp 4: Labor Day Weekend',
     start_date: '2025-09-05',
   }
@@ -370,7 +370,7 @@ describe('the weekend tabs', () => {
           last_name: 'Johnson',
           age: 9,
           grade: 4,
-          session_cm_ids: [9309514, 9309517],
+          session_cm_ids: [940000009, 940000011],
         },
         {
           person_cm_id: 1000002,
@@ -378,7 +378,7 @@ describe('the weekend tabs', () => {
           last_name: 'Johnson',
           age: 7,
           grade: 2,
-          session_cm_ids: [9309514],
+          session_cm_ids: [940000009],
         },
       ],
       ...overrides,
@@ -424,7 +424,7 @@ describe('the weekend tabs', () => {
             last_name: 'Garcia',
             age: 8,
             grade: 3,
-            session_cm_ids: [9309517],
+            session_cm_ids: [940000011],
           },
         ],
       })
@@ -510,17 +510,25 @@ describe('the weekend tabs', () => {
      *
      * This is the overwhelmingly common case, not an edge one. Measured on the
      * production snapshot: of every household that has ever attended more than
-     * one weekend in a year, only SIX have differing members. So a strip that
+     * one weekend in a year, only a few have differing members. So a strip that
      * fires on `sessions.length > 1` alone offers a control that changes
-     * nothing on ~98% of the rows that show it, and invites a staff member to
+     * nothing on nearly all the rows that show it, and invites a staff member to
      * click through tabs looking for a difference that is not there.
      */
     open(
       _row({
         sessions: [FC1, FC4],
         children: [
-          { person_cm_id: 9001, display_name: 'Mia Garcia', session_cm_ids: [9309514, 9309517] },
-          { person_cm_id: 9002, display_name: 'Noah Garcia', session_cm_ids: [9309514, 9309517] },
+          {
+            person_cm_id: 9001,
+            display_name: 'Mia Garcia',
+            session_cm_ids: [940000009, 940000011],
+          },
+          {
+            person_cm_id: 9002,
+            display_name: 'Noah Garcia',
+            session_cm_ids: [940000009, 940000011],
+          },
         ],
       })
     )
@@ -534,8 +542,12 @@ describe('the weekend tabs', () => {
       _row({
         sessions: [FC1, FC4],
         children: [
-          { person_cm_id: 9001, display_name: 'Mia Garcia', session_cm_ids: [9309514, 9309517] },
-          { person_cm_id: 9002, display_name: 'Noah Garcia', session_cm_ids: [9309514] },
+          {
+            person_cm_id: 9001,
+            display_name: 'Mia Garcia',
+            session_cm_ids: [940000009, 940000011],
+          },
+          { person_cm_id: 9002, display_name: 'Noah Garcia', session_cm_ids: [940000009] },
         ],
       })
     )
@@ -589,7 +601,7 @@ describe('the weekend tabs', () => {
             last_name: 'Garcia',
             age: 8,
             grade: 3,
-            session_cm_ids: [9309514],
+            session_cm_ids: [940000009],
           },
         ],
       })

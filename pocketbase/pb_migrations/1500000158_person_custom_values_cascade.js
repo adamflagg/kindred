@@ -3,7 +3,7 @@
  * Migration: person_custom_values.person cascades instead of blanking.
  *
  * kindred#2394, part (b). Part (a) is the fix -- persons.go now tracks a
- * staff-only person as processed, so the nightly sweep stops nominating 26
+ * staff-only person as processed, so the nightly sweep stops nominating
  * people it deliberately fetched. This migration is defence in depth: it makes
  * a GENUINELY correct orphan delete behave properly instead of erroring.
  *
@@ -26,12 +26,12 @@
  * cascading is the honest answer here: the row goes with its person rather than
  * surviving as an answer belonging to nobody.
  *
- * ⛔ The 152 rows already blanked in production are LEFT IN PLACE, deliberately.
+ * ⛔ The rows already blanked in production are LEFT IN PLACE, deliberately.
  * This table has no person_id column -- only the `person` relation -- so once
  * blanked there is no surviving pointer to who the answer belonged to and they
  * cannot be re-linked. Deleting them is the only other option, and this repo
  * does not run destructive data migrations. They stay as inert residue.
- * (Production snapshot: 152 rows, 116 in year 2023 and 36 in 2026.)
+ * (On the production snapshot they are all in 2023 and 2026, most in 2023.)
  *
  * ⛔ Only this relation is changed. Five other relations to `persons` also sit
  * inside a unique index and would also collide when blanked --

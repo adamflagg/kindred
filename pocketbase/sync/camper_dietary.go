@@ -282,11 +282,11 @@ func isCamperDietaryField(name string) bool {
 // kindred#2159 requires enrollment to be established by joining `(person_id, year)`
 // on `status_id = 2`, not by traversing a link -- so picking one of a camper's
 // several attendee rows was both arbitrary and unusable. Measured on the
-// production snapshot: 2,641 of 9,531 rows pointed at a non-enrolled attendee and
-// 530 of those discarded an enrolled candidate.
+// production snapshot, more than a quarter of the rows pointed at a non-enrolled
+// attendee, and about a fifth of those discarded an enrolled candidate.
 //
 // The ADMISSION half is preserved exactly, and here that matters more than it does
-// for Quest: 19-35 people per year (2024-2026) hold Family Medical-* values with no
+// for Quest: a few dozen people a year (2024-2026) hold Family Medical-* values with no
 // attendees row, so dropping the filter alongside the link would silently widen this
 // table. Whether they belong here is a real question, but it is kindred#2306's
 // question and not this change's.
@@ -382,7 +382,10 @@ func (s *CamperDietarySync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID

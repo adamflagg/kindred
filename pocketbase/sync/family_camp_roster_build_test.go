@@ -306,8 +306,8 @@ func TestBuildFamilyCampRosterFiltersPlaceholderAdults(t *testing.T) {
 }
 
 // TestBuildFamilyCampRosterKeepsNamelessEmailOnLaterAdults pins design §7: an
-// adult_number >= 3 row carries a name and nothing else on 27 of 27 such 2026
-// rows. A blank email there is CORRECT and permanent, not missing data, so the
+// adult_number >= 3 row carries a name and nothing else, on every such 2026
+// row. A blank email there is CORRECT and permanent, not missing data, so the
 // row must render rather than be filtered as incomplete.
 func TestBuildFamilyCampRosterKeepsNamelessEmailOnLaterAdults(t *testing.T) {
 	t.Parallel()
@@ -344,7 +344,7 @@ func TestBuildFamilyCampRosterCoalescesAdultNames(t *testing.T) {
 
 // TestBuildFamilyCampRosterRendersDuplicateAdultsRaw pins design §7 and
 // kindred#2483: the same person in two adult slots, both coalescing to one name,
-// exists in 2 households in 2026. The export renders them RAW -- deduping here
+// is real 2026 data. The export renders them RAW -- deduping here
 // would hide the underlying sync defect behind a clean-looking roster.
 func TestBuildFamilyCampRosterRendersDuplicateAdultsRaw(t *testing.T) {
 	t.Parallel()
@@ -414,7 +414,7 @@ func TestBuildFamilyCampRosterCityFallbackStaysWithinTheHousehold(t *testing.T) 
 
 // TestBuildFamilyCampRosterKeepsHouseholdsWithNoAdults pins design §7 and §8: a
 // household with enrolled campers and no Family Camp registration is legitimate
-// (4 of 391 in 2026) and renders as-is, with no cue in v1.
+// (rare, but real in 2026) and renders as-is, with no cue in v1.
 func TestBuildFamilyCampRosterKeepsHouseholdsWithNoAdults(t *testing.T) {
 	t.Parallel()
 	f := newRosterFixture(t)
@@ -527,7 +527,7 @@ func TestBuildFamilyCampRosterRefusals(t *testing.T) {
 		}
 	})
 
-	// Two of 2026's ten family weekends have no enrolled campers. An empty tab
+	// A family weekend later in the season has no enrolled campers yet. An empty tab
 	// appended to a workbook is worse than a clear error.
 	t.Run("no enrolled campers", func(t *testing.T) {
 		t.Parallel()

@@ -9,6 +9,7 @@ FastAPI router so the router stays transport-only glue (see api/CLAUDE.md).
 """
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -56,6 +57,7 @@ async def collect_bunk_cross_scope(
     year: int,
     scenario_id: str | None,
     random_seed: int,
+    related_session_cm_ids: Sequence[int] = (),
 ) -> tuple[list[CrossScopeEdge], list[GhostNode]]:
     """Return the cross-scope boundary edges and ghost nodes for one bunk.
 
@@ -65,15 +67,29 @@ async def collect_bunk_cross_scope(
     offloaded via :func:`asyncio.to_thread` so the caller's event loop is never
     blocked — matching the offload pattern used throughout the social_graph
     router.
+
+    ``related_session_cm_ids`` are the sessions one board shows together. A
+    friend can be in a cabin of any of them, so with more than one the graph
+    holds them all; the Graph tab's graph of ``session_cm_id`` alone is another
+    cache entry.
     """
-    session_graph = graph_cache.get_session_graph(session_cm_id, year, scenario_id=scenario_id)
+    with_all_gender = len(related_session_cm_ids) > 1
+    session_graph = graph_cache.get_session_graph(
+        session_cm_id, year, scenario_id=scenario_id, with_all_gender=with_all_gender
+    )
     if session_graph is None:
         # Cache miss — build the full session graph on demand and cache it.
         builder = OptimizedSocialGraphBuilder(pb, random_seed=random_seed)
         session_graph = await asyncio.to_thread(
-            builder.build_social_network, year, session_cm_id, scenario_id=scenario_id
+            builder.build_social_network,
+            year,
+            session_cm_id,
+            scenario_id=scenario_id,
+            related_session_cm_ids=related_session_cm_ids,
         )
-        graph_cache.cache_session_graph(session_cm_id, year, session_graph, scenario_id=scenario_id)
+        graph_cache.cache_session_graph(
+            session_cm_id, year, session_graph, scenario_id=scenario_id, with_all_gender=with_all_gender
+        )
 
     if session_graph is None:
         return [], []

@@ -15,9 +15,9 @@ import (
 // session's cm id is now asserted as often as its PB record id -- and the two
 // disagreeing is exactly the bug the durable key exists to prevent.
 const (
-	cmIDFamilyCamp1  = 9309514
-	cmIDFamilyCamp6  = 9309519
-	cmIDWinterFamily = 9354939
+	cmIDFamilyCamp1  = 940000009
+	cmIDFamilyCamp6  = 940000012
+	cmIDWinterFamily = 940000021
 )
 
 // testSessionStart / testSessionEnd are a generic weekend window, shared by
@@ -243,8 +243,8 @@ func buildSyncTestAppSchema(t *testing.T, app core.App) {
 	// Mirrors idx_lodging_issues_dedup from migration 1500000122. Without it the
 	// Flush tests would only prove findExisting works, and a divergence between
 	// Issue.dedupKey() and the real unique index would pass here then fail in
-	// production. The index is the thing that keeps a 472-row backfill from
-	// writing 472 rows, so the tests have to exercise it.
+	// production. The index is the thing that keeps a backfill from writing one
+	// issue per backfilled row, so the tests have to exercise it.
 	issues.AddIndex("idx_lodging_issues_dedup", true,
 		"year, kind, raw_value, source_field, household_cm_id, person_cm_id", "")
 	saveCollection(t, app, issues)

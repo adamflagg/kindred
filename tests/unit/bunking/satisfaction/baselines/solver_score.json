@@ -1,38 +1,37 @@
 {
-  "field_scores": {
+  "age_grade_flow_score": 0,
+  "age_spread_bonus": 0,
+  "field_breakdown": {
     "bunk_request_form": {
-      "raw_score": 60,
       "satisfied": 1,
       "total": 2
     },
     "bunking_notes": {
-      "raw_score": 48,
       "satisfied": 1,
       "total": 1
     },
     "internal_notes": {
-      "raw_score": 40,
       "satisfied": 1,
       "total": 1
     },
-    "socialize_with": {
-      "raw_score": 0,
-      "satisfied": 0,
-      "total": 1
-    },
     "staff_not_bunk_with": {
-      "raw_score": 60,
       "satisfied": 1,
       "total": 2
     }
   },
+  "grade_flow_details": {
+    "by_group": {},
+    "enabled": true,
+    "total_bonus": 0,
+    "weight": 300
+  },
   "penalties": {
     "under_occupancy": 750
   },
+  "penalty_score": 750,
   "request_satisfaction_score": 2080,
-  "satisfaction_rate": 0.5714285714285714,
+  "satisfaction_rate": 0.6666666666666666,
   "satisfied_requests": 4,
-  "soft_penalty_score": 750,
-  "total_requests": 7,
+  "total_requests": 6,
   "total_score": 1330
 }

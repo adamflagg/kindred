@@ -26,11 +26,10 @@ from api.services.lodging_rules import (
     conflict_aware_suggestion,
 )
 
-# Fictional throughout (tests/CLAUDE.md). Household CampMinder ids are ids, not
-# names, so §12.8's own worked figures are carried verbatim.
-THIS_HOUSEHOLD = 7990954
-OTHER_HOUSEHOLD = 10569302
-THIRD_HOUSEHOLD = 8604272
+# Fictional throughout (tests/CLAUDE.md), the household ids too.
+THIS_HOUSEHOLD = 2000001
+OTHER_HOUSEHOLD = 2000003
+THIRD_HOUSEHOLD = 2000002
 
 # IDENTITY IS `compare_party_key`, the join key this surface already shares
 # with `partyKey` in TypeScript -- so a PERSON-grain queue row (adult weekends
@@ -198,9 +197,9 @@ class TestShareable:
     shareable leaf AT ALL. It deferred capacity to `is_family_available`, whose
     own docstring says *"Placed families are NOT subtracted here"* -- so a
     shareable cabin whose beds were entirely taken by placed families read
-    `free`. Measured on the 2026 snapshot: 44 of 118 units are shareable and
-    **5 of the 10 open queue rows name one**, so half the live queue could
-    never be demoted on placement evidence.
+    `free`. Measured on the 2026 snapshot: more than a third of units are
+    shareable and **about half of the open queue rows name one**, so that half
+    of the live queue could never be demoted on placement evidence.
     """
 
     def test_a_placement_in_a_shareable_leaf_conflicts(self) -> None:

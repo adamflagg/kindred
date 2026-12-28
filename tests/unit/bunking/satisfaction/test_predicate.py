@@ -193,10 +193,10 @@ def test_bunk_with_request_with_socialize_with_source_field_does_not_raise() -> 
 
 
 def test_requester_grade_explicit_none_returns_false() -> None:
-    """Finding #3 (related): score_evaluator backfills requester_grade only when
-    the key is missing — but PB rows can carry the key with value=None. This
-    test pins the predicate's contract: an explicit None requester_grade returns
-    False (not raises), so the score_evaluator backfill is the right fix point.
+    """Finding #3 (related): PB rows can carry requester_grade with value=None.
+    This test pins the predicate's contract: an explicit None requester_grade
+    returns False (not raises), so filling the grade in is the caller's job
+    (session_satisfaction does it).
     """
     # An age_preference row with requester_grade explicitly None must not raise;
     # it must return False so the caller can decide whether to backfill or skip.

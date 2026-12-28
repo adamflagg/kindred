@@ -54,7 +54,7 @@ def _admin() -> AuthUser:
     return user
 
 
-def _build_session_context_stub(session_cm_id: int = 9235404, year: int = 2026) -> Any:
+def _build_session_context_stub(session_cm_id: int = 940000002, year: int = 2026) -> Any:
     """Return a SessionContext-shaped stub with the fields apply paths read."""
     ctx = MagicMock()
     ctx.session_cm_id = session_cm_id
@@ -82,7 +82,7 @@ class TestApplySolverResultsInvalidatesCache:
         self,
         *,
         scenario: str | None,
-        session_cm_id: int = 9235404,
+        session_cm_id: int = 940000002,
         year: int = 2026,
         expected_status: int = 200,
     ) -> MagicMock:
@@ -155,7 +155,7 @@ class TestClearScenarioInvalidatesCache:
         # puts the resolved record under `.expand["session"]` (Record.load) --
         # this mock matches that shape rather than putting the resolved record
         # directly on `.session`, which no real response ever does.
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, session_type="main")
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=940000002, session_type="main")
         scenario_pb_with_session = SimpleNamespace(
             id="scnabc000000000", name="May 7", session="sess_pb", expand={"session": camp_session}
         )
@@ -193,7 +193,7 @@ class TestDeleteScenarioInvalidatesCache:
     def test_delete_scenario_invalidates_scenario_slot(self) -> None:
         from api.routers.scenarios import router
 
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, year=2026)
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=940000002, year=2026)
         scenario_pb = SimpleNamespace(
             id="scnabc000000000",
             name="May 7",
@@ -231,7 +231,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
     def test_update_assignment_invalidates_scenario_slot(self) -> None:
         from api.routers.scenarios import router
 
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, year=2026)
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=940000002, year=2026)
         scenario_pb = SimpleNamespace(
             id="scnabc000000000",
             name="May 7",
@@ -266,7 +266,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
 
         mock_pb.collection.side_effect = collection_factory
 
-        ctx = _build_session_context_stub(9235404, 2026)
+        ctx = _build_session_context_stub(940000002, 2026)
 
         app = FastAPI()
         app.include_router(router)
@@ -275,7 +275,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
         body = {
             "person_id": 12345,
             "bunk_id": 941000001,
-            "session_cm_id": 9235404,
+            "session_cm_id": 940000002,
             "year": 2026,
         }
         with (
@@ -307,7 +307,7 @@ class TestCreateScenarioInvalidatesCache:
         new_scenario_pb = SimpleNamespace(
             id="scn_new",
             name="May 8",
-            session_cm_id=9235404,
+            session_cm_id=940000002,
             session="sess_pb",
             year=2026,
             description="",
@@ -320,7 +320,7 @@ class TestCreateScenarioInvalidatesCache:
         mock_pb.collection.return_value.create.return_value = new_scenario_pb
         mock_pb.collection.return_value.get_full_list.return_value = []  # no source assignments
 
-        ctx = _build_session_context_stub(9235404, 2026)
+        ctx = _build_session_context_stub(940000002, 2026)
 
         app = FastAPI()
         app.include_router(router)
@@ -328,7 +328,7 @@ class TestCreateScenarioInvalidatesCache:
 
         body = {
             "name": "May 8",
-            "session_cm_id": 9235404,
+            "session_cm_id": 940000002,
             "year": 2026,
             "should_copy_from_production": True,
         }

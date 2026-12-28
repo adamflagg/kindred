@@ -88,7 +88,7 @@ func rosterAgeLabel(birthdate string, on time.Time) string {
 }
 
 // parseRosterBirthdate reads persons.birthdate, which is TEXT holding
-// "YYYY-MM-DD" (2593 of 2598 rows for 2026; the rest are blank). The prefix
+// "YYYY-MM-DD" (nearly every row for 2026; the rest are blank). The prefix
 // slice is defensive against a value that ever gains a time component.
 func parseRosterBirthdate(birthdate string) (time.Time, bool) {
 	trimmed := strings.TrimSpace(birthdate)

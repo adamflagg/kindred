@@ -58,7 +58,7 @@
  * LEGITIMATE SHARE: they occupy different rooms beneath it, CampMinder has no
  * sub-room concept for every building, so staff assign at container level for
  * some buildings and will keep doing so. Measured over 2022-2025, that ruling
- * is what converts 36 apparent leaf-level "violations" into correct data.
+ * is what converts dozens of apparent leaf-level "violations" into correct data.
  *
  * A container is NOT tested against `sleeps >= 12`, and must not be. A
  * container's `sleeps` is a DELTA over its rooms (kindred#2041), not a

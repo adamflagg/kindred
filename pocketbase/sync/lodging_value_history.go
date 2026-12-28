@@ -39,14 +39,14 @@ import (
 // SHAPE NOTES (each a deliberate departure from attendee_status_history)
 //
 //   - No `session` column. It is required there; here it is the unknown.
-//   - old_value/new_value are TEXT, not select. 88 distinct hand-typed cabin
-//     strings exist across all years; a select would reject the first
+//   - old_value/new_value are TEXT, not select. The cabin strings are typed by
+//     hand and vary across the years; a select would reject the first
 //     unanticipated name and lose the change at the moment it matters. The same
 //     reasoning is already written down for lodging_assignment_history's
 //     old_unit/new_unit.
 //   - Dual clock. source_changed_at is CampMinder's own last_updated;
 //     observed_at is when this sync saw it. They are different facts, and the
-//     retroactive-entry case needs both (21 of 2025's household cabin values
+//     retroactive-entry case needs both (some of 2025's household cabin values
 //     were last edited in December, after every 2025 weekend).
 //   - The create branch writes too, as is_genesis. The first observed cabin is a
 //     fact worth keeping; attendee_status_history logs only transitions.
@@ -253,7 +253,7 @@ type valueHistoryIndex map[valueHistoryKey][]valueWrite
 // that nothing came before). A row whose new_value is empty is kept: staff
 // cleared the cabin, and a weekend that started then had none.
 //
-// ~250 rows a season, so one unpaged read of the year is the whole cost.
+// A season holds few rows, so one unpaged read of the year is the whole cost.
 func loadValueHistory(app core.App, year int, loc *time.Location) (valueHistoryIndex, error) {
 	rows, err := findAllRecords(app, lodgingValueHistoryCollection, fmt.Sprintf("year = %d", year))
 	if err != nil {

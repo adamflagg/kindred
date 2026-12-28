@@ -1552,8 +1552,8 @@ func TestTransformPersonToPB_MissingAgeKeepsChildhoodFirst(t *testing.T) {
 
 // TestTransformPersonToPB_FallsBackToPrimaryMailingAddress verifies that when
 // neither household has a billing city, the top-level PrimaryMailingAddress
-// is used -- the last tier of the fallback chain, covering the 1 of 194 2026
-// adult guests measured with no household address at all.
+// is used -- the last tier of the fallback chain, covering the rare 2026
+// adult guest measured with no household address at all.
 func TestTransformPersonToPB_FallsBackToPrimaryMailingAddress(t *testing.T) {
 	t.Parallel()
 	s := &PersonsSync{
@@ -2182,7 +2182,7 @@ func TestStaffOnlyPersonSurvivesOrphanSweep(t *testing.T) {
 	if _, err := app.FindFirstRecordByFilter("persons", "cm_id = 2001"); err != nil {
 		t.Errorf("the staff-only person's row was swept as an orphan (%v) -- "+
 			"the run fetched them from CampMinder, so they are not missing from it. "+
-			"In production this is 26 staff a night, and it severs staff.person", err)
+			"In production this happens to staff every night, and it severs staff.person", err)
 	}
 
 	// The campers are untouched, so the assertion above is about the tracking and
@@ -2220,7 +2220,7 @@ func seedSweepPerson(t *testing.T, app core.App, cmID, year int, first, last str
 // `slog.Warn(...); staffPersonIDs = nil` -- and carries on with attendees only, so
 // on such a run every staff-only person is absent from the computed set and reads
 // as an orphan again. Neither existing guard catches it: OrphanSweepGuard.Check
-// compares a computed set still holding ~90% of the rows on disk against a 50%
+// compares a computed set still holding most of the rows on disk against a 50%
 // floor, and skipSweepForRejections needs Stats.Rejected, which a swallowed fetch
 // error never bumps.
 //

@@ -566,7 +566,7 @@ export default function SessionList() {
 
         const totalCampers = attendees.length
         // Staff hold bunk_assignments but aren't enrolled attendees, so counting
-        // raw assignments let the numerator exceed the roster (e.g. 134/108).
+        // raw assignments let the numerator exceed the roster.
         // Count only assignments whose person is in the enrolled set already
         // loaded above (#1787), and a camper with two rows once.
         const enrolledPersonIds = new Set(

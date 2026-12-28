@@ -893,7 +893,7 @@ export function LodgingMap({
               // are 0 on the current registry, but the REASON changed with
               // kindred#2440 and the old one no longer holds: the partition is
               // not proximity any more, it is the registry's own building
-              // tree, and 0 of the 8 multi-room buildings span two areas.
+              // tree, and none of the multi-room buildings spans two areas.
               // This must still not assume that stays true. `first.hue` is
               // kept as the fallback deliberately: there is no principled
               // "average" of two areas' colours.
@@ -909,8 +909,8 @@ export function LodgingMap({
               const flagged = cluster.members.filter((m) => m.item.consent !== null).length
               // Spec §1 names TWO questions this surface exists to answer, and
               // "does this family sit beside a bathhouse" is one of them
-              // verbatim. It has to be on the MARK: 31 rooms carry it, and
-              // reading it out of the peek means opening all 82 one at a time,
+              // verbatim. It has to be on the MARK: many rooms carry it, and
+              // reading it out of the peek means opening every mark one at a time,
               // which is the interaction a map exists to replace.
               const bathhouse = cluster.members.some(
                 (member) => member.item.unit.near_bathhouse === true
@@ -926,7 +926,7 @@ export function LodgingMap({
               // `many` used to mean "these happen to overlap, zoom to
               // separate", so dropping the name cost nothing you could not
               // recover. It is structural now — the rooms of a building are
-              // coincident at every zoom — so without this, 8 buildings on the
+              // coincident at every zoom — so without this, the multi-room buildings on the
               // 2026 registry would show a bare count and no way to get a name
               // back. A cluster of several different buildings keeps the count
               // alone, because there is no one name to give it.
@@ -968,7 +968,7 @@ export function LodgingMap({
               return (
                 // Deliberately a plain clickable div, not role="button": see the ACCESSIBILITY note
                 // at the top of this file. A role this mark cannot honour with real keyboard/focus
-                // support (82 unreachable tab stops) is a worse lie than an honest non-control; the
+                // support (one unreachable tab stop per mark) is a worse lie than an honest non-control; the
                 // accessible equivalent is Weekend → Setup.
                 <div
                   key={key}
@@ -1179,7 +1179,7 @@ export function LodgingMap({
                 ARIA, two click handlers on one gesture, and an accessible name
                 computed from all the descendant text. It is absolutely
                 positioned either way, so nesting bought nothing.
-                CLAMPED rather than centred blindly: 11 of 102 marks sit within
+                CLAMPED rather than centred blindly: about one mark in ten sits within
                 120px of a canvas edge at rest, and most pass near one when
                 zoomed, so an unclamped popover runs off-canvas and half of it
                 becomes unreachable. */}
@@ -1224,7 +1224,7 @@ export function LodgingMap({
               longer map-only, now that the board's own cards carry them too. */}
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
             {/* DEMOTED from the control bar, not deleted (kindred#1997): it
-                hides 25 of 76 marks on the busiest 2026 weekend, and it is the
+                hides about a third of the marks on the busiest 2026 weekend, and it is the
                 map's LAST keyboard-reachable control — see the note at
                 `:29-33` above. Still a real `<input>` behind a real `<label>`,
                 per that note, not re-invented as a div. A SIBLING of the

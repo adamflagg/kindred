@@ -14,7 +14,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.lodging import PlacementCopyRequest
 from api.services.lodging_repository import WEEKEND_SESSION_TYPES, LodgingRepository
@@ -38,23 +37,19 @@ from bunking.pb_ids import PBRecordId
 from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
-from bunking.solver.objective_evaluator import evaluate_objective
+from bunking.solver.objective_evaluator import evaluate_solver_input
 
 from ..constants.collections import (
-    BUNK_ASSIGNMENTS,
     BUNK_ASSIGNMENTS_DRAFT,
-    BUNK_REQUESTS,
-    BUNKS,
     LODGING_ASSIGNMENTS_DRAFT,
     SAVED_SCENARIOS,
 )
 from ..dependencies import graph_cache, pb
-from ..services.bunking_reads import fetch_score_persons
 from ..services.session_context import SessionContext, build_session_context
+from ..services.sweep_input_snapshot import snapshot_session_input
 from ..utils.pb_error import batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
-from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
+from ..utils.session_metrics import get_session_from_expand
 
 logger = get_logger(__name__)
 
@@ -63,9 +58,9 @@ router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
 # Every `get_full_list` call below pages through LIMIT/OFFSET without an
 # ORDER BY unless one is given, and SQLite may then return a different row
 # order per request -- a row past the first page can be skipped or
-# duplicated across pages. Summer alone holds 1,248 draft rows across 8
-# scenarios (~156/scenario on average), well past the SDK's 100-row default
-# page size, so this is a live risk for a session-scoped read here, not a
+# duplicated across pages. An average summer scenario alone holds more draft
+# rows than one page (the SDK's default is 100), so this is a live risk for a
+# session-scoped read here, not a
 # hypothetical. Same defect class `lodging_repository.py`'s own
 # `STABLE_SORT` documents; the record id is stable and indexed.
 STABLE_SORT = "id"
@@ -351,141 +346,38 @@ async def evaluate_score(
 ) -> dict[str, Any]:
     """Evaluate the solver objective score for a scenario or production assignments.
 
-    Returns the EXACT same score the solver optimizer would produce, allowing
-    accurate comparison between different scenarios or between scenario and production.
+    Reads what a solver run reads and scores the placement on it, so two placements of a session can be compared.
 
     Score components:
-    - Request satisfaction (with first-pick boost, source multipliers, diminishing returns)
-    - Age/grade flow bonuses (target grade distribution)
-    - Penalties (grade spread, capacity, occupancy)
+    - Requests the solver can meet (first-pick boost, source multipliers, mutual boost, diminishing returns)
+    - Age/grade flow bonus, and the bonus for cabins close in age
+    - Penalties (under-occupancy, grade ratio, age range of the edge cabins, step down from last year)
     """
     try:
-        # Build session context
-        ctx = await build_session_context(session_id, year, pb)
-        session_filter = ctx.session_relation_filter
-        session_id_filter = ctx.session_id_filter
-
-        # Fetch bunk requests for the session. status="resolved" mirrors
-        # data_fetcher.py:140 — the solver only ever scores resolved requests,
-        # so the evaluator (which claims to mirror the solver) must too.
-        # Without this filter, a pending B→A reciprocating a resolved A→B
-        # would phantom-detect mutual and inflate the evaluator score vs. the
-        # solver's objective (Stream 4 / #1382).
-        requests_raw = await asyncio.to_thread(
-            pb.collection(BUNK_REQUESTS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
-                "filter": f'({session_id_filter}) && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}',
-            },
-        )
-
-        # Convert requests to evaluator format
-        requests = []
-        for r in requests_raw:
-            req_dict = {
-                "requester_id": getattr(r, "requester_id", None),
-                "requestee_id": getattr(r, "requestee_id", None),
-                "request_type": getattr(r, "request_type", ""),
-                "is_first_requested": bool(getattr(r, "is_first_requested", False)),
-                "source_field": getattr(r, "source_field", None),
-            }
-            ai_reasoning = getattr(r, "ai_reasoning", None)
-            if isinstance(ai_reasoning, dict):
-                req_dict["csv_source_fields"] = ai_reasoning.get("csv_source_fields", [])
-            requests.append(req_dict)
-
-        # Fetch assignments - from draft if scenario specified, else production
-        if scenario_id:
-            assignments_raw = await asyncio.to_thread(
-                pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f'scenario = "{pb_escape(scenario_id)}" && ({session_filter}) && year = {year}',
-                    "expand": "person,bunk",
-                },
-            )
-        else:
-            assignments_raw = await asyncio.to_thread(
-                pb.collection(BUNK_ASSIGNMENTS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"({session_filter}) && year = {year}",
-                    "expand": "person,bunk",
-                },
-            )
-
-        # Build assignment map (person_cm_id -> bunk_cm_id)
-        assignment_map: dict[int, int] = {}
-        for a in assignments_raw:
-            expand = getattr(a, "expand", {}) or {}
-            person_data = get_person_from_expand(a)
-            bunk_data = expand.get("bunk") if isinstance(expand, dict) else getattr(expand, "bunk", None)
-
-            if person_data and bunk_data:
-                person_cm_id = getattr(person_data, "cm_id", None)
-                bunk_cm_id = getattr(bunk_data, "cm_id", None)
-                if person_cm_id and bunk_cm_id:
-                    assignment_map[int(person_cm_id)] = int(bunk_cm_id)
-
-        # Fetch persons with session info (needed for age/grade flow): the
-        # assigned campers' rows only, the only ones the evaluator reads.
-        persons_raw = await fetch_score_persons(pb, year, assignment_map)
-        persons = [
-            {
-                "cm_id": getattr(p, "cm_id", None),
-                "grade": getattr(p, "grade", None),
-                "gender": getattr(p, "gender", None),
-                "age": getattr(p, "age", None),
-                "session_cm_id": session_id,  # For age/grade flow calculation
-            }
-            for p in persons_raw
-        ]
-
-        # Fetch bunks with session info. Every bunk of the year, not just this
-        # session's: `_calculate_age_grade_flow` spreads the campers over every
-        # bunk it is given, so narrowing this read would change the score.
-        bunks_raw = await asyncio.to_thread(
-            pb.collection(BUNKS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"year = {year}"},
-        )
-        bunks = [
-            {
-                "cm_id": getattr(b, "cm_id", None),
-                "name": getattr(b, "name", None),
-                "gender": getattr(b, "gender", None),
-                "capacity": DEFAULT_BUNK_CAPACITY,
-                "session_cm_id": session_id,  # For age/grade flow calculation
-            }
-            for b in bunks_raw
-        ]
-
-        # Evaluate using the exact solver objective function
-        breakdown = evaluate_objective(assignment_map, requests, persons, bunks)
+        breakdown = evaluate_solver_input(await snapshot_session_input(pb, session_id, year, scenario_id))
 
         return {
             "scenario_id": scenario_id,
             "session_id": session_id,
             "year": year,
-            # Main scores (matches SolverScoreResult interface)
             "total_score": breakdown.total_score,
             "request_satisfaction_score": breakdown.request_satisfaction_score,
-            "soft_penalty_score": breakdown.penalty_score,  # Frontend expects soft_penalty_score
+            "soft_penalty_score": breakdown.penalty_score,
             # Request stats
             "total_requests": breakdown.total_requests,
             "satisfied_requests": breakdown.satisfied_requests,
             "satisfaction_rate": breakdown.satisfaction_rate,
             # Detailed breakdowns
-            "field_scores": breakdown.field_breakdown,  # Frontend expects field_scores
+            "field_scores": breakdown.field_breakdown,
             "penalties": breakdown.penalties,
-            # Additional detail (not in original interface but useful)
             "age_grade_flow_score": breakdown.age_grade_flow_score,
             "grade_flow_details": breakdown.grade_flow_details,
+            "age_spread_bonus": breakdown.age_spread_bonus,
         }
 
-    except ClientResponseError as e:
-        logger.error(f"PocketBase error evaluating score: {e}", exc_info=True)
-        raise pb_error_to_http(e)
+    except HTTPException:
+        # Unknown session or a PocketBase error, already mapped by fetch_session_data_v2.
+        raise
     except Exception as e:
         logger.error(f"Error evaluating score: {e}", exc_info=True)
         raise

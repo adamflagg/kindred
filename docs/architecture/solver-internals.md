@@ -284,7 +284,7 @@ def is_mutual_bunk_with(request, all_requests_by_person):
     )
 ```
 
-Applied in `score_evaluator.py` when assembling the per-request weight; the
+Applied in `direct_solver.py:add_objective` when assembling the per-request weight; the
 multiplier is symmetric so model symmetry is preserved.
 
 ### How it complements hard MSO
@@ -311,8 +311,8 @@ basin.
 
 | Concern | File |
 |---|---|
-| Weight assembly | `bunking/solver/score_evaluator.py` |
-| Objective term | `bunking/solver/objective_evaluator.py` |
+| Weight assembly | `bunking/solver/direct_solver.py:add_objective` |
+| Score of an existing placement | `bunking/solver/objective_evaluator.py` |
 | Canonical satisfaction logic | `bunking/satisfaction/predicate.py` |
 | Config key | `objective.mutual_request_boost` |
 
@@ -477,8 +477,8 @@ the latency bites.
 | Constraint protocol + context | `bunking/solver/constraints/base.py` |
 | Hard MP constraint | `bunking/solver/constraints/parent_paramount.py` |
 | Canonical sat var | `bunking/solver/constraints/bunk_requests.py:get_or_create_request_sat_var` |
-| Objective assembly | `bunking/solver/direct_solver.py:add_objective`, `bunking/solver/objective_evaluator.py` |
-| Score / weight assembly | `bunking/solver/score_evaluator.py` |
+| Objective / weight assembly | `bunking/solver/direct_solver.py:add_objective` |
+| Score of an existing placement | `bunking/solver/objective_evaluator.py` |
 | Impossibility classification | `bunking/solver/impossibility.py` |
 | Infeasibility analyzer | `bunking/solver/feasibility.py:find_infeasibility_cause` (the solver method `DirectBunkingSolver.find_infeasibility_cause` delegates to it) |
 | IIS localization | `bunking/solver/feasibility.py:localize_hard_mso_infeasibility` |

@@ -26,7 +26,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     NOAH,
     QUEST,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     ask,
     build,
     make_store,
@@ -58,7 +58,7 @@ async def _row(store: FakeAidStore, person: int, household: int = JOHNSON) -> Fo
     return next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (household, person))
 
 
-def _add_noahs_taste_request(store: FakeAidStore) -> None:
+def _add_noahs_starter_request(store: FakeAidStore) -> None:
     """Noah's Starter Camp 1 request, one staff added: no form of his names a session, so nothing re-resolves it."""
     store.additions["addnoah00000001"] = AdditionRecord(
         id="addnoah00000001",
@@ -66,7 +66,7 @@ def _add_noahs_taste_request(store: FakeAidStore) -> None:
         household_cm_id=JOHNSON,
         person_cm_id=NOAH,
         program_key="summer",
-        session_cm_id=TASTE_1,
+        session_cm_id=STARTER_1,
         ask=1500.0,
         source="staff",
         reason="Called in",
@@ -81,10 +81,10 @@ def _dropped_backup() -> FakeAidStore:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
-    register(store, NOAH, JOHNSON, TASTE_1, day=ASK_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=ASK_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY, status=8)
     ask(store, NOAH, 1500.0, ASK_AT)
-    _add_noahs_taste_request(store)
+    _add_noahs_starter_request(store)
     return store
 
 
@@ -93,10 +93,10 @@ async def test_a_request_left_on_a_cancelled_session_names_the_status_and_the_da
     store = _dropped_backup()
     await build(store)
     set_status(store, NOAH, QUEST, 2)
-    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 32, "2027-03-02")
     await build(store)
     noah = await _row(store, NOAH)
-    assert [(s.session_cm_id, s.status, s.on) for s in noah.left_sessions] == [(TASTE_1, "cancelled", "2027-03-02")]
+    assert [(s.session_cm_id, s.status, s.on) for s in noah.left_sessions] == [(STARTER_1, "cancelled", "2027-03-02")]
 
 
 @pytest.mark.asyncio
@@ -114,10 +114,10 @@ async def test_a_withdrawn_request_on_a_left_session_is_not_listed() -> None:
     store = _dropped_backup()
     await build(store)
     set_status(store, NOAH, QUEST, 2)
-    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 32, "2027-03-02")
     await build(store)
     for r in store.requests.values():
-        if r.session_cm_id == TASTE_1:
+        if r.session_cm_id == STARTER_1:
             store.requests[r.id] = replace(r, status="withdrawn")
     noah = await _row(store, NOAH)
     assert noah.left_sessions == []

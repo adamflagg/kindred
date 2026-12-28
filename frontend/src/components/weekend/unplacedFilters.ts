@@ -3,8 +3,8 @@
  *
  * Staff ruling 2026-08-21: **single-select, one group at a time.** The ruling
  * is not a simplification, it is the whole design — it means a party in two
- * groups never needs a tie-break rule, and four parties in a median 2026
- * weekend are in two (56 unplaced: 4 under-2, 6 bathroom, 5 power, 13 sharing).
+ * groups never needs a tie-break rule, and in a median 2026
+ * weekend a few parties are in two.
  *
  * Visual picks locked 2026-08-24 (Unplaced Filter Lab): icon + count, no text
  * label, solid-fill active state, zero-count chips DIMMED rather than hidden.
@@ -58,7 +58,7 @@ export interface UnplacedFilterGroup {
  *
  * The set is the yes anchor, WITH-named, and similar-age. `maybe_mutual` is
  * OUT by ruling — it means "only with a family I already know", which is
- * narrower than open, and folding its 97 households in would nearly double the
+ * narrower than open, and folding its households in would nearly double the
  * group into meaning something else. NEAR is proximity, not sharing.
  */
 function isOpenToSharing(party: RosterPartyRow): boolean {
@@ -81,8 +81,8 @@ export const UNPLACED_FILTER_GROUPS: readonly UnplacedFilterGroup[] = [
     hueClassName: 'text-pink-500 dark:text-pink-400',
     // `has_child_under_two`, computed server-side from birthdates against the
     // session start (24 months). NEVER `has_infant` — that is form-declared
-    // from a question only adult sessions answer, and is false on all 3,923
-    // production family_camp_registrations rows.
+    // from a question only adult sessions answer, and is false on every
+    // production family_camp_registrations row on a family weekend.
     matches: (party) => party.flags?.has_child_under_two === true,
   },
   {

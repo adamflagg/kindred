@@ -458,13 +458,13 @@ class TestVelocitySessionFilter:
 
     @pytest.mark.asyncio
     async def test_prior_overlay_resolves_renamed_session_through_its_lineage_row(self, service, mock_repository):
-        """2026 "Taste of Camp 1" (new cm_id) is 2025's "Taste of Camp" through a lineage row."""
+        """2026 "Starter Camp 1" (new cm_id) is 2025's "Starter Camp" through a lineage row."""
         _wire_years(
             mock_repository,
             sessions={
-                2026: {1000802: _sess(1000802, "Taste of Camp 1", 2026)},
+                2026: {1000802: _sess(1000802, "Starter Camp 1", 2026)},
                 2025: {
-                    1000103: _sess(1000103, "Taste of Camp", 2025),
+                    1000103: _sess(1000103, "Starter Camp", 2025),
                     1000104: _sess(1000104, "Session 2", 2025),
                 },
             },
@@ -475,7 +475,7 @@ class TestVelocitySessionFilter:
                     Standing("2025-01-06", 1000104, 2025, enrolled=90),
                 ],
             },
-            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
         )
 
         result = await service.get_velocity(year=2026, session_cm_id=1000802, compare_years=[2025])
@@ -2997,12 +2997,12 @@ class TestVelocityPriorSessionMatch:
             sessions={
                 2026: {
                     1001: _sess(1001, "Session 1", 2026),
-                    1000802: _sess(1000802, "Taste of Camp 1", 2026),
+                    1000802: _sess(1000802, "Starter Camp 1", 2026),
                     7001: _sess(7001, "Session 5", 2026),  # new this year: no prior
                 },
                 2025: {
                     1001: _sess(1001, "Session 1", 2025),
-                    1000103: _sess(1000103, "Taste of Camp", 2025),
+                    1000103: _sess(1000103, "Starter Camp", 2025),
                     2001: _sess(2001, "Session 9", 2025),  # retired: no current match
                 },
             },
@@ -3010,7 +3010,7 @@ class TestVelocityPriorSessionMatch:
                 2026: [Standing("2025-11-02", sid, 2026, enrolled=10) for sid in (1001, 1000802, 7001)],
                 2025: [Standing("2024-11-02", sid, 2025, enrolled=8) for sid in (1001, 1000103, 2001)],
             },
-            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
         )
         result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
 

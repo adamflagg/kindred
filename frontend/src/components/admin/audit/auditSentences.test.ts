@@ -11,6 +11,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEntry } from '../../../types/auditLog'
+import { SYNC_PHASES, SYNC_TYPES } from '../syncTypes'
 import {
   TYPE_LABEL,
   describeEntry,
@@ -470,7 +471,7 @@ describe('describeEntry', () => {
         action: 'sync_run',
         detail: { route: 'run', service: 'bunk_assignments', year: 2026 },
       },
-      'ran the *bunk assignments* sync for *2026*',
+      'ran the *Assignments* sync for *2026*',
     ],
     [
       'a phase',
@@ -479,7 +480,7 @@ describe('describeEntry', () => {
         action: 'sync_run',
         detail: { route: 'run-phase', phase: 'source', year: 2026 },
       },
-      'ran the *source* phase for *2026*',
+      'ran the *CampMinder* phase for *2026*',
     ],
     [
       'an individual job',
@@ -650,7 +651,7 @@ describe('a permission’s own name and words in Before and After', () => {
       })
     ).toEqual([
       { field: 'name', before: 'Aid details', after: null },
-      { field: 'base_name', before: 'Family detail', after: null },
+      { field: 'default name', before: 'Family detail', after: null },
       { field: 'codename', before: 'financial_aid.view', after: null },
     ])
   })
@@ -662,12 +663,21 @@ describe('the lines the search is held to', () => {
     name: string
     row: Partial<Omit<AuditEntry, 'fields'>> & { fields?: string }
     session_name?: string
+    called?: string
     ended?: string
     sentence: string
   }
   const shared = JSON.parse(
     readFileSync(resolve(__dirname, '../../../../../tests/fixtures/audit_log_lines.json'), 'utf-8')
-  ) as { type_labels: Record<string, string>; base: Partial<AuditEntry>; lines: Line[] }
+  ) as {
+    type_labels: Record<string, string>
+    sync_names: Record<string, string>
+    sync_phases: Record<string, string>
+    field_words: Record<string, string>
+    lodging_field_words: Record<string, string>
+    base: Partial<AuditEntry>
+    lines: Line[]
+  }
 
   it.each(shared.lines.map((line) => [line.name, line] as const))('%s', (_name, line) => {
     const { fields, ...row } = line.row
@@ -676,6 +686,7 @@ describe('the lines the search is held to', () => {
       ...shared.base,
       ...row,
       ...named,
+      ...(line.called ? { detail: { ...row.detail, called: line.called } } : {}),
       fields: fields?.split(' ') ?? [],
       ended: line.ended ?? null,
     })
@@ -685,6 +696,42 @@ describe('the lines the search is held to', () => {
   it('the type labels', () => {
     expect(TYPE_LABEL).toEqual(shared.type_labels)
   })
+
+  it('the sync cards’ names', () => {
+    const names = (list: ReadonlyArray<{ id: string; name: string }>) =>
+      Object.fromEntries(list.map(({ id, name }) => [id, name]))
+    expect(names(SYNC_TYPES)).toEqual(shared.sync_names)
+    expect(names(SYNC_PHASES)).toEqual(shared.sync_phases)
+  })
+
+  it.each(Object.entries(shared.field_words))('the field %s reads "%s"', (field, words) => {
+    const line = entry({
+      type: 'roles',
+      collection: 'permission_descriptions',
+      fields: [field],
+      before: { [field]: 'Family detail' },
+      after: {},
+    })
+    expect(fieldChanges(line).map((change) => change.field)).toEqual([words])
+  })
+
+  it.each(Object.entries(shared.lodging_field_words))(
+    'the lodging field %s reads "%s", in the sentence and beside the values',
+    (field, words) => {
+      const line = entry({
+        collection: 'lodging_units',
+        target_label: 'Ridge A',
+        fields: [field],
+        before: { [field]: 'one' },
+        after: { [field]: 'two' },
+      })
+      expect(sentenceText(describeEntry(line))).toBe(`edited lodging unit Ridge A: ${words}`)
+      expect(fieldChanges(line).map((change) => change.field)).toEqual([words])
+      // Behind the app it keeps the table's own name.
+      const behind = { ...line, type: 'pb_admin' as const }
+      expect(fieldChanges(behind).map((change) => change.field)).toEqual([field])
+    }
+  )
 })
 
 describe('fieldChanges', () => {
@@ -699,6 +746,175 @@ describe('fieldChanges', () => {
     expect(fieldChanges(deadlineSave('2027-03-01', null))).toEqual([
       { field: 'aid deadline', before: 'Mar 1, 2027', after: null },
     ])
+  })
+
+  /** A row of Manage > Registration's own table, as PocketBase's hooks log it. */
+  const configSave = (code: string, before: unknown, after: unknown, called?: string) =>
+    entry({
+      collection: 'config',
+      target_label: code,
+      fields: ['value'],
+      before: { value: before },
+      after: { value: after },
+      ...(called ? { detail: { called } } : {}),
+    })
+
+  it('shows a goal, grades, a Max and “Limited at” under their own words, and only what changed', () => {
+    const goal = 'budget.2027.session_9100011'
+    expect(
+      fieldChanges(configSave(goal, { participant_goal: 12 }, { participant_goal: 11 }))
+    ).toEqual([{ field: 'goal', before: '12', after: '11' }])
+    const grades = configSave(
+      'session_availability.2027.9100011',
+      { min_grade: 3, max_grade: 0, capacity_override: null },
+      { min_grade: 3, max_grade: 5, capacity_override: 0 },
+      'Session 2'
+    )
+    expect(fieldChanges(grades)).toEqual([
+      { field: 'highest grade', before: null, after: '5th' },
+      { field: 'Max', before: null, after: '0' },
+    ])
+    expect(said(grades)).toBe("set *Session 2*'s highest grade to 5th and Max to 0 (2027)")
+    expect(fieldChanges(configSave('session_availability.2027.limited_threshold', 80, 85))).toEqual(
+      [{ field: '“Limited at”', before: '80%', after: '85%' }]
+    )
+    expect(
+      fieldChanges(configSave('registration.2027.early_reg_date', '2027-03-01', '2027-03-15'))
+    ).toEqual([{ field: 'early registration date', before: 'Mar 1, 2027', after: 'Mar 15, 2027' }])
+  })
+
+  it('a season value set for the first time shows that value, not the columns of its row', () => {
+    const first = entry({
+      action: 'create',
+      collection: 'config',
+      target_label: 'budget.2027.session_9100011',
+      fields: ['category', 'config_key', 'subcategory', 'value'],
+      after: {
+        category: 'budget',
+        config_key: 'session_9100011',
+        subcategory: '2027',
+        value: { participant_goal: 12 },
+      },
+    })
+    expect(fieldChanges(first)).toEqual([{ field: 'goal', before: null, after: '12' }])
+  })
+
+  it('a setting shows its value only, and its name when the server found one', () => {
+    const code = 'objective.source_multipliers.bunking_notes'
+    const removed = entry({
+      action: 'delete',
+      collection: 'config',
+      target_label: code,
+      fields: ['category', 'config_key', 'description', 'metadata', 'subcategory', 'value'],
+      before: { category: 'objective', config_key: 'bunking_notes', value: 5 },
+    })
+    expect(fieldChanges(removed)).toEqual([{ field: 'value', before: '5', after: null }])
+    expect(said(removed)).toBe(`removed the setting \`${code}\``)
+    expect(said(configSave(code, 5, 6, 'Bunking Notes Importance'))).toBe(
+      'changed the setting *Bunking Notes Importance*'
+    )
+  })
+
+  it('keeps a season row it can’t read as it was logged', () => {
+    const row = configSave('budget.2027.session_9100011', { later: 1 }, { later: 2 }, 'Session 2')
+    expect(fieldChanges(row)).toEqual([
+      { field: 'value', before: '{"later":1}', after: '{"later":2}' },
+    ])
+  })
+
+  it('writes a field’s name in words, except behind the app, where it is the table’s own', () => {
+    const over = { fields: ['max_occupancy'], before: { max_occupancy: 4 }, after: {} }
+    const moved = { before: '4', after: null }
+    expect(fieldChanges(entry({ collection: 'lodging_units', ...over }))).toEqual([
+      { field: 'max occupancy', ...moved },
+    ])
+    expect(fieldChanges(entry({ type: 'pb_admin', collection: 'lodging_units', ...over }))).toEqual(
+      [{ field: 'max_occupancy', ...moved }]
+    )
+  })
+
+  it('names a role’s permissions, and keeps the code of one it has no name for', () => {
+    const role = entry({
+      type: 'roles',
+      collection: 'roles',
+      fields: ['permissions'],
+      before: { permissions: ['sheets.export'] },
+      after: { permissions: ['sheets.export', 'later.permission'] },
+      detail: { permission_names: { 'sheets.export': 'Google Sheets exports' } },
+    })
+    expect(fieldChanges(role)).toEqual([
+      {
+        field: 'permissions',
+        before: 'Google Sheets exports',
+        after: 'Google Sheets exports, later.permission',
+      },
+    ])
+  })
+
+  it('shows a record by its name where the log holds its id', () => {
+    const detail = {
+      record_names: { unit0000000000a: 'Ridge A', unit0000000000b: 'a removed unit' },
+    }
+    const alias = entry({
+      collection: 'lodging_unit_aliases',
+      fields: ['member_units'],
+      before: { member_units: ['unit0000000000a', 'unit0000000000b'] },
+      after: { member_units: ['unit0000000000a'] },
+      detail,
+    })
+    expect(fieldChanges(alias)).toEqual([
+      { field: 'units', before: 'Ridge A, a removed unit', after: 'Ridge A' },
+    ])
+    const moved = entry({
+      collection: 'lodging_units',
+      fields: ['parent_unit'],
+      before: { parent_unit: '' },
+      after: { parent_unit: 'unit0000000000a' },
+      detail,
+    })
+    expect(fieldChanges(moved)).toEqual([{ field: 'parent unit', before: null, after: 'Ridge A' }])
+  })
+
+  it('shows a word that every object has a property of', () => {
+    const note = entry({
+      collection: 'lodging_units',
+      fields: ['notes'],
+      before: { notes: 'constructor' },
+      after: { notes: 'toString' },
+    })
+    expect(fieldChanges(note)).toEqual([
+      { field: 'note', before: 'constructor', after: 'toString' },
+    ])
+  })
+
+  it.each([
+    [1, 0, 'on', 'off'],
+    ['0', '1', 'off', 'on'],
+    [true, false, 'on', 'off'],
+    [null, 1, null, 'on'],
+    // Not a switch's value, so neither side is worded as one.
+    [1, 5, '1', '5'],
+  ])('a setting that is a switch reads on and off: %s to %s', (from, to, before, after) => {
+    const flip = entry({
+      collection: 'config',
+      target_label: 'solver.auto_apply_enabled',
+      fields: ['value'],
+      before: { value: from },
+      after: { value: to },
+      detail: { on_off: true },
+    })
+    expect(fieldChanges(flip)).toEqual([{ field: 'value', before, after }])
+  })
+
+  it('a setting that is a number keeps its 1 and 0', () => {
+    const count = entry({
+      collection: 'config',
+      target_label: 'solver.spare_beds',
+      fields: ['value'],
+      before: { value: 1 },
+      after: { value: 0 },
+    })
+    expect(fieldChanges(count)).toEqual([{ field: 'value', before: '1', after: '0' }])
   })
 
   it('reads the changed fields in the server order', () => {

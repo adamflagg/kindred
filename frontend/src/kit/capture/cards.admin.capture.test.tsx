@@ -81,7 +81,9 @@ describe('card surfaces: admin', () => {
         <PermissionsTab {...makeProps()} />
       </MemoryRouter>
     )
-    const card = container.querySelector('div.divide-y.rounded-xl.border.bg-card')
+    const card = container.querySelector(
+      '[data-testid="perm-area-Summer and Weekend"] div.divide-y.rounded-xl.border.bg-card'
+    )
     if (!card) throw new Error('permissions card not found')
     expectFixture('card', 'permissions-tab-173', normalisedOuterHtml(card))
   })

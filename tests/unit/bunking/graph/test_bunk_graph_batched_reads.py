@@ -48,7 +48,7 @@ def test_every_camper_gets_a_node_with_person_fields_and_history() -> None:
     ids = [1001, 1002, 1003]
     rows = [
         history_row(1001, "main", "Session 1", "Cabin A-1", "aaa00000000001"),
-        history_row(1003, "taste", "Taste", "Cabin T-2", "aaa00000000002"),
+        history_row(1003, "taste", "Starter", "Cabin T-2", "aaa00000000002"),
     ]
     graph = _build(make_pb(ids, rows))
 

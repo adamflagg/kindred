@@ -24,13 +24,13 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
     resolvedUnitNames: ['Willow 1'],
     candidates: [
       {
-        sessionCmId: 9309515,
+        sessionCmId: 940000010,
         short: 'Family Camp 2',
         dateRange: 'Aug 20–23, 2026',
         isSuggested: true,
       },
       {
-        sessionCmId: 9309519,
+        sessionCmId: 940000012,
         short: 'Family Camp 6',
         dateRange: 'Sep 24–27, 2026',
         isSuggested: false,
@@ -138,7 +138,7 @@ describe('SessionAttributionRow', () => {
     await user.click(screen.getByRole('button', { name: /This is Family Camp 6/ }))
 
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(onConfirm).toHaveBeenCalledWith(9309519)
+    expect(onConfirm).toHaveBeenCalledWith(940000012)
   })
 
   it('disables every confirm action while a confirm is in flight', () => {
@@ -283,7 +283,7 @@ describe('SessionAttributionRow', () => {
    */
   describe('occupancy evidence', () => {
     const CONFLICT_CANDIDATE = {
-      sessionCmId: 9309514,
+      sessionCmId: 940000009,
       short: 'Family Camp 1',
       dateRange: 'May 22–25, 2026',
       isSuggested: false,
@@ -298,7 +298,7 @@ describe('SessionAttributionRow', () => {
       ],
     }
     const FREE_CANDIDATE = {
-      sessionCmId: 9309515,
+      sessionCmId: 940000010,
       short: 'Family Camp 2',
       dateRange: 'Aug 20–23, 2026',
       isSuggested: true,
@@ -306,7 +306,7 @@ describe('SessionAttributionRow', () => {
       occupants: [],
     }
     const NO_DATA_CANDIDATE = {
-      sessionCmId: 9309519,
+      sessionCmId: 940000012,
       short: 'Family Camp 6',
       dateRange: 'Sep 24–27, 2026',
       isSuggested: false,
@@ -574,7 +574,7 @@ describe('SessionAttributionRow', () => {
 
         await user.click(screen.getByRole('button', { name: /This is Family Camp 1/ }))
 
-        expect(onConfirm).toHaveBeenCalledWith(9309514)
+        expect(onConfirm).toHaveBeenCalledWith(940000009)
       })
 
       it('leaves an unconflicted candidate undimmed', () => {
