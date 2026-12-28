@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { renderHook, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
@@ -24,6 +24,7 @@ function renderControls(initialEntry: string, years = availableYears, year = cur
 const NONE = '/?priors='
 
 beforeEach(() => sessionStorage.clear())
+afterEach(() => vi.unstubAllGlobals())
 
 describe('useVelocityControls', () => {
   it('computes priorYearOptions as years < currentYear, sorted descending', () => {
@@ -210,11 +211,16 @@ describe('useVelocityControls', () => {
     const seasons = [2023, 2024, 2025, 2026, 2027]
 
     /** One browser tab: `open` starts it on a link, `setSeason` is the season picker, `goTo` the page tabs. */
-    function openTab(entry: string | { search: string; key: string }, season: number) {
+    function openTab(
+      entry: string | { search: string; key: string },
+      season: number,
+      useControls = useVelocityControls
+    ) {
       const seen: Array<{ year: number; compared: string }> = []
       const shown: { current: ReturnType<typeof useVelocityControls> | null } = { current: null }
-      const Page = ({ year }: { year: number }) => {
-        const controls = useVelocityControls(seasons, year)
+      const Page = () => {
+        const year = season
+        const controls = useControls(seasons, year)
         seen.push({ year, compared: controls.selectedPriorYears.join(',') })
         shown.current = controls
         return null
@@ -235,7 +241,7 @@ describe('useVelocityControls', () => {
       })
       function Pages() {
         // Keyed, so each page starts afresh, as the two real pages do.
-        const page = (key: string) => createElement(Page, { key, year: season })
+        const page = (key: string) => createElement(Page, { key })
         return createElement(
           Routes,
           null,
@@ -258,6 +264,12 @@ describe('useVelocityControls', () => {
           rerender()
         },
         goTo: (path: string) => act(() => void result.current.nav(path + result.current.at.search)),
+        /** The browser's Back. The season is in the link too, so it goes back in the same step. */
+        back: (year: number) =>
+          act(() => {
+            season = year
+            void result.current.nav(-1)
+          }),
       }
     }
 
@@ -365,6 +377,49 @@ describe('useVelocityControls', () => {
       tab.setSeason(2027)
       expect(tab.controls().selectedPriorYears).toEqual([2026])
     })
+
+    it('going Back does not turn the default into a pick', () => {
+      const tab = openTab('', 2026)
+      tab.goTo('/cancellations')
+      tab.setSeason(2027)
+      tab.back(2026)
+      expect(tab.link()).toBe('2025')
+      expect(tab.controls().implicitDefaultPrior).toBe(2025)
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+    })
+
+    it('a pick made after the default is still a pick on the other page and after going Back', () => {
+      const tab = openTab('', 2026)
+      tab.setSeason(2027)
+      act(() => tab.controls().togglePriorYear(2026))
+      act(() => tab.controls().togglePriorYear(2025))
+      tab.goTo('/cancellations')
+      expect(tab.controls().implicitDefaultPrior).toBeNull()
+      tab.back(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      expect(tab.controls().implicitDefaultPrior).toBeNull()
+    })
+
+    it.each([
+      ['navigate', 2025],
+      ['reload', 2026],
+    ])(
+      'a tab opened again by %s on another Analytics page compares with %i',
+      async (type, prior) => {
+        const before = openTab('', 2026)
+        vi.stubGlobal('performance', { getEntriesByType: () => [{ type }] })
+        vi.resetModules()
+        const fresh = await import('./useVelocityControls')
+        // Clicked through to from the page the link opened on, so the router's key is no longer the cold one.
+        const tab = openTab(
+          { search: before.search(), key: 'clicked' },
+          2027,
+          fresh.useVelocityControls
+        )
+        expect(tab.controls().selectedPriorYears).toEqual([prior])
+      }
+    )
 
     it('a default dropped for having no history comes back in another season', () => {
       const tab = openTab('', 2026)

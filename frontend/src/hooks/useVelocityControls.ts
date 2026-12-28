@@ -15,10 +15,19 @@ import { GENDER_BASIS_PARAM, parseGenderBasis } from '../components/velocity/vel
 const PRIORS_PARAM = 'priors'
 
 /**
- * The `priors=` this tab last wrote by itself. In the link the default reads like a pick, so this is what tells
- * them apart on the next Analytics page and after a reload.
+ * Every `priors=` this tab wrote by itself since staff last picked. In the link the default reads like a pick, so
+ * this is what tells them apart on the next Analytics page, after Back and after a reload.
  */
 const OWN_PRIORS_KEY = 'velocity-default-priors'
+// A link pasted into a used tab is a pick, also when it opens on another Analytics page: forget what the page
+// before it wrote. (jsdom has no navigation timing, whatever the types say.)
+const [opened] = (performance as Partial<Performance>).getEntriesByType?.('navigation') ?? []
+if ((opened as PerformanceNavigationTiming | undefined)?.type === 'navigate')
+  sessionStorage.removeItem(OWN_PRIORS_KEY)
+
+function readOwnPriors(): string[] {
+  return JSON.parse(sessionStorage.getItem(OWN_PRIORS_KEY) ?? '[]') as string[]
+}
 /** The router's key for a page opened cold (typed, pasted or shared link); a reload keeps the key it had. */
 const COLD_KEY = 'default'
 
@@ -50,9 +59,7 @@ export function useVelocityControls(availableYears: number[], currentYear: numbe
 
   // True until staff pick a prior year themselves.
   const [priorsAreDefault, setPriorsAreDefault] = useState(
-    () =>
-      priorsRaw === null ||
-      (location.key !== COLD_KEY && priorsRaw === sessionStorage.getItem(OWN_PRIORS_KEY))
+    () => priorsRaw === null || (location.key !== COLD_KEY && readOwnPriors().includes(priorsRaw))
   )
   // Years picked in another season, none of them earlier than this one: back to the default.
   const pickedNoneUsable =
@@ -83,7 +90,9 @@ export function useVelocityControls(availableYears: number[], currentYear: numbe
       return
     }
     if (ownPriors === null) return
-    sessionStorage.setItem(OWN_PRIORS_KEY, ownPriors)
+    const own = readOwnPriors()
+    if (!own.includes(ownPriors))
+      sessionStorage.setItem(OWN_PRIORS_KEY, JSON.stringify([...own, ownPriors]))
     if (priorsRaw === ownPriors) return
     setSearchParams(
       (prev) => {
