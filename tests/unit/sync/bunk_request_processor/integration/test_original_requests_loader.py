@@ -40,6 +40,80 @@ class TestOriginalRequest:
         # V2: source_field is the same as field (no mapping)
         assert req.source_field == "bunk_with"
 
+    def test_to_orchestrator_format_includes_required_fields(self):
+        """Should convert to orchestrator dict format with all required fields"""
+        req = OriginalRequest(
+            id="test1",
+            _requester_ref="person_123",
+            requester_cm_id=12345,
+            first_name="Test",
+            last_name="User",
+            preferred_name="Testy",
+            grade=5,
+            year=2025,
+            field="bunk_with",
+            content="wants to bunk with Sarah",
+            processed=None,
+            created=datetime.now(),
+            updated=datetime.now(),
+        )
+
+        result = req.to_orchestrator_format(session_cm_id=9876543)
+
+        assert result["requester_cm_id"] == 12345
+        assert result["first_name"] == "Test"
+        assert result["last_name"] == "User"
+        assert result["preferred_name"] == "Testy"
+        assert result["Grade"] == 5
+        assert result["year"] == 2025
+        assert result["bunk_with"] == "wants to bunk with Sarah"
+        assert result["_original_request_id"] == "test1"
+        assert result["_field"] == "bunk_with"
+
+    def test_to_orchestrator_format_maps_not_bunk_with(self):
+        """Should use V2 field name not_bunk_with as dict key"""
+        req = OriginalRequest(
+            id="test1",
+            _requester_ref="person_123",
+            requester_cm_id=12345,
+            first_name="Test",
+            last_name="User",
+            preferred_name=None,
+            grade=5,
+            year=2025,
+            field="not_bunk_with",
+            content="not with Jake",
+            processed=None,
+            created=datetime.now(),
+            updated=datetime.now(),
+        )
+
+        result = req.to_orchestrator_format(session_cm_id=9876543)
+
+        assert result["not_bunk_with"] == "not with Jake"
+
+    def test_to_orchestrator_format_maps_bunking_notes(self):
+        """Should use V2 field name bunking_notes as dict key"""
+        req = OriginalRequest(
+            id="test1",
+            _requester_ref="person_123",
+            requester_cm_id=12345,
+            first_name="Test",
+            last_name="User",
+            preferred_name=None,
+            grade=5,
+            year=2025,
+            field="bunking_notes",
+            content="prefers quiet cabin",
+            processed=None,
+            created=datetime.now(),
+            updated=datetime.now(),
+        )
+
+        result = req.to_orchestrator_format(session_cm_id=9876543)
+
+        assert result["bunking_notes"] == "prefers quiet cabin"
+
 
 class TestOriginalRequestsLoader:
     """Tests for OriginalRequestsLoader class"""

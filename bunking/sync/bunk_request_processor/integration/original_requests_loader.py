@@ -70,6 +70,28 @@ class OriginalRequest:
         """Source field name — same as self.field (V2 internal name)."""
         return self.field
 
+    def to_orchestrator_format(self, session_cm_id: int) -> dict[str, Any]:
+        """Convert to the format expected by RequestOrchestrator.
+
+        Args:
+            session_cm_id: Session CM ID for this person
+
+        Returns:
+            Dict in orchestrator's expected format
+        """
+        return {
+            "requester_cm_id": self.requester_cm_id,
+            "first_name": self.first_name,
+            "last_name": self.last_name,
+            "preferred_name": self.preferred_name,
+            "Grade": self.grade or 0,
+            "year": self.year,
+            self.field: self.content,
+            # Additional metadata
+            "_original_request_id": self.id,
+            "_field": self.field,
+        }
+
 
 class OriginalRequestsLoader:
     """Loads records from original_bunk_requests that need AI processing.

@@ -145,10 +145,7 @@ class TestWasBunkmateFlag:
         return AttendeeRepository(mock_pb)
 
     def test_find_prior_year_bunkmates_includes_was_bunkmate_flag(self, attendee_repo, mock_pb):
-        """find_prior_year_bunkmates should mark returned attendees with was_bunkmate=True.
-
-        This enables context_builder._filter_relevant_attendees to work correctly.
-        """
+        """find_prior_year_bunkmates should mark returned attendees with was_bunkmate=True."""
         # Setup mock for bunk_assignments query
         mock_assignment = Mock()
         mock_assignment.expand = {"bunk": Mock(name="B-3", id="bunk-id"), "person": Mock(cm_id=1002)}
@@ -171,14 +168,6 @@ class TestWasBunkmateFlag:
         if isinstance(result, list):
             for attendee in result:
                 assert attendee.get("was_bunkmate") is True
-
-    def test_get_session_attendees_marks_prior_bunkmates(self, attendee_repo, mock_pb):
-        """When getting session attendees, those who were prior bunkmates
-        of the requester should have was_bunkmate=True.
-        """
-        # This tests a potential enhancement to get_session_attendees
-        # to pre-mark bunkmates for context building
-        pass  # Placeholder - will implement based on chosen approach
 
 
 class TestLastYearKeywordDetection:

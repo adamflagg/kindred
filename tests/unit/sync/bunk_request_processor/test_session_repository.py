@@ -1,7 +1,6 @@
 """Tests for SessionRepository - Data access for camp sessions.
 
-These tests verify the session repository functionality, particularly
-the get_friendly_name method that mirrors monolith's _get_session_friendly_name."""
+These tests verify the session repository functionality."""
 
 from unittest.mock import MagicMock, Mock, patch
 
