@@ -73,7 +73,7 @@ Three reporting buckets today:
 
 ## Solver axis: `rule` + `weight_key`
 
-> **Both columns are consumed.** `weight_for(source, type, config)` resolves the multiplier for every evaluator (`direct_solver.py`, `objective_evaluator.py`, `score_evaluator.py`) and raises `ValueError` on a combo not in the registry; there is no source-keyed fallback. MP detection goes through `is_material_parent_request` / the contextual material set (`compute_material_request_ids`), and `staff_separation` asks `rule_for` which requests are `HARD_MNT`.
+> **Both columns are consumed.** `weight_for(source, type, config)` resolves the multiplier for every evaluator (`direct_solver.py`, `objective_evaluator.py`) and raises `ValueError` on a combo not in the registry; there is no source-keyed fallback. MP detection goes through `is_material_parent_request` / the contextual material set (`compute_material_request_ids`), and `staff_separation` asks `rule_for` which requests are `HARD_MNT`.
 
 Three rule kinds:
 
@@ -136,7 +136,7 @@ The stopping rule is the only thing that keeps the table from drifting back into
 
 - `bunking/solver/constraints/parent_paramount.py` — Tier 1 hard MSO (via the contextual material set, `compute_material_request_ids`).
 - `bunking/solver/constraints/staff_separation.py` — hard `HARD_MNT` separation (via `rule_for`).
-- `bunking/solver/score_evaluator.py` / `objective_evaluator.py` / `direct_solver.py` — objective terms (multipliers via `weight_for`).
+- `bunking/solver/objective_evaluator.py` / `direct_solver.py` — objective terms (multipliers via `weight_for`).
 - `bunking/solver/observability.py`, `bunking/solver/impossibility.py` — per-bucket request-density / impossibility histograms (via `classify_request`).
 - `bunking/satisfaction/aggregate.py` — bucket roll-ups for satisfaction totals (via `classify_request` + `COUNTED_BUCKETS`).
 - `bunking/satisfaction/api_shape.py` — `BucketCount` rows per bucket.

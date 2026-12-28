@@ -1,11 +1,11 @@
-"""Verify constraint modules and evaluators read penalty config via centralized accessors.
+"""Verify constraint modules and the evaluator read penalty config via centralized accessors.
 
 These tests pin the *plumbing* (how the value is read), not the *math* (how the
 penalty is applied to the OR-Tools cost or to the displayed score).
 
 Why this matters: we centralize config reads
 (`bunking.solver.penalties.{min_occupancy_penalty, min_occupancy_threshold}`)
-so the OR-Tools constraint modules and the post-solve evaluators cannot drift
+so the OR-Tools constraint modules and the post-solve evaluator cannot drift
 out of sync. If a future change reads the canonical key directly instead of
 calling the accessor, the centralization invariant breaks.
 
@@ -67,9 +67,9 @@ def test_grade_spread_module_has_no_config_reads():
 
 
 # --- Evaluator migration (Task 3.3, B1/B2/B4) ----------------------------------
-# The post-solve evaluators previously read four LEGACY keys with their own
+# The post-solve evaluator previously read four LEGACY keys with its own
 # hardcoded fallbacks (penalty.grade_spread, penalty.over_capacity,
-# penalty.under_occupancy, constraint.cabin_occupancy.minimum). They must now
+# penalty.under_occupancy, constraint.cabin_occupancy.minimum). It must now
 # read the four CANONICAL keys via the centralized accessors so the displayed
 # score matches what the OR-Tools constraints actually optimized.
 
@@ -82,16 +82,6 @@ def test_objective_evaluator_imports_centralized_accessors():
         "min_occupancy_threshold",
     ):
         assert hasattr(obj_mod, name), f"objective_evaluator.py must import {name} from bunking.solver.penalties"
-
-
-def test_score_evaluator_imports_centralized_accessors():
-    import bunking.solver.score_evaluator as score_mod
-
-    for name in (
-        "min_occupancy_penalty",
-        "min_occupancy_threshold",
-    ):
-        assert hasattr(score_mod, name), f"score_evaluator.py must import {name} from bunking.solver.penalties"
 
 
 def test_objective_evaluator_drops_legacy_penalty_keys():
@@ -115,29 +105,5 @@ def test_objective_evaluator_drops_legacy_penalty_keys():
     ):
         assert legacy_key not in src, (
             f"objective_evaluator.py still reads legacy key {legacy_key} — "
-            "must read the canonical key via the centralized accessor."
-        )
-
-
-def test_score_evaluator_drops_legacy_penalty_keys():
-    """The four legacy keys must no longer be read in score_evaluator."""
-    import inspect
-
-    import bunking.solver.score_evaluator as score_mod
-
-    src = inspect.getsource(score_mod)
-    for legacy_key in (
-        '"penalty.grade_spread"',
-        '"penalty.over_capacity"',
-        '"penalty.under_occupancy"',
-        '"constraint.cabin_occupancy.minimum"',
-        # Phase 2: cabin_capacity.{standard, max, mode, penalty} are gone.
-        '"constraint.cabin_capacity.standard"',
-        '"constraint.cabin_capacity.max"',
-        '"constraint.cabin_capacity.mode"',
-        '"constraint.cabin_capacity.penalty"',
-    ):
-        assert legacy_key not in src, (
-            f"score_evaluator.py still reads legacy key {legacy_key} — "
             "must read the canonical key via the centralized accessor."
         )

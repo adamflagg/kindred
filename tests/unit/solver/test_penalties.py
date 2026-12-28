@@ -1,8 +1,8 @@
 """Test the centralized penalty accessors.
 
 These accessors are the single source of truth for solver penalty config reads.
-Constraint modules (which add OR-Tools cost terms) and post-solve evaluators
-(which replicate the score) must read penalties through these functions so the
+Constraint modules (which add OR-Tools cost terms) and the post-solve evaluator
+(which replicates the score) must read penalties through these functions so the
 two paths cannot drift out of sync.
 """
 

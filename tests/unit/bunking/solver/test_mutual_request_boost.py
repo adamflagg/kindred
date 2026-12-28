@@ -369,8 +369,7 @@ def test_evaluator_disabled_boost_via_config_1():
 
 # ---------------------------------------------------------------------------
 # Solver source inspection — light guard that the new config key is consumed
-# in add_objective. Full integration coverage lives in test_score_evaluator.py
-# golden tests.
+# in add_objective. The numbers are pinned on the evaluator, above.
 # ---------------------------------------------------------------------------
 
 
@@ -412,116 +411,6 @@ def test_add_objective_filters_mutual_pairs_through_possible_requests():
     )
 
 
-# ---------------------------------------------------------------------------
-# score_evaluator.py — third evaluator path, must mirror the same boost as
-# the solver (else baseline-regression goldens silently drift on reciprocal
-# pairs). The boost is "always-on" so it has to land here too.
-# ---------------------------------------------------------------------------
-
-
-class _ScoreEvalConfig:
-    """Config stub for score_evaluator tests. Keeps source multipliers at 1.0
-    so the test math reduces to BASE × mutual × slot."""
-
-    def __init__(self, mutual_boost: float = 2.0):
-        self._values: dict[str, Any] = {
-            "objective.enable_first_boost": 1,
-            "objective.mutual_request_boost": mutual_boost,
-            "objective.source_multipliers.share_bunk_with": 1.0,
-            "objective.source_multipliers.do_not_share_with": 1.0,
-            "objective.source_multipliers.bunking_notes": 1.0,
-            "objective.source_multipliers.internal_notes": 1.0,
-            "objective.source_multipliers.socialize_preference": 1.0,
-            "constraint.grade_spread.max_spread": 99,
-            "constraint.grade_spread.penalty": 0,
-            "constraint.cabin_minimum_occupancy.penalty": 0,
-            "constraint.cabin_capacity.penalty": 0,
-            "constraint.cabin_capacity.standard": 12,
-        }
-
-    def get_int(self, key: str, default: int = 0) -> int:
-        v = self._values.get(key, default)
-        return int(v) if v is not None else default
-
-    def get_float(self, key: str, default: float = 0.0) -> float:
-        v = self._values.get(key, default)
-        return float(v) if v is not None else default
-
-    def get_str(self, key: str, default: str = "") -> str:
-        v = self._values.get(key, default)
-        return str(v) if v is not None else default
-
-    def get_bool(self, key: str, default: bool = False) -> bool:
-        v = self._values.get(key, default)
-        return bool(v) if v is not None else default
-
-
-def _se_req(requester: int, requestee: int, request_type: str = "bunk_with") -> dict[str, Any]:
-    return {
-        "id": f"r{requester}_{requestee}",
-        "requester_id": requester,
-        "requestee_id": requestee,
-        "request_type": request_type,
-        "is_first_requested": True,
-        "source_field": None,
-    }
-
-
-def _run_score_evaluator(
-    stub: _ScoreEvalConfig,
-    requests: list[dict[str, Any]],
-    assignments: list[dict[str, Any]],
-    persons: list[dict[str, Any]],
-    bunks: list[dict[str, Any]],
-) -> Any:
-    """Install the stub via ConfigLoader.use so the centralized accessors in
-    score_evaluator._calculate_penalties (grade_spread_penalty, etc.) read
-    from it. Without this, CI without a seeded DB fails on missing keys."""
-    from bunking.config import ConfigLoader
-    from bunking.solver.score_evaluator import evaluate_scenario_score
-
-    with ConfigLoader.use(stub):  # type: ignore[arg-type]
-        return evaluate_scenario_score(requests, assignments, persons, bunks, config=stub)
-
-
-def test_score_evaluator_mutual_bunk_with_doubles_weight():
-    """score_evaluator must apply the mutual boost — without this the third
-    evaluator path silently undercounts mutual pairs vs. the solver and
-    objective_evaluator. Both A↔B in the same bunk; default boost 2.0."""
-    requests = [_se_req(1, 2), _se_req(2, 1)]
-    assignments = [{"person_cm_id": 1, "bunk_cm_id": 100}, {"person_cm_id": 2, "bunk_cm_id": 100}]
-    persons = [{"cm_id": 1, "grade": 5}, {"cm_id": 2, "grade": 5}]
-    bunks = [{"cm_id": 100, "max_size": 12}]
-    result = _run_score_evaluator(_ScoreEvalConfig(), requests, assignments, persons, bunks)
-
-    expected_per_request = int(BASE_REQUEST_WEIGHT * 1.0 * 2.0 * FIRST_REQUEST_MULTIPLIER)
-    assert result.request_satisfaction_score == 2 * expected_per_request
-
-
-def test_score_evaluator_one_way_bunk_with_no_boost():
-    """One-way request gets no boost — baseline slot-0 weight only."""
-    requests = [_se_req(1, 2)]
-    assignments = [{"person_cm_id": 1, "bunk_cm_id": 100}, {"person_cm_id": 2, "bunk_cm_id": 100}]
-    persons = [{"cm_id": 1, "grade": 5}, {"cm_id": 2, "grade": 5}]
-    bunks = [{"cm_id": 100, "max_size": 12}]
-    result = _run_score_evaluator(_ScoreEvalConfig(), requests, assignments, persons, bunks)
-
-    expected = int(BASE_REQUEST_WEIGHT * 1.0 * 1.0 * FIRST_REQUEST_MULTIPLIER)
-    assert result.request_satisfaction_score == expected
-
-
-def test_score_evaluator_disabled_boost_via_config_1():
-    """objective.mutual_request_boost=1.0 disables the boost in-place."""
-    requests = [_se_req(1, 2), _se_req(2, 1)]
-    assignments = [{"person_cm_id": 1, "bunk_cm_id": 100}, {"person_cm_id": 2, "bunk_cm_id": 100}]
-    persons = [{"cm_id": 1, "grade": 5}, {"cm_id": 2, "grade": 5}]
-    bunks = [{"cm_id": 100, "max_size": 12}]
-    result = _run_score_evaluator(_ScoreEvalConfig(mutual_boost=1.0), requests, assignments, persons, bunks)
-
-    expected_per_request = int(BASE_REQUEST_WEIGHT * 1.0 * 1.0 * FIRST_REQUEST_MULTIPLIER)
-    assert result.request_satisfaction_score == 2 * expected_per_request
-
-
 def test_mutual_boost_schema_floor_is_one():
     """Defense-in-depth: schema must not allow values below 1.0. A boost <1.0
     would inversely downweight reciprocated requests vs. one-way ones — the
@@ -533,57 +422,3 @@ def test_mutual_boost_schema_floor_is_one():
         f"mutual_request_boost min_value must be 1.0 (got {entry.min_value}) — "
         "anything lower inversely downweights mutual pairs"
     )
-
-
-def test_score_evaluator_unsatisfied_first_pick_does_not_promote_second():
-    """#1524: slot-index alignment with solver.
-
-    Same setup as the objective_evaluator twin test: A→B (first-pick) is
-    unsatisfied (B in a different bunk); A→C (second-pick) is satisfied.
-    The solver scores A→C at SECOND_REQUEST_MULTIPLIER (5x); pre-fix
-    score_evaluator only appends satisfied requests to `person_satisfaction`,
-    so A→C lands at i=0 → FIRST_REQUEST_MULTIPLIER (10x). 2x overcount.
-
-    Post-fix, all requests are appended (with their is_satisfied flag), the
-    diminishing-returns loop skips unsatisfied via `continue` but preserves
-    `i`, and A→C lands at i=1 matching the solver.
-    """
-    requests = [
-        _se_req(1, 2),  # A→B first-pick (is_first_requested=True via _se_req default)
-        {  # A→C — explicitly NOT first-pick to force B ahead in sort
-            "id": "r1_3",
-            "requester_id": 1,
-            "requestee_id": 3,
-            "request_type": "bunk_with",
-            "is_first_requested": False,
-            "source_field": None,
-        },
-    ]
-    assignments = [
-        {"person_cm_id": 1, "bunk_cm_id": 100},  # A
-        {"person_cm_id": 2, "bunk_cm_id": 200},  # B in different bunk → A→B unsat
-        {"person_cm_id": 3, "bunk_cm_id": 100},  # C with A → A→C sat
-    ]
-    persons = [{"cm_id": 1, "grade": 5}, {"cm_id": 2, "grade": 5}, {"cm_id": 3, "grade": 5}]
-    bunks = [{"cm_id": 100, "max_size": 12}, {"cm_id": 200, "max_size": 12}]
-    result = _run_score_evaluator(_ScoreEvalConfig(), requests, assignments, persons, bunks)
-
-    expected = int(BASE_REQUEST_WEIGHT * 1.0 * SECOND_REQUEST_MULTIPLIER)
-    assert result.request_satisfaction_score == expected, (
-        f"Expected {expected} (BASE × SECOND, matching solver), got "
-        f"{result.request_satisfaction_score} — score_evaluator is treating "
-        "satisfied second-pick as slot 0 instead of slot 1"
-    )
-
-
-def test_score_evaluator_not_bunk_with_never_boosts():
-    """Reciprocal not_bunk_with must NOT be boosted (symmetric by intent)."""
-    requests = [_se_req(1, 2, "not_bunk_with"), _se_req(2, 1, "not_bunk_with")]
-    # Place in different bunks so both not_bunk_with are satisfied.
-    assignments = [{"person_cm_id": 1, "bunk_cm_id": 100}, {"person_cm_id": 2, "bunk_cm_id": 200}]
-    persons = [{"cm_id": 1, "grade": 5}, {"cm_id": 2, "grade": 5}]
-    bunks = [{"cm_id": 100, "max_size": 12}, {"cm_id": 200, "max_size": 12}]
-    result = _run_score_evaluator(_ScoreEvalConfig(), requests, assignments, persons, bunks)
-
-    expected_per_request = int(BASE_REQUEST_WEIGHT * 1.0 * 1.0 * FIRST_REQUEST_MULTIPLIER)
-    assert result.request_satisfaction_score == 2 * expected_per_request

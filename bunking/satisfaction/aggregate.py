@@ -184,7 +184,6 @@ def camper_satisfaction(
             satisfied, detail = evaluate_request(req, person_to_bunk, bunkmate_grades=bunkmate_grades)
         except ValueError as exc:
             # One malformed row should not 500 the whole /api/satisfaction call.
-            # Solver's score_evaluator wraps with the same try/except — match that.
             logger.warning(
                 "treating request as unsatisfied: %s (request_id=%s)",
                 exc,

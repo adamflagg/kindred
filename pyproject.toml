@@ -46,11 +46,6 @@ dependencies = [
     "PyYAML>=6.0.3",
     # Auth
     "PyJWT[crypto]>=2.13.0",
-    # CLI & utilities
-    "rich>=15.0.0",
-    "tqdm>=4.70.2",
-    # Scheduling
-    "APScheduler>=3.11.3",
     # File processing
     "openpyxl>=3.1.5",
     # System

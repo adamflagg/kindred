@@ -36,7 +36,7 @@ def test_solver_constraint_module_imports_constant() -> None:
     # - add_grade_spread_constraints (hard path)
     # - add_grade_spread_soft_constraint (soft path)
     # - GradeCompatibilityImpossibility._max_gap (pre-flight pair detector)
-    # - objective_evaluator + score_evaluator mirrors
+    # - the objective_evaluator mirror
     assert "constraint.grade_spread.max_spread" not in source, (
         "phantom key constraint.grade_spread.max_spread is still referenced"
     )
@@ -84,11 +84,11 @@ def test_evaluator_grade_spread_mirror_is_deleted() -> None:
     )
 
 
-def test_score_evaluator_grade_spread_b3_block_is_deleted() -> None:
-    """score_evaluator's B3-fix block at lines 260-281 is obsolete dead weight."""
-    from bunking.solver import score_evaluator
+def test_evaluator_charges_no_grade_spread_penalty() -> None:
+    """The evaluator neither reads a grade_spread key nor reports such a penalty."""
+    from bunking.solver import objective_evaluator
 
-    source = inspect.getsource(score_evaluator._calculate_penalties)
+    source = inspect.getsource(objective_evaluator)
     # No live code that registers a grade_spread penalty key on the dict
     assert 'penalties["grade_spread"]' not in source
     assert "penalties['grade_spread']" not in source
