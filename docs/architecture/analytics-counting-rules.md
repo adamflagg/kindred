@@ -47,6 +47,19 @@ cancellations, or that compares one season with another.
   leave its all-gender cabin in March and join its other cabins in April. Velocity and Trends > Cancellations count no cancellation
   for them either: they moved inside the session.
   A program that ran in parts is the exception: its row counts the camper throughout.
+
+### Cancelled in detail
+
+- **Only a camper who left counts** (owner, 2026-12-28). One still enrolled on the same row (`lineage_row_map`: a session with its
+  all-gender cabins, or the parts of one program) only moved inside it. That is no cancellation on any card, chart, rate or list, in any
+  season, on both sides of a comparison: `who_left` in `api/services/reconstruction.py`. A camper who moved in one session and also left
+  another counts, for the one they left. `tests/unit/api/test_enrolled_agreement.py` holds every page to it.
+- On a past day this asks who was enrolled on that day: a camper who had left the all-gender cabin by then and joined the other cabins
+  later counts as cancelled on the days between, on Registration > Cancellations and Overview.
+- **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
+  camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
+- **A camper who cancelled two sessions has one registration day, the earlier one** (owner, 2026-12-28), in the registration months and
+  in the days to cancellation, which run to that registration's own cancellation. The camper list shows the same day.
 - **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
   people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
   (`api/services/family_camp_people.py`). When siblings' forms give different numbers, only the forms of children on that

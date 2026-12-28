@@ -408,9 +408,9 @@ class TestBySessionBarIsTheWholeRow:
         assert sorted(a.person_id for a in result) == [4, 5]
 
     @pytest.mark.asyncio
-    async def test_a_cancellation_bar_leaves_out_a_person_who_moved_within_the_program(self) -> None:
-        """A person who left one part for another and stayed is not cancelled on the row, so not on its list; the
-        page's total list still names them (owner ruling: moving within the program is not a cancel)."""
+    async def test_a_person_who_moved_within_the_program_is_on_no_cancelled_list(self) -> None:
+        """A person who left one part for another and stayed is not cancelled (owner ruling: moving within the program
+        is not a cancel): not on the row's list, and not on the total's (owner, 2026-12-28)."""
         persons = {4: Person(4), 5: Person(5)}
         cancelled = [_att(4, PART_A, "cancelled"), _att(5, PART_B, "cancelled")]
         repo = _row_repo({"cancelled": cancelled, "enrolled": [_att(4, PART_B)]}, persons)
@@ -424,7 +424,7 @@ class TestBySessionBarIsTheWholeRow:
         )
 
         assert [a.person_id for a in bar] == [5]
-        assert sorted(a.person_id for a in total) == [4, 5]
+        assert [a.person_id for a in total] == [5]
 
     @pytest.mark.asyncio
     async def test_a_move_to_an_ag_cabin_outside_the_types_picked_still_leaves_the_row(self) -> None:

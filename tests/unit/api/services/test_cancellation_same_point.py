@@ -177,11 +177,12 @@ class TestCancellationsSamePoint:
     async def test_an_opening_date_reads_the_same_day_and_not_the_day_after(self) -> None:
         """Owner, 2026-12-22: "align cancellations compare with day-to-day too". A cancellation has its own day."""
         repo = _repo()
-        repo.fetch_attendees.side_effect = None
-        repo.fetch_attendees.return_value = [
-            _att(1000001, 1000, "cancelled", "2024-11-12", "2024-11-12"),
-            _att(1000002, 1000, "cancelled", "2024-11-12", "2024-11-13"),
-        ]
+        for read in (repo.fetch_attendees, repo.fetch_attendees_with_dates):
+            read.side_effect = None
+            read.return_value = [
+                _att(1000001, 1000, "cancelled", "2024-11-12", "2024-11-12"),
+                _att(1000002, 1000, "cancelled", "2024-11-12", "2024-11-13"),
+            ]
         result = await CancellationService(repo).calculate_cancellations(
             PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2025, 11, 12)
         )
@@ -418,8 +419,8 @@ class TestAProgramRowAtTheSamePoint:
 
         assert result.prior_basis == "same_point"
         assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(9100041, 1)]
-        # The whole-page card is unchanged: both had a cancellation dated by the cutoff
-        assert result.total_cancelled == 2
+        # The card says the same (owner, 2026-12-28): the other camper still held a part that day
+        assert result.total_cancelled == 1
 
     @pytest.mark.asyncio
     async def test_once_every_part_is_cancelled_the_person_counts_on_the_row(self) -> None:

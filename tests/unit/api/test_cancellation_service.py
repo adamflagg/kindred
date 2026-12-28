@@ -9,6 +9,7 @@ Tests verify:
 - Registration month breakdown (cancellations grouped by effective_date month)
 """
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -926,6 +927,66 @@ class TestOneRowPerProgram:
         assert [(s.total_cancelled, s.was_enrolled) for s in result.by_session] == [(1, 1)]
 
 
+class TestACamperWhoCancelledTwoSessions:
+    """One camper, one registration day: the earlier one, as the list shows it (owner, 2026-12-28)."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("read_first", ["earlier", "later"])
+    async def test_the_earlier_registration_counts_whichever_is_read_first(
+        self, cancellation_service, mock_repository, sample_persons, sample_sessions, read_first
+    ):
+        def left(cm_id: int, applied: str, cancelled: str) -> Mock:
+            return create_mock_attendee(
+                101,
+                session_cm_id=cm_id,
+                session=sample_sessions[cm_id],
+                status="cancelled",
+                effective_date=applied,
+                enrollment_date=f"{cancelled} 20:00:00.000Z",
+            )
+
+        records = [left(1002, "2025-11-20", "2026-04-19"), left(1003, "2026-02-10", "2026-03-20")]
+        mock_repository.fetch_attendees.side_effect = lambda year, status_filter=None: (
+            (records if read_first == "earlier" else records[::-1]) if status_filter != "enrolled" else []
+        )
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026)
+
+        assert result.total_cancelled == 1
+        assert [(m.month, m.count) for m in result.by_registration_month] == [("Nov 2025", 1)]
+        # That registration's own cancellation: Nov 20 to Apr 19, though the later one was cancelled in March
+        assert result.avg_days_to_cancellation == 150
+        assert [b.label for b in result.time_to_cancellation_buckets if b.count] == ["90\u2013180 days"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("order", [1, -1])
+    async def test_two_registrations_sent_in_on_one_day_read_the_first_cancellation(
+        self, cancellation_service, mock_repository, sample_persons, sample_sessions, order
+    ):
+        records = [
+            create_mock_attendee(
+                101,
+                session_cm_id=cm_id,
+                session=sample_sessions[cm_id],
+                status="cancelled",
+                effective_date="2025-11-20",
+                enrollment_date=f"{cancelled} 20:00:00.000Z",
+            )
+            for cm_id, cancelled in ((1002, "2025-11-30"), (1003, "2026-03-20"))
+        ]
+        mock_repository.fetch_attendees.side_effect = lambda year, status_filter=None: (
+            records[::order] if status_filter != "enrolled" else []
+        )
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026)
+
+        assert result.avg_days_to_cancellation == 10
+
+
 # ============================================================================
 # Moving within a program is not a cancellation (#3550, owner ruling:
 # "moving within TLI does not count as a cancel")
@@ -966,10 +1027,8 @@ class TestMovingWithinAProgram:
         assert rows == [(9100021, 1, 0, 1)]
 
     @pytest.mark.asyncio
-    async def test_the_total_cancelled_card_still_counts_the_mover(
-        self, cancellation_service, mock_repository, sample_persons
-    ):
-        """The whole-page card counts every cancelled record's person, as it always has; only the rows move."""
+    async def test_every_card_leaves_the_mover_out(self, cancellation_service, mock_repository, sample_persons):
+        """The cards count who left, as the rows do (owner, 2026-12-28)."""
         sessions = _route_sessions()
         cancelled = [_cancelled(101, sessions, 9100021), _cancelled(102, sessions, 9100021)]
         enrolled = [_enrolled(101, sessions, 9100022)]
@@ -978,8 +1037,37 @@ class TestMovingWithinAProgram:
 
         result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
 
-        assert result.total_cancelled == 2
-        assert (result.has_other_sessions, result.no_other_sessions) == (1, 1)
+        assert result.total_cancelled == 1
+        assert (result.has_other_sessions, result.no_other_sessions) == (0, 1)
+        assert (result.session_swap_count, result.true_departure_count) == (0, 1)
+        assert [(g.grade, g.count) for g in result.by_grade] == [(6, 1)]
+        assert sum(g.count for g in result.by_gender) == 1
+        assert sum(m.count for m in result.by_registration_month) == 1
+
+    @pytest.mark.asyncio
+    async def test_a_mover_who_also_left_a_session_counts_for_that_one_alone(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        """The day applied, and the status before cancelling, are those of the session they left, not of the move."""
+        sessions = _route_sessions()
+        moved, left = _cancelled(101, sessions, 9100021), _cancelled(101, sessions, 9100061)
+        moved.effective_date, left.effective_date = "2025-11-20", "2026-02-10"
+        _moves_repo(mock_repository, sessions, [moved, left], [_enrolled(101, sessions, 9100022)])
+        changes = [
+            SimpleNamespace(person_id=101, old_status=old, new_status="cancelled", expand={"session": sessions[cm_id]})
+            for old, cm_id in (("enrolled", 9100021), ("waitlisted", 9100061))
+        ]
+        mock_repository.fetch_status_history = AsyncMock(
+            side_effect=lambda year, old_status=None, new_statuses=None: changes if "cancelled" in new_statuses else []
+        )
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["main", "tli"])
+
+        assert (result.total_cancelled, result.has_other_sessions) == (1, 1)
+        assert (result.was_enrolled, result.was_waitlisted) == (0, 1)
+        assert [m.month for m in result.by_registration_month] == ["Feb 2026"]
+        assert [(s.session_cm_id, s.was_enrolled, s.was_waitlisted) for s in result.by_session] == [(9100061, 0, 1)]
 
     @pytest.mark.asyncio
     async def test_a_person_who_left_every_part_is_cancelled_once(
@@ -1030,4 +1118,4 @@ class TestMovingWithinAProgram:
         result = await cancellation_service.calculate_cancellations(year=2026)
 
         assert result.by_session == []
-        assert result.total_cancelled == 1
+        assert result.total_cancelled == 0

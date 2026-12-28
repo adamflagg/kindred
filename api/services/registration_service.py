@@ -44,6 +44,7 @@ from api.utils.session_metrics import (
     filter_attendees_by_session,
     find_ag_sessions_for_parent,
     get_session_from_expand,
+    lineage_row_map,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
@@ -68,6 +69,7 @@ from .extractors import (
     is_new_camper,
     summers_at_camp_by_person,
 )
+from .reconstruction import who_left
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
 from .season_pairing import (
     PickedSessions,
@@ -187,13 +189,14 @@ class RegistrationService:
         # The sessions counted with the picked one: its AG cabins, and with all_parts every other part's too
         with_picked_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
         compared: PickedSessions | None = None
+        lineages = await load_session_lineages(self.repo)
         if session_cm_id is not None and picked_in is not None and picked_in != year:
-            pick = SessionPick(year=picked_in, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            pick = SessionPick(year=picked_in, cm_id=session_cm_id, lineages=lineages)
             compared = pick_in_season(pick, await self.repo.fetch_sessions(picked_in, None), sessions_all, year)
             # The pick's id means nothing in this season: the sessions it compares with say what counts
             session_cm_id, with_picked_ids = None, set()
         elif all_parts and session_cm_id is not None:
-            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=lineages)
             with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, duration, year=year)
         duration_session_ids = resolve_duration_sessions(sessions, duration) if duration else None
 
@@ -239,6 +242,13 @@ class RegistrationService:
             cancelled_attendees = cast(list[Any], results[3])
             persons = cast(dict[int, Any], results[4])
             availability_config = cast(list[Any], results[5])
+
+        # Cancelled = left: a move inside a session (its AG cabins, its parts) is none. Asked of every enrolled record,
+        # before the scope below.
+        in_scope = {sid: s for sid, s in sessions.items() if restrict_ids is None or sid in restrict_ids}
+        cancelled_attendees = who_left(
+            cancelled_attendees, enrolled_attendees, lineage_row_map(in_scope, lineages, year)
+        )
 
         # Filter attendees by session (cohort-gated: off-season teens excluded)
         combined_attendees = filter_attendees_by_session(
