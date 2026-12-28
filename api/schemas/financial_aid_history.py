@@ -16,7 +16,9 @@ HistoryKind = Literal["rules", "offers", "money", "holds", "grants", "intake"]
 
 class HistoryCountOut(BaseModel):
     entity: str  # the aid_* collection
-    action: str  # the logged action ("post", "approve", "save", "update", ...)
+    # The logged action ("post", "approve", "save", "update", ...), told apart where one code covers different acts
+    # (season_history.shown_action: "award_round_1", "award_type", "match_removed").
+    action: str
     rows: int
 
 
@@ -95,7 +97,7 @@ class HistoryRowOut(BaseModel):
     at: datetime
     entity: str
     entity_id: str
-    action: str
+    action: str  # as HistoryCountOut.action
     actor: str
     reason: str
     before: dict[str, Any] | None

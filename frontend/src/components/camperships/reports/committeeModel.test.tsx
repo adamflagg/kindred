@@ -163,6 +163,34 @@ describe('the phase table (RPT-1; owner N2)', () => {
     expect(texts(past)[0]).toBe('2026 · P')
   })
 
+  it("marks each table's seasons from its own rows: r where the old sheets are the source, P beside them", () => {
+    // Production's shape: the phases start with the first season on the dashboard, the budget table goes further back.
+    const older = {
+      ...COMMITTEE,
+      phases: COMMITTEE.phases.filter((p) => p.basis === 'P'),
+    }
+    expect(phaseRows(older, 'budget').map((r) => drawn(r.cells[0]))).toEqual(['2027to date'])
+    const budget = new Set(budgetRows(older, 'all').map((r) => drawn(r.cells[0])))
+    expect(budget).toEqual(new Set(['2026r', '2027P · to date']))
+    const applications = new Set(applicationRows(older, 'pool').map((r) => drawn(r.cells[0])))
+    expect(applications).toEqual(new Set(['2026r', '2027P · to date']))
+    const appeals = new Set(appealsRows(older, 'pool').map((r) => drawn(r.cells[0])))
+    expect(appeals).toEqual(new Set(['2026r', '2027P · to date']))
+  })
+
+  it('keeps the r when every season of a table comes from the old sheets', () => {
+    const allTyped = {
+      ...COMMITTEE,
+      phases: [],
+      budget: COMMITTEE.budget.filter((b) => b.basis === 'r'),
+    }
+    expect(budgetRows(allTyped, 'all').map((r) => drawn(r.cells[0]))).toEqual(['2026r'])
+  })
+
+  it('points the budget table, where the old seasons are, at the note that says what the mark means', () => {
+    expect(budgetColumns(noteOf)[0]).toMatchObject({ header: 'Season', note: 4 })
+  })
+
   it("heads the phase columns with the read's own labels, today's words only with no row (owner N2)", () => {
     const relabelled = {
       ...COMMITTEE,

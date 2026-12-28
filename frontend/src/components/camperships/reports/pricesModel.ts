@@ -27,6 +27,13 @@ export const PRICES_DESCRIPTION =
 export const PRICES_READING =
   "The seasons show what moved together. They can't show that a price changed who came."
 
+/**
+ * What Aid holds that the rest of the row doesn't. Development's summer group takes every teen program, the winter
+ * retreat included (session type "teen"); Analytics' summer counts, which the other columns are, don't.
+ */
+export const PRICES_RETREAT =
+  "Aid includes the winter retreat's, as on Development. Fees, Enrolled and Waitlist leave the retreat out."
+
 export function pricesColumns(noteOf: NoteOf): ReportColumn[] {
   const price = 'Price'
   const money = 'Fees and aid'

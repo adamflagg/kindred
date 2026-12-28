@@ -294,6 +294,48 @@ describe('who, what kind, and the action words', () => {
     )
   })
 
+  it('says which act a decision row was: a round’s amount, an award type, a match (bug 153)', () => {
+    const words = (code: string) => actionWords('aid_decisions', code)
+    // The server tells one logged `award` or `match` apart by what the row recorded.
+    expect(words('award_round_1')).toBe('Round 1 amount entered')
+    expect(words('award_round_2')).toBe('Round 2 amount entered')
+    expect(words('award_type')).toBe('Award type set')
+    expect(words('unmark')).toBe('Award type removed')
+    expect(words('match')).toBe('Match entered')
+    expect(words('match_removed')).toBe('Match removed')
+    expect(words('match_post')).toBe('Match posted')
+    expect(words('match_unpost')).toBe('Match Posted undone')
+    expect(words('lower')).toBe('Lowered for the cost')
+    const op = {
+      ...OP_POSTED,
+      counts: [{ entity: 'aid_decisions', action: 'award_type', rows: 1 }],
+      summary: '1 request · 1 family',
+    }
+    expect(operationWords(op).what).toBe('Award type set · 1 request · 1 family')
+  })
+
+  it('names what a match, its Posted tick and a lowering recorded, and an award type in words', () => {
+    const fields = (action: string, after: Record<string, unknown>) =>
+      rowView(
+        row({
+          entity: 'aid_decisions',
+          entity_id: 'req000000000011:1',
+          action,
+          after,
+          changes: Object.entries(after).map(([key, value]) => ({
+            path: [key],
+            kind: 'added' as const,
+            after: value,
+          })),
+        })
+      ).lines
+    expect(fields('match', { amount: '400' })).toEqual(['Match: $400'])
+    expect(fields('match_removed', { amount: '0' })).toEqual(['Match: $0'])
+    expect(fields('match_post', { amount: '400' })).toEqual(['Locked match: $400'])
+    expect(fields('lower', { amount: '900' })).toEqual(['Locked amount: $900'])
+    expect(fields('award_type', { decision_type: 'full_cost' })).toEqual(['Award type: Full cost'])
+  })
+
   it("words a gap row's Mark Reviewed and its undo in staff words (OD-19)", () => {
     expect(actionWords('aid_intake_gap_reviews', 'review_intake_gap')).toBe(
       'Marked reviewed: no request needed'
@@ -1025,6 +1067,139 @@ describe('the opened row (spec §7.2 D)', () => {
       round: 'R1',
       amount: 1420,
     })
+  })
+
+  it('lists what each of 3+ updated requests changed, never a table of dashes (bug 33)', () => {
+    const changed = (n: number, action: string, after: Record<string, unknown>) =>
+      row({
+        entity: 'aid_requests',
+        entity_id: `req${String(n).padStart(12, '0')}`,
+        action,
+        after,
+        camper_name: 'Emma Johnson',
+        household_cm_id: 1000001,
+        request_id: `req${String(n).padStart(12, '0')}`,
+        changes: [{ path: ['status'], kind: 'changed', before: 'unmatched', after: 'active' }],
+      })
+    const updates = [1, 2, 3].map((n) => changed(n, 'update', { status: 'active' }))
+    const { groups, rest } = compactGroups(updates, LIVE)
+    expect(groups).toEqual([])
+    expect(rest).toEqual(updates)
+    expect(changeItems(rowView(first(rest)))).toEqual([
+      { label: 'Status', before: 'Unmatched', after: 'Active' },
+    ])
+    // A created request records its ask, so three or more keep their table.
+    const created = compactGroups(
+      [1, 2, 3].map((n) => changed(n, 'create', { ask: 1200 })),
+      LIVE
+    )
+    expect(created.rest).toEqual([])
+    expect(created.groups[0]).toMatchObject({ amountLabel: 'Ask', total: 3600 })
+  })
+
+  it('says what an intake run changed on a request: its flags in words, its answers by name only (bug 33)', () => {
+    const view = rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'update',
+        before: { flags: [], equity: { bipoc: null, pronouns: '' }, answers: { rent: '1' } },
+        after: {
+          flags: [{ code: 'awaiting_approved_rules', detail: { sections: ['cost'] } }],
+          equity: { bipoc: 'yes', pronouns: 'they' },
+          answers: { rent: '2' },
+        },
+        changes: [
+          { path: ['answers', 'rent'], kind: 'changed', before: '1', after: '2' },
+          { path: ['equity', 'bipoc'], kind: 'changed', before: null, after: 'yes' },
+          { path: ['equity', 'pronouns'], kind: 'changed', before: '', after: 'they' },
+          {
+            path: ['flags'],
+            kind: 'changed',
+            before: [],
+            after: [{ code: 'awaiting_approved_rules', detail: { sections: ['cost'] } }],
+          },
+        ],
+      })
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Flags', before: null, after: 'Awaiting rules' },
+      { label: 'Form answers', before: null, after: 'changed' },
+      { label: 'Equity answers', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
+    // A created request holds them all, so it still only counts them.
+    const created = rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'create',
+        after: { equity: { bipoc: 'yes' } },
+        changes: [{ path: ['equity', 'bipoc'], kind: 'added', after: 'yes' }],
+      })
+    )
+    expect(changeItems(created)).toEqual([])
+    expect(created.hidden).toBe(1)
+  })
+
+  /** An intake update as the log diffs it: one change per top-level field. */
+  const intakeUpdate = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+    rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'update',
+        before,
+        after,
+        changes: Object.keys(after).map((key) => ({
+          path: [key],
+          kind: 'changed' as const,
+          before: before[key],
+          after: after[key],
+        })),
+      }),
+      new Map([[1000002, { name: 'Session 2', session_type: 'main' }]])
+    )
+
+  it('says a flag whose details alone changed did, never the same words twice', () => {
+    const flag = (candidates: number[]) => [{ code: 'unmatched_session', detail: { candidates } }]
+    const view = intakeUpdate({ flags: flag([]) }, { flags: flag([1000002]) })
+    expect(changeItems(view)).toEqual([
+      { label: 'Flags', before: null, after: 'Session unclear (details changed)' },
+    ])
+  })
+
+  it('reads a request with no session as no session, never as session 0', () => {
+    expect(changeItems(intakeUpdate({ session_cm_id: 0 }, { session_cm_id: 1000002 }))).toEqual([
+      { label: 'Session', before: null, after: 'Session 2' },
+    ])
+    expect(changeItems(intakeUpdate({ session_cm_id: 1000002 }, { session_cm_id: 0 }))).toEqual([
+      { label: 'Session', before: 'Session 2', after: '—' },
+    ])
+  })
+
+  it('names answers that arrived or went whole, as it names one changed answer', () => {
+    const view = intakeUpdate(
+      { equity: null, answers: { rent: '1' } },
+      { equity: { bipoc: 'yes' }, answers: null }
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Form answers', before: null, after: 'changed' },
+      { label: 'Equity answers', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
+  })
+
+  it('never prints the id of the request a duplicate waits on, or of a form response (owner O4)', () => {
+    const view = intakeUpdate(
+      { duplicate_of: '', form_response_id: 'resp0001' },
+      { duplicate_of: 'req000000000002', form_response_id: 'resp0002' }
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Duplicate of', before: null, after: 'another request' },
+      { label: 'Form response', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
   })
 
   it('requestHref: a camper links to its request on the household page, keeping the as-of (spec §7.5)', () => {

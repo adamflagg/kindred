@@ -7,7 +7,9 @@ Summer programs only: camp sessions, Quests and the teen programs.
                   and last day included. Session lengths change between seasons, so a day compares better than a
                   session. Camp sessions only: a Quest or a teen program is priced for another kind of trip.
   fees            the full price of every enrolled camper's sessions, before aid or any discount.
-  aid             Reports › Development's own total for the summer group: the camp's awards and every outside grant.
+  aid             Reports › Development's own total for the summer group: the camp's awards and every outside grant. It
+                  holds the winter retreat's aid too, though the retreat's campers and fees are in no other column (a
+                  teen session outside the summer programs); the page says so under the table.
   how much aid    ÷ the fees of everyone enrolled; ÷ the fees of the campers who got some; and campers with aid ÷
   covers          everyone enrolled. Blank until the season's Round 1 is posted: a few early grants are not a season.
   a family whose  grant names no camper counts as ONE camper at its campers' average fee, unless one of its campers is

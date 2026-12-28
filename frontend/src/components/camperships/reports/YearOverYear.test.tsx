@@ -607,6 +607,15 @@ describe('YearOverYear: prices beside aid (kindred#3668; approved mock 2026-12-2
     expect(screen.getAllByRole('listitem').at(-1)).toHaveTextContent('4. Fees: full prices.')
   })
 
+  it("says under the table that Aid holds the winter retreat's, which the counts beside it leave out", async () => {
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    const said = screen.getByText(
+      "Aid includes the winter retreat's, as on Development. Fees, Enrolled and Waitlist leave the retreat out."
+    )
+    expect(table.compareDocumentPosition(said)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('always says what the seasons cannot show, folded notes or not', async () => {
     renderView()
     expect(

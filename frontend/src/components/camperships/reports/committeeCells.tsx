@@ -20,7 +20,7 @@ export function seasonWords(year: number, basis: 'P' | 'r', toDate = false): str
 
 /**
  * A season: the year and a small outlined pill for its basis ("P · to date", "r"), one line. With
- * `showBasis` false (every season on the report shares one basis) the pill drops the P or r and keeps
+ * `showBasis` false (every season in the table is P) the pill drops the P and keeps
  * only "to date"; the words Copy and the CSV keep are unchanged.
  */
 export function seasonCell(

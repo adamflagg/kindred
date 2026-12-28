@@ -213,13 +213,15 @@ function Blocks({
   rows,
   view,
   sessions,
+  first = ROWS_SHOWN,
 }: {
   rows: readonly ApiAidHistoryRow[]
   view: AidView
   sessions: SessionRecords | undefined
+  first?: number
 }) {
   const [all, setAll] = useState(false)
-  const shown = all ? rows : rows.slice(0, ROWS_SHOWN)
+  const shown = all ? rows : rows.slice(0, first)
   return (
     <>
       {shown.map((row, i) => (
@@ -230,7 +232,7 @@ function Blocks({
           sessions={sessions}
         />
       ))}
-      {!all && rows.length > ROWS_SHOWN && (
+      {!all && rows.length > first && (
         <button
           type="button"
           className={`${KIT_LINK_SM} cursor-pointer`}
@@ -270,7 +272,11 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
     )
   }
   const { groups, rest, omitted } = compactGroups(detail.data.rows, view, sessions)
+  // An intake run's changed requests are what staff open it for, so they show at once; its other records stay folded.
   const intake = operation.kind === 'intake'
+  const shows = (r: ApiAidHistoryRow) => intake && r.entity === 'aid_requests' && r.before !== null
+  const changed = rest.filter(shows)
+  const others = rest.filter((r) => !shows(r))
   return (
     <div className="space-y-2">
       {groups.map((group) => (
@@ -283,13 +289,18 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
           {`and ${String(omitted)} recorded ${omitted === 1 ? 'row' : 'rows'} not listed: removals that cancel a placement`}
         </div>
       )}
-      {intake && rest.length > 0 ? (
+      {changed.length > 0 && (
+        <div className={`${BLOCK} space-y-2`}>
+          <Blocks rows={changed} view={view} sessions={sessions} first={FIRST} />
+        </div>
+      )}
+      {intake && others.length > 0 ? (
         <div className={`${BLOCK} space-y-1`}>
           <div className="font-semibold">Also in this run</div>
-          <div className={PMETA}>{runSummary(rest)}</div>
+          <div className={PMETA}>{runSummary(others)}</div>
           {theirs ? (
             <>
-              <Blocks rows={rest} view={view} sessions={sessions} />
+              <Blocks rows={others} view={view} sessions={sessions} />
               <button
                 type="button"
                 className={`${KIT_LINK_SM} cursor-pointer`}
@@ -303,13 +314,13 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
               type="button"
               className={`${KIT_LINK_SM} cursor-pointer`}
               onClick={() => setTheirs(true)}
-            >{`Show their ${String(rest.length)} rows`}</button>
+            >{`Show their ${String(others.length)} rows`}</button>
           )}
         </div>
       ) : (
-        rest.length > 0 && (
+        others.length > 0 && (
           <div className={`${BLOCK} space-y-2`}>
-            <Blocks rows={rest} view={view} sessions={sessions} />
+            <Blocks rows={others} view={view} sessions={sessions} />
           </div>
         )
       )}

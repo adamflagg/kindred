@@ -330,7 +330,14 @@ def row_subject(
 # The rows whose recorded `after` History reads: a line's figures (decisions carry `amount`) and an approval's effect.
 AMOUNT_ENTITIES: Final[tuple[str, ...]] = (AID_DECISIONS, RULES_EFFECT_ENTITY)
 # A decision's logged action -> the basis its `amount` is (Note 6: D49, D20/D74, D80/D130). Never added across bases.
-_AMOUNT_BASIS: Final[Mapping[str, str]] = {"post": "locked", "award": "round3_entered", "ask": "asked"}
+# `match_post` is a late match's own Posted tick, added to the round's lock. `lower` records the round's new total, not
+# an addition, so it is in no sum.
+_AMOUNT_BASIS: Final[Mapping[str, str]] = {
+    "post": "locked",
+    "match_post": "locked",
+    "award": "round3_entered",
+    "ask": "asked",
+}
 _ZERO: Final = Decimal(0)
 
 
@@ -352,6 +359,22 @@ def _amount(after: Mapping[str, Any] | None) -> Decimal | None:
     except ArithmeticError:  # decimal.InvalidOperation: a recorded amount that is no number adds nothing
         return None
     return amount if amount.is_finite() else None
+
+
+def shown_action(entry: LogEntry, after: Mapping[str, Any] | None) -> str:
+    """The action the screen words: the logged one, except where one logged code covers different acts and the row's
+    recorded `after` says which. A decision's `award` is a Round 3 amount, a loaded Round 1 or 2 amount
+    ("award_round_1"), or an award type's mark, which carries no amount ("award_type"); a `match` of 0 takes the match
+    off ("match_removed"). The list line and the opened row both ask here, so they agree."""
+    if entry.entity != AID_DECISIONS or after is None:
+        return entry.action
+    if entry.action == "match" and _amount(after) == 0:
+        return "match_removed"
+    if entry.action != "award":
+        return entry.action
+    if after.get("decision_type") and not _amount(after):
+        return "award_type"
+    return f"award_round_{after['round']}" if after.get("round") in (1, 2) else entry.action
 
 
 def figures(op: Operation, subjects: Subjects, recorded: Mapping[str, Mapping[str, Any] | None]) -> Figures:
@@ -614,7 +637,7 @@ def operation_out(
     recorded: Mapping[str, Mapping[str, Any] | None] | None = None,
 ) -> HistoryOperationOut:
     shown = [e for e in op.entries if e.entity != RULES_EFFECT_ENTITY]  # the effect is a read-out, not a record write
-    counts = Counter((e.entity, e.action) for e in shown)
+    counts = Counter((e.entity, shown_action(e, (recorded or {}).get(e.id))) for e in shown)
     versions, sections = _rules_parts(op)
     found = figures(op, subjects, recorded or {})
     effect_rows = [e for e in op.entries if e.entity == RULES_EFFECT_ENTITY]
@@ -833,7 +856,7 @@ class SeasonHistoryService:
                 at=e.created,
                 entity=e.entity,
                 entity_id=e.entity_id,
-                action=e.action,
+                action=shown_action(e, after),
                 actor=e.actor,
                 reason=e.reason,
                 before=before,

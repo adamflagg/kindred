@@ -7,7 +7,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ApiAidHistoryOperation, ApiAidHistoryOperationDetail } from '../../../types/api-types'
+import type {
+  ApiAidHistoryOperation,
+  ApiAidHistoryOperationDetail,
+  ApiAidHistoryRow,
+} from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
 import {
   DETAIL_POSTED,
@@ -550,6 +554,36 @@ describe('the opened row (spec §7.2 D)', () => {
     expect(screen.getByText('Also in this run')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Show their \d+ rows$/ }))
     expect(screen.getByRole('button', { name: 'Hide their rows' })).toBeInTheDocument()
+  })
+
+  it('shows what an intake run changed on requests at once, 8 first, and folds only its other records', async () => {
+    const changed = (n: number): ApiAidHistoryRow =>
+      row({
+        entity: 'aid_requests',
+        entity_id: `req${String(n).padStart(12, '0')}`,
+        action: 'update',
+        camper_name: 'Emma Johnson',
+        household_cm_id: 1000001,
+        before: { status: 'unmatched_session' },
+        after: { status: 'active' },
+        changes: [
+          { path: ['status'], kind: 'changed', before: 'unmatched_session', after: 'active' },
+        ],
+      })
+    openWith(OP_INTAKE, {
+      ...intakeDetail(),
+      rows: [
+        ...Array.from({ length: 10 }, (_, i) => changed(i + 1)),
+        row({ entity: 'aid_payer_shares', entity_id: 'x', action: 'create' }),
+        row({ entity: 'aid_payer_shares', entity_id: 'y', action: 'create' }),
+      ],
+    })
+    const panels = screen.getByTestId('history-panels')
+    expect(within(panels).getAllByText('Status')).toHaveLength(8)
+    await userEvent.click(within(panels).getByRole('button', { name: 'Show all 10 rows' }))
+    expect(within(panels).getAllByText('Status')).toHaveLength(10)
+    expect(within(panels).getByText('2 × created · payer share')).toBeInTheDocument()
+    expect(within(panels).getByRole('button', { name: 'Show their 2 rows' })).toBeInTheDocument()
   })
 
   it('strikes the old value through in a row block', () => {
