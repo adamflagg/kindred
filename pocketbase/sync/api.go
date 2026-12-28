@@ -1558,6 +1558,14 @@ func handleSyncStatus(e *core.RequestEvent, scheduler *Scheduler) error {
 		statuses["_enrollment_hold"] = hold
 	}
 
+	// Questions CampMinder renamed lately (question_renames.go). Admins only, as custom_field_defs is:
+	// every signed-in page reads this payload.
+	if e.Auth != nil && e.Auth.GetBool("is_admin") {
+		if renamed := renamedQuestions(scheduler.app, nowFn()); len(renamed) > 0 {
+			statuses["_renamed_questions"] = renamed
+		}
+	}
+
 	// Season fields: the primary season (`_configured_year`), the seasons the scheduled runs
 	// cover, and whether the env override or the Oct 15 rule picked the primary.
 	for k, v := range seasonStatusFields() {

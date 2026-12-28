@@ -26,6 +26,7 @@ import {
   type QueuedSyncItem,
 } from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
+import { QuestionRenameLines, QuestionRenameMark } from './QuestionRenames'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
 import { queryKeys } from '../../utils/queryKeys'
@@ -348,6 +349,7 @@ export function SyncTab() {
   }
 
   const enrollmentHold = syncStatus._enrollment_hold
+  const renamedQuestions = syncStatus._renamed_questions ?? []
 
   // Render a sync card for a given sync type
   const renderSyncCard = (syncType: (typeof availableSyncTypes)[number]) => {
@@ -1014,6 +1016,7 @@ export function SyncTab() {
           icon={Globe}
           title="Global Definitions"
           note="auto-synced if missing"
+          mark={!globalsExpanded && <QuestionRenameMark renames={renamedQuestions} />}
         />
 
         {globalsExpanded && (
@@ -1107,6 +1110,9 @@ export function SyncTab() {
                       </div>
                     ) : (
                       <div className="text-muted-foreground text-xs sm:text-sm">Not run yet</div>
+                    )}
+                    {syncType.id === 'custom_field_defs' && (
+                      <QuestionRenameLines renames={renamedQuestions} />
                     )}
                   </div>
 

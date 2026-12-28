@@ -50,6 +50,7 @@ export function DisclosureButton({
   title,
   icon: Icon,
   note,
+  mark,
   toneClass,
 }: {
   readonly variant: DisclosureButtonVariant
@@ -61,6 +62,8 @@ export function DisclosureButton({
   readonly icon?: LucideIcon
   /** 'accent': the badge, drawn whenever defined (0 shows). 'phase', 'rowEnd': printed as "(note)". */
   readonly note?: ReactNode
+  /** 'rowEnd' only: a chip after the note, for something inside that should be seen while it is closed. */
+  readonly mark?: ReactNode
   /** 'accent' only. */
   readonly toneClass?: string
 }) {
@@ -107,6 +110,7 @@ export function DisclosureButton({
         {Icon ? <Icon className="h-4 w-4" /> : null}
         <span className="text-sm font-medium">{title}</span>
         <span className="text-muted-foreground/70 text-xs">({note})</span>
+        {mark}
         <ChevronDown
           className={`ml-auto h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
         />

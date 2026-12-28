@@ -756,7 +756,7 @@ func MapHHFieldToColumn(fieldName string) string {
 		return "jewish_affiliation_other"
 	case "HH-Jewish Identities":
 		return "jewish_identities"
-	case "HH-Name of Congregation":
+	case congregationQuestion:
 		return "congregation_summer"
 	case "HH-Name of JCC":
 		return "jcc_summer"
