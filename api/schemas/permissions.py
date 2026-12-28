@@ -26,5 +26,4 @@ class PermissionEntry(BaseModel):
 class PermissionRegistryResponse(BaseModel):
     permissions: list[PermissionEntry]
     areas: list[str]
-    admin_only: list[str]
     total: int

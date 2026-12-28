@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within, fireEvent } from '@testing-library/react'
+import { act, cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { ClientResponseError } from 'pocketbase'
@@ -84,42 +84,112 @@ beforeEach(() => {
 })
 
 describe('PermissionsTab', () => {
-  it('renders the admin strip, a header row and one card per area', () => {
+  it('renders one card for everybody, one per area, and one for admins only', () => {
     renderPerms()
-    expect(screen.getByTestId('permissions-tab')).toHaveTextContent('Admins can do everything')
     expect(screen.getAllByTestId(/^perm-area-/).map((a) => a.dataset['testid'])).toEqual([
+      'perm-area-everybody',
       'perm-area-Summer and Weekend',
       'perm-area-Camperships',
       'perm-area-Analytics',
       'perm-area-Manage tools',
       'perm-area-People',
+      'perm-area-admins',
     ])
   })
 
-  it('R13: the strip lists every admin-only entry in full', () => {
-    renderPerms()
-    const text = screen.getByTestId('permissions-tab').textContent
-    expect(text).toContain(
-      'Admins can do everything, plus these, which no permission grants: ' +
-        REGISTRY.admin_only.join(', ') +
-        '.'
-    )
-    expect(text).not.toMatch(/four things/)
-  })
+  describe('the whole map: open pages and admin areas too (owner ruling 261)', () => {
+    const chip = (name: RegExp) =>
+      within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name })
 
-  it('R13: keeps parenthetical caveats', () => {
-    renderPerms({}, [], (p) => {
-      ;(p.registry as { data: typeof REGISTRY }).data = {
-        ...REGISTRY,
-        admin_only: [
-          ...REGISTRY.admin_only,
-          'Manage › Data (bunking staff can still refresh data)',
-        ],
-      }
+    it('says what everybody can open, how many people that is, and where it is', () => {
+      renderPerms()
+      const row = screen.getByTestId('access-weekend')
+      expect(row).toHaveTextContent('look, not change')
+      expect(row).toHaveTextContent('Without the notes and the medical answers.')
+      expect(row).toHaveTextContent('Everybody20 people')
+      expect(within(row).getByRole('link', { name: 'Weekends' })).toHaveAttribute(
+        'href',
+        '/weekend/sessions'
+      )
     })
-    expect(screen.getByTestId('permissions-tab')).toHaveTextContent(
-      'Manage › Data (bunking staff can still refresh data).'
-    )
+
+    it('says what only admins have; View as has no page to link to', () => {
+      renderPerms()
+      expect(screen.getByTestId('access-audit')).toHaveTextContent('Admins only1 person')
+      const viewAs = screen.getByTestId('access-view-as')
+      expect(viewAs).toHaveTextContent('any mix of permissions')
+      expect(viewAs).not.toHaveTextContent('Find it in')
+      expect(screen.getByTestId('permissions-tab')).toHaveTextContent(
+        'Admins can do everything on this list.'
+      )
+    })
+
+    it('counts the rows of each kind in its filter', () => {
+      renderPerms()
+      expect(chip(/^All 18$/)).toHaveAttribute('aria-pressed', 'true')
+      expect(chip(/^Everybody 5$/)).toBeInTheDocument()
+      expect(chip(/^Needs a permission 7$/)).toBeInTheDocument()
+      expect(chip(/^Admins only 6$/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['everybody', /^Everybody/, 'access-summer'],
+      ['permission', /^Needs/, 'perm-metrics.geo'],
+      ['admins', /^Admins/, 'access-syncs'],
+    ] as const)('%s: the filter shows that kind alone', async (show, name, row) => {
+      const props = renderPerms()
+      await userEvent.click(chip(name))
+      expect(props.url.setShow).toHaveBeenCalledWith(show)
+      cleanup()
+      renderPerms({ show })
+      expect(chip(name)).toHaveAttribute('aria-pressed', 'true')
+      for (const id of ['access-summer', 'perm-metrics.geo', 'access-syncs'])
+        expect(screen.queryByTestId(id) !== null, id).toBe(id === row)
+    })
+
+    it('All takes the filter off', async () => {
+      const props = renderPerms({ show: 'admins' })
+      await userEvent.click(chip(/^All/))
+      expect(props.url.setShow).toHaveBeenCalledWith(null)
+    })
+
+    it('a permission that is no use alone says what it needs, by the names on the page', () => {
+      const aid = (codename: string, short: string) => ({
+        codename,
+        short,
+        default_short: short,
+        label: `Camperships: ${short.toLowerCase()}`,
+        area: 'Camperships',
+        screens: [{ name: 'Camperships', path: '/aid' }],
+        description: `${short}.`,
+      })
+      renderPerms({}, [], (p) => {
+        const reg = p.registry.data
+        if (!reg) throw new Error('no registry')
+        const view = reg.permissions.find((x) => x.codename === 'financial_aid.view')
+        if (view) view.short = 'Aid details'
+        reg.permissions.push(
+          aid('financial_aid.summary', 'Totals only'),
+          aid('financial_aid.casework', 'Casework'),
+          aid('financial_aid.grantors', 'Grantors')
+        )
+      })
+      expect(screen.getByTestId('perm-financial_aid.casework')).toHaveTextContent(
+        'Needs Aid details too'
+      )
+      expect(screen.getByTestId('perm-financial_aid.grantors')).toHaveTextContent(
+        /Needs Aid details\s*or Totals only/
+      )
+      expect(screen.getByTestId('perm-financial_aid.summary')).not.toHaveTextContent('Needs')
+      expect(screen.getByTestId('perm-metrics.geo')).not.toHaveTextContent('Needs')
+    })
+
+    it('somebody who is no admin reads the same map, with nothing to edit', () => {
+      mockIsAdmin = false
+      renderPerms()
+      expect(screen.getByTestId('access-roles')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Rename|Edit/ })).not.toBeInTheDocument()
+    })
   })
 
   it('shows description, a ruled "Find it in" subsection with links, roles and people (M3, M5)', () => {
@@ -528,7 +598,7 @@ describe('PermissionsTab', () => {
       expect(countButton('bunking.manage', /2 people/)).toHaveAttribute('aria-expanded', 'true')
     })
 
-    it('admins are left to the purple strip, not listed', async () => {
+    it('admins are left to the Admins only rows, not listed', async () => {
       renderPerms()
       await userEvent.click(countButton('bunking.manage', /2 people/))
       expect(screen.getByTestId('perm-holders')).not.toHaveTextContent('Riley Sam')
@@ -586,7 +656,7 @@ describe('PermissionsTab', () => {
       await userEvent.click(countButton('bunking.manage', /2 people/))
       await userEvent.click(within(screen.getByTestId('perm-holders')).getByTestId('holders-head'))
       expect(popover()).toBeInTheDocument()
-      await userEvent.click(screen.getByTestId('admin-strip'))
+      await userEvent.click(screen.getByText('Admins can do everything on this list.'))
       expect(popover()).not.toBeInTheDocument()
     })
 

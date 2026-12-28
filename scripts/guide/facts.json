@@ -233,6 +233,14 @@
       "label": "Camperships: rules and budget",
       "screens": [
         {
+          "name": "Camperships › Requests",
+          "path": "/aid/requests"
+        },
+        {
+          "name": "Camperships › Money",
+          "path": "/aid/money"
+        },
+        {
           "name": "Camperships › Season",
           "path": "/aid/season"
         }
@@ -243,6 +251,10 @@
       "area": "Camperships",
       "label": "Camperships: totals only",
       "screens": [
+        {
+          "name": "Camperships",
+          "path": "/aid"
+        },
         {
           "name": "Camperships › Reports",
           "path": "/aid/reports"

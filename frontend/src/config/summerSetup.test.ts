@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
 import { describe, expect, it } from 'vitest'
 import helpKeys from '../help/helpKeys.json'
+import { ADMIN_ROWS } from './accessMap'
 import { SUMMER_SETUP_ACCESS, SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from './summerSetup'
 
 const SRC = resolve(__dirname, '..')
@@ -31,7 +32,10 @@ describe('the Summer › Setup address', () => {
       `${SUMMER_SETUP_PATH}/*`
     )
     expect(helpKeys.some((entry) => entry.key === 'manage.config')).toBe(false)
-    expect(read('../../bunking/rbac/permissions.py')).toContain('"Summer › Setup",')
+    expect(ADMIN_ROWS.flatMap((row) => row.screens)).toContainEqual({
+      name: 'Summer › Setup',
+      path: SUMMER_SETUP_PATH,
+    })
   })
 })
 
