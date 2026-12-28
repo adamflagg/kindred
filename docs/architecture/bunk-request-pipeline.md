@@ -628,7 +628,9 @@ A camper can be enrolled in two summer sessions, and their answer is read for on
 2. Otherwise, a session both are enrolled in that has not ended (the lowest CampMinder id, if there are several).
 3. Otherwise it stays, and the disposition rules above decline a `bunk_with` or settle a `not_bunk_with`.
 
-Two places ask it: the processor before it saves, and Phase C (below) for a request already stored, so a request also moves when the second enrollment comes later. A session that has ended takes no request, so a finished summer stays as it was. A name nobody in the first session answers to is looked for once more from the camper's other sessions (`ResolutionPipeline.batch_resolve`).
+Two places ask it: the processor before it saves, and Phase C (below) for a request already stored, so a request also moves when the second enrollment comes later. A session that has ended takes no request, so a finished summer stays as it was. A name nobody in the first session answers to is looked for once more from the camper's other sessions (`ResolutionPipeline.batch_resolve`); two campers of that name in two of those are left for the AI or staff.
+
+A forced run of one session clears only the requests filed in that session. One the rule put in the camper's other session stays as it is, staff's work on it included.
 
 ### When a Camper Switches Session
 
@@ -640,12 +642,13 @@ A request belongs to one session, and the solver reads only the session it is so
 |---|---|
 | A request in a session the camper is no longer in | Declines it as `session_mismatch`; never deletes it. What it was is kept in `metadata.before_session_move` |
 | An answer with such a request (declined already or not) and no request in any session the camper is in | Clears `processed`, so the answer is read again for the new session |
+| A request it just declined that no session the camper is in has, though another request of the same answer is in one (see "Which Session a Request Counts In") | The same |
 | The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming another camper waits until Phase C (below) would leave it standing: the friend is enrolled in the session, or the one to be kept apart in any summer session |
 | A request staff edited, made by hand or merged | The same as the rows above (owner ruling 2026-12-23): nothing but its status and reason changes, so a merged pair still points at each other. The run logs how many (`staff_requests_declined`) |
 | A request already declined, by staff or by the pipeline | Never writes it, so nothing brings it back |
 | No summer session left, or an enrollment whose session cannot be read | Skips the camper; the upload's purge handles campers who left |
 
-An answer is always read again on the night one of its requests is declined here. After that, an answer already read since the camper's enrollment last changed is not read again, whatever that read produced. That is what stops a declined leftover sending the same answer to the AI every night.
+An answer is always read again on the night one of its requests is declined here, unless the same request is already in a session the camper is in. After that, an answer already read since the camper's enrollment last changed is not read again, whatever that read produced. That is what stops a declined leftover sending the same answer to the AI every night.
 
 Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
 

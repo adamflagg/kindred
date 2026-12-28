@@ -269,6 +269,25 @@ class TestTheName:
         assert friend < 0
         assert status == "pending"
 
+    @pytest.mark.asyncio
+    async def test_one_in_each_of_two_other_sessions_is_not_a_guess(self) -> None:
+        camp = _Camp()
+        camp.enroll(camp.pilar, THIRD)
+        camp.friend(TARIQ_CASTELLANOS, "Tariq Castellanos", SECOND)
+        camp.friend(QUIANA_VOSS, "Tariq Castellanos", THIRD)
+        camp.answer(FORM, "Tariq Castellanos")
+
+        with patch(
+            "bunking.sync.bunk_request_processor.services.phase3_disambiguation_service"
+            ".Phase3DisambiguationService.batch_disambiguate",
+            AsyncMock(side_effect=lambda cases, *_: cases),
+        ):
+            await _run(camp)
+
+        [(friend, _, status, _)] = camp.outcome()
+        assert friend < 0
+        assert status == "pending"
+
 
 class TestTheNightlyFriendCheck:
     """Stored requests move too: whoever signs up first, the outcome is the one the answer would get today."""

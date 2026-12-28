@@ -65,7 +65,7 @@ class ResolutionPipeline:
         """Batch resolve multiple names efficiently.
 
         A name nobody in the requester's session answers to is looked for once more from each other session
-        the requester is in.
+        the requester is in. Two campers found equally well there leave it as it was, for the AI or staff.
 
         Args:
             requests: List of tuples (name, requester_cm_id, session_cm_id, year)
@@ -81,9 +81,14 @@ class ResolutionPipeline:
             for other in (self._person_sessions or {}).get(requester, [])
             if other != session and other not in self._sessions_over
         ]
+        elsewhere: dict[int, list[ResolutionResult]] = {}
         for (i, _), found in zip(again, self._resolve_batch([request for _, request in again]), strict=True):
-            if found.confidence > results[i].confidence:
-                results[i] = found
+            elsewhere.setdefault(i, []).append(found)
+        for i, looks in elsewhere.items():
+            best = max(looks, key=lambda look: look.confidence)
+            named = {look.person.cm_id for look in looks if look.person and look.confidence == best.confidence}
+            if best.confidence > results[i].confidence and len(named) < 2:
+                results[i] = best
         return results
 
     def _names_someone_in(self, result: ResolutionResult, session_cm_id: int) -> bool:
