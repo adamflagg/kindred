@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { applyEdits } from '../../components/camperships/season/scenarios/sandboxModel'
@@ -14,6 +14,7 @@ import type {
   ApiAidScenarioDraft,
   ApiAidScenarioWorkspace,
 } from '../../types/api-types'
+import { toast } from '../../kit/toast'
 import { invalidateAidScenarioQueries, queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -30,6 +31,31 @@ const STARTS = new Set(['rules', 'rules_draft', 'last_rules'])
 const message = (caught: unknown, fallback: string) =>
   caught instanceof Error && caught.message !== '' ? caught.message : fallback
 
+/** What a season's sandbox had typed when a write failed after it was left, and the server's words. */
+interface Unsaved {
+  readonly edits: ReadonlyMap<string, string>
+  readonly message: string
+}
+
+/**
+ * A write that failed once its season's sandbox was gone (the season was switched, or the tab left): the typing waits
+ * in the query cache, so signing out clears it, and the season's sandbox takes it back. Nobody is looking at that
+ * sandbox, so a toast says it; one that is open again says it in its own status.
+ */
+function leaveUnsaved(client: QueryClient, year: number, unsaved: Unsaved) {
+  const queryKey = queryKeys.aidScenarioUnsaved(year)
+  const open = (client.getQueryCache().find({ queryKey })?.getObserversCount() ?? 0) > 0
+  const typed = unsaved.edits.size > 0
+  if (typed) client.setQueryData<Unsaved | null>(queryKey, unsaved)
+  if (typed && open) return
+  const words = unsaved.message.replace(/\.$/, '')
+  toast.error(
+    typed
+      ? `Your change in ${String(year)}'s Scenarios wasn't saved: ${words}. Open ${String(year)} again to find it as you typed it.`
+      : `${String(year)}'s Scenarios: ${words}.`
+  )
+}
+
 /**
  * The sandbox at work (Scenarios addendum §S5 F, A, B, G):
  * - `type` holds a box's text by its path: the strip prices the typed document (`pricedDocument`, the last one with
@@ -41,7 +67,9 @@ const message = (caught: unknown, fallback: string) =>
  *   typed too: the bands need all three;
  * - every write (release, load, discard, keep, update, Use It) runs after the one before, in the order asked, so a
  *   load or a keep clicked while a box still holds typing waits for that typing to be recorded first;
- * - `error` stays until the next action: typing or another write clears it.
+ * - `error` stays until the next action: typing or another write clears it;
+ * - a write that fails after its season was left says so and gives the typing back when the season is opened again
+ *   (`leaveUnsaved`).
  */
 export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefined) {
   const year = useYear()
@@ -60,6 +88,13 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
   // rules in effect, so a refresh onto v5 makes the first save v5-based too, and holding v4 here would mislabel it.
   const openedRef = useRef(workspace?.pricing_version ?? null)
   const chain = useRef<Promise<void>>(Promise.resolve())
+  const onScreen = useRef(true)
+  useEffect(() => {
+    onScreen.current = true
+    return () => {
+      onScreen.current = false
+    }
+  }, [])
 
   useEffect(() => {
     draftRef.current = workspace?.draft ?? null
@@ -87,6 +122,18 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
     editsRef.current = next
     setEdits(next)
   }, [])
+
+  const unsaved = useQuery<Unsaved | null>({
+    queryKey: queryKeys.aidScenarioUnsaved(year),
+    queryFn: skipToken,
+    gcTime: Infinity, // typing, not a read that can be fetched again: kept however long the season stays closed
+  }).data
+  useEffect(() => {
+    if (unsaved === undefined || unsaved === null) return
+    setAll(new Map([...unsaved.edits, ...editsRef.current])) // anything typed since stands
+    setError(unsaved.message)
+    queryClient.setQueryData<Unsaved | null>(queryKeys.aidScenarioUnsaved(year), null)
+  }, [unsaved, setAll, queryClient, year])
 
   const type = useCallback(
     (key: string, raw: string) => {
@@ -130,7 +177,10 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
         try {
           await write()
         } catch (caught) {
-          setError(message(caught, "Couldn't do that"))
+          const words = message(caught, "Couldn't do that")
+          setError(words)
+          if (!onScreen.current)
+            leaveUnsaved(queryClient, year, { edits: editsRef.current, message: words })
           landed = false
         }
         try {
@@ -144,7 +194,7 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
       chain.current = done.then(() => undefined)
       return done
     },
-    [queryClient]
+    [queryClient, year]
   )
 
   const release = useCallback(

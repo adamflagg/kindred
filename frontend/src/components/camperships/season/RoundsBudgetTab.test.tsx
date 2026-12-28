@@ -928,7 +928,7 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
     const head = within(screen.getByTestId('rounds-table')).getByText(/^Needs an offer/)
     expect(head.closest('th')).toHaveTextContent(/^Needs an offer\s*\d*$/)
-    expect(screen.getByText(new RegExp(NOTE_SENTENCE.replace(/\./g, '\\.')))).toBeInTheDocument()
+    expect(screen.getByText((words) => words.includes(NOTE_SENTENCE))).toBeInTheDocument()
     notes = []
   })
 

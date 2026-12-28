@@ -134,6 +134,9 @@ describe('bad figures (§S5 F; disagreement 6)', () => {
     )
     expect(waiting.problems).toEqual(new Map([[TIER_COUNT, 'needs a figure']]))
     expect([...waiting.waiting]).toEqual([TIER_WIDTH, cellKey('r1', 'general', 5)])
+    expect(fixFirstWords(waiting.problems, SANDBOX_DOC, waiting.waiting)).toBe(
+      'Fix first: Tiers (needs a figure). Not saved until then: Band width; Round 1 % › General › Tier 5'
+    )
     expect(waiting.document.tiers.bands).toEqual(SANDBOX_DOC.tiers.bands)
     expect(Object.keys(tables(waiting.document)['general']?.tiers ?? {})).toEqual(['1', '2', '3'])
     expect(tables(waiting.document)['general']?.tiers?.['1']).toEqual({ r1_pct: '85' })

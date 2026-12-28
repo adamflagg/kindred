@@ -159,7 +159,8 @@ export interface Applied {
   readonly document: Doc
   readonly problems: ReadonlyMap<string, Problem>
   /** Good figures that can't apply yet: the tier line's three boxes make the bands together, so while one is bad the
-   * others (and the cells of tiers the document doesn't have yet) wait for it. Never red, and never recorded. */
+   * others (and the cells of tiers the document doesn't have yet) wait for it. Never red, never recorded, and named
+   * beside "Fix first". */
   readonly waiting: ReadonlySet<string>
 }
 
@@ -367,13 +368,17 @@ export function boxLabel(key: string, document: Doc): string {
   return `${criteria[Number(path[2])]?.label ?? ''} › Enabled`
 }
 
-/** "Fix first: Band width (above 0); Minimum award (needs a figure)" (§S5 F), or null. */
+/** "Fix first: Band width (above 0); Minimum award (needs a figure)" (§S5 F), or null. Good boxes that wait for a bad
+ * one follow it ("Not saved until then: Start"): they look done, but a release and Keep… leave them out. */
 export function fixFirstWords(
   problems: ReadonlyMap<string, Problem>,
-  document: Doc
+  document: Doc,
+  waiting: ReadonlySet<string> = new Set()
 ): string | null {
   if (problems.size === 0) return null
-  return `Fix first: ${[...problems].map(([key, problem]) => `${boxLabel(key, document)} (${problem})`).join('; ')}`
+  const fix = `Fix first: ${[...problems].map(([key, problem]) => `${boxLabel(key, document)} (${problem})`).join('; ')}`
+  if (waiting.size === 0) return fix
+  return `${fix}. Not saved until then: ${[...waiting].map((key) => boxLabel(key, document)).join('; ')}`
 }
 
 /** Only a table's own cells are boxes; an inheriting table's cells (and its overrides) read only (§S5 F1). */
@@ -392,6 +397,8 @@ export interface SandboxBinding {
   readonly typed: Doc
   readonly source: Doc | null
   readonly problems: ReadonlyMap<string, Problem>
+  /** Good tier boxes not recorded while another tier box is bad (`Applied.waiting`). */
+  readonly waiting: ReadonlySet<string>
   readonly canEdit: boolean
   value(key: string): string
   bad(key: string): boolean
@@ -413,6 +420,7 @@ export function bindingOf(input: {
     typed: applied.document,
     source: input.source,
     problems: applied.problems,
+    waiting: applied.waiting,
     canEdit: input.canEdit,
     value: (key) => input.edits.get(key) ?? shownValue(key, applied.document),
     bad: (key) => applied.problems.has(key),
