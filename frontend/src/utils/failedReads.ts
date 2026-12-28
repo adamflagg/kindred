@@ -27,12 +27,15 @@ export function readFailure({
  */
 export function failedReads({
   main,
+  beside = [],
   compare,
   compareName,
   without = 'nothing is compared',
   pairing = [],
 }: {
   main: Read
+  /** What else of the season on screen the page draws: Trends' retention. */
+  beside?: readonly Read[]
   /** The other year's figures; null when nothing is compared. `isFetched`: asked at least once, answered or not. */
   compare: (Read & { isFetched?: boolean }) | null
   /** What the line calls them: "2025". */
@@ -53,7 +56,7 @@ export function failedReads({
   askingAgain: boolean
   retry: () => void
 } {
-  const failed = [main, compare, ...pairing].filter((read) => read?.error)
+  const failed = [main, ...beside, compare, ...pairing].filter((read) => read?.error)
   const stale = failed.find((read) => read?.data !== undefined)
   const compareUnread =
     compare !== null &&
@@ -67,7 +70,7 @@ export function failedReads({
   return {
     error: main.error ?? (compareUnread ? compare.error : null) ?? stale?.error ?? null,
     words:
-      unread && main.error
+      unread && [main, ...beside].some((read) => read.error)
         ? `${unread} The last refresh failed, so this may be out of date.`
         : unread,
     compareUnread,

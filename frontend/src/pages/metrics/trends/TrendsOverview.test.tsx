@@ -430,7 +430,8 @@ describe('TrendsOverview — while a read is still on its way', () => {
     expect(row()).not.toHaveTextContent(/▼|▲/)
   })
 
-  const FAILED = "Couldn't load 2025 at the same registration day, so 2026's change is not shown."
+  const FAILED =
+    "Couldn't load 2025 at the same registration day, so 2026's enrollment change is not shown."
 
   it('says so when it fails, and Try again asks only for that read', () => {
     const [sameDay, retention] = [vi.fn(), vi.fn()]
@@ -442,6 +443,22 @@ describe('TrendsOverview — while a read is still on its way', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(sameDay).toHaveBeenCalledTimes(1)
     expect(retention).not.toHaveBeenCalled()
+  })
+
+  it('says both when the retention on the page is out of date too', () => {
+    show({ data: undefined, error: new Error('timed out') }, { error: new Error('timed out') })
+    expect(
+      screen.getByText(`${FAILED} The last refresh failed, so this may be out of date.`)
+    ).toBeInTheDocument()
+  })
+
+  it("does not say this season's row is compared at that day when it could not be", () => {
+    const basis = () => screen.getByText('vs same point last year.').closest('p')!
+    const { unmount } = show({ data: SAME_DAY })
+    expect(basis()).toHaveTextContent('The 2026 retention point and the 2026 row are compared')
+    unmount()
+    show({ data: undefined, error: new Error('timed out') })
+    expect(basis()).toHaveTextContent('The 2026 retention point is compared with each earlier year')
   })
 
   it('keeps the page, waiting, while Try again asks for it', () => {
@@ -577,8 +594,7 @@ describe('TrendsOverview — with one session picked', () => {
     )
   })
 
-  it("names what the season before the oldest row added in: that row's retention follows its campers", () => {
-    pick()
+  describe("the season before the oldest row, which only that row's retention follows", () => {
     const season = (year: number, prior: number) => ({
       year,
       total: 0,
@@ -586,20 +602,43 @@ describe('TrendsOverview — with one session picked', () => {
       by_grade: [],
       added_in: prior === 0 ? [] : [{ name: 'Session 2a', prior }],
     })
-    vi.mocked(useRetentionTrends).mockReturnValue({
-      ...mockRetentionTrends,
-      data: {
-        ...mockRetentionTrends.data,
-        enrollment_by_year: [season(2023, 7), season(2024, 5), season(2025, 14), season(2026, 0)],
-      },
-    } as unknown as ReturnType<typeof useRetentionTrends>)
-    show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
-    vi.mocked(useRetentionTrends).mockReturnValue(
-      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
-    )
-    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
-      'Session 2a (14) in 2025, Session 2a (5) in 2024, and Session 2a (7) in 2023.'
-    )
+    const showWith = (rateInto2024: number | null, read: Record<string, unknown> = {}) => {
+      pick()
+      const [into2026] = mockRetentionTrends.data.years
+      vi.mocked(useRetentionTrends).mockReturnValue({
+        ...mockRetentionTrends,
+        data: {
+          ...mockRetentionTrends.data,
+          years: [
+            { ...into2026, from_year: 2023, to_year: 2024, retention_rate: rateInto2024 },
+            into2026,
+          ],
+          enrollment_by_year: [season(2023, 7), season(2024, 5), season(2025, 14), season(2026, 0)],
+        },
+        ...read,
+      } as unknown as ReturnType<typeof useRetentionTrends>)
+      show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
+      return screen.getByText(/^To compare fairly,/)
+    }
+    afterEach(() => {
+      vi.mocked(useRetentionTrends).mockReturnValue(
+        mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
+      )
+    })
+
+    it('names what it added in', () => {
+      expect(showWith(0.6)).toHaveTextContent(
+        'Session 2a (14) in 2025, Session 2a (5) in 2024, and Session 2a (7) in 2023.'
+      )
+    })
+
+    it('leaves it out when that row has no retention rate: nothing on the page follows it', () => {
+      expect(showWith(null)).not.toHaveTextContent('2023')
+    })
+
+    it("never names the last pick's sessions under this one", () => {
+      expect(showWith(0.6, { isPlaceholderData: true })).not.toHaveTextContent('2023')
+    })
   })
 
   it('gives Retention no exception: its rate counts the added sessions too', () => {

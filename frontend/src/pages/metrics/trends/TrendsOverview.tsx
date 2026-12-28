@@ -249,10 +249,10 @@ export default function TrendsOverview() {
     (trendsData?.prior_basis !== 'final' && trendsData?.prior_basis !== 'unavailable')
   const failed = failedReads({
     main: historyRead,
+    beside: [trendsRead],
     compare: samePointNeeded ? { ...samePointRead, data: samePointData } : null,
     compareName: `${String(compareYear)} at the same registration day`,
-    without: `${String(currentYear)}'s change is not shown`,
-    pairing: [trendsRead],
+    without: `${String(currentYear)}'s enrollment change is not shown`,
   })
 
   if (isLoading || trendsLoading) {
@@ -329,11 +329,15 @@ export default function TrendsOverview() {
   const change = trendChange(data.years, picked)
 
   // What each earlier season adds to the picked session. The oldest row's retention follows the campers of the season
-  // before it, which has no row here, so that season comes from the retention read.
-  const shownYears = new Set(data.years.map((y) => y.year))
+  // before it, which has no row here, so that season comes from the retention read: not while that still shows the last
+  // pick, nor when the oldest row has no rate.
+  const beforeOldest = trendsIsLastPick
+    ? undefined
+    : trendsData?.years.find((t) => t.to_year === earliestYear?.year && t.retention_rate !== null)
+        ?.from_year
   const seasonsAdded = [
     ...data.years,
-    ...(trendsData?.enrollment_by_year ?? []).filter((y) => !shownYears.has(y.year)),
+    ...(trendsData?.enrollment_by_year ?? []).filter((y) => y.year === beforeOldest),
   ]
     .map((y) => ({ year: y.year, added: y.added_in ?? [] }))
     .filter((season) => season.added.length > 0)
@@ -448,8 +452,10 @@ export default function TrendsOverview() {
             {samePoint ? (
               <>
                 <b className="text-foreground font-semibold">vs same point last year.</b> The{' '}
-                {currentYear} retention point and the {currentYear} row are compared with each
-                earlier year at the same registration day ({formatShortDate(samePoint.asOf)}).
+                {currentYear} retention point{' '}
+                {failed.compareUnread ? 'is' : `and the ${String(currentYear)} row are`} compared
+                with each earlier year at the same registration day (
+                {formatShortDate(samePoint.asOf)}).
               </>
             ) : (
               <>
