@@ -17,6 +17,7 @@ import (
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // calculateContentHash computes MD5 hash of content for change detection
@@ -70,8 +71,9 @@ type BunkRequestsSync struct {
 	answersWithRequests map[answerKey]bool
 	// enrollmentHold is enrollmentDeleteHold as it stood before the enrolled list was read.
 	enrollmentHold string
-	// summerOver is the campers whose stored answers and requests an upload leaves alone: their last
-	// summer session has ended, so these are the record of it (owner, 2026-12-24 and 2026-12-26).
+	// summerOver is the campers whose requests an upload leaves alone: their last summer session has
+	// ended, so these are the record of it (owner, 2026-12-24 and 2026-12-26). Their stored words still
+	// follow the file (followFile).
 	summerOver map[int]bool
 	now        func() time.Time
 }
@@ -377,16 +379,26 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 		// A blank cell means the family (or staff, for a notes column) cleared the answer, but only when
 		// the row has the cell. The socialize answer's other source, blank here too, has to be read; it
 		// counts when the file has no such column.
-		if strings.TrimSpace(content) == "" {
-			cleared := hasCell(row, columnIndex, csvColumn)
-			if fieldName == "socialize_with" {
-				_, synced := s.socializeWithByPerson[personPBID]
-				cleared = !s.socializeWithUnread && (cleared || synced)
+		blank := strings.TrimSpace(content) == ""
+		cleared := blank && hasCell(row, columnIndex, csvColumn)
+		if blank && fieldName == "socialize_with" {
+			_, synced := s.socializeWithByPerson[personPBID]
+			cleared = !s.socializeWithUnread && (cleared || synced)
+		}
+		if blank && !cleared {
+			continue
+		}
+
+		if s.summerOver[personID] {
+			if err := s.followFile(existingRecords, answerKey{personID, fieldName}, personPBID, content, year); err != nil {
+				return err
 			}
-			if cleared {
-				if err := s.withdrawAnswer(existingRecords, answerKey{personID, fieldName}, year); err != nil {
-					return err
-				}
+			continue
+		}
+
+		if cleared {
+			if err := s.withdrawAnswer(existingRecords, answerKey{personID, fieldName}, year); err != nil {
+				return err
 			}
 			continue
 		}
@@ -400,9 +412,7 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			existingHash := existing.GetString("content_hash")
 
 			// Use hash comparison for change detection (more reliable than content comparison)
-			// After the summer the old text stays, with its requests. The hash stays too, so a camper who
-			// signs up for a later session has the new text read on the next import.
-			if existingHash != newHash && !s.summerOver[personID] {
+			if existingHash != newHash {
 				existing.Set("content", content)
 				existing.Set("content_hash", newHash)
 				// Clear processed timestamp so Python processor knows to reprocess
@@ -435,12 +445,12 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			// Created and updated fields will be automatically set by PocketBase
 
 			// Requests can be left from an answer cleared while the processor was still reading it.
-			// The new answer replaces them, but for those of a finished summer (withdrawAnswer).
+			// The new answer replaces them.
 			key := answerKey{personID, fieldName}
 			if err := s.loadAnswersWithRequests(year); err != nil {
 				return err
 			}
-			if s.answersWithRequests[key] && !s.summerOver[personID] {
+			if s.answersWithRequests[key] {
 				record.Set("content_changed", true)
 				if err := s.saveChangedAnswer(record, key, year); err != nil {
 					return err
@@ -453,6 +463,49 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 		}
 	}
 
+	return nil
+}
+
+// followFile stores what the file says now for a camper whose summer is over, and touches no request
+// (owner, 2026-12-27): the weekend pages show these words, and the requests are the record of the summer.
+// So the processor is given nothing to read. The hash stays that of the words it last read, none for a
+// first answer: if the camper signs up for another summer session, the next import sees the difference
+// and has the answer read then.
+func (s *BunkRequestsSync) followFile(
+	stored []*core.Record, key answerKey, personPBID, content string, year int,
+) error {
+	var answer *core.Record
+	var count *int
+	switch {
+	case strings.TrimSpace(content) == "":
+		for _, cleared := range stored {
+			if err := s.App.Delete(cleared); err != nil {
+				return fmt.Errorf("deleting a cleared answer of person %d field %s: %w", key.personCMID, key.field, err)
+			}
+			s.Stats.Deleted++
+		}
+		return nil
+	case len(stored) == 0:
+		collection, err := s.App.FindCollectionByNameOrId("original_bunk_requests")
+		if err != nil {
+			return fmt.Errorf("finding collection: %w", err)
+		}
+		answer, count = core.NewRecord(collection), &s.Stats.Created
+		answer.Set("requester", personPBID)
+		answer.Set("year", year)
+		answer.Set("field", key.field)
+		answer.Set("processed", s.now().UTC().Format(types.DefaultDateLayout))
+	case stored[0].GetString("content") == content:
+		s.Stats.Skipped++
+		return nil
+	default:
+		answer, count = stored[0], &s.Stats.Updated
+	}
+	answer.Set("content", content)
+	if err := s.App.Save(answer); err != nil {
+		return fmt.Errorf("storing the words of person %d field %s: %w", key.personCMID, key.field, err)
+	}
+	*count++
 	return nil
 }
 
@@ -526,18 +579,13 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 // It also runs with no answer row left, for the requests of an answer cleared before this rule, or
 // cleared while the processor was still reading it.
 //
-// Once the camper's summer is over it deletes nothing, the answer included (owner, 2026-12-24): the
-// requests are then the record of that summer, and the answer often goes blank only because the
+// Never for a camper whose summer is over (followFile): the answer often goes blank then only because the
 // family signed up for something else.
 func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey, year int) error {
 	if err := s.loadAnswersWithRequests(year); err != nil {
 		return err
 	}
 	if len(answers) == 0 && !s.answersWithRequests[key] {
-		return nil
-	}
-	if s.summerOver[key.personCMID] {
-		s.Stats.Skipped += len(answers)
 		return nil
 	}
 	deleted := 0

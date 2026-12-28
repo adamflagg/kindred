@@ -108,10 +108,11 @@ func TestBunkRequestsSync_AClearedAnswerTakesItsRequestsAlong(t *testing.T) {
 }
 
 // Once the camper's summer is over its requests are the record of it, and an answer often goes blank
-// then only because the family signed up for something else. So a blank cell deletes nothing after the
-// camper's session has ended (owner, 2026-12-24). An answer is not for one session, so with several it
-// is the last one to end that counts; a weekend program has no bunk requests and does not count.
-func TestBunkRequestsSync_AClearedAnswerDeletesNothingOnceTheSessionHasEnded(t *testing.T) {
+// then only because the family signed up for something else. So a blank cell takes the answer along, as the
+// words always follow the file (owner, 2026-12-27), but no request after the camper's session has ended
+// (owner, 2026-12-24). An answer is not for one session, so with several it is the last one to end that
+// counts; a weekend program has no bunk requests and does not count.
+func TestBunkRequestsSync_AClearedAnswerKeepsItsRequestsOnceTheSessionHasEnded(t *testing.T) {
 	t.Parallel()
 	type session struct {
 		kind, lastDay string
@@ -174,8 +175,8 @@ func TestBunkRequestsSync_AClearedAnswerDeletesNothingOnceTheSessionHasEnded(t *
 			}
 			f.wantRequests(t, "after two nights", uploadStaysCM,
 				map[string]int{"bunking_notes": want, "internal_notes": want})
-			if stays := f.answer(t, uploadStaysCM, "bunking_notes") != nil; stays != tc.stays {
-				t.Errorf("the answer stays: %v, want %v", stays, tc.stays)
+			if a := f.answer(t, uploadStaysCM, "bunking_notes"); a != nil {
+				t.Errorf("the cleared answer is still stored: %q", a.GetString("content"))
 			}
 			if s.Stats.Deleted != 0 {
 				t.Errorf("the second night deleted %d, want 0", s.Stats.Deleted)
@@ -184,10 +185,10 @@ func TestBunkRequestsSync_AClearedAnswerDeletesNothingOnceTheSessionHasEnded(t *
 	}
 }
 
-// A finished summer is left alone in the other two cases as well (owner, 2026-12-26): an answer that reads
-// differently in a later file, and a camper that file leaves out. During the season both still replace
-// or remove what was stored.
-func TestBunkRequestsSync_ALaterFileLeavesAFinishedSummerAlone(t *testing.T) {
+// A finished summer's requests are left alone in the other two cases as well (owner, 2026-12-26): an answer
+// that reads differently in a later file, whose new words are stored but not read (owner, 2026-12-27),
+// and a camper that file leaves out. During the season both still replace or remove what was stored.
+func TestBunkRequestsSync_ALaterFileLeavesAFinishedSummersRequestsAlone(t *testing.T) {
 	t.Parallel()
 	const enrolled, canceled = 2, 4
 	morning := time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
@@ -235,8 +236,8 @@ func TestBunkRequestsSync_ALaterFileLeavesAFinishedSummerAlone(t *testing.T) {
 			f.importCSV(t, strings.Replace(newerCSV, "bottom bunk", "top bunk", 1))
 
 			after := f.answer(t, uploadStaysCM, "bunking_notes")
-			if kept := strings.Contains(after.GetString("content"), "bottom bunk"); kept != tc.stays {
-				t.Errorf("the old answer is still stored: %v, want %v", kept, tc.stays)
+			if got := after.GetString("content"); got != "sleeps better on a top bunk" {
+				t.Errorf("stored answer = %q, want the new words", got)
 			}
 			// Either of these has the processor replace the requests made from it.
 			if after.GetBool("content_changed") == tc.stays || (after.GetString("processed") == "") == tc.stays {
@@ -265,6 +266,129 @@ func TestBunkRequestsSync_ALaterFileLeavesAFinishedSummerAlone(t *testing.T) {
 				t.Errorf("the second night deleted %d, want 0", s.Stats.Deleted)
 			}
 		})
+	}
+}
+
+// The stored words follow the file in all five columns, whenever it is uploaded (owner, 2026-12-27): the
+// weekend pages show them. Only a camper whose summer is not over has new words read into requests. For
+// one whose summer is, signing up for another summer session has the words that came in since read then.
+func TestBunkRequestsSync_TheWordsFollowTheFileInEveryColumn(t *testing.T) {
+	t.Parallel()
+	const read = "2026-07-01 10:00:00.000Z"
+	file := func(column, words string) string {
+		return "PersonID,Last Name,First Name," + column + "\n9002,Voss,Quiana," + words + "\n"
+	}
+	enroll := func(t *testing.T, f *uploadFixture, lastDay string) {
+		t.Helper()
+		session := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": "main", "end_date": lastDay})
+		saveRec(t, f.app, "attendees", map[string]any{
+			"person_id": uploadStaysCM, "year": uploadYear, "status_id": 2, "session": session.Id,
+		})
+	}
+	for column, field := range csvFieldMap {
+		for when, lastDay := range map[string]string{"summer over": "2026-07-19", "summer to come": "2026-08-01"} {
+			over := when == "summer over"
+			setup := func(t *testing.T) *uploadFixture {
+				t.Helper()
+				f := newUploadFixture(t)
+				f.now = time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
+				enroll(t, f, lastDay)
+				seedZombieBR(t, f.app, uploadStaysCM, uploadYear, field, []string{field})
+				return f
+			}
+			// wantStored checks the words, and whether the processor will read them and replace the requests.
+			wantStored := func(t *testing.T, f *uploadFixture, words string, toRead bool) {
+				t.Helper()
+				a := f.answer(t, uploadStaysCM, field)
+				if a == nil {
+					t.Fatalf("no answer stored, want %q", words)
+				}
+				if got := a.GetString("content"); got != words {
+					t.Errorf("stored answer = %q, want %q", got, words)
+				}
+				if unread := a.GetString("processed") == ""; unread != toRead || a.GetBool("content_changed") != toRead {
+					t.Errorf("processed = %q, content_changed = %v; want it read: %v",
+						a.GetString("processed"), a.GetBool("content_changed"), toRead)
+				}
+				f.wantRequests(t, "after the import", uploadStaysCM, map[string]int{field: 1})
+			}
+			// signsUpAgain is the next import after the camper joined a later summer session.
+			signsUpAgain := func(t *testing.T, f *uploadFixture, words string) {
+				t.Helper()
+				enroll(t, f, "2026-08-15")
+				f.night(t, uploadYear)
+				wantStored(t, f, words, true)
+			}
+			store := func(t *testing.T, f *uploadFixture, words string) {
+				t.Helper()
+				person, err := f.app.FindFirstRecordByData("persons", "cm_id", uploadStaysCM)
+				if err != nil {
+					t.Fatal(err)
+				}
+				saveRec(t, f.app, "original_bunk_requests", map[string]any{
+					"requester": person.Id, "year": uploadYear, "field": field, "content": words,
+					"content_hash": calculateContentHash(words), "processed": read,
+				})
+			}
+			t.Run(field+", changed, "+when, func(t *testing.T) {
+				t.Parallel()
+				f := setup(t)
+				store(t, f, "with Pilar Birdsong")
+
+				s := f.importCSV(t, file(column, "with Tariq Castellanos"))
+
+				wantStored(t, f, "with Tariq Castellanos", !over)
+				if s.Stats.Updated != 1 {
+					t.Errorf("Updated = %d, want 1", s.Stats.Updated)
+				}
+				if over {
+					if s = f.night(t, uploadYear); s.Stats.Updated != 0 {
+						t.Errorf("the second night updated %d, want 0", s.Stats.Updated)
+					}
+					signsUpAgain(t, f, "with Tariq Castellanos")
+				}
+			})
+			t.Run(field+", first, "+when, func(t *testing.T) {
+				t.Parallel()
+				f := setup(t)
+
+				s := f.importCSV(t, file(column, "with Tariq Castellanos"))
+
+				wantStored(t, f, "with Tariq Castellanos", !over)
+				if s.Stats.Created != 1 {
+					t.Errorf("Created = %d, want 1", s.Stats.Created)
+				}
+				if over {
+					signsUpAgain(t, f, "with Tariq Castellanos")
+				}
+			})
+			t.Run(field+", unchanged, "+when, func(t *testing.T) {
+				t.Parallel()
+				f := setup(t)
+				store(t, f, "with Pilar Birdsong")
+
+				f.importCSV(t, file(column, "with Pilar Birdsong"))
+
+				wantStored(t, f, "with Pilar Birdsong", false)
+			})
+			t.Run(field+", blank, "+when, func(t *testing.T) {
+				t.Parallel()
+				f := setup(t)
+				store(t, f, "with Pilar Birdsong")
+
+				f.importCSV(t, file(column, ""))
+
+				answers, requests := 0, 0
+				if over {
+					requests = 1
+				}
+				if field == "socialize_with" {
+					// This fixture can't read its CampMinder field, so a blank cell is not a cleared answer.
+					answers, requests = 1, 1
+				}
+				f.want(t, "after the import", uploadYear, answers, requests)
+			})
+		}
 	}
 }
 
@@ -341,37 +465,38 @@ func TestBunkRequestsSync_ANewAnswerReplacesRequestsLeftFromAClearedOne(t *testi
 	}
 }
 
-// A report exported without a column says nothing about that question.
-func TestBunkRequestsSync_AMissingColumnClearsNothing(t *testing.T) {
+// A report exported without a column says nothing about that question, and a row that ends early nothing
+// about the questions after the cut. Neither is a cleared answer, during the summer or after it.
+func TestBunkRequestsSync_AMissingCellClearsNothing(t *testing.T) {
 	t.Parallel()
-	f := newUploadFixture(t)
-	f.importCSV(t, newerCSV)
-	seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
+	for name, file := range map[string]string{
+		"no such column": "PersonID,Last Name,First Name,Share Bunk With\n" +
+			"9001,Birdsong,Pilar,wants to bunk with Quiana Voss\n" +
+			"9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n",
+		"a cut row": csvHeader + "9001,Birdsong,Pilar,wants to bunk with Quiana Voss,\n" +
+			"9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n",
+	} {
+		for when, lastDay := range map[string]string{"summer over": "2026-07-19", "summer to come": "2026-08-01"} {
+			t.Run(name+", "+when, func(t *testing.T) {
+				t.Parallel()
+				f := newUploadFixture(t)
+				f.now = time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
+				f.importCSV(t, newerCSV)
+				session := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": "main", "end_date": lastDay})
+				saveRec(t, f.app, "attendees", map[string]any{
+					"person_id": uploadStaysCM, "year": uploadYear, "status_id": 2, "session": session.Id,
+				})
+				seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
 
-	f.importCSV(t, "PersonID,Last Name,First Name,Share Bunk With\n"+
-		"9001,Birdsong,Pilar,wants to bunk with Quiana Voss\n"+
-		"9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n")
+				f.importCSV(t, file)
 
-	if f.answer(t, uploadStaysCM, "bunking_notes") == nil {
-		t.Error("the stored notes were deleted because the file has no notes column")
+				if f.answer(t, uploadStaysCM, "bunking_notes") == nil {
+					t.Error("the stored notes were deleted, though the file says nothing about them")
+				}
+				f.wantRequests(t, "after the import", uploadStaysCM, map[string]int{"bunking_notes": 1})
+			})
+		}
 	}
-	f.wantRequests(t, "after a file with no notes column", uploadStaysCM, map[string]int{"bunking_notes": 1})
-}
-
-// A row that ends early says nothing about the questions after the cut either.
-func TestBunkRequestsSync_ACutRowClearsNothing(t *testing.T) {
-	t.Parallel()
-	f := newUploadFixture(t)
-	f.importCSV(t, newerCSV)
-	seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
-
-	f.importCSV(t, csvHeader+"9001,Birdsong,Pilar,wants to bunk with Quiana Voss,\n"+
-		"9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n")
-
-	if f.answer(t, uploadStaysCM, "bunking_notes") == nil {
-		t.Error("the stored notes were deleted because their row was cut short")
-	}
-	f.wantRequests(t, "after a cut row", uploadStaysCM, map[string]int{"bunking_notes": 1})
 }
 
 // The socialize answer has a second source, a CampMinder field. When that was read and is blank the
@@ -379,10 +504,12 @@ func TestBunkRequestsSync_ACutRowClearsNothing(t *testing.T) {
 func TestProcessRow_ABlankCampMinderSocializeFieldClearsTheAnswer(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		synced, want bool
+		synced, summerOver, want bool
 	}{
-		"blank in CampMinder":        {synced: true, want: true},
-		"not synced for this camper": {synced: false, want: false},
+		"blank in CampMinder":                         {synced: true, want: true},
+		"blank in CampMinder, summer over":            {synced: true, summerOver: true, want: true},
+		"not synced for this camper":                  {synced: false, want: false},
+		"not synced for this camper, and summer over": {synced: false, summerOver: true, want: false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -397,6 +524,7 @@ func TestProcessRow_ABlankCampMinderSocializeFieldClearsTheAnswer(t *testing.T) 
 			s := NewBunkRequestsSync(f.app, nil)
 			s.validPersonIDs = map[int]string{uploadStaysCM: person.Id}
 			s.csvPersonIDs = map[int]bool{}
+			s.summerOver = map[int]bool{uploadStaysCM: tc.summerOver}
 			s.socializeWithByPerson = map[string]string{}
 			if tc.synced {
 				s.socializeWithByPerson[person.Id] = ""
