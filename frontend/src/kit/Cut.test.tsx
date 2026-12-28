@@ -20,6 +20,11 @@ describe('Cut', () => {
     expect(screen.getByText('FC2')).toHaveAttribute('title', 'Family Camp 2')
   })
 
+  it('leaves the title to the box around it when told null', () => {
+    const { container } = render(<Cut text="Downstairs A" title={null} />)
+    expect(container.firstElementChild).not.toHaveAttribute('title')
+  })
+
   describe('keepLast: names that differ only in their last letter or number', () => {
     const cutForm = (container: HTMLElement) => container.querySelector('[data-cut-head]')
 
@@ -27,6 +32,8 @@ describe('Cut', () => {
       ['Maple Downstairs B', 'Maple Downstairs', '… B'],
       ['Birch Hollow 12', 'Birch Hollow', '… 12'],
       ['Willow É', 'Willow', '… É'],
+      ['Birch Hollow 5a', 'Birch Hollow', '… 5a'],
+      ['Birch Hollow 12B', 'Birch Hollow', '… 12B'],
     ])('cuts %s before its last word', (text, head, tail) => {
       const { container } = render(<Cut text={text} keepLast />)
       expect(cutForm(container)).toHaveAttribute('data-cut-head', head)
@@ -36,13 +43,20 @@ describe('Cut', () => {
       expect(container.firstElementChild).toHaveAttribute('title', text)
     })
 
-    it.each(['Maple Upstairs', "Cook's Cottage", 'Willow (Creek)', 'Birch 5a', 'B', '12', ''])(
-      'cuts %s at its end, as without keepLast',
-      (text) => {
-        const plain = render(<Cut text={text} />).container.innerHTML
-        expect(render(<Cut text={text} keepLast />).container.innerHTML).toBe(plain)
-      }
-    )
+    it.each([
+      'Maple Upstairs',
+      "Cook's Cottage",
+      'Willow (Creek)',
+      'Birch 5ab',
+      'Birch a5',
+      'B',
+      '12',
+      '5a',
+      '',
+    ])('cuts %s at its end, as without keepLast', (text) => {
+      const plain = render(<Cut text={text} />).container.innerHTML
+      expect(render(<Cut text={text} keepLast />).container.innerHTML).toBe(plain)
+    })
 
     it('changes nothing unless it is asked for', () => {
       const { container } = render(<Cut text="Maple Downstairs B" />)
