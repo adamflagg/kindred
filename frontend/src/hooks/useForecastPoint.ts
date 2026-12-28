@@ -53,9 +53,11 @@ export function useForecastPoint() {
   // never asked for
   const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek)
   const landed = moved === undefined ? picked : moved
-  // The link follows a pick that landed elsewhere, so it does not come back behind the season
+  // The link follows a pick that landed elsewhere, so it does not come back behind the season. A name this season does
+  // not have leaves the link: the week it lands on is the page's own choice
   useEffect(() => {
-    if (picked !== null && weekOf(landed) !== weekOf(picked)) setPoint(landed)
+    if (picked === null || weekOf(landed) === weekOf(picked)) return
+    setPoint(typeof picked === 'string' ? null : landed)
   })
 
   // A name picked in another season is asked for only once this one is known to have it

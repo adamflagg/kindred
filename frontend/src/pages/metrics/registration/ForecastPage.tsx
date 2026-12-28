@@ -102,7 +102,8 @@ export default function ForecastPage() {
     [data, dateLookup, typeLookup]
   )
 
-  if (isLoading) {
+  // A link to Day 1 or Final asks for nothing until the season's weeks are in
+  if (isLoading || (pointUnknown && !data)) {
     return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 

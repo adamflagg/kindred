@@ -26,9 +26,10 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 vi.mock('../../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mockFetch, isAuthenticated: true }),
 }))
-const weeks: Record<number, WeekOption[]> = {}
+/** A season left out has not loaded its weeks yet. */
+const weeks: Record<number, WeekOption[] | undefined> = {}
 vi.mock('../../../hooks/useWeekOptions', () => ({
-  useWeekOptions: (year: number) => ({ data: weeks[year], isPending: false }),
+  useWeekOptions: (year: number) => ({ data: weeks[year], isPending: !weeks[year] }),
 }))
 
 const { default: ForecastPage } = await import('./ForecastPage')
@@ -206,5 +207,21 @@ describe('the picked week', () => {
     expect(at.search).toBe('?view=all&week=4')
     await pick('Week 5 (Today)')
     expect(at.search).toBe('?view=all')
+  })
+  it("leaves the link with an opening the season doesn't have: today's week was not picked", async () => {
+    weeks[2025] = [week(41), week(5), week(1), final]
+    const { at, goTo } = show('/?view=all')
+    await pick('Early Day 1')
+    goTo(2025)
+    await waitFor(() => expect(asked(2025)).toEqual(['34']))
+    expect(await picked()).toBe('Week 5')
+    expect(at.search).toBe('?view=all')
+  })
+
+  it('says it is loading while a link waits for the weeks of its season', () => {
+    weeks[2026] = undefined
+    show('/?week=final')
+    expect(screen.getByText('Loading forecast data...')).toBeInTheDocument()
+    expect(asked(2026)).toEqual([])
   })
 })
