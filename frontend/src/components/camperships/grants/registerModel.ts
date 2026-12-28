@@ -30,24 +30,18 @@ export const appliedElsewhere = (row: ApiAidGrantRow) =>
   row.counts && row.requests.length === 0 && row.household_applied === true
 
 /**
- * "Didn't apply" (D126; spec §8.2; grants-v2.html): a row of a family with no aid request this
- * season.
- */
-export const didntApply = (row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean =>
-  onNoRequest(row, needsCamper) && !appliedElsewhere(row)
-
-/**
- * A grant on no aid request that isn't waiting for its camper: what the "Didn't apply" choice lists. Two kinds (R5-2):
- * - a row the server counts that sits on no request (a never-applied household's one camper, D142;
- *   or `appliedElsewhere`);
+ * "Didn't apply" (D126; spec §8.2; grants-v2.html): a grant of a family with no aid request this
+ * season. The row's words, the Show choice and its count all read this. Two kinds (R5-2):
+ * - a row the server counts that sits on no request (a never-applied household's one camper, D142),
+ *   never one that `appliedElsewhere` (question 268);
  * - a household-level line in a household that never applied and stays at household level: the
  *   server doesn't count it (no camper, not a household program) and it isn't in `needs_camper`,
  *   which holds applied households only (`needsCamper`, from the same read).
  * The server empties `requests` on every row it doesn't count (a reversed line, a line waiting for
  * its camper, a cancelled camper's commitment), so an empty list alone means nothing.
  */
-export function onNoRequest(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean {
-  if (row.counts) return row.requests.length === 0
+export function didntApply(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean {
+  if (row.counts) return row.requests.length === 0 && !appliedElsewhere(row)
   return (
     row.kind === 'ledger' &&
     !row.is_reversed &&

@@ -606,6 +606,17 @@ describe('Grants › Register (§8.2)', () => {
     expect(screen.queryByText(/has no aid request this season/)).toBeNull()
   })
 
+  it('lists a grant whose family applied for something else under All, not under "Didn\'t apply" (question 268)', async () => {
+    served = { ...GRANTS, grants: [...GRANTS.grants, RILEY_APPLIED_ELSEWHERE] }
+    renderTab()
+    expect(await screen.findByText('applied · no request fits')).toBeInTheDocument()
+    // $10,200 as before, plus Riley's $450: the total still counts it.
+    expect(footerCells()).toContain('$10,650')
+    await userEvent.click(screen.getByRole('button', { name: "Didn't apply 1" }))
+    expect(footerCells()[0]).toBe('1 grant')
+    expect(screen.queryByText('applied · no request fits')).toBeNull()
+  })
+
   it("⚠ counts a never-applied household's household-level line in the total and the footer", async () => {
     served = { ...GRANTS, grants: [...GRANTS.grants, NEVER_APPLIED_HOUSEHOLD] }
     renderTab()
