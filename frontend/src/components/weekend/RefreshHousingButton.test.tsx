@@ -609,7 +609,10 @@ describe('RefreshHousingButton — failure', () => {
     expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
   })
 
-  it('says it failed when the last job did, though no poll saw that job running', async () => {
+  // One cabin that did not save fails the last job, after it saved the others and after the
+  // earlier jobs saved the families. So the board loads what landed, and the message says
+  // some of it may be old.
+  it('says it failed when only the last job did, and still loads what landed', async () => {
     setStatus(
       status({ family_camp_derived: { status: 'running', start_time: new Date().toISOString() } })
     )
@@ -630,11 +633,11 @@ describe('RefreshHousingButton — failure', () => {
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        'Housing refresh failed. The board still shows the previous data.'
+        'Housing refresh failed. Some cabins may be out of date.'
       )
     )
     expect(toastSuccess).not.toHaveBeenCalled()
-    expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
+    await waitFor(() => expect(screen.getByTestId('roster').textContent).toBe('Tamarack 2'))
   })
 
   it('surfaces a rejected POST as an error toast and returns to rest', async () => {

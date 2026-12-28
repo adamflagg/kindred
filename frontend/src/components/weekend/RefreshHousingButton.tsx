@@ -89,12 +89,10 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     // screen (kindred#2601).
     session: String(session.session_cm_id),
     onComplete: (outcome) => {
-      if (outcome !== 'success') {
+      if (outcome === 'failed') {
         // §4.4: the two jobs that touch anything staff sees run LAST and are
         // cheap, so an abort leaves the board exactly as it was. Nothing to
         // invalidate, nothing to explain — an error toast, same as summer.
-        // The very last one writes the cabins, so the board keeps its old ones
-        // when only that failed, too.
         toast.error('Housing refresh failed. The board still shows the previous data.')
         return
       }
@@ -110,6 +108,12 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
       // rather than the last polled frame of it.
       invalidateLodgingRegistryQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
+      // The last job writes the cabins, and one that did not save fails it after
+      // the rest have. So the board reloads, and some of it may be old.
+      if (outcome === 'last_job_failed') {
+        toast.error('Housing refresh failed. Some cabins may be out of date.')
+        return
+      }
       toast.success('Housing refreshed from CampMinder')
     },
   })
