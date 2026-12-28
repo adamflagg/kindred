@@ -82,15 +82,15 @@ const rows = () =>
 
 const LISTS = [
   // All Campers prints a nickname after the whole name, the Campers tab between the names.
-  ['All Campers', 'Philip Rook "Rook"', () => <AllCampersView />],
+  ['All Campers', 'Bruno Rook "Rook"', () => <AllCampersView />],
   [
     'the Campers tab',
-    'Philip "Rook" Rook',
+    'Bruno "Rook" Rook',
     (campers: Camper[]) => <CampersView sessionId="1" campers={campers} bunks={[]} />,
   ],
 ] as const
 
-describe.each(LISTS)('%s', (_name, philipCalledRook, list) => {
+describe.each(LISTS)('%s', (_name, brunoCalledRook, list) => {
   const open = async (...campers: Camper[]) => {
     state.campers = campers
     render(list(campers), { wrapper: createWrapper() })
@@ -121,7 +121,7 @@ describe.each(LISTS)('%s', (_name, philipCalledRook, list) => {
     const people = [
       camper('Theodore', 'Winterbourne', '"Teddy"'),
       camper('Anna  Lise', "O'McGyamfi-Rook", 'AL'),
-      camper('Zoë', 'de la Fuente'),
+      camper('Anaïs', 'de la Fontanilla'),
     ]
     await open(...people)
     // The old rule: what was typed is one piece of the printed name, the first name, the last name or the nickname.
@@ -150,17 +150,17 @@ describe.each(LISTS)('%s', (_name, philipCalledRook, list) => {
   })
 
   it('leaves out a nickname that only repeats the first name', async () => {
-    await open(camper('Philip', 'Rook', 'philip'))
-    expect(rows()).toEqual(['Philip Rook'])
+    await open(camper('Bruno', 'Rook', 'bruno'))
+    expect(rows()).toEqual(['Bruno Rook'])
   })
 
   it('shows a nickname that is the last name, so staff know to use it', async () => {
-    await open(camper('Philip', 'Rook', 'Rook'))
+    await open(camper('Bruno', 'Rook', 'Rook'))
     expect(
       rows()[0]
         ?.replace(/\s*"Rook"\s*/, ' "Rook" ')
         .trim()
-    ).toBe(philipCalledRook)
+    ).toBe(brunoCalledRook)
   })
 
   it('puts one pair of quote marks round a nickname that is stored with its own', async () => {
@@ -184,7 +184,7 @@ describe.each(LISTS)('%s', (_name, philipCalledRook, list) => {
   it('has the whole cabin name on hover, should its column ever cut it', async () => {
     const bunk = { id: 'b1', name: 'Overnight Trip to the Far Lake' }
     await open({
-      ...camper('Philip', 'Rook'),
+      ...camper('Bruno', 'Rook'),
       assigned_bunk: 'b1',
       expand: { assigned_bunk: bunk },
     } as unknown as Camper)

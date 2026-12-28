@@ -16,7 +16,7 @@ describe('distinctNickname', () => {
     expect(distinctNickname('Bruno', preferred, 'Rook')).toBe('')
   })
 
-  // Owner, 2026-12-28: "staff would not know to call him rook if he just appears as philip rook".
+  // Owner, 2026-12-28: without it staff would not know to call him Rook.
   it.each([
     ['as it is', 'Rook', 'Rook', 'Rook'],
     ['in other capitals', 'rook', 'Rook', 'rook'],

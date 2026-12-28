@@ -49,15 +49,15 @@ beforeEach(() => {
 })
 
 it('cuts the name alone, with the R beside it and the whole name in the title', () => {
-  open('Christopher', 'Winterbourne-Ravenscroft')
-  const name = screen.getByText('Christopher Winterbourne-Ravenscroft')
+  open('Maximiliana', 'Featherstonehaugh-Wickersham')
+  const name = screen.getByText('Maximiliana Featherstonehaugh-Wickersham')
   expect(name).toHaveClass(...KIT_CUT.split(' '))
   const mark = screen.getByText('R')
   expect(name).not.toContainElement(mark)
   // Nothing around the R may cut it: the row of name and mark is a flex line whose name gives way.
   expect(mark.parentElement).toHaveClass('flex')
   expect(name.closest('a')).toHaveClass('min-w-0')
-  expect(name.closest('td')).toHaveAttribute('title', 'Christopher Winterbourne-Ravenscroft')
+  expect(name.closest('td')).toHaveAttribute('title', 'Maximiliana Featherstonehaugh-Wickersham')
 })
 
 it('finds a camper by a name copied from a camper list, quotes and all', () => {
@@ -76,7 +76,7 @@ it.each([
     'Teddy',
     'Teddy Winterbourne',
   ],
-  ['a nickname that is the last name, like any other', 'Philip', 'Rook', 'Rook', 'Rook Rook'],
+  ['a nickname that is the last name, like any other', 'Bruno', 'Rook', 'Rook', 'Rook Rook'],
   ['the first name with its own capitals', 'LeAnn', 'Rook', 'leann', 'LeAnn Rook'],
   ['no quotes round a nickname', 'Kenji', 'Ugarte', '"KJ"', 'KJ Ugarte'],
 ])('prints %s, in the list and in the file', (_label, first, last, preferred, shown) => {
