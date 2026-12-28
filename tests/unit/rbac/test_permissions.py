@@ -208,11 +208,14 @@ class TestPermissionInfo:
             "registration.manage": ("aid deadline", "grades", "places", "goals", "fees"),
             # A family's own sentence, "Other answers" to everybody else (other_answers.py, family_answers.go).
             "metrics.geo": ("a family wrote about itself", "Synagogue"),
-            "users.manage": ("last active",),
         }
         for code, words in does.items():
             for word in words:
                 assert word in PERMISSION_DESCRIPTIONS[code], (code, word)
+
+    def test_users_manage_does_not_claim_the_last_active_column(self):
+        """Everybody who opens Users sees it (ruling 311)."""
+        assert "last active" not in PERMISSION_DESCRIPTIONS["users.manage"]
 
     def test_the_aid_permissions_link_every_section_they_reach(self):
         paths = {code: [s.path for s in info.screens] for code, info in PERMISSION_INFO.items()}

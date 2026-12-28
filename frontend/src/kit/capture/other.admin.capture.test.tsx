@@ -11,12 +11,11 @@ import { makeProps } from '../../components/admin/users/testFixtures'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
 
-let mockIsAdmin = false
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
     hasPermission: vi.fn(),
     hasAnyPermission: () => false,
-    isAdmin: mockIsAdmin,
+    isAdmin: false,
     permissions: [],
   }),
 }))
@@ -165,9 +164,8 @@ describe('plan 13 capture: admin', () => {
     view.unmount()
   })
 
-  it('pager: the users pager, ruled (admin) and unruled (viewer)', () => {
-    mockIsAdmin = true
-    const a = render(
+  it('pager: the users pager', () => {
+    const view = render(
       <MemoryRouter>
         <UsersTable {...makeProps()} />
       </MemoryRouter>
@@ -175,17 +173,7 @@ describe('plan 13 capture: admin', () => {
     const ruled = screen.getByTestId('users-pager')
     expect(ruled).toHaveClass('border-l')
     expectFixture('pager', 'users-pager-ruled', normalisedOuterHtml(ruled))
-    a.unmount()
-    mockIsAdmin = false
-    const b = render(
-      <MemoryRouter>
-        <UsersTable {...makeProps()} />
-      </MemoryRouter>
-    )
-    const plain = screen.getByTestId('users-pager')
-    expect(plain).toHaveClass('ml-auto')
-    expectFixture('pager', 'users-pager', normalisedOuterHtml(plain))
-    b.unmount()
+    view.unmount()
   })
 
   it('layout: the geo management split', () => {

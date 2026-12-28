@@ -72,7 +72,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     ),
     Permission.USERS_MANAGE: (
         "Give and remove other staff's roles. They can't change their own or an admin's roles, "
-        "or give or remove one that includes user management. Also see when each person was last active."
+        "or give or remove one that includes user management."
     ),
 }
 
