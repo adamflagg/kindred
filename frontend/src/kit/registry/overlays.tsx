@@ -346,7 +346,7 @@ export const entries: KitEntry[] = [
     'csv-pipeline',
     [`${COMPONENTS}/CsvPipelineIndicator.tsx`],
     ['popover.menu-graph-filter'],
-    'bg-white with no dark partner'
+    "the app's card, w-72"
   ),
   menu(
     'scenario',

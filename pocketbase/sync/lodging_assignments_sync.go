@@ -109,6 +109,15 @@ type LodgingAssignmentsSync struct {
 	// closed as cleared: with the field unmapped nothing was observed at all.
 	personGrainRan bool
 
+	// valuesRead is which grains read every cabin value and knew whose each one
+	// was. Only then does a no_session note this run did not record close.
+	valuesRead grainsRead
+
+	// cancelled holds the parties whose cabin value is ignored because every
+	// weekend registration of theirs is cancelled. Loaded beside confirmed, by
+	// Sync and newReplayScope alike.
+	cancelled cancelledParties
+
 	// confirmed holds the weekends staff picked for the parties CampMinder
 	// cannot place itself. Loaded once per run, alongside the indexes above,
 	// because both grain passes read it. The zero value means "nothing
@@ -174,6 +183,7 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	s.DryRunRemovals = nil
 	s.plannedHouseholdUnits = nil
 	s.personGrainRan = false
+	s.valuesRead = grainsRead{}
 	s.householdIndexesLoaded = false
 	s.unitTree = nil
 
@@ -244,6 +254,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	if histErr := s.loadHistory(year); histErr != nil {
 		return histErr
 	}
+	if s.cancelled, err = loadCancelledParties(s.App, year); err != nil {
+		return err
+	}
 
 	if hhErr := s.syncHouseholdGrain(ctx, year, fieldTargets, counts, now); hhErr != nil {
 		return hhErr
@@ -266,6 +279,11 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 			}
 			s.DryRunClosures = append(s.DryRunClosures, cleared...)
 		}
+		settled, settledErr := s.issues.SettledRows(s.valuesRead, counts)
+		if settledErr != nil {
+			return settledErr
+		}
+		s.DryRunClosures = append(s.DryRunClosures, settled...)
 		slog.Info("Dry run - computed but not writing", "year", year,
 			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures),
 			"cleared_placements_to_remove", len(s.DryRunRemovals))
@@ -355,6 +373,10 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 			return fmt.Errorf("closing cleared cabin conflicts: %w", err)
 		}
 	}
+	notesSettled, err := s.issues.CloseSettled(s.valuesRead, counts)
+	if err != nil {
+		return fmt.Errorf("closing settled queue rows: %w", err)
+	}
 
 	if err := UpsertFieldMappingStatus(s.App, year, counts, priorCounts); err != nil {
 		return fmt.Errorf("updating field mapping status: %w", err)
@@ -385,6 +407,7 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		"queued_issues", issuesCreated+issuesUpdated,
 		"closed_issues", issuesClosed,
 		"cleared_cabin_conflicts", conflictsCleared,
+		"settled_issues", notesSettled,
 	)
 	return nil
 }
@@ -463,6 +486,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			ConfirmedSessionCMID: s.confirmed.forParty(hhCMID, 0),
 		})
 	}
+	s.valuesRead.households = len(values) > 0 && !read.unknownOwner
 	// Before the person grain, which compares an Adult Reg adult's cabin with their
 	// family's placement and must not find one that was just cleared.
 	return s.sweepClearedPlacements(year, read, now)
@@ -477,7 +501,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 // weekend an Adult Reg (`family_adult`) enrolment is paired with, which
 // buildSessionIndexes adds whatever sessionTypes names. The
 // handful with no enrollment at all (5 in 2024, 4 in 2025) fall through to a
-// no_session queue item.
+// no_session queue item, unless they cancelled (cancelledParties).
 func (s *LodgingAssignmentsSync) syncPersonGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
@@ -544,6 +568,7 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 		})
 	}
 	s.personGrainRan = true
+	s.valuesRead.persons = len(values) > 0 && !read.unknownOwner
 	return s.sweepClearedPlacements(year, read, now)
 }
 
@@ -613,16 +638,17 @@ type ingestContext struct {
 
 // ingestValue resolves, attributes, and writes one observed cabin value.
 // Every failure path queues a work item; none drops the value and none errors
-// out of the run.
+// out of the run. One value is ignored on purpose, and ignored says so: the
+// party has no weekend because they cancelled (cancelledParties).
 //
 // A party at two or more weekends from 2026 on is attributed weekend by weekend
 // from captured value history (ingestFromHistory, kindred#2784). Everything
 // else -- one weekend, a staff-confirmed weekend, a season before capture
 // began, a value with no usable clock -- takes the path below, unchanged.
-func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
+func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) (ignored bool) {
 	if weekends, ok := s.historyWeekends(in); ok {
 		s.ingestFromHistory(in, weekends)
-		return
+		return false
 	}
 
 	res := s.resolveObserved(in)
@@ -647,6 +673,9 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
 		// No weekend, so no comparison with a family's cabin either: the
 		// person's cabin_conflict rows are left as they are (OD-52).
 		s.issues.HoldConflictsFor(in.PersonCMID)
+		if attr.Reason == attrNoSession && s.cancelled.has(in.HouseholdCMID, in.PersonCMID) {
+			return true
+		}
 		s.issues.Record(Issue{
 			Kind:             attr.Reason,
 			RawValue:         in.Raw,
@@ -657,13 +686,14 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
 			SuggestedSession: attr.BestGuess,
 			CandidateCMIDs:   attr.CandidateCMIDs(),
 		})
-		return // flag, do not guess (spec 3.6)
+		return false // flag, do not guess (spec 3.6)
 	}
 
 	if s.deferToFamilyCard(in, res, attr) != ownCard {
-		return // on the family's card; see lodging_cabin_conflict.go
+		return false // on the family's card; see lodging_cabin_conflict.go
 	}
 	s.writeAttributed(in, res, attr)
+	return false
 }
 
 // resolveObserved resolves one cabin string and queues the string when no alias

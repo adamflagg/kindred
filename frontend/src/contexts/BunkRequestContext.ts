@@ -22,6 +22,8 @@ export interface BunkRequestContextValue {
   getRequestsForCamper: (personCmId: number) => BoardBunkRequest[]
   // Get satisfied request info for a camper (fetched from /api/satisfaction)
   getSatisfiedRequestInfo: (personCmId: number) => CamperSatisfaction
+  // The answers above may be older than the board: they are being read again, or that read failed
+  satisfactionBehind: boolean
   // Loading state
   isLoading: boolean
   error: Error | null

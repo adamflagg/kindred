@@ -516,6 +516,29 @@ async def test_resending_the_same_ask_with_the_same_note_still_writes_nothing() 
 
 
 @pytest.mark.asyncio
+async def test_a_rounds_ask_carries_the_note_keyed_with_it_so_an_edit_can_show_it() -> None:
+    """Owner 2026-12-26 (207): correcting an ask shows the note already there. Round 2's is its latest note (a blank
+    one clears it with a changed amount), Round 3's its statement of need; Round 1's ask is intake's and has none."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _posted(store, EMMA, 1, "1500")
+    service = _service(store)
+
+    async def notes() -> list[str | None]:
+        (row,) = (await service.grid(YEAR)).rows
+        return [r.ask_note for r in row.rounds]
+
+    await service.key_ask(EMMA, _ask(2, "400", note="Family emailed Mar 20"), ACTOR)
+    assert await notes() == [None, "Family emailed Mar 20"]
+    await service.key_ask(EMMA, _ask(2, "450", note="Family called"), ACTOR)
+    assert await notes() == [None, "Family called"]
+    await service.key_ask(EMMA, _ask(2, "475"), ACTOR)
+    assert await notes() == [None, None]
+    await service.key_ask(EMMA, _ask(3, "500", statement_of_need="A parent lost their job"), ACTOR)
+    assert await notes() == [None, None, "A parent lost their job"]
+
+
+@pytest.mark.asyncio
 async def test_a_changed_amount_is_written_as_before_whatever_the_note() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA)

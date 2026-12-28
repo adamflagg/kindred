@@ -158,15 +158,25 @@ function resizeTables(doc: Json, count: number): void {
 export interface Applied {
   readonly document: Doc
   readonly problems: ReadonlyMap<string, Problem>
+  /** Good figures that can't apply yet: the tier line's three boxes make the bands together, so while one is bad the
+   * others (and the cells of tiers the document doesn't have yet) wait for it. Never red, and never recorded. */
+  readonly waiting: ReadonlySet<string>
 }
 
+/** A tier cell's tier number; null for every other box. */
+const cellTier = (path: readonly string[]) =>
+  path.at(-1) === 'r1_pct' || path.at(-1) === 'total_pct' ? Number(path.at(-2)) : null
+
 /** The typed edits on `document`: what the Spend table prices and a release records. A bad figure is left out (its box
- * shows red), and the edits beside it still apply. */
+ * shows red), and the edits beside it still apply. A new tier's own cell applies after the tables are resized, so the
+ * other new tiers copy the last tier there was. */
 export function applyEdits(document: Doc, edits: ReadonlyMap<string, string>): Applied {
   const doc = structuredClone(document) as unknown as Json
   const problems = new Map<string, Problem>()
   const line = { ...tierLine(document) }
-  let bandsTyped = false
+  const had = line.count
+  const lineTyped: string[] = []
+  const newCells: Array<{ key: string; path: string[]; tier: number; value: string }> = []
   for (const [key, raw] of edits) {
     const path = key.split('.')
     const kind = kindOf(key)
@@ -185,7 +195,7 @@ export function applyEdits(document: Doc, edits: ReadonlyMap<string, string>): A
     }
     const value = read.value
     if (key === TIER_START || key === TIER_WIDTH || key === TIER_COUNT) {
-      bandsTyped = true
+      lineTyped.push(key)
       if (key === TIER_START) line.start = value ?? 0
       else if (key === TIER_WIDTH) line.width = value ?? 0
       else line.count = value ?? 0
@@ -194,14 +204,21 @@ export function applyEdits(document: Doc, edits: ReadonlyMap<string, string>): A
       setAt(doc, path, decimal(prior))
       setAt(doc, ['income', 'weights', 'current_year'], decimal(1 - prior)) // §S11.5; the server derives it too
     } else {
-      setAt(doc, path, value === null ? null : String(value))
+      const tier = cellTier(path)
+      if (tier !== null && tier > had) newCells.push({ key, path, tier, value: String(value) })
+      else setAt(doc, path, value === null ? null : String(value))
     }
   }
-  if (bandsTyped && !TIER_KEYS.some((key) => problems.has(key))) {
+  if (TIER_KEYS.some((key) => problems.has(key))) {
+    const waiting = new Set([...lineTyped, ...newCells.map((cell) => cell.key)])
+    return { document: doc as unknown as Doc, problems, waiting }
+  }
+  if (lineTyped.length > 0) {
     setAt(doc, ['tiers', 'bands'], bandsOf(line.start, line.width, line.count))
     resizeTables(doc, line.count)
   }
-  return { document: doc as unknown as Doc, problems }
+  for (const { path, tier, value } of newCells) if (tier <= line.count) setAt(doc, path, value)
+  return { document: doc as unknown as Doc, problems, waiting: new Set() }
 }
 
 const numeric = (value: unknown) =>

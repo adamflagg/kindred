@@ -68,6 +68,7 @@ export function WinterSeasonDialog({ data, id, saving, onEdit, onClose }: Winter
           titleId={titleId}
           title="Which season does it count toward?"
           icon={CalendarArrowUp}
+          tone="note"
         >
           <b className="text-foreground">{s.name}</b>
           {` is filed under ${year} in CampMinder. A January or February retreat belongs to the winter before, so its lineage can count it a season earlier. Only the winter retreat uses this.`}

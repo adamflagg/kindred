@@ -4,8 +4,8 @@ import { useAidEditorPreview } from '../../../hooks/camperships/useAidEditorPrev
 import { useAidKeyAsk, useAidRound3Amount } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { campToday } from '../../../kit/dates'
-import { REASON_POLICY } from '../editor/editor'
-import { formatMoney } from '../../../kit/money'
+import { EMPTY_NOTE_KEPT, REASON_POLICY } from '../editor/editor'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import type { PreviewHousehold } from '../editor/editorPreview'
 import {
   RequestEditor,
@@ -14,6 +14,7 @@ import {
   type EditorPreview,
   type EditorSave,
 } from '../editor/RequestEditor'
+import { askDay, askNote } from '../requests/gridEditor'
 import type { CardEditKind } from './cardEdits'
 import { openingAmount } from './cardPreviews'
 import { householdChip, householdChipName, householdName } from './householdModel'
@@ -39,8 +40,10 @@ const ignore = () => undefined
 /**
  * The shared editor opened in place on a request card (§4.6; D22; Decision 23): the appeal's ask,
  * Round 3's ask with its statement of need, or Round 3's amount. While typing, the appeal and the
- * Round 3 amount show the preview (an ask alone prices nothing). Enter saves; Esc closes. A failed
- * save keeps the editor open with what was typed (the kit's editor holds it) and shows the error.
+ * Round 3 amount show the preview (an ask alone prices nothing). Enter saves; Esc closes, but not
+ * while a save is in flight (its refusal must be seen). A failed save keeps the editor open with what
+ * was typed (the kit's editor holds it) and shows the error; so does one that changed nothing while
+ * something typed would be lost (owner 12-26, 209).
  * Beside the fields, the card says what the edit makes the round and the request's new total
  * (Decision 40): the card's own line, the grid has its New total cell. Conformance #g6-r3 /
  * #g6-appeal: the kit form (HouseholdForm), its captions beside the fields on the left, that line
@@ -103,24 +106,45 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
   const lastReport = useRef<EditorDraftReport | null>(null)
   const goAfter = useRef<(() => void) | null>(null)
   const [showProblem, setShowProblem] = useState(false)
+  // Why the last save wrote nothing, when closing would have dropped something typed.
+  const [nothingSaved, setNothingSaved] = useState<string | null>(null)
+  // A correction of an ask already there opens on its own note; a first ask on the policy's.
+  const standingNote =
+    kind === 'round3_amount' ? undefined : askNote(row, kind === 'appeal' ? 2 : 3)
+  const whyNothing = (save: EditorSave): string | null => {
+    if (kind === 'round3_amount') {
+      const already = `Round 3 is already ${formatExactMoney(save.amount)}`
+      return save.reason === ''
+        ? `${already}. Change the amount, or Back.`
+        : `${already}, so the note was not saved. Change the amount, or Back.`
+    }
+    return save.reason === '' && standingNote ? EMPTY_NOTE_KEPT : null
+  }
   // A save that lands runs the exit waiting on it, else closes; a failure drops the exit.
-  const done = {
-    onSuccess: () => {
+  const done = (save: EditorSave) => ({
+    onSuccess: (out: { readonly written: number } | undefined) => {
       const go = goAfter.current
       goAfter.current = null
+      const nothing = out?.written === 0 ? whyNothing(save) : null
+      if (nothing !== null) {
+        setNothingSaved(nothing)
+        return
+      }
       if (go !== null) go()
       else onClose()
     },
     onError: () => {
       goAfter.current = null
     },
-  }
+  })
 
   useImperativeHandle(ref, () => ({
     leave: (go) => {
       const report = lastReport.current
       if (report === null) {
-        go()
+        // Enter can send the figure as it stands: its refusal must be seen too (bug 184).
+        if (writing.isPending) goAfter.current ??= go
+        else go()
         return
       }
       if (report.save === null) {
@@ -135,8 +159,9 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
 
   const doSave = (save: EditorSave) => {
     const requestId = row.request_id
+    setNothingSaved(null)
     if (kind === 'round3_amount') {
-      amount.mutate({ requestId, body: { amount: save.amount, note: save.reason } }, done)
+      amount.mutate({ requestId, body: { amount: save.amount, note: save.reason } }, done(save))
     } else if (kind === 'round3_ask') {
       ask.mutate(
         {
@@ -144,19 +169,19 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
           body: {
             round: 3,
             amount: save.amount,
-            asked_on: campToday(),
+            asked_on: askDay(row, 3),
             statement_of_need: save.reason,
           },
         },
-        done
+        done(save)
       )
     } else {
       ask.mutate(
         {
           requestId,
-          body: { round: 2, amount: save.amount, asked_on: campToday(), note: save.reason },
+          body: { round: 2, amount: save.amount, asked_on: askDay(row, 2), note: save.reason },
         },
-        done
+        done(save)
       )
     }
   }
@@ -187,6 +212,10 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
       : null
 
   const busy = writing.isPending
+  // Bug 184: leaving while a save is in flight would drop its refusal unseen (as Back, disabled then).
+  const close = () => {
+    if (!busy) onClose()
+  }
   // Conformance #g6-appeal / #g6-r3 (owner 10-10): the kit EditorForm, band-tinted on the white card,
   // the caption beside each field, the action first on one buttons row.
   const frame: EditorFrame = {
@@ -237,7 +266,7 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault()
-          onClose()
+          close()
         }
       }}
     >
@@ -248,18 +277,19 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
         amountLabel={KIND[kind].label}
         initialAmount={initial}
         policy={KIND[kind].policy}
+        initialNote={standingNote}
         today={campToday()}
         preview={priced ? preview.preview : IDLE}
         onAmountChange={priced ? preview.onAmountChange : ignore}
         onSave={doSave}
-        onCancel={onClose}
+        onCancel={close}
         showProblem={showProblem}
         onDraftChange={(report) => {
           lastReport.current = report
           onDraftChange?.(report)
         }}
         saving={busy}
-        saveError={writing.error?.message ?? null}
+        saveError={writing.error?.message ?? nothingSaved}
         layout="card"
         frame={frame}
       />

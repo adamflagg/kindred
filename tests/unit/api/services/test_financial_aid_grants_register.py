@@ -1444,3 +1444,156 @@ def test_a_recorded_match_answers_the_expected_item() -> None:
     ]
     only = expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], [], QUESTIONS, matched=[(HOUSEHOLD, EMMA)])
     assert only == []
+
+
+# --- an Adult Reg guest's grant follows the Family Camp weekend ---------------------------------------------------
+# From 2027 an adult-only Family Camp guest registers in "Adult Reg: Family Camp N", and their aid request (their own,
+# or the household's) is on Family Camp N (counted_session). A grant posted there lowers that request.
+
+GUEST, PARTNER = 1003, 1004  # adults of household 100
+FC6, ADULT_REG_6, FC3 = 1000206, 1000296, 1000203
+OWN_REQUEST = RequestRef("req-grace-fc6", HOUSEHOLD, GUEST, FC6, "active")
+HOUSE_REQUEST = RequestRef("req-household-fc6", HOUSEHOLD, 0, FC6, "active")
+
+
+def _guest_line(txn: int = 9001, amount: str = "500", **kw: Any) -> GrantLine:
+    base: dict[str, Any] = {
+        "person_cm_id": GUEST,
+        "attributed_person_cm_id": GUEST,
+        "attributed_session_cm_id": ADULT_REG_6,
+        "program_family": "family_camp",
+    }
+    return _line(txn, amount, **{**base, **kw})
+
+
+def _guest_inputs(**kw: Any) -> RegisterInputs:
+    base: dict[str, Any] = {
+        "lines": (_guest_line(),),
+        "enrollments": (Enrollment(GUEST, ADULT_REG_6, "family_camp", 2),),
+        "requests": (OWN_REQUEST,),
+        "weekends": {ADULT_REG_6: FC6},
+    }
+    return _inputs(**{**base, **kw})
+
+
+def _on(inputs: RegisterInputs) -> dict[str, Decimal]:
+    return {
+        rid: sum((g.amount for g in gs), Decimal(0))
+        for rid, gs in grant_inputs_by_request(build_register(inputs)).items()
+    }
+
+
+@pytest.mark.parametrize("request_ref", [OWN_REQUEST, HOUSE_REQUEST])
+def test_an_adult_reg_guests_grant_lowers_the_request_on_its_weekend(request_ref: RequestRef) -> None:
+    assert _on(_guest_inputs(requests=(request_ref,))) == {request_ref.id: Decimal(500)}
+
+
+@pytest.mark.parametrize("request_ref", [OWN_REQUEST, HOUSE_REQUEST])
+def test_a_guests_grant_placed_with_no_session_finds_the_weekends_request(request_ref: RequestRef) -> None:
+    """No one in the family is enrolled in the weekend itself, so only the pairing says it is Family Camp."""
+    placed = {9001: Placement(9001, GUEST, 0, "family_camp")}
+    line = _guest_line(person_cm_id=0, attributed_session_cm_id=0)
+    assert _on(_guest_inputs(lines=(line,), placements=placed, requests=(request_ref,))) == {
+        request_ref.id: Decimal(500)
+    }
+
+
+def test_a_guests_commitment_lowers_the_request_on_its_weekend() -> None:
+    promised = _commitment(person_cm_id=GUEST, session_cm_id=ADULT_REG_6, program_family="family_camp")
+    assert _on(_guest_inputs(lines=(), commitments=(promised,))) == {OWN_REQUEST.id: Decimal(500)}
+
+
+def test_a_guests_grant_is_on_their_own_request_before_the_households_and_never_on_another_adults() -> None:
+    olivias = RequestRef("req-olivia-fc6", HOUSEHOLD, PARTNER, FC6, "active")
+    assert _on(_guest_inputs(requests=(HOUSE_REQUEST, olivias, OWN_REQUEST))) == {OWN_REQUEST.id: Decimal(500)}
+    withdrawn = RequestRef(OWN_REQUEST.id, HOUSEHOLD, GUEST, FC6, "withdrawn")
+    assert _on(_guest_inputs(requests=(HOUSE_REQUEST, olivias, withdrawn))) == {HOUSE_REQUEST.id: Decimal(500)}
+    assert _on(_guest_inputs(requests=(olivias,))) == {}
+    # Their own request on another weekend is not this grant's.
+    elsewhere = RequestRef("req-grace-fc3", HOUSEHOLD, GUEST, FC3, "active")
+    assert _on(_guest_inputs(requests=(elsewhere, HOUSE_REQUEST))) == {HOUSE_REQUEST.id: Decimal(500)}
+
+
+def test_a_grant_on_the_guests_own_request_for_the_weekend_itself_lowers_it_too() -> None:
+    """An adult enrolled in Family Camp itself can file their own form as well."""
+    line = _guest_line(attributed_session_cm_id=FC6)
+    enrolled = (Enrollment(GUEST, FC6, "family_camp", 2),)
+    assert _on(_guest_inputs(lines=(line,), enrollments=enrolled, weekends={})) == {OWN_REQUEST.id: Decimal(500)}
+
+
+def test_a_guests_pays_last_grant_still_lowers_nothing() -> None:
+    line = _guest_line(source_key=LAST_DOLLAR)
+    (row,) = build_register(_guest_inputs(lines=(line,)))
+    assert [s.request_id for s in row.requests] == [OWN_REQUEST.id]
+    assert _on(_guest_inputs(lines=(line,))) == {}
+
+
+def test_a_line_on_adult_reg_fulfils_the_commitment_made_on_its_weekend() -> None:
+    """The adult moved from the weekend to its Adult Reg session after the grant was promised: one grant, not two."""
+    promised = _commitment(person_cm_id=GUEST, session_cm_id=FC6, program_family="family_camp")
+    moved = (Enrollment(GUEST, FC6, "family_camp", 32), Enrollment(GUEST, ADULT_REG_6, "family_camp", 2))
+    inputs = _guest_inputs(commitments=(promised,), enrollments=moved)
+    (row,) = build_register(inputs)
+    assert row.fulfils_commitment_id == promised.id
+    assert _on(inputs) == {OWN_REQUEST.id: Decimal(500)}
+
+
+def test_a_grant_on_the_weekend_is_not_cancelled_while_the_adult_is_on_its_adult_reg_session() -> None:
+    promised = _commitment(person_cm_id=GUEST, session_cm_id=FC6, program_family="family_camp")
+    moved = (Enrollment(GUEST, FC6, "family_camp", 32), Enrollment(GUEST, ADULT_REG_6, "family_camp", 2))
+    (row,) = build_register(_guest_inputs(lines=(), commitments=(promised,), enrollments=moved))
+    assert (row.cancelled, row.counts) == (False, True)
+    left = (Enrollment(GUEST, FC6, "family_camp", 32), Enrollment(GUEST, ADULT_REG_6, "family_camp", 32))
+    (row,) = build_register(_guest_inputs(lines=(), commitments=(promised,), enrollments=left))
+    assert (row.cancelled, row.counts) == (True, False)
+
+
+def test_a_row_keeps_the_session_it_names() -> None:
+    """Edit Commitment sends the row's session back and the server checks it against the registrations, so the row
+    says the Adult Reg session itself; only the request it sits on is read on the weekend."""
+    (row,) = build_register(_guest_inputs())
+    assert (row.session_cm_id, row.person_cm_id, row.program_family) == (ADULT_REG_6, GUEST, "family_camp")
+
+
+def test_an_adult_reg_session_paired_with_no_weekend_is_on_no_weekends_request() -> None:
+    assert _on(_guest_inputs(weekends={})) == {}
+
+
+def _guest_commitment(**kw: Any) -> Commitment:
+    return _commitment(**{"person_cm_id": GUEST, "session_cm_id": ADULT_REG_6, "program_family": "family_camp", **kw})
+
+
+@pytest.mark.parametrize("request_ref", [OWN_REQUEST, HOUSE_REQUEST])
+def test_a_promised_grant_stays_on_its_request_once_posted_to_the_household(request_ref: RequestRef) -> None:
+    """The posting names no one, but the promise it fulfils does: the grant doesn't leave the request it lowered."""
+    promised = _guest_inputs(lines=(), commitments=(_guest_commitment(),), requests=(request_ref,))
+    line = _guest_line(person_cm_id=0, attributed_person_cm_id=0)
+    posted = _guest_inputs(lines=(line,), commitments=(_guest_commitment(),), requests=(request_ref,))
+    assert _on(promised) == {request_ref.id: Decimal(500)}
+    assert _on(posted) == {request_ref.id: Decimal(500)}
+    (row,) = build_register(posted)
+    assert row.fulfils_commitment_id == _guest_commitment().id
+
+
+def test_another_adults_grant_never_closes_an_adults_promise_when_either_has_their_own_request() -> None:
+    """Two adults of one household, promised and posted by the same fund: two grants, each on its own request. The
+    promise still waits, and Needs attention names the other line as a possible match for a person to judge."""
+    olivias = RequestRef("req-olivia-fc6", HOUSEHOLD, PARTNER, FC6, "active")
+    line = _guest_line(person_cm_id=PARTNER, attributed_person_cm_id=PARTNER)
+    both = (Enrollment(GUEST, ADULT_REG_6, "family_camp", 2), Enrollment(PARTNER, ADULT_REG_6, "family_camp", 2))
+    kw: dict[str, Any] = {"lines": (line,), "commitments": (_guest_commitment(),), "enrollments": both}
+    weekend = {"weekends": {ADULT_REG_6: FC6}}
+    assert _on(_guest_inputs(requests=(OWN_REQUEST, olivias), **kw)) == {
+        OWN_REQUEST.id: Decimal(500),
+        olivias.id: Decimal(500),
+    }
+    (waiting,) = _attention(requests=(OWN_REQUEST, olivias), **kw, **weekend).waiting
+    assert (waiting.reason, waiting.transaction_cm_id) == ("possible_match", 9001)
+    # Only one of them filed their own: the other's grant is on the household's request.
+    for mine in (OWN_REQUEST, olivias):
+        assert _on(_guest_inputs(requests=(HOUSE_REQUEST, mine), **kw)) == {
+            HOUSE_REQUEST.id: Decimal(500),
+            mine.id: Decimal(500),
+        }
+    # Neither did: the household's request is the target, so the household's line still closes it (one grant).
+    assert _on(_guest_inputs(requests=(HOUSE_REQUEST,), **kw)) == {HOUSE_REQUEST.id: Decimal(500)}

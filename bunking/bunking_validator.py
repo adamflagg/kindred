@@ -299,6 +299,7 @@ class BunkingValidator:
         impossible_request_ids: set[str] | None = None,
         impossible_mp_cohort: list[dict[str, Any]] | None = None,
         prior_sessions: Mapping[int, Collection[tuple[int, int]]] | None = None,
+        staff_ids: Collection[str] = (),
     ) -> ValidationResult:
         """
         Perform comprehensive validation of bunking assignments.
@@ -313,6 +314,7 @@ class BunkingValidator:
             historical_bunking: Prior year bunk assignments for level regression checks
             prior_sessions: Session cm_id -> the `(cm_id, year)` pairs that are the same session last season, from
                 the session lineage; a session missing from it (or no map at all) compares by bare id
+            staff_ids: The season's staff. A counselor's cabin row is not a camper who left
 
         Returns:
             ValidationResult with statistics and issues
@@ -332,7 +334,9 @@ class BunkingValidator:
         # removes the stale rows at the source. Surfaced as an INFO issue.
         active_ids = {p.campminder_id for p in persons}
         active_assignments = [a for a in assignments if a.person_cm_id in active_ids]
-        stale_assignments = [a for a in assignments if a.person_cm_id not in active_ids]
+        stale_assignments = [
+            a for a in assignments if a.person_cm_id not in active_ids and a.person_cm_id not in staff_ids
+        ]
         if stale_assignments:
             issues.append(
                 ValidationIssue(

@@ -33,6 +33,7 @@ from api.constants.collections import (
     LOCKED_GROUPS,
 )
 from api.constants.paging import PB_PAGE_SIZE
+from api.utils.enrolled import enrolled_person_cm_ids
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.logging_config import get_logger
@@ -100,6 +101,16 @@ class SummerScenarioWriteService:
                     "sort": STABLE_SORT,
                 },
             )
+            if copy_source_assignments:
+                # CampMinder's cabins hold the counselors too. A scenario places campers, and the nightly clean-up
+                # would remove a counselor's row anyway.
+                enrolled = await asyncio.to_thread(enrolled_person_cm_ids, self.pb, session_filter_relation, ctx.year)
+                # A row whose person did not expand stays in, so the loop below still reports it.
+                copy_source_assignments = [
+                    a
+                    for a in copy_source_assignments
+                    if (person := get_person_from_expand(a)) is None or person.cm_id in enrolled
+                ]
 
         # If we have assignments to copy
         if copy_source_assignments:

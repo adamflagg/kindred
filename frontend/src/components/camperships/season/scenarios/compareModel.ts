@@ -413,9 +413,12 @@ export function compareRows(
   rows.push({
     kind: 'row',
     label: 'Round 3',
-    cells: sources.map((s) =>
-      s.kind === 'season' ? money(s.last.round3 ?? 0) : { text: 'none yet', tone: 'muted' }
-    ),
+    // The amount once there is some (owner ruling 210): Remaining below already takes it off.
+    cells: sources.map((s) => {
+      if (s.kind === 'season') return money(s.last.round3 ?? 0)
+      const round3 = s.column.results.round3
+      return toCents(round3) === 0 ? { text: 'none yet', tone: 'muted' } : money(round3)
+    }),
   })
   rows.push({
     kind: 'row',

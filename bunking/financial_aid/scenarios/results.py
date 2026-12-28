@@ -8,11 +8,17 @@ priced season and its budget, exactly as sub-project 10a's Rounds & budget compu
                      (Decision 11 (a)); Remaining is every round's.
   At the minimum     live requests whose Round 1, not yet posted, is the minimum award (the calculator's r1_bound).
   By tier            each final tier's live requests, families, Round 1 and those requests' Round 1 asks, counted
-                     exactly as the budget counts Round 1 (a posted Round 1 at its lock; a clawed-back round, or one
-                     whose decision type is outside the budget, in no tier). SP9c fills `asked` (RPT-17) and `held`:
-                     the tier's live requests whose Round 1 is held (a check's hold has a tier), counted apart so a
-                     tier's apps are never silently short. A counted request with no Round 1 ask is counted apart
-                     (`no_ask`, with its Round 1): the ask-based figures leave it out, like for like.
+                     exactly as the budget counts Round 1 (a posted Round 1 at its lock plus a match recorded since; a
+                     clawed-back round, or one whose decision type is outside the budget, in no tier). A held
+                     request's posted match is Round 1 money too: in its tier's Round 1, out of the ask-based
+                     figures. SP9c fills `asked` (RPT-17) and `held`: the tier's live requests whose Round 1 is held
+                     (a check's hold has a tier), counted apart so a tier's apps are never silently short. A counted
+                     request with no Round 1 ask is counted apart (`no_ask`, with its Round 1): the ask-based figures
+                     leave it out, like for like.
+  Asks               an ask counts at most the request's session cost, as Statistics' and Year over year's do (owner
+                     2026-12-27); a Round 2 ask at most the cost less the Round 1 posted before it, as the budget's
+                     forward demand counts it. No cost known: as typed. A held Round 1's ask stays as typed, as the
+                     budget's Held line has it.
   By table           the same requests split by the award table their program uses under the priced document
                      ("" for a program with no Round 1 table): RPT-17's per-table rows (SP9c). They sum to By tier.
   Round 2 by tier    per Round 2 table and final tier: the live requests with a Round 2 ask that is not clawed back
@@ -38,9 +44,17 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from bunking.financial_aid.decisions import PoolBudget, PricedRequest, RoundCell, RoundView, SeasonBudget
-from bunking.financial_aid.decisions.budget import counted_part
+from bunking.financial_aid.decisions import (
+    PoolBudget,
+    PricedRequest,
+    RoundCell,
+    RoundView,
+    SeasonBudget,
+    session_cost,
+)
+from bunking.financial_aid.decisions.budget import appeal_ask_at_cost, committed_money, counted_part
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.reports.facts import round_ask_at_cost
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.rules import lookup as rules_lookup
 from bunking.financial_aid.scenarios.request_set import RequestSetNote
@@ -60,14 +74,20 @@ class TierRow(_Result):
     # The tier's Round 1 asks (RPT-17's by-tier compare, SP9c). None only on results stored by SP9b: defaulted so
     # its kept options still load.
     asked: Decimal | None = None
-    held: int = 0  # SP9c: the tier's live requests whose Round 1 is held, in none of the figures above
+    # SP9c: the tier's live requests whose Round 1 is held: in none of the figures above, but for a posted match, which
+    # is in `round1` (`uncounted_match`).
+    held: int = 0
     # Their Round 1 asks, counted apart: a held family's grant can't be counted yet, so its ask is not in `asked`
     # (which stays like for like with Round 1). Defaulted so stored results still load.
     held_asked: Decimal = ZERO
     # SP9c: counted requests with no Round 1 ask, and their Round 1. In `requests` and `round1`, but not in `asked`,
-    # so the ask-based figures (average ask, % of ask) leave them out and stay like for like.
+    # so the ask-based figures (average ask, % of ask) leave them out and stay like for like. `no_ask_round1` also
+    # holds a held request's posted match: its ask is not in `asked` either.
     no_ask: int = 0
     no_ask_round1: Decimal = ZERO
+    # The posted matches of requests the row doesn't count (a held one's): in `round1` and `no_ask_round1`, but not in
+    # `requests`, so the average Round 1 leaves them out.
+    uncounted_match: Decimal = ZERO
 
 
 class TableTierRow(_Result):
@@ -84,6 +104,7 @@ class TableTierRow(_Result):
     held_asked: Decimal = ZERO  # as TierRow's
     no_ask: int = 0  # as TierRow's
     no_ask_round1: Decimal = ZERO
+    uncounted_match: Decimal = ZERO  # as TierRow's
 
 
 class Round2TierRow(_Result):
@@ -155,6 +176,9 @@ class ScenarioResults(_Result):
     round2_allocated: Decimal | None = None
     round2_remaining: Decimal | None = None
     committee_rows: bool = False
+    # The rows' asks count at most the session's cost (owner 2026-12-27), and their Round 1 holds late and converted
+    # matches. False on results stored before: priced again, never shown beside capped ones.
+    asks_at_cost: bool = False
     # The session fees these figures were priced at (rules.season_facts.fees_used): stored figures are shown again only
     # while the season still has those fees. "" on results stored before it was recorded: priced again.
     fees_used: str = ""
@@ -170,6 +194,7 @@ class TierTally:
     held_asked: Decimal = ZERO
     no_ask: set[str] = field(default_factory=set)
     no_ask_round1: Decimal = ZERO
+    uncounted_match: Decimal = ZERO
 
     def add(self, priced: PricedRequest, amount: Decimal, ask: Decimal | None) -> None:
         """A counted Round 1. One with no ask is counted apart (`no_ask`), so the ask-based figures stay like for
@@ -182,6 +207,12 @@ class TierTally:
             self.no_ask_round1 += amount
         else:
             self.asked += ask
+
+    def add_match(self, amount: Decimal) -> None:
+        """The posted match of a request whose own Round 1 is not counted: Round 1 money, with no request or ask."""
+        self.round1 += amount
+        self.no_ask_round1 += amount
+        self.uncounted_match += amount
 
     def hold(self, priced: PricedRequest, ask: Decimal | None) -> None:
         """A held Round 1: counted apart, with its ask (None: it had none) beside the count."""
@@ -209,10 +240,9 @@ class AppealTally:
             self.round2 += amount
 
 
-def appeal_ask(view: RoundView | None) -> Decimal | None:
-    """A Round 2 view's ask when the budget counts it as an appeal (budget._tally_demand, "Round 2 asks so far"):
-    keyed and not clawed back (D54), held or not; else None."""
-    return view.ask if view is not None and not view.clawed_back else None
+def round1_ask(view: RoundView, cost: Decimal | None) -> Decimal | None:
+    """A Round 1 ask as the rows count it: at most the session's cost (no cost known: as typed)."""
+    return None if view.ask is None else round_ask_at_cost(view.ask, cost, ZERO)
 
 
 def round1_table(document: AidRules, program_key: str | None) -> str:
@@ -243,6 +273,7 @@ def tier_rows(tiers: Mapping[int, TierTally]) -> list[TierRow]:
             held_asked=t.held_asked,
             no_ask=len(t.no_ask),
             no_ask_round1=t.no_ask_round1,
+            uncounted_match=t.uncounted_match,
         )
         for n, t in sorted(tiers.items())
     ]
@@ -261,6 +292,7 @@ def table_rows(tables: Mapping[tuple[str, int], TierTally]) -> list[TableTierRow
             held_asked=t.held_asked,
             no_ask=len(t.no_ask),
             no_ask_round1=t.no_ask_round1,
+            uncounted_match=t.uncounted_match,
         )
         for (table, n), t in sorted(tables.items())
     ]
@@ -329,7 +361,8 @@ def _pool(pool: PoolBudget) -> PoolResult:
 
 
 def counted(view: RoundView) -> Decimal | None:
-    """A round's money exactly as the budget counts it (budget._tally_round): its camp part (`counted_part`)."""
+    """A round's own money, its camp part (`counted_part`): the lock once posted, with no match recorded since. What
+    last season posted; `committed_money` is the budget's whole figure."""
     if view.status == "posted":
         amount = None if view.clawed_back else (view.locked or ZERO)
     elif view.status == "needs_offer":
@@ -372,20 +405,24 @@ def scenario_results(
             at_minimum += 1
     for p in every:
         tier = p.result.final_tier if p.live and p.result is not None else None
+        # Read only for a request with a tier, whose result holds its cost: the document can't change it.
+        cost = session_cost(p, document)  # pragma: no mutate  # as above
         view = p.view(1)
-        amount = counted(view) if view is not None else None
-        if view is not None and amount is not None:
-            if tier is None:
-                not_in_tiers += amount
-            else:
-                tiers[tier].add(p, amount, view.ask)
-                tables[(round1_table(document, p.program_key), tier)].add(p, amount, view.ask)
-        elif view is not None and view.status == "held" and tier is not None:
-            tiers[tier].hold(p, view.ask)
-            tables[(round1_table(document, p.program_key), tier)].hold(p, view.ask)
+        amount = committed_money(p, view) if view is not None else ZERO
+        in_row = view is not None and counted(view) is not None
+        if tier is None:
+            not_in_tiers += amount
+        elif view is not None and (in_row or amount > 0 or view.status == "held"):
+            for tally in (tiers[tier], tables[(round1_table(document, p.program_key), tier)]):
+                if in_row:
+                    tally.add(p, amount, round1_ask(view, cost))
+                else:
+                    tally.add_match(amount)
+                if view.status == "held":
+                    tally.hold(p, view.ask)
         appeal = p.view(2)
         money2 = counted(appeal) if appeal is not None else None
-        asked2 = appeal_ask(appeal)
+        asked2 = appeal_ask_at_cost(p, cost)
         if tier is not None and asked2 is not None:
             appeals[(round2_table(document, p.program_key), tier)].add(
                 p, asked2, money2, held=appeal is not None and appeal.status == "held"
@@ -413,9 +450,8 @@ def scenario_results(
         by_table=table_rows(tables),
         round2_by_tier=round2_rows(appeals),
         round2_not_in_tiers=round2_not_in_tiers,
-        round2_allocated=None,
-        round2_remaining=None,
         committee_rows=True,
+        asks_at_cost=True,
     )
 
 

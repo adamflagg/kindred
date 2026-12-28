@@ -52,6 +52,11 @@ LOADED: Final = frozenset({REPRODUCED, FROM_CAMPMINDER})
 ADDED_AT_CAMPMINDER: Final = "campminder_added"
 
 
+# On a Posted tick's snapshot: the instant whose price it locked, when that is not the tick's own. A person's tick of a
+# withheld round locks its posting-day price (D152), so a grant known after that day was not in it.
+PRICED_AS_OF: Final = "priced_as_of"
+
+
 @dataclass(frozen=True)
 class DecisionEvent:
     """One aid_decisions row. `created` is when Kindred recorded it; `effective_on` is the day it
@@ -88,6 +93,7 @@ class RoundState:
     ask: Decimal | None = None
     asked_on: date | None = None
     statement_of_need: str = ""
+    ask_note: str = ""  # the standing ask's note (Round 2's; a Round 3 ask carries its statement of need instead)
     award: Decimal | None = None
     approval: Approval = "not_needed"
     discretionary: Decimal | None = None
@@ -140,6 +146,13 @@ _NO_LATE_MATCH: Final[dict[str, Any]] = {
     "late_match_lock_source": "",
     "late_match_locked_at": None,
 }
+
+
+def decided_at(state: RoundState) -> datetime | None:
+    """The instant the round's lock was priced on, which decides the grants it counted: a withheld round's posting day
+    (its snapshot's PRICED_AS_OF), else when its tick was recorded. None while not posted."""
+    priced_as_of = (state.snapshot or {}).get(PRICED_AS_OF)
+    return datetime.fromisoformat(priced_as_of) if priced_as_of else state.locked_at
 
 
 def _lock_match(snapshot: Mapping[str, Any] | None) -> Decimal:
@@ -221,7 +234,7 @@ def _apply_match_event(state: RoundState, event: DecisionEvent) -> RoundState:
 def _lowered(state: RoundState, event: DecisionEvent) -> RoundState:
     """`lower` (owner answer to Q1, 2026-12-16): the posted round's lock comes down to `amount`, what CampMinder holds
     for it after the registrar lowered the award for the cost. Everything else the post recorded stands: its decision
-    time (`locked_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
+    time (`decided_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
     acceptance. A round not posted has no lock to lower."""
     if not state.posted or state.locked_amount is None or event.amount is None:
         return state
@@ -246,7 +259,13 @@ def _unmarked(state: RoundState) -> RoundState:
 def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     kind = event.kind
     if kind == "ask":
-        return replace(state, ask=event.amount, asked_on=event.effective_on, statement_of_need=event.statement_of_need)
+        return replace(
+            state,
+            ask=event.amount,
+            asked_on=event.effective_on,
+            statement_of_need=event.statement_of_need,
+            ask_note=event.note,
+        )
     if kind == "award" and event.decision_type:
         # CS-5: like `unmark`, a mark never changes a posted round (the type is part of the posted money).
         if state.posted:

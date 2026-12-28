@@ -42,6 +42,7 @@ from ..constants.collections import (
     BUNKS,
     CAMP_SESSIONS,
     PERSONS,
+    STAFF,
 )
 from ..constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from ..dependencies import pb
@@ -307,6 +308,18 @@ async def validate_bunking(
                 )
                 assignments.append(assignment)
 
+        # CampMinder's cabin rows carry the counselors too. They are nobody's camper who left, so the validator is told
+        # who they are and leaves them out of its "no longer enrolled" count.
+        staff_ids: set[str] = set()
+        enrolled = set(person_cm_ids)
+        if any(int(a.person_cm_id) not in enrolled for a in assignments):
+            staff_data = await asyncio.to_thread(
+                pb.collection(STAFF).get_full_list,
+                batch=PB_PAGE_SIZE,
+                query_params={"filter": f"year = {ctx.year}", "fields": "id,person_id"},
+            )
+            staff_ids = {str(int(getattr(s, "person_id", 0))) for s in staff_data}
+
         logger.info(f"Validation: Found {len(assignments)} assignments")
         if request.scenario:
             logger.info(f"Using scenario {request.scenario} draft assignments")
@@ -468,6 +481,7 @@ async def validate_bunking(
             impossible_request_ids=impossible_request_ids or None,
             impossible_mp_cohort=impossible_mp_cohort or None,
             prior_sessions=prior_sessions,
+            staff_ids=staff_ids,
         )
 
         return validation_result.model_dump()

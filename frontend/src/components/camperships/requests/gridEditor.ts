@@ -1,4 +1,5 @@
 import type { ApiAidGridRow } from '../../../types/api-types'
+import { campToday } from '../../../kit/dates'
 import { roundOf } from './stage'
 
 /**
@@ -24,4 +25,17 @@ export type AppealTarget =
 export function appealTarget(row: ApiAidGridRow): AppealTarget {
   if (row.appeal_refusal) return { kind: 'none', why: row.appeal_refusal }
   return { kind: 'appeal', initialAmount: roundOf(row, 2)?.ask ?? null }
+}
+
+/**
+ * The day an ask is dated: the day the family first asked, kept through every correction (owner 12-26, 207), so
+ * their wait still counts from it. Only a first ask is dated today.
+ */
+export const askDay = (row: ApiAidGridRow | undefined, round: 2 | 3): string =>
+  (row && roundOf(row, round)?.asked_on) ?? campToday()
+
+/** The words keyed with an ask already there, for its editor to open on; undefined for a first ask. */
+export function askNote(row: ApiAidGridRow, round: 2 | 3): string | undefined {
+  const asked = roundOf(row, round)
+  return (asked?.ask ?? null) === null ? undefined : (asked?.ask_note ?? '')
 }

@@ -780,10 +780,10 @@ func guardUnitParentCycle(e *core.RecordEvent) error {
 // ROUTING IS NOT TOTAL. The party guards are complements, so no row is accepted
 // by both -- but some rows are accepted by NEITHER. ReplayPartylessIssue
 // refuses field_zero_values, an empty raw_value, and an unregistered
-// source_field, and ReplayIssue has no counterpart for any of them. There is a
-// real open field_zero_values row in the production database today. So this
-// hook must SURFACE the refusal rather than assume every resolved row replays,
-// and Task 7 must not offer a replay control on a row nothing will accept.
+// source_field, and ReplayIssue has no counterpart for any of them. Production
+// has held an open field_zero_values row. So this hook must SURFACE the refusal
+// rather than assume every resolved row replays, and Task 7 must not offer a
+// replay control on a row nothing will accept.
 //
 // A fourth case this hook refuses on its own, before either entry point sees
 // it: an unresolved_alias/ambiguous_alias row resolved with resolved_alias
@@ -814,9 +814,9 @@ func replayOnResolve(deps replayDeps) func(e *core.RecordEvent) error {
 }
 
 func replayOnResolveEvent(deps replayDeps, e *core.RecordEvent) error {
-	// The sync's own close (IssueRecorder.CloseAnswered, kindred#2784) is not a
-	// tick: the sync has just placed the weekends itself, and replaying a stale
-	// row's old raw_value would re-record it and reopen the row it closed.
+	// The sync's own close (IssueRecorder.closeRows) is not a tick: the sync has
+	// just settled the row itself, and replaying a stale row's old raw_value
+	// would re-record it and reopen the row it closed.
 	if sync.ClosedBySync(e.Context) {
 		return e.Next()
 	}
@@ -883,9 +883,13 @@ func runReplay(deps replayDeps, e *core.RecordEvent, partyScoped bool) {
 		var res sync.ReplayResult
 		res, err = deps.replayIssue(e.App, e.Record.Id)
 		wrote = res.Placed
-		if err == nil && !res.Placed {
+		switch {
+		case err != nil || res.Placed:
+		case len(res.Blockers) > 0:
 			e.App.Logger().Info("Replay placed nothing; row re-opened",
 				"issue", e.Record.Id, "blockers", res.Blockers)
+		default:
+			e.App.Logger().Info("Replay placed nothing; the party cancelled", "issue", e.Record.Id)
 		}
 	} else {
 		var placed int

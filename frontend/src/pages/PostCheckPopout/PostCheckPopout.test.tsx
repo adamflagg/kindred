@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostCheckPopout from './index'
 import { solverService } from '../../services/solver'
+import { unpairedLight } from '../../test/unpairedLight'
 
 // OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so the popout gates it as SessionHeader does.
 const { perms } = vi.hoisted(() => ({ perms: { granted: ['bunking.manage'] as string[] } }))
@@ -193,6 +194,14 @@ describe('PostCheckPopout', () => {
     // App shell elements MUST NOT render
     expect(screen.queryByTestId('main-app-sidebar')).toBeNull()
     expect(screen.queryByTestId('main-app-header')).toBeNull()
+  })
+
+  it('stands on the card colour, so the window is dark in dark mode like the one over the board', async () => {
+    renderRoute('/session/2/post-check')
+    const heading = await screen.findByRole('heading', { name: 'Families to contact' })
+    const page = heading.closest('.min-h-screen') as HTMLElement
+    expect(page).toHaveClass('bg-card')
+    expect(unpairedLight(page)).toEqual([])
   })
 
   it('exports a PDF named for the session, the season on screen and the plan in the address', async () => {

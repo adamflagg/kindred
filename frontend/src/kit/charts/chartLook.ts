@@ -130,4 +130,5 @@ export const HERO_KEY_TONE = {
 export const KEY_ICON_TONE = {
   forest: 'text-forest-600 dark:text-forest-400',
   amber: 'text-amber-500 dark:text-amber-400',
+  purple: 'text-purple-600 dark:text-purple-400',
 } as const

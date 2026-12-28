@@ -124,5 +124,77 @@
     "person_to_bunk": { "100": 50 },
     "bunkmate_grades": { "100": [9, 10] },
     "expected_satisfied": false
+  },
+  {
+    "name": "age_preference younger, three grades: the least common grade does not count",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "younger",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [5, 5, 5, 6, 6, 4] },
+    "expected_satisfied": false
+  },
+  {
+    "name": "age_preference older, three grades: the least common grade does not count",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "older",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [5, 5, 5, 4, 4, 6] },
+    "expected_satisfied": false
+  },
+  {
+    "name": "age_preference younger, three grades: the second most common grade counts",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "younger",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [5, 5, 5, 4, 4, 6] },
+    "expected_satisfied": true
+  },
+  {
+    "name": "age_preference older, three grades with a tie for second place is met",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "older",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [4, 4, 4, 3, 2] },
+    "expected_satisfied": true
+  },
+  {
+    "name": "age_preference younger, three grades with a tie for first place counts every grade",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "younger",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [5, 5, 6, 6, 4] },
+    "expected_satisfied": true
+  },
+  {
+    "name": "age_preference older, no bunkmates",
+    "request": {
+      "requester_id": 100,
+      "request_type": "age_preference",
+      "age_preference_target": "older",
+      "requester_grade": 5
+    },
+    "person_to_bunk": { "100": 50 },
+    "bunkmate_grades": { "100": [] },
+    "expected_satisfied": false
   }
 ]

@@ -24,6 +24,14 @@ _NOT_WORD = re.compile(r"[^a-z0-9]+")
 _SPLIT_INITIALS = re.compile(r"\b[a-z](?: [a-z]\b)+")
 
 
+_POSSESSIVE_S = re.compile(r"(?<=[^\W\d_]['’])S\b")
+
+
+def title_case(name: str) -> str:
+    """`str.title` takes the s after an apostrophe for a word of its own: "Children'S". O'Farrell keeps its capital."""
+    return _POSSESSIVE_S.sub("s", name.title())
+
+
 def split_words(text: str) -> list[str]:
     """Lowercase words with accents and punctuation removed; "A. P." becomes "ap"."""
     text = unicodedata.normalize("NFKD", _APOSTROPHES.sub("", text.lower()))

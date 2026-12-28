@@ -1053,10 +1053,60 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     expect(within(detail).getAllByRole('link', { name: /^Household 1000005/ })).toHaveLength(1)
   })
 
-  it('saves an appeal with ↓, dated today, and moves on at once (ruling A)', async () => {
+  const olivia2 = (round2: ApiAidGrid['rows'][number]['rounds'][number] | null): ApiAidGrid => ({
+    ...LIVE,
+    rows: LIVE.rows.map((r) =>
+      r.request_id === 'reqolivia000003'
+        ? {
+            ...r,
+            rounds: [
+              ...r.rounds.filter((x) => x.round !== 2),
+              ...(round2 === null ? [] : [round2]),
+            ],
+          }
+        : r
+    ),
+  })
+  const ASKED = roundOut(2, 'needs_offer', {
+    ask: 1200,
+    asked_on: '2027-03-22',
+    ask_note: 'Mother called',
+    decided: 780,
+  })
+
+  // Owner 12-26 (207): a correction is no new ask, so the family's wait keeps counting from the day they asked.
+  it('keeps the day the family asked, and the note already there, when an appeal is corrected', async () => {
+    grid = { ...grid, data: olivia2(ASKED) }
     renderAt('/aid/requests')
     await userEvent.click(sessionCell('Olivia Chen'))
+    expect(screen.getByLabelText('Note')).toHaveValue('Mother called')
     await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+    await userEvent.keyboard('1300{ArrowDown}')
+    expect(keyAsk).toHaveBeenCalledWith({
+      requestId: 'reqolivia000003',
+      body: { round: 2, amount: 1300, asked_on: '2027-03-22', note: 'Mother called' },
+    })
+  })
+
+  // The server keeps an ask's note when a blank one is sent with nothing else changed.
+  it('says the note stays when only the note was emptied', async () => {
+    grid = { ...grid, data: olivia2(ASKED) }
+    keyAsk.mockImplementationOnce(() =>
+      Promise.resolve({ year: 2027, written: 0, unchanged: 1, operation_id: '' })
+    )
+    renderAt('/aid/requests')
+    await userEvent.click(sessionCell('Olivia Chen'))
+    await userEvent.clear(screen.getByLabelText('Note'))
+    await userEvent.keyboard('{Enter}')
+    expect(
+      await screen.findByText('Nothing was saved: an empty note leaves the old one there.')
+    ).toBeInTheDocument()
+  })
+
+  it('saves a first appeal with ↓, dated today, and moves on at once (ruling A)', async () => {
+    grid = { ...grid, data: olivia2(null) }
+    renderAt('/aid/requests')
+    await userEvent.click(sessionCell('Olivia Chen'))
     await userEvent.keyboard('1300{ArrowDown}')
     expect(keyAsk).toHaveBeenCalledWith({
       requestId: 'reqolivia000003',
@@ -1090,7 +1140,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
 
     expect(sessionCell('Alistair Bhatt')).toBeInTheDocument()
     expect(screen.getByLabelText('Round 2 ask')).toHaveValue('13')
-    expect(screen.getByLabelText('Note')).toHaveValue('Family emailed (Apr 1), and called')
+    expect(screen.getByLabelText('Note')).toHaveValue('Family emailed (Apr 9), and called')
     expect(screen.getByLabelText('Note')).toHaveFocus()
     expect(keyAsk).not.toHaveBeenCalled()
   })
@@ -1512,7 +1562,10 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
             r.request_id === 'reqolivia000003'
               ? {
                   ...r,
-                  rounds: [...r.rounds.slice(0, 1), roundOut(2, 'posted', { ask: 900 })],
+                  rounds: [
+                    ...r.rounds.slice(0, 1),
+                    roundOut(2, 'posted', { ask: 900, asked_on: '2027-04-09' }),
+                  ],
                   // The read says so too (#2997): the row carries the write's refusal.
                   appeal_refusal: R2_POSTED,
                 }
@@ -1548,7 +1601,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
       await userEvent.click(sessionCell('Emma Johnson'))
       expect(keyAsk).toHaveBeenCalledWith({
         requestId: 'reqolivia000003',
-        body: { round: 2, amount: 1300, asked_on: '2027-04-01', note: 'Family emailed (Apr 1)' },
+        body: { round: 2, amount: 1300, asked_on: '2027-04-09', note: 'Family emailed (Apr 9)' },
       })
       expect(screen.getByTestId('where')).toHaveTextContent('row=reqemma00000001')
     })
@@ -1724,7 +1777,13 @@ describe('ticks (§4.10, §5.2)', () => {
                     ...r,
                     rounds: [
                       r.rounds[0] as ApiAidRound,
-                      roundOut(2, 'needs_offer', { ask: 1300, decided: 1040 }),
+                      // The server answers with the day and the note just saved.
+                      roundOut(2, 'needs_offer', {
+                        ask: 1300,
+                        asked_on: '2027-04-09',
+                        ask_note: 'Family emailed (Apr 9)',
+                        decided: 1040,
+                      }),
                     ],
                   }
                 : r

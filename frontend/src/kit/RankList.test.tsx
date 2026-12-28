@@ -26,6 +26,19 @@ describe('RankList', () => {
     ])
   })
 
+  it('leaves the share out, and its room with it, for a list that has none', () => {
+    render(
+      <RankList
+        label="Impossible by reason"
+        rows={[{ name: 'Different sessions', count: 3 }]}
+        tone="amber"
+        empty="None."
+      />
+    )
+    expect(row('Different sessions')).toHaveTextContent(/^Different sessions3$/)
+    expect(bar('Different sessions').parentElement).toHaveClass('right-12')
+  })
+
   it('draws each bar against the largest count', () => {
     render(
       <RankList

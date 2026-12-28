@@ -44,6 +44,12 @@ describe('WinterSeasonDialog', () => {
     expect(go(2028)).toBeDisabled()
   })
 
+  it('only asks, so its top is blue', () => {
+    setup()
+    expect(screen.getByTestId('dialog-head')).toHaveClass('from-sky-500/15')
+    expect(screen.getByTestId('dialog-head-icon')).toHaveClass('bg-sky-500')
+  })
+
   it('counts it toward the season before, and closes first', () => {
     const { onEdit, onClose } = setup()
     fireEvent.click(screen.getByText('2027, the winter before'))

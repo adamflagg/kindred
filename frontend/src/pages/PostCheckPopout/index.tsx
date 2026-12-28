@@ -265,7 +265,7 @@ function PostCheckPopoutContents({
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="bg-card min-h-screen">
       {postCheckQuery.isError && (
         <FailedLine className="px-6 pt-3" onRetry={() => void postCheckQuery.refetch()} />
       )}

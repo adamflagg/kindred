@@ -41,9 +41,10 @@ from bunking.financial_aid.calculator import (
     GrantInput,
     RequestInputs,
     calculate,
+    resolve_cost,
 )
 from bunking.financial_aid.calculator.engine import NOT_RUNNING_MESSAGE, session_not_running
-from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, late_match_due
+from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, decided_at, late_match_due
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import AidRules, DecisionType
 
@@ -163,6 +164,21 @@ class PricedRequest:
         return next((view for view in self.rounds if view.round == n), None)
 
 
+def session_cost(priced: PricedRequest | None, document: AidRules | None) -> Decimal | None:
+    """The request's session cost as priced (the rules' price, an AG session's parent's, or a staff cost override), for
+    Rule M (a request whose need is above it counts at the cost). The calculator's own when it reached its cost step;
+    else the cost resolver's, since a session's price doesn't depend on the family's income (the calculator stops
+    before cost when no income is reported). None when nothing could price it: a request priced as not live (its
+    cost comes from the decisions service's cost-only path), or no rules."""
+    if priced is None:
+        return None
+    if priced.result is not None and priced.result.cost is not None:
+        return priced.result.cost
+    if priced.inputs is not None and document is not None:
+        return resolve_cost(priced.inputs, document).amount
+    return None
+
+
 def _states(rounds: Mapping[int, RoundState]) -> dict[int, RoundState]:
     return {n: rounds.get(n, RoundState(round=n)) for n in ROUNDS}
 
@@ -267,8 +283,8 @@ def request_inputs(item: RequestToPrice, rules: AidRules) -> RequestInputs:
             "discretionary_amount": discretionary,
             "grants_applicable": list(item.grants),
             "incentives": [],
-            "r1_decided_at": r1.locked_at if r1.posted else None,
-            "r2_decided_at": r2.locked_at if r2.posted else None,
+            "r1_decided_at": decided_at(r1),
+            "r2_decided_at": decided_at(r2),
             "r1_locked": locked(1),
             "r2_locked": locked(2),
             "r3_locked": locked(3),

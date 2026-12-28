@@ -716,7 +716,7 @@ export default function CamperDetailsPanel({
   // Two paths:
   //   1. Scenario-aware caller (BunkingBoardByArea) passes `getBunkForPerson`
   //      and `assignedBunkCmId` — we compute synchronously from the active
-  //      view, so the pill matches whatever's on screen (live or draft).
+  //      view (live or draft), and /api/satisfaction decides where it answered.
   //   2. Session-agnostic callers (graph modals, full-page view) — read from
   //      BunkRequestProvider's /api/satisfaction response (no extra fetch).
   // Defined ABOVE the early-return paths to keep hook order stable.
@@ -740,7 +740,7 @@ export default function CamperDetailsPanel({
   // CamperCard calls — so the orange-triangle trigger on the board and the
   // yellow row in this sidebar are computed by one shared code path. Do NOT
   // reintroduce a parallel calculation here.
-  const { getSatisfiedRequestInfo } = useBunkRequestContext()
+  const { getSatisfiedRequestInfo, satisfactionBehind } = useBunkRequestContext()
   const lockState = getCamperLockState(camper?.person_cm_id ?? 0)
   const lockGroup = getCamperLockGroup(camper?.person_cm_id ?? 0)
   const lockGroupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
@@ -754,9 +754,22 @@ export default function CamperDetailsPanel({
         : []
   const bunkCampersKey = effectiveBunkCampers.map((c) => `${c.cmId}:${c.grade ?? ''}`).join(',')
 
+  // Path 2 — read directly from BunkRequestProvider, no PB fetch.
+  // Replaces the deleted useSatisfactionData call entirely. Backend rows
+  // surface even when the camper is unassigned (`detail="Requester not
+  // assigned"` for every row); honest rendering matches the API contract.
+  const pbLookup = useMemo<(id: string) => SatisfactionEntry>(() => {
+    if (!camper) return () => ({ satisfied: null, detail: null })
+    const info = getSatisfiedRequestInfo(camper.person_cm_id)
+    return buildSatisfactionLookup(info.per_request)
+  }, [camper, getSatisfiedRequestInfo])
+
   // Path 1 — draft drag preview, synchronous from in-memory state.
   // Uses the TS predicate (evaluateRequest), guarded against drift from the
-  // Python counterpart by the shared-fixture parity tests.
+  // Python counterpart by the shared-fixture parity tests. A placed camper's row
+  // takes the server's answer once it is in, so the pill, the alert above it and
+  // the board's red mark are one answer; the client's stands in until then, and
+  // again after a move, while the server's is still the old cabin's.
   //
   // We deliberately do NOT early-return when `assignedBunkCmId == null`. The
   // unassigned-requester case is handled inside `evaluateRequest` (returns
@@ -785,7 +798,13 @@ export default function CamperDetailsPanel({
       if (result.status === 'satisfied') satisfied = true
       else if (result.status === 'not_satisfied') satisfied = false
       else satisfied = null // 'unknown' / 'checking'
-      adapted.set(req.id, { satisfied, detail: result.detail ?? null })
+      const served = pbLookup(req.id)
+      const serverDiffers =
+        !satisfactionBehind &&
+        assignedBunkCmId != null &&
+        served.satisfied != null &&
+        served.satisfied !== satisfied
+      adapted.set(req.id, serverDiffers ? served : { satisfied, detail: result.detail ?? null })
     }
     return (id: string) => adapted.get(id) ?? { satisfied: null, detail: null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -797,17 +816,9 @@ export default function CamperDetailsPanel({
     camper?.person_cm_id,
     camper?.grade,
     getBunkForPerson,
+    pbLookup,
+    satisfactionBehind,
   ])
-
-  // Path 2 — read directly from BunkRequestProvider, no PB fetch.
-  // Replaces the deleted useSatisfactionData call entirely. Backend rows
-  // surface even when the camper is unassigned (`detail="Requester not
-  // assigned"` for every row); honest rendering matches the API contract.
-  const pbLookup = useMemo<(id: string) => SatisfactionEntry>(() => {
-    if (!camper) return () => ({ satisfied: null, detail: null })
-    const info = getSatisfiedRequestInfo(camper.person_cm_id)
-    return buildSatisfactionLookup(info.per_request)
-  }, [camper, getSatisfiedRequestInfo])
 
   const getRequestSatisfaction = clientLookup ?? pbLookup
 

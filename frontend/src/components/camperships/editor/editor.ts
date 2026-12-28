@@ -125,6 +125,12 @@ export const REASON_POLICY = {
   tick: { kind: 'none' },
 } as const satisfies Record<EditKind, ReasonPolicy>
 
+/**
+ * Said when an ask is saved with only its note emptied: the server keeps an ask's note when a blank one comes
+ * with nothing else changed, and answers that nothing was written.
+ */
+export const EMPTY_NOTE_KEPT = 'Nothing was saved: an empty note leaves the old one there.'
+
 export function initialReason(policy: TextReasonPolicy, today: string): string {
   return policy.kind === 'optional' ? policy.prefill(today) : ''
 }

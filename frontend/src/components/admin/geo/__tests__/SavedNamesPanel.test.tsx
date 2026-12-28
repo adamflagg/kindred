@@ -20,7 +20,8 @@ function saved(id: string, fields: Partial<SavedNameItem> = {}): SavedNameItem {
     kind: 'merge' as const,
     name: 'Oakwood Academy',
     becomes: 'Oakwood Day School',
-    year: 2026,
+    year: 2027,
+    counts_from: 2026,
     saved_at: '2026-03-01T18:30:00Z',
     saved_by: null,
     replaced: false,
@@ -160,6 +161,13 @@ describe('Undo', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(undos()).toEqual([])
+  })
+
+  it('only asks, so its top is blue', async () => {
+    show()
+    const dialog = await undoOf('Oakwood Academy')
+    expect(within(dialog).getByTestId('dialog-head')).toHaveClass('from-sky-500/15')
+    expect(within(dialog).getByTestId('dialog-head-icon')).toHaveClass('bg-sky-500')
   })
 
   it('takes the choice off the list and says when the rest follows', async () => {

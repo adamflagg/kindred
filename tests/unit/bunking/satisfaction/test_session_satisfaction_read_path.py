@@ -23,7 +23,7 @@ from unittest.mock import MagicMock
 
 from pocketbase.models.record import Record
 
-from api.constants.collections import BUNK_ASSIGNMENTS, BUNK_ASSIGNMENTS_DRAFT, BUNK_REQUESTS, PERSONS
+from api.constants.collections import ATTENDEES, BUNK_ASSIGNMENTS, BUNK_ASSIGNMENTS_DRAFT, BUNK_REQUESTS, PERSONS
 from bunking.satisfaction.aggregate import session_satisfaction
 from tests.fixtures.pb_projection import project
 
@@ -107,6 +107,9 @@ def _request(rid: str, requester: int, requestee: int, request_type: str, source
 # bunks with camper 4 (grade 7) -> satisfied. With grades missing, BOTH read
 # unsatisfied, so a lost grade shows up in the response.
 P1, P2, P3, P4 = _person(1, 5), _person(2, 4), _person(3, 5), _person(4, 7)
+ENROLLED = [
+    {"id": f"t{p['cm_id']:014d}", "person_id": p["cm_id"], "status_id": 2, "year": YEAR} for p in (P1, P2, P3, P4)
+]
 ASSIGNMENTS = [_assignment(P1, 10), _assignment(P2, 10), _assignment(P3, 11), _assignment(P4, 11)]
 REQUESTS = [
     _request("r_age1", 1, 0, "age_preference", "socialize_with", age_preference_target="older"),
@@ -143,7 +146,7 @@ def _per_request(resp: Any) -> dict[str, bool]:
 
 
 def test_grades_come_from_expanded_person_without_a_persons_read() -> None:
-    pb = _PB({BUNK_ASSIGNMENTS: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS, PERSONS: [P1, P2, P3, P4]})
+    pb = _PB({BUNK_ASSIGNMENTS: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS, ATTENDEES: ENROLLED, PERSONS: [P1, P2, P3, P4]})
 
     resp = session_satisfaction([SESSION], YEAR, None, pb)
 
@@ -158,7 +161,7 @@ def test_expanded_person_from_another_year_falls_back_to_a_year_scoped_read() ->
     one the old read would have used, so only that person is looked up."""
     stale_p4 = _person(4, 2, year=YEAR - 1)
     assignments = [_assignment(P1, 10), _assignment(P2, 10), _assignment(P3, 11), _assignment(stale_p4, 11)]
-    pb = _PB({BUNK_ASSIGNMENTS: assignments, BUNK_REQUESTS: REQUESTS, PERSONS: [P4]})
+    pb = _PB({BUNK_ASSIGNMENTS: assignments, BUNK_REQUESTS: REQUESTS, ATTENDEES: ENROLLED, PERSONS: [P4]})
 
     resp = session_satisfaction([SESSION], YEAR, None, pb)
 
@@ -174,10 +177,14 @@ def test_expanded_person_from_another_year_falls_back_to_a_year_scoped_read() ->
 
 def test_reads_page_at_the_ceiling_with_a_projection_and_no_skip_total() -> None:
     for scenario, collection in ((None, BUNK_ASSIGNMENTS), ("scenarioabc1234", BUNK_ASSIGNMENTS_DRAFT)):
-        pb = _PB({collection: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS})
+        pb = _PB({collection: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS, ATTENDEES: ENROLLED})
         session_satisfaction([SESSION], YEAR, scenario, pb)
 
-        for name, expected_fields in ((collection, ASSIGNMENT_FIELDS), (BUNK_REQUESTS, REQUEST_FIELDS)):
+        for name, expected_fields in (
+            (collection, ASSIGNMENT_FIELDS),
+            (BUNK_REQUESTS, REQUEST_FIELDS),
+            (ATTENDEES, {"id", "person_id"}),
+        ):
             (call,) = pb.calls[name]
             assert call["batch"] == 1000, f"{name} paged at {call['batch']}"
             assert "skipTotal" not in call, f"{name} sent skipTotal, which stops get_full_list after one page"
@@ -187,7 +194,7 @@ def test_reads_page_at_the_ceiling_with_a_projection_and_no_skip_total() -> None
 
 def test_projected_reads_produce_the_same_response_as_full_rows() -> None:
     for scenario, collection in ((None, BUNK_ASSIGNMENTS), ("scenarioabc1234", BUNK_ASSIGNMENTS_DRAFT)):
-        rows = {collection: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS, PERSONS: [P1, P2, P3, P4]}
+        rows = {collection: ASSIGNMENTS, BUNK_REQUESTS: REQUESTS, ATTENDEES: ENROLLED, PERSONS: [P1, P2, P3, P4]}
         full = session_satisfaction([SESSION], YEAR, scenario, _PB(rows, project=False))
         projected = session_satisfaction([SESSION], YEAR, scenario, _PB(rows, project=True))
 

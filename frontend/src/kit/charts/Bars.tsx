@@ -44,7 +44,7 @@ export function TrackBar({
       )
     case 'capacity':
       return (
-        <div className="h-2 flex-1 overflow-hidden rounded bg-stone-200">
+        <div className="dark:bg-muted h-2 flex-1 overflow-hidden rounded bg-stone-200">
           <div className={`h-full ${TRACK_TONE[tone]}`} style={{ width }} />
         </div>
       )
