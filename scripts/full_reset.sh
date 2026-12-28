@@ -36,49 +36,22 @@ fi
 echo "3. Removing old database..."
 rm -rf pb_data
 
-# Remove old migrations to start with only the new one
-echo "4. Cleaning up old migrations..."
-mkdir -p pb_migrations_backup
-mv pb_migrations/1735900001_campminder_mirror_clean.js pb_migrations_backup/ 2>/dev/null || true
-mv pb_migrations/1735920000_enhanced_hybrid_scenario_planning.js pb_migrations_backup/ 2>/dev/null || true
-
-echo "5. Migrations ready:"
-ls -la pb_migrations/
-
-echo
-echo "6. Starting PocketBase fresh..."
+echo "4. Starting PocketBase fresh..."
 ./pocketbase serve --http=0.0.0.0:8090 &
 PB_PID=$!
 
-echo "7. Waiting for PocketBase to initialize..."
+echo "5. Waiting for PocketBase to initialize..."
 sleep 15
 
 # Check if it started
 if ps -p $PB_PID > /dev/null; then
     echo "✓ PocketBase is running"
-    
-    # Create admin account
-    echo "8. Creating admin account..."
-    curl -X POST http://localhost:8090/api/collections/_superusers/records \
-      -H "Content-Type: application/json" \
-      -d '{
-        "email": "admin@camp.local",
-        "password": "campbunking123",
-        "passwordConfirm": "campbunking123"
-      }' 2>/dev/null || echo "Admin might already exist"
-    
+
     echo
-    echo "=== Setup Complete ==="
+    echo "=== Reset Complete ==="
     echo
-    echo "PocketBase Admin: http://localhost:8090/_/"
-    echo "Username: admin@camp.local"
-    echo "Password: campbunking123"
-    echo
-    echo "The year-based schema should now be applied!"
-    echo
-    echo "Next steps:"
-    echo "1. Verify: cd $PROJECT_ROOT && python3 scripts/verify_year_schema.py"
-    echo "2. Start frontend: cd $PROJECT_ROOT && ./scripts/start_dev.sh"
+    echo "Next: cd $PROJECT_ROOT && ./scripts/start_dev.sh"
+    echo "It creates the admin user (sign-in from .env) and starts everything else."
 else
     echo "✗ PocketBase failed to start"
     echo "Check for errors above"

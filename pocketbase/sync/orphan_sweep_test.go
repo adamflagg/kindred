@@ -2,7 +2,6 @@ package sync
 
 import (
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
+	"github.com/camp/kindred/pocketbase/internal/testlog"
 )
 
 // ---------------------------------------------------------------------------
@@ -293,9 +293,7 @@ func captureSweepLogs(t *testing.T) *strings.Builder {
 	t.Helper()
 
 	buf := &strings.Builder{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	testlog.Capture(t, buf)
 
 	return buf
 }

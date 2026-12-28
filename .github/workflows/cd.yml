@@ -182,7 +182,6 @@ jobs:
         compare api \
           ':(glob)api/**' \
           ':(glob)bunking/**' \
-          ':(glob)campminder/**' \
           ':(glob)config/**' \
           pyproject.toml \
           uv.lock \

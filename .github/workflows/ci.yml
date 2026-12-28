@@ -122,7 +122,6 @@ jobs:
           python:
             - 'api/**/*.py'
             - 'bunking/**/*.py'
-            - 'campminder/**/*.py'
             - 'scripts/**/*.py'
             - 'pyproject.toml'
             - 'ruff.toml'
@@ -236,7 +235,6 @@ jobs:
             # be able to trigger them.
             - 'api/**/*.py'
             - 'bunking/**/*.py'
-            - 'campminder/**/*.py'
             - 'scripts/**/*.py'
             - 'tests/**'
             - 'conftest.py'
