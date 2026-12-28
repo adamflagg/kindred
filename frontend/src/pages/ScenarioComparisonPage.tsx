@@ -63,7 +63,7 @@ import {
   type LockGroupSummary,
 } from '../utils/scenarioComparisonUtils'
 import { solverService } from '../services/solver'
-import type { ValidationStatistics } from '../services/solver'
+import type { PreCheckCacheValue, ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import {
@@ -546,6 +546,15 @@ export default function ScenarioComparisonPage() {
     enabled: Boolean(user) && sessionCmId > 0 && isReady,
   })
 
+  // The requests no plan can meet: "Families to call" counts them too, as Check Bunking does, whose cache entry this is
+  // (ValidateBunkingButton says why it is kept for an hour). One report for both sides: no camper's cabin changes it.
+  const preCheckRead = useQuery<PreCheckCacheValue>({
+    queryKey: queryKeys.preCheck(sessionCmId, currentYear),
+    queryFn: () => solverService.preValidateRequests(sessionCmId, currentYear, fetchWithAuth),
+    staleTime: 60 * 60 * 1000,
+    enabled: Boolean(user) && sessionCmId > 0 && isReady,
+  })
+
   const isValidationLoading = isLeftValidationLoading || isRightValidationLoading
   const validationError = leftValidationError ?? rightValidationError ?? null
 
@@ -1022,6 +1031,11 @@ export default function ScenarioComparisonPage() {
                 }}
                 before={leftValidation?.statistics}
                 after={rightValidation?.statistics}
+                preCheck={{
+                  report: preCheckRead.data?.impossibility_report,
+                  error: preCheckRead.error,
+                  onRetry: () => void preCheckRead.refetch(),
+                }}
                 moves={isCompared ? comparison.metrics : undefined}
                 sayMoves={viewMode === 'split'}
               />
