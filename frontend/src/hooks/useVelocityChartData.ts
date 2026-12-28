@@ -17,6 +17,16 @@ export interface VelocityChartConfig {
 
 type ChartRow = Record<string, string | number | boolean | null>
 
+/**
+ * By identity, a cancellation answer has no line for a group nobody of which cancelled that season: 0 on each day (or
+ * week) the season itself has a figure for, and unknown on the others.
+ */
+const noneCancelled = (
+  data: VelocityResponse,
+  group: ReadonlyMap<number, unknown> | undefined,
+  season: unknown
+): 0 | null => (data.gender_basis === 'identity' && !group?.size && season !== undefined ? 0 : null)
+
 export function useVelocityChartData(
   data: VelocityResponse | undefined,
   sessions: Array<{ cm_id: number; name: string; start_date: string; session_type: string }>,
@@ -134,12 +144,15 @@ export function useVelocityChartData(
             }
           } else {
             // cancellation: gender maps from enrolled value
-            row[`cancelled_${key}`] = point?.enrolled ?? null
-            row[`newly_cancelled_${key}`] = point?.delta ?? null
-            for (const { year, map: prior } of priors) {
-              row[`cancelled_${key}_${year}`] = prior.get(wn)?.enrolled ?? null
-              row[`newly_cancelled_${key}_${year}`] = prior.get(wn)?.delta ?? null
-            }
+            const none = noneCancelled(data, map, current)
+            row[`cancelled_${key}`] = point?.enrolled ?? none
+            row[`newly_cancelled_${key}`] = point?.delta ?? none
+            data.prior_years.forEach(({ year }, i) => {
+              const prior = priors.find((p) => p.year === year)?.map
+              const noneThen = noneCancelled(data, prior, priorMaps[i]?.get(wn))
+              row[`cancelled_${key}_${year}`] = prior?.get(wn)?.enrolled ?? noneThen
+              row[`newly_cancelled_${key}_${year}`] = prior?.get(wn)?.delta ?? noneThen
+            })
           }
         }
       }
@@ -223,10 +236,13 @@ export function useVelocityChartData(
               row[`gross_enrolled_${key}_${year}`] = prior.get(dayOffset)?.gross_enrolled ?? null
             }
           } else {
-            row[`cancelled_${key}`] = point?.enrolled ?? null
-            for (const { year, map: prior } of priors) {
-              row[`cancelled_${key}_${year}`] = prior.get(dayOffset)?.enrolled ?? null
-            }
+            row[`cancelled_${key}`] = point?.enrolled ?? noneCancelled(data, map, current)
+            data.prior_years.forEach(({ year }, i) => {
+              const prior = priors.find((p) => p.year === year)?.map
+              row[`cancelled_${key}_${year}`] =
+                prior?.get(dayOffset)?.enrolled ??
+                noneCancelled(data, prior, priorMaps[i]?.get(dayOffset))
+            })
           }
         }
       }

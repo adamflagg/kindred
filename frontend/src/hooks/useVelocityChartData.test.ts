@@ -353,6 +353,48 @@ describe('useVelocityChartData', () => {
     })
   })
 
+  // The answer has a line only for an identity group somebody of which cancelled that season
+  describe('an identity group nobody of which cancelled in one of the seasons', () => {
+    const weekly = (...enrolled: number[]) =>
+      enrolled.map((n, i) => makeWeeklyPoint({ week_number: i + 1, enrolled: n, delta: n }))
+    const daily = (...enrolled: number[]) =>
+      enrolled.map((n, i) => makeDailyPoint({ day_offset: i, enrolled: n }))
+    const group = (year: number, gender: string) =>
+      makeVelocityCurve({ year, gender, weekly: weekly(3), daily: daily(3) })
+    const seasons = (over: Partial<VelocityResponse> = {}) =>
+      makeResponse({
+        gender_basis: 'identity',
+        daily: daily(3),
+        combined: makeVelocityCurve({ weekly: weekly(3), daily: daily(3) }),
+        prior_years: [{ year: 2024, daily: daily(3, 4), weekly: weekly(3, 4) }],
+        by_gender: [group(2025, 'Non-binary')],
+        prior_year_by_gender: [group(2024, 'Another identity')],
+        ...over,
+      })
+    const build = (data: VelocityResponse, config = cancellationConfig) =>
+      renderHook(() =>
+        useVelocityChartData(data, defaultSessions, { ...config, splitByGender: true })
+      ).result.current
+
+    it('is 0, as far as that season goes', () => {
+      const { dailyChartData, weeklyChartData } = build(seasons())
+      expect(dailyChartData.map((r) => r['cancelled_another_identity'])).toEqual([0, null])
+      expect(dailyChartData.map((r) => r['cancelled_non_binary_2024'])).toEqual([0, 0])
+      expect(weeklyChartData.map((r) => r['cancelled_another_identity'])).toEqual([0, null])
+      expect(weeklyChartData.map((r) => r['newly_cancelled_another_identity'])).toEqual([0, null])
+      expect(weeklyChartData.map((r) => r['newly_cancelled_non_binary_2024'])).toEqual([0, 0])
+    })
+
+    it('stays unknown in a season without records, and in an answer that is not split by identity', () => {
+      const none = build(seasons({ prior_years: [{ year: 2024, daily: [], weekly: [] }] }))
+      expect(none.dailyChartData[0]!['cancelled_non_binary_2024'] ?? null).toBeNull()
+      const unsplit = build(
+        seasons({ gender_basis: 'field', by_gender: [], prior_year_by_gender: [] })
+      )
+      expect(unsplit.dailyChartData[0]!['cancelled_boys']).toBeNull()
+    })
+  })
+
   // 8. phaseLines filters markers with valid week_number
   describe('phaseLines', () => {
     it('filters markers with valid week_number', () => {

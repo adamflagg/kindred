@@ -22,9 +22,9 @@ import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import {
+  canCompare,
   differentCalendarsLine,
   gapDays,
-  hasNoHistory,
   headline,
   newKeyOf,
   openingMarks,
@@ -139,7 +139,7 @@ export function VelocitySeasons({
   const { data, count, comparisonYear, split } = view
   const [picked, setPicked] = useState<VelocityChart>('total')
   const page = PAGE[count === 'cancelled' ? 'cancellations' : 'velocity']
-  const compares = comparisonYear !== null && !hasNoHistory(data, comparisonYear)
+  const compares = canCompare(view)
   const charts = [
     { value: 'total', label: 'Running total', tour: `${page.tour}-chart-total` },
     ...(compares
@@ -231,7 +231,7 @@ export function VelocitySeasons({
     .slice(0, MOST_SEASONS)
     .filter((year) => !controls.selectedPriorYears.includes(year))
   const oneMost = split && controls.selectedPriorYears.length > 0
-  const calendars = weekly ? null : differentCalendarsLine(view)
+  const calendars = weekly || !compares ? null : differentCalendarsLine(view)
   // The rings are on the running total
   const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"

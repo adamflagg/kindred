@@ -111,6 +111,13 @@ export function hasNoHistory(data: VelocityResponse, year: number): boolean {
   )
 }
 
+/** Whether the chart can draw the difference with the compared season: not where nothing was counted in that one. */
+export function canCompare({ data, count, comparisonYear }: SeasonView): boolean {
+  if (comparisonYear === null) return false
+  const then = data.prior_year_cancelled_to_date.find((c) => c.year === comparisonYear)
+  return count !== 'cancelled' || then?.has_cancellation_data !== false
+}
+
 /** The lines (or columns) of a chart, this season's first: one a season, or one a gender for this season and one more. */
 export function seasonLines(view: SeasonView, key: string): SeasonLine[] {
   const { data, split, genderSeries, comparisonYear } = view
@@ -237,16 +244,17 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
   const key = totalKeyOf(count)
   const cancelledOn = (daily: readonly DailyDataPoint[] | undefined) =>
     daily?.find((p) => p.day_offset === at)?.cancelled ?? null
+  // A group nobody of which cancelled has no line in the answer (`useVelocityChartData` reads its days as 0 too)
+  const noneInGroup = count === 'cancelled' && data.gender_basis === 'identity'
 
   const figures: FiguresOf = (year, part) => {
     const now = year === data.year
     const prior = data.prior_years.find((py) => py.year === year)
     const byGender = now ? data.by_gender : data.prior_year_by_gender
+    const whole = now ? data.combined.weekly : prior?.weekly
     const weekly = part
       ? byGender.find((c) => c.year === year && c.gender === part.gender)?.weekly
-      : now
-        ? data.combined.weekly
-        : prior?.weekly
+      : whole
     const summary = data.prior_year_cancelled_to_date.find((c) => c.year === year)
     const own = count === 'cancelled'
     const final =
@@ -254,7 +262,9 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
         ? undefined
         : own && !now && !part
           ? (summary?.cancelled_final ?? null)
-          : lastCount(weekly, count)
+          : noneInGroup && weekly === undefined && whole?.length
+            ? 0
+            : lastCount(weekly, count)
     const suffix = now ? '' : `_${String(year)}`
     if (part) {
       // At rest the Total reads the real day, which a gender's squeezed line does not have

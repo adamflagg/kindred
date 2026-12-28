@@ -679,6 +679,23 @@ describe('cancellations', () => {
     ).toBe('pink')
   })
 
+  it('ends an identity group nobody of which cancelled at 0, not at a dash', () => {
+    const series = { key: 'non_binary', gender: 'Non-binary', label: 'Non-binary', color: 'pink' }
+    const nonBinary = (over: Partial<VelocityResponse>) => {
+      const data = cancelled({
+        gender_basis: 'identity',
+        by_gender: [curve({ gender: 'Non-binary', weekly: [week({ enrolled: 2 })] })],
+        ...over,
+      })
+      const daily = [{ day_offset: 2, cancelled_non_binary: 2, cancelled_non_binary_2026: 0 }]
+      return figures(
+        runningRows(cancels({ data, split: true, genderSeries: [series], daily }), 2)
+      )[2]
+    }
+    expect(nonBinary({})).toEqual(['Non-binary 2026', 0, 2, undefined, 0])
+    expect(nonBinary({ prior_years: [{ year: 2026, daily: [], weekly: [] }] })?.[4]).toBeNull()
+  })
+
   it('says first how many, and against last season on the same day', () => {
     const says = (data: VelocityResponse) => headline(cancels({ data }))
     expect(says(cancelled())).toBe(

@@ -46,7 +46,7 @@ const trendsCancellationsTour: TourDefinition = {
       popover: {
         title: 'More or fewer',
         description:
-          'The same figures as a difference: above the line more have cancelled than in the season it is compared with, below it fewer. On the grey days one season was open to all and the other not yet, so the two are not like for like.',
+          'With a season to compare with, the same figures as a difference: above the line more have cancelled than in the season it is compared with, below it fewer. On the grey days one season was open to all and the other not yet, so the two are not like for like.',
         side: 'top',
         align: 'start',
         onPopoverRender: show('gap'),

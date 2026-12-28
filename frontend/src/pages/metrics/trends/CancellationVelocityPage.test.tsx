@@ -884,6 +884,39 @@ describe('CancellationVelocityPage in the shape of Velocity (owner, 2026-12-26, 
     expect(controls().queryByRole('button', { name: 'More or fewer' })).toBeNull()
   })
 
+  it('has nothing to be more or fewer than where the compared season ran none of the picked length', () => {
+    serveComparison({
+      ...comparedData,
+      prior_years: [{ year: 2025, daily: [], weekly: [], length_not_run: true }],
+      prior_year_cancelled_to_date: [cancelledSummary({ has_cancellation_data: false })],
+    })
+    render(<CancellationVelocityPage />)
+    expect(controls().queryByRole('button', { name: 'More or fewer' })).toBeNull()
+  })
+
+  it('warns of different calendars only where there is something to compare', () => {
+    const opened = {
+      ...comparedData,
+      season_start: '2025-11-04',
+      phase_markers: [{ phase: 'open', date: '2025-11-18', label: 'Open', week_number: 3 }],
+      prior_year_season_starts: { 2025: '2024-11-05' },
+      prior_year_phase_markers: {
+        2025: [{ phase: 'open', date: '2024-11-26', label: 'Open', week_number: 4 }],
+      },
+    } satisfies VelocityResponse
+    serveComparison(opened)
+    const { unmount } = render(<CancellationVelocityPage />)
+    expect(screen.getByText(/not like for like/)).toBeInTheDocument()
+    unmount()
+    serveComparison({
+      ...opened,
+      prior_years: [{ year: 2025, daily: [], weekly: [] }],
+      prior_year_cancelled_to_date: [cancelledSummary({ has_cancellation_data: false })],
+    })
+    render(<CancellationVelocityPage />)
+    expect(screen.queryByText(/not like for like/)).toBeNull()
+  })
+
   it('"Week by week" draws how many cancelled in each week, up from the line', () => {
     mockChart.weekly = [{ week_number: 1, newly_cancelled: 30, newly_cancelled_2025: 1200 }]
     serveComparison()
