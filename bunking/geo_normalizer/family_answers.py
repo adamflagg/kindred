@@ -14,9 +14,11 @@ OTHER_ANSWERS: Final = "Other answers"
 _ABOUT_FAMILY = re.compile(
     r"\b("
     r"i|we|my|our|he|she|they|his|her|their"
-    r"|mom|mother|dad|father|parents?|husband|wife|son|daughter|brother|sister|grandmother|grandfather"
+    r"|mom|mother|dad|father|parents?|husband|wife|son|daughter|brother|sister"
+    r"|grandmother|grandfather|grandparents?|kids?"
     r"|members?|membership|attend\w*|particip\w*|belong\w*|affiliated|unaffiliated|enrolled"
-    r"|previously|formerly|currently|moved|moving|join|joined|joining|part of|none|not|did|occ?as\w*|active"
+    r"|previously|formerly|currently|moved|moving|join|joined|joining|part of"
+    r"|none|not|did|\w+n['’]t|no longer|used to|occ?as\w*|active"
     r")\b",
     re.IGNORECASE | re.ASCII,
 )

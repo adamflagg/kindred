@@ -28,9 +28,11 @@ const (
 // list has one of them; a Python test holds that.
 var aboutFamily = regexp.MustCompile(`(?i)\b(` +
 	`i|we|my|our|he|she|they|his|her|their` +
-	`|mom|mother|dad|father|parents?|husband|wife|son|daughter|brother|sister|grandmother|grandfather` +
+	`|mom|mother|dad|father|parents?|husband|wife|son|daughter|brother|sister` +
+	`|grandmother|grandfather|grandparents?|kids?` +
 	`|members?|membership|attend\w*|particip\w*|belong\w*|affiliated|unaffiliated|enrolled` +
-	`|previously|formerly|currently|moved|moving|join|joined|joining|part of|none|not|did|occ?as\w*|active` +
+	`|previously|formerly|currently|moved|moving|join|joined|joining|part of` +
+	`|none|not|did|\w+n['’]t|no longer|used to|occ?as\w*|active` +
 	`)\b`)
 
 // RegisterHooks keeps those sentences out of what PocketBase sends, on every persons row, expanded ones
