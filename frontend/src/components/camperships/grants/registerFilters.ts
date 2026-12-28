@@ -70,6 +70,13 @@ export const REGISTER_SHOWS: ReadonlyArray<{
   },
 ]
 
+/**
+ * The choices that read a grant's aid request: where a season's requests were never recorded (question 286) nobody
+ * can say who is in them, so they are off and count "—".
+ */
+export const needsRequests = (show: RegisterShow) =>
+  show === 'didnt-apply' || show === 'after-offer'
+
 export function matchesShow(
   row: ApiAidGrantRow,
   show: RegisterShow,

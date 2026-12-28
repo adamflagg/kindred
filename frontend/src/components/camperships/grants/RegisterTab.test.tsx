@@ -681,6 +681,28 @@ describe('Grants › Register (§8.2)', () => {
       expect(footerCells()[0]).toBe('2 grants')
     })
 
+    it('neither counts nor offers "After the offer": when Round 1 posted isn\'t known either', async () => {
+      renderTab('/aid/grants/register?show=after-offer')
+      const choice = await screen.findByRole('button', { name: 'After the offer —' })
+      expect(choice).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true')
+      expect(footerCells()[0]).toBe('2 grants')
+    })
+
+    it("says so in a commitment's opened row too, where casework staff can still work", async () => {
+      served = {
+        ...GRANTS,
+        year: 2023,
+        grants: [{ ...RILEY_COMMITMENT, requests: [] }],
+        needs_camper: [],
+        requests_recorded: false,
+      }
+      renderTab()
+      await userEvent.click(await screen.findByText('Riley Sam'))
+      expect(await screen.findByRole('button', { name: 'Withdraw…' })).toBeInTheDocument()
+      expect(screen.getByText(/nobody can say whether the family applied/)).toBeInTheDocument()
+    })
+
     it('says in the opened row that nobody knows, not that the family has no request', async () => {
       renderTab()
       await userEvent.click(await screen.findByText('Liam Garcia'))

@@ -128,6 +128,11 @@ describe('ClosedChip (CSD-4)', () => {
     expect(chip.querySelector('i')).toHaveTextContent('576')
   })
 
+  it('draws a dash for a count nobody knows, never 0', () => {
+    render(<ClosedChip count={null} title={TITLE} />)
+    expect(screen.getByTestId('closed-chip')).toHaveTextContent('Closed —')
+  })
+
   it('says what closed means in its title, and is not a link: there is nothing to open', () => {
     render(<ClosedChip count={2} title={TITLE} />)
     const chip = screen.getByTestId('closed-chip')

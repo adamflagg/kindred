@@ -28,6 +28,7 @@ import { RegisterOpenRow } from './RegisterOpenRow'
 import {
   filterRegister,
   grantorChoices,
+  needsRequests,
   programChoices,
   readRegisterFilters,
   REGISTER_SHOWS,
@@ -152,11 +153,12 @@ export function RegisterTab({ view }: { view: AidView }) {
   const canWork =
     hasPermission(Permission.FINANCIAL_AID_CASEWORK) && grants.data?.season_done !== true
   const [params, setParams] = useSearchParams()
-  // Question 286: false for a season whose aid requests were never recorded. Nobody can say then who didn't apply.
+  // Question 286: false for a season whose aid requests were never recorded. Nobody can say then who didn't apply, or
+  // what came after the offer.
   const recorded = grants.data?.requests_recorded !== false
   const picked = readRegisterFilters(params)
   const filters =
-    !recorded && picked.show === 'didnt-apply' ? { ...picked, show: 'all' as const } : picked
+    !recorded && needsRequests(picked.show) ? { ...picked, show: 'all' as const } : picked
   const highlighted = params.get('row')
   const [recording, setRecording] = useState(false)
   // The last write's words, until the next (P-26); another season is another page (#2990 F).
@@ -345,6 +347,7 @@ export function RegisterTab({ view }: { view: AidView }) {
           year={view.year}
           view={view}
           needsCamper={needsCamper}
+          recorded={recorded}
           onDone={done}
         />
       ) : (
@@ -411,7 +414,7 @@ export function RegisterTab({ view }: { view: AidView }) {
                   label="Show"
                   value={filters.show}
                   options={REGISTER_SHOWS.map((s) =>
-                    s.value === 'didnt-apply' && !recorded
+                    !recorded && needsRequests(s.value)
                       ? {
                           value: s.value,
                           label: s.label,

@@ -74,7 +74,7 @@ export function RegisterOpenRow({
   view,
   needsCamper,
   unmapped = NO_UNMAPPED,
-  recorded = true,
+  recorded,
   actions,
   editor,
 }: {
@@ -84,7 +84,7 @@ export function RegisterOpenRow({
   /** The read's unmapped descriptions: where a grantor-less line's description lives in Funders. */
   unmapped?: ReadonlyArray<{ source_id: string; description: string }>
   /** False: the season's aid requests were never recorded (question 286). */
-  recorded?: boolean
+  recorded: boolean
   actions?: ReactNode
   editor?: ReactNode
 }) {

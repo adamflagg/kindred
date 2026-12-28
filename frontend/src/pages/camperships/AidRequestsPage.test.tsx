@@ -2136,6 +2136,17 @@ describe('a season whose requests were never recorded', () => {
     expect(String(download.mock.calls[0]?.[0])).toContain(LINE)
   })
 
+  it("doesn't send staff to today's data or to All from a stage on a past date: neither has any", () => {
+    grid = {
+      data: { ...EMPTY, as_of: '2027-03-01', requests_recorded: false },
+      isLoading: false,
+      error: null,
+    }
+    renderAt('/aid/requests?view=needs-offer&as_of=2027-03-01')
+    expect(screen.queryByText(/needs today's data/)).toBeNull()
+    expect(screen.getByText('Not recorded for 2023.')).toBeInTheDocument()
+  })
+
   it('keeps 0 for a season nobody has applied for yet', async () => {
     grid = {
       data: { ...EMPTY, season_done: false, requests_recorded: true },

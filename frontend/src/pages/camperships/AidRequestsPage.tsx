@@ -687,7 +687,8 @@ export default function AidRequestsPage() {
         onRetry={() => void grid.refetch()}
       >
         {(data) =>
-          !live && view.key !== 'all' ? (
+          // A season never recorded has no figures on any day: its own empty table says so.
+          !live && recorded && view.key !== 'all' ? (
             <EmptyPanel
               title={<>{view.label} needs today&apos;s data</>}
               detail={
