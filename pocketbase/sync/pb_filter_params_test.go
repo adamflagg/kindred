@@ -27,11 +27,11 @@ func TestLookupCMIDByPBIDTreatsQuotesAsData(t *testing.T) {
 	realID := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 4101, "year": 2026})
 	b := &BaseSyncService{App: app}
 
-	if cmID, ok := b.LookupCMIDByPBID("camp_sessions", realID); !ok || cmID != 4101 {
+	if cmID, ok, err := b.LookupCMIDByPBID("camp_sessions", realID); err != nil || !ok || cmID != 4101 {
 		t.Fatalf("real id: got (%d, %v), want (4101, true)", cmID, ok)
 	}
 	for _, payload := range filterInjectionPayloads {
-		if cmID, ok := b.LookupCMIDByPBID("camp_sessions", payload); ok {
+		if cmID, ok, err := b.LookupCMIDByPBID("camp_sessions", payload); err != nil || ok {
 			t.Errorf("LookupCMIDByPBID(%q) matched a row (cm_id %d); the value rewrote the filter", payload, cmID)
 		}
 	}

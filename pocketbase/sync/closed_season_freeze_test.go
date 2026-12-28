@@ -181,7 +181,7 @@ func TestClosedSeasonCreatesOnlyTheHouseholdsNewPersonsNeed(t *testing.T) {
 					5003: {PrincipalID: 7003},
 				})
 			}
-			existing := s.preloadExistingHouseholds(fmt.Sprintf("year = %d", tc.year), tc.year)
+			existing := loaded(t)(s.preloadExistingHouseholds(fmt.Sprintf("year = %d", tc.year), tc.year))
 			payload := map[int]map[string]any{
 				7001: {"ID": float64(7001), "Greeting": "today's greeting", "MailingTitle": "The Johnson Family"},
 				7002: {"ID": float64(7002), "Greeting": "today's household of a person the season has"},
@@ -259,7 +259,7 @@ func TestClosedSeasonReReadKeepsAnExistingPersonsLegacyHouseholdID(t *testing.T)
 				"first_name": "Emma", "last_name": "Johnson", "is_camper": true, "household_id": 7001})
 
 			s := NewPersonsSync(app, nil)
-			existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", tc.year), tc.year)
+			existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", tc.year), tc.year))
 			if tc.closed {
 				s.freeze = startClosedSeasonFreeze(tc.year, existing)
 			}
@@ -470,7 +470,7 @@ func TestClosedSeasonReReadCorrectsIdentityButKeepsAsOfSeasonFields(t *testing.T
 			})
 
 			s := NewPersonsSync(app, nil)
-			existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", tc.year), tc.year)
+			existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", tc.year), tc.year))
 			if tc.closed {
 				s.freeze = startClosedSeasonFreeze(tc.year, existing)
 			}
@@ -583,7 +583,7 @@ func TestClosedSeasonKeepsADisagreeingRelationAndHouseholdIDTogether(t *testing.
 		"household": hh[7001].Id, "household_id": 7002})
 
 	s := NewPersonsSync(app, nil)
-	existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year)
+	existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year))
 	s.freeze = startClosedSeasonFreeze(year, existing)
 
 	// CampMinder now names the other household on each side.

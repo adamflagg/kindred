@@ -140,7 +140,7 @@ func existsByCMID(t *testing.T, app core.App, collection string, cmID, year int)
 // guard sees a believable computed set.
 func processThreeCampers(t *testing.T, s *PersonsSync, year int) {
 	t.Helper()
-	existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year)
+	existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year))
 	for i, name := range []string{"Emma", "Liam", "Olivia"} {
 		if err := s.processPerson(camperData(9300001+i, name), true, existing,
 			map[string]string{}, map[int]string{}, year); err != nil {
@@ -224,7 +224,7 @@ func TestPersonsUnretireWhenCampMinderReturnsThem(t *testing.T) {
 	staffID := saveRecord(t, app, "staff", map[string]any{"person": pid, "year": year})
 
 	s := NewPersonsSync(app, nil)
-	existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year)
+	existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year))
 	if err := s.processPerson(camperData(9300301, "Emma"), true, existing,
 		map[string]string{}, map[int]string{}, year); err != nil {
 		t.Fatal(err)
@@ -250,7 +250,7 @@ func TestPersonsUnretireInAClosedSeason(t *testing.T) {
 	})
 
 	s := NewPersonsSync(app, nil)
-	existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year)
+	existing := loaded(t)(s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year))
 	s.freeze = startClosedSeasonFreeze(year, existing)
 	if err := s.processPerson(camperData(9300351, "Emma"), true, existing,
 		map[string]string{}, map[int]string{}, year); err != nil {

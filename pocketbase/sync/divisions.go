@@ -28,6 +28,11 @@ func NewDivisionsSync(app core.App, client *campminder.Client) *DivisionsSync {
 // Sync performs the divisions sync
 // Note: Divisions are global (not year-specific) - they define age/gender groups
 func (s *DivisionsSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart(serviceNameDivisions)
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	// Pre-load all existing records (no year filter - divisions are global)
 	// Use cm_id as the key since divisions have CampMinder IDs
 	existingRecords, err := s.PreloadRecordsGlobal("divisions", "", func(record *core.Record) (any, bool) {
@@ -39,11 +44,6 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Start the sync process
-	s.LogSyncStart(serviceNameDivisions)
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()
@@ -67,7 +67,11 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	// Track parent division IDs for second pass
 	parentDivisionIDs := make(map[int]int) // cm_id -> parent_cm_id
 
-	// First pass: Create/update all division records (without parent relations)
+	// Divisions have no season. A run for a closed season keeps a parent CampMinder no longer
+	// names, as a session keeps its own there (sessions.go).
+	closed := isClosedSeason(s.Client.GetSeasonID(), nowFn())
+
+	// First pass: Create/update all division records (a parent they name is linked in the second)
 	for _, divisionData := range divisions {
 		select {
 		case <-ctx.Done():
@@ -94,6 +98,9 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 		// Track parent division for second pass
 		if parentCMID, ok := pbData["parent_division_cm_id"].(int); ok && parentCMID > 0 {
 			parentDivisionIDs[cmID] = parentCMID
+		} else if !closed {
+			// CampMinder names no parent, so a stored one goes.
+			pbData["parent_division"] = ""
 		}
 		// Remove temporary field before saving
 		delete(pbData, "parent_division_cm_id")
@@ -103,7 +110,7 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 
 		// Process the record using cm_id as key
 		compareFields := []string{"cm_id", "name", "description", "start_grade_id", "end_grade_id",
-			"gender_id", "capacity", "assign_on_enrollment", "staff_only"}
+			"gender_id", "capacity", "assign_on_enrollment", "staff_only", "parent_division"}
 		if err := s.ProcessSimpleRecordGlobal("divisions", cmID, pbData, existingRecords, compareFields); err != nil {
 			slog.Error("Error processing division", "cm_id", cmID, "error", err)
 			s.Stats.Errors++

@@ -435,7 +435,10 @@ func (s *CamperTransportationSync) loadPersonCustomValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personID = int(cmID)
 						personCache[personPBID] = personID

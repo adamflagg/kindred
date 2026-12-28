@@ -28,6 +28,11 @@ func NewPersonTagDefinitionsSync(app core.App, client *campminder.Client) *Perso
 // Sync performs the person tag definitions sync
 // Note: Person tag definitions are global (not year-specific) in CampMinder's API
 func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart(serviceNamePersonTagDefinitions)
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	// Pre-load all existing records (no year filter - definitions are global)
 	// Note: TagDef uses Name as identifier (no CM ID), so we key by name
 	// Use PreloadRecordsGlobal since this table has no year field
@@ -40,11 +45,6 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Start the sync process
-	s.LogSyncStart(serviceNamePersonTagDefinitions)
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()

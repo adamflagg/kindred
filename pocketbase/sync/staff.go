@@ -89,11 +89,26 @@ func (s *StaffSync) syncStaff(ctx context.Context) error {
 	}
 
 	// Build lookup maps for relations
-	orgCategoryMap := s.buildCMIDMap("staff_org_categories")
-	positionMap := s.buildCMIDMap("staff_positions")
-	divisionMap := s.buildCMIDMap("divisions")
-	bunkMap := s.buildBunkMap(year)
-	personMap := s.buildPersonMap(year)
+	orgCategoryMap, err := s.buildCMIDMap("staff_org_categories", "")
+	if err != nil {
+		return err
+	}
+	positionMap, err := s.buildCMIDMap("staff_positions", "")
+	if err != nil {
+		return err
+	}
+	divisionMap, err := s.buildCMIDMap("divisions", "")
+	if err != nil {
+		return err
+	}
+	bunkMap, err := s.buildCMIDMap("bunks", filter)
+	if err != nil {
+		return err
+	}
+	personMap, err := s.buildCMIDMap("persons", filter)
+	if err != nil {
+		return err
+	}
 
 	s.ClearProcessedKeys()
 
@@ -201,54 +216,21 @@ func (s *StaffSync) syncStaff(ctx context.Context) error {
 	return nil
 }
 
-// buildCMIDMap builds a map from cm_id to PocketBase ID for a global collection
-func (s *StaffSync) buildCMIDMap(collection string) map[int]string {
-	result := make(map[int]string)
-	records, err := s.App.FindRecordsByFilter(collection, "", "", 0, 0)
+// buildCMIDMap builds a map from cm_id to PocketBase ID for the rows filter picks ("" for a table
+// with no season). A failed read is an error, not an empty map: every new staff row would be
+// stored without that link, or, without the persons, skipped.
+func (s *StaffSync) buildCMIDMap(collection, filter string) (map[int]string, error) {
+	records, err := s.App.FindRecordsByFilter(collection, filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading records for relation resolution", "collection", collection, "error", err)
-		return result
+		return nil, fmt.Errorf("loading %s to link staff: %w", collection, err)
 	}
+	result := make(map[int]string, len(records))
 	for _, record := range records {
 		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
 			result[int(cmID)] = record.Id
 		}
 	}
-	return result
-}
-
-// buildBunkMap builds a map from cm_id to PocketBase ID for bunks (year-filtered)
-func (s *StaffSync) buildBunkMap(year int) map[int]string {
-	result := make(map[int]string)
-	filter := fmt.Sprintf("year = %d", year)
-	records, err := s.App.FindRecordsByFilter("bunks", filter, "", 0, 0)
-	if err != nil {
-		slog.Warn("Error loading bunks for relation resolution", "year", year, "error", err)
-		return result
-	}
-	for _, record := range records {
-		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-			result[int(cmID)] = record.Id
-		}
-	}
-	return result
-}
-
-// buildPersonMap builds a map from cm_id to PocketBase ID for persons (year-filtered)
-func (s *StaffSync) buildPersonMap(year int) map[int]string {
-	result := make(map[int]string)
-	filter := fmt.Sprintf("year = %d", year)
-	records, err := s.App.FindRecordsByFilter("persons", filter, "", 0, 0)
-	if err != nil {
-		slog.Warn("Error loading persons for relation resolution", "year", year, "error", err)
-		return result
-	}
-	for _, record := range records {
-		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
-			result[int(cmID)] = record.Id
-		}
-	}
-	return result
+	return result, nil
 }
 
 func (s *StaffSync) transformStaffToPB(

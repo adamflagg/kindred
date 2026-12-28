@@ -29,6 +29,11 @@ func NewCustomFieldDefinitionsSync(app core.App, client *campminder.Client) *Cus
 // Sync performs the custom field definitions sync
 // Note: Custom field definitions are global (not year-specific) in CampMinder's API
 func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart(serviceNameCustomFieldDefinitions)
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	// Pre-load all existing records (no year filter - definitions are global)
 	// Use PreloadRecordsGlobal since this table has no year field
 	existingRecords, err := s.PreloadRecordsGlobal("custom_field_defs", "", func(record *core.Record) (any, bool) {
@@ -40,11 +45,6 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Start the sync process
-	s.LogSyncStart(serviceNameCustomFieldDefinitions)
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()

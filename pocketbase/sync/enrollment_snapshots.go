@@ -136,7 +136,9 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 	// Build person gender map for gender counting
 	personGenderMap, err := buildPersonGenderMap(s.App, year)
 	if err != nil {
-		slog.Warn("Could not build person gender map, gender counts will be zero", "error", err)
+		// The totals are right without it, and tomorrow cannot count today's, so they are kept.
+		slog.Error("Could not build person gender map, gender counts will be zero", "error", err)
+		s.Stats.Errors++
 		personGenderMap = make(map[int]string)
 	}
 
