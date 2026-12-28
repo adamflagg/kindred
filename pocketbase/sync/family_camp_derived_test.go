@@ -4076,7 +4076,7 @@ func TestMentionsFridgeVocabulary(t *testing.T) {
 }
 
 // The gate field is routed by LITERAL DISPLAY NAME and is not covered by the
-// LodgingRequestFieldNames rename overlay, so a CampMinder rename silently
+// lodgingRequestFields rename overlay, so a CampMinder rename silently
 // stops population -- admission is by cm_id and survives, routing is by name
 // and does not. Successor spellings are registered defensively, exactly as the
 // gate's own arm carries three generations.

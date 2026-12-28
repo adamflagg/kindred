@@ -33,7 +33,7 @@ func completionPaths() []completionPath {
 	return []completionPath{
 		{
 			// orchestrator.go:606 — the registry path. Scheduled runs and most manual ones.
-			name: "runSingleSyncInternal",
+			name: "startSingleSync",
 			run: func(t *testing.T, o *Orchestrator, syncType string, svc *MockService, syncErr error) {
 				t.Helper()
 				// failWith, not just shouldFail: the caller's own error has to reach
@@ -280,7 +280,7 @@ func TestInfrastructureFailureAbortsTheSequence(t *testing.T) {
 		o.RegisterService("bunk_assignments", third)
 
 		err := o.RunSyncSequence(context.Background(),
-			[]string{"bunks", "bunk_plans", "bunk_assignments"})
+			[]string{"bunks", "bunk_plans", "bunk_assignments"}, nil, newBatch(triggerManual))
 
 		if err == nil {
 			t.Fatal("RunSyncSequence returned nil after a service counted an infrastructure " +
@@ -328,7 +328,7 @@ func TestCleanSequenceRunsEveryService(t *testing.T) {
 			o.RegisterService(name, services[name])
 		}
 
-		if err := o.RunSyncSequence(context.Background(), order); err != nil {
+		if err := o.RunSyncSequence(context.Background(), order, nil, newBatch(triggerManual)); err != nil {
 			t.Fatalf("clean sequence returned %v, want nil", err)
 		}
 

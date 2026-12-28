@@ -6,22 +6,6 @@ import (
 	"strings"
 )
 
-// GoogleSheetsExportOptions configures export behavior
-type GoogleSheetsExportOptions struct {
-	IncludeGlobals  bool  // Export global tables (globals-*)
-	IncludeYearData bool  // Export year-specific tables ({year}-*)
-	Years           []int // Specific years to export (empty = current year)
-}
-
-// NewGoogleSheetsExportOptions creates default export options
-func NewGoogleSheetsExportOptions() *GoogleSheetsExportOptions {
-	return &GoogleSheetsExportOptions{
-		IncludeGlobals:  true,
-		IncludeYearData: true,
-		Years:           []int{},
-	}
-}
-
 // ParseExportYearsParam parses a comma-separated years parameter
 func ParseExportYearsParam(param string) ([]int, error) {
 	if param == "" {

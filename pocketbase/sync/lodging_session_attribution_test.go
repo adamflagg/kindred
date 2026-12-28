@@ -80,9 +80,9 @@ func TestBuildHouseholdSessionIndexUsesActiveEnrollmentOnly(t *testing.T) {
 	addAttendee(t, app, emma, fc1, 5001, 2, 2025) // active
 	addAttendee(t, app, emma, fc6, 5001, 5, 2025) // cancelled
 
-	idx, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	idx, err := buildHouseholdSessionIndex(app, 2025, []string{"family"})
 	if err != nil {
-		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+		t.Fatalf("buildHouseholdSessionIndex: %v", err)
 	}
 	if len(idx[9001]) != 1 {
 		t.Fatalf("household 9001 has %d sessions, want 1 (the cancelled one must not count)", len(idx[9001]))
@@ -106,9 +106,9 @@ func TestBuildHouseholdSessionIndexDedupesSiblings(t *testing.T) {
 	addAttendee(t, app, emma, fc1, 5001, 2, 2025)
 	addAttendee(t, app, liam, fc1, 5002, 2, 2025)
 
-	idx, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	idx, err := buildHouseholdSessionIndex(app, 2025, []string{"family"})
 	if err != nil {
-		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+		t.Fatalf("buildHouseholdSessionIndex: %v", err)
 	}
 	if len(idx[9001]) != 1 {
 		t.Errorf("two siblings at one weekend produced %d session entries, want 1", len(idx[9001]))
@@ -294,9 +294,9 @@ func TestBuildSessionIndexAttributesAdultRegToItsPairedWeekend(t *testing.T) {
 	addAttendee(t, app, emma, fc1, 5103, 2, 2025)
 	addAttendee(t, app, olivia, ar1, 5104, 2, 2025)
 
-	households, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	households, err := buildHouseholdSessionIndex(app, 2025, []string{"family"})
 	if err != nil {
-		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+		t.Fatalf("buildHouseholdSessionIndex: %v", err)
 	}
 	for _, hhCMID := range []int{9101, 9102} {
 		got := households[hhCMID]
@@ -305,9 +305,9 @@ func TestBuildSessionIndexAttributesAdultRegToItsPairedWeekend(t *testing.T) {
 		}
 	}
 
-	people, err := BuildPersonSessionIndex(app, 2025, []string{"adult"})
+	people, err := buildPersonSessionIndex(app, 2025, []string{"adult"})
 	if err != nil {
-		t.Fatalf("BuildPersonSessionIndex: %v", err)
+		t.Fatalf("buildPersonSessionIndex: %v", err)
 	}
 	for _, personCMID := range []int{5101, 5102, 5104} {
 		got := people[personCMID]
@@ -331,9 +331,9 @@ func TestBuildSessionIndexSkipsAnAdultRegSessionWithNoPairedWeekend(t *testing.T
 	grace := addPerson(t, app, 5101, 9101, 2025, hh)
 	addAttendee(t, app, grace, ar, 5101, 2, 2025)
 
-	households, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	households, err := buildHouseholdSessionIndex(app, 2025, []string{"family"})
 	if err != nil {
-		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+		t.Fatalf("buildHouseholdSessionIndex: %v", err)
 	}
 	if len(households[9101]) != 0 {
 		t.Errorf("windows = %+v, want none", households[9101])

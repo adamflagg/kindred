@@ -1640,44 +1640,6 @@ func (s *PersonsSync) extractTagIDsWithYearFilter(
 	return tagIDs
 }
 
-// extractTagIDs extracts PocketBase tag definition IDs from person data
-// Returns nil if no tags, empty slice if Tags array is empty
-// tagDefsByName maps tag name -> PocketBase ID
-// Note: CampMinder may return duplicate tags - we deduplicate here to match PocketBase behavior
-func (s *PersonsSync) extractTagIDs(personData map[string]any, tagDefsByName map[string]string) []string {
-	tagsRaw, ok := personData["Tags"]
-	if !ok || tagsRaw == nil {
-		return nil
-	}
-
-	tagsArray, ok := tagsRaw.([]any)
-	if !ok {
-		return nil
-	}
-
-	if len(tagsArray) == 0 {
-		return []string{}
-	}
-
-	// Use map to deduplicate - CampMinder sometimes returns duplicate tags
-	seen := make(map[string]bool)
-	var tagIDs []string
-	for _, tagRaw := range tagsArray {
-		if tag, ok := tagRaw.(map[string]any); ok {
-			if name, ok := tag["Name"].(string); ok && name != "" {
-				if tagID, exists := tagDefsByName[name]; exists {
-					if !seen[tagID] {
-						seen[tagID] = true
-						tagIDs = append(tagIDs, tagID)
-					}
-				}
-			}
-		}
-	}
-
-	return tagIDs
-}
-
 // transformHouseholdToPB transforms CampMinder household data to PocketBase format (combined sync)
 func (s *PersonsSync) transformHouseholdToPB(data map[string]any, year int) (map[string]any, error) {
 	pbData := make(map[string]any)

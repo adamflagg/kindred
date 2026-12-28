@@ -33,10 +33,9 @@ const (
 	statusCompleted = "completed"
 
 	// Run type constants for GetCurrentRunProgress
-	runTypeDaily        = "daily"
-	runTypeHistorical   = "historical"
-	runTypeWeekly       = "weekly"
-	runTypeCustomValues = "custom_values"
+	runTypeDaily      = "daily"
+	runTypeHistorical = "historical"
+	runTypeWeekly     = "weekly"
 )
 
 // Trigger constants label how a run was started. They are persisted verbatim to
@@ -44,10 +43,10 @@ const (
 // pb_migrations/1500000152_sync_runs.js must match this list exactly or the write is
 // rejected.
 //
-// Four of the six coincide with the run types above and are aliased rather than repeated, so
+// Three of the six coincide with the run types above and are aliased rather than repeated, so
 // that a rename cannot make GetCurrentRunProgress and the persisted trigger disagree. The
-// other two have no run-type equivalent: `hourly` because the hourly cron drives a single
-// service rather than a tracked queue, and `manual` because an operator-initiated run has no
+// other three have no run-type equivalent: `hourly` and `custom_values` because those crons run
+// their jobs without a tracked queue, and `manual` because an operator-initiated run has no
 // queue around it at all.
 //
 // Trigger is stored because it cannot be reconstructed. Everything else about a finished run
@@ -57,7 +56,7 @@ const (
 	triggerHourly       = "hourly"
 	triggerDaily        = runTypeDaily
 	triggerWeekly       = runTypeWeekly
-	triggerCustomValues = runTypeCustomValues
+	triggerCustomValues = "custom_values"
 	triggerHistorical   = runTypeHistorical
 	triggerManual       = "manual"
 )
@@ -383,11 +382,6 @@ var syncJobMeta = []JobMeta{
 		Cadences:    CadenceDaily | CadenceWeeklyGlobal,
 		Triggers:    TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun,
 		Gate:        google.AutoExportAllowed},
-}
-
-// GetJobMeta returns the sync job metadata array
-func GetJobMeta() []JobMeta {
-	return syncJobMeta
 }
 
 // GetJobsForPhase returns job IDs for a specific phase
@@ -840,10 +834,10 @@ func (s *Stats) ownCountsAreZero() bool {
 
 // applyCompletionStatus decides a finished sync's Status and Error from what the service
 // returned and what it counted. All three paths that complete a run normally —
-// runSingleSyncInternal, RunSingleSyncWithService and FinalizeSyncStatus — must route
+// startSingleSync, RunSingleSyncWithService and FinalizeSyncStatus — must route
 // through it.
 //
-// "Normally" is load-bearing. The two panic-recovery blocks in runSingleSyncInternal and
+// "Normally" is load-bearing. The two panic-recovery blocks in startSingleSync and
 // RunSingleSyncWithService set statusFailed directly and deliberately do not call this:
 // a panic has no stats to weigh and only one possible verdict. So this is the single place
 // that WEIGHS a run, not the only place that ever sets Status.
@@ -930,7 +924,7 @@ type Orchestrator struct {
 	// flight. A waiter that read the job's single last completion instead could miss its own run
 	// when another run of the job finished inside one poll gap, and wait forever.
 	awaitedRuns map[string]*Status
-	// runs counts the run goroutines RunSingleSync and RunSingleSyncWithService start, until
+	// runs counts the run goroutines startSingleSync and RunSingleSyncWithService start, until
 	// each has published. Nothing in production waits on it: the app outlives every run. Tests
 	// wait on it before closing their app (newAppOrchestrator in sync_runs_test.go), because a
 	// run keeps using the app after the sync_runs row they wait for appears.
@@ -959,8 +953,6 @@ type Orchestrator struct {
 	historicalSyncSeason    bool
 	weeklySyncRunning       bool     // Track if weekly sync sequence is in progress
 	weeklySyncQueue         []string // Services queued for weekly sync
-	customValuesSyncRunning bool     // Track if custom values sync sequence is in progress
-	customValuesSyncQueue   []string // Services queued for custom values sync
 	allSeasonsResyncRunning bool     // The weekly all-seasons re-sync (all_seasons_resync.go)
 	// allSeasonsHold is non-nil while that re-sync holds the sync queues, from its first job to
 	// its last: every queue that claims a running flag waits on it (claimQueue), and the API's
@@ -1170,7 +1162,7 @@ func (o *Orchestrator) storeCompletedRun(completed *Status) {
 // claimCompletionLocked marks syncType's current runningJobs entry as finishing. The caller
 // must hold o.mu for writing. The entry is deliberately LEFT in runningJobs: until
 // finishCompletedRun publishes, the run keeps reading as running with no end_time, and its
-// slot stays taken -- MarkSyncRunning, RunSingleSyncWithService and runSingleSyncInternal
+// slot stays taken -- markSyncRunningOrigin, RunSingleSyncWithService and startSingleSync
 // all refuse it -- so nothing can start in the slot and be erased by the publish.
 func (o *Orchestrator) claimCompletionLocked(syncType string) {
 	if entry := o.runningJobs[syncType]; entry != nil {
@@ -1288,7 +1280,7 @@ func (o *Orchestrator) setClearOwed(syncType string, owed bool) {
 // caller must hold o.mu for writing.
 //
 // The swap and the delete are ONE critical section on purpose. Split apart, there is a window
-// in which the service is neither running nor completed; MarkSyncRunning succeeds in it,
+// in which the service is neither running nor completed; markSyncRunningOrigin succeeds in it,
 // because IsRunning is already false, and installs a new Status that the delete then erases.
 // That run goes on to find no entry in FinalizeSyncStatus, return early, and produce no
 // sync_runs row at all.
@@ -1403,9 +1395,8 @@ func (o *Orchestrator) IsRunning(syncType string) bool {
 // collection, racing a concurrent write against deleteOrphans's own read.
 //
 // person_custom_values and household_custom_values are deliberately in separate groups --
-// RunCustomValuesSync documents running them in parallel as safe because they write
-// independent collections via independent CampMinder endpoints, and this map must not widen
-// the lock across that boundary.
+// they write independent collections via independent CampMinder endpoints, and this map must not
+// widen the lock across that boundary.
 var customValuesCollectionGroup = buildCustomValuesCollectionGroups()
 
 // buildCustomValuesCollectionGroups derives the group map from syncJobMeta: every
@@ -1457,20 +1448,6 @@ func (o *Orchestrator) IsCustomValuesCollectionRunning(syncType string) bool {
 	return o.customValuesGroupRunningLocked(syncType)
 }
 
-// GetRunningJobs returns all currently running jobs
-func (o *Orchestrator) GetRunningJobs() []string {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-
-	var running []string
-	for name, status := range o.runningJobs {
-		if status.Status == statusRunning {
-			running = append(running, name)
-		}
-	}
-	return running
-}
-
 // IsDailySyncRunning returns whether a daily sync sequence is in progress. A manual run of the
 // prior synced season counts: it is a season run, like a manual run of the primary, and the
 // client keeps polling on this flag (useSyncStatusAPI's refetchInterval).
@@ -1507,18 +1484,19 @@ func (o *Orchestrator) IsWeeklySyncRunning() bool {
 // recordBatchChange has nothing to write into and silently drops that job's changes.
 //
 // This is the fix-round-1 correction to the original design: recordBatchChange used to write
-// into ANY batchID unconditionally, including the fresh one-off batches RunSingleSync,
-// RunSingleSyncWithService and RunSyncSequence each mint per call and never clean up --
+// into ANY batchID unconditionally, including the fresh one-off batches a card run
+// (runJobToEnd), RunSingleSyncWithService and RunSyncSequence each get per call and never clean up --
 // exactly the unbounded-leak bug this task exists to fix, reintroduced through the paths
 // nothing was cleaning up. Gating on registration closes the whole class at once: a batch
 // nobody registered gets no entry, so there is nothing for a caller to forget to delete.
 //
-// registerBatch is deliberately NOT called by RunSingleSync/RunSingleSyncWithService/
-// RunSyncSequence, nor by a unified run that resolves to a SINGLE service. None of those is a
-// queue: nothing ran before the job that could have changed anything, so there is no set worth
-// accumulating and the job correctly receives nil -- "export everything". Registering one
-// would be worse than useless: the export would receive a non-nil EMPTY filter and write zero
-// sheets while reporting success (final-review Critical C1).
+// registerBatch is deliberately NOT called for a card run (runJobToEnd), by
+// RunSingleSyncWithService or RunSyncSequence, nor by a unified run that resolves to a SINGLE
+// service. None of those is a queue: nothing ran before the job that could have changed
+// anything, so there is no set worth accumulating and the job correctly receives nil --
+// "export everything". Registering one would be worse than useless: the export would receive a
+// non-nil EMPTY filter and write zero sheets while reporting success (final-review Critical
+// C1).
 func (o *Orchestrator) registerBatch(batchID string) {
 	if batchID == "" {
 		return
@@ -1531,9 +1509,9 @@ func (o *Orchestrator) registerBatch(batchID string) {
 // recordBatchChange unions service's collections (via SyncJobToCollections) into batchID's
 // own changed set, but only when the completion made a real change AND batchID was registered
 // by registerBatch. Called from the single completion path every queue routes through --
-// applyCompletionStatus's three callers (runSingleSyncInternal, RunSingleSyncWithService,
+// applyCompletionStatus's three callers (startSingleSync, RunSingleSyncWithService,
 // FinalizeSyncStatus) -- so it sees every job's completion exactly once, scoped to the batch
-// it actually ran in. An unregistered batchID (a batch of one: RunSingleSync,
+// it actually ran in. An unregistered batchID (a batch of one: a card's runJobToEnd,
 // RunSingleSyncWithService, RunSyncSequence, or a unified run resolving to a single service) is
 // a no-op here, not an error -- see registerBatch.
 //
@@ -1634,16 +1612,9 @@ func hourlyExportCollections() []string {
 	return cols
 }
 
-// IsCustomValuesSyncRunning returns whether a custom values sync sequence is in progress
-func (o *Orchestrator) IsCustomValuesSyncRunning() bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.customValuesSyncRunning
-}
-
 // GetCurrentRunProgress returns progress information for the currently running sync sequence.
 // Returns:
-//   - runType: "daily", "historical", "weekly", "custom_values", or "" if nothing running
+//   - runType: "daily", "historical", "weekly", or "" if nothing running
 //   - remaining: slice of job IDs that will run after the current job
 //   - total: total number of jobs in the current sequence
 //   - completed: number of jobs completed so far (currentRunIndex)
@@ -1666,9 +1637,6 @@ func (o *Orchestrator) GetCurrentRunProgress() (runType string, remaining []stri
 	case o.weeklySyncRunning:
 		runType = runTypeWeekly
 		queue = o.weeklySyncQueue
-	case o.customValuesSyncRunning:
-		runType = runTypeCustomValues
-		queue = o.customValuesSyncQueue
 	default:
 		return "", nil, 0, 0
 	}
@@ -1684,15 +1652,7 @@ func (o *Orchestrator) GetCurrentRunProgress() (runType string, remaining []stri
 	return runType, remaining, total, completed
 }
 
-// IsAnyJobRunning returns true if any sync job is currently running.
-// This is used to queue individual sync requests when another job is already active.
-func (o *Orchestrator) IsAnyJobRunning() bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.anyJobRunningLocked()
-}
-
-// anyJobRunningLocked is IsAnyJobRunning for a caller that holds o.mu.
+// anyJobRunningLocked reports whether any sync job is running. The caller holds o.mu.
 func (o *Orchestrator) anyJobRunningLocked() bool {
 	for _, status := range o.runningJobs {
 		if status.Status == statusRunning {
@@ -1775,49 +1735,30 @@ func GetRefreshFamilyCampJobs() []string {
 // future Gate on a custom-values row would otherwise be silently ignored here.
 func GetCustomValuesSyncJobs() []string { return cadenceQueue(CadenceWeeklyCustomValues) }
 
-// RunSyncSequence runs multiple sync services sequentially, waiting for each
-// to complete before starting the next. Unlike RunSyncWithOptions, this is
-// lightweight — no global table checks, no year override, no daily/historical
-// tracking. Used for targeted refreshes like bunking (bunks -> bunk_plans ->
-// bunk_assignments).
-func (o *Orchestrator) RunSyncSequence(ctx context.Context, services []string) error {
-	return o.RunSyncSequenceWithServices(ctx, services, nil, "")
-}
-
-// RunSyncSequenceWithServices is RunSyncSequence with per-job REQUEST-SCOPED instances.
+// RunSyncSequence runs services in order as one batch, waiting for each to complete before
+// starting the next. Unlike RunSyncWithOptions, this is lightweight -- no global table checks,
+// no year override, no daily/historical tracking. It carries no run-type flag and is only ever
+// reached from an operator action: Refresh Bunking and Refresh Housing.
 //
-// `overrides` maps a job id to an instance the caller built and configured itself; any job
-// absent from the map runs the registered singleton exactly as before, so a nil map is
-// RunSyncSequence unchanged. That is the whole compatibility contract -- the crons, Refresh
-// Bunking and Run Phase all pass nil and are untouched.
+// `overrides` maps a job id to a REQUEST-SCOPED instance the caller built and configured itself;
+// any job absent from the map runs the registered singleton.
 //
 // Why this exists rather than a setter the orchestrator applies to the registered instance
 // (kindred#2601): configuring the shared singleton per request is what kindred#2105 already
-// fixed on the single-job handlers. A rejected (409) request's SetSession stuck before
-// MarkSyncRunning ran, silently narrowing whichever request was actually in flight. A queue
+// fixed on the single-job handlers. A rejected (409) request's SetSession stuck before the job
+// was marked running, silently narrowing whichever request was actually in flight. A queue
 // reopens that same gap one level up -- its conflict check happens in the handler, before the
 // first job starts -- so the fix has to be the same one: never mutate the registry, hand the
 // run its own object. See api.go's handleIndividualSync comments for the original.
 //
-// The jobs still share ONE batch, which is why this is a variant of the sequence rather than
-// a loop of RunSingleSyncWithService calls: batch identity is what groups the six-job refresh
-// for the export filter and for the client's completion detection (kindred#2591).
-func (o *Orchestrator) RunSyncSequenceWithServices(
-	ctx context.Context, services []string, overrides map[string]Service, session string,
-) error {
-	// A targeted refresh is still a queue, so its jobs are grouped as one batch. It carries
-	// no run-type flag and is only ever reached from an operator action, hence manual.
-	//
-	// The session travels on the ORIGIN rather than on the overridden services, so every job
-	// in the batch is attributable -- including the four year-wide ones. The claim it makes
-	// is "this run was started for weekend X", which is what a surface needs to know, not
-	// "every job in it was narrowed".
-	return o.runSyncSequence(ctx, services, overrides, newBatch(triggerManual).forSession(session))
-}
-
-// runSyncSequence runs services in order as one batch. Refresh Housing for a season other than
-// the primary calls it directly with a batch filed under that season (forYear).
-func (o *Orchestrator) runSyncSequence(
+// The jobs share ONE batch rather than being a loop of RunSingleSyncWithService calls: batch
+// identity is what groups the six-job refresh for the export filter and for the client's
+// completion detection (kindred#2591). A refresh of a season other than the primary passes a
+// batch filed under that season (forYear), and one started for a weekend passes its session
+// (forSession). The session travels on the batch rather than on the overridden services, so
+// every job in it is attributable, the four year-wide ones included: it says "this run was
+// started for weekend X", not "every job in it was narrowed".
+func (o *Orchestrator) RunSyncSequence(
 	ctx context.Context, services []string, overrides map[string]Service, batch runOrigin,
 ) error {
 	for _, svc := range services {
@@ -1828,66 +1769,13 @@ func (o *Orchestrator) runSyncSequence(
 	return nil
 }
 
-// RunSingleSync runs a single sync service.
-//
-// It returns as soon as the job starts, so nothing in it tells the caller when to start the staff
-// queue: the API's cards use runJobToEnd instead, and only tests call this now. The
-// run is manual and forms a batch of one. A queue that wants its jobs grouped calls
-// runSyncAndWait with its own batch instead. Its batch id is never registered (see
-// registerBatch), so completions routed through it never write into batchChanged -- a
-// standalone run has no export waiting on the filter, and nothing would ever clean the entry
-// up if it did.
-//
-// The registered service is a long-lived singleton, and two optional interfaces let earlier
-// runs leave state on it that a standalone run must not inherit: a ChangedCollectionsAware
-// service (see MultiWorkbookExport) may still hold a queue's changed-collections filter, and a
-// YearSetter service (task 11's fix round 2, kindred#2606-series) may still hold a historical
-// year from a prior "Run Phase -> Export". Both are cleared explicitly, before the run starts
-// -- not-setting is not enough for either, because the batch id this function mints below is
-// fresh and would otherwise leave the field exactly as some earlier caller left it.
-//
-// Fails closed, before starting anything, if the current season can't be resolved for a
-// YearSetter service: proceeding would leave the singleton pinned to whatever year a prior
-// queue set it to, silently reproducing the exact stale-year hazard this function exists to
-// fix (kindred#2606-series task 11). MultiWorkbookExport.Sync() itself takes the same position
-// -- "exporting globals against an unknown year is worse than refusing to run at all" -- and
-// every other caller in this file that resolves the season (handleIndividualSync, the
-// "unified" queue branch) fails closed on it too; swallowing the error here would be the one
-// exception, not a neutral default.
-func (o *Orchestrator) RunSingleSync(parentCtx context.Context, syncType string) error {
-	svc := o.GetService(syncType)
-	if svc != nil {
-		if yearSetter, ok := svc.(YearSetter); ok {
-			year, err := currentSeasonYear(svc)
-			if err != nil {
-				return fmt.Errorf("resolving current season for %s: %w", syncType, err)
-			}
-			yearSetter.SetYear(year)
-		}
-		if changedAware, ok := svc.(ChangedCollectionsAware); ok {
-			changedAware.SetChangedCollections(nil)
-		}
-	}
-
-	// svc, so the instance configured above is the one that runs (see runSyncAndWaitWithService).
-	_, err := o.runSingleSyncInternal(parentCtx, syncType, newBatch(triggerManual), svc)
-	return err
-}
-
-// runSingleSyncInternal runs a single sync service and returns the run token. `origin` names
-// the grouped run this execution belongs to; see runOrigin for why it is a parameter.
-// override, when non-nil, is a request-scoped instance the caller configured itself; the
-// registry is then consulted only to confirm the job id is real. See
-// RunSyncSequenceWithServices for why a caller would rather not configure the singleton.
-func (o *Orchestrator) runSingleSyncInternal(
-	parentCtx context.Context, syncType string, origin runOrigin, override Service,
-) (string, error) {
-	return o.startSingleSync(parentCtx, syncType, origin, override, false)
-}
-
-// startSingleSync is runSingleSyncInternal. awaited registers the run in awaitedRuns, inside the
-// same critical section that marks it running, so its completion is kept for the caller that
-// will wait on it however fast the run finishes (see runSyncAndWaitWithService).
+// startSingleSync starts a single sync service and returns the run token as soon as it runs.
+// `origin` names the grouped run this execution belongs to; see runOrigin for why it is a
+// parameter. override, when non-nil, is a request-scoped instance the caller configured itself;
+// the registry is then consulted only to confirm the job id is real. See RunSyncSequence for why
+// a caller would rather not configure the singleton. awaited registers the run in awaitedRuns,
+// inside the same critical section that marks it running, so its completion is kept for the
+// caller that will wait on it however fast the run finishes (see runSyncAndWaitWithService).
 func (o *Orchestrator) startSingleSync(
 	parentCtx context.Context, syncType string, origin runOrigin, override Service, awaited bool,
 ) (string, error) {
@@ -1910,7 +1798,7 @@ func (o *Orchestrator) startSingleSync(
 	var status *Status
 	switch existing := o.runningJobs[syncType]; {
 	case existing != nil || o.customValuesGroupRunningLocked(syncType):
-		// A run is live in this slot -- including a slot MarkSyncRunning reserved for an API
+		// A run is live in this slot -- including a slot markSyncRunningOrigin reserved for an API
 		// handler's own run, which the handler finishes through FinalizeSyncStatus (CodeRabbit
 		// on #3211) -- or one finished and not yet published (see claimCompletionLocked), or a
 		// job sharing its custom-values collection is running
@@ -1992,7 +1880,7 @@ func (o *Orchestrator) startSingleSync(
 		// Create sync context with independent timeout (NOT derived from parent).
 		// This fixes the "context canceled" race condition where:
 		// 1. API handler spawns goroutine with ctx + defer cancel()
-		// 2. RunSingleSync spawns THIS goroutine and returns immediately
+		// 2. startSingleSync spawns THIS goroutine and returns immediately
 		// 3. Handler goroutine exits -> defer cancel() fires -> cascades to derived ctx
 		// Solution: Always use context.Background() to avoid parent cancellation cascade.
 		// Use the longer of parent's remaining time or 2 hours for adequate timeout.
@@ -2049,7 +1937,7 @@ func (o *Orchestrator) startSingleSync(
 
 // RunSingleSyncWithService atomically checks that syncType is not already running and, if
 // free, marks it running and executes the given service instance in the background. Unlike
-// RunSingleSync, it never looks the service up from the orchestrator's registry — it runs
+// startSingleSync, it never looks the service up from the orchestrator's registry — it runs
 // exactly the instance the caller passed in, and never registers it.
 //
 // This exists for handlers whose parameters (year, dry_run) are per-request: they build a
@@ -2108,7 +1996,7 @@ func (o *Orchestrator) RunSingleSyncWithService(
 		closedRun.setClosedSeasonRun(true)
 	}
 
-	// Run sync with panic recovery — mirrors runSingleSyncInternal's goroutine below, but
+	// Run sync with panic recovery — mirrors startSingleSync's goroutine below, but
 	// against the caller-supplied `service` rather than a registry lookup.
 	// G118 is a false positive here: detaching from the request context is the point.
 	// A handler-scoped ctx is cancelled when the handler returns, which would kill the
@@ -2128,7 +2016,7 @@ func (o *Orchestrator) RunSingleSyncWithService(
 				panicStatus.Status = statusFailed
 				panicStatus.Error = fmt.Sprintf("panic: %v", r)
 				panicStatus.EndTime = &endTime
-				// As in runSingleSyncInternal: an empty Summary would read as a no-op, to the API's
+				// As in startSingleSync: an empty Summary would read as a no-op, to the API's
 				// caches and to the nightly export alike.
 				panicStatus.Summary.Errors = 1
 				o.recordBatchChange(panicStatus.BatchID, syncType, panicStatus.Summary)
@@ -2138,7 +2026,7 @@ func (o *Orchestrator) RunSingleSyncWithService(
 		}()
 
 		// Independent timeout, not derived from parentCtx — see the identical comment in
-		// runSingleSyncInternal for why: a handler's own deferred cancel() must never cascade
+		// startSingleSync for why: a handler's own deferred cancel() must never cascade
 		// into this goroutine once the handler has responded.
 		timeout := 2 * time.Hour
 		if parentDeadline, hasDeadline := parentCtx.Deadline(); hasDeadline {
@@ -2182,15 +2070,10 @@ func (o *Orchestrator) RunSingleSyncWithService(
 	return nil
 }
 
-// MarkSyncRunning sets a sync's status to "running" without starting it.
-// Used by API handlers to ensure status is visible before the goroutine executes.
-// This prevents the race condition where the frontend polls before the status is set.
-func (o *Orchestrator) MarkSyncRunning(syncType string) error {
-	return o.markSyncRunningForYear(syncType, 0)
-}
-
-// markSyncRunningForYear is MarkSyncRunning for a run of an explicit season (0 = the primary):
-// the process_requests handlers run a prior season's processing when staff are viewing it, and
+// markSyncRunningForYear sets a sync's status to "running" without starting it, for a run of an
+// explicit season (0 = the primary). API handlers use it so the status is visible before their
+// goroutine executes: otherwise the frontend can poll before the status is set. The season is
+// explicit because the process_requests handlers run a prior season's processing when staff are viewing it, and
 // its sync_runs row must be filed under that season.
 func (o *Orchestrator) markSyncRunningForYear(syncType string, year int) error {
 	return o.markSyncRunningOrigin(syncType, newBatch(triggerManual).forYear(year))
@@ -2240,7 +2123,7 @@ func (o *Orchestrator) markSyncRunningOrigin(syncType string, origin runOrigin) 
 // Sets end time, stats, and status (success/failed), then moves from
 // runningJobs to lastCompletedStatus. No-ops if syncType is not tracked.
 // Used by handlers that manage their own Service instances (e.g., process_requests)
-// rather than routing through RunSingleSync.
+// rather than routing through startSingleSync.
 //
 //nolint:gocritic // hugeParam: Stats grew past 80B with ProdAuditWarnings; signature refactor out of scope for #1439
 func (o *Orchestrator) FinalizeSyncStatus(syncType string, stats Stats, err error) {
@@ -2359,7 +2242,7 @@ var errHourlySyncYielded = errors.New("hourly sync yielded to a running queue")
 //
 // One job failing does not stop the others, as on the nightly. The primary season's failures
 // are returned; the prior season's are logged by runPriorSeasons and not returned.
-// Unlike RunSingleSync this blocks until the run completes. Both callers run it on their own
+// Unlike startSingleSync this blocks until the run completes. Both callers run it on their own
 // goroutine.
 func (o *Orchestrator) RunHourlySync(ctx context.Context) error {
 	o.mu.Lock()
@@ -2470,7 +2353,7 @@ func (o *Orchestrator) hourlyBlockerLocked() string {
 }
 
 // IsHourlySyncRunning reports whether the hourly run is in progress, gaps between its jobs
-// included (IsAnyJobRunning sees only a job that is running).
+// included (anyJobRunningLocked sees only a job that is running).
 func (o *Orchestrator) IsHourlySyncRunning() bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
@@ -2641,7 +2524,7 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 // registered instance.
 //
 // When this season's run of a job collides with another run of the same job id (the hourly
-// cron's primary bunk_assignments, a manual run), runSingleSyncInternal refuses the second one
+// cron's primary bunk_assignments, a manual run), startSingleSync refuses the second one
 // with "sync already in progress"; the refused run is logged here and records nothing.
 //
 // onJob, when non-nil, is called with each job's index as it starts, for a caller that reports
@@ -2720,7 +2603,7 @@ func (o *Orchestrator) runSeasonPassWith(
 // BaseClient() follow.
 //
 // Concurrency: the new services are built outside the lock and swapped in under it, all at
-// once. A run already in flight keeps the instance it looked up (runSingleSyncInternal holds
+// once. A run already in flight keeps the instance it looked up (startSingleSync holds
 // its own reference, and runSyncAndWaitWithService configures and runs that same instance),
 // so the swap never changes a running job. The swap is skipped, and retried by the next
 // scheduled run, while a queue that configured registered instances is in flight: a historical
@@ -2778,8 +2661,6 @@ func (o *Orchestrator) ensurePrimaryClient() {
 // Both exports write every tab, changed or not: the primary's through exportFilter, the prior
 // season's because it is a batch of one. The run holds a queue slot throughout, because
 // weeklySyncRunning drops between the two and a staff press must not start in that gap.
-//
-//nolint:dupl // Similar pattern to RunCustomValuesSync, intentional for sync orchestration
 func (o *Orchestrator) RunWeeklySync(ctx context.Context) error {
 	release, err := o.claimRunSlot(ctx, "the weekly run")
 	if err != nil {
@@ -2873,95 +2754,17 @@ func (o *Orchestrator) runWeeklyJobs(ctx context.Context, weeklyJobs []string) e
 	return nil
 }
 
-// RunCustomValuesSync runs custom field values syncs for person and household entities in parallel.
-// Primary season only, by ruling (spec §5, ruling 4): the prior season's custom values are kept
-// current by the scoped daily family-camp passes in the nightly N-1 pass, not by this full sweep.
-// These are expensive syncs (1 API call per entity) that run weekly after the main weekly sync.
-// Running in parallel is safe because they sync independent tables (person_custom_values vs
-// household_custom_values) using different CampMinder API endpoints.
-func (o *Orchestrator) RunCustomValuesSync(ctx context.Context) error {
-	o.ensurePrimaryClient()
-	// Get the custom values sync jobs
-	customValuesJobs := GetCustomValuesSyncJobs()
-
-	batch := newBatch(triggerCustomValues)
-	o.registerBatch(batch.batchID)
-
-	// Set custom values sync flag and queue
-	// Note: currentRunIndex is 0 for parallel syncs (all jobs run simultaneously)
-	if err := o.claimQueue(ctx, "custom values", func() {
-		o.customValuesSyncRunning = true
-		o.customValuesSyncQueue = customValuesJobs
-		o.currentRunIndex = 0
-	}); err != nil {
-		o.dropBatch(batch.batchID)
-		return err
-	}
-
-	// Ensure flag and queue are cleared on exit. See RunDailySync's identical defer for why
-	// batchChanged is cleaned up here too.
-	defer func() {
-		o.mu.Lock()
-		o.customValuesSyncRunning = false
-		o.customValuesSyncQueue = nil
-		o.currentRunIndex = 0
-		delete(o.batchChanged, batch.batchID)
-		o.mu.Unlock()
-	}()
-
-	slog.Info("Starting custom values sync sequence (parallel)", "services", customValuesJobs)
-
-	var wg sync.WaitGroup
-	errChan := make(chan error, len(customValuesJobs))
-
-	for _, jobName := range customValuesJobs {
-		wg.Add(1)
-		go func(name string) {
-			defer wg.Done()
-
-			// Check if context is canceled before starting
-			select {
-			case <-ctx.Done():
-				errChan <- ctx.Err()
-				return
-			default:
-			}
-
-			slog.Info("Custom values sync: Starting service", "service", name)
-
-			if err := o.runSyncAndWait(ctx, name, batch); err != nil {
-				slog.Error("Custom values sync: service failed", "service", name, "error", err)
-				errChan <- err
-			} else {
-				slog.Info("Custom values sync: service completed", "service", name)
-			}
-		}(jobName)
-	}
-
-	wg.Wait()
-	close(errChan)
-
-	// Collect any errors
-	var errs []error
-	for err := range errChan {
-		errs = append(errs, err)
-	}
-
-	slog.Info("Custom values sync sequence completed")
-	return errors.Join(errs...)
-}
-
 // runSyncAndWait runs a sync as part of `origin`'s batch and waits for it to complete.
 //
 // A ChangedCollectionsAware service (see MultiWorkbookExport) receives the batch's own
 // changed-collections set so far, plus the hourly jobs' tables (exportFilter). This is nil,
 // meaning "export everything", whenever origin.batchID was never registered with
-// registerBatch: RunSingleSync's explicit standalone case, an operator-named single-service
+// registerBatch: a card's standalone run (api.go's handleIndividualSync), an operator-named single-service
 // RunSyncWithOptions run (final-review Critical C1 -- a batch of one has nothing that could
 // have changed anything before it), the synchronous phase-run handler (api.go's
 // handleRunPhase), and both of api.go's queued-run handlers, none of which register a batch
 // of their own. Every REGISTERED queue in this file (RunHourlySync, RunDailySync,
-// RunWeeklySync, RunCustomValuesSync, a multi-service RunSyncWithOptions run) routes through
+// RunWeeklySync, a multi-service RunSyncWithOptions run) routes through
 // this one function too, so wiring it here is what makes it "the queue" rather than any one
 // caller, for both the nil and the real-filter case.
 //
@@ -2985,8 +2788,7 @@ func (o *Orchestrator) RunCustomValuesSync(ctx context.Context) error {
 // it has one, hits the identical ParseSeasonYear() call and fails the identical way -- see
 // e.g. MultiWorkbookExport.Sync() and FamilyCampDerivedSync.Sync()), and every other job in
 // the batch runs normally. Aborting an entire ~27-service run because one job's year can't be
-// resolved would be the wrong blast radius (fix round 2, Important #4) -- that ruling was
-// right for RunSingleSync, where the one service IS the whole run, but does not transfer here.
+// resolved would be the wrong blast radius (fix round 2, Important #4).
 func (o *Orchestrator) runSyncAndWait(ctx context.Context, syncType string, origin runOrigin) error {
 	return o.runSyncAndWaitWithService(ctx, syncType, origin, nil)
 }
@@ -3187,32 +2989,11 @@ func (o *Orchestrator) statusLocked(syncType string, seasonYears []int) *Status 
 		}
 	}
 
-	// If custom values sync is running and this service is queued, return pending status
-	if o.customValuesSyncRunning && slices.Contains(o.customValuesSyncQueue, syncType) {
-		// If completed very recently (within the last hour), show that status
-		if status := completed(); status != nil && status.EndTime != nil && time.Since(*status.EndTime) < time.Hour {
-			return copyOf(status)
-		}
-		// Otherwise, it's pending
-		return &Status{
-			Type:   syncType,
-			Status: statusPending,
-			Year:   o.currentSyncYear, // Custom values sync uses current sync year
-		}
-	}
-
 	// Check last completed status
 	if status := completed(); status != nil {
 		return copyOf(status)
 	}
 	return nil
-}
-
-// SetJobSpacing sets the time to wait between jobs in a sequence
-func (o *Orchestrator) SetJobSpacing(duration time.Duration) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.jobSpacing = duration
 }
 
 // serviceSet collects services by job id while a factory builds them. The add calls keep every
@@ -3503,7 +3284,7 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 
 	// A run of exactly one service is not a queue: nothing else in this run could have
 	// completed before it to change anything, so a ChangedCollectionsAware job in it must get
-	// the same "export everything" answer RunSingleSync's explicit standalone case gets --
+	// the same "export everything" answer a card's standalone run gets --
 	// batchChangedCollections(unregistered) == nil, not the non-nil empty map a registered-
 	// but-untouched batch would hand back ("nothing has changed *yet*"). Skipping
 	// registerBatch here, rather than special-casing multi_workbook_export, makes this a rule
@@ -3696,7 +3477,7 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 // =============================================================================
 
 // generateRunToken generates a unique token for tracking a sync run.
-// Used by runSingleSyncInternal and MarkSyncRunning.
+// Used by startSingleSync and markSyncRunningOrigin.
 func generateRunToken() string {
 	return fmt.Sprintf("%d-%04x", time.Now().UnixNano(), rand.IntN(0xFFFF)) //nolint:gosec // uniqueness, not crypto
 }
@@ -3714,16 +3495,9 @@ func generateQueueID() string {
 	return fmt.Sprintf("%d-%04x", time.Now().UnixNano(), rand.IntN(0xFFFF)) //nolint:gosec // uniqueness, not crypto
 }
 
-// EnqueueUnifiedSync adds a unified sync request to the queue.
-// If a sync with the same year+type+service is already queued, returns the existing item.
-func (o *Orchestrator) EnqueueUnifiedSync(
-	year int, service string, includeCustomValues, debug, dryRun bool, requestedBy string,
-) (*QueuedSync, error) {
-	return o.EnqueueUnifiedSyncWithSkip(year, service, includeCustomValues, debug, dryRun, nil, requestedBy)
-}
-
-// EnqueueUnifiedSyncWithSkip is EnqueueUnifiedSync for a historical replay that leaves out the
-// jobs in skip (parseSkipParam's sorted, de-duplicated list; nil for none).
+// EnqueueUnifiedSyncWithSkip adds a unified sync request to the queue. If a sync with the same
+// year+type+service is already queued, returns the existing item. skip names the jobs a
+// historical replay leaves out (parseSkipParam's sorted, de-duplicated list; nil for none).
 func (o *Orchestrator) EnqueueUnifiedSyncWithSkip(
 	year int, service string, includeCustomValues, debug, dryRun bool, skip []string, requestedBy string,
 ) (*QueuedSync, error) {
@@ -3847,27 +3621,6 @@ func (o *Orchestrator) EnqueueIndividualSync(
 	return &qs, nil
 }
 
-// DequeueUnifiedSync removes and returns the first item from the queue.
-// Returns nil if the queue is empty.
-func (o *Orchestrator) DequeueUnifiedSync() *QueuedSync {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-
-	if len(o.pendingUnifiedSyncs) == 0 {
-		return nil
-	}
-
-	// Get first item (FIFO)
-	qs := o.pendingUnifiedSyncs[0]
-
-	// Remove from queue
-	o.pendingUnifiedSyncs = o.pendingUnifiedSyncs[1:]
-
-	slog.Info("Dequeued unified sync", "id", qs.ID, "year", qs.Year, "service", qs.Service)
-
-	return &qs
-}
-
 // CancelQueuedSync removes a queued sync by ID.
 // Returns true if the item was found and removed, false otherwise.
 func (o *Orchestrator) CancelQueuedSync(id string) bool {
@@ -3912,13 +3665,6 @@ func (o *Orchestrator) GetQueuePositionByID(id string) int {
 	return 0
 }
 
-// GetQueueLength returns the number of items in the queue.
-func (o *Orchestrator) GetQueueLength() int {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return len(o.pendingUnifiedSyncs)
-}
-
 // ClearSyncFlags resets all sync running flags.
 // Used for panic recovery to ensure stuck syncs don't block future syncs.
 func (o *Orchestrator) ClearSyncFlags() {
@@ -3934,27 +3680,11 @@ func (o *Orchestrator) ClearSyncFlags() {
 	o.historicalSyncSeason = false
 	o.weeklySyncRunning = false
 	o.weeklySyncQueue = nil
-	o.customValuesSyncRunning = false
-	o.customValuesSyncQueue = nil
 	o.uploadRunning = false
 	o.runSlots = 0 // a panicking phase or individual run never reached its release
 	o.activeCancels = nil
 
 	slog.Warn("Cleared all sync flags (panic recovery)")
-}
-
-// IsUnifiedSyncQueued checks if a sync with the given year and service is already queued.
-func (o *Orchestrator) IsUnifiedSyncQueued(year int, service string) bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-
-	for i := range o.pendingUnifiedSyncs {
-		if o.pendingUnifiedSyncs[i].Year == year && o.pendingUnifiedSyncs[i].Service == service {
-			return true
-		}
-	}
-
-	return false
 }
 
 // clientServices builds every registered service that reads CampMinder through client: the

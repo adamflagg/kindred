@@ -2,7 +2,6 @@ package sync
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -52,10 +51,6 @@ func programFamilyForSessionType(sessionType string) string {
 		return family
 	}
 	return programFamilyOther
-}
-
-func isAidProgramFamily(v string) bool {
-	return slices.Contains(aidProgramFamilies, v)
 }
 
 // aidWhitespaceClass matches everything Python's Unicode-aware `\s` matches:

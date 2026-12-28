@@ -484,7 +484,7 @@ func TestPersonsSync_GetStats_PartialSubStats(t *testing.T) {
 }
 
 // =============================================================================
-// Tests for extractTagIDs - Multi-select relation field population
+// Tests for extractTagIDsWithYearFilter - Multi-select relation field population
 // =============================================================================
 
 // TestExtractTagIDs tests extracting PocketBase tag definition IDs from person data
@@ -513,7 +513,7 @@ func TestExtractTagIDs(t *testing.T) {
 		},
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if len(tagIDs) != 2 {
 		t.Fatalf("expected 2 tag IDs, got %d", len(tagIDs))
@@ -552,7 +552,7 @@ func TestExtractTagIDs_NoTags(t *testing.T) {
 		"ID": float64(12345),
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if tagIDs != nil {
 		t.Errorf("expected nil for person without Tags, got %v", tagIDs)
@@ -573,7 +573,7 @@ func TestExtractTagIDs_EmptyTags(t *testing.T) {
 		"Tags": []any{},
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if len(tagIDs) != 0 {
 		t.Errorf("expected 0 tag IDs for empty Tags array, got %d", len(tagIDs))
@@ -594,7 +594,7 @@ func TestExtractTagIDs_NilTags(t *testing.T) {
 		"Tags": nil,
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if tagIDs != nil {
 		t.Errorf("expected nil for nil Tags, got %v", tagIDs)
@@ -622,7 +622,7 @@ func TestExtractTagIDs_UnknownTag(t *testing.T) {
 		},
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if len(tagIDs) != 1 {
 		t.Fatalf("expected 1 tag ID (unknown tags skipped), got %d", len(tagIDs))
@@ -654,7 +654,7 @@ func TestExtractTagIDs_EmptyTagName(t *testing.T) {
 		},
 	}
 
-	tagIDs := s.extractTagIDs(personData, tagDefsByName)
+	tagIDs := s.extractTagIDsWithYearFilter(personData, tagDefsByName, 2025)
 
 	if len(tagIDs) != 1 {
 		t.Fatalf("expected 1 tag ID (empty name skipped), got %d", len(tagIDs))
@@ -929,7 +929,7 @@ func TestShouldExcludeTag_DifferentSyncYears(t *testing.T) {
 	}
 }
 
-// TestExtractTagIDs_FiltersFutureTags tests that extractTagIDs filters out future-year tags
+// TestExtractTagIDs_FiltersFutureTags tests that extractTagIDsWithYearFilter filters out future-year tags
 func TestExtractTagIDs_FiltersFutureTags(t *testing.T) {
 	t.Parallel()
 	s := &PersonsSync{}

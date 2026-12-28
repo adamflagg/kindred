@@ -47,16 +47,6 @@ func jobsWithCadence(c Cadence) []string {
 	return ids
 }
 
-func jobsWithTrigger(t Trigger) []string {
-	var ids []string
-	for _, m := range syncJobMeta {
-		if m.Triggers&t != 0 {
-			ids = append(ids, m.ID)
-		}
-	}
-	return ids
-}
-
 func inPhaseWithTrigger(p Phase, t Trigger) []string {
 	var ids []string
 	for _, m := range syncJobMeta {

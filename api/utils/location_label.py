@@ -1,8 +1,8 @@
 """Shared helper for a person's display-ready city/state label (kindred#2755).
 
-Mirrors Go's `PersonLocation` / `PersonLocationCityOnly`
-(`pocketbase/sync/location_label.go`) and the frontend's `personLocation`
-(`frontend/src/utils/addressUtils.ts`): one place owns the rule so a caller
+Mirrors the frontend's `personLocation` (`frontend/src/utils/addressUtils.ts`)
+and, for the city alone, Go's `PersonLocationCityOnly`
+(`pocketbase/sync/location_label.go`): one place owns the rule so a caller
 can't reintroduce the "San Carlos, CA, CA" bug (kindred#2753) by composing
 `address_city` + `address_state` on top of an already-complete
 `normalized_city`.

@@ -6,8 +6,8 @@
  * ## Why this cannot be built on `_current_run`
  *
  * `GetCurrentRunProgress` (pocketbase/sync/orchestrator.go) switches on
- * `dailySyncRunning` / `historicalSyncRunning` / `weeklySyncRunning` /
- * `customValuesSyncRunning` and returns `""` in the default case.
+ * `dailySyncRunning` / `historicalSyncRunning` / `weeklySyncRunning` and
+ * returns `""` in the default case.
  * `RunSyncSequence` sets NONE of them — its own comment says "It carries no
  * run-type flag" — and both `handleRefreshBunking` and `handleRefreshFamilyCamp`
  * go through it. So `_current_run` is ABSENT for the whole of either refresh

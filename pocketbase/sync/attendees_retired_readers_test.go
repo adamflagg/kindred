@@ -240,14 +240,14 @@ func TestRetiredEnrollmentSkipped_LodgingPartySize(t *testing.T) {
 func TestRetiredEnrollmentSkipped_SessionIndexes(t *testing.T) {
 	t.Parallel()
 	f := newRetiredReaders(t, sessionTypeFamily)
-	byPerson, err := BuildPersonSessionIndex(f.app, retiredReadersYear, []string{sessionTypeFamily})
+	byPerson, err := buildPersonSessionIndex(f.app, retiredReadersYear, []string{sessionTypeFamily})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := retiredSortedKeys(byPerson); !slices.Equal(got, []int{retiredReadersLiveCM}) {
 		t.Errorf("person index = %v, want only the live person", got)
 	}
-	byHousehold, err := BuildHouseholdSessionIndex(f.app, retiredReadersYear, []string{sessionTypeFamily})
+	byHousehold, err := buildHouseholdSessionIndex(f.app, retiredReadersYear, []string{sessionTypeFamily})
 	if err != nil {
 		t.Fatal(err)
 	}

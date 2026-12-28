@@ -867,7 +867,7 @@ func handleRefreshBunking(e *core.RequestEvent, scheduler *Scheduler) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 
-		if err := orchestrator.runSyncSequence(ctx, GetRefreshBunkingJobs(), overrides, batch); err != nil {
+		if err := orchestrator.RunSyncSequence(ctx, GetRefreshBunkingJobs(), overrides, batch); err != nil {
 			slog.Error("Refresh bunking failed", "error", err, "year", year)
 		}
 		releaseSlot()
@@ -882,7 +882,7 @@ func handleRefreshBunking(e *core.RequestEvent, scheduler *Scheduler) error {
 
 // refreshFamilyCampOverrides builds the REQUEST-SCOPED instances a session-scoped Refresh
 // Housing runs, keyed by job id. An empty or "all" session returns nil, which makes
-// RunSyncSequenceWithServices behave exactly like RunSyncSequence.
+// RunSyncSequence run every job on its registered instance.
 //
 // Only the two custom-values jobs are overridden, and that is the whole point: measured
 // against production sync_runs they are ~96%% of the chain's ~13.5 minutes, while the other
@@ -891,7 +891,7 @@ func handleRefreshBunking(e *core.RequestEvent, scheduler *Scheduler) error {
 // leave the board reading a partially-refreshed year.
 //
 // These are fresh instances rather than the registered singletons deliberately -- see
-// RunSyncSequenceWithServices, and kindred#2105 for the bug that rule exists to prevent.
+// RunSyncSequence, and kindred#2105 for the bug that rule exists to prevent.
 func refreshFamilyCampOverrides(app core.App, client *campminder.Client, session string) map[string]Service {
 	if session == "" || session == DefaultSession {
 		return nil
@@ -1022,7 +1022,7 @@ func handleRefreshFamilyCamp(e *core.RequestEvent, scheduler *Scheduler) error {
 	// unrestricted "person_custom_values" / "household_custom_values" jobs under different
 	// registered names (kindred#2489), so the literal check does not see the weekly sweep --
 	// or an operator's on-demand custom-values run -- as a writer of what this chain is about
-	// to rewrite. runSingleSyncInternal blocks the bounded job anyway, so the cost of missing
+	// to rewrite. startSingleSync blocks the bounded job anyway, so the cost of missing
 	// it here is not a data race but a worse failure: this handler answers 200 "started",
 	// attendees and persons run, and then the sequence aborts before family_camp_derived and
 	// lodging_assignments -- leaving the board on yesterday's cabins while the operator has
@@ -1068,7 +1068,7 @@ func handleRefreshFamilyCamp(e *core.RequestEvent, scheduler *Scheduler) error {
 		ctx, cancel := context.WithTimeout(context.Background(), refreshFamilyCampTimeout)
 		defer cancel()
 
-		if err := orchestrator.runSyncSequence(ctx, GetRefreshFamilyCampJobs(), overrides, batch); err != nil {
+		if err := orchestrator.RunSyncSequence(ctx, GetRefreshFamilyCampJobs(), overrides, batch); err != nil {
 			e.App.Logger().Error("Refresh family camp failed", "error", err, "session", session, "year", year)
 		}
 		releaseSlot()
@@ -1652,7 +1652,7 @@ func handleUnifiedSync(e *core.RequestEvent, scheduler *Scheduler) error {
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
 	// dry_run=true must compute without writing, on both the immediate path below and the
-	// queued one (EnqueueUnifiedSync / processQueuedSyncs's "unified" case). Before this fix
+	// queued one (EnqueueUnifiedSyncWithSkip / processQueuedSyncs's "unified" case). Before this fix
 	// the parameter was parsed nowhere in this handler at all: it was accepted, echoed
 	// nowhere, and discarded, so a documented dry-run request performed a real write
 	// (kindred#2334).
@@ -2061,7 +2061,7 @@ func runQueuedSync(orchestrator *Orchestrator, qs *QueuedSync) {
 		}
 
 		// Create sync options. DryRun: qs.DryRun is the queued path's half of kindred#2334 --
-		// EnqueueUnifiedSync stored the operator's dry_run request on the queue item, and this
+		// EnqueueUnifiedSyncWithSkip stored the operator's dry_run request on the queue item, and this
 		// is where it has to survive into the actual run or the flag is lost between the 202
 		// response and the write.
 		opts := Options{
@@ -2394,7 +2394,7 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 	// unnoticed -- off-season, or while preparing next season (the ordinary reason
 	// CAMPMINDER_SEASON_ID exists to differ from the wall clock), it sent this button the
 	// wrong year's workbook and silently dropped globals. Fail closed, as every neighboring
-	// path does (e.g. RunSingleSync), rather than falling back to the wall clock.
+	// path does (e.g. handleIndividualSync), rather than falling back to the wall clock.
 	currentSeason, err := ParseSeasonYear()
 	if err != nil {
 		return e.JSON(http.StatusInternalServerError, map[string]any{
@@ -2487,10 +2487,10 @@ func handlePersonCustomFieldValuesSync(e *core.RequestEvent, scheduler *Schedule
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
 	// Request-scoped instance — never the shared registered singleton. Mutating the
-	// singleton let a rejected (409) request's SetSession stick before MarkSyncRunning ever
+	// singleton let a rejected (409) request's SetSession stick before the job was ever marked
 	// ran, silently narrowing whichever request was actually in flight (#2105).
 	// RunSingleSyncWithService also reserves the run atomically, so the check-then-mutate gap
-	// the old pattern had between GetService and MarkSyncRunning can't reopen.
+	// the old pattern had between GetService and that mark can't reopen.
 	service, origin, answered, answerErr := onDemandCustomValuesRun(e, orchestrator, syncType, session, debug,
 		func() Service {
 			svc := NewPersonCustomFieldValuesSync(e.App, orchestrator.BaseClient())
@@ -2581,10 +2581,10 @@ func handleHouseholdCustomFieldValuesSync(e *core.RequestEvent, scheduler *Sched
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
 	// Request-scoped instance — never the shared registered singleton. Mutating the
-	// singleton let a rejected (409) request's SetSession stick before MarkSyncRunning ever
+	// singleton let a rejected (409) request's SetSession stick before the job was ever marked
 	// ran, silently narrowing whichever request was actually in flight (#2105).
 	// RunSingleSyncWithService also reserves the run atomically, so the check-then-mutate gap
-	// the old pattern had between GetService and MarkSyncRunning can't reopen.
+	// the old pattern had between GetService and that mark can't reopen.
 	service, origin, answered, answerErr := onDemandCustomValuesRun(e, orchestrator, syncType, session, debug,
 		func() Service {
 			svc := NewHouseholdCustomFieldValuesSync(e.App, orchestrator.BaseClient())

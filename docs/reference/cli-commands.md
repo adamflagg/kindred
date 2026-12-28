@@ -75,17 +75,15 @@ uv run python scripts/sync/sync_sibling_relationships.py
 ```
 Syncs sibling data from CampMinder to establish family relationships.
 
-### Rebuild Database (Interactive)
+### Refill a Development Database
 ```bash
-uv run python scripts/db/rebuild_database.py
+uv run python scripts/setup/seed_from_prod.py
 ```
-Interactive database rebuild with prompts for each step.
-
-### Rebuild Database (Automated)
-```bash
-uv run python scripts/sync/rebuild_database_auto.py
-```
-Non-interactive version of the rebuild above; it takes no options.
+Loads a production copy over the development data; see
+[Development Database Seeding](../guides/dev-database-seeding.md). To fetch a season from CampMinder
+again, run the sync (`POST /api/custom/sync/run?year=2026&service=all`, see
+[Troubleshooting](../guides/troubleshooting.md)): it updates rows in place, so nothing needs to be
+deleted first.
 
 ## Testing & Quality Assurance
 
@@ -294,9 +292,6 @@ uv run python scripts/db/force_wal_checkpoint.py
 
 # After major changes
 ./scripts/reset_and_migrate.sh
-
-# Complete rebuild
-uv run python scripts/sync/rebuild_database_auto.py
 ```
 
 ## Environment Variables

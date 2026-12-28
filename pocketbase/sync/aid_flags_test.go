@@ -101,13 +101,3 @@ func TestComputeAidFlags(t *testing.T) {
 		})
 	}
 }
-
-func TestAidCentsRoundsHalfAwayFromZero(t *testing.T) {
-	t.Parallel()
-	cases := map[float64]int64{-500: -50000, 0.005: 1, -0.005: -1, 12.344: 1234}
-	for in, want := range cases {
-		if got := aidCents(in); got != want {
-			t.Errorf("aidCents(%v) = %d, want %d", in, got, want)
-		}
-	}
-}

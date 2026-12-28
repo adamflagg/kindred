@@ -201,8 +201,8 @@ func TestARunIsNotPublishedUntilTheAPIHasClearedItsCaches(t *testing.T) {
 	o.runCompletedNotifier = api.notify
 	o.RegisterService(syncType, &MockService{name: syncType})
 
-	if _, err := o.runSingleSyncInternal(context.Background(), syncType, newBatch(triggerManual), nil); err != nil {
-		t.Fatalf("runSingleSyncInternal: %v", err)
+	if _, err := o.startSingleSync(context.Background(), syncType, newBatch(triggerManual), nil, false); err != nil {
+		t.Fatalf("startSingleSync: %v", err)
 	}
 	api.awaitCall(t)
 	assertNotYetPublished(t, o, syncType)
@@ -212,8 +212,8 @@ func TestARunIsNotPublishedUntilTheAPIHasClearedItsCaches(t *testing.T) {
 	if err := o.MarkSyncRunning(syncType); err == nil {
 		t.Fatal("MarkSyncRunning succeeded while the previous run was still finishing")
 	}
-	if _, err := o.runSingleSyncInternal(context.Background(), syncType, newBatch(triggerManual), nil); err == nil {
-		t.Fatal("runSingleSyncInternal started a run in the slot of one still finishing")
+	if _, err := o.startSingleSync(context.Background(), syncType, newBatch(triggerManual), nil, false); err == nil {
+		t.Fatal("startSingleSync started a run in the slot of one still finishing")
 	}
 	assertNotYetPublished(t, o, syncType)
 

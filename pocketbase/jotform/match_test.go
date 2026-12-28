@@ -33,8 +33,8 @@ func TestMatchTiers(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Match(tc.id, guests()); got != tc.want {
-				t.Errorf("Match(%+v) = %+v, want %+v", tc.id, got, tc.want)
+			if got, _ := MatchRegistration(tc.id, guests(), nil); got != tc.want {
+				t.Errorf("MatchRegistration(%+v) = %+v, want %+v", tc.id, got, tc.want)
 			}
 		})
 	}
@@ -43,7 +43,7 @@ func TestMatchTiers(t *testing.T) {
 func TestTierThreeRefusesWhenTheLeftoverWordIsAnotherGuestsSurname(t *testing.T) {
 	enrolled := append(guests(), Guest{PersonCMID: 1000010, First: "Riley", Last: "Patel"})
 	// "Riley Patel Sam" could be Riley Sam OR Riley Patel: staff decide.
-	if got := Match(Identity{First: "Riley", Last: "Patel Sam"}, enrolled); got != (Result{}) {
+	if got, _ := MatchRegistration(Identity{First: "Riley", Last: "Patel Sam"}, enrolled, nil); got != (Result{}) {
 		t.Errorf("got %+v, want unmatched", got)
 	}
 }
@@ -53,18 +53,19 @@ func TestAmbiguityIsBrokenOnlyByTheRespondentEmail(t *testing.T) {
 		{PersonCMID: 1000011, First: "Emma", Last: "Johnson", Emails: []string{"emma.one@example.com"}},
 		{PersonCMID: 1000012, First: "Emma", Last: "Johnson", Emails: []string{"Emma.Two@Example.com"}},
 	}
-	if got := Match(Identity{First: "Emma", Last: "Johnson"}, twins); got != (Result{}) {
+	if got, _ := MatchRegistration(Identity{First: "Emma", Last: "Johnson"}, twins, nil); got != (Result{}) {
 		t.Errorf("two exact candidates and no email must go to staff, got %+v", got)
 	}
 	tiebroken := Identity{First: "Emma", Last: "Johnson", Email: "emma.two@example.com"}
-	if got := Match(tiebroken, twins); got != (Result{1000012, 1}) {
+	if got, _ := MatchRegistration(tiebroken, twins, nil); got != (Result{1000012, 1}) {
 		t.Errorf("email tiebreak = %+v", got)
 	}
 }
 
 func TestTheEmailAloneNeverMatches(t *testing.T) {
 	// The respondent email is a tiebreak only, never a tier of its own.
-	if got := Match(Identity{First: "Pat", Last: "Kim", Email: "olivia@example.com"}, guests()); got != (Result{}) {
+	id := Identity{First: "Pat", Last: "Kim", Email: "olivia@example.com"}
+	if got, _ := MatchRegistration(id, guests(), nil); got != (Result{}) {
 		t.Errorf("got %+v, want unmatched", got)
 	}
 }

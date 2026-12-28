@@ -252,7 +252,8 @@ func lodgingSourceFieldByName(name string) (lodgingSourceField, bool) {
 // survived a CampMinder rename — but routing downstream compares display names
 // by exact equality, so a renamed field was admitted and then matched no case at
 // all. Its answer reached no column, and nothing went red. Resolving the
-// canonical Name from the CMID (see LodgingRequestFieldNames) closes that.
+// canonical Name from the CMID (family_camp_derived.go's loadFieldDefinitions) closes
+// that.
 //
 // Name is therefore NOT documentation here, unlike in lodgingSourceFields: it is
 // the value the switch compares against, so it has to stay exactly in step with
@@ -345,39 +346,6 @@ var lodgingRequestFields = []lodgingSourceField{
 	// Kept as typed and nothing else: no adult, count or need comes from it.
 	{CMID: cmIDAdditionalAdults, Name: fieldAdditionalAdults,
 		Targets: []string{targetAdditionalAdults}, Grain: grainPerson},
-}
-
-// LodgingRequestFieldNames maps custom_field_defs PB record id -> the canonical
-// display name family_camp_derived.go's switch routes on, for every registered
-// request field present in this database.
-//
-// Callers should overlay this on top of the name CampMinder currently reports,
-// so a field staff renamed still reaches its column.
-//
-// Unlike LodgingFieldDefIDs this does not consult disabledFieldCMIDs. There is
-// nothing coherent for an off switch to mean here: skipping the overlay would
-// not stop the field being read, it would only stop the rename being corrected,
-// so a "disabled" field would keep working right up until somebody renamed it.
-// When the request layer gains a real per-field off switch it belongs at the
-// admission boundary, not here.
-func LodgingRequestFieldNames(app core.App) (map[string]string, error) {
-	byCMID := make(map[int]string, len(lodgingRequestFields))
-	for _, f := range lodgingRequestFields {
-		byCMID[f.CMID] = f.Name
-	}
-
-	defs, err := app.FindRecordsByFilter("custom_field_defs", "", "", 0, 0)
-	if err != nil {
-		return nil, fmt.Errorf("loading custom_field_defs: %w", err)
-	}
-
-	result := make(map[string]string, len(byCMID))
-	for _, d := range defs {
-		if name, ok := byCMID[d.GetInt("cm_id")]; ok {
-			result[d.Id] = name
-		}
-	}
-	return result, nil
 }
 
 // LodgingFieldDefIDs maps custom_field_defs PB record id -> target column, for

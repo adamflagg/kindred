@@ -21,6 +21,13 @@ type SheetInfo struct {
 	Index   int
 }
 
+// TabColor represents an RGB color for Google Sheets tab coloring
+type TabColor struct {
+	R float64 `json:"r"`
+	G float64 `json:"g"`
+	B float64 `json:"b"`
+}
+
 // TabPropertyUpdate holds updates for a single tab in a batch operation
 type TabPropertyUpdate struct {
 	TabName string

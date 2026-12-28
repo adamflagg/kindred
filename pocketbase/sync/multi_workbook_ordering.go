@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 )
 
 // =============================================================================
@@ -200,21 +199,4 @@ func ReorderYearWorkbookTabs(ctx context.Context, writer SheetsWriter, spreadshe
 
 	slog.Info("Year workbook tab reordering complete")
 	return nil
-}
-
-// IsReadableTabName returns true if the tab name is a readable multi-workbook name
-// (as opposed to legacy year-prefixed names like "2025-attendee" or "g-tag-def")
-func IsReadableTabName(tabName string) bool {
-	// Readable names don't start with year prefix or "g-"
-	if strings.HasPrefix(tabName, "g-") {
-		return false
-	}
-	if len(tabName) >= 4 && tabName[4] == '-' {
-		// Check if first 4 chars are a year
-		year := ExtractYear(tabName)
-		if year >= 2000 {
-			return false
-		}
-	}
-	return true
 }

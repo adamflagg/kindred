@@ -301,11 +301,11 @@ func TestBuildSessionIndexesSplitAttributionFromEnrolment(t *testing.T) {
 	assertCMIDs("adults-only attribution", idx.Attribution[9305], cmIDFamilyCamp1)
 	assertCMIDs("adults-only enrolment", idx.Enrolment[9305], cmIDFamilyCamp1)
 
-	enrolment, err := BuildHouseholdSessionIndex(app, 2026, []string{sessionTypeFamily})
+	enrolment, err := buildHouseholdSessionIndex(app, 2026, []string{sessionTypeFamily})
 	if err != nil {
-		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+		t.Fatalf("buildHouseholdSessionIndex: %v", err)
 	}
-	assertCMIDs("BuildHouseholdSessionIndex", enrolment[hhCMID], cmIDFamilyCamp1, lflFC3CMID)
+	assertCMIDs("buildHouseholdSessionIndex", enrolment[hhCMID], cmIDFamilyCamp1, lflFC3CMID)
 }
 
 // Replay must place exactly what the sync places for the like-for-like cases:

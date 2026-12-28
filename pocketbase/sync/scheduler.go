@@ -13,9 +13,6 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-// ErrUnknownSyncType is returned by TriggerSync when the sync type is not recognized.
-var ErrUnknownSyncType = errors.New("unknown sync type")
-
 // LogRetentionDays is the number of days to keep solver_runs logs before auto-pruning
 // This is hardcoded as it's an infrastructure setting, not a business rule
 const LogRetentionDays = 7
@@ -108,22 +105,6 @@ func (s *Scheduler) Start() error {
 
 	slog.Info("Sync scheduler started")
 	return nil
-}
-
-// Stop gracefully stops the scheduler
-func (s *Scheduler) Stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if !s.running {
-		return
-	}
-
-	slog.Info("Stopping sync scheduler")
-	ctx := s.cron.Stop()
-	<-ctx.Done()
-	s.running = false
-	slog.Info("Sync scheduler stopped")
 }
 
 // The nightly's window, as offsets from local midnight in the container's zone (the cron's zone).
@@ -228,12 +209,11 @@ func (s *Scheduler) runCustomValuesSync() {
 	// start between its two jobs.
 	releaseSlot := s.orchestrator.holdRunSlot()
 	defer releaseSlot()
+	s.orchestrator.ensurePrimaryClient()
 	ctx, cancel := context.WithTimeout(context.Background(), customValuesSyncTimeout)
 	defer cancel()
 
-	// The orchestrator's own RunCustomValuesSync is not used here (it runs the jobs in
-	// parallel), so the batch has to be minted directly or these runs would be recorded as
-	// manual.
+	// Minted here, or these runs would be recorded as manual.
 	batch := newBatch(triggerCustomValues)
 
 	jobs := GetCustomValuesSyncJobs()
@@ -267,11 +247,6 @@ func (s *Scheduler) runAllSeasonsResync() {
 // TriggerCustomValuesSync manually triggers the custom values sync
 func (s *Scheduler) TriggerCustomValuesSync() {
 	go s.runCustomValuesSync()
-}
-
-// IsCustomValuesSyncRunning checks if custom values sync is currently running
-func (s *Scheduler) IsCustomValuesSyncRunning() bool {
-	return s.orchestrator.IsCustomValuesSyncRunning()
 }
 
 // pruneOldSolverRuns deletes solver_runs records older than LogRetentionDays
@@ -318,34 +293,9 @@ func (s *Scheduler) pruneOldSolverRuns() error {
 	return nil
 }
 
-// TriggerSync manually triggers a sync
-func (s *Scheduler) TriggerSync(ctx context.Context, syncType string) error {
-	slog.Info("Manual sync triggered", "syncType", syncType)
-
-	switch syncType {
-	case "refresh-bunking":
-		return s.orchestrator.RunSyncSequence(ctx, GetRefreshBunkingJobs())
-	case runTypeDaily:
-		return s.orchestrator.RunDailySync(ctx)
-	case triggerHourly:
-		return s.orchestrator.RunHourlySync(ctx)
-	case runTypeWeekly:
-		return s.orchestrator.RunWeeklySync(ctx)
-	case "custom-values":
-		return s.orchestrator.RunCustomValuesSync(ctx)
-	default:
-		return fmt.Errorf("unknown sync type %q: %w", syncType, ErrUnknownSyncType)
-	}
-}
-
 // GetOrchestrator returns the orchestrator instance
 func (s *Scheduler) GetOrchestrator() *Orchestrator {
 	return s.orchestrator
-}
-
-// IsDailySyncRunning checks if daily sync is currently running
-func (s *Scheduler) IsDailySyncRunning() bool {
-	return s.orchestrator.IsDailySyncRunning()
 }
 
 // IsHourlySyncRunning checks if hourly sync is currently running
@@ -356,11 +306,6 @@ func (s *Scheduler) IsHourlySyncRunning() bool {
 // IsWeeklySyncRunning checks if weekly sync is currently running
 func (s *Scheduler) IsWeeklySyncRunning() bool {
 	return s.orchestrator.IsWeeklySyncRunning()
-}
-
-// TriggerDailySync manually triggers the daily sync
-func (s *Scheduler) TriggerDailySync() {
-	go s.runDailySync()
 }
 
 // TriggerHourlySync manually triggers the hourly sync

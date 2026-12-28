@@ -278,38 +278,6 @@ func TestIsAnyJobRunning(t *testing.T) {
 	})
 }
 
-// TestGetRunningJobs tests getting list of running jobs
-func TestGetRunningJobs(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Initially no jobs running
-	jobs := o.GetRunningJobs()
-	if len(jobs) != 0 {
-		t.Errorf("expected 0 running jobs, got %d", len(jobs))
-	}
-
-	// Add some running jobs
-	o.mu.Lock()
-	o.runningJobs["sessions"] = &Status{Type: "sessions", Status: "running"}
-	o.runningJobs["attendees"] = &Status{Type: "attendees", Status: "running"}
-	o.runningJobs["bunks"] = &Status{Type: "bunks", Status: statusCompleted} // Not running
-	o.mu.Unlock()
-
-	jobs = o.GetRunningJobs()
-	if len(jobs) != 2 {
-		t.Errorf("expected 2 running jobs, got %d", len(jobs))
-	}
-
-	// Verify correct jobs are returned
-	expected := map[string]bool{"sessions": true, "attendees": true}
-	for _, job := range jobs {
-		if !expected[job] {
-			t.Errorf("unexpected running job: %s", job)
-		}
-	}
-}
-
 // TestIsDailySyncRunning tests daily sync running check
 func TestIsDailySyncRunning(t *testing.T) {
 	t.Parallel()
@@ -920,7 +888,7 @@ func TestCamperHistoryServiceFullyRemoved(t *testing.T) {
 		}
 	}
 
-	for _, job := range GetJobMeta() {
+	for _, job := range syncJobMeta {
 		if job.ID == removedID {
 			t.Error("syncJobMeta still lists camper_history")
 		}
@@ -1359,79 +1327,6 @@ func TestGetStatusWeeklySyncCompleted(t *testing.T) {
 	status = o.GetStatus("custom_field_defs")
 	if status == nil {
 		t.Fatal("expected non-nil status for queued weekly sync job")
-		return
-	}
-	if status.Status != statusPending {
-		t.Errorf("expected status 'pending', got %q", status.Status)
-	}
-}
-
-// TestGetStatusCustomValuesSyncPending tests that queued custom values sync jobs show pending status
-func TestGetStatusCustomValuesSyncPending(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Set up custom values sync as running with jobs queued
-	o.mu.Lock()
-	o.customValuesSyncRunning = true
-	o.customValuesSyncQueue = []string{"person_custom_values", "household_custom_values"}
-	o.currentSyncYear = 2025
-	o.mu.Unlock()
-
-	// Queued jobs should show as pending
-	status := o.GetStatus("household_custom_values")
-	if status == nil {
-		t.Fatal("expected non-nil status for queued custom values sync job")
-		return
-	}
-	if status.Status != statusPending {
-		t.Errorf("expected status 'pending', got %q", status.Status)
-	}
-	if status.Year != 2025 {
-		t.Errorf("expected year 2025, got %d", status.Year)
-	}
-
-	// Non-queued job should still return nil
-	status = o.GetStatus("sessions")
-	if status != nil {
-		t.Error("expected nil status for non-queued job")
-	}
-}
-
-// TestGetStatusCustomValuesSyncCompleted tests that completed custom values sync jobs show completed status
-func TestGetStatusCustomValuesSyncCompleted(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Set up custom values sync as running with jobs queued
-	now := time.Now()
-	o.mu.Lock()
-	o.customValuesSyncRunning = true
-	o.customValuesSyncQueue = []string{"person_custom_values", "household_custom_values"}
-	o.currentSyncYear = 2025
-	// Mark one as completed
-	o.lastCompletedStatus["person_custom_values"] = &Status{
-		Type:    "person_custom_values",
-		Status:  statusCompleted,
-		EndTime: &now,
-		Year:    2025,
-	}
-	o.mu.Unlock()
-
-	// Completed job should show completed, not pending
-	status := o.GetStatus("person_custom_values")
-	if status == nil {
-		t.Fatal("expected non-nil status for completed custom values sync job")
-		return
-	}
-	if status.Status != statusCompleted {
-		t.Errorf("expected status 'completed', got %q", status.Status)
-	}
-
-	// Other queued job should still show pending
-	status = o.GetStatus("household_custom_values")
-	if status == nil {
-		t.Fatal("expected non-nil status for queued custom values sync job")
 		return
 	}
 	if status.Status != statusPending {
@@ -2239,44 +2134,6 @@ func TestRealServicesSetDryRunStoresTheFlag(t *testing.T) {
 	}
 }
 
-// TestDequeueUnifiedSync tests basic dequeue functionality
-func TestDequeueUnifiedSync(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Enqueue items
-	qs1, _ := o.EnqueueUnifiedSync(2025, "all", false, false, false, "user1")
-	_, _ = o.EnqueueUnifiedSync(2024, "all", false, false, false, "user2")
-
-	// Dequeue should return first item (FIFO)
-	dequeued := o.DequeueUnifiedSync()
-	if dequeued == nil {
-		t.Fatal("expected non-nil dequeued item")
-		return
-	}
-	if dequeued.ID != qs1.ID {
-		t.Errorf("expected dequeued ID=%s, got %s", qs1.ID, dequeued.ID)
-	}
-
-	// Queue should now have 1 item
-	queue := o.GetQueuedSyncs()
-	if len(queue) != 1 {
-		t.Errorf("expected 1 item in queue after dequeue, got %d", len(queue))
-	}
-}
-
-// TestDequeueUnifiedSyncEmpty tests dequeue on empty queue
-func TestDequeueUnifiedSyncEmpty(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Dequeue from empty queue should return nil
-	dequeued := o.DequeueUnifiedSync()
-	if dequeued != nil {
-		t.Error("expected nil when dequeuing from empty queue")
-	}
-}
-
 // TestCancelQueuedSync tests canceling a queued sync
 func TestCancelQueuedSync(t *testing.T) {
 	t.Parallel()
@@ -2432,64 +2289,6 @@ func TestQueueConcurrentAccess(t *testing.T) {
 	// No race conditions should have occurred
 }
 
-// TestIsUnifiedSyncQueued tests checking if a unified sync is already queued
-func TestIsUnifiedSyncQueued(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Nothing queued initially
-	if o.IsUnifiedSyncQueued(2025, "all") {
-		t.Error("expected no sync to be queued initially")
-	}
-
-	// Enqueue a sync
-	_, _ = o.EnqueueUnifiedSync(2025, "all", false, false, false, "user1")
-
-	// Now it should be queued
-	if !o.IsUnifiedSyncQueued(2025, "all") {
-		t.Error("expected sync to be queued after enqueue")
-	}
-
-	// Different year should not be queued
-	if o.IsUnifiedSyncQueued(2024, "all") {
-		t.Error("expected different year not to be queued")
-	}
-
-	// Different service should not be queued (if we ever support per-service queuing)
-	// For now, unified syncs use "all" service, but test the logic anyway
-	if o.IsUnifiedSyncQueued(2025, "sessions") {
-		t.Error("expected different service not to be queued")
-	}
-}
-
-// TestQueueLengthMethod tests the GetQueueLength method
-func TestQueueLengthMethod(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Empty queue
-	if o.GetQueueLength() != 0 {
-		t.Errorf("expected queue length 0, got %d", o.GetQueueLength())
-	}
-
-	// Add items
-	_, _ = o.EnqueueUnifiedSync(2025, "all", false, false, false, "user1")
-	if o.GetQueueLength() != 1 {
-		t.Errorf("expected queue length 1, got %d", o.GetQueueLength())
-	}
-
-	_, _ = o.EnqueueUnifiedSync(2024, "all", false, false, false, "user2")
-	if o.GetQueueLength() != 2 {
-		t.Errorf("expected queue length 2, got %d", o.GetQueueLength())
-	}
-
-	// Dequeue
-	o.DequeueUnifiedSync()
-	if o.GetQueueLength() != 1 {
-		t.Errorf("expected queue length 1 after dequeue, got %d", o.GetQueueLength())
-	}
-}
-
 // =============================================================================
 // Stats.IsNoOp Tests
 // =============================================================================
@@ -2568,7 +2367,7 @@ func TestStats_IsNoOp(t *testing.T) {
 // TestJobMeta_AllJobsHavePhase tests that all sync jobs have a phase assigned
 func TestJobMeta_AllJobsHavePhase(t *testing.T) {
 	t.Parallel()
-	meta := GetJobMeta()
+	meta := syncJobMeta
 
 	if len(meta) == 0 {
 		t.Fatal("expected syncJobMeta to contain jobs")
@@ -2618,7 +2417,7 @@ func TestJobMeta_SourcePhaseJobs(t *testing.T) {
 		"financial_transactions",
 	}
 
-	meta := GetJobMeta()
+	meta := syncJobMeta
 	jobPhases := make(map[string]Phase)
 	for _, job := range meta {
 		jobPhases[job.ID] = job.Phase
@@ -2644,7 +2443,7 @@ func TestJobMeta_ExpensivePhaseJobs(t *testing.T) {
 		"household_custom_values",
 	}
 
-	meta := GetJobMeta()
+	meta := syncJobMeta
 	jobPhases := make(map[string]Phase)
 	for _, job := range meta {
 		jobPhases[job.ID] = job.Phase
@@ -2671,7 +2470,7 @@ func TestJobMeta_TransformPhaseJobs(t *testing.T) {
 		"household_demographics",
 	}
 
-	meta := GetJobMeta()
+	meta := syncJobMeta
 	jobPhases := make(map[string]Phase)
 	for _, job := range meta {
 		jobPhases[job.ID] = job.Phase
@@ -2721,7 +2520,7 @@ func TestJobMeta_ProcessPhaseJobs(t *testing.T) {
 		"process_requests",
 	}
 
-	meta := GetJobMeta()
+	meta := syncJobMeta
 	jobPhases := make(map[string]Phase)
 	for _, job := range meta {
 		jobPhases[job.ID] = job.Phase
@@ -2746,7 +2545,7 @@ func TestJobMeta_ExportPhaseJobs(t *testing.T) {
 		"multi_workbook_export",
 	}
 
-	meta := GetJobMeta()
+	meta := syncJobMeta
 	jobPhases := make(map[string]Phase)
 	for _, job := range meta {
 		jobPhases[job.ID] = job.Phase
@@ -2957,7 +2756,7 @@ func TestPhaseExecutionOrder(t *testing.T) {
 // TestJobMeta_HouseholdDemographicsIncluded tests that household_demographics is in metadata
 func TestJobMeta_HouseholdDemographicsIncluded(t *testing.T) {
 	t.Parallel()
-	meta := GetJobMeta()
+	meta := syncJobMeta
 
 	found := false
 	for _, job := range meta {
@@ -2981,7 +2780,7 @@ func TestJobMeta_HouseholdDemographicsIncluded(t *testing.T) {
 // TestJobMeta_NoDuplicateIDs tests that all job IDs are unique
 func TestJobMeta_NoDuplicateIDs(t *testing.T) {
 	t.Parallel()
-	meta := GetJobMeta()
+	meta := syncJobMeta
 
 	seen := make(map[string]bool)
 	for _, job := range meta {
@@ -3541,38 +3340,6 @@ func TestGetCurrentRunProgress_WeeklySyncRunning(t *testing.T) {
 	// Remaining should be: custom_field_defs, divisions
 	if len(remaining) != 2 {
 		t.Errorf("expected 2 remaining jobs, got %d", len(remaining))
-	}
-}
-
-// TestGetCurrentRunProgress_CustomValuesSyncRunning tests progress tracking during CV sync
-func TestGetCurrentRunProgress_CustomValuesSyncRunning(t *testing.T) {
-	t.Parallel()
-	o := NewOrchestrator(nil)
-
-	// Simulate custom values sync in progress
-	o.mu.Lock()
-	o.customValuesSyncRunning = true
-	o.customValuesSyncQueue = []string{"person_custom_values", "household_custom_values"}
-	o.currentRunIndex = 1 // On second job
-	o.mu.Unlock()
-
-	runType, remaining, total, completed := o.GetCurrentRunProgress()
-
-	if runType != runTypeCustomValues {
-		t.Errorf("expected runType %q, got %q", runTypeCustomValues, runType)
-	}
-	if total != 2 {
-		t.Errorf("expected total 2, got %d", total)
-	}
-	if completed != 1 {
-		t.Errorf("expected completed 1, got %d", completed)
-	}
-	// No remaining jobs after current — must be non-nil empty slice for JSON [] serialization
-	if remaining == nil {
-		t.Error("expected non-nil empty slice for remaining (JSON serializes nil as null), got nil")
-	}
-	if len(remaining) != 0 {
-		t.Errorf("expected 0 remaining jobs (last job running), got %d", len(remaining))
 	}
 }
 
@@ -4274,12 +4041,12 @@ func TestRunSingleSyncWithServiceConcurrentCallsExactlyOneWins(t *testing.T) {
 // bounded daily family-camp jobs ("person_custom_values_family_camp",
 // "household_custom_values_family_camp", added by kindred#2489) write the exact same
 // PocketBase collections as their unrestricted counterparts, but under a distinct registered
-// name -- so runSingleSyncInternal's old `IsRunning(syncType)` check (keyed on the literal
+// name -- so startSingleSync's old `IsRunning(syncType)` check (keyed on the literal
 // name) let the daily 3am cron's bounded pass and the weekly Sunday 4am unrestricted sweep run
 // concurrently against the same collection, racing deleteOrphans against a concurrent write.
 //
-// This exercises the path getDailySyncJobs / RunCustomValuesSync actually take --
-// runSyncAndWait -> runSingleSyncInternal -- via the public RunSingleSync wrapper.
+// This exercises the path the nightly and the custom-values pass actually take --
+// runSyncAndWait -> startSingleSync -- via this package's RunSingleSync test helper.
 func TestRunSingleSyncRejectsCustomValuesCollectionGroupConflict(t *testing.T) {
 	t.Parallel()
 
@@ -4320,9 +4087,8 @@ func TestRunSingleSyncRejectsCustomValuesCollectionGroupConflict(t *testing.T) {
 		o.RegisterService("household_custom_values", &MockService{name: "household_custom_values"})
 		markRunning(o, "person_custom_values_family_camp")
 
-		// RunCustomValuesSync's doc comment says running person_custom_values and
-		// household_custom_values in parallel is safe because they write independent
-		// collections -- the group-scoped fix must not widen the lock across that boundary.
+		// person_custom_values and household_custom_values write independent collections,
+		// so one may run beside the other -- the group-scoped fix must not widen the lock across that boundary.
 		if err := o.RunSingleSync(context.Background(), "household_custom_values"); err != nil {
 			t.Errorf("household_custom_values must not be blocked by a running "+
 				"person_custom_values_family_camp -- different collection, got: %v", err)

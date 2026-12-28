@@ -34,23 +34,6 @@ func TestProgramFamilyForSessionType(t *testing.T) {
 	}
 }
 
-func TestIsAidProgramFamily(t *testing.T) {
-	t.Parallel()
-	for _, f := range aidProgramFamilies {
-		if !isAidProgramFamily(f) {
-			t.Errorf("%q must be a program family", f)
-		}
-	}
-	for _, f := range []string{"", "Summer", "ambiguous", "unattributed"} {
-		if isAidProgramFamily(f) {
-			t.Errorf("%q must not be a program family", f)
-		}
-	}
-	if len(aidProgramFamilies) != 8 {
-		t.Errorf("expected the eight families of spec §6.3, got %d", len(aidProgramFamilies))
-	}
-}
-
 func TestNormalizeAidLabel(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
