@@ -55,8 +55,7 @@ export const EVERYBODY_ROWS: readonly AccessRow[] = [
   {
     key: 'analytics',
     name: 'Analytics',
-    // BunkRetentionPage asks for the counselors only for an admin.
-    does: "See every page except Staff Analysis, the names behind a number included. Download the tables. The counselors' names on Bunk Analysis show for admins only.",
+    does: "See every page except Staff Analysis, the names behind a number included. Download the tables. The counselors' names on Bunk Analysis show with Staff retention.",
     screens: [
       { name: 'Today', path: '/analytics/today' },
       { name: 'Registration', path: '/analytics/registration' },

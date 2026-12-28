@@ -148,7 +148,7 @@ describe('StaffCabinAnalysisPage', () => {
             sessionData: new Map([
               [
                 'Session 1',
-                { bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
             ]),
           }),
@@ -176,8 +176,8 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 20,
         totalReturnedCount: 14,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }],
-          ['Session 2', { bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }],
+          ['Session 1', [{ bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }]],
+          ['Session 2', [{ bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }]],
         ]),
       }),
       makeRow({
@@ -187,7 +187,7 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 10,
         totalReturnedCount: 3,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }],
+          ['Session 1', [{ bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }]],
         ]),
       }),
     ]
@@ -290,11 +290,11 @@ describe('StaffCabinAnalysisPage', () => {
             sessionData: new Map([
               [
                 'Session 1',
-                { bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
               [
                 'Session 2',
-                { bunkName: 'B-3', baseCount: 20, returnedCount: 14, retentionRate: 0.7 },
+                [{ bunkName: 'B-3', baseCount: 20, returnedCount: 14, retentionRate: 0.7 }],
               ],
             ]),
           }),
@@ -328,11 +328,11 @@ describe('StaffCabinAnalysisPage', () => {
             sessionData: new Map([
               [
                 'Session 1',
-                { bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 },
+                [{ bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }],
               ],
               [
                 'Session 2',
-                { bunkName: 'G-3', baseCount: 20, returnedCount: 6, retentionRate: 0.3 },
+                [{ bunkName: 'G-3', baseCount: 20, returnedCount: 6, retentionRate: 0.3 }],
               ],
             ]),
           }),
@@ -364,7 +364,7 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 10,
         totalReturnedCount: 5,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'B-1', baseCount: 10, returnedCount: 5, retentionRate: 0.5 }],
+          ['Session 1', [{ bunkName: 'B-1', baseCount: 10, returnedCount: 5, retentionRate: 0.5 }]],
         ]),
       }),
       makeRow({
@@ -374,7 +374,7 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 10,
         totalReturnedCount: 8,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'G-1', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }],
+          ['Session 1', [{ bunkName: 'G-1', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }]],
         ]),
       }),
     ]
@@ -521,7 +521,7 @@ describe('StaffCabinAnalysisPage', () => {
             sessionData: new Map([
               [
                 'Session 1',
-                { bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
             ]),
           }),
@@ -562,8 +562,8 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 20,
         totalReturnedCount: 14,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }],
-          ['Session 2', { bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }],
+          ['Session 1', [{ bunkName: 'B-3', baseCount: 10, returnedCount: 8, retentionRate: 0.8 }]],
+          ['Session 2', [{ bunkName: 'B-5', baseCount: 10, returnedCount: 6, retentionRate: 0.6 }]],
         ]),
       }),
       makeRow({
@@ -573,7 +573,7 @@ describe('StaffCabinAnalysisPage', () => {
         totalBaseCount: 10,
         totalReturnedCount: 3,
         sessionData: new Map([
-          ['Session 1', { bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }],
+          ['Session 1', [{ bunkName: 'G-1', baseCount: 10, returnedCount: 3, retentionRate: 0.3 }]],
         ]),
       }),
     ]
@@ -676,15 +676,15 @@ describe('StaffCabinAnalysisPage', () => {
             sessionData: new Map([
               [
                 'Session 2',
-                { bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
               [
                 'Starter Camp',
-                { bunkName: 'B-2', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-2', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
               [
                 'Session 1',
-                { bunkName: 'B-3', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
+                [{ bunkName: 'B-3', baseCount: 10, returnedCount: 7, retentionRate: 0.7 }],
               ],
             ]),
           }),

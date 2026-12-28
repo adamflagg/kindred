@@ -27,7 +27,7 @@ export interface StaffRetentionRow {
   status?: string
   /** When CampMinder stopped returning the counselor (OD-08 = a): the row stays and wears the mark. */
   retiredAt?: string
-  sessionData: Map<string, StaffSessionData> // sessionName -> data
+  sessionData: Map<string, StaffSessionData[]> // sessionName -> each cabin they had in it
   overallRetention: number // weighted avg by base_count
   totalBaseCount: number
   totalReturnedCount: number
@@ -95,21 +95,25 @@ export function buildStaffRetentionData(
   const staffRows: StaffRetentionRow[] = []
 
   for (const [personId, { name, status, retiredAt, entries }] of staffEntries) {
-    const sessionData = new Map<string, StaffSessionData>()
+    const sessionData = new Map<string, StaffSessionData[]>()
     let totalBase = 0
     let totalReturned = 0
 
     for (const { sessionName, retention: r } of entries) {
-      sessionData.set(sessionName, {
+      const cabins = sessionData.get(sessionName) ?? []
+      cabins.push({
         bunkName: r.bunk,
         baseCount: r.base_count,
         returnedCount: r.returned_count,
         retentionRate: r.retention_rate,
       })
+      sessionData.set(sessionName, cabins)
       totalBase += r.base_count
       totalReturned += r.returned_count
       sessionsSet.add(sessionName)
     }
+    for (const cabins of sessionData.values())
+      cabins.sort((a, b) => a.bunkName.localeCompare(b.bunkName, undefined, { numeric: true }))
 
     staffRows.push({
       personId,

@@ -68,7 +68,8 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (
         "See last season's counselors on Staff Analysis: their names, their cabins, and how many campers of each came "
-        "back. Pay is not shown to anybody. That somebody resigned or was dismissed shows for admins only."
+        "back. On Bunk Analysis, see who a cabin's counselors were. Pay is not shown to anybody. That somebody "
+        "resigned or was dismissed shows for admins only."
     ),
     Permission.USERS_MANAGE: (
         "Give and remove other staff's roles. They can't change their own or an admin's roles, "

@@ -4,6 +4,7 @@
  * Table layout: rows = staff members, columns = sessions, cells = bunk name + retention %.
  * Overall column shows weighted average retention across all sessions.
  * Sortable by staff name or overall retention.
+ * A session where somebody had two cabins is that many columns wide, in the table and in the download.
  * Portal-based tooltips with co-staff info on hover.
  * Session columns sorted chronologically.
  */
@@ -53,6 +54,9 @@ function sortRows(rows: StaffRetentionRow[], field: SortField, dir: SortDir): St
   })
 }
 
+/** No attribute for one column, the usual case. */
+const colSpan = (columns: number) => (columns > 1 ? columns : undefined)
+
 export default function StaffCabinAnalysisPage() {
   const { currentYear } = useCurrentYear()
   const priorYear = currentYear - 1
@@ -78,6 +82,19 @@ export default function StaffCabinAnalysisPage() {
     () => sortRows(staffRows, sortField, sortDir),
     [staffRows, sortField, sortDir]
   )
+
+  // The most cabins anybody had in a session: how many columns it takes.
+  const cabinCount = useMemo(
+    () =>
+      new Map(
+        sessions.map((session) => [
+          session,
+          Math.max(1, ...staffRows.map((row) => row.sessionData.get(session)?.length ?? 0)),
+        ])
+      ),
+    [sessions, staffRows]
+  )
+  const cabinsIn = (session: string) => cabinCount.get(session) ?? 1
 
   // It comes for admins only; a blank column would read as nobody having left.
   const hasStatus = staffRows.some((row) => row.status !== undefined)
@@ -134,7 +151,9 @@ export default function StaffCabinAnalysisPage() {
       }
     }
 
-    const sessionData = row.sessionData.get(hoveredCell.session)
+    const sessionData = row.sessionData
+      .get(hoveredCell.session)
+      ?.find((cabin) => cabin.bunkName === hoveredCell.bunkName)
     if (!sessionData) return null
 
     // Look up co-staff from bunkStaff map, filtering out current row's person
@@ -188,21 +207,26 @@ export default function StaffCabinAnalysisPage() {
                 headers={[
                   'Staff',
                   ...(hasStatus ? ['Status'] : []),
-                  ...sortedSessions.flatMap((session) => [
-                    `${session} bunk`,
-                    `${session} retention %`,
-                  ]),
+                  ...sortedSessions.flatMap((session) =>
+                    Array.from({ length: cabinsIn(session) }, (_, i) =>
+                      i === 0
+                        ? [`${session} bunk`, `${session} retention %`]
+                        : [`${session} bunk ${i + 1}`, `${session} bunk ${i + 1} retention %`]
+                    ).flat()
+                  ),
                   'Overall retention %',
                 ]}
                 rows={sortedRows.map((row) => [
                   row.name,
                   ...(hasStatus ? [row.status ?? ''] : []),
-                  ...sortedSessions.flatMap((session) => {
-                    const cell = row.sessionData.get(session)
-                    return cell
-                      ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
-                      : [null, null]
-                  }),
+                  ...sortedSessions.flatMap((session) =>
+                    Array.from({ length: cabinsIn(session) }, (_, i) => {
+                      const cell = row.sessionData.get(session)?.[i]
+                      return cell
+                        ? [cell.bunkName, Math.round(cell.retentionRate * 1000) / 10]
+                        : [null, null]
+                    }).flat()
+                  ),
                   Math.round(row.overallRetention * 1000) / 10,
                 ])}
               />
@@ -219,7 +243,12 @@ export default function StaffCabinAnalysisPage() {
                       buttonClassName={`${KIT_TH_GREY} hover:text-foreground px-3 py-2 font-medium select-none`}
                     />
                     {sortedSessions.map((session) => (
-                      <th key={session} role="columnheader" className={LOOK.th}>
+                      <th
+                        key={session}
+                        role="columnheader"
+                        className={LOOK.th}
+                        colSpan={colSpan(cabinsIn(session))}
+                      >
                         {session}
                       </th>
                     ))}
@@ -254,17 +283,23 @@ export default function StaffCabinAnalysisPage() {
                         )}
                       </th>
                       {sortedSessions.map((session) => {
-                        const data = row.sessionData.get(session)
-                        if (!data) {
+                        const cabins = row.sessionData.get(session)
+                        if (!cabins) {
                           return (
-                            <td key={session} className={LOOK.tdEmpty}>
+                            <td
+                              key={session}
+                              className={LOOK.tdEmpty}
+                              colSpan={colSpan(cabinsIn(session))}
+                            >
                               ---
                             </td>
                           )
                         }
-                        return (
+                        // The last cabin takes the columns this counselor leaves over.
+                        return cabins.map((data, i) => (
                           <td
-                            key={session}
+                            key={`${session}|${data.bunkName}`}
+                            colSpan={colSpan(i === cabins.length - 1 ? cabinsIn(session) - i : 1)}
                             className={`${LOOK.td} ${getRetentionCellColor(data.retentionRate)}`}
                             onMouseEnter={(e) =>
                               handleMouseEnter(e, row.personId, session, data.bunkName)
@@ -277,7 +312,7 @@ export default function StaffCabinAnalysisPage() {
                             </div>
                             <div className="font-bold">{formatRate(data.retentionRate)}</div>
                           </td>
-                        )
+                        ))
                       })}
                       <td
                         className={`${LOOK.tdOverall} ${getRetentionCellColor(row.overallRetention)}`}

@@ -88,7 +88,7 @@ describe('buildStaffRetentionData', () => {
 
       const result = buildStaffRetentionData(bunkStaff, retention)
 
-      const sessionData = result.staffRows[0]!.sessionData.get('Session 1')
+      const sessionData = result.staffRows[0]!.sessionData.get('Session 1')?.[0]
       expect(sessionData).toBeDefined()
       expect(sessionData!.bunkName).toBe('B-1')
       expect(sessionData!.baseCount).toBe(10)
@@ -156,8 +156,8 @@ describe('buildStaffRetentionData', () => {
       const row = result.staffRows[0]!
 
       expect(row.sessionData.size).toBe(2)
-      expect(row.sessionData.get('Session 1')!.bunkName).toBe('G-2')
-      expect(row.sessionData.get('Session 3')!.bunkName).toBe('G-4')
+      expect(row.sessionData.get('Session 1')!.map((c) => c.bunkName)).toEqual(['G-2'])
+      expect(row.sessionData.get('Session 3')!.map((c) => c.bunkName)).toEqual(['G-4'])
     })
   })
 
@@ -436,7 +436,7 @@ describe('module exports', () => {
     const activeRow: StaffRetentionRow = {
       personId: '1',
       name: 'Emma Johnson',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,
@@ -448,7 +448,7 @@ describe('module exports', () => {
     const dismissedRow: StaffRetentionRow = {
       personId: '2',
       name: 'Liam Garcia',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,
@@ -460,7 +460,7 @@ describe('module exports', () => {
     const noStatusRow: StaffRetentionRow = {
       personId: '3',
       name: 'Olivia Chen',
-      sessionData: new Map<string, StaffSessionData>(),
+      sessionData: new Map<string, StaffSessionData[]>(),
       overallRetention: 0,
       totalBaseCount: 0,
       totalReturnedCount: 0,
