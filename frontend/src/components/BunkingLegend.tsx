@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react'
 import {
   Lock,
-  AlertTriangle,
   Users,
   Home,
   Network,
@@ -19,7 +19,41 @@ import {
 
 import { Chip } from '../kit/Chip'
 import { LegendGuideButton, LegendGuideEntry, type LegendGuideSection } from '../kit/LegendGuide'
+import { TRACK_TONE } from '../kit/charts/chartLook'
+import { BUNK_NODE_COLORS, CROSS_SCOPE_NODE_COLOR, FIRST_YEAR_RING_COLOR } from './bunkGraphStyles'
+import { StaffRequestMark, UnmetRequestsMark } from './camperMarks'
+import { EDGE_COLORS } from './graph/constants'
+import { DashedLine, SolidLine } from './graph/legendMarks'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
+
+const DOT = 'h-3 w-3 flex-shrink-0 rounded-full'
+
+/** The cabin graph in small, in its own colors and in the words of its own legend. */
+const GRAPH_KEY: ReadonlyArray<readonly [words: string, picture: ReactNode]> = [
+  ['One-way', <DashedLine key="one" color={EDGE_COLORS['request']} />],
+  ['Mutual', <SolidLine key="both" color={EDGE_COLORS['request']} />],
+  ["Don't bunk with", <DashedLine key="not" color={EDGE_COLORS['not_bunk_with']} />],
+  [
+    'Has connections',
+    <span key="has" className={DOT} style={{ backgroundColor: BUNK_NODE_COLORS.hasConnections }} />,
+  ],
+  [
+    'No connections',
+    <span key="no" className={DOT} style={{ backgroundColor: BUNK_NODE_COLORS.noConnections }} />,
+  ],
+  [
+    'In another bunk / unassigned',
+    <span key="other" className={DOT} style={{ backgroundColor: CROSS_SCOPE_NODE_COLOR }} />,
+  ],
+  [
+    'First year',
+    <span
+      key="first"
+      className={`${DOT} border-[3px]`}
+      style={{ borderColor: FIRST_YEAR_RING_COLOR }}
+    />,
+  ],
+]
 
 const CAMPER_SECTIONS: LegendGuideSection[] = [
   {
@@ -27,13 +61,16 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
     title: 'Camper Indicators',
     content: (
       <>
-        <LegendGuideEntry
-          icon={<AlertTriangle className="h-5 w-5 text-orange-500" />}
-          title="Unsatisfied Requests"
-        >
+        <LegendGuideEntry icon={<UnmetRequestsMark />} title="Unsatisfied Requests">
           <p className="text-muted-foreground text-sm">
-            Orange triangle indicates this camper has bunk requests but none are satisfied in their
-            current placement
+            Orange triangle: the family made bunk requests, and none is satisfied where the camper
+            is now.
+          </p>
+        </LegendGuideEntry>
+
+        <LegendGuideEntry icon={<StaffRequestMark />} title="Unsatisfied Staff Request">
+          <p className="text-muted-foreground text-sm">
+            Amber dot: a request from staff is not satisfied, whatever became of the family's own.
           </p>
         </LegendGuideEntry>
 
@@ -54,7 +91,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
 
         <LegendGuideEntry
           icon={
-            <div className="pending-lock-glow h-6 w-10 rounded-lg border-2 border-amber-400 bg-amber-400/10" />
+            <div className="pending-lock-glow h-6 w-10 rounded-lg border-2 border-amber-400 bg-amber-400/10 dark:border-amber-500" />
           }
           title="Pending Selection"
         >
@@ -117,7 +154,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
         <LegendGuideEntry
           icon={
             <div className="bg-muted h-2 w-10 overflow-hidden rounded-full">
-              <div className="bg-primary h-2 rounded-full" style={{ width: '60%' }} />
+              <div className={`${TRACK_TONE.green} h-2 rounded-full`} style={{ width: '60%' }} />
             </div>
           }
           title="Capacity Bar"
@@ -128,19 +165,19 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
           </p>
           <div className="flex flex-wrap gap-3 text-xs">
             <span className="inline-flex items-center gap-1.5">
-              <span className="bg-primary h-2.5 w-2.5 rounded-full" />
+              <span className={`${TRACK_TONE.green} h-2.5 w-2.5 rounded-full`} />
               <span className="text-muted-foreground">&lt;70%</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-yellow-500" />
+              <span className={`${TRACK_TONE.yellow} h-2.5 w-2.5 rounded-full`} />
               <span className="text-muted-foreground">70-90%</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
+              <span className={`${TRACK_TONE.orange} h-2.5 w-2.5 rounded-full`} />
               <span className="text-muted-foreground">90-100%</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="bg-destructive h-2.5 w-2.5 rounded-full" />
+              <span className={`${TRACK_TONE.red} h-2.5 w-2.5 rounded-full`} />
               <span className="text-muted-foreground">Over</span>
             </span>
           </div>
@@ -154,15 +191,23 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
           }
           title="Social Graph"
         >
-          <p className="text-muted-foreground text-sm">
-            Opens a network visualization showing friendship requests between campers in this bunk.
-            Green edges = mutual requests, amber = one-way.
+          <p className="text-muted-foreground mb-2 text-sm">
+            Opens a picture of who asked for whom in this bunk. Arrows point from the camper who
+            asked.
           </p>
+          <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1.5 text-xs">
+            {GRAPH_KEY.map(([words, picture]) => (
+              <span key={words} className="inline-flex items-center gap-1.5">
+                {picture}
+                <span>{words}</span>
+              </span>
+            ))}
+          </div>
         </LegendGuideEntry>
 
         <LegendGuideEntry
           icon={
-            <div className="border-destructive/50 bg-destructive/5 flex h-8 w-10 items-center justify-center rounded-lg border-2">
+            <div className="border-destructive/50 flex h-8 w-10 items-center justify-center rounded-lg border-2">
               <span className="text-sm">⚠️</span>
             </div>
           }
@@ -187,6 +232,20 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
               More than 2 different grades in bunk
             </li>
           </ul>
+        </LegendGuideEntry>
+
+        <LegendGuideEntry
+          icon={
+            <div className="flex h-8 w-10 items-center justify-center rounded-lg bg-amber-50/30 ring-2 ring-amber-400/70 dark:bg-amber-900/10 dark:ring-amber-500/60">
+              <Lock className="h-4 w-4 text-amber-500" />
+            </div>
+          }
+          title="Locked Cabin"
+        >
+          <p className="text-muted-foreground text-sm">
+            Amber ring and a closed lock: with Respect locked assignments on, Optimize leaves this
+            cabin's campers where they are. A locked cabin shows no red border.
+          </p>
         </LegendGuideEntry>
 
         <LegendGuideEntry
@@ -233,7 +292,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
         <LegendGuideEntry
           icon={
             <Chip shape="pill" tone="amber">
-              Live
+              CM
             </Chip>
           }
           title="Production Mode"

@@ -5,10 +5,12 @@
  * (binary connection coloring, light/dark grade pairing, first-year badge)
  * can be exercised without standing up cytoscape.
  */
+import cytoscape from 'cytoscape'
 import { describe, expect, it } from 'vitest'
 import {
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
+  countWithoutConnections,
   BUNK_NODE_COLORS,
   FIRST_YEAR_RING_COLOR,
   FIRST_YEAR_RING_WIDTH,
@@ -364,6 +366,13 @@ describe('buildBunkFcoseLayoutOptions', () => {
     expect(opts['idealEdgeLength']).toBeGreaterThan(0)
     expect(opts['nodeRepulsion']).toBeGreaterThan(0)
   })
+
+  // Room for the names was tried and turned down: it kept them apart, but spread the cabin out and opened it smaller.
+  it('gives a camper the room of the dot only, so the names open at a readable size', () => {
+    const opts = buildBunkFcoseLayoutOptions()
+    expect(opts['nodeDimensionsIncludeLabels']).toBeUndefined()
+    expect(opts['nodeRepulsion']).toBe(4500)
+  })
 })
 
 describe('FIRST_YEAR_RING_COLOR', () => {
@@ -428,5 +437,46 @@ describe('getBunkCytoscapeStyles', () => {
     const lineColor = edgeStyle?.['line-color'] as (ele: ReturnType<typeof fakeEle>) => string
     const ele = fakeEle({ edge_type: 'request', request_type: 'bunk_with' })
     expect(lineColor(ele)).toBe(EDGE_COLORS['request'])
+  })
+})
+
+describe('countWithoutConnections', () => {
+  const camper = (id: number) => ({ id, name: `Camper ${id}`, grade: 5 })
+  const line = (source: number, target: number) => ({
+    source,
+    target,
+    weight: 1,
+    edge_type: 'request' as const,
+    request_type: 'bunk_with',
+    confidence: null,
+    reciprocal: false,
+  })
+  // 1 and 2 are joined in the cabin, 3 only to camper 9 of another cabin, 4 to nobody.
+  const data = {
+    nodes: [1, 2, 3, 4].map(camper),
+    edges: [{ ...line(1, 2), confidence: 0.9 }],
+    cross_scope_nodes: [camper(9)],
+    cross_scope_edges: [{ ...line(3, 9), cross_scope: true as const }],
+  }
+  const drawnRed = (showOthers: boolean) =>
+    cytoscape({
+      headless: true,
+      styleEnabled: true,
+      style: getBunkCytoscapeStyles(),
+      elements: buildBunkGraphElements(data, showOthers),
+    })
+      .nodes()
+      .filter((n) => n.style('background-color') === 'rgb(239,68,68)').length
+
+  it.each([
+    [true, 1],
+    [false, 2],
+  ])('counts the campers drawn red (other bunks shown: %s)', (showOthers, count) => {
+    expect(drawnRed(showOthers)).toBe(count)
+    expect(countWithoutConnections(data, showOthers)).toBe(count)
+  })
+
+  it('counts everybody in the cabin when there is no line at all', () => {
+    expect(countWithoutConnections({ nodes: data.nodes, edges: [] }, true)).toBe(4)
   })
 })

@@ -19,4 +19,13 @@ describe('GraphHelp', () => {
     expect(screen.queryByText(/higher confidence/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/more opaque/i)).not.toBeInTheDocument()
   })
+
+  // A dashed line is one camper's request on this graph; it never meant several kinds of tie at once.
+  it('explains the lines as they are drawn', () => {
+    render(<GraphHelp />)
+    expect(screen.getByText(/dashed line is one camper's request/i)).toHaveTextContent(
+      /solid line means both asked/i
+    )
+    expect(screen.queryByText(/bundled/i)).not.toBeInTheDocument()
+  })
 })

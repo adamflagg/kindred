@@ -2,6 +2,7 @@
  * Tests for socialGraph service
  */
 import { describe, it, expect, vi } from 'vitest'
+import { retryRead } from '../utils/queryRetry'
 import { socialGraphService } from './socialGraph'
 
 describe('socialGraphService', () => {
@@ -150,6 +151,35 @@ describe('socialGraphService', () => {
 
       const calledUrl = String(fetchWithAuth.mock.calls[0]?.[0])
       expect(calledUrl).not.toContain('scenario_id')
+    })
+  })
+
+  // Staff read the message as it is, behind "Failed to load ... data:". Codes and brackets belong to nobody there.
+  describe.each([
+    ['session', (f: typeof fetch) => socialGraphService.getSessionSocialGraph(123, 2026, f)],
+    ['cabin', (f: typeof fetch) => socialGraphService.getBunkSocialGraph(555, 123, 2026, f)],
+  ] as const)('a %s graph that did not come', (_which, read) => {
+    const failure = (answer: () => Promise<Response>) =>
+      read(vi.fn(answer)).then(
+        () => null,
+        (error: Error) => error
+      )
+
+    it.each([
+      [500, 'Something went wrong on the server. Try again in a minute.'],
+      [503, 'Something went wrong on the server. Try again in a minute.'],
+      [403, "You don't have permission to see this graph."],
+    ])('is told in plain words on a %i, and keeps the status', async (status, words) => {
+      const error = await failure(
+        async () => new Response('{"detail":"KeyError(\'x\')"}', { status })
+      )
+      expect(error).toMatchObject({ message: words, status })
+    })
+
+    it('is told in plain words when no answer came, and still gets its quiet second try', async () => {
+      const error = await failure(() => Promise.reject(new TypeError('Failed to fetch')))
+      expect(error?.message).toBe('The server did not answer. Check your connection and try again.')
+      expect(retryRead(0, error as Error)).toBe(true)
     })
   })
 })

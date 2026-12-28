@@ -89,7 +89,7 @@
     "components/admin/users/UsersTable.tsx": 2,
     "components/AllCampersView.tsx": 2,
     "components/BunkCard.tsx": 6,
-    "components/BunkingLegend.tsx": 16,
+    "components/BunkingLegend.tsx": 13,
     "components/BunkRequestRow.tsx": 3,
     "components/BunkRequestsUpload.tsx": 4,
     "components/camper/BunkingStatusPanel.tsx": 2,

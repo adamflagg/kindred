@@ -41,8 +41,9 @@ import {
 } from './graph/graphFilter'
 import { filterBunksByGender, scopeToTab, type BunkSummaryWithGender } from './graph/genderFilter'
 import { useSearchParams } from 'react-router'
-import { useLinkedAgSession } from '../hooks/useLinkedAgSession'
+import { useLinkedAgSessions } from '../hooks/useLinkedAgSessions'
 import { resolveEffectiveScope, shouldDegrade, genderBannerText } from './graph/graphScope'
+import { readFailure } from '../utils/failedReads'
 
 // Register extensions only once (survives HMR reloads)
 // Use a symbol on globalThis to track registration across module reloads
@@ -74,6 +75,8 @@ import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 // Hoisted outside the component so the reference is stable across renders —
 // passing a fresh object literal in deps arrays causes infinite re-renders.
 const SHOW_EDGES = { request: true } as const
+
+const STALE_WORDS = 'The last refresh failed, so this may be out of date.'
 
 export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -108,23 +111,26 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   const [showUnits, setShowUnits] = useState(true)
   const [isComputingLayout, setIsComputingLayout] = useState(false)
 
-  // Read gender straight from the URL so dataSessionCmId can be computed before
+  // Read gender straight from the URL so dataSessionCmIds can be computed before
   // useBunkNames (which needs it). useGraphFilter (below) is the write authority;
   // this is a read-only peek to break the hook-ordering cycle.
   const [rawSearchParams] = useSearchParams()
   const urlGender = parseFilterFromSearchParams(rawSearchParams).gender
 
-  // Linked AG session (by parent_id). Gates the AG tab + provides its cm_id.
-  const { agSessionCmId } = useLinkedAgSession(sessionCmId)
-  const agAvailable = agSessionCmId != null
+  // The all-gender groups (by parent_id). Gate the AG tab + provide their cm_ids.
+  const agGroups = useLinkedAgSessions(sessionCmId)
+  const agSessionCmIds = agGroups.data
+  const agAvailable = agSessionCmIds !== undefined && agSessionCmIds.length > 0
 
-  // The session whose roster + graph we actually fetch: the AG session when the
-  // AG tab is active, otherwise the current main session. (The `&& agSessionCmId`
-  // guard means an 'ag' URL with no linked AG harmlessly stays on the main session.)
-  const dataSessionCmId = urlGender === 'ag' && agSessionCmId ? agSessionCmId : sessionCmId
+  // The sessions whose roster + graph we actually fetch: every AG group when the
+  // AG tab is active, otherwise the current main session. (An 'ag' URL with no
+  // linked AG harmlessly stays on the main session.)
+  const dataSessionCmIds =
+    urlGender === 'ag' && agSessionCmIds?.length ? agSessionCmIds : [sessionCmId]
 
-  // Bunk roster for the DATA session (used by the picker + as a label fallback).
-  const { data: bunksData } = useBunkNames(dataSessionCmId, true)
+  // Bunk roster for the DATA sessions (used by the picker + as a label fallback).
+  const bunkNames = useBunkNames(dataSessionCmIds)
+  const bunksData = bunkNames.data
   const allBunks: BunkSummary[] = useMemo(() => {
     if (!bunksData) return []
     return Object.entries(bunksData).map(([id, name]) => ({ cmId: Number(id), name: String(name) }))
@@ -156,13 +162,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
   // Cabins dropped from the gender-derived set (ephemeral; reset on session/gender change).
   const [dropped, setDropped] = useState<Set<string>>(() => new Set())
-  // True when an active scope yielded zero nodes and we fell back to the full graph.
-  const [degraded, setDegraded] = useState(false)
-
+  const dataSessions = dataSessionCmIds.join()
   useEffect(() => {
     setDropped(new Set())
-    setDegraded(false)
-  }, [dataSessionCmId, gender])
+  }, [dataSessions, gender])
 
   const resolved = useMemo(
     () =>
@@ -175,6 +178,11 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       }),
     [gender, filter.units, filter.bunks, dropped, allBunksWithGender]
   )
+
+  // The choice that yielded zero nodes, so that we fell back to the full graph. Another choice gets its own chance.
+  const choice = [dataSessions, gender, ...resolved.units, ...resolved.bunks].join()
+  const [degradedChoice, setDegradedChoice] = useState<string | null>(null)
+  const degraded = degradedChoice === choice
 
   // What we actually fetch: the resolved scope, or unscoped when degraded.
   const fetchFilter: FilterState = useMemo(
@@ -224,7 +232,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     isFetching,
     isPlaceholderData,
     refetch,
-  } = useScopedGraphData(dataSessionCmId, fetchFilter)
+  } = useScopedGraphData(dataSessionCmIds, fetchFilter)
+
+  // With the cabins never read there was nobody to pick, which is not "no boys". Cabins chosen by hand need no such read.
+  const mayDegrade = resolved.active && (!genderActive || readFailure(bunkNames) !== 'unread')
 
   // Graceful degradation: an active scope that resolves to zero nodes falls back
   // to the full graph for this data-session. URL keeps ?gender so the scoped view
@@ -233,18 +244,28 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     if (
       !degraded &&
       shouldDegrade({
-        scopeActive: resolved.active,
+        scopeActive: mayDegrade,
         // The last choice's answer standing in says nothing about this one: an empty AG is not "no boys".
         isLoading: isLoading || isPlaceholderData,
         hasError: error != null,
         nodeCount: graphData?.nodes.length ?? 0,
       })
     ) {
-      setDegraded(true)
+      setDegradedChoice(choice)
     }
-  }, [degraded, resolved.active, isLoading, isPlaceholderData, error, graphData])
+  }, [degraded, choice, mayDegrade, isLoading, isPlaceholderData, error, graphData])
 
-  const degradeBanner = degraded ? genderBannerText(gender) : ''
+  // With a group left out, an empty choice can be that group's cabins, and those are not without campers.
+  const emptyChoice = graphData?.session_left_out
+    ? 'Nobody in the chosen cabins can be drawn, so the others are shown.'
+    : genderBannerText(gender)
+  const banner = [
+    degraded && emptyChoice,
+    graphData?.session_left_out &&
+      'Some all-gender cabins have no bunk requests yet, so their campers are not drawn.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   // Suppress the "no data" empty state while a non-empty graph is still coming:
   // (a) an active scope resolved to zero nodes and we're about to degrade, or
@@ -256,10 +277,28 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   const fallbackPending =
     error == null &&
     (graphData?.nodes.length ?? 0) === 0 &&
-    ((resolved.active && !degraded) || (degraded && isFetching) || isPlaceholderData)
+    ((mayDegrade && !degraded) || (degraded && isFetching) || isPlaceholderData)
   // With an error it is the last good answer: the graph stays, under a line saying the refresh failed.
   const shownGraph =
     isLoading || fallbackPending || !graphData?.nodes.length ? undefined : graphData
+
+  // The cabins and the all-gender groups are small reads of their own. Without them the graph is drawn, but unnamed or
+  // with a choice missing, and that has to be said: it would look like a session that has none.
+  const smallReads = [
+    {
+      read: bunkNames,
+      unread:
+        "Couldn't load this session's cabins, so they are not outlined or named here and can't be chosen.",
+    },
+    { read: agGroups, unread: "Couldn't load the all-gender cabins, so AG can't be chosen." },
+  ].map((small) => ({ ...small, failure: readFailure(small.read) }))
+  const unreadWords = smallReads.filter((s) => s.failure === 'unread').map((s) => s.unread)
+  const staleRead =
+    (shownGraph !== undefined && error != null) || smallReads.some((s) => s.failure === 'stale')
+  const retryFailed = () => {
+    if (error) void refetch()
+    for (const { read, failure } of smallReads) if (failure) void read.refetch()
+  }
 
   // Compute the set of grades present in the current data for the legend
   const existingGrades = useMemo(() => {
@@ -287,6 +326,11 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       .filter((n) => n.bunk_cm_id === selectedNode.bunk_cm_id)
       .map((n) => ({ cmId: n.id, grade: n.grade }))
   }, [graphData, selectedNodeId])
+  // The all-gender groups are sessions of their own: the panel opens for the one this camper is in.
+  const selectedSessionCmId =
+    [...(graphData?.nodes ?? []), ...(graphData?.cross_scope_nodes ?? [])].find(
+      (n) => n.id === Number(selectedNodeId)
+    )?.session_cm_id ?? dataSessionCmIds[0]
 
   // Handle escape key for expanded mode.
   //
@@ -789,7 +833,11 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
           </div>
         </ToolbarRow>
 
-        {shownGraph && error && <FailedLine onRetry={() => void refetch()} className="px-4 py-2" />}
+        {(unreadWords.length > 0 || staleRead) && (
+          <FailedLine onRetry={retryFailed} className="px-4 py-2">
+            {[...unreadWords, ...(staleRead ? [STALE_WORDS] : [])].join(' ')}
+          </FailedLine>
+        )}
         {/* Only the drawing gives way to a loading, failed or empty note. The row above holds the All / Boys / Girls /
             AG switch, which is the way back from a choice with nothing to draw. */}
         <QueryGuard
@@ -803,10 +851,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
         >
           {() => (
             <>
-              {degradeBanner && (
+              {banner && (
                 <div className="border-border flex items-center gap-2 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                   <span aria-hidden>⚠</span>
-                  {degradeBanner}
+                  {banner}
                 </div>
               )}
 
@@ -851,7 +899,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
         <CamperDetailsPanel
           camperId={selectedNodeId.toString()}
           onClose={() => setSelectedNodeId(null)}
-          openedFromSessionCmId={dataSessionCmId}
+          {...(selectedSessionCmId !== undefined && { openedFromSessionCmId: selectedSessionCmId })}
           {...(bunkCampers != null && { bunkCampers })}
         />
       )}

@@ -152,12 +152,12 @@ const HOOKS: ReadonlyArray<
   [
     'session graph',
     read(() => socialGraphService.getSessionSocialGraph(1000001, 2026, fetchWithAuth)),
-    (s) => `Failed to fetch session social graph: ${s} - ${BODY}`,
+    'Something went wrong on the server. Try again in a minute.',
   ],
   [
     'bunk graph',
     read(() => socialGraphService.getBunkSocialGraph(3000001, 1000001, 2026, fetchWithAuth)),
-    (s) => `Failed to fetch bunk social graph: ${s} - ${BODY}`,
+    'Something went wrong on the server. Try again in a minute.',
   ],
   [
     'Check Bunking',

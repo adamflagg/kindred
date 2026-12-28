@@ -5,6 +5,7 @@
 
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { EDGE_COLORS, GRADE_COLORS } from './constants'
+import { DashedLine, SolidLine } from './legendMarks'
 
 export interface GraphLegendProps {
   /** Optional custom edge colors (defaults to EDGE_COLORS) */
@@ -13,22 +14,6 @@ export interface GraphLegendProps {
   gradeColors?: Record<number, string>
   /** Set of grades present in graph data. When provided, only these grades are shown. */
   existingGrades?: Set<number>
-}
-
-function DashedLine({ color }: { color: string }) {
-  return (
-    <svg width="20" height="6" className="flex-shrink-0">
-      <line x1="0" y1="3" x2="20" y2="3" stroke={color} strokeWidth="2" strokeDasharray="4 2" />
-    </svg>
-  )
-}
-
-function SolidLine({ color }: { color: string }) {
-  return (
-    <svg width="20" height="8" className="flex-shrink-0">
-      <line x1="0" y1="4" x2="20" y2="4" stroke={color} strokeWidth="3" />
-    </svg>
-  )
 }
 
 export default function GraphLegend({

@@ -17,6 +17,8 @@ export interface GraphNode {
   readonly centrality: number
   readonly clustering: number
   readonly community: number | null
+  /** The session this camper was read with, when the graphs of several are drawn as one (`joinGraphs`). */
+  readonly session_cm_id?: number
   readonly satisfaction_status?: 'satisfied' | 'unsatisfied' | 'no_requests'
   // Stage 2 parent-paramount split. Both fields drive 3b's parent/staff edge
   // filter checkbox; in 3a, only parent_satisfaction_status is rendered as the

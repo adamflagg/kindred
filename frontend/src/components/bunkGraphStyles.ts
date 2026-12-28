@@ -45,6 +45,23 @@ export function getNodeColor(degree: number): string {
   return degree === 0 ? BUNK_NODE_COLORS.noConnections : BUNK_NODE_COLORS.hasConnections
 }
 
+/**
+ * How many of the cabin's campers are drawn with no connection. The line of figures
+ * above the graph says it, so it counts what is drawn: with the other bunks shown, a
+ * camper joined only to somebody in another cabin has a connection.
+ */
+export function countWithoutConnections(
+  data: BunkGraphElementsInput,
+  showCrossScopeEdges: boolean
+): number {
+  const lines = [
+    ...data.edges,
+    ...(showCrossScopeEdges && data.cross_scope_nodes ? (data.cross_scope_edges ?? []) : []),
+  ]
+  const joined = new Set(lines.flatMap((line) => [line.source, line.target]))
+  return data.nodes.filter((node) => !joined.has(node.id)).length
+}
+
 /** Unordered pair key so A→B and B→A bucket together. Used to detect
  *  mixed-type conflict pairs that must splay onto opposing beziers. */
 const pairKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`)

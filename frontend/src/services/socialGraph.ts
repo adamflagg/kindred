@@ -7,6 +7,35 @@ import { ApiError } from './apiError'
 
 const API_BASE = '/api'
 
+/**
+ * Reads one graph. Staff see the message of what it throws behind "Failed to load ... data:", so it is in plain words;
+ * the server's own answer is for a developer and stays in the browser's network list. A dropped connection stays a
+ * TypeError, which is what earns it the quiet second try (utils/queryRetry.ts).
+ */
+async function readGraph(
+  url: string,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<GraphData> {
+  let response: Response
+  try {
+    response = await fetchWithAuth(url)
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    throw new TypeError('The server did not answer. Check your connection and try again.', {
+      cause: error,
+    })
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      response.status === 403
+        ? "You don't have permission to see this graph."
+        : 'Something went wrong on the server. Try again in a minute.',
+      response.status
+    )
+  }
+  return response.json()
+}
+
 export const socialGraphService = {
   /**
    * Fetch social network graph data for a session.
@@ -40,17 +69,10 @@ export const socialGraphService = {
     if (scope?.crossScope) {
       params.set('cross_scope', 'true')
     }
-    const response = await fetchWithAuth(
-      `${API_BASE}/sessions/${sessionCmId}/social-graph?${params.toString()}`
+    return readGraph(
+      `${API_BASE}/sessions/${sessionCmId}/social-graph?${params.toString()}`,
+      fetchWithAuth
     )
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new ApiError(
-        `Failed to fetch session social graph: ${response.status} - ${errorText}`,
-        response.status
-      )
-    }
-    return response.json()
   },
 
   /**
@@ -76,16 +98,9 @@ export const socialGraphService = {
     if (crossScope) {
       params.set('cross_scope', 'true')
     }
-    const response = await fetchWithAuth(
-      `${API_BASE}/bunks/${bunkCmId}/social-graph?${params.toString()}`
+    return readGraph(
+      `${API_BASE}/bunks/${bunkCmId}/social-graph?${params.toString()}`,
+      fetchWithAuth
     )
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new ApiError(
-        `Failed to fetch bunk social graph: ${response.status} - ${errorText}`,
-        response.status
-      )
-    }
-    return response.json()
   },
 }
