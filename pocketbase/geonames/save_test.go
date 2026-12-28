@@ -171,18 +171,22 @@ func TestAWholeGroupIsToldFromOneSpelling(t *testing.T) {
 
 // Once mapped, nobody is listed under the group's old name, so the second save can't see that it was a group.
 func TestAGroupMappedAgainIsStillAGroup(t *testing.T) {
-	s := newServer(t)
-	s.saved(map[string]any{
-		"override_type": "canonical", "raw_value": "The Oaks", "canonical_name": "Oakwood Academy",
-		"merged_into": "Oakwood Academy",
-	})
+	for name, year := range map[string]int{"in this season": 2026, "in next season, which counts here too": 2027} {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t)
+			s.saved(map[string]any{
+				"override_type": "canonical", "raw_value": "The Oaks", "canonical_name": "Oakwood Academy",
+				"merged_into": "Oakwood Academy", "year": year,
+			})
 
-	record := s.save(map[string]any{
-		"override_type": "alias", "raw_value": "The Oaks", "canonical_name": "Riverside Elementary",
-	})
+			record := s.save(map[string]any{
+				"override_type": "alias", "raw_value": "The Oaks", "canonical_name": "Riverside Elementary",
+			})
 
-	if got := record.GetString("merged_into"); got != "Riverside Elementary" {
-		t.Errorf("merged_into = %q, want the new name", got)
+			if got := record.GetString("merged_into"); got != "Riverside Elementary" {
+				t.Errorf("merged_into = %q, want the new name", got)
+			}
+		})
 	}
 }
 

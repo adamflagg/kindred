@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/core"
 )
 
 // The kinds of knownName. What each one does is in bunking/geo_normalizer/normalizer.py.
@@ -42,12 +43,31 @@ func (n *NormalizeGeographicSync) knownNames(ctx context.Context, year int) (map
 	return names, nil
 }
 
-// addSavedNames adds the names in every choice staff saved up to this season.
-func (n *NormalizeGeographicSync) addSavedNames(names map[string][]knownName, year int) error {
+// savesFor is every geo_overrides row that counts in a season, the one that decides last.
+//
+// A save counts from the season before its own: else a comparison of the two would say that a place is gone when it
+// only has a new name. A later season's save beats an earlier one's. One for next season stands among this season's own
+// by when it was saved, so staff who change only this season's name afterwards get what they chose. `updated`, not
+// `created`: resolving a name again rewrites its row (geo_service.py).
+//
+// api/services/geo_saved_names.py reads the rows by the same rule; change both together.
+func (n *NormalizeGeographicSync) savesFor(year int) ([]*core.Record, error) {
 	records, err := n.App.FindRecordsByFilter(
-		"geo_overrides", "year <= {:year}", "", 0, 0, dbx.Params{"year": year})
+		"geo_overrides", "year <= {:year}", "updated", 0, 0, dbx.Params{"year": year + 1})
 	if err != nil {
-		return fmt.Errorf("loading the names staff saved: %w", err)
+		return nil, fmt.Errorf("loading geo_overrides: %w", err)
+	}
+	slices.SortStableFunc(records, func(a, b *core.Record) int {
+		return cmp.Compare(min(a.GetInt("year"), year), min(b.GetInt("year"), year))
+	})
+	return records, nil
+}
+
+// addSavedNames adds the names in every choice of staff's that counts in this season.
+func (n *NormalizeGeographicSync) addSavedNames(names map[string][]knownName, year int) error {
+	records, err := n.savesFor(year)
+	if err != nil {
+		return err
 	}
 	for _, record := range records {
 		if record.GetString("nominatim_status") != "" { // Auto-fill looked up a spot; nobody chose the name

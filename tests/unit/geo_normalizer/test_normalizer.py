@@ -162,6 +162,10 @@ class TestTownKeepsItsState:
         """Not elsewhere, and not in its own state either: La Crescenta is not La Cresta."""
         assert normalize_city_value(city, state)[0] == f"{city}, {state}"
 
+    @pytest.mark.parametrize("typed", ["pearmain's landing", "PEARMAIN’S LANDING"])
+    def test_an_unlisted_towns_s_after_an_apostrophe_is_small(self, typed: str) -> None:
+        assert normalize_city_value(typed, "CA")[0].replace("’", "'") == "Pearmain's Landing, CA"
+
     def test_town_listed_only_elsewhere_is_not_respelled(self) -> None:
         """Bellmont is a real town in Illinois, so it is not a typo of Belmont."""
         assert normalize_city_value("Bellmont", "CA")[0] == "Bellmont, CA"

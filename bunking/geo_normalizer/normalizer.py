@@ -29,6 +29,7 @@ from bunking.geo_normalizer.names import (
     is_same_word,
     school_key,
     split_words,
+    title_case,
 )
 
 
@@ -386,7 +387,7 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     if city_lower in multi_lookup:
         name = multi_lookup[city_lower][0].rpartition(", ")[0]
         if name.lower() != city_lower:  # The list's other name for its own city, and this one is somewhere else
-            name = city.title()
+            name = title_case(city)
         return f"{name}, {effective_state}", 0.7
 
     # Fuzzy match against every town name. The closest one has to be in the typed state:
@@ -401,7 +402,7 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
         return towns[match[0]], 0.85 if effective_state else 0.8
 
     # No match - unknown city
-    title = city.title()
+    title = title_case(city)
     if effective_state:
         return f"{title}, {effective_state}", 0.5
     # No state context: very low confidence (unknown city, can't determine region)

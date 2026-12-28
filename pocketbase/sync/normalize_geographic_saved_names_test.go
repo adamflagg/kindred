@@ -1,9 +1,12 @@
 package sync
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"testing"
+
+	"github.com/pocketbase/dbx"
 )
 
 // Undo on Geographic Data tells staff what a name goes back to, from a Python copy of these rules
@@ -15,11 +18,13 @@ func TestGeoOverrides_TheUndoPageReadsThemTheSameWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Case string `json:"case"`
-		Rows []struct {
+		Case   string `json:"case"`
+		Season int    `json:"season"` // overrideYear when left out, as in a row
+		Rows   []struct {
 			Kind string `json:"kind"`
 			From string `json:"from"`
 			To   string `json:"to"`
+			Year int    `json:"year"`
 		} `json:"rows"`
 		Leads map[string]string `json:"leads"`
 	}
@@ -34,18 +39,22 @@ func TestGeoOverrides_TheUndoPageReadsThemTheSameWay(t *testing.T) {
 			t.Parallel()
 			s := newGeoSeason(t, nil)
 			for _, row := range tc.Rows {
+				fields := map[string]any{"year": cmp.Or(row.Year, overrideYear)}
 				switch row.Kind {
 				case "merge":
-					s.merge(categorySchool, row.From, row.To)
+					fields["canonical_name"], fields["merged_into"] = row.From, row.To
+					s.override("merge", categorySchool, fields)
 				case "mapping":
-					s.alias(categorySchool, row.From, row.To)
+					fields["raw_value"], fields["canonical_name"] = row.From, row.To
+					s.override("alias", categorySchool, fields)
 				case "rename":
-					s.override("canonical", categorySchool, map[string]any{"raw_value": row.From, "canonical_name": row.To})
+					fields["raw_value"], fields["canonical_name"] = row.From, row.To
+					s.override("canonical", categorySchool, fields)
 				default:
 					t.Fatalf("unknown kind %q", row.Kind)
 				}
 			}
-			aliases, merges, _, err := NewNormalizeGeographicSync(s.app).loadGeoOverrides(overrideYear)
+			aliases, merges, _, err := NewNormalizeGeographicSync(s.app).loadGeoOverrides(cmp.Or(tc.Season, overrideYear))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,4 +91,36 @@ func TestGeoOverrides_AnUndoneChoiceIsGoneAfterTheNextRun(t *testing.T) {
 	s.expectMapped("the camper whose school was merged", merged, categorySchool, "Oakwood Academy")
 	s.expect("the camper whose school was mapped", mapped, "normalized_school", "Oakwood Academy")
 	s.expect("what the family wrote", mapped, "school", "The Oaks")
+}
+
+// A merge saved with this season open moves last season's campers too. Else a comparison of the two says the place is
+// gone, while its families only stand under the new name.
+func TestGeoOverrides_ASaveMovesTheSeasonBeforeToo(t *testing.T) {
+	t.Parallel()
+	s := newGeoSeason(t, nil)
+	merged := s.camper(map[string]any{"school": "Oakwood Academy"})
+	rejected := s.camper(map[string]any{"school": "The Oaks"})
+	later := s.camper(map[string]any{"school": "Riverbank"})
+	for _, save := range []struct {
+		kind   string
+		fields map[string]any
+	}{
+		{"merge", map[string]any{"canonical_name": "Oakwood Academy", "merged_into": "Oakwood Day School"}},
+		{"rejected", map[string]any{"canonical_name": "The Oaks"}},
+	} {
+		save.fields["year"] = overrideYear + 1
+		s.override(save.kind, categorySchool, save.fields)
+	}
+	s.override("merge", categorySchool, map[string]any{
+		"canonical_name": "Riverbank", "merged_into": "Riverbank Elementary", "year": overrideYear + 2,
+	})
+
+	s.mustSync()
+
+	s.expect("the camper whose school was merged", merged, "normalized_school", "Oakwood Day School")
+	s.expectMapped("the camper whose school was merged", merged, categorySchool, "Oakwood Day School")
+	if n, err := s.app.CountRecords("normalized_mappings", dbx.HashExp{"person": rejected.Id}); err != nil || n != 0 {
+		t.Errorf("%d rows for the rejected name (%v), want 0", n, err)
+	}
+	s.expect("the camper of a save two seasons on", later, "normalized_school", "Riverbank")
 }

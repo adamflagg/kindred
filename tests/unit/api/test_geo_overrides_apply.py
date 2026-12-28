@@ -98,12 +98,13 @@ class FakePB:
 
 @pytest.fixture(autouse=True)
 def _listed_places() -> Generator[None]:
-    """One listed school, with no coordinates of its own."""
+    """One listed school, with no coordinates of its own. The tests save for 2026, and 2025 is closed."""
     with (
         patch("api.services.geo_service._load_static_lookup", return_value=LISTED),
         patch("api.services.geo_service._load_static_coords", return_value={}),
         patch("api.services.geo_service._load_static_location", return_value={}),
         patch("api.services.geo_service.geocode_location", AsyncMock(return_value=None)),
+        patch("api.services.geo_service.synced_season_years", AsyncMock(return_value=[2027, 2026])),
     ):
         yield
 
@@ -214,7 +215,56 @@ class TestTheNewestSaveWins:
         else:
             await getattr(geo, read)("school", 2026)
 
-        assert pb.overrides.get_full_list.call_args.kwargs["query_params"]["sort"] == "year,updated"
+        assert pb.overrides.get_full_list.call_args.kwargs["query_params"]["sort"] == "updated"
+
+
+class TestASaveCountsForTheSeasonBeforeToo:
+    """Else a comparison of the two seasons says a place is gone that only has a new name."""
+
+    async def test_a_name_approved_for_next_season_is_known_in_this_one(self) -> None:
+        pb = FakePB([override("canonical", "Oakwood Academy", year=2027)], [mapping("oakwood", "Oakwood Academy")])
+
+        gaps = await service(pb).get_gaps("school", 2026)
+
+        assert [gap.name for gap in gaps.canonical_no_coords] == ["Oakwood Academy"]
+        assert "year <= 2027" in pb.overrides.get_full_list.call_args.kwargs["query_params"]["filter"]
+
+    async def test_this_seasons_newer_save_wins_over_next_seasons(self) -> None:
+        pb = FakePB(
+            [override("rejected", "Oakwood Academy", year=2027), override("canonical", "Oakwood Academy")],
+            [mapping("oakwood", "Oakwood Academy")],
+        )
+
+        gaps = await service(pb).get_gaps("school", 2026)
+
+        assert [gap.name for gap in gaps.canonical_no_coords] == ["Oakwood Academy"]
+
+    async def test_a_save_moves_last_seasons_campers_while_it_is_still_synced(self) -> None:
+        for save in ("merge", "map", "reject"):
+            pb = FakePB(mappings=[mapping("oaks", "The Oaks", id="m27", year=2027), mapping("oaks", "The Oaks")])
+            geo = service(pb)
+
+            if save == "merge":
+                await geo.merge_canonical("The Oaks", "Oakwood Academy", "school", 2027, EDITOR)
+            elif save == "map":
+                body = resolve("alias", "The Oaks", "Oakwood Academy").model_copy(update={"year": 2027})
+                await geo.create_override(body, EDITOR)
+            else:
+                await geo.reject_suggested("The Oaks", "school", 2027, EDITOR)
+
+            query = pb.mappings.get_full_list.call_args.kwargs["query_params"]["filter"]
+            assert "(year = 2027 || year = 2026)" in query
+            changed = pb.mappings.delete if save == "reject" else pb.mappings.update
+            assert [call.args[0] for call in changed.call_args_list] == ["m27", "m1"]
+
+    async def test_a_closed_season_is_left_as_it_is(self) -> None:
+        pb = FakePB()
+
+        await service(pb).merge_canonical("The Oaks", "Oakwood Academy", "school", 2026, EDITOR)
+
+        query = pb.mappings.get_full_list.call_args.kwargs["query_params"]["filter"]
+        assert "year = 2026" in query
+        assert "2025" not in query
 
 
 class TestTheMapsOwnRead:
@@ -226,7 +276,7 @@ class TestTheMapsOwnRead:
         assert [place.model_dump() for place in places] == [
             {"category": "school", "name": "Oakwood Academy", "lat": 37.5, "lng": -122.0}
         ]
-        assert "year <= 2026" in pb.overrides.get_full_list.call_args.kwargs["query_params"]["filter"]
+        assert "year <= 2027" in pb.overrides.get_full_list.call_args.kwargs["query_params"]["filter"]
 
     async def test_a_corrected_spot_replaces_the_older_one(self) -> None:
         pb = FakePB(
@@ -239,7 +289,7 @@ class TestTheMapsOwnRead:
         places = await service(pb).place_coords(2026)
 
         assert [(place.lat, place.lng) for place in places] == [(38.1, -121.4)]
-        assert pb.overrides.get_full_list.call_args.kwargs["query_params"]["sort"] == "year,updated"
+        assert pb.overrides.get_full_list.call_args.kwargs["query_params"]["sort"] == "updated"
 
     async def test_a_later_row_without_coordinates_does_not_move_or_hide_the_place(self) -> None:
         pb = FakePB(

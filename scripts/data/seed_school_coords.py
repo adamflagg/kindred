@@ -42,16 +42,20 @@ This script is idempotent - running it again will overwrite the existing file.
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 from typing import Any
-
-# California FIPS state code
-CA_FIPS = "06"
 
 # Script and output paths
 SCRIPT_DIR = Path(__file__).parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 OUTPUT_PATH = REPO_ROOT / "bunking" / "geo_normalizer" / "data" / "schools.json"
+sys.path.insert(0, str(REPO_ROOT))
+
+from bunking.geo_normalizer.names import title_case  # noqa: E402
+
+# California FIPS state code
+CA_FIPS = "06"
 
 # Known private/independent schools not in NCES public data
 # Format: name -> {"coords": [lat, lon], "city": city, "state": state}
@@ -208,7 +212,7 @@ def parse_pss_file(pss_path: Path) -> list[dict[str, Any]]:
 
             schools.append(
                 {
-                    "name": name.title(),
+                    "name": title_case(name),
                     "city": city.title(),
                     "state": "CA",
                     "lat": lat,
@@ -231,7 +235,7 @@ def build_json(
     more_places: dict[str, list[dict[str, Any]]] = {}
 
     # Public names are usually ALL CAPS in the file; private ones are title-cased already
-    schools = [{**school, "name": school["name"].title()} for school in public_schools]
+    schools = [{**school, "name": title_case(school["name"])} for school in public_schools]
     for school in [*schools, *(pss_schools or [])]:
         canonical: str = school["name"]
         lower = canonical.lower()

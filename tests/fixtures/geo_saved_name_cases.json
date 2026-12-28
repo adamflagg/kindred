@@ -71,5 +71,47 @@
       "Oakwood Academy": "Oakwood Academy",
       "Riverside Elementary": "Riverside Elementary"
     }
+  },
+  {
+    "case": "a save for next season counts for this one too",
+    "season": 2026,
+    "rows": [
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School", "year": 2027 },
+      { "kind": "mapping", "from": "The Oaks", "to": "Oakwood Academy", "year": 2027 }
+    ],
+    "leads": { "Oakwood Academy": "Oakwood Day School", "The Oaks": "Oakwood Day School" }
+  },
+  {
+    "case": "a save for the season after next does not",
+    "season": 2026,
+    "rows": [{ "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School", "year": 2028 }],
+    "leads": { "Oakwood Academy": "Oakwood Academy" }
+  },
+  {
+    "case": "a newer save for next season replaces this season's own",
+    "season": 2026,
+    "rows": [
+      { "kind": "mapping", "from": "Oakwood Academy", "to": "Riverside Elementary", "year": 2026 },
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School", "year": 2027 }
+    ],
+    "leads": { "Oakwood Academy": "Oakwood Day School" }
+  },
+  {
+    "case": "a newer save for this season replaces the one for next season",
+    "season": 2026,
+    "rows": [
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School", "year": 2027 },
+      { "kind": "mapping", "from": "Oakwood Academy", "to": "Riverside Elementary", "year": 2026 }
+    ],
+    "leads": { "Oakwood Academy": "Riverside Elementary" }
+  },
+  {
+    "case": "a later season's save wins however old it is",
+    "season": 2027,
+    "rows": [
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School", "year": 2027 },
+      { "kind": "mapping", "from": "Oakwood Academy", "to": "Riverside Elementary", "year": 2026 }
+    ],
+    "leads": { "Oakwood Academy": "Oakwood Day School" }
   }
 ]

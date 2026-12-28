@@ -20,9 +20,9 @@ function listed(words: ReadonlyArray<string | number>): string {
   return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} and ${last}`
 }
 
-/** "Merged Mar 1, 2026 by Emma Johnson · from season 2026 on": a saved name holds for its season and every later one. */
+/** "Merged Mar 1, 2026 by Emma Johnson · from season 2025 on": saved with 2026 open, it counts for 2025 too. */
 export function savedLine(item: SavedNameItem): string {
-  return `${DID[item.kind][0]} ${savedOn(item)} · from season ${String(item.year)} on`
+  return `${DID[item.kind][0]} ${savedOn(item)} · from season ${String(item.counts_from)} on`
 }
 
 export interface UndoWords {
@@ -69,7 +69,7 @@ function approvalWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'>
 }
 
 function approvalLines(item: SavedNameItem): string[] {
-  const { name, year, replaced, kept_from: from, drops_name, drops_spot } = item
+  const { name, counts_from: first, replaced, kept_from: from, drops_name, drops_spot } = item
   const nothing = drops_spot ? '' : 'Nothing changes. '
   if (replaced) {
     return [
@@ -78,7 +78,7 @@ function approvalLines(item: SavedNameItem): string[] {
     ]
   }
   const offTheMap = drops_spot ? ['It leaves the map: the spot saved for it goes too.'] : []
-  if (from !== null && from <= year) {
+  if (from !== null && from <= first) {
     return [`${nothing}Another saved choice keeps ${named(name)} a known place.`, ...offTheMap]
   }
   if (!drops_name) {
@@ -86,7 +86,7 @@ function approvalLines(item: SavedNameItem): string[] {
   }
   const unresolved = `${named(name)} is not a known place any more and is back among the names to match.`
   if (from === null) return [unresolved, ...offTheMap, 'Campers still count as it.']
-  const before = Array.from({ length: from - year }, (_, i) => year + i)
+  const before = Array.from({ length: from - first }, (_, i) => first + i)
   return [
     `In ${span(before)} ${unresolved}`,
     `From season ${String(from)} on another saved choice keeps it a known place.`,
