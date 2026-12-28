@@ -827,13 +827,14 @@ export function LodgingBoard({
       <BoardMorphBoundary slotCodes={slotCodes} unitsByCode={unitsByCode} />
       <div
         className="flex flex-col gap-3"
+        // As on the summer board: what `boardCovers` takes as the board itself.
+        data-board-wrapper
         // Board notes: hides the empty-card ghost corner and makes every corner
         // inert for the length of ANY drag (index.css), without re-rendering a
         // memo'd card.
         data-dragging={dragging !== null || draggingMergeUnit !== null ? '' : undefined}
       >
-        {/* What `boardCovers` takes as the board itself: the cabins, not the side panels, which are drawn over them. */}
-        <Card className="overflow-hidden" data={{ 'data-board-wrapper': '' }}>
+        <Card className="overflow-hidden">
           <div className="flex flex-col gap-5 p-3">
             {board.areas.length === 0 ? (
               <EmptyPanel

@@ -18,8 +18,11 @@ export const DRAG_PICTURE = 'board-drag-picture'
 /** A message is gone in seconds, so a drop goes past it too. */
 const SEEN_THROUGH = `.${DRAG_PICTURE}, [data-rht-toaster]`
 
-/** The two places that take a drop: the cabins, and the list of people to place floating over them. */
-const SURFACE = '[data-board-wrapper], [data-floating-badge]'
+/**
+ * The two places that take a drop, the cabins and the list of people to place floating over them, and the side panel,
+ * which takes none. The weekend board draws its list and its panels inside its own wrapper, so the nearest one counts.
+ */
+const SURFACE = '[data-board-wrapper], [data-floating-badge], [data-panel]'
 
 /** The element on top at a point of the window; undefined outside it. */
 function topAt(x: number, y: number): Element | undefined {
