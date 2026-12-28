@@ -50,6 +50,7 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       actions: ${{ steps.filter.outputs.actions }}
       aidMutation: ${{ steps.filter.outputs.aidMutation }}
+      testsPocketbase: ${{ steps.filter.outputs.testsPocketbase }}
       # Not a paths-filter result: the Go minor every setup-go step installs.
       # Every Go job already needs this job for its gate, so computing it here
       # costs no extra job and no extra checkout.
@@ -564,6 +565,21 @@ jobs:
             - 'scripts/ci/mutation_gate.py'
             - 'pyproject.toml'
             - 'uv.lock'
+            - '.github/workflows/ci.yml'
+          # tests-pocketbase: its tests, the API code they call, and the server
+          # they build and start. Not the shared `go` filter: a job gated on that
+          # one reruns every -race shard when its own definition changes.
+          testsPocketbase:
+            - 'tests/integration/pocketbase/**'
+            - 'tests/integration/*.py'
+            - 'tests/*.py'
+            - 'api/**'
+            - 'bunking/**'
+            - 'pocketbase/**'
+            - 'go.work'
+            - 'pyproject.toml'
+            - 'uv.lock'
+            - '.python-version'
             - '.github/workflows/ci.yml'
 
     # Rule: pocketbase/go.mod picks the minor; every build uses the latest
@@ -1553,6 +1569,64 @@ jobs:
       # --tb=short already come from addopts.
       run: uv run pytest tests/ -n 2 --dist worksteal
 
+  # The API against a real PocketBase. The tests start one themselves, new and
+  # empty with every migration applied, so this job needs the binary and nothing else.
+  tests-pocketbase:
+    name: Python Tests (real PocketBase)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.testsPocketbase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup Go
+      id: setup-go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: ${{ needs.detect-changes.outputs.go_minor }}
+        check-latest: true
+        cache: false
+
+    # Restore only: Go Lint alone saves the go-mod- entry (see its job for why).
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+
+    - name: Build PocketBase
+      working-directory: ./pocketbase
+      run: go build -o pocketbase .
+
+    - name: Setup Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version-file: '.python-version'
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        prune-cache: true
+
+    - name: Install Python dependencies
+      run: uv sync --frozen
+
+    - name: Run the tests that need a real PocketBase
+      env:
+        # Said out loud: with this set and no binary, the tests fail instead of skipping.
+        SKIP_POCKETBASE_TESTS: "false"
+      run: uv run pytest tests/integration/pocketbase
+
   # Aid mutation gate (owner, 2026-12-07)
   #
   # Every mutant mutmut makes on a line this PR changed in bunking/financial_aid/
@@ -2276,7 +2350,7 @@ jobs:
   # Summary job - gate for PR merges
   summary:
     name: CI Gate
-    needs: [detect-changes, guards, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, mutation-aid]
+    needs: [detect-changes, guards, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit, security-lint, dependency-review, tests-python, tests-pocketbase, tests-go, tests-migrations, tests-frontend, guide-build, mutation-aid]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -2313,6 +2387,7 @@ jobs:
         DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
         EVENT_NAME: ${{ github.event_name }}
         TESTS_PYTHON: ${{ needs.tests-python.result }}
+        TESTS_POCKETBASE: ${{ needs.tests-pocketbase.result }}
         MUTATION_AID: ${{ needs.mutation-aid.result }}
         TESTS_GO: ${{ needs.tests-go.result }}
         TESTS_MIGRATIONS: ${{ needs.tests-migrations.result }}
@@ -2451,6 +2526,10 @@ jobs:
         fi
         if [ "$TESTS_PYTHON" != "success" ] && [ "$TESTS_PYTHON" != "skipped" ]; then
           echo "Python tests failed!"
+          exit 1
+        fi
+        if [ "$TESTS_POCKETBASE" != "success" ] && [ "$TESTS_POCKETBASE" != "skipped" ]; then
+          echo "::error::Python tests against a real PocketBase failed! See the tests-pocketbase job."
           exit 1
         fi
         if [ "$MUTATION_AID" != "success" ] && [ "$MUTATION_AID" != "skipped" ]; then
