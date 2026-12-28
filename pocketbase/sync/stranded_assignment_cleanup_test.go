@@ -138,7 +138,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	sessions := core.NewBaseCollection("camp_sessions")
 	sessions.Fields.Add(&core.NumberField{Name: "cm_id", Required: true})
 	sessions.Fields.Add(&core.NumberField{Name: "year"})
-	// Needed by BuildHouseholdSessionIndex/BuildPersonSessionIndex (the lodging
+	// Needed by buildHouseholdSessionIndex/buildPersonSessionIndex (the lodging
 	// pass reuses them, see #2028) -- unset on the existing bunk-only fixtures,
 	// which is fine: LoadSessionWindows' `session_type = 'family'`/`'adult'`
 	// filter then matches nothing, so those tests' lodging pass is a no-op.
@@ -164,7 +164,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 
 	persons := core.NewBaseCollection("persons")
 	persons.Fields.Add(&core.NumberField{Name: "cm_id", Required: true})
-	// household_id/household/year: BuildHouseholdSessionIndex's loadPersonHouseholds
+	// household_id/household/year: buildHouseholdSessionIndex's loadPersonHouseholds
 	// reads both household pointers from this collection.
 	persons.Fields.Add(&core.NumberField{Name: "household_id"})
 	persons.Fields.Add(&core.RelationField{Name: "household", CollectionId: households.Id, MaxSelect: 1})
@@ -200,7 +200,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	attendees := core.NewBaseCollection("attendees")
 	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
-	// BuildHouseholdSessionIndex/BuildPersonSessionIndex key off person_id (the
+	// buildHouseholdSessionIndex/buildPersonSessionIndex key off person_id (the
 	// CampMinder id), not the `person` relation -- see buildSessionIndexes.
 	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
@@ -254,7 +254,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 }
 
 // addLodgingSession seeds a camp_sessions row with the fields
-// BuildHouseholdSessionIndex/BuildPersonSessionIndex need, which the bunk-only
+// buildHouseholdSessionIndex/buildPersonSessionIndex need, which the bunk-only
 // sessions above deliberately omit.
 func addLodgingSession(t *testing.T, app core.App, cmID int, sessionType string, year int) *core.Record {
 	t.Helper()
@@ -744,7 +744,7 @@ func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 // --- #2028: lodging enrollment-orphan pass ---
 //
 // The weekend mirror of the enrollment-orphan half above, built from
-// BuildHouseholdSessionIndex/BuildPersonSessionIndex rather than a second
+// buildHouseholdSessionIndex/buildPersonSessionIndex rather than a second
 // attendees query (see #2028's insistence on reuse over re-derivation).
 
 func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t *testing.T) {

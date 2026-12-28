@@ -1549,10 +1549,10 @@ func TestSyncRunPersistsTheSessionItWasStartedFor(t *testing.T) {
 	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
-	if err := o.RunSyncSequenceWithServices(
-		context.Background(), []string{jobID}, nil, "1000001",
+	if err := o.RunSyncSequence(
+		context.Background(), []string{jobID}, nil, newBatch(triggerManual).forSession("1000001"),
 	); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 
 	recs := waitForSyncRuns(t, app, 1)
@@ -1598,10 +1598,10 @@ func TestLastRecordedRunsRehydratesTheSession(t *testing.T) {
 	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
-	if err := o.RunSyncSequenceWithServices(
-		context.Background(), []string{jobID}, nil, "1000001",
+	if err := o.RunSyncSequence(
+		context.Background(), []string{jobID}, nil, newBatch(triggerManual).forSession("1000001"),
 	); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 	waitForSyncRuns(t, app, 1)
 
@@ -1632,10 +1632,10 @@ func TestSyncRunStoresAllAsUnscoped(t *testing.T) {
 	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
-	if err := o.RunSyncSequenceWithServices(
-		context.Background(), []string{jobID}, nil, DefaultSession,
+	if err := o.RunSyncSequence(
+		context.Background(), []string{jobID}, nil, newBatch(triggerManual).forSession(DefaultSession),
 	); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 
 	recs := waitForSyncRuns(t, app, 1)
@@ -1668,10 +1668,10 @@ func TestSyncRunStoresACanonicalSessionID(t *testing.T) {
 	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
-	if err := o.RunSyncSequenceWithServices(
-		context.Background(), []string{jobID}, nil, "0100001",
+	if err := o.RunSyncSequence(
+		context.Background(), []string{jobID}, nil, newBatch(triggerManual).forSession("0100001"),
 	); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 
 	recs := waitForSyncRuns(t, app, 1)

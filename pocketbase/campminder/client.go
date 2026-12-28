@@ -929,16 +929,10 @@ func parseRateLimitHint(body string) (int, bool) {
 	return 0, false
 }
 
-// parseRateLimitSeconds returns the hinted wait plus a 5 second buffer (clamped at
-// rateLimitMaxHintedWait against a malformed or absurd hint), or 60 seconds when the body
-// carries no hint. It is parseRateLimitSecondsFor without a header; the auth and pre-built-URL
-// retry loops call that form.
-func (c *Client) parseRateLimitSeconds(body string) int {
-	return c.parseRateLimitSecondsFor(body, nil)
-}
-
-// parseRateLimitSecondsFor is parseRateLimitSeconds that falls back to the Retry-After header
-// (seconds, same +5 buffer and clamp) when the body carries no hint.
+// parseRateLimitSecondsFor returns the body's hinted wait plus a 5 second buffer (clamped at
+// rateLimitMaxHintedWait against a malformed or absurd hint), else the Retry-After header's
+// (seconds, same buffer and clamp), or 60 seconds when neither carries a hint. The auth and
+// pre-built-URL retry loops call it.
 func (c *Client) parseRateLimitSecondsFor(body string, h http.Header) int {
 	seconds, ok := parseRateLimitHint(body)
 	if !ok {

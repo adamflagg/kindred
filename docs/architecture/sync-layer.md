@@ -59,8 +59,8 @@ it could not tell them apart. Everything downstream (`sync_runs.service`, `runni
 `syncJobMeta` is the single declaration every sync queue derives from — the daily cron, the
 hourly cron, the weekly custom-values cron, an admin-triggered phase run, and a unified full
 run are all _computed_ from this table's rows, not separately registered. The helpers that do
-the deriving (`cadenceQueue`, `inPhaseWithTrigger`, `jobsWithTrigger`, `hasTrigger`,
-`available`, `orderQueue`) live in `sync/registry.go`.
+the deriving (`cadenceQueue`, `inPhaseWithTrigger`, `hasTrigger`, `available`, `orderQueue`)
+live in `sync/registry.go`.
 
 | Location                                 | Action                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -662,6 +662,17 @@ nightly sync stops deleting what CampMinder stops returning.
   households and sessions as before, so no past number moves. A retired enrollment (an attendees
   row) is the exception: every count skips it, metrics included, as it skipped the deleted row it
   replaces (NG-02). This summer's bunking board and the solver are unaffected.
+
+### A refused clean-up fails the run
+
+When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
+(`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
+counts. The rows the run did receive are written. Two jobs still end as successful on a wholly empty
+list, with nothing swept: `bunk_plans` and `bunk_assignments`. A sweep, or a pass that links rows after
+they are written, whose own database read or write fails also fails the run: a guarded sweep under the
+same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
+Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
+sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
 
 ### Financial transactions: rolling seasons and the one-off backfill
 

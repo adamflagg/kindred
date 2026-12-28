@@ -1,8 +1,8 @@
 """TDD tests for api.utils.location_label (kindred#2755).
 
-One helper owns the "a person's city/state label" rule shared with Go's
-`PersonLocation`/`PersonLocationCityOnly` (pocketbase/sync/location_label.go)
-and the frontend's `personLocation` (frontend/src/utils/addressUtils.ts):
+One helper owns the "a person's city/state label" rule shared with the
+frontend's `personLocation` (frontend/src/utils/addressUtils.ts) and, for the
+city alone, Go's `PersonLocationCityOnly` (pocketbase/sync/location_label.go):
 
 1. normalized_city, when non-blank, IS the whole label.
 2. Otherwise compose address_city + address_state.

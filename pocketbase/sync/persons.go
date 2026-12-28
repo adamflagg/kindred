@@ -1465,6 +1465,7 @@ func (s *PersonsSync) updateAttendeeRelations(year int) error {
 	filter := fmt.Sprintf("year = %d && person_id > 0 && person = ''", year)
 	records, err := s.App.FindRecordsByFilter("attendees", filter, "", 0, 0)
 	if err != nil {
+		s.attendeeRelationStats.Errors++ // the caller only logs this, and no link was written
 		return fmt.Errorf("querying attendees for relation update: %w", err)
 	}
 
@@ -1483,7 +1484,12 @@ func (s *PersonsSync) updateAttendeeRelations(year int) error {
 			// Lookup the person by CM ID and year
 			personFilter := fmt.Sprintf("cm_id = %d && year = %d", int(personCMID), year)
 			personRecords, err := s.App.FindRecordsByFilter("persons", personFilter, "", 1, 0)
-			if err == nil && len(personRecords) > 0 {
+			if err != nil {
+				slog.Error("Error finding the person of an attendee", "personCMID", int(personCMID), "error", err)
+				errCount++
+				continue
+			}
+			if len(personRecords) > 0 {
 				attendee.Set("person", personRecords[0].Id)
 				if s.DryRun {
 					updated++
@@ -1632,44 +1638,6 @@ func (s *PersonsSync) extractTagIDsWithYearFilter(
 				if !seen[tagID] {
 					seen[tagID] = true
 					tagIDs = append(tagIDs, tagID)
-				}
-			}
-		}
-	}
-
-	return tagIDs
-}
-
-// extractTagIDs extracts PocketBase tag definition IDs from person data
-// Returns nil if no tags, empty slice if Tags array is empty
-// tagDefsByName maps tag name -> PocketBase ID
-// Note: CampMinder may return duplicate tags - we deduplicate here to match PocketBase behavior
-func (s *PersonsSync) extractTagIDs(personData map[string]any, tagDefsByName map[string]string) []string {
-	tagsRaw, ok := personData["Tags"]
-	if !ok || tagsRaw == nil {
-		return nil
-	}
-
-	tagsArray, ok := tagsRaw.([]any)
-	if !ok {
-		return nil
-	}
-
-	if len(tagsArray) == 0 {
-		return []string{}
-	}
-
-	// Use map to deduplicate - CampMinder sometimes returns duplicate tags
-	seen := make(map[string]bool)
-	var tagIDs []string
-	for _, tagRaw := range tagsArray {
-		if tag, ok := tagRaw.(map[string]any); ok {
-			if name, ok := tag["Name"].(string); ok && name != "" {
-				if tagID, exists := tagDefsByName[name]; exists {
-					if !seen[tagID] {
-						seen[tagID] = true
-						tagIDs = append(tagIDs, tagID)
-					}
 				}
 			}
 		}
@@ -1863,6 +1831,7 @@ func (s *PersonsSync) updatePersonHouseholdRelations(
 
 	records, err := s.App.FindRecordsByFilter("persons", "year = {:year}", "", 0, 0, dbx.Params{"year": year})
 	if err != nil {
+		s.householdRelationStats.Errors++ // the caller only logs this, and no link was written
 		return fmt.Errorf("querying persons for household relation update: %w", err)
 	}
 

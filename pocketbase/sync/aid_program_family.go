@@ -2,7 +2,6 @@ package sync
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -20,11 +19,6 @@ const (
 	programFamilyFamilySchool = "family_school"
 	programFamilyOther        = "other"
 )
-
-var aidProgramFamilies = []string{
-	programFamilySummer, programFamilyQuest, programFamilyTeen, programFamilyBMitzvah,
-	programFamilyFamilyCamp, programFamilyAdultWeekend, programFamilyFamilySchool, programFamilyOther,
-}
 
 // sessionTypeProgramFamily is the DEFAULT map from camp_sessions.session_type
 // (the values sessions.go assigns) to a program family. Sub-project 3's program
@@ -52,10 +46,6 @@ func programFamilyForSessionType(sessionType string) string {
 		return family
 	}
 	return programFamilyOther
-}
-
-func isAidProgramFamily(v string) bool {
-	return slices.Contains(aidProgramFamilies, v)
 }
 
 // aidWhitespaceClass matches everything Python's Unicode-aware `\s` matches:

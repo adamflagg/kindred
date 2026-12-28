@@ -188,9 +188,9 @@ func TestRefreshHousingLeavesRegisteredSingletonUntouched(t *testing.T) {
 
 	scoped := &sessionSpy{name: jobID, session: "1001"}
 
-	if err := o.RunSyncSequenceWithServices(context.Background(),
-		[]string{jobID}, map[string]Service{jobID: scoped}, ""); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+	if err := o.RunSyncSequence(context.Background(),
+		[]string{jobID}, map[string]Service{jobID: scoped}, newBatch(triggerManual)); err != nil {
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 
 	if registered.session != DefaultSession {
@@ -217,8 +217,8 @@ func TestRunSyncSequenceNilOverridesUsesRegistry(t *testing.T) {
 	registered := &sessionSpy{name: "spy", session: DefaultSession}
 	o.RegisterService("spy", registered)
 
-	if err := o.RunSyncSequenceWithServices(context.Background(), []string{"spy"}, nil, ""); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+	if err := o.RunSyncSequence(context.Background(), []string{"spy"}, nil, newBatch(triggerManual)); err != nil {
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 	if !registered.ran {
 		t.Error("registered service did not run with nil overrides")
@@ -426,9 +426,9 @@ func TestScopedRunCarriesItsSession(t *testing.T) {
 	o.RegisterService(jobID, &sessionSpy{name: jobID, session: DefaultSession})
 
 	scoped := &sessionSpy{name: jobID, session: "1001"}
-	if err := o.RunSyncSequenceWithServices(context.Background(),
-		[]string{jobID}, map[string]Service{jobID: scoped}, "1001"); err != nil {
-		t.Fatalf("RunSyncSequenceWithServices: %v", err)
+	if err := o.RunSyncSequence(context.Background(),
+		[]string{jobID}, map[string]Service{jobID: scoped}, newBatch(triggerManual).forSession("1001")); err != nil {
+		t.Fatalf("RunSyncSequence: %v", err)
 	}
 
 	o.mu.RLock()
@@ -455,7 +455,7 @@ func TestUnscopedRunCarriesNoSession(t *testing.T) {
 	const jobID = "person_custom_values_family_camp"
 	o.RegisterService(jobID, &sessionSpy{name: jobID, session: DefaultSession})
 
-	if err := o.RunSyncSequence(context.Background(), []string{jobID}); err != nil {
+	if err := o.RunSyncSequence(context.Background(), []string{jobID}, nil, newBatch(triggerManual)); err != nil {
 		t.Fatalf("RunSyncSequence: %v", err)
 	}
 

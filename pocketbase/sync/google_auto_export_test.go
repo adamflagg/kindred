@@ -70,7 +70,7 @@ func TestAPausedExportNeverRunsByItself(t *testing.T) {
 		_ = o.RunHourlySync(ctx)
 		_ = o.RunDailySync(ctx)
 		_ = o.RunWeeklySync(ctx)
-		_ = o.RunCustomValuesSync(ctx)
+		o.runCustomValuesPass()
 		for _, year := range []int{0, pausedPrior, pausedOlder} {
 			if err := o.RunSyncWithOptions(ctx, Options{Year: year}); err != nil {
 				t.Fatal(err)

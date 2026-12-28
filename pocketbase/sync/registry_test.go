@@ -797,28 +797,21 @@ func TestStandaloneRunClearsTheFilter(t *testing.T) {
 	o.RegisterService("multi_workbook_export", exp)
 
 	exp.SetChangedCollections(map[string]bool{"persons": true}) // leftover from a queue
-	if err := o.RunSingleSync(context.Background(), "multi_workbook_export"); err != nil {
+	if err := o.runJobToEnd(context.Background(), "multi_workbook_export", newBatch(triggerManual), nil); err != nil {
 		t.Fatal(err)
 	}
 	if exp.changed != nil {
-		t.Errorf("RunSingleSync must CLEAR the filter, got %v", exp.changed)
+		t.Errorf("a standalone run must CLEAR the filter, got %v", exp.changed)
 	}
-
-	// RunSingleSync never waits for its background Sync() to finish (see runSingleSyncInternal),
-	// and newExportWithFakeWriter's throwaway app registers t.Cleanup(app.Cleanup). Without this
-	// wait, the test can return and let that cleanup tear the app down concurrently with the
-	// still-running Sync() reading it -- a real, -race-catchable hazard, not merely theoretical
-	// (reproduced empirically while writing this test).
-	waitForSyncToFinish(t, o, "multi_workbook_export")
 }
 
 // TestStandaloneRunResetsYear is TestStandaloneRunClearsTheFilter's twin for YearSetter -- the
-// controller correction requiring RunSingleSync to set BOTH the filter and the year
+// controller correction requiring a standalone run to set BOTH the filter and the year
 // explicitly, not just the changed-collections filter. MultiWorkbookExport is reachable both
 // from the dedicated multi-workbook-export button (fixed by
 // TestHandleMultiWorkbookExportDefaultBranchResetsYear) and from the generic "run any single
 // sync service" endpoint (api.go's handleIndividualSync, which calls
-// orchestrator.RunSingleSync directly) -- this is that second, previously-unfixed read path.
+// orchestrator.runJobToEnd) -- this is that second, previously-unfixed read path.
 //
 // Registered in serialGroups: newExportWithFakeWriter calls t.Setenv.
 func TestStandaloneRunResetsYear(t *testing.T) {
@@ -828,15 +821,12 @@ func TestStandaloneRunResetsYear(t *testing.T) {
 	exp.SetYear(2019) // leftover historical year from a prior queued run
 	o.RegisterService("multi_workbook_export", exp)
 
-	if err := o.RunSingleSync(context.Background(), "multi_workbook_export"); err != nil {
+	if err := o.runJobToEnd(context.Background(), "multi_workbook_export", newBatch(triggerManual), nil); err != nil {
 		t.Fatal(err)
 	}
 	if exp.year != 2025 {
-		t.Errorf("RunSingleSync must reset the year to the current season (2025), got %d", exp.year)
+		t.Errorf("a standalone run must reset the year to the current season (2025), got %d", exp.year)
 	}
-
-	// See TestStandaloneRunClearsTheFilter's identical wait for why this is needed.
-	waitForSyncToFinish(t, o, "multi_workbook_export")
 }
 
 // waitForSyncToFinish blocks until syncType's currently-running background sync (as started by
@@ -878,7 +868,7 @@ func (s *changedCollectionsSpy) SetChangedCollections(changed map[string]bool) {
 // TestQueueScopesChangedCollectionsToItsBatch drives two real completions through the same
 // batch via runSyncAndWait -- the function every queue in this file (and both of api.go's
 // queued-run handlers) routes through -- and proves two things at once: that
-// runSingleSyncInternal's completion path (applyCompletionStatus call site 1) records the
+// startSingleSync's completion path (applyCompletionStatus call site 1) records the
 // first job's change into the batch, and that runSyncAndWait then hands exactly that batch's
 // own set, not the process's whole history, to the next ChangedCollectionsAware job in the
 // same batch.
@@ -974,8 +964,7 @@ func TestRunSyncAndWaitSetsYearFromOrigin(t *testing.T) {
 // YearSetter's year unset and let its OWN Sync() fail closed on the identical
 // ParseSeasonYear() call (see MultiWorkbookExport.Sync()) -- not abort the rest of the batch.
 // Aborting ~27 services because one gated optional job cannot resolve its year would be the
-// wrong blast radius; that ruling was right for RunSingleSync, where the one service IS the
-// whole run, but does not transfer to a queue. Before this ruling, nothing pinned it as
+// wrong blast radius. Before this ruling, nothing pinned it as
 // behavior rather than as prose in the ledger -- a revert to a whole-batch abort would not
 // have been caught.
 //
@@ -1048,7 +1037,7 @@ func TestWeeklySyncResetsAStaleExportYear(t *testing.T) {
 
 // TestRunSingleSyncWithServiceRecordsBatchChange pins applyCompletionStatus call site 2:
 // RunSingleSyncWithService must route its completion through recordBatchChange exactly like
-// runSingleSyncInternal does, or a request-scoped run (kindred#1881/#2105's pattern) silently
+// startSingleSync does, or a request-scoped run (kindred#1881/#2105's pattern) silently
 // under-reports its own batch's changes.
 func TestRunSingleSyncWithServiceRecordsBatchChange(t *testing.T) {
 	t.Parallel()
@@ -1149,18 +1138,19 @@ func TestBatchChangedEntryDeletedWhenQueueCompletes(t *testing.T) {
 		assertEmpty(t, o)
 	})
 
-	t.Run("RunCustomValuesSync", func(t *testing.T) {
+	t.Run("custom values pass", func(t *testing.T) {
 		t.Parallel()
 		o := NewOrchestrator(nil)
 		o.SetJobSpacing(0)
-		// Both jobs run in parallel (see RunCustomValuesSync's doc comment) and its errors
-		// are errors.Join'd rather than logged-and-continued like the other queues, so both
-		// need a registered service or the run itself returns a non-nil error.
-		o.RegisterService("person_custom_values", &MockService{name: "person_custom_values", stats: Stats{Created: 1}})
-		o.RegisterService("household_custom_values", &MockService{name: "household_custom_values", stats: Stats{}})
+		persons := &MockService{name: "person_custom_values", stats: Stats{Created: 1}}
+		households := &MockService{name: "household_custom_values", stats: Stats{}}
+		o.RegisterService("person_custom_values", persons)
+		o.RegisterService("household_custom_values", households)
 
-		if err := o.RunCustomValuesSync(context.Background()); err != nil {
-			t.Fatalf("RunCustomValuesSync: %v", err)
+		// The pass only logs a job's error, so prove that both jobs ran.
+		o.runCustomValuesPass()
+		if p, h := persons.callCount.Load(), households.callCount.Load(); p != 1 || h != 1 {
+			t.Errorf("person_custom_values ran %d times and household_custom_values %d, want 1 each", p, h)
 		}
 		assertEmpty(t, o)
 	})
@@ -1204,7 +1194,7 @@ func TestBatchChangedEntryDeletedWhenQueueCompletes(t *testing.T) {
 }
 
 // =============================================================================
-// Task 12 fix round 1: close the batchChanged leak, fail closed on the season
+// Task 12 fix round 1: close the batchChanged leak
 // =============================================================================
 
 // TestRunSingleSyncDoesNotLeakIntoBatchChanged pins fix-round-1 correction #1 (Critical).
@@ -1255,33 +1245,6 @@ func TestRunSingleSyncWithServiceDoesNotLeakIntoBatchChanged(t *testing.T) {
 			t.Errorf("expected batchChanged to hold no entries after a non-queue completion, got %d", n)
 		}
 	})
-}
-
-// TestStandaloneRunFailsClosedOnUnresolvableSeason pins fix-round-1 correction #2 (Important).
-// Swallowing ParseSeasonYear()'s error and proceeding would leave a YearSetter service pinned
-// to whatever year a prior queue left on it -- the exact insufficiency Task 11 established as
-// not good enough, and the reason RunSingleSync resets the year explicitly at all. A run that
-// can't resolve the current season must refuse outright, matching every other season-resolving
-// caller in this file (handleIndividualSync, the "unified" queue branch) and
-// MultiWorkbookExport.Sync() itself.
-func TestStandaloneRunFailsClosedOnUnresolvableSeason(t *testing.T) {
-	o := newTestOrchestrator(t)
-	exp := newExportWithFakeWriter(t) // sets CAMPMINDER_SEASON_ID=2025 momentarily; exp.year=2025
-	o.RegisterService("multi_workbook_export", exp)
-
-	exp.SetYear(2019)                       // leftover historical year from a prior queued run
-	t.Setenv("CAMPMINDER_SEASON_ID", "abc") // now unresolvable (an unset var resolves by the rule)
-
-	err := o.RunSingleSync(context.Background(), "multi_workbook_export")
-	if err == nil {
-		t.Fatal("expected RunSingleSync to refuse when the current season can't be resolved")
-	}
-	if exp.year != 2019 {
-		t.Errorf("a refused run must not touch the stale year, got %d, want 2019", exp.year)
-	}
-	if o.IsRunning("multi_workbook_export") {
-		t.Error("a refused run must never start -- IsRunning should be false")
-	}
 }
 
 // =============================================================================
@@ -1391,7 +1354,7 @@ func TestExportRunsExactlyOnceInADailyRun(t *testing.T) {
 // Run Sync -- resolves to Options{Services: []string{"multi_workbook_export"}} and goes
 // through RunSyncWithOptions, which used to registerBatch unconditionally. A batch of one has
 // nothing that could have run before it to change anything, so it must behave exactly like
-// RunSingleSync's standalone case and receive a nil filter ("export everything"), not the
+// a standalone run and receive a nil filter ("export everything"), not the
 // non-nil empty map a registered-but-untouched batch produces ("export nothing"). At bcceb6e6
 // this wrote 0 of 18 sheets while returning nil and reporting success -- a regression from
 // ba27120a, where the same request exported everything.

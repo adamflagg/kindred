@@ -1,6 +1,9 @@
 package sync
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestProgramFamilyForSessionType(t *testing.T) {
 	t.Parallel()
@@ -34,16 +37,13 @@ func TestProgramFamilyForSessionType(t *testing.T) {
 	}
 }
 
-func TestIsAidProgramFamily(t *testing.T) {
+// TestAidVocabularyMatchesMigration checks only the families in aidProgramFamilies, so a family
+// left out of that list would never be checked against the migration.
+func TestAidProgramFamiliesIsComplete(t *testing.T) {
 	t.Parallel()
-	for _, f := range aidProgramFamilies {
-		if !isAidProgramFamily(f) {
-			t.Errorf("%q must be a program family", f)
-		}
-	}
-	for _, f := range []string{"", "Summer", "ambiguous", "unattributed"} {
-		if isAidProgramFamily(f) {
-			t.Errorf("%q must not be a program family", f)
+	for sessionType, family := range sessionTypeProgramFamily {
+		if !slices.Contains(aidProgramFamilies, family) {
+			t.Errorf("%q maps to %q, which aidProgramFamilies does not list", sessionType, family)
 		}
 	}
 	if len(aidProgramFamilies) != 8 {

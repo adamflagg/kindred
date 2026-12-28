@@ -904,8 +904,8 @@ func TestGetReadableGlobalExports_TagDefsHasReadableName(t *testing.T) {
 func TestGetReadableExportSheetNames(t *testing.T) {
 	t.Parallel()
 	// Test getting all readable sheet names (no year needed since names are static)
-	yearNames := GetReadableYearExportSheetNames()
-	globalNames := GetReadableGlobalExportSheetNames()
+	yearNames := exportSheetNames(GetReadableYearExports())
+	globalNames := exportSheetNames(GetReadableGlobalExports())
 
 	if len(yearNames) == 0 {
 		t.Error("Expected at least one year export sheet name")

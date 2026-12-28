@@ -84,7 +84,7 @@ func TestStatusSyncTypesCoversEverySequence(t *testing.T) {
 func TestStatusSyncTypesHasNoUnknownJobs(t *testing.T) {
 	t.Parallel()
 	known := make(map[string]bool)
-	for _, meta := range GetJobMeta() {
+	for _, meta := range syncJobMeta {
 		known[meta.ID] = true
 	}
 	for _, job := range GetWeeklySyncJobs() {

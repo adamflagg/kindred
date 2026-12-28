@@ -1021,6 +1021,7 @@ class TestFetchAdultRegAttendees:
         params = _last_query(pb)
         assert params["filter"] == (
             'session.session_type = "family_adult" && session.parent_id = 1000001 && year = 2026 && status_id = 2'
+            " && retired_at = ''"
         )
         assert params["expand"] == "person"
         assert params["sort"] == "id"

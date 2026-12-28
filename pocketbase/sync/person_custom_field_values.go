@@ -211,10 +211,9 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		s.cabinClears.noteAnswer(personPBId, askedAt, len(s.ProcessedKeys)-answeredBefore, storedAnswers[personPBId])
 	}
 
-	// Delete orphans (values no longer present in API response)
-	if err := s.deleteOrphans(year, sweptOwners); err != nil {
-		slog.Error("Error deleting orphan custom field values", "error", err)
-	}
+	// Delete orphans (values no longer present in API response). A refused sweep fails the run,
+	// below: the rows above are written.
+	sweepErr := s.deleteOrphans(year, sweptOwners)
 
 	if s.createOnly {
 		logClosedSeasonUpdatesLeft(jobName, year, s.Stats.WouldUpdate)
@@ -226,7 +225,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete(jobName)
-	return nil
+	return wrapOrphanSweepError(sweepErr)
 }
 
 // preloadPersonMapping loads CM ID -> PB ID mapping for persons in the given year
@@ -312,7 +311,7 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 		// single weekend, so scoping is a 4-5x saving on the press. "One weekend" includes
 		// the Adult Reg guests paired with it: they are on that weekend's board.
 		//
-		// Reached ONLY through a request-scoped instance (RunSyncSequenceWithServices). The
+		// Reached ONLY through a request-scoped instance (RunSyncSequence). The
 		// registered singleton the 3am cron runs is constructed with Session=DefaultSession and
 		// is never written to, so the unattended pass still spans every weekend -- which is the
 		// half TestScopeFamilyCamp_NoSession* exists to keep true.

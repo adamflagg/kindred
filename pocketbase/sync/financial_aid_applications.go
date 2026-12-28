@@ -187,7 +187,7 @@ type faApplicationData struct {
 	totalRent            float64
 
 	// countNotes holds a note per count column (num_children, num_programs) whose CampMinder
-	// answer was past the column's limit and was read as unknown (0) instead of dropping the row.
+	// answer was past the column's limit, or no number at all, and was read as unknown (0).
 	countNotes map[string]string
 
 	// Family Info
@@ -604,7 +604,7 @@ func (s *FinancialAidApplicationsSync) processApplications(
 	result := make([]*faApplicationData, 0, len(appMap))
 	for _, app := range appMap {
 		for column, note := range app.countNotes {
-			slog.Warn("Aid form count past its limit; read as unknown, row kept",
+			slog.Warn("Aid form count not read; taken as unknown, row kept",
 				"person", app.personPBID, "column", column, "note", note)
 		}
 		result = append(result, app)
@@ -631,6 +631,25 @@ func (app *faApplicationData) boundedCount(column, value string, limit int) int 
 	}
 	app.countNotes[column] = aidform.NoteCountOutOfRange + ": " + strings.TrimSpace(value)
 	return 0
+}
+
+// childrenCount reads the children answer as the adult aid form's is read (aidform.ParseCount:
+// "two", "1 child"), and as a plain number where that knows nothing ("3.5"). An answer neither
+// reads is unknown, 0, with a note. The note leaves the answer out: families type addresses here.
+func (app *faApplicationData) childrenCount(value string) int {
+	const column = "num_children"
+	if n, known, _ := aidform.ParseCount(value); known {
+		delete(app.countNotes, column)
+		return n
+	}
+	if _, isNumber := parseNumber(value); !isNumber && strings.TrimSpace(value) != "" {
+		if app.countNotes == nil {
+			app.countNotes = map[string]string{}
+		}
+		app.countNotes[column] = aidform.NoteNotNumber
+		return 0
+	}
+	return app.boundedCount(column, value, aidform.MaxCount)
 }
 
 // mapFieldToApplication maps a field value to the application data structure
@@ -814,7 +833,7 @@ func (s *FinancialAidApplicationsSync) mapFieldToApplication(app *faApplicationD
 	// Family Info
 	case "FA-Number of Children in Fam":
 		if app.numChildren == 0 {
-			app.numChildren = app.boundedCount("num_children", value, aidform.MaxCount)
+			app.numChildren = app.childrenCount(value)
 		}
 	case "FA-Single Parent":
 		if !app.singleParent {
@@ -1071,10 +1090,12 @@ func parseBoolValue(value string) bool {
 
 // parseNumberValue parses numeric values from text fields (handles currency formatting)
 func parseNumberValue(value string) float64 {
-	if value == "" {
-		return 0
-	}
+	num, _ := parseNumber(value)
+	return num
+}
 
+// parseNumber is parseNumberValue that also says whether the text was a number it could take.
+func parseNumber(value string) (num float64, ok bool) {
 	// Trim whitespace
 	clean := strings.TrimSpace(value)
 
@@ -1088,9 +1109,9 @@ func parseNumberValue(value string) float64 {
 	// non-finite value or one past aidform.MaxFigure is a typo, and stored it would fail every
 	// priced read of the season. Counts are bounded again by their own limits (boundedCount).
 	if err != nil || !plausibleFigure(num) {
-		return 0
+		return 0, false
 	}
-	return num
+	return num, true
 }
 
 // plausibleFigure is false for a figure no household has: non-finite, or past aidform.MaxFigure.
@@ -1122,6 +1143,7 @@ func (s *FinancialAidApplicationsSync) upsertApplications(
 
 		// Convert application data to map
 		recordData := app.toRecordData(year)
+		cutLongAnswers(recordData, app.personPBID)
 
 		// Check if record exists (keyed by person PB ID)
 		existingRecord := existingMap[app.personPBID]
@@ -1393,6 +1415,59 @@ func (s *FinancialAidApplicationsSync) forceWALCheckpoint() error {
 	}
 
 	return nil
+}
+
+// faTextMax is the length limit of every text column of financial_aid_applications, as migration
+// 1500000036 declares it. PocketBase refuses the whole row for one answer over its limit, and the
+// answers come from a column that takes far longer ones, so cutLongAnswers cuts to fit.
+var faTextMax = map[string]int{
+	"donation_preference":        500,
+	"donation_other":             2000,
+	"contact_first_name":         200,
+	"contact_last_name":          200,
+	"contact_email":              300,
+	"contact_phone":              50,
+	"contact_address":            500,
+	"contact_city":               100,
+	"contact_state":              100,
+	"contact_zip":                20,
+	"contact_country":            100,
+	"contact_marital_status":     100,
+	"contact_jewish":             100,
+	"parent_2_name":              300,
+	"parent_2_marital_status":    100,
+	"parent_2_jewish":            100,
+	"camper_name":                300,
+	"special_circumstances":      10000,
+	"child_affiliated_synagogue": 500,
+	"children_jewish_day_school": 500,
+	"gov_subsidies_detail":       2000,
+	"synagogue_grant":            500,
+	"one_happy_camper":           500,
+	"other_financial_support":    2000,
+	"other_support_expectations": 2000,
+	"financial_support":          2000,
+	"summer_program":             500,
+	"fc_program":                 500,
+	"tbm_program":                500,
+	"covid_expenses":             2000,
+	"covid_expenses_additional":  2000,
+	"fire":                       2000,
+	"fire_detail":                5000,
+	"applicant_signature":        500,
+}
+
+// cutLongAnswers cuts each text answer in data to its column's limit and logs the column, never
+// the text. It runs before the comparison with the stored row, so a cut answer compares equal.
+func cutLongAnswers(data map[string]any, personPBID string) {
+	for column, limit := range faTextMax {
+		text, _ := data[column].(string)
+		if cut := truncateRunes(text, limit); cut != text {
+			slog.Warn("Aid form answer cut to its column's limit; the rest is in CampMinder",
+				"person", personPBID, "column", column, "limit", limit)
+			data[column] = cut
+		}
+	}
 }
 
 // toRecordData converts faApplicationData to a map for database operations

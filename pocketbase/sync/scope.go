@@ -52,17 +52,6 @@ func scopedID(base string, scope Scope) string {
 	return base + "_" + string(scope)
 }
 
-// JobScope returns the scope a job id was registered under, or ScopeAll for a base job or an
-// id absent from the registry.
-func JobScope(id string) Scope {
-	for _, m := range syncJobMeta {
-		if m.ID == id {
-			return m.Scope
-		}
-	}
-	return ScopeAll
-}
-
 // JobBase returns the unscoped job a scoped variant narrows, or the id itself for a base job.
 // This is what makes two variants recognizable as writers of the same PocketBase collection.
 func JobBase(id string) string {
@@ -80,11 +69,6 @@ func JobBase(id string) string {
 // ScopedJobs returns every job registered under scope, in registry order -- with one
 // deliberate exception: it returns nil for ScopeAll rather than the ~28 unscoped rows.
 // ScopeAll is the ABSENCE of a scope, not a cohort, so there are no variants to return there.
-//
-// It composes badly with JobScope's registry-miss fallback and that is worth knowing before
-// writing `for range ScopedJobs(JobScope(id))`: JobScope returns ScopeAll both for a base job
-// and for an id absent from syncJobMeta, so such a loop yields an empty body in both cases
-// without distinguishing them. Ask JobBase (or look the row up) if the difference matters.
 func ScopedJobs(scope Scope) []string {
 	if scope == ScopeAll {
 		// See the doc comment: ScopeAll is "unscoped", so there are no variants to return.

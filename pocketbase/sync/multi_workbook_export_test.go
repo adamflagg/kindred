@@ -149,7 +149,7 @@ func TestGetReadableGlobalExports_NoGPrefix(t *testing.T) {
 func TestReadableYearExportSheetNames(t *testing.T) {
 	t.Parallel()
 	// Verify all expected year-specific sheets are included
-	names := GetReadableYearExportSheetNames()
+	names := exportSheetNames(GetReadableYearExports())
 
 	expectedSheets := []string{
 		"Attendees",
@@ -177,7 +177,7 @@ func TestReadableYearExportSheetNames(t *testing.T) {
 func TestReadableGlobalExportSheetNames(t *testing.T) {
 	t.Parallel()
 	// Verify all expected global sheets are included
-	names := GetReadableGlobalExportSheetNames()
+	names := exportSheetNames(GetReadableGlobalExports())
 
 	expectedSheets := []string{
 		"Tag Definitions",

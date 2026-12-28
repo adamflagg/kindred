@@ -161,14 +161,15 @@ func (o *Orchestrator) RunAllSeasonsResync(ctx context.Context) error {
 	return nil
 }
 
-// holdQueuesForAllSeasons waits until no other queue and no job is running, then takes the hold
-// on the sync queues in the same critical section as that check, so nothing can claim a queue in
-// between: the nightly or a staff full run (dailySyncRunning), a replay or a manual N-1 run
-// (historicalSyncRunning), the weekly globals, the custom-values queue, the hourly run, a phase
-// run (claimPhaseRun), a job a staff member runs on its own (admitIndividualRun,
+// holdQueuesForAllSeasons waits until no other queue and no job is running, then takes the
+// hold on the sync queues in the same critical section as that check, so nothing can claim a
+// queue in between: the nightly or a staff full run (dailySyncRunning), a replay or a manual
+// N-1 run (historicalSyncRunning), the weekly globals, the custom-values pass, the hourly run,
+// a phase run (claimPhaseRun), a job a staff member runs on its own (admitIndividualRun,
 // claimIndividualRun), or any other job. While the hold is taken those queues wait in
-// claimQueue, the hourly run yields (hourlyBlockerLocked), and the API queues a staff press
-// (IsAnyQueueBusy, admitIndividualRun). The caller lets go with the returned func, once.
+// claimQueue (not Sunday's custom-values pass, which never waits: holdRunSlot), the hourly run
+// yields (hourlyBlockerLocked), and the API queues a staff press (IsAnyQueueBusy,
+// admitIndividualRun). The caller lets go with the returned func, once.
 //
 // The hourly run fires at 05:00 too; it yields to this pass once the pass has started, so this
 // wait is only ever for one hourly run that got there first.
@@ -251,7 +252,7 @@ func (o *Orchestrator) anyQueueBusyLocked() bool {
 // all-seasons re-sync's hold is not a run of its own here; its jobs are. The caller holds o.mu.
 func (o *Orchestrator) runInFlightLocked() bool {
 	return o.dailySyncRunning || o.weeklySyncRunning || o.historicalSyncRunning ||
-		o.customValuesSyncRunning || o.hourlySyncRunning || o.runSlots > 0 || o.anyJobRunningLocked()
+		o.hourlySyncRunning || o.runSlots > 0 || o.anyJobRunningLocked()
 }
 
 // claimPhaseRun holds a queue slot for one phase run (Run Phase, immediate or dequeued) for its

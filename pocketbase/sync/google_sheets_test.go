@@ -211,105 +211,6 @@ func TestMockSheetsWriter_EnsureSheetIsIdempotent(t *testing.T) {
 }
 
 // =============================================================================
-// Tab Color Tests
-// =============================================================================
-
-func TestGetTabColor_GlobalTabs(t *testing.T) {
-	t.Parallel()
-	// Global tabs (g-*) should get light blue color
-	tests := []string{
-		"g-tag-def",
-		"g-cust-field-def",
-		"g-fin-cat",
-		"g-division",
-	}
-
-	for _, tab := range tests {
-		t.Run(tab, func(t *testing.T) {
-			color := GetTabColor(tab)
-			if color != TabColorGlobal {
-				t.Errorf("GetTabColor(%q) = %v, want %v (TabColorGlobal)", tab, color, TabColorGlobal)
-			}
-		})
-	}
-}
-
-func TestGetTabColor_YearTabs(t *testing.T) {
-	t.Parallel()
-	// Year tabs should get year-specific colors
-	tests := []struct {
-		tab      string
-		expected TabColor
-	}{
-		{"2024-attendee", TabColor2024},
-		{"2024-person", TabColor2024},
-		{"2025-session", TabColor2025},
-		{"2025-staff", TabColor2025},
-		{"2026-bunk", TabColor2026},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.tab, func(t *testing.T) {
-			color := GetTabColor(tt.tab)
-			if color != tt.expected {
-				t.Errorf("GetTabColor(%q) = %v, want %v", tt.tab, color, tt.expected)
-			}
-		})
-	}
-}
-
-func TestGetTabColor_FutureYears(t *testing.T) {
-	t.Parallel()
-	// Future years (2027+) should cycle through palette
-	color2027 := GetTabColor("2027-attendees")
-	color2028 := GetTabColor("2028-attendees")
-
-	// Both should have valid RGB values (not empty)
-	if color2027.R == 0 && color2027.G == 0 && color2027.B == 0 {
-		t.Error("2027 should have a non-zero color")
-	}
-	if color2028.R == 0 && color2028.G == 0 && color2028.B == 0 {
-		t.Error("2028 should have a non-zero color")
-	}
-}
-
-func TestGetTabColor_UnknownTabs(t *testing.T) {
-	t.Parallel()
-	// Tabs that don't match g-* or YYYY-* should get default color
-	color := GetTabColor("random-sheet")
-	if color != TabColorDefault {
-		t.Errorf("GetTabColor(unknown) = %v, want %v (TabColorDefault)", color, TabColorDefault)
-	}
-}
-
-func TestTabColorConstants(t *testing.T) {
-	t.Parallel()
-	// Verify color constants are defined with valid RGB values
-	colors := map[string]TabColor{
-		"TabColorGlobal":  TabColorGlobal,
-		"TabColor2024":    TabColor2024,
-		"TabColor2025":    TabColor2025,
-		"TabColor2026":    TabColor2026,
-		"TabColorDefault": TabColorDefault,
-	}
-
-	for name, color := range colors {
-		t.Run(name, func(t *testing.T) {
-			// RGB values should be between 0 and 1
-			if color.R < 0 || color.R > 1 {
-				t.Errorf("%s.R = %v, want 0-1", name, color.R)
-			}
-			if color.G < 0 || color.G > 1 {
-				t.Errorf("%s.G = %v, want 0-1", name, color.G)
-			}
-			if color.B < 0 || color.B > 1 {
-				t.Errorf("%s.B = %v, want 0-1", name, color.B)
-			}
-		})
-	}
-}
-
-// =============================================================================
 // BatchUpdateTabProperties Tests
 // =============================================================================
 
@@ -320,8 +221,8 @@ func TestBatchUpdateTabProperties_CombinesAllUpdates(t *testing.T) {
 	mock := NewMockSheetsWriter()
 	ctx := context.Background()
 
-	color1 := TabColorGlobal
-	color2 := TabColor2025
+	color1 := TabColorIndex
+	color2 := TabColorCMSourced
 	idx0 := 0
 	idx1 := 1
 	idx2 := 2
@@ -348,11 +249,11 @@ func TestBatchUpdateTabProperties_CombinesAllUpdates(t *testing.T) {
 	}
 
 	// Verify the updates were applied correctly
-	if mock.TabColors["g-division"] != TabColorGlobal {
-		t.Error("g-division should have TabColorGlobal")
+	if mock.TabColors["g-division"] != TabColorIndex {
+		t.Error("g-division should have TabColorIndex")
 	}
-	if mock.TabColors["2025-attendee"] != TabColor2025 {
-		t.Error("2025-attendee should have TabColor2025")
+	if mock.TabColors["2025-attendee"] != TabColorCMSourced {
+		t.Error("2025-attendee should have TabColorCMSourced")
 	}
 	if mock.TabIndices["g-division"] != 0 {
 		t.Errorf("g-division index = %d, want 0", mock.TabIndices["g-division"])
@@ -368,7 +269,7 @@ func TestBatchUpdateTabProperties_PartialUpdates(t *testing.T) {
 	mock := NewMockSheetsWriter()
 	ctx := context.Background()
 
-	color1 := TabColorGlobal
+	color1 := TabColorIndex
 	idx1 := 5
 
 	updates := []TabPropertyUpdate{
@@ -382,8 +283,8 @@ func TestBatchUpdateTabProperties_PartialUpdates(t *testing.T) {
 	}
 
 	// tab1 should have color but not index
-	if mock.TabColors["tab1"] != TabColorGlobal {
-		t.Error("tab1 should have TabColorGlobal")
+	if mock.TabColors["tab1"] != TabColorIndex {
+		t.Error("tab1 should have TabColorIndex")
 	}
 	if _, hasIndex := mock.TabIndices["tab1"]; hasIndex {
 		t.Error("tab1 should not have index set")
@@ -420,7 +321,7 @@ func TestBatchUpdateTabProperties_PreservesSheetID(t *testing.T) {
 	mock := NewMockSheetsWriter()
 	ctx := context.Background()
 
-	color1 := TabColorGlobal
+	color1 := TabColorIndex
 	idx0 := 0
 
 	updates := []TabPropertyUpdate{
@@ -449,7 +350,7 @@ func TestBatchUpdateTabProperties_ErrorHandling(t *testing.T) {
 	mock.BatchUpdateError = context.DeadlineExceeded
 	ctx := context.Background()
 
-	color1 := TabColorGlobal
+	color1 := TabColorIndex
 	idx0 := 0
 
 	updates := []TabPropertyUpdate{
@@ -478,7 +379,7 @@ func TestBatchUpdateTabProperties_LargeBatch(t *testing.T) {
 
 	updates := make([]TabPropertyUpdate, len(tabs))
 	for i, tab := range tabs {
-		color := GetTabColor(tab)
+		color := GetMultiWorkbookTabColor(tab)
 		idx := i
 		updates[i] = TabPropertyUpdate{
 			TabName: tab,

@@ -42,7 +42,7 @@ export interface QueuedSyncItem {
 
 // Progress of the current sync sequence (remaining jobs to run)
 export interface CurrentRunProgress {
-  type: 'daily' | 'historical' | 'weekly' | 'custom_values'
+  type: 'daily' | 'historical' | 'weekly'
   total_jobs: number
   completed_jobs: number
   remaining_jobs: string[] | null

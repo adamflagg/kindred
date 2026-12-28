@@ -43,9 +43,9 @@ func TestParseRateLimitSeconds_StandardFormat(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result := client.parseRateLimitSeconds(tc.body)
+			result := client.parseRateLimitSecondsFor(tc.body, nil)
 			if result != tc.expected {
-				t.Errorf("parseRateLimitSeconds(%q) = %d, want %d", tc.body, result, tc.expected)
+				t.Errorf("parseRateLimitSecondsFor(%q) = %d, want %d", tc.body, result, tc.expected)
 			}
 		})
 	}
@@ -73,9 +73,9 @@ func TestParseRateLimitSeconds_JSONFormat(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result := client.parseRateLimitSeconds(tc.body)
+			result := client.parseRateLimitSecondsFor(tc.body, nil)
 			if result != tc.expected {
-				t.Errorf("parseRateLimitSeconds(%q) = %d, want %d", tc.body, result, tc.expected)
+				t.Errorf("parseRateLimitSecondsFor(%q) = %d, want %d", tc.body, result, tc.expected)
 			}
 		})
 	}
@@ -118,9 +118,9 @@ func TestParseRateLimitSeconds_DefaultFallback(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result := client.parseRateLimitSeconds(tc.body)
+			result := client.parseRateLimitSecondsFor(tc.body, nil)
 			if result != tc.expected {
-				t.Errorf("parseRateLimitSeconds(%q) = %d, want %d", tc.body, result, tc.expected)
+				t.Errorf("parseRateLimitSecondsFor(%q) = %d, want %d", tc.body, result, tc.expected)
 			}
 		})
 	}

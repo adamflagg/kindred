@@ -116,6 +116,7 @@ func (s *PersonTagDefinitionsSync) Sync(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphans", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint

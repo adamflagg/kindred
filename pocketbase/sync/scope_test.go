@@ -22,28 +22,22 @@ func TestScopedID(t *testing.T) {
 	}
 }
 
-// TestJobScopeAndBase pins the reverse lookups against the real registry.
-func TestJobScopeAndBase(t *testing.T) {
+// TestJobBase pins the reverse lookup against the real registry.
+func TestJobBase(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		id        string
-		wantScope Scope
-		wantBase  string
+		id       string
+		wantBase string
 	}{
-		{"person_custom_values", ScopeAll, "person_custom_values"},
-		{"person_custom_values_family_camp", ScopeFamilyCamp, "person_custom_values"},
-		{"household_custom_values_family_camp", ScopeFamilyCamp, "household_custom_values"},
-		{"attendees", ScopeAll, "attendees"},
-		// Registry miss: an id absent from syncJobMeta must fall back to ScopeAll / itself,
-		// not panic or silently mis-scope. Both fallback branches (scope.go's JobScope and
-		// JobBase) are otherwise unpinned by this table.
-		{"nonexistent_job", ScopeAll, "nonexistent_job"},
+		{"person_custom_values", "person_custom_values"},
+		{"person_custom_values_family_camp", "person_custom_values"},
+		{"household_custom_values_family_camp", "household_custom_values"},
+		{"attendees", "attendees"},
+		// Registry miss: an id absent from syncJobMeta must fall back to itself, not panic.
+		{"nonexistent_job", "nonexistent_job"},
 	}
 	for _, c := range cases {
-		if got := JobScope(c.id); got != c.wantScope {
-			t.Errorf("JobScope(%q) = %q, want %q", c.id, got, c.wantScope)
-		}
 		if got := JobBase(c.id); got != c.wantBase {
 			t.Errorf("JobBase(%q) = %q, want %q", c.id, got, c.wantBase)
 		}
@@ -69,8 +63,7 @@ func TestScopedJobs(t *testing.T) {
 // TestCustomValuesCollectionGroupDerived pins the mutual-exclusion grouping (kindred#2491):
 // a scoped variant must land in the SAME group as its base, because they write the same
 // PocketBase collection under different registered names. person_custom_values and
-// household_custom_values must stay in SEPARATE groups -- RunCustomValuesSync documents
-// running them in parallel as safe because they write independent collections via
+// household_custom_values must stay in SEPARATE groups -- they write independent collections via
 // independent CampMinder endpoints, and this map must not widen the lock across that line.
 func TestCustomValuesCollectionGroupDerived(t *testing.T) {
 	t.Parallel()
