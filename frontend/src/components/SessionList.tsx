@@ -589,7 +589,9 @@ export default function SessionList() {
         // Cabins, not plans: one all-gender cabin can be planned under two of the session's all-gender sessions.
         const totalBunks = new Set(filteredBunkPlans.map((bp) => bp.bunk)).size
 
-        // The board's own rule, so a row's figures are its board's.
+        // The board's own rule for one camper. Two differences, both so that the figures add up to the row's total: a
+        // camper in the session and in its group counts once, and a group with no cabins planned still counts (the
+        // board leaves it out once another group or embedded session has some).
         const agSessionIds = new Set(agSessions.map((s) => s.id))
         const inAgSession = new Set(
           attendeeRows.filter((a) => agSessionIds.has(a.session)).map((a) => a.person || a.id)
@@ -716,6 +718,7 @@ export default function SessionList() {
         <FailedLine onRetry={retryFailed}>
           Couldn&apos;t load the figures for{' '}
           {inWords.format(failed.map((s) => getFormattedSessionName(s, allSessions)))}.
+          {refreshFailed && ' The last refresh failed, so this may be out of date.'}
         </FailedLine>
       ) : (
         refreshFailed && <FailedLine onRetry={retryFailed} />

@@ -11,7 +11,7 @@ Summer camp tracks three types of sessions in the `camp_sessions` table:
 
 ## Query Pattern for Summer Sessions
 ```typescript
-// Landing page: Show main + embedded separately (AG stats fold into main)
+// Landing page: Show main + embedded separately (AG stats fold into main, see below)
 filter: `(session_type = "main" || session_type = "embedded") && year = ${currentYear}`
 
 // Session dropdown: Same as landing page, sorted logically (1, 2, 2a, 2b, 3, ...)
@@ -39,7 +39,8 @@ Max, below):
 - Run the full duration of their parent main session
 - Campers are ONLY bunked in cabins marked as `gender = "Mixed"` (the actual DB value)
 - AG bunks are named with `AG-` prefix (e.g., AG-8, AG-10)
-- **AG stats combine with their parent main session** on landing page
+- **AG stats combine with their parent main session** on landing page: its total, placed, cabins and new / returning.
+  Its boys and girls do not: AG campers have a third figure there, as on the board (`frontend/src/utils/camperArea.ts`)
 - **No AG area dropdown when viewing embedded sessions** (AG is main-only)
 
 ## Bunk Plan Structure

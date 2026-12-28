@@ -149,3 +149,14 @@ it("keeps the figures under one line when only a later refresh of one session's 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
   await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
 })
+
+it('says a refresh failed too, when another session never loaded', async () => {
+  reads.figures = 's3'
+  const client = show()
+  await screen.findByText(/for Session 3\./)
+  reads.figures = 'both'
+  await act(() => client.refetchQueries({ queryKey: ['session-stats'] }))
+  expect(
+    await screen.findByText(/for Session 3\. The last refresh failed, so this may be out of date\./)
+  ).toBeInTheDocument()
+})
