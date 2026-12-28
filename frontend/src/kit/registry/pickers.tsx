@@ -270,7 +270,7 @@ export const entries: KitEntry[] = [
     'ListPickerButton',
     'filter',
     ['components/AllCampersView.tsx', 'components/CampersView.tsx'],
-    ['picker.list-button-filter-plain', 'picker.list-button-scenario'],
+    ['picker.list-button-filter-plain', 'picker.list-button-band'],
     'filter: listbox-button-compact, truncating words, flex-shrink-0 chevron.',
     listSpecimen({ face: 'filter' })
   ),
@@ -293,13 +293,13 @@ export const entries: KitEntry[] = [
     listSpecimen({ face: 'season' })
   ),
   list(
-    'picker.list-button-scenario',
+    'picker.list-button-band',
     'ListPickerButton',
-    'scenario',
-    ['components/session/SessionHeader.tsx', 'components/weekend/WeekendScenarioPicker.tsx'],
+    'band',
+    ['components/ScenarioLine.tsx'],
     ['picker.list-button-filter'],
-    'scenario: listbox-button-compact, words flex-1 truncate text-left.',
-    listSpecimen({ face: 'scenario' })
+    "band: 22px on a board's green band, holding a BandPlace.",
+    listSpecimen({ face: 'band' })
   ),
   list(
     'picker.list-button-compare',

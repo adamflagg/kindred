@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
 
-import { BUTTON_LOOK } from './buttonLooks'
-import { KIT_BTN, KIT_GLYPH_BTN } from './tokens'
+import { KIT_BTN, KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN } from './tokens'
 import { Modal } from './Modal'
 
 /** One section of the Visual Guide: an icon and title head, then `content`
@@ -110,8 +109,8 @@ export function LegendGuideButton({
   look,
 }: {
   sections: readonly LegendGuideSection[]
-  /** A board's header, Summer's or Weekend's, keeps its captured buttons until the owner picks its look (#3596). */
-  look?: 'boardHeader'
+  /** On the green band of a board (`SessionHead`). */
+  look?: 'band'
 }) {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -119,10 +118,10 @@ export function LegendGuideButton({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className={look === 'boardHeader' ? BUTTON_LOOK.lodgeGhostIcon : KIT_GLYPH_BTN}
+        className={look === 'band' ? KIT_GLYPH_BTN_ON_GREEN : KIT_GLYPH_BTN}
         title="Show visual guide"
       >
-        <HelpCircle className="h-5 w-5" />
+        <HelpCircle className={look === 'band' ? 'h-[18px] w-[18px]' : 'h-5 w-5'} />
       </button>
       <VisualGuideModal isOpen={isOpen} onClose={() => setIsOpen(false)} sections={sections} />
     </>

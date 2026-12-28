@@ -45,32 +45,53 @@ export function LoadError({
   )
 }
 
+/** The band is as dark in both themes, so its red is the same in both. */
+const BAND_FAILED =
+  'flex-none text-[13px] leading-5 whitespace-nowrap text-red-200 dark:text-red-200'
+const BAND_AGAIN = 'font-medium text-white underline dark:text-white'
+
 /**
  * One small line with "Try again", where the failed panel would be too much. By default it stands over a page that keeps
  * its data when a later refresh failed (owner, 2026-12-26): `QueryGuard` and `Busy` draw it, and a page with neither puts
  * it above what it keeps. With words of its own it names something small that could not be read.
  */
 export function FailedLine({
+  look,
   onRetry,
   className = 'mb-2',
   children = 'The last refresh failed, so this may be out of date.',
 }: {
+  /** On the green band of a board (`SessionHead`), where the red of the page is too dark. */
+  look?: 'band'
   onRetry?: (() => void) | undefined
   /** Placement only. */
   className?: string
   children?: ReactNode
 }) {
+  const again = onRetry && (
+    <>
+      {' '}
+      <button
+        type="button"
+        data-app-chrome
+        className={look === 'band' ? BAND_AGAIN : KIT_LINK_SM}
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </>
+  )
+  if (look === 'band')
+    return (
+      <p className={BAND_FAILED}>
+        {children}
+        {again}
+      </p>
+    )
   return (
     <StateLine tone="error" small className={className}>
       {children}
-      {onRetry && (
-        <>
-          {' '}
-          <button type="button" data-app-chrome className={KIT_LINK_SM} onClick={onRetry}>
-            Try again
-          </button>
-        </>
-      )}
+      {again}
     </StateLine>
   )
 }

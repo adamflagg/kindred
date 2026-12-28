@@ -6,7 +6,6 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Tent } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TitleSwitcher } from './TitleSwitcher'
@@ -20,7 +19,6 @@ function renderSwitcher(overrides: Record<string, unknown> = {}) {
   const onChange = vi.fn()
   render(
     <TitleSwitcher
-      icon={Tent}
       label="Family Camp 1"
       value="fc1"
       options={OPTIONS}

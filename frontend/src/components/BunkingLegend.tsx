@@ -308,7 +308,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
 ]
 
 export function BunkingLegendButton() {
-  return <LegendGuideButton sections={CAMPER_SECTIONS} look="boardHeader" />
+  return <LegendGuideButton sections={CAMPER_SECTIONS} look="band" />
 }
 
 const WEEKEND_SECTIONS: LegendGuideSection[] = [
@@ -653,7 +653,7 @@ export function WeekendLegendButton({ view }: { view?: string }) {
   return (
     <LegendGuideButton
       sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS}
-      look="boardHeader"
+      look="band"
     />
   )
 }

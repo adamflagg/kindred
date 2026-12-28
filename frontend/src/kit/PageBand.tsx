@@ -6,13 +6,13 @@ import { Link } from 'react-router'
 /**
  * Page bands: the forest gradient strip that heads a page. PROVISIONAL (kit capture 10): captured
  * as-is from the Sessions / Weekends / Manage bands (`lander`), the Camperships band (`aid`), the
- * Users band (`bar`), the search-row frame, the band figures, link and text, and the Scenario
+ * Users band (`bar`), the boards' band (`board`: `aid` with a scenario line and buttons), the search-row frame, the band figures, link and text, and the Scenario
  * Comparison back band. The differences between the variants are accidents of being written
  * separately and are kept as they are; module words (as-of pill, session names, tab buttons) come
  * in as props or children.
  */
 
-export type PageBandVariant = 'lander' | 'aid' | 'bar'
+export type PageBandVariant = 'lander' | 'aid' | 'bar' | 'board'
 
 const LANDER_OUTER =
   'from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4 sm:px-6 sm:py-5'
@@ -29,26 +29,33 @@ function PageBandLeft({
   subtitle,
   note,
 }: {
-  readonly variant: 'lander' | 'aid'
+  readonly variant: 'lander' | 'aid' | 'board'
   readonly icon: LucideIcon
   readonly title: ReactNode
   readonly titleAside: ReactNode
   readonly subtitle: ReactNode
   readonly note: ReactNode
 }) {
-  const aid = variant === 'aid'
+  const board = variant === 'board'
+  const aid = variant === 'aid' || board
   return (
-    <div className="flex items-center gap-2.5 sm:gap-3">
+    <div
+      className={
+        board
+          ? 'flex min-w-0 flex-auto items-center gap-2.5 sm:gap-3'
+          : 'flex items-center gap-2.5 sm:gap-3'
+      }
+    >
       <div
         className={
           aid
-            ? 'flex items-center justify-center rounded-lg bg-white/10 p-1.5 sm:size-[38px] sm:p-0'
+            ? `flex items-center justify-center rounded-lg bg-white/10 p-1.5 sm:size-[38px] sm:p-0 ${board ? 'flex-none' : ''}`
             : 'rounded-lg bg-white/10 p-1.5 sm:p-2'
         }
       >
         <Icon className="h-5 w-5 text-amber-400 sm:h-6 sm:w-6" />
       </div>
-      <div>
+      <div className={board ? 'min-w-0 flex-auto' : undefined}>
         <h1
           className={
             aid
@@ -60,7 +67,7 @@ function PageBandLeft({
           {titleAside}
         </h1>
         {subtitle !== undefined && <p className="text-forest-200 text-xs sm:text-sm">{subtitle}</p>}
-        {note}
+        {board ? <div className="flex h-5 min-w-0 items-center gap-3">{note}</div> : note}
       </div>
     </div>
   )
@@ -78,13 +85,13 @@ export function PageBand({
   readonly variant: PageBandVariant
   readonly icon: LucideIcon
   readonly title: ReactNode
-  /** aid only: drawn inside the h1 after the title (the as-of pill). */
+  /** aid and board: drawn inside the h1 after the title (the as-of pill, the weekend's kind). */
   readonly titleAside?: ReactNode
   /** The <p> renders only when this is given. */
   readonly subtitle?: ReactNode
-  /** aid only: a line under the subtitle (the household page's retired note). */
+  /** aid: a line under the subtitle (the household page's retired note). board: the 20px line under the title. */
   readonly note?: ReactNode
-  /** lander/aid: the right column, rendered only when given. bar: the right-hand node, bare. */
+  /** lander/aid: the right column, rendered only when given. bar: the right-hand node, bare. board: the buttons. */
   readonly stats?: ReactNode
 }) {
   if (variant === 'bar') {
@@ -113,6 +120,18 @@ export function PageBand({
       note={note}
     />
   )
+  if (variant === 'board') {
+    // One row from 1024px, where only the scenario's name gives way; narrower, the buttons go under it.
+    // It prints in its colours: white words on a background left off the paper would be nothing.
+    return (
+      <div className={`${AID_OUTER} [print-color-adjust:exact]`}>
+        <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
+          {left}
+          <div className="ml-auto flex flex-none flex-wrap items-center gap-2">{stats}</div>
+        </div>
+      </div>
+    )
+  }
   const column =
     stats !== undefined ? <div className="flex items-center gap-4 sm:gap-6">{stats}</div> : null
   if (variant === 'lander' && stats === undefined) {

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { CheckCircle } from 'lucide-react'
+import { CircleCheckBig } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useScenario } from '../hooks/useScenario'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { solverService, type PreCheckCacheValue } from '../services/solver'
 import { queryKeys } from '../utils/queryKeys'
 import PostValidationResultsModal from './PostValidationResultsModal'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { Step, StepButton } from '../kit/StepStrip'
 
 interface ValidationResults {
   statistics: {
@@ -42,21 +42,21 @@ interface ValidateBunkingButtonProps {
   sessionCmId: number
   year: number
   sessionName?: string
-  className?: string
+  /** Why the last check failed; null when a new one starts. */
+  onFailed: (words: string | null) => void
 }
 
 export default function ValidateBunkingButton({
   sessionCmId,
   year,
   sessionName,
-  className = '',
+  onFailed,
 }: ValidateBunkingButtonProps) {
   const { currentScenario } = useScenario()
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
   const [isValidating, setIsValidating] = useState(false)
   const [showResults, setShowResults] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const scenarioId = currentScenario?.id
 
@@ -102,7 +102,7 @@ export default function ValidateBunkingButton({
 
   const handleValidate = async () => {
     setIsValidating(true)
-    setError(null)
+    onFailed(null)
 
     try {
       const results = await solverService.validateBunking(
@@ -122,7 +122,7 @@ export default function ValidateBunkingButton({
       setShowResults(true)
     } catch (err) {
       console.error('Validation failed:', err)
-      setError(err instanceof Error ? err.message : 'Validation failed')
+      onFailed(err instanceof Error ? err.message : 'Validation failed')
     } finally {
       setIsValidating(false)
     }
@@ -130,21 +130,15 @@ export default function ValidateBunkingButton({
 
   return (
     <>
-      <button
-        onClick={handleValidate}
-        disabled={isValidating}
-        className={`${BUTTON_LOOK.lodgeSecondaryIconDim} ${className}`}
-      >
-        <CheckCircle className="h-4 w-4" />
-        <span className="hidden sm:inline">{isValidating ? 'Checking...' : 'Check Bunking'}</span>
-        <span className="sm:hidden">{isValidating ? 'Checking...' : 'Check'}</span>
-      </button>
-
-      {error && (
-        <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <Step tone="sky" busy={isValidating}>
+        <StepButton
+          onClick={handleValidate}
+          disabled={isValidating}
+          icon={<CircleCheckBig className="h-[15px] w-[15px]" />}
+        >
+          {isValidating ? 'Checking...' : 'Check Bunking'}
+        </StepButton>
+      </Step>
 
       {showResults && validationResults && (
         <PostValidationResultsModal

@@ -83,7 +83,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'dot-pulse-lg',
     tones: ['dot-solver'],
-    origin: ['frontend/src/components/session/SessionHeader.tsx'],
+    origin: ['frontend/src/components/ScenarioLine.tsx'],
     nearest: ['chip.dot', 'chip.dot-pulse'],
     note: 'A wordless status dot: the solver running on the scenario',
   },

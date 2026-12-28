@@ -104,7 +104,8 @@ describe('chipLooks', () => {
     expect(CHIP_TONES['dot-amber']).toBe('bg-amber-500')
     expect(CHIP_TONES['dot-queued']).toBe('bg-amber-400 dark:bg-amber-500')
     expect(CHIP_TONES['dot-remaining']).toBe('bg-teal-400 dark:bg-teal-500')
-    expect(CHIP_TONES['dot-solver']).toBe('bg-primary')
+    // On the green band of the Summer board (question 287), where the primary green would vanish.
+    expect(CHIP_TONES['dot-solver']).toBe('bg-green-400 dark:bg-green-400')
     expect(CHIP_TONES['dot-cool']).toBe('bg-blue-500')
     expect(CHIP_TONES['dot-warm']).toBe('bg-green-500')
     expect(CHIP_TONES['dot-hot-pulse']).toBe('animate-pulse bg-orange-500')

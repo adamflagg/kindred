@@ -1,9 +1,9 @@
 /**
  * OptimizeBunksButton - Level-of-effort selector for solver optimization
  *
- * A "Campfire Warmth" themed button that lets users choose how long
- * the solver should spend optimizing bunk assignments. The button
- * glows warmer as effort level increases, like adding fuel to a fire.
+ * The white step of Summer's strip (`StepStrip`): Optimize, and beside it the
+ * menu that sets how long the solver may take. The list's colours go from
+ * cool to hot with the time.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react'
@@ -14,7 +14,7 @@ import { Spinner } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
 import { Checkbox } from '../kit/Checkbox'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { Step, StepButton } from '../kit/StepStrip'
 
 // Optimization levels with their configurations
 export interface OptimizationLevel {
@@ -83,35 +83,27 @@ function setStoredLevel(levelId: string): void {
   }
 }
 
-// Warmth-based glow styles
+// The list's colours by warmth
 const warmthStyles = {
   cool: {
-    glow: 'shadow-[0_0_15px_rgba(59,130,246,0.3)]',
-    gradient: 'from-blue-500/10 to-transparent',
     ring: 'ring-blue-400/30',
     text: 'text-blue-600 dark:text-blue-400',
     bg: 'bg-blue-50 dark:bg-blue-950/30',
     iconBg: 'bg-blue-100 dark:bg-blue-900/50',
   },
   warm: {
-    glow: 'shadow-[0_0_15px_rgba(34,197,94,0.3)]',
-    gradient: 'from-green-500/10 to-transparent',
     ring: 'ring-green-400/30',
     text: 'text-green-600 dark:text-green-400',
     bg: 'bg-green-50 dark:bg-green-950/30',
     iconBg: 'bg-green-100 dark:bg-green-900/50',
   },
   hot: {
-    glow: 'shadow-[0_0_20px_rgba(251,146,60,0.4)]',
-    gradient: 'from-orange-500/15 to-transparent',
     ring: 'ring-orange-400/40',
     text: 'text-orange-600 dark:text-orange-400',
     bg: 'bg-orange-50 dark:bg-orange-950/30',
     iconBg: 'bg-orange-100 dark:bg-orange-900/50',
   },
   blazing: {
-    glow: 'shadow-[0_0_25px_rgba(239,68,68,0.5)]',
-    gradient: 'from-red-500/20 to-orange-500/10',
     ring: 'ring-red-400/50',
     text: 'text-red-600 dark:text-red-400',
     bg: 'bg-red-50 dark:bg-red-950/30',
@@ -157,8 +149,6 @@ export interface OptimizeBunksButtonProps {
   lockedCount?: number
   /** Number of unlocked cabins that will be re-solved */
   unlockedCount?: number
-  /** Optional class name override */
-  className?: string
 }
 
 export default function OptimizeBunksButton({
@@ -169,7 +159,6 @@ export default function OptimizeBunksButton({
   onRespectLocksChange,
   lockedCount = 0,
   unlockedCount = 0,
-  className,
 }: OptimizeBunksButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [selectedLevelId, setSelectedLevelId] = useState(getStoredLevel)
@@ -184,7 +173,6 @@ export default function OptimizeBunksButton({
   // Default to standard level if stored level not found
   const selectedLevel = OPTIMIZATION_LEVELS.find((l) => l.id === selectedLevelId) ?? DEFAULT_LEVEL
   const isDisabled = isSolving || isApplyingResults
-  const warmth = warmthStyles[selectedLevel.warmth]
 
   // Update dropdown position when opening
   const updateDropdownPosition = useCallback(() => {
@@ -275,42 +263,33 @@ export default function OptimizeBunksButton({
   }
 
   return (
-    <div className="relative">
-      {/* Main button with split action */}
-      <div
-        className={`inline-flex items-stretch overflow-hidden rounded-xl transition-all duration-300 ${isDisabled ? 'opacity-70' : warmth.glow} ${className ?? ''} `}
-      >
-        {/* Primary action button */}
-        <button
+    <>
+      <Step tone="white" busy={isDisabled}>
+        <StepButton
+          part="main"
           ref={buttonRef}
           onClick={handleMainClick}
           disabled={isDisabled}
-          className={BUTTON_LOOK.lodgeSplitMain}
           aria-label={`Optimize bunks using ${selectedLevel.name} mode (${formatTime(selectedLevel.timeLimit)})`}
+          icon={isSolving ? <Spinner size="4" /> : <Wand2 className="h-[15px] w-[15px]" />}
         >
-          {isSolving ? <Spinner size="4" /> : <Wand2 className="h-4 w-4" />}
-          <span className="hidden sm:inline">{getButtonText()}</span>
-          <span className="sm:hidden">{isSolving || isApplyingResults ? '...' : 'Go'}</span>
-        </button>
-
-        {/* Dropdown toggle */}
-        <button
+          {getButtonText()}
+        </StepButton>
+        <StepButton
+          part="more"
           onClick={handleDropdownToggle}
           disabled={isDisabled}
-          className={BUTTON_LOOK.lodgeSplitCaret}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
           aria-label="Select optimization level"
         >
-          <LevelIcon className="hidden h-3.5 w-3.5 sm:block" />
-          <span className="hidden text-xs font-medium sm:inline">
-            {formatTime(selectedLevel.timeLimit)}
-          </span>
+          <LevelIcon className="h-3 w-3 max-xl:hidden" />
+          {formatTime(selectedLevel.timeLimit)}
           <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+            className={`h-3 w-3 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           />
-        </button>
-      </div>
+        </StepButton>
+      </Step>
 
       {/* Dropdown menu - rendered in portal */}
       {isOpen &&
@@ -423,7 +402,7 @@ export default function OptimizeBunksButton({
           </PopoverCard>,
           document.body
         )}
-    </div>
+    </>
   )
 }
 

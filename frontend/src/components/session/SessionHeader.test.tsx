@@ -11,18 +11,16 @@ import { MemoryRouter } from 'react-router'
 // Mocks for SessionHeader's heavy deps (DOM rendering tests)
 // ---------------------------------------------------------------------------
 vi.mock('../PreValidateRequestsButton', () => ({
-  default: () => <button>Pre-check</button>,
+  // Pressing it fails, as a server that is down would.
+  default: ({ onFailed }: { onFailed: (words: string | null) => void }) => (
+    <button onClick={() => onFailed('Pre-validation failed: 500')}>Pre-check</button>
+  ),
 }))
 vi.mock('../ValidateBunkingButton', () => ({
   default: () => <button>Validate Bunking</button>,
 }))
 vi.mock('../BunkingLegend', () => ({
   BunkingLegendButton: () => <button>Legend</button>,
-}))
-vi.mock('../ModeBadge', () => ({
-  default: ({ isProductionMode }: { isProductionMode: boolean }) => (
-    <span>{isProductionMode ? 'CM' : 'Draft'}</span>
-  ),
 }))
 vi.mock('../OptimizeBunksButton', () => ({
   default: () => <button>Optimize Bunks</button>,
@@ -97,11 +95,12 @@ describe('SessionHeader scenario name truncation', () => {
     expect(button).toHaveAttribute('title', LONG_SCENARIO_NAME)
   })
 
-  it('scenario dropdown button has a max-width class to prevent unbounded growth', () => {
+  it('gives the name the room the band leaves, and never more', () => {
+    // Its own line under the title (owner, 2026-12-28, question 287), so no fixed width any more.
     renderSessionHeader()
     const button = screen.getByRole('button', { name: new RegExp(LONG_SCENARIO_NAME.slice(0, 20)) })
-    // Should contain a Tailwind max-w-* class clamped to ~130px (matching action button width)
-    expect(button.className).toMatch(/max-w-\[130px\]/)
+    expect(button).toHaveClass('max-w-full')
+    expect(button.className).not.toMatch(/max-w-\[/)
   })
 
   it('scenario name span has truncate class to clip overflow text with ellipsis', () => {
@@ -381,31 +380,6 @@ describe('SessionHeader', () => {
   })
 
   describe('compact layout design', () => {
-    describe('mode indicator badge', () => {
-      it('should use compact badge text for production mode', () => {
-        const isProductionMode = true
-        const getCompactModeText = (isProd: boolean) => (isProd ? 'CM' : 'Draft')
-
-        expect(getCompactModeText(isProductionMode)).toBe('CM')
-      })
-
-      it('should use compact badge text for scenario mode', () => {
-        const isProductionMode = false
-        const getCompactModeText = (isProd: boolean) => (isProd ? 'CM' : 'Draft')
-
-        expect(getCompactModeText(isProductionMode)).toBe('Draft')
-      })
-
-      it('should include scenario name in draft mode tooltip/aria-label', () => {
-        const scenarioName = 'Test Scenario'
-        const getAriaLabel = (isProd: boolean, name?: string) =>
-          isProd ? 'Viewing live CampMinder data' : `Draft mode: ${name ?? 'Untitled Scenario'}`
-
-        expect(getAriaLabel(false, scenarioName)).toBe('Draft mode: Test Scenario')
-        expect(getAriaLabel(true)).toBe('Viewing live CampMinder data')
-      })
-    })
-
     describe('scenario dropdown with integrated new option', () => {
       it('should include "New Scenario" option at end of dropdown in production mode', () => {
         const scenarios = [
@@ -492,19 +466,6 @@ describe('SessionHeader', () => {
         expect(shouldShowCompare).toBe(true)
       })
     })
-
-    describe('session dropdown sizing', () => {
-      it('should use reduced font size class for compact layout', () => {
-        // The session dropdown should use text-xl sm:text-2xl instead of text-2xl sm:text-3xl
-        const compactClasses = 'text-xl sm:text-2xl font-display font-bold'
-        const oldClasses = 'text-2xl sm:text-3xl font-display font-bold'
-
-        // Verify the new classes are smaller
-        expect(compactClasses).toContain('text-xl')
-        expect(compactClasses).not.toContain('text-3xl')
-        expect(oldClasses).toContain('text-3xl')
-      })
-    })
   })
 })
 
@@ -522,5 +483,79 @@ describe('SessionHeader when the scenario list could not be read', () => {
     renderSessionHeader({ scenarios: [] })
     renderSessionHeader({ scenarios: [], scenariosFailed: true, canManage: false })
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+})
+
+/** Owner, 2026-12-28, question 287: "2 without numbers". */
+describe('the band of the Summer board', () => {
+  const button = (name: RegExp) => screen.getByRole('button', { name })
+  const DRAFT = { isProductionMode: false, currentScenario: { id: 'sc1', name: 'Plan C' } }
+  const LIVE = { isProductionMode: true, currentScenario: null }
+
+  it('has the session as its heading', () => {
+    renderSessionHeader()
+    expect(screen.getByRole('heading', { level: 1 })).toContainElement(button(/^Session 1$/))
+  })
+
+  it('joins Pre-Check, Optimize and Check Bunking in one shape on a draft, in that order, with no numbers', () => {
+    renderSessionHeader(DRAFT)
+    const strip = button(/pre-check/i).closest('[data-step-strip]')!
+    const inStrip: Element[] = [...strip.querySelectorAll('button')]
+    expect(inStrip.indexOf(button(/pre-check/i))).toBe(0)
+    expect(inStrip.indexOf(button(/optimize bunks/i))).toBe(1)
+    expect(inStrip.indexOf(button(/validate bunking/i))).toBe(inStrip.length - 1)
+    expect(strip.textContent).not.toMatch(/\d/)
+  })
+
+  it('joins the two that are left on CampMinder, with no word about Optimize', () => {
+    const { container } = renderSessionHeader(LIVE)
+    const strip = button(/pre-check/i).closest('[data-step-strip]')!
+    expect(strip.children).toHaveLength(2)
+    expect(strip).toContainElement(button(/validate bunking/i))
+    expect(container.textContent).not.toMatch(/optimi/i)
+  })
+
+  it('keeps Clear red and apart from the steps', () => {
+    renderSessionHeader(DRAFT)
+    const clear = button(/^clear$/i)
+    expect(clear).toHaveClass('bg-red-600')
+    expect(clear.closest('[data-step-strip]')).toBeNull()
+    expect(clear.previousElementSibling).toHaveAttribute('data-band-rule')
+  })
+
+  it('has no line for Clear on CampMinder, where there is no Clear', () => {
+    const { container } = renderSessionHeader(LIVE)
+    expect(container.querySelector('[data-band-rule]')).toBeNull()
+  })
+
+  it('writes Manage and Compare as words, under their old names', () => {
+    renderSessionHeader(DRAFT)
+    expect(button(/^Manage Scenarios$/)).toHaveTextContent('Manage')
+    expect(screen.getByRole('link', { name: 'Compare scenarios' })).toHaveTextContent('Compare')
+  })
+
+  it('tells someone who may only read where they are, and offers nothing', () => {
+    renderSessionHeader({ ...LIVE, canManage: false })
+    expect(screen.getByLabelText('Viewing CampMinder data')).toBeInTheDocument()
+    expect(screen.getByText('CampMinder')).toBeInTheDocument()
+    expect(screen.queryByTitle('Manage Scenarios')).toBeNull()
+    expect(document.querySelector('[data-step-strip]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /CampMinder/ })).toBeNull()
+  })
+})
+
+describe('a check that failed', () => {
+  it('says so under the band, and for this session only', () => {
+    const { rerender } = renderSessionHeader()
+    fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Pre-validation failed: 500')
+    expect(screen.getByRole('alert').closest('[data-step-strip]')).toBeNull()
+
+    rerender(
+      <MemoryRouter>
+        <SessionHeader {...defaultProps} session={{ ...defaultProps.session, cm_id: 2002 }} />
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

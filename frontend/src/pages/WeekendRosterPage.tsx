@@ -476,15 +476,70 @@ export default function WeekendRosterPage() {
 
   return (
     <div>
-      {/* Seated in a lodge card and spaced like summer's SessionHeader, which
-          is the same two wrappers. Nothing here navigates AWAY from the
+      {/* The same band as summer's SessionHeader. Nothing here navigates AWAY from the
           weekend: the lander is the brand link in AppLayout, and the lodging
           editor is Setup, in the same bar. */}
       {/* Off the paper only for the Housing tab's printed board (OD-52); every
           other tab prints with its title and chrome, as it did before. */}
       <SessionHead
-        variant="weekend"
+        icon={Home}
         printHidden={view === 'housing'}
+        tabsBelow={rosterQuery.data !== undefined}
+        // The weekend IS the title, and the title IS the switcher: summer's own component.
+        title={
+          <TitleSwitcher
+            label={
+              selectedSession
+                ? nameOf(selectedSession)
+                : resolving
+                  ? 'Loading weekends…'
+                  : missing?.status === 'none'
+                    ? sessionName(missing.from.name, missing.from.session_type, 'short')
+                    : missing?.status === 'failed'
+                      ? 'Weekend not loaded'
+                      : 'Weekend not found'
+            }
+            value={selectedSession ? weekendRef(selectedSession, sessions) : ''}
+            options={switcherSessions.map((session) => ({
+              // Disambiguated against the FULL list, not `switcherSessions`
+              // — a slug's uniqueness must not shift depending on which
+              // other weekends happen to be cancelled this season.
+              value: weekendRef(session, sessions),
+              label: nameOf(session),
+            }))}
+            onChange={(value: string) => {
+              // CARRIES THE TAB. Switching weekends from inside one is how
+              // you compare the same view across two of them; landing back
+              // on the roster every time is what makes you use the lander
+              // instead. PUSH, unlike the tabs: the weekend is the
+              // destination, so Back belongs to it.
+              void navigate(keepSeason(`/weekend/${value}/${view}`, search))
+            }}
+            optionsClassName="min-w-[220px]"
+          />
+        }
+        tag={
+          selectedSession && (
+            <Chip
+              shape="pill"
+              tone={selectedSession.session_type === 'adult' ? 'amber-on-dark' : 'forest-on-dark'}
+            >
+              {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
+            </Chip>
+          )
+        }
+        // The line says for everyone which plan is on screen (a viewer needs to know it is CampMinder's);
+        // the menu itself is gated.
+        line={
+          selectedCmId !== null && (
+            <WeekendScenarioPicker
+              sessionCmId={selectedCmId}
+              canManage={canManageLodging}
+              scenario={scenario}
+              sessionType={sessionType}
+            />
+          )
+        }
         actions={
           <>
             {/* Compare sits BEFORE push: it reports and changes nothing, so it
@@ -518,60 +573,7 @@ export default function WeekendRosterPage() {
             <WeekendLegendButton view={view} />
           </>
         }
-      >
-        {/* The weekend IS the title, and the title IS the switcher — the
-              same move the summer session header makes, now literally the
-              same component. */}
-        <TitleSwitcher
-          icon={Home}
-          label={
-            selectedSession
-              ? nameOf(selectedSession)
-              : resolving
-                ? 'Loading weekends…'
-                : missing?.status === 'none'
-                  ? sessionName(missing.from.name, missing.from.session_type, 'short')
-                  : missing?.status === 'failed'
-                    ? 'Weekend not loaded'
-                    : 'Weekend not found'
-          }
-          value={selectedSession ? weekendRef(selectedSession, sessions) : ''}
-          options={switcherSessions.map((session) => ({
-            // Disambiguated against the FULL list, not `switcherSessions`
-            // — a slug's uniqueness must not shift depending on which
-            // other weekends happen to be cancelled this season.
-            value: weekendRef(session, sessions),
-            label: nameOf(session),
-          }))}
-          onChange={(value: string) => {
-            // CARRIES THE TAB. Switching weekends from inside one is how
-            // you compare the same view across two of them; landing back
-            // on the roster every time is what makes you use the lander
-            // instead. PUSH, unlike the tabs: the weekend is the
-            // destination, so Back belongs to it.
-            void navigate(keepSeason(`/weekend/${value}/${view}`, search))
-          }}
-          optionsClassName="min-w-[220px]"
-        />
-
-        {selectedSession && (
-          <Chip shape="pill" tone={selectedSession.session_type === 'adult' ? 'amber' : 'ok'}>
-            {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
-          </Chip>
-        )}
-
-        {/* Mode + scenario, as summer's SessionHeader stacks them. The badge
-              renders for everyone — a viewer needs to know they are looking at
-              the CampMinder mirror — while the picker itself is gated. */}
-        {selectedCmId !== null && (
-          <WeekendScenarioPicker
-            sessionCmId={selectedCmId}
-            canManage={canManageLodging}
-            scenario={scenario}
-            sessionType={sessionType}
-          />
-        )}
-      </SessionHead>
+      />
 
       {missing && selectedCmId === null ? (
         <SessionMissing missing={missing} program="weekend" />

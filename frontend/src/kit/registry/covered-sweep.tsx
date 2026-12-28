@@ -346,23 +346,8 @@ const NEAREST_KIND: ReadonlyArray<
       'foldRowXs',
     ],
   ],
-  [
-    ['KIT_BTN'],
-    [
-      'lodgePrimaryNav',
-      'lodgeSplitMain',
-      'lodgeSplitCaret',
-      'lodgeAccentIcon',
-      'loginHero',
-      'hubActive',
-      'hubIdle',
-    ],
-  ],
-  [
-    ['KIT_BTN2'],
-    ['lodgeSecondaryNav', 'lodgeSecondaryIcon', 'lodgeSecondaryIconMuted', 'lodgeSecondaryIconDim'],
-  ],
-  [['KIT_GLYPH_BTN'], ['lodgeGhostIcon', 'lodgeGhostIconMuted']],
+  [['KIT_BTN'], ['lodgePrimaryNav', 'loginHero', 'hubActive', 'hubIdle']],
+  [['KIT_BTN2'], ['lodgeSecondaryNav']],
 ]
 
 function buttonNearest(key: ButtonLook): string[] {
@@ -383,45 +368,9 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     ],
     note: 'btn-primary in the nav bar, icon-only below sm',
   },
-  lodgeSplitMain: {
-    origin: [c('OptimizeBunksButton.tsx')],
-    note: "the split button's left half: btn-primary, square right edge",
-  },
-  lodgeSplitCaret: {
-    origin: [c('OptimizeBunksButton.tsx')],
-    note: "the split button's caret: btn-primary, square left edge",
-  },
   lodgeSecondaryNav: {
     origin: [c('BunkRequestsUpload.tsx')],
     note: 'btn-secondary in the nav bar, icon-only below sm',
-  },
-  lodgeSecondaryIcon: {
-    origin: [
-      c('session/SessionHeader.tsx'),
-      c('weekend/PushWriteInsEntry.tsx'),
-      c('weekend/ScenarioCompareEntry.tsx'),
-    ],
-    note: 'btn-secondary with an icon at px-3 py-2 text-sm',
-  },
-  lodgeSecondaryIconMuted: {
-    origin: [c('weekend/PushWriteInsEntry.tsx')],
-    note: 'the secondary icon button in muted ink (nothing to push)',
-  },
-  lodgeSecondaryIconDim: {
-    origin: [c('ValidateBunkingButton.tsx')],
-    note: 'btn-secondary with an icon that dims when disabled',
-  },
-  lodgeGhostIcon: {
-    origin: ['frontend/src/kit/LegendGuide.tsx'],
-    note: "btn-ghost at p-2: a board header's guide button, Summer's and Weekend's",
-  },
-  lodgeGhostIconMuted: {
-    origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
-    note: 'btn-ghost icon at p-1.5 in muted ink',
-  },
-  lodgeAccentIcon: {
-    origin: [c('PreValidateRequestsButton.tsx')],
-    note: 'the global btn-accent with an icon, wider gap from sm',
   },
   loginHero: {
     origin: ['frontend/src/pages/LoginPage.tsx'],

@@ -1,9 +1,8 @@
 /**
- * Mode badge + scenario selector for one weekend.
+ * The scenario line of one weekend, with its two dialogs.
  *
- * Modelled on summer's `SessionHeader` (`components/session/SessionHeader.tsx`
- * :132-171) — the same `ModeBadge`, the same Listbox with CampMinder first and
- * "+ New Scenario" last, the same `bunking.manage` gate. See CLAUDE.md §4,
+ * The line is summer's own (`ScenarioLine`): the same menu with CampMinder first
+ * and "+ New Scenario" last, the same `bunking.manage` gate. See CLAUDE.md §4,
  * "Family Camp Models Summer".
  *
  * `POST /api/scenarios` is program-aware server-side now (kindred#2021):
@@ -17,23 +16,14 @@
  * (`copyPlacementsFromMirror` / `SeedScenarioNotice`) papered over the gap;
  * both are retired now that creation itself can copy.
  */
-import { Settings } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from '../../kit/toast'
 
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../../kit/ListPicker'
-import ModeBadge from '../ModeBadge'
 import NewScenarioModal from '../NewScenarioModal'
 import ScenarioManagementModal from '../ScenarioManagementModal'
+import { ScenarioLine } from '../ScenarioLine'
 import { useScenario } from '../../hooks/useScenario'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
-import { FailedLine } from '../../kit/QueryGuard'
 import { partyNoun } from './partyNoun'
 
 /** The one deliberate wording divergence from summer (CLAUDE.md §4). */
@@ -71,66 +61,25 @@ export function WeekendScenarioPicker({
   // selection belonging to another weekend must not badge this one as a draft.
   const active = scenario === '' ? null : currentScenario
 
-  const handleChange = (value: string) => {
-    if (value === 'new') {
-      newDialog.open(true)
-      return
-    }
-    selectScenario(value === 'production' ? null : value)
-  }
-
   return (
     <>
-      <ModeBadge isProductionMode={active === null} scenarioName={active?.name} />
-
-      {canManage && (
-        <ListPicker value={active?.id ?? 'production'} onChange={handleChange} disabled={isLoading}>
-          <ListPickerButton
-            face="scenario"
-            aria-label="Scenario"
-            className="max-w-[150px] min-w-[150px]"
-            title={active?.name ?? 'CampMinder'}
-          >
-            {active?.name ?? 'CampMinder'}
-          </ListPickerButton>
-          <ListPickerOptions className="w-auto min-w-[180px]">
-            <ListPickerOption value="production">CampMinder</ListPickerOption>
-            {scenarios.map((option) => (
-              <ListPickerOption key={option.id} value={option.id}>
-                {option.name}
-              </ListPickerOption>
-            ))}
-            <ListPickerOption value="new" look="action">
-              + New Scenario
-            </ListPickerOption>
-          </ListPickerOptions>
-        </ListPicker>
-      )}
-
-      {canManage && loadError && (
-        <FailedLine onRetry={reloadScenarios} className="">
-          Couldn&apos;t load the scenarios.
-        </FailedLine>
-      )}
-
-      {/* Rename and delete, behind the same gear summer's SessionHeader uses.
-          Gated with the picker rather than beside it: it opens the
-          DESTRUCTIVE half of the pair, so a viewer who cannot create a plan
-          must not be able to delete one. */}
-      {canManage && (
-        <button
-          type="button"
-          onClick={() => {
-            setShowManageModal(true)
-          }}
-          // The Summer board header's button until the owner picks that header's look (#3596).
-          className={BUTTON_LOOK.lodgeGhostIconMuted}
-          title="Manage Scenarios"
-          aria-label="Manage Scenarios"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
-      )}
+      {/* No Compare here: Compare with CampMinder is a button of the band. */}
+      <ScenarioLine
+        menuLabel="Scenario"
+        active={active}
+        scenarios={scenarios}
+        canManage={canManage}
+        disabled={isLoading}
+        failed={Boolean(loadError)}
+        onRetry={reloadScenarios}
+        onSelect={selectScenario}
+        onNew={() => {
+          newDialog.open(true)
+        }}
+        onManage={() => {
+          setShowManageModal(true)
+        }}
+      />
 
       {/* `canManage` stays a MOUNT gate -- a permission, not an open flag.
           `isOpen` drives the fade (kindred#2538). */}

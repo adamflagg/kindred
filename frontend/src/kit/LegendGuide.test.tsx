@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Users } from 'lucide-react'
 
-import { BUTTON_LOOK } from './buttonLooks'
+import { KIT_GLYPH_BTN_ON_GREEN } from './tokens'
 import { LegendGuideButton, LegendGuideEntry, type LegendGuideSection } from './LegendGuide'
 import { KIT_BTN, KIT_GLYPH_BTN } from './tokens'
 
@@ -47,9 +47,9 @@ describe('LegendGuideButton', () => {
     expect(screen.getByRole('button', { name: 'Got it' }).className).toBe(KIT_BTN)
   })
 
-  it("keeps the Summer board header's own look there", () => {
-    render(<LegendGuideButton sections={SECTIONS} look="boardHeader" />)
-    expect(screen.getByTitle('Show visual guide').className).toBe(BUTTON_LOOK.lodgeGhostIcon)
+  it("is the light one on a board's green band", () => {
+    render(<LegendGuideButton sections={SECTIONS} look="band" />)
+    expect(screen.getByTitle('Show visual guide').className).toBe(KIT_GLYPH_BTN_ON_GREEN)
   })
 
   it('closes on Got it', async () => {

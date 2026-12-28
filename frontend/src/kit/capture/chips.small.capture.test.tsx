@@ -5,7 +5,6 @@ import { describe, it, vi } from 'vitest'
 
 import { BunkingLegendButton } from '../../components/BunkingLegend'
 import { FreshnessChip } from '../FreshnessChip'
-import ModeBadge from '../../components/ModeBadge'
 import { PlanNotePill } from '../../components/notes/PlanNotePill'
 import { StatusBadge } from '../../components/StatusBadge'
 import GraphFilterButton from '../../components/graph/filter/GraphFilterButton'
@@ -42,16 +41,6 @@ describe('chip capture 03a: small sites', () => {
       </div>
     )
     expectFixture('chip', 'status-badge-every-status', normalisedHtml(container))
-  })
-
-  it('components/ModeBadge.tsx:17 production and draft', () => {
-    const { container } = render(
-      <div>
-        <ModeBadge isProductionMode />
-        <ModeBadge isProductionMode={false} scenarioName="Spring Plan" />
-      </div>
-    )
-    expectFixture('chip', 'mode-badge-production-and-draft', normalisedHtml(container))
   })
 
   it('components/BunkingLegend.tsx:220 mode section', () => {

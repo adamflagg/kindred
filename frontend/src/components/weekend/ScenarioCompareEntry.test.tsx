@@ -11,7 +11,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { ScenarioCompareEntry } from './ScenarioCompareEntry'
 
 vi.mock('./ScenarioCompareModal', () => ({
@@ -42,11 +41,11 @@ describe('ScenarioCompareEntry', () => {
     expect(screen.getByRole('button', { name: /compare with campminder/i })).toBeInTheDocument()
   })
 
-  it("wears the Summer board header's button, not the kit's", () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+  it("is the band's light blue button", () => {
+    // Owner, 2026-12-28, question 287: the two Weekend buttons stay apart, each in its colour.
     renderEntry()
-    expect(screen.getByRole('button', { name: /compare with campminder/i }).className).toBe(
-      `${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`
+    expect(screen.getByRole('button', { name: /compare with campminder/i })).toHaveClass(
+      'bg-sky-200'
     )
   })
 

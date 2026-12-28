@@ -5,14 +5,14 @@
  * program's name the page title AND the control that changes it. That markup
  * was duplicated verbatim between the two — a 100-character class string
  * included — which is exactly how the two surfaces drift apart on styling.
- * This holds the one copy.
+ * This holds the one copy. Its size and white ink are the heading's (`SessionHead`).
  *
  * Deliberately unopinionated about WHAT is being switched: it takes flat
  * value/label pairs rather than sessions, because the two callers key on
  * different things (a CampMinder session id, a weekend slug).
  */
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
-import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 
 import { useHoldEscape } from './useHoldEscape'
 
@@ -23,8 +23,6 @@ export interface TitleSwitcherOption {
 }
 
 export interface TitleSwitcherProps {
-  /** Program mark beside the title — a tent for summer, a cabin for weekends. */
-  icon: LucideIcon
   /**
    * Button text. NOT derived from the selected option: the weekend header
    * reads "Loading weekends…" and "Weekend not found" in the gaps where
@@ -49,7 +47,6 @@ function HoldEscape({ open }: { open: boolean }) {
 }
 
 export function TitleSwitcher({
-  icon: Icon,
   label,
   value,
   options,
@@ -57,32 +54,33 @@ export function TitleSwitcher({
   optionsClassName = 'min-w-[160px]',
 }: TitleSwitcherProps) {
   return (
-    <div className="flex flex-shrink-0 items-center gap-2">
-      <Icon className="text-primary h-5 w-5 flex-shrink-0 sm:h-6 sm:w-6" />
-      <Listbox value={value} onChange={onChange}>
-        <div className="relative">
-          <ListboxButton className="font-display hover:text-primary flex cursor-pointer items-center gap-1 bg-transparent text-xl font-bold transition-colors focus:outline-none sm:text-2xl">
-            {({ open }) => (
-              <>
-                <HoldEscape open={open} />
-                {label}
-                <ChevronDown className="text-muted-foreground h-4 w-4" />
-              </>
-            )}
-          </ListboxButton>
-          <ListboxOptions transition className={`listbox-options w-auto ${optionsClassName}`}>
-            {options.map((option) => (
-              <ListboxOption
-                key={option.value}
-                value={option.value}
-                className="listbox-option py-1.5"
-              >
-                {option.label}
-              </ListboxOption>
-            ))}
-          </ListboxOptions>
-        </div>
-      </Listbox>
-    </div>
+    <Listbox value={value} onChange={onChange}>
+      <div className="relative">
+        <ListboxButton className="flex cursor-pointer items-center gap-2 text-left outline-current focus-visible:outline-2">
+          {({ open }) => (
+            <>
+              <HoldEscape open={open} />
+              {label}
+              <ChevronDown className="h-[15px] w-[15px] flex-none text-white/80 dark:text-white/80" />
+            </>
+          )}
+        </ListboxButton>
+        {/* The list opens inside the page's heading, so it takes its own letters back. */}
+        <ListboxOptions
+          transition
+          className={`listbox-options w-auto font-sans font-normal ${optionsClassName}`}
+        >
+          {options.map((option) => (
+            <ListboxOption
+              key={option.value}
+              value={option.value}
+              className="listbox-option py-1.5"
+            >
+              {option.label}
+            </ListboxOption>
+          ))}
+        </ListboxOptions>
+      </div>
+    </Listbox>
   )
 }

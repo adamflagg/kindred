@@ -136,20 +136,20 @@ describe('button capture 12a: Summer board chrome', () => {
         unlockedCount={0}
       />
     )
-    expectFixture('button', 'optimize-bunks-button-286', snip(q('button.btn-primary')))
+    expectFixture('button', 'optimize-bunks-button-286', snip(q('button')))
   })
 
   it('components/PreValidateRequestsButton.tsx:76 and ValidateBunkingButton.tsx:137', () => {
     render(
       <QueryClientProvider client={qc()}>
         <ScenarioContext value={ctx()}>
-          <PreValidateRequestsButton sessionCmId={1000001} year={2026} className="px-3 py-2" />
-          <ValidateBunkingButton sessionCmId={1000001} year={2026} className="px-3 py-2 text-sm" />
+          <PreValidateRequestsButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
+          <ValidateBunkingButton sessionCmId={1000001} year={2026} onFailed={vi.fn()} />
         </ScenarioContext>
       </QueryClientProvider>
     )
-    expectFixture('button', 'pre-validate-requests-button-76', snip(q('button.btn-accent')))
-    expectFixture('button', 'validate-bunking-button-137', snip(q('button.btn-secondary')))
+    expectFixture('button', 'pre-validate-requests-button-76', snip(byText('Pre-Check')))
+    expectFixture('button', 'validate-bunking-button-137', snip(byText('Check Bunking')))
   })
 
   it('components/session/SessionHeader.tsx:147,:215,:224 clear, manage and compare', () => {
