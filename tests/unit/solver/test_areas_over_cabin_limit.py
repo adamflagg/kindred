@@ -414,6 +414,12 @@ def test_the_sentence_names_one_of_the_three_whose_ages_do_not_fit(config: Any) 
         ([(8, 2, 2018), (8, 5, 2015), (8, 8, 2012)], [_cabin(1, "F"), _cabin(5, "F")], "without 8 of them."),
         # Neither grade makes the 8 a cabin needs, so leaving campers out does not help.
         ([(7, 8, 2012), (6, 4, 2016)], [_cabin(1, "F")], "the girls' grades don't fit the cabins (at most 2 grades "),
+        # Nor does it with a cabin more, though both would be empty without all 13.
+        (
+            [(7, 8, 2012), (6, 4, 2016)],
+            [_cabin(1, "F"), _cabin(5, "F")],
+            "the girls' grades don't fit the cabins (at most 2 grades ",
+        ),
     ],
 )
 def test_who_does_not_fit_is_named_up_to_five(
@@ -425,6 +431,30 @@ def test_who_does_not_fit_is_named_up_to_five(
     said = planned_cabins_warning(solver_input, AG) or ""
     assert ends in said
     assert ("but they would" in said) == ("without" in ends)
+
+
+@pytest.mark.parametrize(
+    ("grades", "how_many"),
+    [
+        # Without her the 23 are too few for all three cabins, so one may stay empty.
+        ([(1, 9, 2011), (12, 4, 2016), (11, 5, 2015)], 1),
+        # Without the 10th grader alone the 24 still have to fill all three, and 12 of a grade fill only one.
+        ([(1, 10, 2010), (12, 4, 2016), (12, 7, 2013)], 2),
+    ],
+)
+def test_without_the_campers_it_names_the_solver_places_the_rest(
+    config: Any, grades: list[tuple[int, int, int]], how_many: int
+) -> None:
+    girls, cabins = _by_grade("F", *grades), [_cabin(1, "F"), _cabin(5, "F"), _cabin(6, "F")]
+    named = cabin_stops(build_direct_solver_input(persons=girls, bunks=cabins), AG)["girls"].without
+    assert len(named) == how_many
+
+    rest = [girl for girl in girls if girl.name not in named]
+    result = DirectBunkingSolver(build_direct_solver_input(persons=rest, bunks=cabins), config).solve(
+        time_limit_seconds=30
+    )
+    assert result is not None
+    assert len(result.assignments) == len(girls) - how_many, result.infeasibility_diagnosis
 
 
 @pytest.mark.parametrize(

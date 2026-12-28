@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from ortools.sat.python import cp_model
 
 from bunking.config import ConfigLoader
-from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
+from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK, MIN_BUNK_OCCUPANCY
 from bunking.solver.constraints.age_spread import add_age_spread_constraints
 from bunking.solver.constraints.base import SolverContext
 from bunking.solver.constraints.cabin_capacity import add_cabin_capacity_constraints
@@ -86,7 +87,10 @@ def _solve(group: DirectSolverInput, *, ages: bool = True, left_out: list[Direct
         debug_constraints={"age_spread": not ages},
     )
     add_cabin_capacity_constraints(ctx)
-    add_cabin_minimum_occupancy_constraints(ctx)
+    if left_out is None:
+        add_cabin_minimum_occupancy_constraints(ctx)
+    else:
+        _fill_with_the_rest(model, seats, out, len(group.bunks))
     add_grade_spread_constraints(ctx)
     add_grade_adjacency_constraints(ctx)
     add_age_spread_constraints(ctx)
@@ -94,7 +98,26 @@ def _solve(group: DirectSolverInput, *, ages: bool = True, left_out: list[Direct
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = _TIME_LIMIT_SECONDS
+    solver.parameters.num_search_workers = int(os.getenv("SOLVER_NUM_WORKERS", "8"))
     status: int = solver.solve(model)
     if left_out is not None and status == cp_model.OPTIMAL:
         left_out += [p for p, o in zip(group.persons, out, strict=True) if solver.boolean_value(o)]
     return status
+
+
+def _fill_with_the_rest(
+    model: cp_model.CpModel, seats: dict[tuple[int, int], cp_model.IntVar], out: list[cp_model.IntVar], cabins: int
+) -> None:
+    """The solver's minimum, counted without the campers left out: its own constraint counts everyone. A cabin has at
+    least the minimum or stays empty, and may be empty only when the rest are too few for all of them. Somebody is left
+    out, as this is asked only when everyone together does not fit, and somebody stays."""
+    rest = len(out) - sum(out)
+    model.add_linear_constraint(rest, 1, len(out) - 1)
+    too_few = model.new_bool_var("too_few_for_all_cabins")
+    model.add(rest < MIN_BUNK_OCCUPANCY * cabins).only_enforce_if(too_few)
+    for b in range(cabins):
+        seated = sum(seats[p, b] for p in range(len(out)))
+        empty = model.new_bool_var(f"empty_{b}")
+        model.add_implication(empty, too_few)
+        model.add(seated == 0).only_enforce_if(empty)
+        model.add(seated >= MIN_BUNK_OCCUPANCY).only_enforce_if(~empty)
