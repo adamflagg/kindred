@@ -1,16 +1,23 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import hotToast from 'react-hot-toast'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KitToaster } from './Toaster'
 import { showUndoToast } from './undoToast'
 
 describe('showUndoToast', () => {
+  // The library takes a dismissed toast off the page on a one-second timer that outlives its toaster, and undo toasts
+  // share one id: on the real clock, the Undo one test pressed could take down a later test's toast.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
   afterEach(() => {
     act(() => {
       hotToast.remove()
     })
+    vi.useRealTimers()
   })
 
   it('leaves one toast when shown twice: the newer replaces the older', async () => {
@@ -60,9 +67,14 @@ describe('showUndoToast', () => {
   it('takes the toast down once Undo is clicked', async () => {
     render(<KitToaster />)
     act(() => {
-      showUndoToast({ message: 'Linked Session A', onUndo: vi.fn() })
+      // Never expires by itself, so only Undo can take it down.
+      showUndoToast({ message: 'Linked Session A', onUndo: vi.fn(), ms: Infinity })
     })
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(screen.queryByText('Linked Session A')).toBeNull())
+    // Well past the library's removal delay. A waitFor here gave up after one second, the same as that delay.
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(screen.queryByText('Linked Session A')).toBeNull()
   })
 })
