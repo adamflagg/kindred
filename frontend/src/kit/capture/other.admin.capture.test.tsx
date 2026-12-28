@@ -55,7 +55,6 @@ for (const hook of [
   'useStaffSkillsSync',
   'useFinancialAidApplicationsSync',
   'useAidPostingsSync',
-  'useHouseholdDemographicsSync',
   'useCamperDietarySync',
   'useCamperTransportationSync',
   'useQuestRegistrationsSync',

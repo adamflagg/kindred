@@ -116,7 +116,6 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
     # Campership 3c-2: a Go step that only calls Python, which appends the grant placement log (and its
     # aid_change_log rows) through commit_aid_writes as system:grant-placement. No live season reads either.
     "grant_placements": frozenset({AID_GRANT_PLACEMENTS, "aid_change_log"}),
-    "household_demographics": frozenset({"household_demographics"}),
     "camper_dietary": frozenset({"camper_dietary"}),
     "camper_transportation": frozenset({"camper_transportation"}),
     "quest_registrations": frozenset({"quest_registrations"}),

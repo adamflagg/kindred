@@ -1926,7 +1926,7 @@ func TestARealRunCarriesNoLastRealRun(t *testing.T) {
 	}
 }
 
-// The five dedicated endpoints that take ?dry_run= of their own must record their dry runs as
+// The dedicated endpoints that take ?dry_run= of their own must record their dry runs as
 // dry runs too, not only the unified /sync/run endpoint: the 2017-2025 replay dry-runs
 // family_camp_derived per season, and a dry lodging_assignments row recorded as real would
 // date every weekend's housing freshness.
@@ -1938,7 +1938,6 @@ func TestTheDedicatedDryRunEndpointsRecordTheirRunsAsDryRuns(t *testing.T) {
 		"lodging_assignments":        handleLodgingAssignmentsSync,
 		"staff_skills":               handleStaffSkillsSync,
 		"financial_aid_applications": handleFinancialAidApplicationsSync,
-		"household_demographics":     handleHouseholdDemographicsSync,
 	}
 	for name, handler := range handlers {
 		t.Run(name, func(t *testing.T) {

@@ -861,56 +861,52 @@ func TestGetDailySyncJobsStrandedAssignmentCleanupOrdering(t *testing.T) {
 	}
 }
 
-// TestCamperHistoryServiceFullyRemoved pins the removal of the camper_history table and its
-// writer (see #2369): the orchestrator must not schedule, register, or advertise a
-// "camper_history" job through any path a caller could reach it by. A regression here means
-// either the collection got resurrected in the daily/unified job lists with nothing left to
-// write to it, or the old registration silently survived after the table was already gone.
-func TestCamperHistoryServiceFullyRemoved(t *testing.T) {
+// TestRemovedServicesStayRemoved pins the jobs whose tables were dropped: camper_history (see
+// #2369) and household_demographics (owner ruling 2026-12-28). The orchestrator must not schedule,
+// register, or advertise one through any path a caller could reach it by, and it must have no route
+// of its own. A regression here means either the job got resurrected in the daily/unified job lists
+// with nothing left to write to, or an old registration silently survived its table.
+func TestRemovedServicesStayRemoved(t *testing.T) {
 	t.Parallel()
 
-	const removedID = "camper_history"
-
-	for _, job := range getDailySyncJobs() {
-		if job == removedID {
-			t.Error("getDailySyncJobs still includes camper_history")
-		}
-	}
-
-	for _, includeCV := range []bool{true, false} {
-		for _, isCurrentYear := range []bool{true, false} {
-			for _, job := range GetDefaultUnifiedSyncJobs(includeCV, isCurrentYear) {
-				if job == removedID {
-					t.Errorf("GetDefaultUnifiedSyncJobs(%v, %v) still includes camper_history",
-						includeCV, isCurrentYear)
+	for _, removed := range []struct{ id, route, service string }{
+		{"camper_history", "camper-history", "CamperHistorySync"},
+		{"household_demographics", "household-demographics", "HouseholdDemographicsSync"},
+	} {
+		t.Run(removed.id, func(t *testing.T) {
+			t.Parallel()
+			if slices.Contains(getDailySyncJobs(), removed.id) {
+				t.Error("getDailySyncJobs still includes it")
+			}
+			for _, includeCV := range []bool{true, false} {
+				for _, isCurrentYear := range []bool{true, false} {
+					if slices.Contains(GetDefaultUnifiedSyncJobs(includeCV, isCurrentYear), removed.id) {
+						t.Errorf("GetDefaultUnifiedSyncJobs(%v, %v) still includes it", includeCV, isCurrentYear)
+					}
 				}
 			}
-		}
-	}
+			if slices.ContainsFunc(syncJobMeta, func(job JobMeta) bool { return job.ID == removed.id }) {
+				t.Error("syncJobMeta still lists it")
+			}
 
-	for _, job := range syncJobMeta {
-		if job.ID == removedID {
-			t.Error("syncJobMeta still lists camper_history")
-		}
-	}
-
-	// The registration half needs a source-level guard, not a live orchestrator: both
-	// registration paths (InitializeSyncServices, RunSyncWithOptions) need a real
-	// core.App and a CampMinder client to run, and NewOrchestrator registers nothing at
-	// all -- so `GetService("camper_history") != nil` on a fresh orchestrator can never
-	// fire and would pass unchanged if either path re-registered the job. Walking
-	// orchestrator.go is the same technique TestYearTakingHandlersPassTheirYear uses on
-	// api.go for the identical reason.
-	body, err := os.ReadFile("orchestrator.go")
-	if err != nil {
-		t.Fatalf("read orchestrator.go: %v", err)
-	}
-	if strings.Contains(string(body), removedID) {
-		t.Errorf("orchestrator.go still mentions %q -- a registration or job-list entry "+
-			"came back for a collection that no longer exists", removedID)
-	}
-	if strings.Contains(string(body), "CamperHistorySync") {
-		t.Error("orchestrator.go still references CamperHistorySync")
+			// The registration half needs a source-level guard, not a live orchestrator: both
+			// registration paths (InitializeSyncServices, RunSyncWithOptions) need a real
+			// core.App and a CampMinder client to run, and NewOrchestrator registers nothing at
+			// all -- so GetService(id) != nil on a fresh orchestrator can never fire and would
+			// pass unchanged if either path re-registered the job. Walking the source is the same
+			// technique TestYearTakingHandlersPassTheirYear uses on api.go for the identical reason.
+			for _, file := range []string{"orchestrator.go", "api.go"} {
+				body, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatalf("read %s: %v", file, err)
+				}
+				for _, name := range []string{removed.id, removed.route, removed.service} {
+					if strings.Contains(string(body), name) {
+						t.Errorf("%s still mentions %q, a job whose collection no longer exists", file, name)
+					}
+				}
+			}
+		})
 	}
 }
 
@@ -1841,12 +1837,12 @@ func TestUnsupportedDryRunServices(t *testing.T) {
 // dryRunCapableRealServices are the concrete production types that already had a working
 // DryRun field and internal skip-write logic before kindred#2334. Five of them were already
 // reachable with it: handleFamilyCampDerivedSync, handleLodgingAssignmentsSync,
-// handleStaffSkillsSync, handleFinancialAidApplicationsSync and
-// handleHouseholdDemographicsSync each parse ?dry_run= on their own dedicated endpoint. The
+// handleStaffSkillsSync, handleFinancialAidApplicationsSync and one whose job is gone since
+// each parse ?dry_run= on their own dedicated endpoint. The
 // other seven had the field and the skip-write branch but no caller that could set it -- the
 // unified endpoint is their first. This list is the actual
-// blast radius of the incident in #2334: household_demographics/family_camp_derived are exactly
-// the services that swapped medical narratives and adult attributes and deleted family_camp_adults
+// blast radius of the incident in #2334: family_camp_derived is exactly
+// the service that swapped medical narratives and adult attributes and deleted family_camp_adults
 // rows. A DryRunnable mechanism that only a test double satisfies would leave every one of these
 // rejecting dry_run=true with a 400 in production, contradicting the issue's ruled fix direction:
 // honor dry_run end to end, for every service reachable through the unified endpoint -- not a
@@ -1878,7 +1874,7 @@ func TestUnsupportedDryRunServices(t *testing.T) {
 // TestRealServicesSetDryRunStoresTheFlag's own "every name the orchestrator hands
 // SetDryRun(true) must be covered here" invariant silently false.
 var dryRunCapableRealServices = []string{
-	"camper_dietary", "quest_registrations", "household_demographics",
+	"camper_dietary", "quest_registrations",
 	"financial_aid_applications", "aid_postings", "lodging_assignments", "camper_transportation",
 	"staff_vehicle_info", "enrollment_snapshots", "normalize_geographic", "family_camp_derived",
 	"staff_applications", "staff_skills",
@@ -1893,7 +1889,6 @@ var dryRunCapableRealServices = []string{
 var (
 	_ DryRunnable = (*CamperDietarySync)(nil)
 	_ DryRunnable = (*QuestRegistrationsSync)(nil)
-	_ DryRunnable = (*HouseholdDemographicsSync)(nil)
 	_ DryRunnable = (*FinancialAidApplicationsSync)(nil)
 	_ DryRunnable = (*LodgingAssignmentsSync)(nil)
 	_ DryRunnable = (*CamperTransportationSync)(nil)
@@ -1941,7 +1936,6 @@ func TestRealServicesHonorDryRunThroughUnifiedEndpoint(t *testing.T) {
 
 	o.RegisterService("camper_dietary", NewCamperDietarySync(nil))
 	o.RegisterService("quest_registrations", NewQuestRegistrationsSync(nil))
-	o.RegisterService("household_demographics", NewHouseholdDemographicsSync(nil))
 	o.RegisterService("financial_aid_applications", NewFinancialAidApplicationsSync(nil))
 	o.RegisterService("aid_postings", NewAidPostingsSync(nil))
 	o.RegisterService("lodging_assignments", NewLodgingAssignmentsSync(nil))
@@ -2070,7 +2064,6 @@ func TestRealServicesSetDryRunStoresTheFlag(t *testing.T) {
 	services := map[string]DryRunnable{
 		"camper_dietary":              NewCamperDietarySync(nil),
 		"quest_registrations":         NewQuestRegistrationsSync(nil),
-		"household_demographics":      NewHouseholdDemographicsSync(nil),
 		"financial_aid_applications":  NewFinancialAidApplicationsSync(nil),
 		"aid_postings":                NewAidPostingsSync(nil),
 		"lodging_assignments":         NewLodgingAssignmentsSync(nil),
@@ -2467,7 +2460,7 @@ func TestJobMeta_TransformPhaseJobs(t *testing.T) {
 	expectedTransformJobs := []string{
 		"lodging_assignments",
 		"family_camp_derived",
-		"household_demographics",
+		"camper_dietary",
 	}
 
 	meta := syncJobMeta
@@ -2584,7 +2577,7 @@ func TestGetJobsForPhase_ReturnsCorrectJobs(t *testing.T) {
 		{
 			phase:         PhaseTransform,
 			expectedCount: 3,
-			expectedJobs:  []string{"lodging_assignments", "family_camp_derived", "household_demographics"},
+			expectedJobs:  []string{"lodging_assignments", "family_camp_derived", "camper_dietary"},
 		},
 		{
 			phase:         PhaseProcess,
@@ -2703,7 +2696,7 @@ func TestGetPhaseForJob(t *testing.T) {
 		{"household_custom_values", PhaseExpensive},
 		{"lodging_assignments", PhaseTransform},
 		{"family_camp_derived", PhaseTransform},
-		{"household_demographics", PhaseTransform},
+		{"camper_dietary", PhaseTransform},
 		{"bunk_requests", PhaseProcess},
 		{"process_requests", PhaseProcess},
 		{"multi_workbook_export", PhaseExport},
@@ -2750,30 +2743,6 @@ func TestPhaseExecutionOrder(t *testing.T) {
 		if phases[i] != expected {
 			t.Errorf("phase at position %d: expected %q, got %q", i, expected, phases[i])
 		}
-	}
-}
-
-// TestJobMeta_HouseholdDemographicsIncluded tests that household_demographics is in metadata
-func TestJobMeta_HouseholdDemographicsIncluded(t *testing.T) {
-	t.Parallel()
-	meta := syncJobMeta
-
-	found := false
-	for _, job := range meta {
-		if job.ID == "household_demographics" {
-			found = true
-			if job.Phase != PhaseTransform {
-				t.Errorf("expected household_demographics in transform phase, got %q", job.Phase)
-			}
-			if job.Description == "" {
-				t.Error("expected household_demographics to have a description")
-			}
-			break
-		}
-	}
-
-	if !found {
-		t.Error("expected household_demographics to be in syncJobMeta")
 	}
 }
 
@@ -2926,7 +2895,7 @@ func TestRunSyncWithOptionsPhaseOrdering(t *testing.T) {
 			"bunks", "bunk_plans", "bunk_assignments", "staff", "financial_transactions",
 			// Transform phase (same order as RunDailySync)
 			"family_camp_derived", "lodging_assignments", "staff_skills",
-			"financial_aid_applications", "aid_postings", "household_demographics",
+			"financial_aid_applications", "aid_postings",
 			"camper_dietary", "camper_transportation", "quest_registrations",
 			"staff_applications", "staff_vehicle_info", "normalize_geographic",
 			"enrollment_snapshots", "stranded_assignment_cleanup",
@@ -3895,9 +3864,9 @@ func TestGenerateRunToken(t *testing.T) {
 	})
 }
 
-// TestRunSingleSyncWithServiceIgnoresRegisteredSingleton pins the fix for #1881: the ten
+// TestRunSingleSyncWithServiceIgnoresRegisteredSingleton pins the fix for #1881: the
 // individual-sync handlers (family_camp_derived, lodging_assignments,
-// staff_skills, financial_aid_applications, household_demographics, camper_dietary,
+// staff_skills, financial_aid_applications, camper_dietary,
 // camper_transportation, quest_registrations, staff_applications, staff_vehicle_info) used to
 // fetch the orchestrator's registered singleton and mutate its Year/DryRun fields in place —
 // which let DryRun stick across runs and let concurrent requests race on Year. The fix has

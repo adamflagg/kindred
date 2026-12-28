@@ -45,7 +45,7 @@ func TestServicesForYearCoversEveryDailyAndWeeklyJob(t *testing.T) {
 		"session_groups", "sessions", "attendees", "persons", "bunks", "bunk_plans",
 		"reconcile_request_lifecycle", "bunk_requests", "process_requests", "staff",
 		"financial_transactions", "family_camp_derived", "lodging_assignments", "staff_skills",
-		"financial_aid_applications", "aid_postings", "household_demographics", "camper_dietary",
+		"financial_aid_applications", "aid_postings", "camper_dietary",
 		"camper_transportation", "quest_registrations", "staff_applications",
 		"staff_vehicle_info", "normalize_geographic", "enrollment_snapshots",
 		"stranded_assignment_cleanup", "person_custom_values", "household_custom_values",

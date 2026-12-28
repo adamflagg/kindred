@@ -11,7 +11,7 @@ import "github.com/pocketbase/pocketbase/core"
 // and one in testdata/question_numbers.txt, copied from custom_field_defs.
 //
 // The questions that only fill Google Sheets tabs are still found by name (camper_dietary,
-// camper_transportation, household_demographics, quest_registrations and the staff jobs).
+// camper_transportation, quest_registrations and the staff jobs).
 var questionNames = withLodgingRequestNames(map[int]string{
 	// Family Camp's form (family_camp_derived). Its housing requests come from lodgingRequestFields.
 	cmIDFamilyCampCabin: fieldNameFamilyCampCabin,

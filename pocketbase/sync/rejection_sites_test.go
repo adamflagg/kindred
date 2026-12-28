@@ -45,7 +45,7 @@ type rejectSite struct {
 // Sites deliberately NOT here, and why:
 //   - "Error processing X" / "Error saving X" -- App.Save and friends. Local
 //     SQLite operations that did not complete: infrastructure, zero tolerance.
-//   - household_demographics.go's sweep refusal -- a refusal is not a counted
+//   - a derived job's sweep refusal (camper_dietary.go's, say) -- a refusal is not a counted
 //     failure at all; kindred#2283 moves it onto the returned-error channel.
 //   - processAttendee (attendees.go) is NOT a mixed wrapper, despite an earlier
 //     revision of this comment saying so: it returns only `invalid or missing

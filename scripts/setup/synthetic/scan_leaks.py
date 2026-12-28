@@ -121,6 +121,7 @@ DROP_LIST_TABLES: tuple[str, ...] = (
     "staff_skills",
     "person_custom_values",
     "household_custom_values",
+    # Dropped from the schema by migration 1500000299; stays here for the reason given at camper_history below.
     "household_demographics",
     "custom_field_defs",
     "person_tag_defs",

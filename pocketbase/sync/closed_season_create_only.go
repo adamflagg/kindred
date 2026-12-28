@@ -22,10 +22,10 @@ import (
 //     what the run would have changed before running it;
 //   - keep and count what their sweeps would delete: closedSeasonKeepOrphanJobs (replay_orphans.go)
 //     for the custom values, family_camp_derived and financial_aid_applications, and the
-//     closedSeasonRunner switch below for household_demographics, camper_dietary,
-//     camper_transportation and quest_registrations. lodging_assignments already sweeps only the
-//     synced seasons (sweepSeasons), and staff_skills, staff_applications and staff_vehicle_info
-//     have no sweep (OD-05 = B).
+//     closedSeasonRunner switch below for camper_dietary, camper_transportation and
+//     quest_registrations. lodging_assignments already sweeps only the synced seasons
+//     (sweepSeasons), and staff_skills, staff_applications and staff_vehicle_info have no sweep
+//     (OD-05 = B).
 //
 // Where it is decided: in the two run wrappers (startSingleSync and RunSingleSyncWithService),
 // from the year the run is filed under (runOrigin.year), when the job starts. Every route that
@@ -77,7 +77,6 @@ var closedSeasonCreateOnlyJobs = []string{
 	serviceNameHouseholdCustomValues,
 	serviceNameFamilyCampDerived,
 	serviceNameFinancialAidApplications,
-	"household_demographics",
 	"camper_dietary",
 	"camper_transportation",
 	"quest_registrations",

@@ -25,7 +25,6 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
     staff_skills: idle,
     financial_aid_applications: idle,
     aid_postings: idle,
-    household_demographics: idle,
     camper_dietary: idle,
     quest_registrations: idle,
     staff_applications: idle,
@@ -56,9 +55,6 @@ vi.mock('../../hooks/useFinancialAidApplicationsSync', () => ({
   useFinancialAidApplicationsSync: () => notPending,
 }))
 vi.mock('../../hooks/useAidPostingsSync', () => ({ useAidPostingsSync: () => notPending }))
-vi.mock('../../hooks/useHouseholdDemographicsSync', () => ({
-  useHouseholdDemographicsSync: () => notPending,
-}))
 vi.mock('../../hooks/useCamperDietarySync', () => ({ useCamperDietarySync: () => notPending }))
 vi.mock('../../hooks/useCamperTransportationSync', () => ({
   useCamperTransportationSync: () => notPending,

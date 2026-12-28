@@ -45,9 +45,6 @@ vi.mock('../../hooks/useFinancialAidApplicationsSync', () => ({
   useFinancialAidApplicationsSync: () => notPending,
 }))
 vi.mock('../../hooks/useAidPostingsSync', () => ({ useAidPostingsSync: () => notPending }))
-vi.mock('../../hooks/useHouseholdDemographicsSync', () => ({
-  useHouseholdDemographicsSync: () => notPending,
-}))
 vi.mock('../../hooks/useCamperDietarySync', () => ({ useCamperDietarySync: () => notPending }))
 vi.mock('../../hooks/useCamperTransportationSync', () => ({
   useCamperTransportationSync: () => notPending,

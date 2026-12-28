@@ -554,7 +554,7 @@ func TestFinancialAidApplicationsOpenDryRunStaysACreateCount(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // the jobs that read their answers from person_custom_values and write one row per camper or
-// household: household_demographics, camper_dietary, camper_transportation, quest_registrations,
+// household: camper_dietary, camper_transportation, quest_registrations,
 // and the three staff jobs. Each fixture is a stored row whose answer has since changed ("stored"),
 // a camper whose row is missing ("missing") and, where the job sweeps, a stored row nothing
 // computes any more ("orphan").
@@ -664,68 +664,6 @@ func deleteFirst(t *testing.T, app core.App, collection, filter string) {
 }
 
 // ---------------------------------------------------------------------------
-// household_demographics
-// ---------------------------------------------------------------------------
-
-func newHouseholdDemographicsCreateOnlyFixture(t *testing.T) (core.App, createOnlyRows) {
-	t.Helper()
-	const year = 2026
-	app, households, persons := newHouseholdDemographicsSyncTestApp(t)
-	seedHouseholdDemographicsRun(t, app, households, persons, 2, 0) // campers 101 and 102 answered
-
-	first := NewHouseholdDemographicsSync(app)
-	first.Year = year
-	if err := first.Sync(context.Background()); err != nil {
-		t.Fatalf("first Sync: %v", err)
-	}
-	hh, err := app.FindFirstRecordByFilter("households", "cm_id = 9001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rowFilter := func(personID int) string {
-		return fmt.Sprintf("household = '%s' && person_id = %d && year = %d", hh.Id, personID, year)
-	}
-
-	// Camper 102's row goes missing, camper 101's answer changes, and a stored row nothing computes
-	// appears.
-	deleteFirst(t, app, "household_demographics", rowFilter(102))
-	person, err := app.FindFirstRecordByFilter("persons", "cm_id = 101")
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer, err := app.FindFirstRecordByFilter("person_custom_values", "person = {:p}", map[string]any{"p": person.Id})
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer.Set("value", "Conservative")
-	if err := app.Save(answer); err != nil {
-		t.Fatal(err)
-	}
-	saveRecord(t, app, "household_demographics", map[string]any{"household": hh.Id, "person_id": 999, "year": year})
-
-	return app, createOnlyRows{
-		collection: "household_demographics",
-		stored:     rowFilter(101), missing: rowFilter(102), orphan: rowFilter(999),
-		column: "jewish_affiliation", storedValue: testAffiliation, computedValue: "Conservative",
-	}
-}
-
-// TestHouseholdDemographicsClosedSeasonCreatesButNeverUpdates: a closed season's run leaves the
-// stored row as stored and counts it, creates the missing one and keeps the orphan; its dry run
-// reports the same and writes nothing; an open season's run is as before.
-func TestHouseholdDemographicsClosedSeasonCreatesButNeverUpdates(t *testing.T) {
-	t.Parallel()
-	for _, mode := range allCreateOnlyModes {
-		t.Run(mode.name, func(t *testing.T) {
-			app, rows := newHouseholdDemographicsCreateOnlyFixture(t)
-			stats := runCreateOnlyJob(t, NewHouseholdDemographicsSync(app), 2026, mode)
-			assertCreateOnlyStats(t, &stats, mode, true)
-			assertCreateOnlyRows(t, app, &rows, mode)
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
 // camper_dietary
 // ---------------------------------------------------------------------------
 
@@ -786,7 +724,9 @@ func newCamperDietaryCreateOnlyFixture(t *testing.T) (core.App, createOnlyRows) 
 	}
 }
 
-// TestCamperDietaryClosedSeasonCreatesButNeverUpdates: see the household_demographics test.
+// TestCamperDietaryClosedSeasonCreatesButNeverUpdates: a closed season's run leaves the
+// stored row as stored and counts it, creates the missing one and keeps the orphan; its dry run
+// reports the same and writes nothing; an open season's run is as before.
 func TestCamperDietaryClosedSeasonCreatesButNeverUpdates(t *testing.T) {
 	t.Parallel()
 	for _, mode := range allCreateOnlyModes {
@@ -841,7 +781,7 @@ func newCamperTransportationCreateOnlyFixture(t *testing.T) (core.App, createOnl
 	}
 }
 
-// TestCamperTransportationClosedSeasonCreatesButNeverUpdates: see the household_demographics test.
+// TestCamperTransportationClosedSeasonCreatesButNeverUpdates: see the camper_dietary test.
 func TestCamperTransportationClosedSeasonCreatesButNeverUpdates(t *testing.T) {
 	t.Parallel()
 	for _, mode := range allCreateOnlyModes {
@@ -889,7 +829,7 @@ func newQuestRegistrationsCreateOnlyFixture(t *testing.T) (core.App, createOnlyR
 	}
 }
 
-// TestQuestRegistrationsClosedSeasonCreatesButNeverUpdates: see the household_demographics test.
+// TestQuestRegistrationsClosedSeasonCreatesButNeverUpdates: see the camper_dietary test.
 // This job has no comparison of its own, so a stored row that already matches is counted as
 // skipped rather than as an update left out.
 func TestQuestRegistrationsClosedSeasonCreatesButNeverUpdates(t *testing.T) {
@@ -1241,10 +1181,6 @@ func TestClosedSeasonRunsLogTheUpdatesTheyLeft(t *testing.T) {
 			if err := s.Sync(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-		}},
-		{"household_demographics", func(t *testing.T, mode createOnlyMode) {
-			app, _ := newHouseholdDemographicsCreateOnlyFixture(t)
-			runCreateOnlyJob(t, NewHouseholdDemographicsSync(app), 2026, mode)
 		}},
 	} {
 		for _, mode := range []createOnlyMode{closedRealRun, closedDryRun, openControl} {

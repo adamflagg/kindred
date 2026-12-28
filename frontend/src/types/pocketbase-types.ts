@@ -72,7 +72,6 @@ export const Collections = {
   FinancialTransactions: 'financial_transactions',
   GeoOverrides: 'geo_overrides',
   HouseholdCustomValues: 'household_custom_values',
-  HouseholdDemographics: 'household_demographics',
   Households: 'households',
   JotformAnswers: 'jotform_answers',
   JotformForms: 'jotform_forms',
@@ -1854,38 +1853,6 @@ export type HouseholdCustomValuesRecord = {
   year: number
 }
 
-export type HouseholdDemographicsRecord = {
-  away_during_camp?: boolean
-  away_from_date?: string
-  away_location?: string
-  away_phone?: string
-  away_return_date?: string
-  board_member?: boolean
-  congregation_family?: string
-  congregation_summer?: string
-  created: IsoAutoDateString
-  custody_family?: string
-  custody_summer?: string
-  family_description?: string
-  family_description_other?: string
-  form_filler?: string
-  has_custody_considerations?: boolean
-  household: RecordIdString
-  id: string
-  jcc_family?: string
-  jcc_summer?: string
-  jewish_affiliation?: string
-  jewish_affiliation_other?: string
-  jewish_identities?: string
-  military_family?: boolean
-  parent_immigrant?: boolean
-  parent_immigrant_origin?: string
-  person?: RecordIdString
-  person_id?: number
-  updated: IsoAutoDateString
-  year: number
-}
-
 export type HouseholdsRecord<Taid_adults = unknown> = {
   aid_adults?: null | Taid_adults
   alternate_mailing_title?: string
@@ -3113,8 +3080,6 @@ export type GeoOverridesResponse<Texpand = unknown> = Required<GeoOverridesRecor
   BaseSystemFields<Texpand>
 export type HouseholdCustomValuesResponse<Texpand = unknown> =
   Required<HouseholdCustomValuesRecord> & BaseSystemFields<Texpand>
-export type HouseholdDemographicsResponse<Texpand = unknown> =
-  Required<HouseholdDemographicsRecord> & BaseSystemFields<Texpand>
 export type HouseholdsResponse<Taid_adults = unknown, Texpand = unknown> = Required<
   HouseholdsRecord<Taid_adults>
 > &
@@ -3319,7 +3284,6 @@ export type CollectionRecords = {
   financial_transactions: FinancialTransactionsRecord
   geo_overrides: GeoOverridesRecord
   household_custom_values: HouseholdCustomValuesRecord
-  household_demographics: HouseholdDemographicsRecord
   households: HouseholdsRecord
   jotform_answers: JotformAnswersRecord
   jotform_forms: JotformFormsRecord
@@ -3438,7 +3402,6 @@ export type CollectionResponses = {
   financial_transactions: FinancialTransactionsResponse
   geo_overrides: GeoOverridesResponse
   household_custom_values: HouseholdCustomValuesResponse
-  household_demographics: HouseholdDemographicsResponse
   households: HouseholdsResponse
   jotform_answers: JotformAnswersResponse
   jotform_forms: JotformFormsResponse

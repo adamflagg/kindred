@@ -119,7 +119,7 @@ func TestKeepOrphansStopsEveryBaseSweep(t *testing.T) {
 
 // TestPersonsHouseholdSweepKeepsOrphansWhenAsked: the household sweep is persons' own, outside
 // BaseSyncService, so it must honor the switch itself. A household delete cascades into that
-// season's family_camp_registrations and household_demographics, which an older season never
+// season's family_camp_registrations, which an older season never
 // rebuilds.
 func TestPersonsHouseholdSweepKeepsOrphansWhenAsked(t *testing.T) {
 	t.Parallel()

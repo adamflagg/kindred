@@ -19,7 +19,6 @@ import { useCancelQueuedSync } from './useCancelQueuedSync'
 import { useCancelRunningSync } from './useCancelRunningSync'
 import { useFamilyCampDerivedSync } from './useFamilyCampDerivedSync'
 import { useFinancialAidApplicationsSync } from './useFinancialAidApplicationsSync'
-import { useHouseholdDemographicsSync } from './useHouseholdDemographicsSync'
 import { useLodgingAssignmentsSync } from './useLodgingAssignmentsSync'
 import { useProcessRequests } from './useProcessRequests'
 import { useQuestRegistrationsSync } from './useQuestRegistrationsSync'
@@ -114,7 +113,6 @@ const BUTTONS: Array<[string, Press]> = [
   ['Camper Transportation', press(useCamperTransportationSync, YEAR)],
   ['Weekend Programs', press(useFamilyCampDerivedSync, YEAR)],
   ['FA Applications', press(useFinancialAidApplicationsSync, YEAR)],
-  ['Household Demographics', press(useHouseholdDemographicsSync, YEAR)],
   ['Lodging Assignments', press(useLodgingAssignmentsSync, YEAR)],
   ['Quest Registrations', press(useQuestRegistrationsSync, YEAR)],
   ['Staff Applications', press(useStaffApplicationsSync, YEAR)],
@@ -183,7 +181,6 @@ const JOB_BUTTONS: Array<[string, Press]> = [
   ['camper_transportation', press(useCamperTransportationSync, YEAR)],
   ['family_camp_derived', press(useFamilyCampDerivedSync, YEAR)],
   ['financial_aid_applications', press(useFinancialAidApplicationsSync, YEAR)],
-  ['household_demographics', press(useHouseholdDemographicsSync, YEAR)],
   ['lodging_assignments', press(useLodgingAssignmentsSync, YEAR)],
   ['quest_registrations', press(useQuestRegistrationsSync, YEAR)],
   ['staff_applications', press(useStaffApplicationsSync, YEAR)],

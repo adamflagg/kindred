@@ -333,9 +333,9 @@ contains the same substring.
 **Before you reclassify a site, check that its sweep is actually guarded.** The _rejection_
 arm reaches `DeleteOrphans`, `DeleteOrphansGuarded` and `DeleteOrphansFromPreloaded` — every
 sweep that routes through `BaseSyncService`, which is the only thing that fills in
-`OrphanSweepGuard.Rejected`. Eight services (`camper_dietary`,
-`camper_transportation`, `household_demographics`, `normalize_geographic`,
-`quest_registrations`, `staff_skills`, `staff_applications`, `staff_vehicle_info`) do not
+`OrphanSweepGuard.Rejected`. Seven services (`aid_postings`,
+`camper_dietary`, `camper_transportation`, `family_camp_derived`, `financial_aid_applications`,
+`normalize_geographic`, `quest_registrations`) do not
 embed `BaseSyncService` at all and build their own `OrphanSweepGuard` inside their own
 `deleteOrphans` (kindred#2280, kindred#2296). They get the _collapse_ arm, but they leave
 `Rejected` at zero, so a site reclassified in one of those gets **no rejection protection and

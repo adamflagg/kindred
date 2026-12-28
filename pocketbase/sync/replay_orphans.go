@@ -16,10 +16,9 @@ import (
 // staff-only people the feed no longer returns, sessions renamed or removed. Each of those reads
 // as an orphan, and the delete cascades into history a replay never rebuilds. A camp_sessions
 // row takes that season's bunk_assignments, bunk_plans and lodging rows with it; a persons row
-// its bunk_assignments, financial_aid_applications, household_demographics,
-// original_bunk_requests and person_custom_values; a households row its family_camp_* rows and
-// household_demographics. So on a replay those sweeps delete nothing and log how many rows they
-// kept.
+// its bunk_assignments, financial_aid_applications, original_bunk_requests and
+// person_custom_values; a households row its family_camp_* rows. So on a replay those sweeps
+// delete nothing and log how many rows they kept.
 //
 // A CLOSED season (isClosedSeason: older than the synced pair N, N-1) keeps more (owner ruling
 // NOD-DB-6 = A): the custom-values sweeps (person_custom_values, household_custom_values and their
@@ -41,10 +40,10 @@ import (
 // rollover and is still sweeping after it: it sweeps, because its decision was made at its
 // start. The open seasons still delete.
 //
-// A closed season's household_demographics, camper_dietary, camper_transportation and
-// quest_registrations sweeps keep and count too. They are built from the same custom values, and
-// the run wrappers switch them per job (closedSeasonRunner in closed_season_create_only.go, which
-// also makes every job built from custom values create but never update on a closed season).
+// A closed season's camper_dietary, camper_transportation and quest_registrations sweeps keep
+// and count too. They are built from the same custom values, and the run wrappers switch them per
+// job (closedSeasonRunner in closed_season_create_only.go, which also makes every job built from
+// custom values create but never update on a closed season).
 // The guard against a collapsed computed set still refuses on those kept paths.
 //
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person

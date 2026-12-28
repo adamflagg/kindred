@@ -61,7 +61,7 @@ const (
 // separate per-page queries a paged read issues, so a plan change between pages
 // can skip or repeat rows. `id` is unique, so it is a total order.
 //
-// Promoted from household_demographics.go (kindred#2286) to here in kindred#2338,
+// Promoted from one service's file (kindred#2286) to here in kindred#2338,
 // so every service in the package can use one constant instead of redeclaring it
 // (or worse, a bare "id" string literal) per file.
 const sortByID = "id"
