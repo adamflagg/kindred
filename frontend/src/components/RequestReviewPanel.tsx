@@ -34,6 +34,7 @@ import { matchesPersonName } from '../utils/nickname'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
+import { useApprovalWarning } from '../hooks/useNightlyDeclines'
 import { useRepeatCheck } from '../hooks/useRepeatCheck'
 import { useStillShown } from '../hooks/useStillShown'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
@@ -389,6 +390,9 @@ export default function RequestReviewPanel({
     staleTime: 30000,
     enabled: !isAuthLoading && !!user,
   })
+
+  const confirmRequest = requests.find((r) => r.id === confirmPopover?.requestId)
+  const approvalWarning = useApprovalWarning(confirmRequest)
 
   // #1310 — seed map keyed on cm_id from parent-supplied campers. Stable
   // identity across renders unless seedPersons itself changes.
@@ -1705,7 +1709,8 @@ export default function RequestReviewPanel({
         isOpen={!!confirmPopover}
         anchorRect={confirmPopover?.anchorRect ?? { top: 0, left: 0, width: 0, height: 0 }}
         action={confirmPopover?.action ?? 'approve'}
-        asksAge={requests.some((r) => r.id === confirmPopover?.requestId && needsAgeAnswer(r))}
+        asksAge={!!confirmRequest && needsAgeAnswer(confirmRequest)}
+        warning={approvalWarning}
         onConfirm={(age) => {
           if (!confirmPopover) return
           const { action, requestId } = confirmPopover

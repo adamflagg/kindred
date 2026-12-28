@@ -6,6 +6,7 @@ import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
+import { useNightlyDeclines } from '../hooks/useNightlyDeclines'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
@@ -16,7 +17,10 @@ interface EditableRequestTargetProps {
   requestType: string
   currentPersonId?: number | null
   agePreferenceTarget?: string
+  /** Whose campers to pick from. */
   sessionId: number
+  /** The session the request is filed in, when that is not `sessionId`: an all-gender camper's own. */
+  filedSessionId?: number | undefined
   year: number
   requesterCmId: number
   onChange: (updates: { requestee_id?: number | null; age_preference_target?: string }) => void
@@ -52,6 +56,7 @@ export default function EditableRequestTarget({
   currentPersonId,
   agePreferenceTarget,
   sessionId,
+  filedSessionId,
   year,
   requesterCmId,
   onChange,
@@ -127,6 +132,13 @@ export default function EditableRequestTarget({
     refetch,
   } = useSessionCamperPersons(sessionId, year, {
     enabled: requestType !== 'age_preference' && isOpen,
+  })
+
+  const nightlyDeclines = useNightlyDeclines({
+    requesterId: requesterCmId,
+    sessionId: filedSessionId ?? sessionId,
+    year,
+    enabled: requestType === 'bunk_with' && isOpen,
   })
 
   // Map PersonsResponse to local Camper shape
@@ -342,6 +354,14 @@ export default function EditableRequestTarget({
             </div>
           </div>
 
+          {/* A click saves, so this has to be said in the list. */}
+          {filteredCampers.some((camper) => nightlyDeclines(camper.campminder_person_id)) && (
+            <StateLine small className="border-border border-b px-3 py-2">
+              The nightly sync declines a Bunk With when one camper is in an all-gender cabin and
+              the other is not in the same one.
+            </StateLine>
+          )}
+
           {/* Camper list */}
           <div className="max-h-64 overflow-y-auto">
             {isLoading ? (
@@ -383,6 +403,11 @@ export default function EditableRequestTarget({
                       {camper.grade > 0 && ` • ${formatGradeOrdinal(camper.grade)}`}
                       {camper.all_gender && ' • All-gender'}
                     </div>
+                    {nightlyDeclines(camper.campminder_person_id) && (
+                      <div className="text-muted-foreground text-xs">
+                        The nightly sync will decline this
+                      </div>
+                    )}
                   </button>
                 ))}
               </div>

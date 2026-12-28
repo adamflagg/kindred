@@ -29,6 +29,18 @@ vi.mock('../lib/pocketbase', () => ({
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('../kit/toast', () => ({ toast: toasts }))
 
+/** What the server says the nightly sync will decline, per requester. */
+const nightly = vi.hoisted(() => ({
+  declines: {} as Record<number, Record<string, string>>,
+  ask: vi.fn(),
+}))
+const fetchWithAuth = vi.hoisted(() => async (url: string) => {
+  nightly.ask(url)
+  const requester = Number(new URL(url, 'http://test').searchParams.get('requester_id'))
+  return new Response(JSON.stringify({ declines: nightly.declines[requester] ?? {} }))
+})
+vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth }) }))
+
 const camper = (cm_id: number, first_name: string, last_name: string, over: object = {}) => ({
   id: `a${cm_id}`,
   expand: {
@@ -62,6 +74,8 @@ beforeEach(() => {
     allGender(camper(3, 'Shiloh', 'Achterberg')),
     allGender(camper(4, 'Marlowe', 'Vukovic')),
   ]
+  nightly.declines = {}
+  nightly.ask.mockReset()
   db.repeats = []
   db.wait = undefined
   db.create.mockReset().mockResolvedValue({})
@@ -120,6 +134,53 @@ describe('what is saved', () => {
       })
     )
     expect(db.asked.mock.calls[0]?.[0]).toContain('session_id = 1000003')
+  })
+})
+
+describe('a pair the nightly sync will decline', () => {
+  const words =
+    'The nightly sync will decline this: Shiloh is in an all-gender cabin and Vikram is not.'
+  const kind = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Request Type'), { target: { value } })
+  beforeEach(() => {
+    nightly.declines = { 2: { 3: words, 4: 'about Marlowe' }, 3: { 2: words } }
+  })
+
+  it.each([
+    ['Vikram Igwe', 'Shiloh Achterberg', 1000001],
+    ['Shiloh Achterberg', 'Vikram Igwe', 1000003],
+  ])('is said before it is saved: %s asks for %s', async (requester, target, session) => {
+    await pick('requester', requester)
+    await pick('target', target)
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(db.create).not.toHaveBeenCalled()
+    expect(nightly.ask.mock.calls[0]?.[0]).toContain(`session_id=${session}`)
+  })
+
+  it('can still be saved', async () => {
+    await pick('requester', 'Vikram Igwe')
+    await pick('target', 'Shiloh Achterberg')
+    await screen.findByText(words)
+    submit()
+    await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
+  })
+
+  it('is no longer said once another camper is picked', async () => {
+    await pick('requester', 'Vikram Igwe')
+    await pick('target', 'Shiloh Achterberg')
+    await screen.findByText(words)
+    await pick('target', 'Theodore Winterbourne', 'Theodore')
+    expect(screen.queryByText(/The nightly sync/)).toBeNull()
+  })
+
+  it('is not said of a Not Bunk With, which the sync keeps', async () => {
+    await pick('requester', 'Vikram Igwe')
+    await pick('target', 'Shiloh Achterberg')
+    await screen.findByText(words)
+    kind('not_bunk_with')
+    await pick('target', 'Shiloh Achterberg')
+    expect(screen.getByText('Selected: Shiloh Achterberg')).toBeInTheDocument()
+    expect(screen.queryByText(/The nightly sync/)).toBeNull()
   })
 })
 

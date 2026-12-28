@@ -5,6 +5,7 @@ import { render, screen } from '../test/testUtils'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import RequestRowDesktop from './RequestRowDesktop'
 
+vi.mock('../hooks/useNightlyDeclines', () => ({ useNightlyDeclines: () => () => undefined }))
 vi.mock('../lib/pocketbase', () => ({
   pb: { collection: () => ({ getFullList: async () => [] }) },
 }))

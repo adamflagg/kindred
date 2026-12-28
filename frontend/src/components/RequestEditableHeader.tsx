@@ -71,6 +71,12 @@ export function RequestEditableHeader({
               onChange={(newType) =>
                 onUpdate(computeTypeUpdate(newType as BunkRequestsResponse['request_type']))
               }
+              pair={{
+                requesterId: request.requester_id,
+                requesteeId: request.requestee_id,
+                sessionId: request.session_id,
+                year: request.year,
+              }}
             />
           </div>
           <span className="text-muted-foreground">→</span>
@@ -80,6 +86,7 @@ export function RequestEditableHeader({
               currentPersonId={request.requestee_id}
               agePreferenceTarget={request.age_preference_target}
               sessionId={sessionId ?? request.session_id}
+              filedSessionId={request.session_id}
               year={year}
               requesterCmId={request.requester_id}
               requestedPersonName={request.requested_person_name}

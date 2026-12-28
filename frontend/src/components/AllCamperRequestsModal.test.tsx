@@ -21,6 +21,13 @@ vi.mock('react-hot-toast', () => ({
   }),
 }))
 
+/** What the server says the nightly sync will decline. */
+const declines = vi.hoisted(() => ({ byCamper: {} as Record<string, string> }))
+const fetchWithAuth = vi.hoisted(
+  () => async () => new Response(JSON.stringify({ declines: declines.byCamper }))
+)
+vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth }) }))
+
 // Candidates offered in the target-picker dropdown (session campers for attendees query)
 let attendeesFixture: Array<Record<string, unknown>> = []
 let requestsFail = false
@@ -505,6 +512,22 @@ describe('AllCamperRequestsModal inline actions', () => {
         staff_touched: true,
       })
     )
+  })
+
+  it('says before Approve that the nightly sync will decline it, and nothing of the kind before Decline', async () => {
+    const words =
+      'The nightly sync will decline this: Shiloh is in an all-gender cabin and Vikram is not.'
+    declines.byCamper = { 1000002: words }
+    bunkRequestsFixture = [{ ...pendingBunkWith, requester_id: 1000001, session_id: 1000010 }]
+    renderModal()
+    fireEvent.click(await screen.findByRole('button', { name: /^decline$/i }))
+    expect(screen.queryByText(words)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^approve$/i }))
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    declines.byCamper = {}
   })
 
   it('confirming Decline calls pb.update with status=declined + staff_touched=true', async () => {

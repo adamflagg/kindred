@@ -9,6 +9,7 @@ import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
+import { NightlyDeclineLine } from './NightlyDeclineLine'
 import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
@@ -103,7 +104,8 @@ function MergeRequestsForm({
     BunkRequestsRequestTypeOptions.bunk_with
   // The approval is for the camper just picked, so it goes if staff keep the other request's camper instead.
   const approves = offer?.approve === true && selectedTargetId === offer.targetId
-  const selectedStatus = requests.find((r) => r.id === selectedTargetId)?.status
+  const selected = requests.find((r) => r.id === selectedTargetId)
+  const selectedStatus = selected?.status
   const [error, setError] = useState<string | null>(null)
 
   // Compute combined source fields preview
@@ -347,6 +349,14 @@ function MergeRequestsForm({
               </option>
             ))}
           </NativeSelect>
+          <NightlyDeclineLine
+            requestType={finalType}
+            requesterId={selected?.requester_id}
+            requesteeId={selected?.requestee_id}
+            sessionId={selected?.session_id}
+            year={selected?.year}
+            className="mt-2"
+          />
         </div>
 
         {/* Combined source fields preview */}

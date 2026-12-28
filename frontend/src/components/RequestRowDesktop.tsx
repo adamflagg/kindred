@@ -213,6 +213,7 @@ function RequestRowDesktop({
           currentPersonId={request.requestee_id}
           agePreferenceTarget={request.age_preference_target}
           sessionId={sessionId}
+          filedSessionId={request.session_id}
           year={year}
           requesterCmId={request.requester_id}
           onChange={handleTargetChange}
@@ -226,7 +227,16 @@ function RequestRowDesktop({
         />
       </div>
       <div className={LOOK.cellPlain}>
-        <EditableRequestType value={request.request_type} onChange={handleTypeChange} />
+        <EditableRequestType
+          value={request.request_type}
+          onChange={handleTypeChange}
+          pair={{
+            requesterId: request.requester_id,
+            requesteeId: request.requestee_id,
+            sessionId: request.session_id,
+            year: request.year,
+          }}
+        />
       </div>
       <div className={LOOK.cellMid}>
         <Chip shape="pill" tone={confidenceChipTone(request.confidence_score)}>

@@ -17,6 +17,7 @@ import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import { findRepeatedRequest, saveRefusedWords } from '../utils/requestRepeats'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import { RepeatedRequestDialog } from './RepeatedRequestDialog'
+import { NightlyDeclineLine } from './NightlyDeclineLine'
 import { inAllGenderCabin } from './requestEditableHelpers'
 import { FailedLine } from '../kit/QueryGuard'
 import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
@@ -391,6 +392,16 @@ export default function CreateRequestModal({
                   <div className="text-muted-foreground mt-2 text-sm">
                     Selected: {selectedTarget.first_name} {selectedTarget.last_name}
                   </div>
+                )}
+                {selectedRequester && selectedTarget && (
+                  <NightlyDeclineLine
+                    requestType={requestType}
+                    requesterId={selectedRequester.cm_id}
+                    requesteeId={selectedTarget.cm_id}
+                    sessionId={requestSessionId}
+                    year={year}
+                    className="mt-2"
+                  />
                 )}
               </div>
             )}

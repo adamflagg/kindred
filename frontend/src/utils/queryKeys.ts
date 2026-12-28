@@ -128,6 +128,10 @@ export const queryKeys = {
   sessionCampers: (sessionId: number, year: number) =>
     ['session-campers', sessionId, year] as const,
 
+  /** Whom the nightly sync will decline a Bunk With for. Enrollment decides it, so saving a request changes nothing here. */
+  nightlyDeclines: (requesterCmId: number, sessionId: number, year: number) =>
+    ['nightly-declines', requesterCmId, sessionId, year] as const,
+
   // Bunk Requests (Tier 2 - user data)
   bunkRequests: (sessionId: string, year: number) => ['bunk-requests', sessionId, year] as const,
   // Count uses same 'bunk-requests' prefix so invalidateQueries({ queryKey: ['bunk-requests'] })

@@ -56,6 +56,10 @@ vi.mock('../kit/toast', () => ({ toast: toasts }))
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
 }))
+vi.mock('../hooks/useNightlyDeclines', () => ({
+  useNightlyDeclines: () => () => undefined,
+  useApprovalWarning: () => undefined,
+}))
 // The camper picker has its own tests; here one click picks camper 102.
 vi.mock('./EditableRequestTarget', () => ({
   default: ({ onChange }: { onChange: (u: { requestee_id: number | null }) => void }) => (

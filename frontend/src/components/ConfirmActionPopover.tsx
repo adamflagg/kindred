@@ -8,6 +8,8 @@ export interface ConfirmActionPopoverProps {
   action: 'approve' | 'decline'
   /** The request says neither older nor younger, so Approve asks which: one button for each. */
   asksAge?: boolean
+  /** What the nightly sync will do to it once approved (`useNightlyDeclines`). */
+  warning?: string | undefined
   onConfirm: (age?: AgeAnswer) => void
   onCancel: () => void
 }
@@ -17,6 +19,7 @@ export function ConfirmActionPopover({
   anchorRect,
   action,
   asksAge = false,
+  warning,
   onConfirm,
   onCancel,
 }: ConfirmActionPopoverProps) {
@@ -35,6 +38,7 @@ export function ConfirmActionPopover({
       }
       confirmLabel={isApprove ? 'Approve' : 'Decline'}
       tone={action}
+      {...(isApprove && warning && { items: [warning] })}
       {...(asks && {
         choices: [
           { label: 'Older', onPick: () => onConfirm('older') },

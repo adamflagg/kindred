@@ -666,6 +666,8 @@ The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`). It r
 
 "The session" is the one the request counts in (above). Phase C moves a request there first, unless the requester has left the session it is in or the same request already exists in the other one. A move keeps the status and reason unless the table changes them, and it waits for a complete attendee sync as a decline does.
 
+An all-gender cabin is a session of its own under the main one, so the second row is what declines a Bunk With between a camper in one and somebody who is not in the same one. Where staff can pick such a pair, the page says so before they save: `GET /api/requests/nightly-declines` (`api/services/nightly_declines.py`) runs `compute_target_reconcile_actions` on the requests not saved yet, so the warning can't say anything else than the job does.
+
 Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or another. A request naming a waitlisted camper stays declined until that camper gets in, then comes back for staff to approve. If staff approve one before that, the next night's run declines it again.
 
 Nothing is written when the request reads right already. Declines wait when the season's newest attendee sync failed, had errors or rejections, or removed rows, because a camper missing from one short read would cost staff their approval. A cancellation changes a row and removes none, so it is still caught the same night. A declined request staff have touched comes back only when the friend enrolls in the session.

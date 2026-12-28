@@ -23,6 +23,19 @@ vi.mock('../hooks/useApiWithAuth', () => ({
   }),
 }))
 
+const declines = vi.hoisted(
+  (): { byCamper: Record<number, string>; asked: (asked: object) => void } => ({
+    byCamper: {},
+    asked: vi.fn(),
+  })
+)
+vi.mock('../hooks/useNightlyDeclines', () => ({
+  useNightlyDeclines: (asked: { enabled: boolean }) => {
+    if (asked.enabled) declines.asked(asked)
+    return (id: number) => (asked.enabled ? declines.byCamper[id] : undefined)
+  },
+}))
+
 // Mock pocketbase with all required exports
 const personsGetFullList = vi.fn(() => Promise.resolve([]))
 
@@ -762,5 +775,38 @@ describe('MergeRequestsModal', () => {
       expect(screen.queryByText(/The merged request will be/)).toBeNull()
       expect(await posted()).not.toHaveProperty('status')
     })
+  })
+
+  it('says the nightly sync will decline the merged request, for the camper and the kind chosen now', () => {
+    const words =
+      'The nightly sync will decline this: Shiloh is in an all-gender cabin and Vikram is not.'
+    declines.byCamper = { 3: words }
+    renderWithQueryClient(
+      <MergeRequestsModal
+        isOpen
+        onClose={() => {}}
+        requests={[
+          createMockRequest({ id: 'a', requestee_id: 3 }),
+          createMockRequest({ id: 'b', requestee_id: 4 }),
+        ]}
+        onMergeComplete={() => {}}
+      />
+    )
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(declines.asked).toHaveBeenCalledWith(
+      expect.objectContaining({ requesterId: 12345, sessionId: 1000001, year: 2025 })
+    )
+    expect(screen.getByRole('button', { name: /merge requests/i })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText('Final request type'), {
+      target: { value: 'not_bunk_with' },
+    })
+    expect(screen.queryByText(words)).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Final request type'), {
+      target: { value: 'bunk_with' },
+    })
+    fireEvent.click(screen.getAllByRole('radio')[1]!)
+    expect(screen.queryByText(words)).toBeNull()
   })
 })

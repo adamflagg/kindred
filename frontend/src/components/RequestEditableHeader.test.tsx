@@ -21,6 +21,7 @@ const baseRequest: Partial<BunkRequestsResponse> = {
   updated: '2025-01-01',
 } as BunkRequestsResponse
 
+vi.mock('../hooks/useNightlyDeclines', () => ({ useNightlyDeclines: () => () => undefined }))
 vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: () => ({

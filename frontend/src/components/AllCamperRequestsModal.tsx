@@ -10,6 +10,7 @@ import { computeApproval, needsAgeAnswer } from './requestEditableHelpers'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
+import { useApprovalWarning } from '../hooks/useNightlyDeclines'
 import { useRepeatCheck } from '../hooks/useRepeatCheck'
 import { Permission } from '../constants/permissions'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
@@ -246,6 +247,9 @@ export function AllCamperRequestsModal({
     staleTime: 30_000,
   })
 
+  const confirmRequest = requests.find((r) => r.id === confirmPopover?.requestId)
+  const approvalWarning = useApprovalWarning(confirmRequest)
+
   const requesteeIds = useMemo(() => {
     const ids = new Set<number>()
     requests.forEach((r) => {
@@ -409,7 +413,8 @@ export function AllCamperRequestsModal({
           isOpen
           anchorRect={confirmPopover.anchorRect}
           action={confirmPopover.action}
-          asksAge={requests.some((r) => r.id === confirmPopover.requestId && needsAgeAnswer(r))}
+          asksAge={!!confirmRequest && needsAgeAnswer(confirmRequest)}
+          warning={approvalWarning}
           onConfirm={(age) => {
             // Manual decline writes `status: 'declined'` only — `disposition_reason`
             // is intentionally left blank (see DECLINED_REASONS in dispositionColors.ts, #1368).

@@ -15,6 +15,19 @@ vi.mock('../hooks/useSessionCamperPersons', () => ({
   useSessionCamperPersons: () => ({ data: camperPersons.list, refetch, ...camperPersons.read }),
 }))
 
+const declines = vi.hoisted(
+  (): { byCamper: Record<number, string>; asked: (asked: object) => void } => ({
+    byCamper: {},
+    asked: vi.fn(),
+  })
+)
+vi.mock('../hooks/useNightlyDeclines', () => ({
+  useNightlyDeclines: (asked: { enabled: boolean }) => {
+    declines.asked(asked)
+    return (id: number) => (asked.enabled ? declines.byCamper[id] : undefined)
+  },
+}))
+
 // Mock the pocketbase module
 vi.mock('../lib/pocketbase', () => ({
   pb: {
@@ -157,6 +170,25 @@ describe('EditableRequestTarget', () => {
         / • All-gender$/
       )
       expect(screen.getByText('Vikram Igwe').nextElementSibling).not.toHaveTextContent('All-gender')
+    })
+
+    describe('a camper the nightly sync will decline', () => {
+      const rule = /^The nightly sync declines a Bunk With/
+      const mark = 'The nightly sync will decline this'
+
+      it('says so in the list, before a click saves it', () => {
+        declines.byCamper = { 3: 'about Shiloh' }
+        open('')
+        expect(screen.getByText('Shiloh Achterberg').closest('button')).toHaveTextContent(mark)
+        expect(screen.getByText('Vikram Igwe').closest('button')).not.toHaveTextContent(mark)
+        expect(screen.getByText(rule)).toBeInTheDocument()
+      })
+
+      it('says nothing when nobody in the list is one', () => {
+        declines.byCamper = {}
+        open('')
+        expect(screen.queryByText(rule)).toBeNull()
+      })
     })
   })
 })
