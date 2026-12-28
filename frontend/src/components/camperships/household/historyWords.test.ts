@@ -205,6 +205,26 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     ).toBe("Intake set Samuel's number of people")
   })
 
+  it('names the camper whose request was added, by staff or for a match CampMinder posted', () => {
+    const added = (over: Partial<ApiAidHistoryEntry>) =>
+      one({
+        entity: 'aid_requests',
+        entity_id: 'reqsamuel000005',
+        request_id: 'reqsamuel000005',
+        action: 'add_request',
+        ...over,
+      })
+    expect(added({ actor: 'test@example.com' })).toBe("Test added Samuel's request")
+    expect(added({ actor: 'system:ledger' })).toBe("Matched in CampMinder · added Samuel's request")
+  })
+
+  it("puts a loaded request's reason in plain words", () => {
+    const entry = { ...HISTORY[0]!, reason: 'Weekend request; registration ask (sheet row 12)' }
+    expect(historyLines({ ...HISTORY_PAGE, history: [entry] })[0]!.reason).toBe(
+      "From the season's sheet: the ask is the one from the registration"
+    )
+  })
+
   it('says what an edited grant commitment changed, the amount before and after', () => {
     // The log keeps only the fields that changed (change_log.py change_row).
     const edit = (before: Record<string, unknown>, after: Record<string, unknown>) => ({

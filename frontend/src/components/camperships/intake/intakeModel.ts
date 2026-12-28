@@ -9,6 +9,7 @@ import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { aidCellShortNamer, aidSessionNamer, aidTinyNamer } from '../sessions/sessionShort'
 import type { TypedSessionName } from '../../../utils/sessionName'
 import type { FormSource, MarkOrigin } from '../marks/words'
+import { addedReasonWords } from '../household/addedReason'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
 import type {
@@ -449,7 +450,7 @@ export const INTAKE_WORDS: OriginWords = {
 /** "Added by Pat Garcia, Mar 3: “…”", the household card's line. */
 export function addedByWords(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
   const by = wordsOr(b.added_by, '')
-  return `Added by ${by === '' ? 'staff' : words.who(by)}${b.added_at ? `, ${words.day(b.added_at)}` : ''}: “${b.added_reason ?? ''}”`
+  return `Added by ${by === '' ? 'staff' : words.who(by)}${b.added_at ? `, ${words.day(b.added_at)}` : ''}: “${addedReasonWords(b.added_reason ?? '')}”`
 }
 
 /**

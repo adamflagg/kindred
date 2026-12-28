@@ -291,6 +291,74 @@ describe('what changed, and what is not known', () => {
     ])
   })
 
+  it('names the camper whose aid passed the price, when the season has several', () => {
+    // Emma's aid is above her own price and Liam has none, so the season's line itself is not over its price.
+    const over = { ...EMMA, ...figures(6000, 2000, 6500, 0, [100, 0, 0]) }
+    const none = { ...LIAM, ...figures(6000, 2000, 0, 0, [0, 0, 100]) }
+    const totals = { ...figures(12000, 4000, 6500, 0, [50, 0, 50]), family_share: 6000 }
+    expect(only(season(2025, [over, none], { ...totals, over_price: 500 })).notes).toEqual([
+      "Emma's camp aid and grants came to $500 more than the price, which lowers nobody else's share.",
+    ])
+    const both = { ...LIAM, ...figures(6000, 2000, 6300, 0, [100, 0, 0]) }
+    expect(only(season(2025, [over, both], { ...totals, over_price: 800 })).notes).toEqual([
+      "Emma's camp aid and grants came to $500 more than the price.",
+      "Liam's camp aid and grants came to $300 more than the price.",
+    ])
+  })
+
+  it('says it of the season when the money past the price is on no one camper', () => {
+    const totals = figures(12000, 4000, 12400, 0, [100, 0, 0])
+    expect(only(season(2025, [EMMA, LIAM], totals, { camp_not_split: 12400 })).notes).toEqual([
+      "Neither CampMinder nor that year's sheet says which camper the camp aid was for.",
+      'Camp aid and grants came to $400 more than the price.',
+    ])
+  })
+
+  it('says why the total is more than the rounds, and for whom', () => {
+    const more = (f: typeof BOTH, beyond: number) => ({
+      ...f,
+      rounds: [1000, null, null],
+      camp_beyond_rounds: beyond,
+    })
+    const alone = { ...EMMA, ...more(EMMA, 500) }
+    expect(only(season(2026, [alone], more(EMMA, 500))).notes).toEqual([
+      'CampMinder holds $500 more camp aid than the rounds add up to.',
+    ])
+    expect(only(season(2026, [alone, LIAM], more(BOTH, 500))).notes).toEqual([
+      'CampMinder holds $500 more camp aid for Emma than the rounds add up to.',
+    ])
+    const loose = season(2026, [EMMA, LIAM], more(BOTH, 500), { camp_not_split: 500 })
+    expect(only(loose).notes).toEqual([
+      'CampMinder holds $500 more camp aid than the rounds add up to.',
+      '$500 of the camp aid is on no one camper.',
+    ])
+    expect(only(season(2026, [EMMA, LIAM], more(BOTH, 0))).notes).toEqual([])
+  })
+
+  // The rounds here are also empty when an outside funder pays the round, or the request it is on was cancelled.
+  it('says the camp aid is on no round here when the rounds are empty, not that none is posted', () => {
+    const none = { ...EMMA, rounds: [null, null, null], camp_beyond_rounds: 1500 }
+    expect(only(season(2027, [none], none, { so_far: true })).notes).toEqual([
+      'CampMinder holds $1,500 of camp aid that is on no round here.',
+    ])
+  })
+
+  it('says why the total is more than the rounds under Across programs too', () => {
+    const across = MARCHETTI.across[0]!
+    const read = pastSeasons({
+      across: [
+        {
+          ...across,
+          year: 2026,
+          totals: { ...across.totals, rounds: [1000, null, null], camp_beyond_rounds: 700 },
+        },
+      ],
+    })
+    expect(entry(read, 2026, 'Across programs').notes[1]).toBe(
+      'CampMinder holds $700 more camp aid than the rounds add up to.'
+    )
+  })
+
   it('shows a season whose aid is under Across programs, and there once for both', () => {
     expect(entry(MARCHETTI, 2025).under).toBe(true)
     const [across] = entriesOf(MARCHETTI, 'Across programs')

@@ -158,6 +158,10 @@ _BY_TYPE: Final[Mapping[str, PastProgramKey]] = {
 }
 
 
+# They meet through the year, so their first and last dates are the year's, not a stay's.
+_MEETS_ALL_YEAR: Final[frozenset[PastProgramKey]] = frozenset({"bmitzvah", "family_school"})
+
+
 def _bucket(family: Any) -> PastProgramKey | None:
     return _BY_FAMILY.get(str(family or ""))
 
@@ -302,11 +306,11 @@ class _Sessions:
         return {c: weekend for c in found if (weekend := self.parent(year, c)) != c}
 
     def nights(self, year: int, cm_id: int) -> int | None:
-        """None for a program that meets all year: its dates are the year's, not a stay's."""
-        if self.program(year, cm_id) == "bmitzvah":
+        """None when the dates are no stay: a program that meets all year, or a session of one day."""
+        if self.program(year, cm_id) in _MEETS_ALL_YEAR:
             return None
         try:
-            return SessionLineages.nights(self.get(year, cm_id))
+            return SessionLineages.nights(self.get(year, cm_id)) or None
         except ValueError:
             return None
 
@@ -321,7 +325,7 @@ class _Sessions:
             if int(s.year) == before and int(s.cm_id) in there
         ]
         change = SessionLineages.length_change([s for s in [self.get(year, cm_id)] if s is not None], then)
-        return change[1] if change is not None else None
+        return (change[1] or None) if change is not None else None
 
 
 @dataclass(frozen=True)
@@ -373,6 +377,7 @@ def _figures_out(f: Figures) -> dict[str, Any]:
         "outside": _money(f.outside),
         "family_share": _money(f.family_share),
         "over_price": money(f.over_price),
+        "camp_beyond_rounds": money(f.camp_beyond_rounds),
         "shares": PastSharesOut(camp=f.shares[0], outside=f.shares[1], family=f.shares[2]) if f.shares else None,
     }
 

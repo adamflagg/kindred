@@ -475,6 +475,10 @@ describe('the visual audit (2026-10-15)', () => {
       added_reason: 'Assessed by phone',
     })
     expect(originReason(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
+    const loaded = { ...added, added_reason: 'Weekend request; ask = sheet row 12 col G' }
+    expect(originReason(loaded, INTAKE_WORDS)).toBe(
+      "Added by Pat, Mar 3: “From the season's sheet, with its ask”"
+    )
   })
 
   it('draws "No aid form: a blank application is made" as a plain line, not a bold lead', () => {

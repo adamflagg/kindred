@@ -16,6 +16,7 @@ import { ConfirmationState, OriginMark } from '../marks/RequestMarks'
 import { StatusPill } from '../../../kit/Pills'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
+import { addedReasonWords } from './addedReason'
 import { addedByWords, originOf, originReason, type OriginWords } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
@@ -328,7 +329,8 @@ export function RequestCard({
           <b className="text-foreground font-medium">
             {addition.added_by ? whoWords(addition.added_by, names) : 'staff'}
           </b>
-          {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “{addition.added_reason}”
+          {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “
+          {addedReasonWords(addition.added_reason)}”
         </p>
       )}
       {row.cancellation && (

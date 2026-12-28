@@ -333,6 +333,28 @@ def test_extra_camp_money_on_no_camper_stays_on_the_total() -> None:
     assert camper(got, CLEMENTINE).split_recorded
 
 
+def test_camp_money_beyond_the_rounds_is_said_on_the_total_and_on_its_camper() -> None:
+    """A season's total that its rounds don't add up to says by how much, and for whom when CampMinder says so."""
+    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, TASTE, 2000, 850)]
+    on_a_camper = [camp(2300, person=CLEMENTINE), camp(850, person=BARNABY)]
+    got = summer(priced(requests, stays=TWO_CAMPERS, lines=on_a_camper))
+    assert got.totals.camp_beyond_rounds == 300
+    assert [c.figures.camp_beyond_rounds for c in got.campers] == [300, 0]
+
+    on_nobody = [camp(2000, person=CLEMENTINE), camp(850, person=BARNABY), camp(300)]
+    got = summer(priced(requests, stays=TWO_CAMPERS, lines=on_nobody))
+    assert got.totals.camp_beyond_rounds == 300
+    assert [c.figures.camp_beyond_rounds for c in got.campers] == [0, 0]
+
+
+def test_a_season_whose_rounds_add_up_or_were_never_recorded_has_nothing_beyond_them() -> None:
+    even = summer(priced([request(CLEMENTINE, S2, 6000, 2000, 300)], stays=TWO_CAMPERS[:1]))
+    assert even.totals.camp_beyond_rounds == 0
+    assert summer(past(lines=[camp(2300)])).totals.camp_beyond_rounds == 0
+    nothing_yet = summer(priced([request(CLEMENTINE, S2, 6000)], stays=TWO_CAMPERS[:1], so_far=True))
+    assert nothing_yet.totals.camp_beyond_rounds == 0
+
+
 def test_a_grant_on_no_camper_does_not_hide_the_campers_own_rounds() -> None:
     requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, TASTE, 2000, 850)]
     got = summer(priced(requests, stays=TWO_CAMPERS, lines=[grant(500)]))
@@ -408,6 +430,7 @@ def test_across_a_season_with_rounds_keeps_its_rounds() -> None:
     assert got.across is not None
     assert (got.across.totals.rounds, got.across.totals.camp) == ((2600, 100, None), 3000)
     assert got.across.without_program == 300
+    assert got.across.totals.camp_beyond_rounds == 300
 
 
 def test_a_requested_family_camp_carries_its_headcount() -> None:
