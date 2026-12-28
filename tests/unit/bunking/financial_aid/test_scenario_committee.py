@@ -517,6 +517,16 @@ def test_last_seasons_posted_match_counts_on_a_held_request_and_leaves_the_tiers
         ]
 
 
+def test_last_seasons_round_1_stays_in_the_table_of_the_program_its_lock_recorded() -> None:
+    """As its tier (D43): a request moved to another program since keeps its posted Round 1 where it was posted."""
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2, program_key="teen")}, "req-b": {1: _lock(1, "2000", tier=2)}}
+    a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    b = _priced("req-b", 1000002, 60000, rounds=rounds["req-b"])
+    posted = posted_season([a, b], rounds, RULES)
+    assert (a.program_key, b.program_key) == ("summer", "summer")
+    assert {row.table: row.round1 for row in posted.by_table} == {"camp": Decimal(2000), "teen": Decimal(3000)}
+
+
 def test_last_season_counts_a_held_requests_match_as_the_option_columns_beside_it_do() -> None:
     rounds = {"req-a": {1: _lock(1, "3000", tier=2)}, "req-h": {1: MATCH_LOCK}}
     a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
