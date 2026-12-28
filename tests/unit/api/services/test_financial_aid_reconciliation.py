@@ -7,6 +7,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
+
+import pytest
 
 from api.services.financial_aid_grants_register import Placement
 from api.services.financial_aid_reconciliation import (
@@ -972,6 +975,46 @@ def test_a_withdrawn_campers_reversed_line_lands_on_the_closed_request_not_famil
     assert [v.clawed_back for v in out.rounds] == [True]
 
 
+def _withdrawn_guest() -> PlaceableRequest:
+    """An adult guest who cancelled her weekend: her own request, withdrawn, holding posted money."""
+    return request("olivia", person=1000021, session=1000301, family="adult_weekend", status="withdrawn")
+
+
+def test_a_reversal_on_the_household_alone_reaches_its_one_closed_request() -> None:
+    """Camp aid is often posted on the household, naming nobody. Once CampMinder reverses it, it is the household's one
+    closed request's money that came back: Rounds & budget kept counting it as Posted (D54)."""
+    rev = line(1, "350", reversed_at=APR1)
+    ledger = build_ledger([rev], {}, [_withdrawn_guest()], None, frozenset({"olivia"}))
+    assert (ledger.by_request, ledger.by_closed_request) == ({}, {"olivia": (rev,)})
+    posted = priced("olivia", 1000001, view(1, "posted", locked="350", accepted=True))
+    out, day = apply_clawback(posted, {}, ledger.closed_lines("olivia"), eligible=True, family_lines=[])
+    assert (day, [v.clawed_back for v in out.rounds]) == (date(2027, 4, 1), [True])
+
+
+def test_a_reversal_still_tagged_with_the_closed_requests_program_reaches_it_too() -> None:
+    rev = line(1, "350", reversed_at=APR1, family="adult_weekend")
+    assert _closed_lines([rev], [_withdrawn_guest()], frozenset({"olivia"})) == ({}, {"olivia": (rev,)})
+
+
+@pytest.mark.parametrize(
+    ("line_fields", "others"),
+    [
+        ({"reversed_at": None}, []),  # still live: CampMinder holds it, so it waits for a person
+        ({"reversed_at": APR1, "family": "summer"}, []),  # another program's money
+        ({"reversed_at": APR1}, [request("emma", person=1000011)]),  # a live request could own it
+        ({"reversed_at": APR1}, [request("liam", person=1000012, status="withdrawn")]),  # two closed ones could
+        ({"reversed_at": APR1, "person": 1000099}, []),  # it names somebody else
+    ],
+    ids=["live", "other-program", "a-live-request", "two-closed", "another-person"],
+)
+def test_a_household_line_that_could_be_anothers_is_never_guessed_onto_a_closed_request(
+    line_fields: dict[str, Any], others: list[PlaceableRequest]
+) -> None:
+    held = frozenset({"olivia", "liam"})
+    ledger = build_ledger([line(1, "350", **line_fields)], {}, [_withdrawn_guest(), *others], None, held)
+    assert (ledger.by_request, ledger.by_closed_request) == ({}, {})
+
+
 def test_a_withdrawn_campers_live_line_does_not_tick_the_family_camp_round() -> None:
     summer = request("emma", status="withdrawn")
     weekend = request("fam", person=0, session=1000201, family="family_camp")
@@ -1049,8 +1092,6 @@ def test_only_a_cancelled_or_closed_request_is_eligible_for_a_clawback() -> None
 
 
 # --- the camp's match is Round 1 money (spec A v2, Task 6) -----------------------------------------------------------
-
-from typing import Any
 
 from api.services.financial_aid_reconciliation import ledger_walk, locked_total
 from bunking.financial_aid.decisions import RoundView

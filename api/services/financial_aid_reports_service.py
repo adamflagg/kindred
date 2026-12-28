@@ -83,6 +83,7 @@ from api.services.financial_aid_reports_facts import (
 )
 from api.services.financial_aid_reports_repository import StoredFigure, figure_fields
 from api.services.financial_aid_rules_service import SeasonFactsSource
+from api.services.financial_aid_unrecorded import unrecorded_programs, unrecorded_statistics
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.received import edit_predecessors, received_dates, split_by_received
@@ -436,7 +437,7 @@ class FinancialAidReportsService:
             year, table=table, through_deadline=through_deadline, through=through, as_of=as_of, axis=axis
         )
         result = statistics(read.requests, document, table=table, round_=round_, basis=basis)
-        return StatisticsResponse(
+        out = StatisticsResponse(
             year=year,
             as_of=read.season.as_of,
             as_of_axis=read.season.axis,
@@ -501,6 +502,7 @@ class FinancialAidReportsService:
             request_set=read.note,
             not_rebuilt=self._gaps(read),
         )
+        return out if read.season.awards_recorded else unrecorded_statistics(out)
 
     # --- Programs ---------------------------------------------------------------------------------------------
 
@@ -543,7 +545,7 @@ class FinancialAidReportsService:
                 total_awarded=money(row.total_awarded),
             )
 
-        return ProgramsResponse(
+        out = ProgramsResponse(
             year=year,
             as_of=read.season.as_of,
             as_of_axis=read.season.axis,
@@ -570,6 +572,7 @@ class FinancialAidReportsService:
             request_set=read.note,
             not_rebuilt=self._gaps(read),
         )
+        return out if read.season.awards_recorded else unrecorded_programs(out)
 
     # --- the requests behind a count (slice 4 asks 1 and 8; D20) -------------------------------------------------
 
@@ -701,12 +704,12 @@ class FinancialAidReportsService:
             frozen: FrozenAsks | None = None
             if cutoff is not None:
                 cut = as_of_cutoff(cutoff)
-                # Only applications are kept: a posted duplicate (counts_as_received False) is in no at-cutoff count,
+                # Only applications are kept: a posted duplicate or the camp's match alone is in no at-cutoff count,
                 # so it must not move the frozen asks' basis either (D155 falls the whole figure back to "now").
                 kept = frozenset(
                     r.request_id
                     for r in requests
-                    if r.counts_as_received and r.received_at is not None and r.received_at < cut
+                    if r.is_application and r.received_at is not None and r.received_at < cut
                 )
                 frozen = await self._frozen(season_year, season, kept, cutoff)
                 cutoff_requests = with_frozen_asks((r for r in requests if r.request_id in kept), frozen)

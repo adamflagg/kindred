@@ -260,3 +260,38 @@ export const STATISTICS_PAST: ApiAidStatistics = {
   figures_on: '2027-03-08',
   not_rebuilt: [{ figure: 'grants', reason: 'Grants are read live only', requests: [] }],
 }
+
+const NOT_RECORDED = {
+  amount: null,
+  decided: null,
+  awarded: null,
+  awarded_count: null,
+  decided_count: null,
+  average_award: null,
+  pct_of_ask: null,
+  pct_of_ask_with_grants: null,
+}
+
+/** A season whose awards were never recorded by request (owner 232): the asks stay, what was given is null. */
+export const STATISTICS_UNRECORDED: ApiAidStatistics = {
+  ...STATISTICS,
+  year: 2025,
+  awards_recorded: false,
+  rows: STATISTICS.rows.map((row) => ({ ...row, ...NOT_RECORDED })),
+  total: { ...STATISTICS.total, ...NOT_RECORDED },
+  recipients_cancelled: [],
+  tier_appeals: STATISTICS.tier_appeals.map((row) => ({
+    ...row,
+    appeals: null,
+    round3_awarded: null,
+    appeal_rate: null,
+  })),
+  outcomes: STATISTICS.outcomes.map((row) => ({
+    ...row,
+    accepted: null,
+    accepted_amount: null,
+    appealed: null,
+    appealed_asked: null,
+    waiting: null,
+  })),
+}

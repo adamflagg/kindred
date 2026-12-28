@@ -307,6 +307,16 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
   describe('the tie-out line', () => {
     const live: AidView = { year: 2027, asOf: { kind: 'live' } }
 
+    it('is not drawn for a season whose awards were never recorded: there is no Posted to compare', async () => {
+      budget = { ...budgetPosting(0), awards_recorded: false }
+      renderTab('/aid/money/ledger', live)
+      await screen.findByText('Family rows')
+      await waitFor(() => {
+        expect(screen.getByText(/^Counts toward the budget:/)).toBeInTheDocument()
+      })
+      expect(screen.queryByTestId('tie-out')).toBeNull()
+    })
+
     it('shows a check and a link to Rounds & budget when the figures match', async () => {
       renderTab('/aid/money/ledger', live)
       const line = await screen.findByTestId('tie-out')

@@ -12,6 +12,7 @@ from bunking.financial_aid.reports.statistics import (
     CancelledRow,
     RoundChip,
     StatisticsRow,
+    counts_in,
     outcome_kinds,
     outcomes,
     recipients_cancelled,
@@ -558,3 +559,24 @@ def test_statistics_awarded_counts_round_1s_match() -> None:
     )
     two = _tier(table.rows, 2)
     assert (two.amount, two.awarded_count, two.pct_of_ask) == (Decimal(800), 1, Decimal("133.3"))
+
+
+def _match_alone(request_id: str = "reqliam00000001", posted: str = "450") -> ReportRequest:
+    """Liam's request exists only because CampMinder posted the camp's match (owner 234): no form, nothing asked."""
+    return replace(req(request_id, rnd(1, posted=posted, tier=None), household=1000002), match_only=True)
+
+
+def test_the_camps_match_alone_is_no_application_and_its_money_stays_awarded() -> None:
+    form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"))
+    table = statistics([form, _match_alone()], RULES, table="camp", round_=1)
+    total = table.total
+    assert (total.apps, total.asks, total.asked, total.live_asked) == (1, 1, Decimal(4000), Decimal(4000))
+    assert (total.awarded, total.awarded_count) == (Decimal(1950), 2)
+    no_tier = _tier(table.rows, None)
+    assert (no_tier.apps, no_tier.asks, no_tier.awarded, no_tier.awarded_count) == (0, 0, Decimal(450), 1)
+    assert counts_in(_match_alone(), (1, 2, 3), with_decided=False) == frozenset({"awarded"})
+
+
+def test_the_camps_match_alone_is_in_no_tiers_applications_beside_the_appeals() -> None:
+    form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"), rnd(2, ask="500"))
+    assert tier_appeals([form, _match_alone()], RULES, table="camp") == tier_appeals([form], RULES, table="camp")

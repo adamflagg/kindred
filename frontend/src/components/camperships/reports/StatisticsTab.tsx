@@ -19,6 +19,7 @@ import type { ReportColumn, ReportHeading, ReportRow } from '../../../kit/report
 import { reportParam, type ReportAddress } from '../requests/reportFilter'
 import { requestSetParam } from '../season/scenarios/controlsModel'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
+import { AwardsNotRecorded } from '../shell/AwardsNotRecorded'
 import {
   programColumns,
   programRows,
@@ -283,6 +284,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             data-stale={stale ? '' : undefined}
             className={`space-y-4 ${stale ? 'opacity-60' : ''}`}
           >
+            <AwardsNotRecorded read={stat} view={view} />
             {bySession ? (
               <QueryGuard
                 isLoading={programs.isLoading}
@@ -337,7 +339,11 @@ export function StatisticsTab({ view }: { view: AidView }) {
               link={link}
               notes={notes}
               countWords={countWords}
-              emptyText="No aid recipient has cancelled."
+              emptyText={
+                stat.awards_recorded === false
+                  ? `Not recorded for ${String(stat.year)}.`
+                  : 'No aid recipient has cancelled.'
+              }
             />
             <ReportTable
               waiting={stats.isPlaceholderData}

@@ -404,6 +404,22 @@ def _household_request(
     return _one(own)
 
 
+def _reversed_household_line(line: CampLine, by_household: Mapping[int, Sequence[PlaceableRequest]]) -> str | None:
+    """The closed pass, for a reversed line on the household that names nobody: camp aid is often posted there, and
+    nothing else ever places its reversal (a reversed line is not family-level money, so To place never shows it). It
+    is the household's one closed request's, when that request is a person's and Go did not tag the line with another
+    program. None: not such a line, so the usual household rule decides."""
+    if line.person_cm_id > 0:
+        return None
+    held = {r.id: r for r in by_household.get(line.household_cm_id, ())}
+    if len(held) != 1:
+        return None
+    (only,) = held.values()
+    if only.person_cm_id == 0 or line.program_family not in ("", only.program_family):
+        return None
+    return only.id
+
+
 def _holds_household_request(line: CampLine, by_household: Mapping[int, Sequence[PlaceableRequest]]) -> bool:
     return any(r.person_cm_id == 0 for r in by_household.get(line.household_cm_id, ()))
 
@@ -457,9 +473,12 @@ def _place(
     ignore_program: bool = False,
 ) -> str | _Miss:
     """One line's request, or why none. `ignore_program` (the closed pass, on a reversed line) skips
-    Go's program: a reversal follows the person's closed request, however Go re-tagged it since."""
+    Go's program: a reversal follows the person's closed request, however Go re-tagged it since. A reversed line that
+    names nobody follows the household's one closed request (`_reversed_household_line`)."""
     if placement is not None:
         return _place_by_staff(line, placement, by_person, by_household, closed_by_person or {})
+    if ignore_program and (only_closed := _reversed_household_line(line, by_household)) is not None:
+        return only_closed
     if line.person_cm_id > 0:
         mine = by_person.get(line.person_cm_id, ())
         if not mine:

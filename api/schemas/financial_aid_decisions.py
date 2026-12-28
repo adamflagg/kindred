@@ -557,6 +557,8 @@ class BudgetResponse(BaseModel):
     total: PoolBudgetOut
     strip: list[RoundCountsOut]
     outside_grants_off_requests: float | None
+    # False: the season's awards were never recorded by request (through 2025), so what was given is null, never $0.
+    awards_recorded: bool = True
     as_of: date | None = None  # None: live. Else the past date shown (end of that day, camp time).
     as_of_axis: AsOfAxis | None = None  # the axis a past read cut on; None: live
     not_rebuilt: list[NotRebuiltOut] = Field(default_factory=list)

@@ -3,10 +3,17 @@ the multi-session rule. Fictional sessions (financial_aid_fakes.SESSIONS ids) an
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from typing import get_args
 
-from bunking.financial_aid.reports.programs import UNMATCHED_SESSION, one_row_sessions, programs
+from bunking.financial_aid.reports.programs import (
+    UNMATCHED_SESSION,
+    ProgramsCount,
+    one_row_sessions,
+    program_members,
+    programs,
+)
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
 SESSION_2, TASTE_1, FAMILY_6 = 1000101, 1000104, 1000202
@@ -220,3 +227,17 @@ def test_programs_awarded_counts_round_1s_match() -> None:
     request = req("reqemma00000001", rnd(1, ask="600", posted="800", match="500", match_fund="riverbend_match"))
     one = programs([request], SESSIONS).pools[0].sessions[0].round1
     assert (one.awarded, one.awarded_count, one.pct_awarded) == (Decimal(800), 1, Decimal("133.3"))
+
+
+def test_the_camps_match_alone_is_no_application_of_its_session_and_its_money_stays() -> None:
+    """Owner 234: nobody filled in a form for Liam's request, so Programs counts his award and no app."""
+    form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"))
+    match = replace(req("reqliam00000001", rnd(1, posted="450"), household=1000002), match_only=True)
+    block = programs([form, match], {1000101: "camp_pool"}).total.round1
+    assert (block.apps, block.asks, block.requested, block.average_request) == (1, 1, Decimal(4000), Decimal("4000.00"))
+    assert (block.awarded, block.awarded_count) == (Decimal(1950), 2)
+    counted = {
+        c: program_members([form, match], {}, part="total", pool=None, session=0, block=1, count=c)
+        for c in get_args(ProgramsCount)
+    }
+    assert {c: len(ids) for c, ids in counted.items()} == {"apps": 1, "asks": 1, "awarded": 2}

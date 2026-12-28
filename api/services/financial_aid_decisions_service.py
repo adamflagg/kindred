@@ -285,6 +285,7 @@ from api.services.financial_aid_to_place import (
     withheld_why,
     withhold,
 )
+from api.services.financial_aid_unrecorded import unrecorded_budget, unrecorded_remaining
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, GrantInput, RequestInputs
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
 from bunking.financial_aid.calculator.inputs import AnswerValue
@@ -348,6 +349,7 @@ from bunking.financial_aid.decisions.rounds import (
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO, dollars, dollars_apart
 from bunking.financial_aid.payer import PayerIndex
+from bunking.financial_aid.reports.history import LAST_REBUILT_SEASON
 from bunking.financial_aid.rules import resolve_program
 from bunking.financial_aid.rules.schema import AidRules, SectionName
 from bunking.logging_config import get_logger
@@ -811,6 +813,15 @@ class Season:
     # The names of the match funds Round 1s name (fund key -> aid_grantors.name), read only when a round names one.
     # Empty on a past read, whose match line then reads without a fund name.
     fund_names: Mapping[str, str] = field(default_factory=dict)
+
+    @property
+    def awards_recorded(self) -> bool:
+        """Whether this season's awards are recorded request by request (owner 232, RULED 2026-12-27). Not through
+        2025, whose awards exist only as Year over year's rebuilt totals, unless a round was posted after all. Always
+        True from 2026 on: a season that has given nothing yet reads a true $0."""
+        return self.year > LAST_REBUILT_SEASON or any(
+            state.posted for states in self.rounds.values() for state in states.values()
+        )
 
     def in_campminder(self) -> frozenset[tuple[str, int]]:
         """The (request, round)s with no Posted tick that CampMinder already holds money for (D162, Q1): Not
@@ -3632,13 +3643,19 @@ class FinancialAidDecisionsService:
         season = await self.with_unticked(await self._season_for(year, as_of, as_of_axis))
         off = await self._aid_on_no_request(season)
         out = budget_out(year, season.rules, self._budget(season, confirmed=True, campminder_off_requests=off))
-        return out if season.as_of is None else past_budget(out, season)
+        out = out if season.as_of is None else past_budget(out, season)
+        return out if season.awards_recorded else unrecorded_budget(out)
 
     async def remaining(
         self, year: int, as_of: date | None = None, as_of_axis: AsOfAxis = "campminder"
     ) -> RemainingResponse:
         """D48: one figure per pool, summed over Rounds 1–3, and the total. Aggregates only (D75)."""
         season = await self._season_for(year, as_of, as_of_axis)
+        out = self._remaining(season)
+        return out if season.awards_recorded else unrecorded_remaining(out)
+
+    def _remaining(self, season: Season) -> RemainingResponse:
+        year = season.year
         budget = self._budget(season)
         if season.as_of is not None:
             gapped = _gapped_pools(season)

@@ -12,6 +12,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
+import { awardsNotRecordedWords } from '../shell/AwardsNotRecorded'
 import { BASIS_WORDS } from './basis'
 import type { ReportHeading } from '../../../kit/report'
 import {
@@ -536,6 +537,8 @@ export function statisticsHeading(
   withDecided = true,
   notes?: readonly string[]
 ): ReportHeading {
+  const unrecorded = awardsNotRecordedWords(stats)
+  const lines = [...(unrecorded === null ? [] : [unrecorded]), ...(notes ?? [])]
   return {
     title,
     season: stats.year,
@@ -546,7 +549,7 @@ export function statisticsHeading(
         ? `${BASIS_WORDS.P}, plus Decided (not yet offered), which moves until posted`
         : BASIS_WORDS.P,
     requestSet: stats.request_set?.label ?? null,
-    ...(notes === undefined ? {} : { notes }),
+    ...(lines.length === 0 ? {} : { notes: lines }),
   }
 }
 

@@ -13,8 +13,11 @@ from bunking.financial_aid.reports.committee import (
     PHASE_BOUNDARY_GAP,
     NativeSeason,
     committee_tables,
+    native_appeals,
+    native_applications,
     native_budget,
     native_phases,
+    native_round1_pct,
 )
 from bunking.financial_aid.reports.history import ReportedFigure
 from bunking.financial_aid.reports.statistics import statistics
@@ -805,3 +808,14 @@ def test_committee_awarded_counts_round_1s_match() -> None:
     )
     row = next(r for r in committee_tables([season], []).phases if r.basis == "P")
     assert (row.phases[0], row.total) == (Decimal(800), Decimal(800))
+
+
+def test_the_camps_match_alone_is_no_application_and_no_ask_to_the_committee() -> None:
+    """Owner 234: the applications and the appeal rate count families who applied; the match stays Awarded."""
+    form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"), rnd(2, ask="500"))
+    match = replace(req("reqliam00000001", rnd(1, posted="450"), household=1000002), match_only=True)
+    both, alone = _season(form, match), _season(form)
+    assert native_applications(both) == native_applications(alone)
+    assert native_appeals(both) == native_appeals(alone)
+    headline = native_round1_pct(both)[-1]
+    assert (headline.asked, headline.awarded) == (Decimal(4000), Decimal(1950))

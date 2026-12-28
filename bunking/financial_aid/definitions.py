@@ -323,7 +323,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="apps",
         term="Apps",
         text=(
-            "Apps: requests received (camper × session; household × session for Family Camp), cancelled ones included. Refused duplicates are left out."
+            "Apps: requests received (camper × session; household × session for Family Camp), cancelled ones included. "
+            "Refused duplicates and the camp's match alone, with no aid form, are left out."
         ),
         spec="§5.6",
         rulings=("D72", "D131"),
@@ -433,7 +434,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="committee_apps",
         term="Applications",
         text=(
-            "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
+            "Applications: camper × session (household × session for Family Camp), cancelled ones included, "
+            "the camp's match alone left out. "
             "Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, "
             "as Statistics does. An r season's asks are as typed."
         ),
