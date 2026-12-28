@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { goToLogin, returnPath, safeReturnPath } from './loginRedirect'
+import {
+  goToLogin,
+  noteUnsavedChange,
+  returnPath,
+  safeReturnPath,
+  takeUnsavedChange,
+} from './loginRedirect'
 
 describe('returnPath', () => {
   it('keeps the query and the hash', () => {
@@ -54,5 +60,20 @@ describe('goToLogin', () => {
     location.pathname = '/login'
     goToLogin()
     expect(location.href).toBe('')
+  })
+})
+
+describe('a change cut off by the sign-in ending', () => {
+  beforeEach(() => window.sessionStorage.clear())
+
+  it.each(['POST', 'PATCH', 'PUT', 'DELETE', 'patch'])('remembers a %s, once', (method) => {
+    noteUnsavedChange(method)
+    expect(takeUnsavedChange()).toBe(true)
+    expect(takeUnsavedChange()).toBe(false)
+  })
+
+  it.each([undefined, 'GET', 'get', 'HEAD'])('forgets a read (%s)', (method) => {
+    noteUnsavedChange(method)
+    expect(takeUnsavedChange()).toBe(false)
   })
 })

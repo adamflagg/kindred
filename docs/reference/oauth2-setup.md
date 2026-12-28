@@ -20,6 +20,8 @@ client's back-channel logout URL at the provider to `<your dashboard origin>/api
   `aud`, `iat` within five minutes, the logout `events` member, no `nonce`, an unused `jti`),
   then rotates the linked user's `tokenKey`. Every token PocketBase issued them stops working
   (FastAPI caches a validated token for up to 60 seconds). The user record is kept.
+  PocketBase refuses such a token with a 401 (`pocketbase/rbac/dead_token.go`; by itself it would
+  serve a guest's empty lists), and the app then goes to the sign-in page.
 - **What triggers it** is the provider's choice. Pocket ID sends one when an admin disables or
   deletes a user, when a user revokes the app, and when a user loses group access to a
   group-restricted client. Removing a user from the admin group on a client that is not

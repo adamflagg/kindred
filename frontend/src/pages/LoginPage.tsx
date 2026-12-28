@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
-import { returnPath, safeReturnPath } from '../utils/loginRedirect'
+import { returnPath, safeReturnPath, takeUnsavedChange } from '../utils/loginRedirect'
 import { LogIn, Trees, Mountain } from 'lucide-react'
 import { EmptyPanel, ErrorPanel, Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
@@ -10,6 +10,7 @@ import { getCampName, getPageDescription, getSsoDisplayName } from '../config/br
 import { Card } from '../kit/CardSurface'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_BTN } from '../kit/tokens'
+import { toast } from '../kit/toast'
 
 interface OAuth2Provider {
   name: string
@@ -77,6 +78,13 @@ const LoginPage = () => {
   useEffect(() => {
     // If user is already logged in, redirect them away from login page
     if (user) {
+      // Said on the page they come back to, where the change was, and until it is dismissed.
+      if (takeUnsavedChange()) {
+        toast.error(
+          'You were signed out, so your last change may not have been saved. Please check it.',
+          { duration: Infinity }
+        )
+      }
       void navigate(from, { replace: true })
       return
     }

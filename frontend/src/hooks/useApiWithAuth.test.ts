@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { writeViewAs, VIEW_AS_HEADER } from '../auth/viewAs'
+import { takeUnsavedChange } from '../utils/loginRedirect'
 
 // Mock pocketbase module
 const mockClear = vi.fn()
@@ -46,11 +47,11 @@ describe('fetchWithAuth 401 handling', () => {
     globalThis.fetch = originalFetch
   })
 
-  async function call(status: number) {
+  async function call(status: number, options?: RequestInit) {
     globalThis.fetch = vi.fn().mockResolvedValue(new Response('{}', { status }))
     const { useApiWithAuth } = await import('./useApiWithAuth')
     const { result } = renderHook(() => useApiWithAuth())
-    return result.current.fetchWithAuth('/api/test')
+    return result.current.fetchWithAuth('/api/test', options)
   }
 
   it('signs out and goes to sign in on a 401, keeping the season in the address', async () => {
@@ -61,6 +62,16 @@ describe('fetchWithAuth 401 handling', () => {
     expect(mockLocation.href).toBe(
       `/login?from=${encodeURIComponent('/analytics/retention?year=2025')}`
     )
+  })
+
+  it.each([
+    [401, 'PATCH', true],
+    [401, undefined, false],
+    [503, 'PATCH', false],
+  ])('on a %i to %s, a change was cut off: %s', async (status, method, unsaved) => {
+    window.sessionStorage.clear()
+    await call(status, method === undefined ? {} : { method })
+    expect(takeUnsavedChange()).toBe(unsaved)
   })
 
   it('does not redirect when already on the sign-in page', async () => {

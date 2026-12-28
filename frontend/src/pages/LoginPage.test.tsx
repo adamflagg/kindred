@@ -2,6 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../components/ProtectedRoute'
+import { KitToaster } from '../kit/Toaster'
+import { toast } from '../kit/toast'
+import { noteUnsavedChange } from '../utils/loginRedirect'
 import LoginPage from './LoginPage'
 
 const auth = vi.hoisted(() => ({ user: null as { id: string } | null }))
@@ -20,6 +23,7 @@ function Where() {
 const app = (start: string) => (
   <MemoryRouter initialEntries={[start]}>
     <Where />
+    <KitToaster />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
@@ -60,4 +64,26 @@ describe('LoginPage return address', () => {
       expect(await landingAfterSignIn(`/login?from=${encodeURIComponent(from)}`)).toBe('/')
     }
   )
+})
+
+describe('a change cut off when the sign-in ended', () => {
+  const words = /You were signed out, so your last change may not have been saved/
+
+  beforeEach(() => {
+    auth.user = null
+    window.sessionStorage.clear()
+    toast.remove()
+  })
+
+  it('is named on the page you come back to', async () => {
+    noteUnsavedChange('PATCH')
+    await landingAfterSignIn('/summer/session/2/board')
+    expect(await screen.findByText(words)).toBeInTheDocument()
+  })
+
+  it('says nothing when only a list was being read', async () => {
+    noteUnsavedChange('GET')
+    await landingAfterSignIn('/summer/session/2/board')
+    expect(screen.queryByText(words)).not.toBeInTheDocument()
+  })
 })

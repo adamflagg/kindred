@@ -2,10 +2,13 @@ import { describe, it, expect, beforeEach, beforeAll, afterAll, afterEach, vi } 
 import type { SendOptions } from 'pocketbase'
 import { handlePocketBaseError, pb } from './pocketbase'
 import { readViewAs, writeViewAs, VIEW_AS_HEADER } from '../auth/viewAs'
-import { goToLogin } from '../utils/loginRedirect'
+import { goToLogin, takeUnsavedChange } from '../utils/loginRedirect'
 
 // The redirect itself, address and all, is loginRedirect.test.ts's.
-vi.mock('../utils/loginRedirect', () => ({ goToLogin: vi.fn() }))
+vi.mock('../utils/loginRedirect', async (original) => ({
+  ...(await original<typeof import('../utils/loginRedirect')>()),
+  goToLogin: vi.fn(),
+}))
 
 // pb.authStore is a LocalAuthStore, which reads/writes through window.localStorage
 // (see pocketbase/dist -- LocalAuthStore.token re-reads storage on every access
@@ -103,7 +106,8 @@ describe('when the session has ended', () => {
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/campers?year=2025')
-    // What PocketBase answers a dead token: it is a guest, and a guest sees no rows.
+    window.sessionStorage.clear()
+    // A list with nothing in it, so a request that should not have gone out shows as no rows.
     fetchMock = vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ items: [], totalItems: 0 }), { status: 200 }))
     )
@@ -179,6 +183,46 @@ describe('when the session has ended', () => {
 
     expect(pb.authStore.token).toBe('')
     expect(goToLogin).toHaveBeenCalledTimes(1)
+  })
+
+  // What the server answers a sign-in ended early (pocketbase/rbac/dead_token.go).
+  describe('says whether a change was cut off', () => {
+    const persons = () => pb.collection('persons')
+
+    it.each([
+      ['an edit', true, () => persons().update('row', {})],
+      ['an addition', true, () => persons().create({})],
+      ['a removal', true, () => persons().delete('row')],
+      ['a list', false, () => persons().getFullList()],
+      ['a refused sign-in', false, () => pb.collection('users').authWithPassword('a', 'x')],
+    ])('for %s: %s', async (_what, unsaved, request) => {
+      globalThis.fetch = (url) => {
+        const refusal = new Response('{}', { status: 401 })
+        return Promise.resolve(Object.defineProperty(refusal, 'url', { value: url }))
+      }
+      pb.authStore.save(tokenExpiring(3600), null)
+
+      await expect(request()).rejects.toMatchObject({ status: 401 })
+
+      expect(takeUnsavedChange()).toBe(unsaved)
+    })
+
+    it('for a save stopped here because the sign-in ran out', async () => {
+      pb.authStore.save(tokenExpiring(-60), null)
+
+      await expect(persons().update('row', {})).rejects.toMatchObject({ status: 401 })
+
+      expect(takeUnsavedChange()).toBe(true)
+    })
+
+    it('not for a save the server refused for another reason', async () => {
+      fetchMock.mockResolvedValue(new Response('{}', { status: 403 }))
+      pb.authStore.save(tokenExpiring(3600), null)
+
+      await expect(persons().update('row', {})).rejects.toMatchObject({ status: 403 })
+
+      expect(takeUnsavedChange()).toBe(false)
+    })
   })
 
   it('goes to sign in from handlePocketBaseError', () => {

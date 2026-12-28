@@ -5,18 +5,18 @@ regenerates the key whenever the password is re-set -- by a container that
 re-sets it on start, a manual rotation, or an admin action. Every token issued
 before then dies at once, long before its expiry.
 
-PocketBase does not answer a dead token with 401. Its ``loadAuthToken``
-middleware logs the failure at debug level and serves the request as a guest's,
+Our PocketBase answers a dead token with **401** (``pocketbase/rbac/dead_token.go``,
+kindred#3763). PocketBase by itself does not: it serves the request as a guest's,
 so a superuser-only collection answers **403**, and a collection whose list rule
 needs any auth answers **200 with no items** -- silently wrong data. This class
-covers the two halves:
+covers both, so it does not depend on which PocketBase build it talks to:
 
 * ``send`` -- the one choke point every record/collection service call goes
   through -- re-authenticates and retries **once** when a request made with the
   stored token is answered 401 or 403. A genuine 403 for a superuser should not
   happen, so the retry is cheap.
-* ``refresh_or_reauthenticate`` is a probe for the silent case: auth-refresh
-  answers 401 for a guest, i.e. a dead token, and renews a live one.
+* ``refresh_or_reauthenticate`` is a probe for the silent case, and renews a
+  live token as it goes: auth-refresh answers 401 for a dead one.
 
 Because this client is a superuser, it also refuses any request whose path
 would not address what it names (``_send``): a dot segment anywhere, or a

@@ -229,6 +229,12 @@ func RegisterHooks(app core.App) {
 	// A session's Max is never below its budget goal (session_max_guard.go)
 	registerSessionMaxGuard(app)
 
+	// A token that signs nobody in is a 401, never a guest's empty list (dead_token.go).
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		se.Router.Bind(deadTokenMiddleware())
+		return se.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+	})
+
 	// Admin "view as" persona: point e.Auth at the persona stand-in (view_as.go).
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.Bind(viewAsMiddleware())

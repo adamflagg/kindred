@@ -1,7 +1,7 @@
-import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase'
+import PocketBase, { ClientResponseError, type RecordModel, type SendOptions } from 'pocketbase'
 import type { TypedPocketBase } from '../types/pocketbase-types'
 import { clearViewAs, viewAsHeaders } from '../auth/viewAs'
-import { goToLogin } from '../utils/loginRedirect'
+import { goToLogin, noteUnsavedChange } from '../utils/loginRedirect'
 
 // Allow disabling auth for Playwright testing (set VITE_DISABLE_AUTH=true in .env)
 const DISABLE_AUTH = import.meta.env['VITE_DISABLE_AUTH'] === 'true'
@@ -127,24 +127,29 @@ export function handlePocketBaseError(error: unknown): string {
   return pbError?.message ?? 'An error occurred'
 }
 
+/** PocketBase's own sign-in endpoints, where a dead token gets replaced. */
+function isSignInUrl(url: string): boolean {
+  return /\/api\/collections\/[^/?]+\/auth-/.test(url)
+}
+
 /**
- * True when this request would go out on a session that has run out. PocketBase does not answer
- * 401 to a dead token: it serves the caller as a guest, so a list comes back 200 with no rows and
- * React Query keeps "there are no campers" for half an hour. The sign-in page and PocketBase's
- * own auth endpoints are exempt, because that is where a dead token gets replaced.
+ * True when this request would go out on a session that has run out. The server answers it 401
+ * (pocketbase/rbac/dead_token.go), as it does a session ended early, which only it can see; this
+ * saves the trip. The sign-in page and the sign-in endpoints are exempt.
  */
 function sessionHasRunOut(url: string): boolean {
   if (DISABLE_AUTH || !pb.authStore.token || pb.authStore.isValid) return false
   if (typeof window !== 'undefined' && window.location.pathname === '/login') return false
-  return !/\/api\/collections\/[^/?]+\/auth-/.test(url)
+  return !isSignInUrl(url)
 }
 
 // Every PocketBase request carries this tab's view-as persona, if any. The
 // server honours it only for a real admin (pocketbase/rbac/view_as.go).
 // 401s are handled by afterSend below. A session that has run out is stopped here, and the
-// request REJECTS: redirecting alone would still let the guest's empty answer be cached.
+// request REJECTS, as it would on the server's 401.
 pb.beforeSend = function (url, options) {
   if (sessionHasRunOut(url)) {
+    noteUnsavedChange(options.method)
     pb.authStore.clear()
     goToLogin()
     throw new ClientResponseError({
@@ -164,8 +169,9 @@ pb.authStore.onChange((token) => {
 })
 
 // Add afterSend hook to handle 401 responses globally (skip when auth is disabled)
-pb.afterSend = function (response, data) {
+pb.afterSend = function (response: Response, data: unknown, options?: SendOptions) {
   if (!DISABLE_AUTH && response.status === 401) {
+    if (!isSignInUrl(response.url)) noteUnsavedChange(options?.method)
     // Clear auth and redirect
     pb.authStore.clear()
     goToLogin()
