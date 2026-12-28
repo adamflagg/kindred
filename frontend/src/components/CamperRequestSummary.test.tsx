@@ -487,7 +487,7 @@ describe('CamperRequestSummary', () => {
       request_type: 'bunk_with',
       status: 'declined',
       priority: 1,
-      requested_person_name: 'Erez Example',
+      requested_person_name: 'Jasper Delacroix',
       disposition_reason: 'session_mismatch',
       year: 2025,
       session_id: 1001,
@@ -497,7 +497,7 @@ describe('CamperRequestSummary', () => {
     } as unknown as BunkRequestsResponse
     mockFetch(
       [declinedRequest],
-      [{ id: 'p-cy', cm_id: 301, first_name: 'Erez', last_name: 'Example', year: 2025 }]
+      [{ id: 'p-cy', cm_id: 301, first_name: 'Jasper', last_name: 'Delacroix', year: 2025 }]
     )
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req-declined" />)
     // The disposition reason ("Different sessions") should render, read
@@ -506,7 +506,7 @@ describe('CamperRequestSummary', () => {
       expect(screen.getByText(/Different sessions/)).toBeInTheDocument()
     })
     // Target name is rendered as a clickable link (not an unresolved span).
-    const link = screen.getByRole('link', { name: /Erez Example/ })
+    const link = screen.getByRole('link', { name: /Jasper Delacroix/ })
     expect(link.getAttribute('href')).toBe('/camper/301')
   })
 
