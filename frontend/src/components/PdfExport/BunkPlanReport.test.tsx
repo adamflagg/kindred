@@ -182,6 +182,36 @@ describe('BunkPlanReport (PDF)', () => {
     }, 30000)
   })
 
+  // The owner, Dec 27 (questions 264 and 274): no request counts, so there is no rate, and 0% would be false.
+  it.each([
+    ['no_requests', 0, '—', '0%'],
+    ['none_count', 0, '—', '0%'],
+    ['scored', 4, '0%', 'SUMMARY—'],
+  ])(
+    'shows a plan that is %s, with %i requests to meet, as %s',
+    async (score, of, shown, not) => {
+      const [cover = ''] = await pagesOf(
+        <BunkPlanReport
+          sessionName="Session 2"
+          year={2026}
+          plannerName="Staff Member"
+          statistics={makeStats({
+            request_score: score as 'scored',
+            material_parent_requests: of,
+            satisfied_material_parent_requests: 0,
+            material_parent_request_satisfaction_rate: 0,
+          })}
+          impossibilityReport={NO_IMPOSSIBLE}
+        />
+      )
+      const flat = stripSpaces(cover)
+      expect(flat).toContain(`EXECUTIVESUMMARY${shown}`)
+      expect(flat).toContain(`MPSATISFACTION0${of}${shown}`)
+      expect(flat).not.toContain(not)
+    },
+    30000
+  )
+
   it('handles empty action lists gracefully', async () => {
     const buf = await renderToBuffer(
       <BunkPlanReport

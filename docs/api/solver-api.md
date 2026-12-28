@@ -396,6 +396,7 @@ Validate current bunking assignments for a session, checking for constraint viol
     "total_requests": 45,
     "satisfied_requests": 38,
     "request_satisfaction_rate": 0.844,
+    "request_score": "scored",
     "bunks_over_capacity": 0,
     "bunks_at_capacity": 3,
     "bunks_under_capacity": 16,
@@ -444,7 +445,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 }
 ```
 
-`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, `placed_by_area` (enrolled campers who have a cabin: girls, boys, all-gender), per-field request stats (`field_stats`) and the material-parent counters. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
+`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, `placed_by_area` (enrolled campers who have a cabin: girls, boys, all-gender), per-field request stats (`field_stats`) and the material-parent counters. `request_score` says what stands behind a `request_satisfaction_rate` of 0: `no_requests` (the session has none at all, declined ones included), `none_count` (it has some, but none that the rate counts: waiting for review, only "socialize with", or impossible to meet) or `scored`. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
 
 **Validation Checks Performed:**
 - **Capacity Validation**: over-capacity bunks (`capacity_violation`)

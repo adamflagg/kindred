@@ -29,6 +29,7 @@ import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
+import { nothingToScore } from '../utils/nothingToScore'
 import { placedByAreaRows } from '../utils/placedByArea'
 import { TrackBar } from '../kit/charts/Bars'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
@@ -356,15 +357,18 @@ const ISSUE_TYPE_NOTES: Record<string, string> = {
   missing_birthdate: 'Add it in CampMinder. Until then, the age checks leave them out.',
 }
 
-// Satisfaction ring component - the visual centerpiece
-function SatisfactionRing({ rate, size = 120 }: { rate: number; size?: number }) {
-  const percentage = Math.round(rate * 100)
+/** Only a season whose request file was never uploaded has no request at all (owner, 2026-12-27, question 274). */
+const NO_REQUESTS_LINE = 'No requests in this session yet. Was the request file uploaded?'
+
+// Satisfaction ring component - the visual centerpiece. `null` = no request counts: a grey dash on an empty ring.
+function SatisfactionRing({ rate, size = 120 }: { rate: number | null; size?: number }) {
   const radius = (size - 12) / 2
   const circumference = 2 * Math.PI * radius
-  const strokeDashoffset = circumference - rate * circumference
+  const strokeDashoffset = circumference - (rate ?? 0) * circumference
 
   // Color based on satisfaction rate
   const getColor = () => {
+    if (rate === null) return { stroke: null, text: 'text-muted-foreground' }
     if (rate >= 0.8)
       return {
         stroke: 'stroke-forest-500',
@@ -394,23 +398,27 @@ function SatisfactionRing({ rate, size = 120 }: { rate: number; size?: number })
           className="text-muted/30"
         />
         {/* Progress circle */}
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth="10"
-          strokeLinecap="round"
-          className={`${colors.stroke} transition-all duration-1000 ease-out`}
-          style={{
-            strokeDasharray: circumference,
-            strokeDashoffset: strokeDashoffset,
-          }}
-        />
+        {colors.stroke && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            strokeWidth="10"
+            strokeLinecap="round"
+            className={`${colors.stroke} transition-all duration-1000 ease-out`}
+            style={{
+              strokeDasharray: circumference,
+              strokeDashoffset: strokeDashoffset,
+            }}
+          />
+        )}
       </svg>
       {/* Center content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`font-display text-3xl font-bold ${colors.text}`}>{percentage}%</span>
+        <span className={`font-display text-3xl font-bold ${colors.text}`}>
+          {rate === null ? '—' : `${String(Math.round(rate * 100))}%`}
+        </span>
         <span className={KIT_SMALL}>satisfied</span>
       </div>
     </div>
@@ -725,6 +733,9 @@ export function PostCheckContents({
     parentTotal > 0
       ? (statistics.material_parent_request_satisfaction_rate ?? 0)
       : statistics.request_satisfaction_rate
+  // The server says whether any request counts; a rate of 0 alone can't.
+  const noRequests = statistics.request_score === 'no_requests'
+  const noScore = nothingToScore(statistics)
   const PARENT_SATISFACTION_TARGET = 0.85
 
   // Residual issues: neither bunk-level nor suppressed (surfaced in dedicated sections).
@@ -877,7 +888,8 @@ export function PostCheckContents({
   const hiddenMetBySameAge = (statistics.mp_campers_entirely_impossible ?? []).filter(
     (c) => c.fully_honored
   ).length
-  const hiddenNoRequests = statistics.campers_with_no_requests ?? 0
+  // With no requests at all the top asks why, so it is no "non-issue".
+  const hiddenNoRequests = noRequests ? 0 : (statistics.campers_with_no_requests ?? 0)
   // Honest-footer copy: both hidden-as-non-issue categories, joined with "·".
   const anyHidden = hiddenMetBySameAge > 0 || hiddenNoRequests > 0
   const hiddenFooterText = [
@@ -918,16 +930,12 @@ export function PostCheckContents({
         : null,
       cabinCount > 0 ? `${cabinCount} ${cabinCount === 1 ? 'cabin' : 'cabins'} to review` : null,
     ].filter(Boolean) as string[]
-    const sublabel = sublabelParts.join(' · ') || 'Nothing to review'
+    const sublabel = sublabelParts.join(' · ') || (noRequests ? '' : 'Nothing to review')
 
     const everyonePlaced = withoutCabin === 0
-    // With no requests at all the server's rate is 0, which is no sign of a bad plan: only the cabins count then (owner,
-    // 2026-12-27, question 251). `total_requests` alone can't tell: it leaves out a camper who has no cabin yet.
-    const noRequests =
-      statistics.total_campers > 0 &&
-      statistics.total_requests === 0 &&
-      statistics.campers_with_no_requests === statistics.total_campers
-    const met = noRequests ? 1 : satisfactionRate
+    // When no request counts the server's rate is 0, which is no sign of a bad plan: only the cabins count then (owner,
+    // 2026-12-27, questions 251 and 264).
+    const met = noScore ? 1 : satisfactionRate
 
     // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),
     // whether or not an amber family or cabin is left to look at. Else amber or red by how many are met.
@@ -938,6 +946,10 @@ export function PostCheckContents({
         icon: AlertTriangle,
         tone: 'stop' as const,
       }
+    }
+    // Never green without a single request: the file is probably missing (owner, 2026-12-27, question 274).
+    if (noRequests) {
+      return { label: 'Needs Attention', sublabel, icon: AlertCircle, tone: 'warn' as const }
     }
     if (totalActionable > 0 && met >= 0.7 && everyonePlaced) {
       return {
@@ -999,6 +1011,8 @@ export function PostCheckContents({
             ),
           })}
         >
+          {noRequests && NO_REQUESTS_LINE}
+          {noRequests && status.sublabel && <br />}
           {status.sublabel}
           {scenarioId && <span className="ml-1">(Draft)</span>}
           {isRefreshing && (
@@ -1013,7 +1027,7 @@ export function PostCheckContents({
           {/* Satisfaction Ring + Quick Stats */}
           <div className="border-border/50 flex items-center gap-6 border-b px-5 py-5">
             {/* Ring */}
-            <SatisfactionRing rate={satisfactionRate} size={100} />
+            <SatisfactionRing rate={noScore ? null : satisfactionRate} size={100} />
 
             {/* Stats grid — 3 positive coverage tiles */}
             <div className="grid flex-1 grid-cols-2 gap-3">

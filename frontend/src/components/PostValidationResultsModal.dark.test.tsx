@@ -323,40 +323,87 @@ describe('Check Bunking, the top of the window', () => {
     }
   )
 
-  // The owner, Dec 27 (question 251): a plan with no requests goes only by whether everyone has a cabin.
-  describe('of a plan with no requests at all', () => {
-    const none = (campers: number) => ({
-      ...without(campers),
-      total_requests: 0,
-      satisfied_requests: 0,
-      request_satisfaction_rate: 0,
-      material_parent_requests: 0,
-      satisfied_material_parent_requests: 0,
-      campers_with_no_requests: 50,
-    })
-    it.each([
-      ['everyone has a cabin', 'Excellent!', 'Bunking looks great', 'forest', 0, []],
-      ['a cabin is left to review', 'Looks good', '1 cabin to review', 'forest', 0, amber],
-      ['one has no cabin', 'Needs Attention', '1 camper without a cabin', 'amber', 1, []],
-      ['nobody has a cabin', 'Needs Attention', '50 campers without a cabin', 'amber', 50, []],
-    ])('%s: "%s"', (_, title, line, colour, campers, found) => {
-      const top = head(0, found, none(campers))
+  const nothingCounts = (requestScore: string, campers: number) => ({
+    ...without(campers),
+    request_score: requestScore,
+    total_requests: 0,
+    satisfied_requests: 0,
+    request_satisfaction_rate: 0,
+    material_parent_requests: 0,
+    satisfied_material_parent_requests: 0,
+  })
+  const asked = 'No requests in this session yet. Was the request file uploaded?'
+  const ring = () => screen.getByText('satisfied').closest<HTMLElement>('.relative')!
+
+  // The owner, Dec 27 (question 264): requests that wait for review, or only say who to be social with, don't count.
+  // Such a plan goes only by whether everyone has a cabin.
+  it.each([
+    ['everyone has a cabin', 'Excellent!', 'Bunking looks great', 'forest', 0, []],
+    ['a cabin is left to review', 'Looks good', '1 cabin to review', 'forest', 0, amber],
+    ['one has no cabin', 'Needs Attention', '1 camper without a cabin', 'amber', 1, []],
+    ['nobody has a cabin', 'Needs Attention', '50 campers without a cabin', 'amber', 50, []],
+  ])(
+    'of a plan whose requests do not count, %s: "%s"',
+    (_, title, line, colour, campers, found) => {
+      const top = head(0, found, nothingCounts('none_count', campers))
       expect(within(top).getByRole('heading', { name: title })).toBeInTheDocument()
       expect(top).toHaveTextContent(line)
+      expect(top).not.toHaveTextContent(asked)
       expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    }
+  )
+
+  // The owner, Dec 27 (question 274): this happens only when the request file was not uploaded.
+  describe('of a session with no requests at all', () => {
+    it.each([
+      ['everyone has a cabin', `${asked}(Draft)`, 0, []],
+      ['a cabin is left to review', `${asked}1 cabin to review`, 0, amber],
+      ['nobody has a cabin', `${asked}50 campers without a cabin`, 50, []],
+    ])('is amber and asks about the upload: %s', (_, words, campers, found) => {
+      const top = head(0, found, nothingCounts('no_requests', campers))
+      expect(within(top).getByRole('heading', { name: 'Needs Attention' })).toBeInTheDocument()
+      expect(top.className).toMatch(/(^|\s)from-amber-/)
+      expect(top.textContent).toContain(words)
+      expect(top).not.toHaveTextContent('Nothing to review')
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
     })
 
-    // The server leaves a request out of the totals while its camper has no cabin.
-    it('is not what an empty plan is: its campers have requests, and none is met', () => {
-      const top = head(0, [], { ...none(50), campers_with_no_requests: 10 })
-      expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    it('is red when a cabin is, and still asks', () => {
+      const top = head(0, issues, nothingCounts('no_requests', 0))
+      expect(top.className).toMatch(/(^|\s)from-red-/)
+      expect(top).toHaveTextContent(asked)
     })
 
-    it('is not what a session with no campers is', () => {
-      const empty = { total_campers: 0, assigned_campers: 0, campers_with_no_requests: 0 }
-      const top = head(0, [], { ...none(0), ...empty })
-      expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    it('asks in a session with no campers too', () => {
+      const empty = { total_campers: 0, assigned_campers: 0 }
+      const top = head(0, [], { ...nothingCounts('no_requests', 0), ...empty })
+      expect(top.className).toMatch(/(^|\s)from-amber-/)
+      expect(top).toHaveTextContent(asked)
     })
+
+    it('is not a non-issue in the line at the bottom', () => {
+      head(0, [], { ...nothingCounts('no_requests', 0), campers_with_no_requests: 50 })
+      expect(screen.queryByText(/hidden as non-issues/i)).toBeNull()
+    })
+  })
+
+  it.each(['none_count', 'no_requests'])(
+    'has a grey dash in the ring and no percentage (%s)',
+    (score) => {
+      head(0, [], nothingCounts(score, 0))
+      expect(ring()).toHaveTextContent('—')
+      expect(ring()).not.toHaveTextContent('%')
+      expect(within(ring()).getByText('—')).toHaveClass('text-muted-foreground')
+      expect(ring().querySelectorAll('circle')).toHaveLength(1)
+    }
+  )
+
+  // The server leaves a request out of the totals while its camper has no cabin.
+  it('keeps the true 0% of an empty plan whose campers have requests that count', () => {
+    const top = head(0, [], nothingCounts('scored', 50))
+    expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    expect(ring()).toHaveTextContent('0%')
+    expect(within(ring()).getByText('0%')).toHaveClass('text-red-800')
   })
 
   // Question 251: the line says how many have no cabin.

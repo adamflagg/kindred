@@ -360,6 +360,17 @@ async def validate_bunking(
             },
         )
 
+        # None to check: is there really no request, or were they all declined or merged away? Only the first asks staff
+        # whether the request file was uploaded.
+        has_left_out_requests = False
+        if not requests_data:
+            left_out = await asyncio.to_thread(
+                pb.collection(BUNK_REQUESTS).get_full_list,
+                batch=PB_PAGE_SIZE,
+                query_params={"filter": f"({ctx.session_id_filter}) && year = {ctx.year}", "fields": "id"},
+            )
+            has_left_out_requests = bool(left_out)
+
         requests = []
         for request_data in requests_data:
             bunk_request = BunkRequest(
@@ -507,6 +518,7 @@ async def validate_bunking(
             impossible_mp_cohort=impossible_mp_cohort or None,
             prior_sessions=prior_sessions,
             staff_ids=staff_ids,
+            has_left_out_requests=has_left_out_requests,
         )
 
         return validation_result.model_dump()
