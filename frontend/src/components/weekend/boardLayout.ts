@@ -2,9 +2,9 @@
  * The board's layout, as a pure function over the roster payload.
  *
  * A unit is a SLOT, not a column. A summer bunk column is tall because it
- * holds 10–14 campers; a lodging unit holds nothing, one party, or — 3 times
- * in 2026 — two parties who agreed to share. 82 rooms cannot be 82 columns,
- * so the board is a wrapping grid of small cards and the arrangement work is
+ * holds 10–14 campers; a lodging unit holds nothing, one party, or —
+ * rarely — two parties who agreed to share. A property's worth of rooms cannot
+ * each be a column, so the board is a wrapping grid of small cards and the arrangement work is
  * all here rather than in JSX.
  *
  * Two invariants this file exists to hold:
@@ -115,7 +115,7 @@ function occupiedLeafCodes(
  *
  * Spots, not bodies, since #1925 and #2046: the server drops blank and
  * placeholder `family_camp_adults` slots from the count, and discounts a
- * child under 18 months at session start. For the 26 households with an
+ * child under 18 months at session start. For the households with an
  * infant this figure is deliberately one lower than the names printed beside
  * it — `slotOccupancy`, `partySpots` and `spotsNeeded` all want spots, and
  * the card's own names-chip is #2152's to split out.
@@ -245,7 +245,7 @@ export const AREA_HUES = [
  *
  * These phrasings are load-bearing, not cosmetic. The Family Camp form has no
  * refusal option, so `declined` is the absence of a share request rather than a
- * recorded "no" — 106 of 165 form-declined households for 2026 had asked to be
+ * recorded "no" — most form-declined households for 2026 had asked to be
  * housed NEAR someone. Saying they "declined" puts a claim in a staff member's
  * mouth that the family never made.
  *
@@ -637,16 +637,16 @@ export function wholeBuildingHolders(
  * function reads that verdict and never re-derives it.
  *
  * WHY NOT THE GATE. `share_cabin_gate` is the registration answer alone, and
- * flagging on it was wrong in both directions on 2026 data: 1 household said no
- * at registration and then named a partner on the form (flagged, though
- * legitimately placed), while 51 said yes-or-maybe and then declined on the
- * form (silent, and read as permissive). The silent direction is ~17x the noisy
- * one, which is why it moved.
+ * flagging on it was wrong in both directions on 2026 data: a few households
+ * said no at registration and then named a partner on the form (flagged, though
+ * legitimately placed), while many more said yes-or-maybe and then declined on
+ * the form (silent, and read as permissive). The silent direction is far larger
+ * than the noisy one, which is why it moved.
  *
  * WORDING IS LOAD-BEARING. The form has no "we do not want to share" option —
  * the four live choices are NEAR / "No requests" / WITH-named /
  * WITH-similarly-aged — so `declined` is always the ABSENCE of a WITH token,
- * never a recorded refusal. 106 of 165 form-declined households for 2026 had
+ * never a recorded refusal. Most form-declined households for 2026 had
  * asked to be housed NEAR someone. Saying they "declined" would put a claim in
  * a staff member's mouth that the family never made; "did not request sharing"
  * is true of all of them.
@@ -786,9 +786,9 @@ function consentReason(declinedCount: number, unansweredCount: number): string {
 /**
  * Whether this unit is inventory the weekend is planned against.
  *
- * 21 of the property's 102 leaf units are permanent full-time staff housing
+ * About a fifth of the property's leaf units are permanent full-time staff housing
  * (per the lodging registry), occupied by staff who are not enrolled per
- * session and so never appear on a roster. None of the 21 has a measured
+ * session and so never appear on a roster. None of them has a measured
  * `sleeps` — nobody has ever counted their beds, because they were never
  * inventory. Their cards are always empty, and since drag placement every drawn
  * card is an enabled drop target — an empty card reads as a room a family can

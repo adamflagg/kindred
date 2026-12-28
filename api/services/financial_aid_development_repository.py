@@ -13,7 +13,7 @@ THE PAST SEASONS ARE ONE CACHED WINDOW. `earlier_attendance` used to filter atte
 households it was asked about, 50 ids to a filter, households through `person.household_id` -- a join through a
 relation, which SQLite cannot index. Measured in production, one open of Development made 82 of those reads and
 18.7 s of database time, and the ZIP export repeated all of it. Now every enrolled registration of the window (2017
-to the season before the report's, 18,922 rows on a production snapshot) is read once per report year, on the
+to the season before the report's) is read once per report year, on the
 (year, status_id) index, held as parsed AttendanceRecords in `development_history_cache`, and filtered in Python, so
 the report and its ZIP export share one fill. The fill is one read PER SEASON, run concurrently under pb_read's cap
 (kindred#3196): the SDK's get_full_list fetches its pages one request at a time and re-counts the filter on every

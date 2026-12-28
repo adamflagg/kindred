@@ -454,7 +454,7 @@ class LodgingRepository:
         Sessions API exposes twenty properties and none is a status or
         registration-availability concept, so a cancelled weekend cannot be
         derived. Both derived rules the issue tried were measured and
-        retracted -- `is_active` is 25% precise for this, and "attendee rows
+        retracted -- `is_active` is mostly wrong for this, and "attendee rows
         exist but none are enrolled" misses a weekend cancelled before anyone
         registered, which is byte-identical to one that has not opened yet.
 
@@ -491,8 +491,8 @@ class LodgingRepository:
 
         Deliberately unfiltered on is_container and is_active: container rows
         and inactive units stay in the payload so the roster can badge them.
-        Only the CAPACITY COUNTS exclude containers (spec §9a: naive
-        SUM(sleeps) is 408 vs a true 389).
+        Only the CAPACITY COUNTS exclude containers (spec §9a: a naive
+        SUM(sleeps) counts too many).
 
         The YEAR filter is a different axis and is not optional. Units became
         year-scoped in 1500000141, so an unfiltered read returns every season
@@ -523,7 +523,7 @@ class LodgingRepository:
         from `fetch_units`. Naming a unit is a question about the PRESENT, so
         the registry's latest season has to be discovered from the table
         rather than assumed to be the year being read: `lodging_units` holds
-        2026 only (118 of 118), so resolving a 2023 cabin string against 2023's
+        2026 only, so resolving a 2023 cabin string against 2023's
         units finds nothing at all. That is the trap that made display
         resolution look impossible (kindred#2392).
 
@@ -538,7 +538,7 @@ class LodgingRepository:
 
         Deliberately NOT cached, for `fetch_units`' reason made sharper by this
         issue -- `lodging_units.name` is written straight to PocketBase from
-        the admin panel, and staff rename in bursts (fourteen of the 118 units
+        the admin panel, and staff rename in bursts (a batch of units
         on 2026-08-15, inside two minutes). A TTL here would show the old name
         on four surfaces at once.
         """
@@ -553,8 +553,8 @@ class LodgingRepository:
         not a per-year copy. The window is applied per raw string at the year
         THAT STRING came from (`HousingNameResolver.display_name`), never at
         the registry's loaded year -- pinning it to the current season
-        discards the four rows carrying `valid_to_year = 2024` and strands 49
-        of the 1,861 cabin-bearing rows at their raw spelling.
+        discards the rows carrying `valid_to_year = 2024` and strands some
+        cabin-bearing rows at their raw spelling.
 
         `member_units` is left as raw relation ids rather than expanded: the
         resolver maps id -> code -> the registry year's row off
@@ -603,7 +603,7 @@ class LodgingRepository:
         """Synced lodging assignments for one session.
 
         No scenario predicate: 1500000132 dropped that column. It was never
-        written -- all 67 rows carried '' -- and keeping it would have invited
+        written -- every row carried '' -- and keeping it would have invited
         exactly the `scenario != ""` write rule the draft table exists to
         avoid. `lodging_availability` was the one table 1500000132 left
         scenario-aware in place; 1500000135 removed that too, so no lodging
@@ -825,8 +825,7 @@ class LodgingRepository:
         ⚠️ `persons.household_id`, NOT `persons.household`. Both exist on
         `persons` and both look right. `household` is a PocketBase relation
         into the YEAR-SCOPED `households` table, and `persons` rows are
-        themselves per-year (11,432 distinct people across 28,635 rows on the
-        production snapshot), so each year's person row points at that same
+        themselves per-year (one person, one row for each season), so each year's person row points at that same
         year's household record. Filtering on it can therefore only ever
         match one season. `household_id` is the CampMinder id, which is the
         identity thread across seasons (CLAUDE.md section 1).
@@ -851,13 +850,13 @@ class LodgingRepository:
 
         * a household whose child was booked and then CANCELLED -- its
           `cabin_assignment` string is stale, staff assigned it before the
-          cancellation and nothing clears the field. 101 household-years on
-          the snapshot. The year must NOT render.
+          cancellation and nothing clears the field. The snapshot has such
+          household-years. The year must NOT render.
         * a household with NO family attendee row at all that still holds a
           cabin -- a PAPER registration. Adults-only family camp is never
           entered into CampMinder, so the cabin staff typed is the household's
-          only trace, and it is proof they slept here. 57 household-years,
-          51 of them in 2022. The year MUST render.
+          only trace, and it is proof they slept here. Nearly all such
+          household-years are 2022's. The year MUST render.
 
         Both look like "no enrolled child" to a filtered read. The caller
         applies `status_id = 2` itself when collecting MEMBERS, and uses the
@@ -892,7 +891,7 @@ class LodgingRepository:
         # CHUNKED, because the OR clause grows with every member's every
         # season and PocketBase answers a filter over `MaxFilterLength` (3,500
         # characters) or `DefaultFilterExprLimit` (200 expressions) with a 400.
-        # The largest household on the snapshot has 38 person rows -- one
+        # The largest household on the snapshot fits in one
         # read; `HOUSEHOLD_PERSON_CHUNK` ids is about 3,100 characters.
         chunks = [
             person_ids[start : start + HOUSEHOLD_PERSON_CHUNK]
@@ -977,7 +976,7 @@ class LodgingRepository:
 
         `person_id` is the CampMinder id, the cross-season identity thread.
         Enrolled only: a cancelled weekend is not one the person attended, so
-        its stale cabin must never attribute -- 54 cabin values sit on
+        its stale cabin must never attribute -- some cabin values sit on
         person-years whose adult enrollments are all cancelled, measured on
         the 2026-09-16 prod snapshot.
         """
@@ -1093,7 +1092,7 @@ class LodgingRepository:
         Family Camp adults have NO `persons` row at all -- `family_camp_adults`
         is their only representation, and its rows are year-scoped -- so this
         is the only place a past year's adults can come from. That is also why
-        2021 shows adults and no children: 647 adult rows against zero family
+        2021 shows adults and no children: it has adult rows and no family
         attendee rows.
 
         Bridged through the relation's `cm_id` for the same reason
@@ -1138,17 +1137,17 @@ class LodgingRepository:
         population: PAPER registrations. Adults-only family camp is never
         entered into CampMinder at all, so a household that registered on
         paper has no attendee row in any state -- the cabin staff typed is its
-        only trace. 57 household-years on the snapshot, 51 of them in 2022.
+        only trace. Nearly all such household-years on the snapshot are 2022's.
 
         ⛔ A CABIN IS NOT ENOUGH ON ITS OWN, and the caller enforces that. A
         household whose child was booked and then cancelled ALSO holds a
         cabin: staff assigned it before the cancellation and nothing clears
-        the field, so the string is stale. 101 household-years look like that,
+        the field, so the string is stale. Many household-years look like that,
         and they must not render. The discriminator is whether a
         family-session attendee row exists AT ALL, which is why
         `fetch_household_family_attendees` dropped its status filter.
 
-        Blank on all 1,433 rows from 2017-2021, so this rescues nothing before
+        Blank on all rows from 2017-2021, so this rescues nothing before
         2022 -- which is correct: 2020's season was cancelled after enrollment
         and 2021 was cancelled before it, and neither has a cabin on file.
         """
@@ -1305,8 +1304,8 @@ class LodgingRepository:
         because a *person* record existed that year -- registration,
         waitlist, cancellation and inquiry alike, since `households` carries
         no status column of its own. That badged a family Returning off a
-        year they only ever cancelled or waitlisted (21 of 396 badged
-        2026 households on the production snapshot, 8-11% in settled years).
+        year they only ever cancelled or waitlisted (some badged 2026
+        households on the production snapshot, about a tenth in settled years).
 
         `attendees` is where enrollment actually lives, so this reads THAT
         table instead: `status_id = 2` (`ACTIVE_ENROLLED_FILTER`) is the
@@ -1314,7 +1313,7 @@ class LodgingRepository:
 
         FAMILY SESSIONS ONLY (kindred#2767, owner ruling 2026-09-23: one
         returning rule, by program family). A household that has only ever
-        come to an ADULT weekend is not a returning FAMILY -- 10 of 2026's 394
+        come to an ADULT weekend is not a returning FAMILY -- some of 2026's
         family households were badged by an adult weekend alone. Adult guests
         get their own person-grain read, `fetch_prior_adult_person_cm_ids`.
 
@@ -1331,7 +1330,7 @@ class LodgingRepository:
         thread across seasons (CLAUDE.md section 1).
 
         Deliberately NOT `persons.years_at_camp`: it counts only SUMMER
-        attendance and is blind to weekends (225 of 360 genuine 2026
+        attendance and is blind to weekends (most genuine 2026
         returners have `max(years_at_camp) = 0`) -- it would misclassify most
         real returners as first-time.
 
@@ -1401,7 +1400,7 @@ class LodgingRepository:
         What stands behind the family card's last-year cabin. The
         `cabin_assignment` string outlives a cancellation -- staff typed it
         before, and nothing clears it -- so the card showed a "last year" for
-        18 of 240 households that did not attend it, a year the journey
+        some households that did not attend it, a year the journey
         (kindred#2618) correctly leaves out. Same bridge as
         `fetch_prior_household_cm_ids`: `person.household_id`, the cross-year
         CampMinder id.
@@ -1728,17 +1727,17 @@ class LodgingRepository:
         parses a NEAR/WITH mode or resolves a verdict. It reads free text as
         it was written, because the derived column cannot be un-joined --
         `CollapseToHouseholdGrain` joins its sources with `'; '` and keeps no
-        field boundary, and 10 of 422 non-blank 2026 values contain that
+        field boundary, and some non-blank 2026 values contain that
         separator themselves (kindred#2330).
 
         TWO LANES, because the five ruled fields live in two different tables:
 
         * the family-camp forms, in `person_custom_values` keyed by
-          CampMinder custom-field id (422 rows on 2026);
+          CampMinder custom-field id;
         * the summer bunking CSV, in `original_bunk_requests` keyed by its own
-          column slug (1,262 rows on 2026).
+          column slug.
 
-        The second lane is why 32 households rostered into a 2026 family
+        The second lane is why some households rostered into a 2026 family
         session had request text that appeared on NO weekend surface: the
         roster read only `family_camp_registrations`, and that table is fed
         solely from the first lane.
@@ -1748,10 +1747,10 @@ class LodgingRepository:
         `RetParent-Socializewithbest` are out.
 
         Cached (kindred#1963): year-scoped and sync-written only, exactly like
-        the registrations read above. The family-camp lane is one page (422
-        rows on 2026); the bunking-CSV lane is two, because it is not narrowed
-        to family-camp people at all -- 1,262 of the year's rows come back
-        against a PAGE_SIZE of 1,000, and 1,086 of them belong to households
+        the registrations read above. The family-camp lane is one page; the
+        bunking-CSV lane is two, because it is not narrowed to family-camp
+        people at all -- the whole year's rows come back, more than one
+        PAGE_SIZE of 1,000, and most of them belong to households
         with no weekend party to hang them on. Narrowing it would need a
         person-id OR clause of the same shape kindred#1966 measured returning
         HTTP 400, so the cache is the lever, exactly as it is there.
@@ -1849,9 +1848,9 @@ class LodgingRepository:
         season has one cabin for both -- there is no second weekend's answer
         being lost, and widening the grain would replicate one string N times
         and bake the fan-out into the schema. Staff confirmed 2026-08-15 that
-        the overwrite is acceptable and declined a snapshot or lookback. 41 of
-        1,703 cabin-holding household-years are multi-weekend; cutting this
-        column by weekend as though it were a placement manufactured 12 of 17
+        the overwrite is acceptable and declined a snapshot or lookback. Few
+        cabin-holding household-years are multi-weekend; cutting this
+        column by weekend as though it were a placement manufactured most of the
         false multi-household occupancies in one analysis. The honest
         per-weekend rule already ships in Go
         (`LodgingAssignmentsSync.AttributeSession`), which pins the year's
@@ -1865,8 +1864,8 @@ class LodgingRepository:
         the current year's household ids returns a plausible near-empty map
         rather than an error, which reads as "everyone is a first-timer" and
         survives review. Measured on the 2026 prod snapshot: bridging on
-        `cm_id` finds 257 of 459 registered households with a 2025 cabin;
-        joining on the PB id finds 0.
+        `cm_id` finds a 2025 cabin for over half the registered households;
+        joining on the PB id finds none.
 
         THE YEAR IS THE PARAMETER, and no "last year" arithmetic happens here
         (kindred#2075's card asks for `year - 1`). Composed from the two
@@ -1882,7 +1881,7 @@ class LodgingRepository:
         told it. Use this where the WHOLE year's map is the answer.
 
         Empty for every year before 2022: `cabin_assignment` is blank on all
-        1,433 rows from 2017-2021, so a family last here in 2019 is genuinely
+        rows from 2017-2021, so a family last here in 2019 is genuinely
         unrecoverable rather than missing.
         """
         registrations, households = await asyncio.gather(
@@ -1912,15 +1911,15 @@ class LodgingRepository:
         `processMedical` (`family_camp_derived.go:981-1095`) reads
         `Family Medical-*` / `Family Camp-Physician*` custom values, and those
         fields are answered by summer households too -- so `family_camp_medical`
-        holds rows for households with no family-camp connection at all: 310 of
-        886 in the 2026 production snapshot. Owner ruling 2026-08-13 (campaign
+        holds rows for households with no family-camp connection at all: about a
+        third of them in the 2026 production snapshot. Owner ruling 2026-08-13 (campaign
         decision D3): filter at READ, leave `processMedical` and the write path
         alone -- reversible, where narrowing the write plus an unguarded sweep
         would not be.
 
         ANY status, deliberately NOT `ACTIVE_ENROLLED_FILTER`: a cancelled or
         waitlisted attendee still means the household touched a weekend
-        session. Narrowing to status_id = 2 would ALSO drop the 71-of-886
+        session. Narrowing to status_id = 2 would ALSO drop the
         households that registered but had nobody actively enrolled -- that
         population is kindred#2305's separate problem, not this one, and the
         two issues are being kept apart deliberately.

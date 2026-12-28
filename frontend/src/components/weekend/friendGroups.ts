@@ -13,8 +13,8 @@
  * Summer names a group from `camper.last_name`. The weekend equivalent reads
  * `party.sort_name`, NOT `party.display_name`. `display_name` is CampMinder's
  * `mailing_title` — a postal salutation, which kindred#2074 removed from the
- * family card because measured against 2026's 382 rostered households it
- * disagreed with the actual attending adult list on 26.7%, in both directions.
+ * family card because measured against 2026's rostered households it disagreed
+ * with the actual attending adult list on about a quarter, in both directions.
  * A friend group naming families from it would reintroduce precisely what that
  * ruling deleted. `sort_name` is the roster service's surname walk (adult 1's
  * `last_name`, then the eldest child's), which is what summer's `last_name`

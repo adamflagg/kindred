@@ -773,7 +773,7 @@ def _scit_store() -> tuple[FakeDecisionsStore, FakeRules]:
 
 async def test_programs_shows_the_seasons_scit_sessions_as_one_row_summing_both() -> None:
     """Owner 2026-10-10 ("approved to combine SCIT"): Counselor + Specialist In-Training, two CampMinder sessions of
-    type scit, are one row (real 2026: CIT 14 apps + SIT 0 is one SCIT row of 14). By type, not by id."""
+    type scit, are one row, also when one of them has no applications. By type, not by id."""
     store, rules = _scit_store()
     out = await _service(store, rules=rules).programs(YEAR)
     camp = next(group for group in out.pools if group.pool == "camp_pool")

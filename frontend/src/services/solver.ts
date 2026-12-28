@@ -195,6 +195,8 @@ export interface ValidationStatistics {
   total_requests: number
   satisfied_requests: number
   request_satisfaction_rate: number
+  /** What stands behind the rate, which is 0 in all three when nothing is met: no request at all, none that counts, or some. */
+  request_score?: 'no_requests' | 'none_count' | 'scored'
   bunks_at_capacity: number
   bunks_under_capacity: number
   bunks_over_capacity: number

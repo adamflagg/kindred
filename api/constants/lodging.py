@@ -24,14 +24,14 @@ two token lists drift.
 # is CampMinder's `yy.mm` as a REAL (kindred#2088), where the fractional part
 # never exceeds `.11`, so the obvious-looking `age < 1.5` reads as "under 24
 # months" and discounts precisely the 19-23 month olds this ruling protects.
-# Measured on 2026's 382 rostered households: `age < 1.5` discounts 44
-# children, `age < 1.06` discounts 28, the derived rule discounts 26.
+# Measured on 2026's rostered households: `age < 1.5` discounts far more
+# children than the derived rule, and `age < 1.06` still a few too many.
 INFANT_BED_EXEMPT_MONTHS = 18
 
 # kindred#1925. `family_camp_adults` is a five-slot scrape, and a registrant
 # with no second adult sometimes types a token in rather than leaving the slot
-# empty. Measured on 2026: two such rows across the rostered cohort, holding
-# `NA` and `0` -- and both were RENDERED, because the blank-name filter passes
+# empty. Measured on 2026: the rostered cohort had such rows, holding
+# `NA` and `0` -- and they were RENDERED, because the blank-name filter passes
 # anything with a truthy `.trim()`. Staff were reading an adult called "NA".
 #
 # WHOLE-VALUE tokens, matched after casefolding and stripping. Never a
@@ -46,7 +46,7 @@ def is_attending_adult_name(name: str | None) -> bool:
     NOT reconciled against `Total Adults-FC` (owner ruling, 2026-08-07): staff
     add adults to a modified registration without updating the stated total,
     so the names stay current while the total goes stale. On 2026's rostered
-    cohort the disagreements run three-to-one toward the names being righter.
+    cohort most disagreements run toward the names being righter.
     """
     if name is None:
         return False

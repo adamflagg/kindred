@@ -15,16 +15,16 @@
  * which is GITIGNORED and exists in nobody's clone — one of at least nine
  * such citations in shipped code, and the reason the tracked doc exists.
  *
- * - **Request text.** 12 of 232 request texts contain health vocabulary
+ * - **Request text.** A few request texts contain health vocabulary
  *   including a named diagnosis. HANDOFF §8 accepted that exposure on the
  *   roster, where you open ONE row to read ONE household; printing it across
- *   62 simultaneously-visible cards is a materially louder exposure than that
+ *   every card on the board at once is a materially louder exposure than that
  *   decision covered. It lives on `FamilyDetailsPanel`, one click away —
  *   which is what makes this a deferral rather than a loss.
- * - **The medical affordance.** `has_medical_narrative` was true for 62 of 62
- *   parties. A flag that is always on is not a flag — kindred#1889 agreed and
+ * - **The medical affordance.** `has_medical_narrative` was true for every
+ *   party. A flag that is always on is not a flag — kindred#1889 agreed and
  *   deleted it; the narrative itself lives on `FamilyDetailsPanel`. The
- *   share panel's `needs_resolution` marker (true for 44 of 62, same reason)
+ *   share panel's `needs_resolution` marker (true for most parties, same reason)
  *   used to be a fourth item on this list; the owner removed that field
  *   outright on 2026-08-27 rather than merely keeping it off this card, so
  *   there is no longer anything here to keep off.
@@ -53,7 +53,7 @@
  * It used to be words: `Private bathroom`, `Power`, `No power`, `Fit not
  * verified`, `Whole building`, `Single parent`, `Returning`. Seven possible
  * chips, of which the pair that fires on nearly every card (Returning /
- * First-time, 279 against 123) took two of the widest slots to say something
+ * First-time, mostly Returning) took two of the widest slots to say something
  * staff read at a glance.
  *
  * Now: the four ruled needs — bathroom, power, fridge, step-free — as
@@ -81,15 +81,15 @@
  * count, no "+2" affordance. A family placed two years ago but not last year
  * shows nothing here, and so does a first-timer — `FamilyCard.test.tsx` pins
  * both, because a helpful placeholder or an em dash would read as "nobody
- * assigned them" on the 202 of 459 households where the answer is simply that
+ * assigned them" on the many households where the answer is simply that
  * we do not know.
  *
  * ## The household salutation is gone, not demoted (kindred#2074)
  *
  * The bold line used to be `party.display_name`, which is CampMinder's
  * `mailing_title` -- a postal salutation, not a party manifest. Measured
- * against 2026's 382 rostered households, it disagreed with the actual adult
- * list on 26.7%, in both directions: naming an adult who wasn't attending,
+ * against 2026's rostered households, it disagreed with the actual adult
+ * list on about a quarter, in both directions: naming an adult who wasn't attending,
  * and naming only one adult when two were. A two-directional failure can't
  * be repaired inside the string, so it was deleted rather than sanitised —
  * see the issue for the full accounting. This only applies to household-grain
@@ -264,7 +264,7 @@ function FamilyCardIdentity({
   // cabin for both. Staff accepted that 2026-08-15. Never read this as "where
   // they slept on THIS weekend last year".
   //
-  // Trimmed here rather than trusted: '' is the common case (202 of 2026's 459
+  // Trimmed here rather than trusted: '' is a common case (many of 2026's
   // registered households) and a whitespace-only string must read as the same
   // absence, not as an empty right-anchored gap. Read ONLY inside the
   // household branch below, which is the grain gate — no second one here,
@@ -386,7 +386,7 @@ function FamilyCardIdentity({
           and THE ADULT NAMES GIVE WAY: the cabin string is the new
           information and the reason the line exists.
 
-          The budget, measured on 2022-2025's 1,786 placed registrations so
+          The budget, measured on 2022-2025's placed registrations so
           the next person does not have to: the cabin string runs 7-34
           characters, p50 11 and p95 30. At `text-xs` even the longest fits
           the ~220 px of card content, which is why the row carries no
@@ -419,9 +419,9 @@ function FamilyCardIdentity({
                   (kindred#2180) -- but on a weaker signal, and deliberately
                   not the same rule: `family_camp_adults.last_name` is empty
                   on every 2026 row, so `dedupeAdultNames` can only compare
-                  the trailing token of a free-text name. It fires on 135 of
-                  the 340 multi-adult rostered households and leaves the other
-                  205 written out in full. The adults are the FILTERED list,
+                  the trailing token of a free-text name. It fires on a
+                  minority of the multi-adult rostered households and leaves
+                  the others written out in full. The adults are the FILTERED list,
                   so a placeholder slot cannot suppress the dedupe. */}
                   <OneAdultMark party={party} size="card" />
                   {adultNames.map((name, index) => (
@@ -449,13 +449,13 @@ function FamilyCardIdentity({
                   line that was never there.
 
                   RARE, and deliberately not quantified off the `name` column
-                  alone — 63 of 2026's 459 registered households have a blank
+                  alone — some of 2026's registered households have a blank
                   `family_camp_adults.name`, but `_adult_display_name`'s
                   first_name/last_name fallback is load-bearing and rescues
-                  most of them, so the figure `computeAttendingAdults`
-                  actually produces is 35 of 459 registered and ONE of the
-                  382 rostered households this card renders. The branch earns
-                  its place on that one card, not on 63. */}
+                  most of them, so `computeAttendingAdults` comes back empty
+                  for far fewer, and hardly ever for the rostered households
+                  this card renders. The branch earns its place on those few,
+                  not on every blank `name`. */}
               {lastYearCabin.length > 0 && (
                 <span
                   data-testid="family-card-last-year-cabin"
@@ -701,8 +701,8 @@ const FamilyCardInner = memo(function FamilyCardInner({
  * `useDraggable` subscribes to dnd-kit's InternalContext, whose identity
  * changes on every `over` transition — so with the hook inside the card body
  * every family card on the board re-rendered each time the pointer crossed a
- * cabin boundary. Measured on a 73-card board holding 133 placed families:
- * 1,636 body renders across one sweep. Here the hook lives in a shell whose
+ * cabin boundary. On a full board one sweep came to well over a thousand body
+ * renders. Here the hook lives in a shell whose
  * only job is to read it, and the body is `memo`'d.
  */
 export function FamilyCard(props: FamilyCardProps) {

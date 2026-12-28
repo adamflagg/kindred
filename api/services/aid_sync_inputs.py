@@ -8,9 +8,9 @@ never waits on a sync for it. A Camperships write never touches them, which is w
 aid_season_cache.py) reads none of them.
 
 WHOLE-YEAR READS ON PURPOSE. This reverses fetch_enrollment_states' old rule ("never the whole season:
-only the people the requests name"). Measured on the 2026-10-07 prod snapshot, one season is 2,676
-persons, 3,042 attendees, 2,127 households, 2,456 equity values and 2,342 FA-mirror rows
-(financial_aid_applications) -- about fifteen paged reads -- while
+only the people the requests name"). Measured on the 2026-10-07 prod snapshot, one season's
+persons, attendees, households, equity values and FA-mirror rows
+(financial_aid_applications) are about fifteen paged reads, while
 the by-id reads it replaces made hundreds of chunked filters through relations (person.household_id,
 person.cm_id, the four-way household OR), which SQLite cannot index: 85% of the PocketBase time in the
 2026-10-12 smoke test. Do not "fix" this back to by-id chunks. The FA mirror's four readers (intake's rows, the
@@ -106,7 +106,7 @@ _ATTENDEE_FIELDS: Final = ",".join(
 # ids: build_inputs resolves them, so the read needs no expand.
 _EQUITY_VALUE_FIELDS: Final = "id,value,person,field_definition"
 # The custom-values read's order, which picks its index. `sort=id` made SQLite walk the (year, id) index -- every custom
-# value of the season, about 170k rows on the 2026-10-14 snapshot -- to fill each page with the allowlisted fields:
+# value of the season, by far its largest table -- to fill each page with the allowlisted fields:
 # 0.25-0.36 s a page alone, 3-7 s under parallel reads, and over 5 s failed the request (Development, 2026-10-15). This
 # order is served by idx_person_cf_vals_field (year, field_definition); id keeps offset paging total. build_inputs puts
 # the rows back in id order. Leave idx_person_custom_values_year_id alone: the orphan sweep reads by it (#2266).

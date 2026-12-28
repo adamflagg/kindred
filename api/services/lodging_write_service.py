@@ -523,8 +523,8 @@ class LodgingWriteService:
         row `guardDraftAssignmentGrain` refuses) or when every unit it names
         has been deleted (it places nobody, and a relation id with no record
         behind it can fail the create outright). Both are counted so the
-        caller can say so; silently copying 60 of 62 rows would show up only
-        as a board with two families missing.
+        caller can say so; silently copying all but two rows would show up
+        only as a board with two families missing.
 
         The count and the creates are separate round trips, so they RACE, the
         same way `place_party`'s find-then-create does. Two staff seeding the
@@ -584,8 +584,8 @@ class LodgingWriteService:
                 # asked for the copy.
                 "source": str(getattr(row, "source", "") or ""),
                 # A seed is not a staff decision. staff_touched answers "has a
-                # human moved this party?" and is one-way, so marking all 62
-                # rows touched would answer it wrong for the whole weekend at
+                # human moved this party?" and is one-way, so marking every
+                # row touched would answer it wrong for the whole weekend at
                 # once. place_party sets it when someone actually drags.
                 "staff_touched": False,
             }
@@ -628,7 +628,7 @@ class LodgingWriteService:
         it has put rows in the scenario ITSELF; a bare "are there rows?" would
         answer yes to its own output and report every later failure as a race,
         swallowing the upstream status of a genuinely broken create. Past the
-        first row is most of a 62-row weekend.
+        first row is nearly all of a full weekend.
 
         `held > copied` still catches a real race detected part-way, which
         interleaving makes possible: two callers walking the same mirror list
@@ -1152,7 +1152,7 @@ class LodgingWriteService:
         identity of unit and occupant"*). This method used to resolve the
         occupancy row BY UNIT and hand it to `_upsert_row`, which UPDATES when
         a row exists -- so writing a second family into an occupied cabin
-        overwrote the first, silently, on every one of the 118 units. The
+        overwrote the first, silently, on every unit. The
         request model is unchanged; what changed is that the finder carries
         the occupant. A write naming somebody the unit already holds EDITS
         that row; a write naming anybody else CREATES beside it.
@@ -1217,8 +1217,8 @@ class LodgingWriteService:
         # Design B, RULED 2026-08-29 (owner: *"lets go with the identity of
         # unit and occupant"*). This lambda used to bind the unit alone, which
         # made a write into an occupied cabin resolve SOMEBODY ELSE'S row and
-        # hand it to `_upsert_row` to overwrite -- live in production on all
-        # 118 units, with no warning on the path.
+        # hand it to `_upsert_row` to overwrite -- live in production on every
+        # unit, with no warning on the path.
         def occupancy_finder(occupant_name: str) -> Callable[[], Awaitable[Any | None]]:
             """One occupant's row on this unit, on whichever grain this call is about.
 

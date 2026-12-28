@@ -157,7 +157,7 @@ export type PersonHousingWeekendRow = PersonHousingWeekend
  * THE WEEKEND, NOT THE HOUSING. A year holds exactly one cabin string, so this
  * says which weekends the household was at and nothing about where it slept in
  * each — repeating the cabin against every entry is the fan-out that
- * manufactured 12 of 17 false multi-family occupancies in the phase-C
+ * manufactured most of the false multi-family occupancies in the phase-C
  * shareability analysis. A REAL per-weekend cabin (the CampMinder layer, 2026
  * on) travels separately, on `weekend_cabins` (kindred#2775).
  */
@@ -249,7 +249,7 @@ export type WeekendSessionStatusValue = NonNullable<WeekendSessionSummary['statu
  * What is known about where a household slept in one journey year.
  *
  * THREE STATES, NOT TWO. `unknown` is a gap in the RECORD — 2017-2021 carry
- * 1,433 family registrations and not one cabin assignment, so nothing can be
+ * family registrations and not one cabin assignment, so nothing can be
  * said about any household in those years. `not_placed` is a gap in this
  * family's placement, in a year that demonstrably recorded cabins for other
  * households. Rendering them alike is the defect the vocabulary exists to

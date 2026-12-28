@@ -11,8 +11,8 @@ import { countWords } from '../requests/views'
 import { NO_POOL, opensQueueViews } from './budgetModel'
 
 /**
- * Demand's money reads in whole dollars, as every other figure on the page (rounds-17: the real 2026 Round 1 unmet ask
- * read $3,566,095.61). The server keeps the cents; the screen doesn't show them.
+ * Demand's money reads in whole dollars, as every other figure on the page (rounds-17: the Round 1 unmet ask showed its
+ * cents). The server keeps the cents; the screen doesn't show them.
  */
 export const demandMoney = formatWholeMoney
 

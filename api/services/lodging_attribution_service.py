@@ -13,8 +13,8 @@ earliest candidate weekend starting on or after the value's `last_updated`.
 This service asks the one question that suggestion cannot: is the cabin
 already occupied in each candidate weekend, and by whom.
 
-⛔ WHY THE HEURISTIC NEEDS HELP, MEASURED. The 2026 snapshot's 136 cabin values
-carry only SEVEN distinct `last_updated` days -- 60 on one, 53 on another, 83%
+⛔ WHY THE HEURISTIC NEEDS HELP, MEASURED. The 2026 snapshot's cabin values
+carry only a handful of distinct `last_updated` days, and most of them fall
 on two. `last_updated` records when staff did a bulk pass over a whole weekend,
 not when one household's cabin was set: it has no per-household resolution at
 all. Occupancy does.
@@ -159,7 +159,7 @@ class LodgingAttributionService:
         its ten year-scoped reads before it knows whether it needs them; there
         is no reason for this to.
 
-        ONE READ PER CANDIDATE WEEKEND, not one per queue row. The eight live
+        ONE READ PER CANDIDATE WEEKEND, not one per queue row. The live
         2026 rows share a handful of weekends between them, so reading per row
         would re-pay four session-scoped reads for every row naming the same
         weekend. Bounded by the same semaphore `build_summary` uses, for the
@@ -445,10 +445,10 @@ class LodgingAttributionService:
 
         THE VALUE IS RESOLVED ONCE, through `HousingNameResolver.resolve_codes`
         -- the same resolution the queue's own label comes from -- and then
-        expanded to leaves. All 136 of 2026's values go through it: 130 leaf, 5
-        multi-unit, 1 container. One rule, no special cases.
+        expanded to leaves. All of 2026's values go through it: nearly all name
+        a leaf, a few several units or a container. One rule, no special cases.
 
-        A STRING THAT RESOLVES TO NOTHING DEMOTES NOTHING. Three of the 88
+        A STRING THAT RESOLVES TO NOTHING DEMOTES NOTHING. A few of the
         distinct strings name a unit FAMILY rather than a unit (kindred#2392),
         and a value with no cabin has no cabin to find an occupant in. The
         alternative -- treating "unknown" as unavailable -- would conflict in

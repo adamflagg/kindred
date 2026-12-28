@@ -9,13 +9,13 @@
  * pointed at a gitignored file — kindred#2072 moved the record somewhere
  * everyone can read):
  *
- *   - request text: 12 of 232 contain health vocabulary including a named
+ *   - request text: a few contain health vocabulary including a named
  *     diagnosis, and the roster's medical-narrative exposure was accepted for
- *     opening ONE row at a time, not for printing it across 62 cards at once;
- *   - the medical affordance: true for 62 of 62 parties.
+ *     opening ONE row at a time, not for printing it across every card at once;
+ *   - the medical affordance: true for every party.
  *
  * A flag that is always on is not a flag — which is also why a third item,
- * `needs_resolution` (true for 44 of 62), no longer lives in this list: the
+ * `needs_resolution` (true for most parties), no longer lives in this list: the
  * owner removed the field outright on 2026-08-27 rather than merely keeping
  * it off this card, so there is nothing left here to pin as an absence.
  *
@@ -248,7 +248,7 @@ describe('FamilyCard — what it shows', () => {
 
   it('removes the household salutation from the card entirely', () => {
     // kindred#2074: display_name is CampMinder's mailing_title, which
-    // disagrees with the actual adult list on 26.7% of 2026 households.
+    // disagrees with the actual adult list on about a quarter of 2026 households.
     // Deletion, not a demotion to the grey line -- the grey line is adults.
     render(<FamilyCard party={party({ display_name: 'Mr. and Mrs. Johnson' })} onOpen={vi.fn()} />)
     expect(screen.queryByText('Mr. and Mrs. Johnson')).not.toBeInTheDocument()
@@ -705,9 +705,9 @@ describe('FamilyCard — what it shows', () => {
 
 describe('FamilyCard — weekend-card-vocabulary §3, what must stay off it', () => {
   it('never prints request text on the card', () => {
-    // THE regression guard. 12 of 232 request texts carry health vocabulary
+    // THE regression guard. A few request texts carry health vocabulary
     // including a named diagnosis; the roster's accepted exposure was one row
-    // at a time, not 62 cards at once. It lives on the detail panel.
+    // at a time, not every card at once. It lives on the detail panel.
     render(
       <FamilyCard
         party={party({
@@ -726,7 +726,7 @@ describe('FamilyCard — weekend-card-vocabulary §3, what must stay off it', ()
 
   it('never offers a medical affordance', () => {
     // This used to be driven by `has_medical_narrative`, deleted in
-    // kindred#1889 for being true for 62 of 62 parties. The card was already
+    // kindred#1889 for being true for every party. The card was already
     // right to ignore it; the assertion outlives the flag because the
     // narrative belongs on FamilyDetailsPanel, one household at a time.
     render(<FamilyCard party={party()} onOpen={vi.fn()} />)
@@ -1071,9 +1071,9 @@ describe('FamilyCard — summer’s type scale', () => {
  * kindred#2180 — a shared surname is printed once, at the end of the line.
  *
  * The children's half runs off the structured `last_name` the API now sends
- * (a surname containing a space is 4.7% of 2026's rostered children, and a
- * hyphenated one is 10.6%); the adults' half has no such column and can only
- * compare the trailing token of a free-text name, so it fires on 39.7% of
+ * (some of 2026's rostered children have a surname containing a space, and
+ * more have a hyphenated one); the adults' half has no such column and can only
+ * compare the trailing token of a free-text name, so it fires on a minority of
  * multi-adult households and leaves the rest alone.
  */
 describe('FamilyCard — a shared surname is not repeated', () => {
@@ -1092,7 +1092,7 @@ describe('FamilyCard — a shared surname is not repeated', () => {
     expect(screen.getByTestId('family-card-name')).toHaveTextContent('Ava (5) · Noah (8) Johnson')
   })
 
-  // ⚠️ A hyphenated surname is ONE name. 72 of 2026's 680 distinct rostered
+  // ⚠️ A hyphenated surname is ONE name. Many of 2026's rostered
   // children carry one; splitting on the hyphen would name them "The Garcia
   // & Lopez Family" and print half a surname on the card.
   it('treats a hyphenated surname as one name', () => {
@@ -1276,10 +1276,10 @@ describe('FamilyCard — last year’s housing', () => {
   })
 
   /*
-   * THE COMMON CASE. 202 of 2026's 459 registered households have no 2025
+   * A COMMON CASE. Many of 2026's registered households have no 2025
    * cabin, and "" covers three different facts (first-timer, skipped a year,
-   * last here before 2022 when `cabin_assignment` was blank on all 1,433
-   * rows). None of them is "nobody assigned them", so none of them gets a
+   * last here before 2022 when `cabin_assignment` was blank on every
+   * row). None of them is "nobody assigned them", so none of them gets a
    * placeholder, an em dash, or a "First year" label.
    *
    * ⚠️ THE REVIEW ARTIFACT DRAWS A DIMMED EM DASH HERE. This is one of the
@@ -1341,11 +1341,11 @@ describe('FamilyCard — last year’s housing', () => {
   // join (kindred#1925/#1946 dropped the nameless rows). The cabin is real
   // data and is not dropped to preserve a line that was never there.
   //
-  // RARE, and do not re-derive it from `family_camp_adults.name` alone: 63 of
-  // 2026's 459 registered households have that column blank, but
+  // RARE, and do not re-derive it from `family_camp_adults.name` alone: some
+  // of 2026's registered households have that column blank, but
   // `_adult_display_name`'s first_name/last_name fallback is load-bearing, so
-  // the figure `computeAttendingAdults` produces is 35 of 459 registered and
-  // ONE of the 382 rostered households the board renders.
+  // `computeAttendingAdults` comes back empty for far fewer, and hardly ever
+  // for the rostered households the board renders.
   it('still shows the cabin for a household with no attending adults', () => {
     render(
       <FamilyCard party={party({ adults: [], last_year_cabin: 'Pine Cabin' })} onOpen={vi.fn()} />
@@ -1862,7 +1862,7 @@ describe('FamilyCard — single parent is a mark on line 2 (S2 + Sa)', () => {
      * `text-forest-700` resolves to `#003917` against a `--foreground` of
      * `#0c3125`. That is **1.08 : 1**: the mark was the same ink as the card's
      * own text, while First-time's amber sat at 2.82 : 1. The common mark —
-     * 279 households of 402 — was the invisible one.
+     * most households — was the invisible one.
      *
      * `green-700` / `green-300` is 2.87 : 1 and is the artifact's own `--ret`.
      * It is also the ramp the Assign modal's `fits` verdict uses, so the board
@@ -1882,7 +1882,7 @@ describe('FamilyCard — single parent is a mark on line 2 (S2 + Sa)', () => {
   it('does NOT share that amber with Returning, which is a different fact', () => {
     // The other half of Sa, and the reason the assertion above is an equality
     // rather than a sweep: amber says "notice this household". A returning
-    // family is the ordinary case — 279 of 402 — so it must not wear it.
+    // family is the ordinary case, so it must not wear it.
     render(<FamilyCard party={party({ is_returning: true })} onOpen={vi.fn()} />)
     expect(screen.getByTestId('family-card-history').getAttribute('class')).not.toContain('amber')
   })
@@ -1984,7 +1984,7 @@ describe('FamilyCard — Returning / First-time is a 20px icon, bottom right (R3
 
 describe('FamilyCard — the child-under-two mark (staff ruling, 2026-08-21)', () => {
   // COMPUTED server-side from the children's birthdates against the session
-  // start — `has_infant` beside it is form-declared and 0 across all 3,923
+  // start — `has_infant` beside it is form-declared and 0 across all
   // production family_camp_registrations rows on family weekends. The mark is
   // UNGRADED, like Returning/First-time: it has no unit coverage side and no
   // red/unmet state, so it is not a fifth NEED_GLYPHS entry.
@@ -2080,7 +2080,7 @@ describe('FamilyCard — the child-under-two mark (staff ruling, 2026-08-21)', (
 
 describe('FamilyCard — the shell/body split actually bails (perf)', () => {
   /*
-   * 133 placed family cards re-rendered 1,636 times in one measured drag
+   * Every placed family card re-rendered many times over in one measured drag
    * sweep before the split; the memo is what stops that, and it only holds
    * while every prop keeps its identity. The control case proves the counter
    * can see a real re-render, so a pass is not vacuous.

@@ -62,7 +62,7 @@ function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
 
 /**
  * Permanent full-time staff housing — held for staff and therefore not
- * family-available. 21 of the property's 102 leaf units are these.
+ * family-available. About a fifth of the property's leaf units are these.
  */
 function staffUnit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
   return unit({ inventory_class: 'staff_default', is_family_available: false, ...overrides })
@@ -91,7 +91,7 @@ describe('partySize — BEDS, never the headcount', () => {
    *
    * `partySize` is the BED number the fit check runs on; `partyHeadcount` is
    * the PEOPLE number a badge prints next to the names. Since #2046 the
-   * server discounts a child under 18 months at session start, so for the 24
+   * server discounts a child under 18 months at session start, so for the
    * households with an infant the bed figure is deliberately one BELOW the
    * names. kindred#2152 exists because a badge reached for the wrong one, and
    * collapsing this function into `partyHeadcount` would re-create it while
@@ -705,7 +705,7 @@ describe('buildBoard — consent flagging on ELIGIBILITY, not the gate', () => {
   it('does not flag two NAMED parties — mutuality is unverifiable, so the panel shows the names', () => {
     // Resolving request names to households is spec §7.3 and unbuilt. Flagging
     // every named pair would fire on the legitimate case, which is the majority
-    // of eligible households (35 of 41 for 2026).
+    // of eligible households.
     expect(shared(['named', 'named']).areas[0]?.slots[0]?.consent).toBeNull()
   })
 
@@ -724,7 +724,7 @@ describe('buildBoard — consent flagging on ELIGIBILITY, not the gate', () => {
   it('never claims a family REFUSED, because the form has no refusal option', () => {
     // The four live options are NEAR / "No requests" / WITH-named /
     // WITH-similar. There is no "we do not want to share", so `declined` is
-    // always the ABSENCE of a WITH token -- and 106 of 165 form-declined
+    // always the ABSENCE of a WITH token -- and most form-declined
     // households for 2026 had actually asked to be housed NEAR someone.
     // Telling staff they "declined" is a claim those families did not make.
     const reason = shared(['declined', 'open']).areas[0]?.slots[0]?.consent?.reason ?? ''
@@ -825,16 +825,16 @@ describe('buildBoard — consent flagging on ELIGIBILITY, not the gate', () => {
   })
 
   it('IGNORES the registration gate: a no_share gate resolved to named is legitimate', () => {
-    // 3 households for 2026 said no at registration and then named a partner
+    // Some households for 2026 said no at registration and then named a partner
     // on the authoritative form. The old gate-based rule flagged every one of
     // them.
     expect(shared(['named', 'named'], 'no_share').areas[0]?.slots[0]?.consent).toBeNull()
   })
 
   it('IGNORES the registration gate: a yes_share gate resolved to declined still flags', () => {
-    // The direction the old rule was blind to, and the larger one — 12
-    // households said yes at registration then declined on the form, plus 39
-    // more from maybe_mutual. The board read them as permissive.
+    // The direction the old rule was blind to, and the larger one:
+    // households said yes at registration then declined on the form, and more
+    // did so from maybe_mutual. The board read them as permissive.
     const slot = shared(['declined', 'open'], 'yes_share').areas[0]?.slots[0]
     expect(slot?.consent?.declinedCount).toBe(1)
   })

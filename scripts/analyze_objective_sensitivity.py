@@ -120,7 +120,7 @@ ARCHETYPES: dict[str, Archetype] = {
         name="D. Mixed multi (THE RESIDUAL ARCHETYPE)",
         description=(
             "Multi-MP camper, 1 reciprocated bunk_with at first-pick + 2 unreciprocated "
-            "at slots 1-2. Matches the partial-tail pattern of the 21 S2 / 17 S4 unmet residuals."
+            "at slots 1-2. The usual shape of an unmet request."
         ),
         requests=(
             RequestSpec("bunk_with", 0, mutual=True),

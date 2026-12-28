@@ -100,9 +100,9 @@ describe('NEED_GLYPHS — the closed set', () => {
 
 describe('needCoverage — where each need reads its supply', () => {
   it('reads power off the resolved coverage, never the raw has_power flag', () => {
-    // Twelve of the fourteen 2026 family-pool containers record `has_power = 0`
+    // Most of the 2026 family-pool containers record `has_power = 0`
     // while every leaf beneath them has power. `rosterAttention` read the raw
-    // flag and marked those twelve unpowered; this is that bug's fix.
+    // flag and marked them unpowered; this is that bug's fix.
     const container = unit({ has_power: false, power_coverage: 'all' })
     expect(needCoverage('power', party(), container)).toBe('all')
   })
@@ -122,7 +122,7 @@ describe('needCoverage — where each need reads its supply', () => {
     // since kindred#2327 it is not even the supply column: the server grades
     // `ramp_coverage` from `is_accessible`, so a cabin whose ramp reaches the
     // door but is not accessible inside answers `none` while `has_ramp` still
-    // reads `'yes'`. Three production rows are exactly that.
+    // reads `'yes'`. Some production rows are exactly that.
     const rampButNotAccessible = unit({ has_ramp: 'yes', ramp_coverage: 'none' })
     expect(needCoverage('step_free', party(), rampButNotAccessible)).toBe('none')
   })
@@ -169,7 +169,7 @@ describe('needCoverage — where each need reads its supply', () => {
    * cabin"*, so an in-cabin split bathroom answers the question that was
    * actually asked.
    *
-   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the ~3–5 households a year who need
+   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the few households a year who need
    * exclusivity rather than proximity lose an automatic red mark, and are
    * found by reading the request instead. That was the trade the owner took.
    *
@@ -433,7 +433,7 @@ describe('needExplainTexts — the explain paragraphs one glyph appends', () => 
   })
 
   it('says nothing for a step-free household whose only narrative is the bathroom one', () => {
-    // The 3 of 14 households on the 2026 snapshot that this ruling affects.
+    // The few households on the 2026 snapshot that this ruling affects.
     // They keep a BATHROOM glyph carrying these very words; what they lose is
     // the second glyph repeating them.
     expect(

@@ -7,6 +7,7 @@ penalty changes, these tests fail and force a corresponding update to
 """
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -275,6 +276,14 @@ def test_render_archetype_table_smoke() -> None:
     assert "A_loner_mutual" in md or "Loner mutual" in md
     assert "1400" in md  # A loner_mutual total
     assert "2240" in md  # C cluster_star total
+
+
+def test_archetype_descriptions_name_no_season_results() -> None:
+    """The table goes into a public doc, so no archetype quotes a count from a real run ("12 S9", "38 unmet").
+
+    An archetype's own requests number at most three, so any longer number is a season's result."""
+    for arch in aos.ARCHETYPES.values():
+        assert not re.search(r"\d\d|\d S\d", arch.description), arch.name
 
 
 def test_render_archetype_table_header_uses_config() -> None:
