@@ -158,6 +158,24 @@ describe('AllCamperRequestsModal, a read that fails', () => {
     expect(screen.getAllByText('Liam Garcia').length).toBeGreaterThan(0)
   })
 
+  it("says both when the names were never read and the list's own refresh fails too", async () => {
+    bunkRequestsFixture = [REQUEST]
+    readNames.mockRejectedValue(new Error('offline'))
+    const { qc } = renderModal()
+    await screen.findByText(NO_NAMES)
+
+    requestsFail = true
+    await act(() => qc.refetchQueries())
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText(/Couldn't load the campers' names\./)).toBeInTheDocument()
+
+    requestsFail = false
+    readNames.mockResolvedValue([LIAM])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect((await screen.findAllByText('Liam Garcia')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+  })
+
   it('keeps the names under one line when only a later refresh of them fails', async () => {
     bunkRequestsFixture = [REQUEST]
     personsFixture = [LIAM]

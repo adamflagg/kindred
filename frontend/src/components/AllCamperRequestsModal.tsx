@@ -376,7 +376,9 @@ export function AllCamperRequestsModal({
               if (namesFailed || isNamesRefetchError) void refetchNames()
             }}
           >
-            {namesFailed ? "Couldn't load the campers' names." : undefined}
+            {namesFailed
+              ? `Couldn't load the campers' names.${isRefetchError ? ' The last refresh failed, so this may be out of date.' : ''}`
+              : undefined}
           </FailedLine>
         )}
         {isLoadingError && (

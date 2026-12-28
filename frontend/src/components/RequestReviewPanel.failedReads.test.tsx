@@ -167,6 +167,22 @@ describe('RequestReviewPanel when the list cannot be read', () => {
     expect(screen.queryByText(NO_NAMES)).not.toBeInTheDocument()
   })
 
+  it("says both when the names were never read and the list's own refresh fails too", async () => {
+    reads.names.mockImplementation(failing)
+    renderPanel()
+    await screen.findByText(NO_NAMES)
+
+    reads.requests.mockImplementationOnce(failing)
+    await act(() => client.invalidateQueries({ queryKey: ['bunk-requests'] }))
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText(/Couldn't load the campers' names\./)).toBeInTheDocument()
+
+    reads.names.mockResolvedValue([PILAR])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+  })
+
   it("keeps the campers' names on screen when only a later refresh of them fails", async () => {
     renderPanel()
     await screen.findByText('Pilar Birdsong')

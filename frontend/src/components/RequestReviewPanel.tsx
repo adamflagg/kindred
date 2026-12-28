@@ -1794,7 +1794,11 @@ export default function RequestReviewPanel({
       busy={false}
       what={undefined}
       refreshFailed={requestsStale || namesFailed || namesStale}
-      failedWords={namesFailed ? "Couldn't load the campers' names." : undefined}
+      failedWords={
+        namesFailed
+          ? `Couldn't load the campers' names.${requestsStale ? ' The last refresh failed, so this may be out of date.' : ''}`
+          : undefined
+      }
       onRetry={() => {
         if (requestsStale) void refetchRequests()
         if (namesFailed || namesStale) void refetchNames()

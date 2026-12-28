@@ -745,6 +745,7 @@ With a main session's id it reads its all-gender sessions too (campers, requests
     ]
   },
   "health_score": 0.68,
+  "last_year_unread": false,
   "cross_scope_edges": [],
   "cross_scope_nodes": []
 }
