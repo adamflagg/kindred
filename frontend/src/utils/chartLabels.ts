@@ -61,11 +61,12 @@ export function schoolChartName(name: string): string {
 
 /**
  * A synagogue's chart name: drop a leading Congregation, Temple or Kehillat,
- * then drop a trailing "of ..." qualifier.
+ * then drop a trailing "of ..." qualifier. A name that would read only "Israel"
+ * stays whole: alone, the word names the country (owner, 2026-12-28).
  */
 export function synagogueChartName(name: string): string {
   const short = name.replace(/^(Congregation|Temple|Kehillat)\s+/i, '').replace(/\s+of\s+.*$/, '')
-  return keepIfEmpty(name, short)
+  return /^israel$/i.test(short.trim()) ? name : keepIfEmpty(name, short)
 }
 
 /** A shortening that leaves nothing, or only a bare "of ..." qualifier, keeps the full name. */
