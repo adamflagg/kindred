@@ -498,6 +498,7 @@ export default function VelocityPage() {
           view={seasonView}
           controls={controls}
           onCount={setCount}
+          duration={durationParam}
           drawnKey={`${String(currentYear)}:${String(data.year)}:${String(weeklyChartData.length)}`}
           notes={pageNotes}
           headlineNotes={[countNote.n, ...(genderNoteN === undefined ? [] : [genderNoteN])]}

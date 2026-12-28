@@ -50,6 +50,14 @@ describe('the tours of Velocity and Cancellations', () => {
     expect(clicked(prefix, title)).toEqual(switches)
   })
 
+  // With no season ticked the page has no such view, and the step would stand over the running total
+  it('Velocity tells of "Ahead or behind" only while the page has that view', () => {
+    const needs = trendsVelocityTour.steps.filter((s) => s.needs)
+    expect(needs.map((s) => [s.popover?.title, s.needs])).toEqual([
+      ['Ahead or behind', '[data-tour="velocity-chart-gap"]'],
+    ])
+  })
+
   it.each(Object.keys(TOURS) as Prefix[])(
     '%s points only at parts the page still has',
     (prefix) => {

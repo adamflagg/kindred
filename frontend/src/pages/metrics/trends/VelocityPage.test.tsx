@@ -552,6 +552,50 @@ describe('VelocityPage: the seasons beside the chart', () => {
     expect(controls().queryByRole('button', { name: 'Ahead or behind' })).toBeNull()
   })
 
+  describe('"Ahead or behind" with nothing to compare with', () => {
+    const opened = (date: string) => ({ phase: 'open', date, label: 'Open', week_number: 2 })
+    function showNone(season: Partial<VelocityResponse['prior_years'][number]> = {}) {
+      show({
+        phase_markers: [opened('2026-01-15')],
+        prior_year_phase_markers: { 2025: [opened('2025-01-10')] },
+        prior_years: [{ year: 2025, daily: [], weekly: [], ...season }],
+      })
+      openView('Ahead or behind')
+    }
+    const card = () => document.querySelector<HTMLElement>('[data-tour="velocity-chart"]')!
+    const says = () => card().querySelector('[data-kit-state="empty"]')?.textContent
+
+    afterEach(() => {
+      mockSession.durationParam = undefined
+    })
+
+    it('says that the compared season ran none of the picked length, in place of an empty chart', () => {
+      mockSession.durationParam = '2-week'
+      showNone({ length_not_run: true })
+      expect(says()).toBe('No 2-week program in 2025.')
+      expect(screen.queryByTestId('season-chart')).toBeNull()
+      expect(card()).not.toHaveTextContent(/The line at 0|not like for like/)
+      expect(controls().queryByText('Drag across to zoom')).toBeNull()
+      // The other views have this season to draw
+      openView('Running total')
+      expect(chart()).toHaveAttribute('data-kind', 'total')
+      expect(says()).toBeUndefined()
+      expect(controls().getByText('Drag across to zoom')).toBeVisible()
+    })
+
+    it('says so in the same words when only a teen program ran that length', () => {
+      mockSession.durationParam = '2-week'
+      showNone({ length_not_run: true, length_teens_only: true })
+      expect(says()).toBe('No camp session of 2 weeks in 2025.')
+    })
+
+    it('says so when that season has no records at all', () => {
+      showNone()
+      expect(says()).toBe('No historical data available for 2025.')
+      expect(screen.queryByTestId('season-chart')).toBeNull()
+    })
+  })
+
   it('opens on the weeks so far; a drag says what it shows and is undone', () => {
     show()
     expect(chart()).toHaveAttribute('data-range', '0 20')

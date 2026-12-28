@@ -10,6 +10,7 @@ import { Checkbox } from '../../kit/Checkbox'
 import { DefinitionNotes, DefRef } from '../../kit/DefinitionNotes'
 import type { DefinitionNote } from '../../kit/DefinitionNotes'
 import { Segmented } from '../../kit/Segmented'
+import { EmptyPanel } from '../../kit/States'
 import { SeasonTotalChart, SeasonWeekChart } from '../../kit/charts/SeasonCharts'
 import { SeasonRingKey } from '../../kit/charts/SeasonRing'
 import { SeasonTable } from '../../kit/charts/SeasonTable'
@@ -27,6 +28,7 @@ import {
   gapDays,
   headline,
   newKeyOf,
+  nothingToCompare,
   openingMarks,
   openingRings,
   restDay,
@@ -112,6 +114,7 @@ export function VelocitySeasons({
   view,
   controls,
   onCount,
+  duration,
   drawnKey,
   notes,
   headlineNotes,
@@ -124,6 +127,8 @@ export function VelocitySeasons({
   controls: VelocitySeasonControls
   /** Velocity's choice of what to count; a page with one count gives none. */
   onCount?: (count: VelocityCount) => void
+  /** The picked session length: a compared season that ran none of it has nothing to be ahead of. */
+  duration?: string | undefined
   /** Names what the chart draws: a zoom clears when it changes. */
   drawnKey: string
   notes: readonly DefinitionNote[]
@@ -149,6 +154,8 @@ export function VelocitySeasons({
   ] as const satisfies ReadonlyArray<{ value: VelocityChart; label: string; tour: string }>
   const chart = picked === 'gap' && !compares ? 'total' : picked
   const weekly = chart === 'weekly'
+  const nothing = nothingToCompare(view, duration)
+  const empty = chart === 'gap' ? nothing : null
   const [pointed, setPointed] = useState<number | null>(null)
   const onPoint = useCallback((at: number | null) => setPointed(at), [])
 
@@ -231,7 +238,7 @@ export function VelocitySeasons({
     .slice(0, MOST_SEASONS)
     .filter((year) => !controls.selectedPriorYears.includes(year))
   const oneMost = split && controls.selectedPriorYears.length > 0
-  const calendars = weekly || !compares ? null : differentCalendarsLine(view)
+  const calendars = weekly || !compares || nothing ? null : differentCalendarsLine(view)
   // The rings are on the running total
   const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"
@@ -276,7 +283,7 @@ export function VelocitySeasons({
               </button>
             </>
           ) : (
-            <span className={`${KIT_SMALL} whitespace-nowrap`}>Drag across to zoom</span>
+            !empty && <span className={`${KIT_SMALL} whitespace-nowrap`}>Drag across to zoom</span>
           )}
           <Segmented
             label="Weeks shown"
@@ -321,6 +328,8 @@ export function VelocitySeasons({
                   {`Columns: ${String(data.year)}${count === 'enrolled' ? ', cancelled below the line' : ''}. Short lines: the seasons compared, same week. A pale column is a week still running.`}
                 </p>
               </>
+            ) : empty ? (
+              <EmptyPanel frame={false} title={empty} />
             ) : chart === 'gap' && drawn.gap ? (
               <>
                 <p className={`${KIT_SMALL} pl-11`}>
