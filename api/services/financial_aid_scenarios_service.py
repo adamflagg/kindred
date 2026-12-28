@@ -906,7 +906,14 @@ class FinancialAidScenariosService:
         too_early: TooEarly | None = None
         if meta is not None:
             facts = facts if facts is not None else await self._facts.fetch(year)
-        if row is not None and recorded is not None and facts is not None and _current(row, meta, fees_used(facts)):
+        if (
+            row is not None
+            and row.results is not None
+            and recorded is not None
+            and facts is not None
+            and _current(row, meta, fees_used(facts))
+            and row.results.asks_at_cost  # stored before: its appeals' asks are as typed
+        ):
             results = row.results
         elif meta is not None:
             try:
@@ -1418,11 +1425,11 @@ class FinancialAidScenariosService:
             return seen[key]
 
         async def of_option(option: OptionRecord) -> Priced:
-            # Reused only when they also carry the committee's rows (SP9b stored none).
+            # Reused only when they also carry the committee's rows (SP9b stored none), with asks at the cost.
             if option.code not in seen:
                 seen[option.code] = (
                     Priced(option.results, await self._store.option_round1(option.id))
-                    if reusable(option) and option.results.committee_rows
+                    if reusable(option) and option.results.committee_rows and option.results.asks_at_cost
                     else await price(option.document)
                 )
             return seen[option.code]

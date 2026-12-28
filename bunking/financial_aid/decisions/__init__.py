@@ -53,6 +53,7 @@ from bunking.financial_aid.decisions.pricing import (
     price_request,
     request_inputs,
     round_exists,
+    session_cost,
 )
 from bunking.financial_aid.decisions.rounds import (
     EVENT_KINDS,
@@ -121,5 +122,6 @@ __all__ = [
     "request_inputs",
     "round_exists",
     "season_budget",
+    "session_cost",
     "with_holds",
 ]

@@ -433,3 +433,32 @@ def test_the_seasons_requests_sum_the_all_rows() -> None:
 def test_no_request_counted_is_zero() -> None:
     empty = CommitteeView(Decimal(1), Decimal(0), None, Decimal(0), (), (), Decimal(0), Decimal(0))
     assert all_rows_requests(empty) == 0
+
+
+def test_last_seasons_asks_count_at_most_the_cost_as_the_option_columns_do() -> None:
+    """Owner ruling 233: both sides of Compare count an ask by the same rule. The session costs 4,000: the 9,000 ask
+    counts 4,000, and the 5,000 appeal the 1,000 of cost the posted 3,000 left."""
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2), 2: replace(_lock(2, "600", tier=2), ask=Decimal(5000))}}
+    posted = posted_season(
+        [_priced("req-a", 1000001, 60000, rounds=rounds["req-a"], r1_ask=Decimal(9000))], rounds, RULES
+    )
+    assert [(t.round1, t.asked) for t in posted.by_tier] == [(Decimal(3000), Decimal(4000))]
+    assert [t.asked for t in posted.by_table] == [Decimal(4000)]
+    assert [(t.asked, t.priced_asked) for t in posted.round2_by_tier] == [(Decimal(1000), Decimal(1000))]
+
+
+def test_last_season_with_no_cost_known_keeps_its_asks_as_typed() -> None:
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2)}}
+    unpriced = replace(
+        _priced("req-a", 1000001, 60000, rounds=rounds["req-a"], r1_ask=Decimal(9000)), result=None, inputs=None
+    )
+    assert [t.asked for t in posted_season([unpriced], rounds, None).by_tier] == [Decimal(9000)]
+
+
+def test_last_seasons_posted_money_stays_at_its_lock_when_a_match_came_later() -> None:
+    """Regression guard (bug 21): the option columns count a late match; last season is what was posted."""
+    rounds = {"req-a": {1: _lock(1, "2000", tier=2)}}
+    late = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    late = replace(late, rounds=(replace(late.rounds[0], late_match_due=Decimal(500)), *late.rounds[1:]))
+    posted = posted_season([late], rounds, RULES)
+    assert (posted.round1, posted.by_tier[0].round1) == (Decimal(2000), Decimal(2000))

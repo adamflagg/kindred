@@ -333,6 +333,7 @@ from bunking.financial_aid.decisions import (
     price_request,
     releasable,
     season_budget,
+    session_cost,
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
@@ -898,21 +899,6 @@ def _to_price(
         return build(to_application_inputs(application.household_cm_id, answers, family), None, "", issues)
     converted = calculator_inputs(request, application, answers, corrections, sessions, shares, equity, rules, family)
     return build(converted.application, converted.request, converted.blocked, converted.issues)
-
-
-def session_cost(priced: PricedRequest | None, document: AidRules | None) -> Decimal | None:
-    """The request's session cost as priced (the rules' price, an AG session's parent's, or a staff cost override), for
-    Rule M (a request whose need is above it counts at the cost). The calculator's own when it reached its cost step;
-    else the cost resolver's, since a session's price doesn't depend on the family's income (the calculator stops
-    before cost when no income is reported). None when nothing could price it: a request priced as not live (its
-    cost comes from `_cost_only`), or no rules."""
-    if priced is None:
-        return None
-    if priced.result is not None and priced.result.cost is not None:
-        return priced.result.cost
-    if priced.inputs is not None and document is not None:
-        return resolve_cost(priced.inputs, document).amount
-    return None
 
 
 def _live_tier(

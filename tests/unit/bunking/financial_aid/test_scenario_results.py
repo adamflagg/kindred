@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Any
 
 import bunking.financial_aid.scenarios.results as results_module
-from bunking.financial_aid.calculator import CalcIssue
+from bunking.financial_aid.calculator import CalcIssue, CostOverride
 from bunking.financial_aid.decisions import (
     PricedRequest,
     RequestToPrice,
@@ -513,3 +513,138 @@ def test_results_stored_before_the_round2_rows_read_as_none() -> None:
     bare = _results(_season()).model_copy(update={"round2_by_tier": []})
     assert round2_by_tier_totals(bare) == {}
     assert appeal_totals(bare) == (0, Decimal(0))
+
+
+# --- the asks count at most the session's cost (owner ruling 233), as Statistics' and Year over year's do ----------
+
+
+def test_a_round1_ask_above_the_sessions_cost_counts_at_the_cost() -> None:
+    # Session 1000102 costs 4,000: the typed 9,000 counts 4,000, in the tier's row and its award table's alike.
+    results = _results([_priced("req-a", 1000001, 60000, r1_ask=Decimal(9000)), _priced("req-b", 1000002, 60000)])
+    assert [(t.tier, t.round1, t.asked) for t in results.by_tier] == [(2, Decimal(6000), Decimal(8000))]
+    assert [(t.table, t.asked) for t in results.by_table] == [("camp", Decimal(8000))]
+    every = committee_view(results, RULES).round1_by_tier[-1]
+    assert (every.average_ask, every.pct_of_ask) == (Decimal("4000.00"), Decimal("75.0"))
+
+
+def test_an_ask_is_capped_at_a_staff_cost_override_and_one_below_the_cost_stays_as_typed() -> None:
+    override = _priced(
+        "req-o",
+        1000001,
+        60000,
+        request=req(cost_override=CostOverride(amount=Decimal(2000), reason="half session")),
+        r1_ask=Decimal(2500),
+    )
+    below = _priced("req-b", 1000002, 60000, r1_ask=Decimal(1500))
+    assert [t.asked for t in _results([override]).by_tier] == [Decimal(2000)]
+    assert [t.asked for t in _results([below]).by_tier] == [Decimal(1500)]
+
+
+def test_the_cap_moves_no_award_and_no_total() -> None:
+    def at(ask: int) -> ScenarioResults:
+        priced = [_priced("req-a", 1000001, 60000, r1_ask=Decimal(ask))]
+        budget = season_budget(priced, RULES, outside_grants={}, costs={"req-a": Decimal(4000)})
+        return scenario_results(priced, budget, document=RULES)
+
+    assert at(9000) == at(4000)
+
+
+def test_an_appeal_counts_at_most_the_cost_left_after_the_posted_round1_as_in_the_budget() -> None:
+    # 4,000 less the 3,000 posted leaves 1,000 to ask for; the held appeal has nothing posted before it: 4,000.
+    posted = _priced("req-a", 1000001, 60000, rounds=_posted2("3000", "600", "5000"))
+    held = _held_by_a_check("req-h", 1000005, rounds={2: _appeal("7000")})
+    results = _results([posted, held])
+    [row] = results.round2_by_tier
+    assert (row.asked, row.priced_asked, row.held_asked) == (Decimal(5000), Decimal(1000), Decimal(4000))
+    assert committee_view(results, RULES).round2_by_tier[-1].pct_of_ask == Decimal("60.0")
+    costs = {"req-a": Decimal(4000), "req-h": Decimal(4000)}
+    budget = season_budget([posted, held], RULES, outside_grants={}, costs=costs)
+    assert appeal_totals(results) == (2, budget.total.demand.round2_asked)
+
+
+def test_results_say_their_asks_count_at_the_cost_and_older_ones_say_they_do_not() -> None:
+    results = _results(_season())
+    assert results.asks_at_cost is True
+    stored = results.model_dump(mode="json")
+    del stored["asks_at_cost"]
+    assert ScenarioResults.model_validate(stored).asks_at_cost is False
+
+
+# --- the tier rows hold Round 1's match money too (bug 21) ----------------------------------------------------------
+
+
+def _adds_up(results: ScenarioResults) -> bool:
+    for rows in (results.by_tier, results.by_table):
+        if sum((row.round1 for row in rows), Decimal(0)) + results.not_in_tiers != results.round1:
+            return False
+    return True
+
+
+def _with_round1(priced: PricedRequest, **fields: Any) -> PricedRequest:
+    return replace(priced, rounds=(replace(priced.rounds[0], **fields), *priced.rounds[1:]))
+
+
+def test_a_match_recorded_after_round1_posted_is_in_its_tier() -> None:
+    late = _with_round1(_priced("req-a", 1000001, 60000, rounds={1: _posted("2000")}), late_match_due=Decimal(500))
+    results = _results([late])
+    assert results.round1 == Decimal(2500)
+    assert [(t.tier, t.requests, t.round1, t.asked) for t in results.by_tier] == [(2, 1, Decimal(2500), Decimal(4000))]
+    assert _adds_up(results)
+
+
+def test_a_held_requests_posted_match_is_in_its_tier_and_out_of_the_ask_figures() -> None:
+    held = _with_round1(_held_by_a_check("req-h", 1000005), match_posted=Decimal(500))
+    results = _results([_priced("req-a", 1000001, 60000), held])
+    assert results.round1 == Decimal(3500)
+    # The match is Round 1 money; the request itself is still held, counted apart with its ask.
+    assert results.by_tier == [
+        TierRow(
+            tier=2,
+            requests=1,
+            families=1,
+            round1=Decimal(3500),
+            asked=Decimal(4000),
+            held=1,
+            held_asked=Decimal(4000),
+            no_ask_round1=Decimal(500),
+        )
+    ]
+    assert _adds_up(results)
+    # Like for like: the held request's ask is not in `asked`, so its match is not in the share either.
+    assert committee_view(results, RULES).round1_by_tier[-1].pct_of_ask == Decimal("75.0")
+
+
+def test_a_withdrawn_requests_posted_match_is_in_no_tier() -> None:
+    gone = _with_round1(
+        _priced("req-w", 1000004, 60000, live=False, rounds={1: _posted("0")}),
+        **{"status": "not_decided", "locked": None, "match_posted": Decimal(500)},
+    )
+    results = _results([gone])
+    assert (results.round1, results.by_tier, results.not_in_tiers) == (Decimal(500), [], Decimal(500))
+    assert _adds_up(results)
+
+
+def test_a_match_on_a_round_that_needs_an_offer_is_counted_once() -> None:
+    converted = _with_round1(_priced("req-a", 1000001, 60000), match=Decimal(500), match_posted=Decimal(500))
+    results = _results([converted])
+    assert results.round1 == Decimal(3000)
+    assert [t.round1 for t in results.by_tier] == [Decimal(3000)]
+    assert _adds_up(results)
+
+
+def test_a_match_below_the_line_is_in_no_tier_and_not_in_round1() -> None:
+    late = _with_round1(
+        _priced("req-c", 1000003, 60000, rounds={1: _posted("2000", counts=False)}), late_match_due=Decimal(500)
+    )
+    held = _with_round1(_held_by_a_check("req-h", 1000005), match_posted=Decimal(500), counts_toward_budget=False)
+    results = _results([late, held])
+    assert (results.round1, results.not_in_tiers) == (Decimal(0), Decimal(0))
+    assert [(t.requests, t.round1, t.held) for t in results.by_tier] == [(0, Decimal(0), 1)]
+
+
+def test_a_clawed_back_round_counts_no_match() -> None:
+    gone = _with_round1(
+        _priced("req-a", 1000001, 60000, rounds={1: _posted("2000")}), late_match_due=Decimal(500), clawed_back=True
+    )
+    results = _results([gone])
+    assert (results.round1, results.by_tier, results.not_in_tiers) == (Decimal(0), [], Decimal(0))

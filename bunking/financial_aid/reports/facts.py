@@ -111,7 +111,7 @@ class ReportRequest:
     # The request's session cost as priced (the rules' price, an AG session's parent's, or a staff cost override; a
     # cancelled request's from pricing it live, cost only, owner A4; None when nothing could price it: no rules, or a
     # program with no price). Every Asked figure and Development's need count at most it (Rule M). The service fills it
-    # (financial_aid_decisions_service.session_cost).
+    # (decisions.session_cost).
     cost: Decimal | None = None
     # A request made only because CampMinder posted the camp's match (R-e): nobody offered the family anything.
     match_only: bool = False

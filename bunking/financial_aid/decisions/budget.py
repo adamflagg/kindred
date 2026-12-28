@@ -423,6 +423,26 @@ class _Demand:
     seen: bool = False
 
 
+def committed_money(request: PricedRequest, view: RoundView) -> Decimal:
+    """What one round adds to its pool's committed money (`RoundCell.committed`), read from `_tally_round` itself so it
+    can't drift from the budget: a match recorded after Round 1 posted and a converted Round 1's match lock included,
+    money below the line left out. 0 for a round that adds nothing."""
+    tallies: _Tallies = defaultdict(_Tally)
+    _tally_round(tallies, NO_POOL, request, view)
+    measures = ("posted", "needs_offer", "pending_approval")
+    return sum((_tally_of(tallies, NO_POOL, view.round, measure).amount for measure in measures), ZERO)
+
+
+def appeal_ask_at_cost(request: PricedRequest, cost: Decimal | None) -> Decimal | None:
+    """The Round 2 ask counted as an appeal, at the D91 need cap: at most the session `cost` less the Round 1 posted
+    before it (D47). None when there is no ask, or the round was clawed back (D54)."""
+    r1, r2 = request.view(1), request.view(2)
+    if r2 is None or r2.ask is None or r2.clawed_back:
+        return None
+    before = ZERO if r1 is None or r1.clawed_back else (r1.locked or ZERO)
+    return round_ask_at_cost(r2.ask, cost, before)
+
+
 def _tally_demand(request: PricedRequest, demand: _Demand, cost: Decimal | None = None) -> None:
     """D82. Round 2 asks so far, held appeals' asks included (computed leaves held ones out); else
     Round 1 unmet ask, not yet appealed (§5.9): ask − Round 1 on a decided or posted Round 1, or the
@@ -432,11 +452,10 @@ def _tally_demand(request: PricedRequest, demand: _Demand, cost: Decimal | None 
     `cost` less the awards posted before that round (`round_ask_at_cost`); no cost known: as typed."""
     r1, r2 = request.view(1), request.view(2)
     if r2 is not None and r2.ask is not None:
-        if r2.clawed_back:
+        ask2 = appeal_ask_at_cost(request, cost)
+        if ask2 is None:
             return  # D54: a clawed-back round counts nowhere (and implies Round 1 was clawed back too)
         demand.seen = True
-        before = ZERO if r1 is None or r1.clawed_back else (r1.locked or ZERO)  # the POSTED Round 1 award (D47)
-        ask2 = round_ask_at_cost(r2.ask, cost, before)
         demand.asks2.add(request, ask2)
         if r2.status == "held":
             demand.held2.add(request, ask2)
