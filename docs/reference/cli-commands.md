@@ -47,7 +47,7 @@ curl -s "http://127.0.0.1:8090/api/collections/bunk_assignments/records?filter=p
 
 ### Process Bunk Requests (Modular Pipeline)
 ```bash
-uv run python -m bunking.sync.bunk_request_processor.process_requests --session all [OPTIONS]
+uv run --env-file .env python -m bunking.sync.bunk_request_processor.process_requests --session all [OPTIONS]
 
 Options:
   --year YEAR          Year to process (default: CURRENT_YEAR, else the configured season)
@@ -60,6 +60,9 @@ Options:
                        Still calls the paid AI. Reads only unprocessed answers; refused with --force
   --debug / --trace    Debug / very verbose logging
 ```
+It signs in to PocketBase with `POCKETBASE_ADMIN_EMAIL` and `POCKETBASE_ADMIN_PASSWORD` from the environment
+and stops without them; `--env-file .env` supplies them.
+
 Three-phase AI pipeline, run directly for debugging. The Go sync does not call this CLI: it calls
 FastAPI's `POST /api/internal/process-requests` (guarded by the shared `INTERNAL_API_SECRET`), which runs the same pipeline. Processes the
 AI-assisted fields (bunk_with, not_bunk_with, bunking_notes, internal_notes).
@@ -132,12 +135,6 @@ Analyzes the test suite and categorizes tests by CI suitability.
 **WARNING**: Stops the dev services and deletes the database (a copy goes to `backups/` first), then
 starts PocketBase on an empty one with every migration applied. Run `./scripts/start_dev.sh` next: it
 creates the admin user.
-
-### Force WAL Checkpoint
-```bash
-uv run python scripts/db/force_wal_checkpoint.py
-```
-Forces SQLite Write-Ahead Log checkpoint (reduces database file size).
 
 ### Generate Schema Snapshot
 ```bash
@@ -242,10 +239,10 @@ git push
 curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?year=2026" -H "Authorization: $TOKEN"   # an administrator's user token
 
 # Directly, for debugging: all sessions
-uv run python -m bunking.sync.bunk_request_processor.process_requests --year 2026 --session all
+uv run --env-file .env python -m bunking.sync.bunk_request_processor.process_requests --year 2026 --session all
 
 # Test with limited requests
-uv run python -m bunking.sync.bunk_request_processor.process_requests --year 2026 --session all --test-limit 10 --debug
+uv run --env-file .env python -m bunking.sync.bunk_request_processor.process_requests --year 2026 --session all --test-limit 10 --debug
 ```
 
 ### Production Deployment
@@ -258,12 +255,6 @@ uv run python -m bunking.sync.bunk_request_processor.process_requests --year 202
 
 # Monitor logs
 docker compose logs -f
-```
-
-### Database Maintenance
-```bash
-# Regular maintenance
-uv run python scripts/db/force_wal_checkpoint.py
 ```
 
 ## Environment Variables
@@ -301,7 +292,6 @@ Standard exit codes used by scripts:
 5. **Backup database** before major operations
 6. **Use test limits** when testing new sync logic
 7. **Monitor memory usage** for large operations
-8. **Force WAL checkpoint** after bulk operations
 
 ## Related Documentation
 
