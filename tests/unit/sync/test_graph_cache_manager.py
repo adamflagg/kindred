@@ -563,6 +563,20 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
 
         assert self.cache.invalidate_scenario(2025, "scn_abc") == 4
 
+    def test_the_graph_with_the_all_gender_sessions_is_its_own_entry_and_clears_with_the_session(self):
+        """The Graph tab's graph of the main session alone must never be served for it, or the other way round."""
+        alone, together = self.scenario_graph, self.prod_graph
+        self.cache.cache_session_graph(12345, 2025, alone, scenario_id="scn_abc")
+        assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc", with_all_gender=True) is None
+        self.cache.cache_session_graph(12345, 2025, together, scenario_id="scn_abc", with_all_gender=True)
+        served = self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc")
+        assert served is not None
+        assert set(served.nodes()) == set(alone.nodes())
+
+        assert self.cache.invalidate_scenario(2025, "scn_abc") == 2
+        self.cache.cache_session_graph(12345, 2025, together, with_all_gender=True)
+        assert self.cache.invalidate_session(12345, 2025) == 1
+
     def test_invalidate_scenario_is_not_fooled_by_a_cabin_or_session_numbered_like_the_year(self):
         """Keys are read by position: only the year's own place counts."""
         self.cache.cache_bunk_graph(2025, 11111, 2026, self.bunk_graph_a, scenario_id="scn_abc")

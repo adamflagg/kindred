@@ -34,6 +34,7 @@ from ..schemas import (
     SocialGraphResponse,
 )
 from ..services.camp_calendar import default_season_year
+from ..services.session_utils import get_related_session_ids
 from ..settings import get_settings
 
 logger = get_logger(__name__)
@@ -460,6 +461,10 @@ async def get_bunk_social_graph(
         except Exception:
             bunk_name = f"Bunk {bunk_cm_id}"
 
+        # The board opens an all-gender cabin with the main session's id, so read
+        # the sessions it shows together, as /api/satisfaction does for its dots.
+        related_session_cm_ids = await get_related_session_ids(session_cm_id, year, pb)
+
         # Check cache first — scoped by scenario so production and scenario
         # graphs occupy distinct cache slots for the same bunk+session+year.
         cached_graph = graph_cache.get_bunk_graph(bunk_cm_id, session_cm_id, year, scenario_id=scenario_id)
@@ -474,7 +479,12 @@ async def get_bunk_social_graph(
             # Pass scenario_id so membership is sourced from the scenario's
             # draft assignments when active.
             bunk_graph = await asyncio.to_thread(
-                builder.build_bunk_graph, year, bunk_cm_id, session_cm_id, scenario_id=scenario_id
+                builder.build_bunk_graph,
+                year,
+                bunk_cm_id,
+                session_cm_id,
+                scenario_id=scenario_id,
+                related_session_cm_ids=related_session_cm_ids,
             )
 
             # Cache it if not empty
@@ -613,6 +623,7 @@ async def get_bunk_social_graph(
                 year=year,
                 scenario_id=scenario_id,
                 random_seed=GRAPH_RANDOM_SEED,
+                related_session_cm_ids=related_session_cm_ids,
             )
             cross_scope_nodes_out = [
                 SocialGraphNode(

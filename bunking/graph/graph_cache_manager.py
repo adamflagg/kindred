@@ -53,6 +53,11 @@ class GraphCacheManager:
         """
         return scenario_id or "prod"
 
+    @staticmethod
+    def _session_kind(with_all_gender: bool) -> str:
+        """The first segment of a session graph's key: the session alone, or with its all-gender sessions."""
+        return "cluster" if with_all_gender else "session"
+
     def _scopes(self, session_cm_id: int, year: int, scenario_id: str | None) -> tuple[tuple[object, ...], ...]:
         """What ``invalidate_session`` and ``invalidate_scenario`` clear, for a graph of this session."""
         return (
@@ -60,18 +65,22 @@ class GraphCacheManager:
             ("scenario", year, self._scenario_slug(scenario_id)),
         )
 
-    def get_session_graph(self, session_cm_id: int, year: int, scenario_id: str | None = None) -> nx.DiGraph | None:
+    def get_session_graph(
+        self, session_cm_id: int, year: int, scenario_id: str | None = None, *, with_all_gender: bool = False
+    ) -> nx.DiGraph | None:
         """Get cached session graph if available and not expired.
 
         Args:
             session_cm_id: Session ID
             year: Year
             scenario_id: Optional scenario id; ``None`` selects the production cache.
+            with_all_gender: The graph that also holds the session's all-gender sessions.
+                The Graph tab draws the session alone, so the two are kept apart.
 
         Returns:
             Cached graph copy or None if not found/expired
         """
-        cache_key = f"session_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
+        cache_key = f"{self._session_kind(with_all_gender)}_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
             self._clears.read(cache_key)
@@ -143,6 +152,8 @@ class GraphCacheManager:
         year: int,
         graph: nx.DiGraph,
         scenario_id: str | None = None,
+        *,
+        with_all_gender: bool = False,
     ) -> None:
         """Cache a session graph.
 
@@ -151,8 +162,9 @@ class GraphCacheManager:
             year: Year
             graph: NetworkX graph to cache
             scenario_id: Optional scenario id; ``None`` stores under the production cache.
+            with_all_gender: As in ``get_session_graph``.
         """
-        cache_key = f"session_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
+        cache_key = f"{self._session_kind(with_all_gender)}_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
             if not self._clears.may_store(cache_key, *self._scopes(session_cm_id, year, scenario_id)):
@@ -240,12 +252,12 @@ class GraphCacheManager:
         """
         with self._lock:
             self._clears.clear_scope(("session", session_cm_id, year))
-            session_prefix = f"session_{session_cm_id}_{year}"
+            session_prefixes = tuple(f"{kind}_{session_cm_id}_{year}" for kind in ("session", "cluster"))
             session_str = str(session_cm_id)
             year_str = str(year)
             keys_to_remove: list[str] = []
             for key in self._cache:
-                if key.startswith(session_prefix):
+                if key.startswith(session_prefixes):
                     keys_to_remove.append(key)
                     continue
                 # Bunk keys are ``bunk_{bunk_id}_{session_id}_{year}_{slug}``.
@@ -287,7 +299,7 @@ class GraphCacheManager:
             return 0
 
         slug = self._scenario_slug(scenario_id)
-        # Keys are ``session_{session_id}_{year}_{slug}`` and ``bunk_{bunk_id}_{session_id}_{year}_{slug}``.
+        # Keys are ``session_{session_id}_{year}_{slug}`` (or ``cluster_...``) and ``bunk_{bunk_id}_{session_id}_{year}_{slug}``.
         # The slug is a free-form string, so it is whatever is left after the ids, underscores and all.
         wanted = [str(year), slug]
 
