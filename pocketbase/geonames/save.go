@@ -43,8 +43,8 @@ func (r *saveRequest) row() map[string]any {
 	}
 }
 
-// handleSave saves one choice. FastAPI shows staff the message of a 400, here and in handleUndo, so it is a sentence for
-// them.
+// handleSave saves one choice. FastAPI shows staff the message of a 400, here and in handleUndo, so it is a sentence
+// for them.
 func handleSave(e *core.RequestEvent) error {
 	var req saveRequest
 	if err := e.BindBody(&req); err != nil {

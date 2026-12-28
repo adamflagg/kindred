@@ -9,7 +9,6 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from httpx import Response
 from pocketbase.errors import ClientResponseError
 from pocketbase.models.record import Record
 
@@ -618,7 +617,7 @@ def refusal(message: str = "", **fields: str) -> ClientResponseError:
 
 TOO_LONG = "validation_max_text_constraint"
 SAME_NAME = "The name would stay as it is, so there is nothing to save."
-SAVES = [
+SAVES: list[tuple[str, str, dict[str, Any], str]] = [
     ("POST", "overrides", {**SCHOOL_2026, "override_type": "alias", "canonical_name": "The Oaks"}, "create_override"),
     ("PATCH", f"overrides/{ID}", {"lat": 999}, "update_override"),
     ("POST", "canonicals/Oakwood/merge", {**SCHOOL_2026, "target": "Oakwood"}, "merge_canonical"),
@@ -633,7 +632,7 @@ class TestARefusedSaveSaysWhy:
     """It answered 500 for every refusal, so the page said "Try again in a minute" about a save that never could work."""
 
     @staticmethod
-    def answer(save: tuple[str, str, dict[str, Any], str], error: Exception) -> Response:
+    def answer(save: tuple[str, str, dict[str, Any], str], error: Exception) -> Any:
         from api.routers.geo import router
 
         method, path, body, call = save
