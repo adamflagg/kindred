@@ -42,6 +42,7 @@ class FakeCamp:
 
     def __init__(self) -> None:
         self.unreadable = ""  # a table whose reads fail, as in a PocketBase timeout
+        self.unreadable_year: int | None = None  # with it, only the reads of that season fail
         self.tables: dict[str, list[dict[str, Any]]] = {
             "camp_sessions": [
                 {"cm_id": cm_id, "session_type": kind, "parent_id": parent, "year": YEAR, "name": name}
@@ -58,7 +59,15 @@ class FakeCamp:
                 {"cm_id": GIRLS_CABIN, "name": "G-4", "year": YEAR},
             ],
             "persons": [
-                {"cm_id": cm_id, "first_name": first, "last_name": last, "grade": 7, "gender": "F", "year": YEAR}
+                {
+                    "id": f"p{cm_id}",
+                    "cm_id": cm_id,
+                    "first_name": first,
+                    "last_name": last,
+                    "grade": 7,
+                    "gender": "F",
+                    "year": YEAR,
+                }
                 for cm_id, first, last in (
                     (PILAR, "Pilar", "Birdsong"),
                     (TARIQ, "Tariq", "Castellanos"),
@@ -100,6 +109,22 @@ class FakeCamp:
             }
         )
 
+    def was_in(self, person: int, session_name: str, bunk_name: str) -> None:
+        """Where they were last summer: a person row and a cabin of that season."""
+        self.tables["persons"].append({"id": f"last{person}", "cm_id": person, "year": YEAR - 1})
+        self.tables["bunk_assignments"].append(
+            {
+                "id": f"a{person}",
+                "person": f"last{person}",
+                "session.session_type": "main",
+                "year": YEAR - 1,
+                "expand": {
+                    "session": SimpleNamespace(name=session_name, session_type="main"),
+                    "bunk": SimpleNamespace(name=bunk_name),
+                },
+            }
+        )
+
     def ask(self, requester: int, requestee: int, session: int, request_type: str = "bunk_with") -> None:
         self.tables["bunk_requests"].append(
             {
@@ -117,7 +142,8 @@ class FakeCamp:
 
     def collection(self, name: str) -> MagicMock:
         def read(*_: Any, query_params: dict[str, Any], **__: Any) -> list[SimpleNamespace]:
-            if name == self.unreadable:
+            season = self.unreadable_year
+            if name == self.unreadable and (season is None or f"year = {season}" in query_params["filter"]):
                 raise TimeoutError(name)
             return [
                 SimpleNamespace(**{k: v for k, v in row.items() if "." not in k})
@@ -322,6 +348,46 @@ def test_a_failed_read_is_an_error_not_an_empty_cabin_or_a_cabin_with_nobody_joi
     graph = _graph(client)
     assert _campers(graph) == [PILAR, TARIQ]
     assert _joined(graph) == [(TARIQ, PILAR, False)]
+
+
+@pytest.mark.parametrize("table", ["attendees", "persons"])
+def test_a_cabin_whose_campers_could_not_be_checked_is_an_error_and_is_not_kept(
+    camp: FakeCamp, client: TestClient, table: str
+) -> None:
+    """A failed check for staff drew the counselor as a camper; failed member rows lost last summer. Both were kept."""
+    counselor = QUIANA
+    camp.place(counselor, MAIN, GIRLS_CABIN)
+    camp.tables["attendees"].clear()  # in the cabin, but not enrolled
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(TARIQ, MAIN, GIRLS_CABIN)
+    camp.was_in(PILAR, "Session 1", "G-3")
+
+    camp.unreadable = table
+    with pytest.raises(TimeoutError):
+        _graph(client, bunk=GIRLS_CABIN)
+    camp.unreadable = ""
+
+    graph = _graph(client, bunk=GIRLS_CABIN)
+    assert {n["id"]: n["last_year_bunk"] for n in graph["nodes"]} == {PILAR: "G-3", TARIQ: None}
+    assert graph["metrics"]["isolated_count"] == 2
+
+
+@pytest.mark.parametrize("table", ["persons", "bunk_assignments"])
+def test_a_cabin_without_last_summer_is_drawn_but_not_kept(camp: FakeCamp, client: TestClient, table: str) -> None:
+    """Who is joined to whom does not need last summer, so the graph stands. The next one who opens it gets it whole."""
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(TARIQ, MAIN, GIRLS_CABIN)
+    camp.ask(PILAR, TARIQ, MAIN)
+    camp.was_in(PILAR, "Session 1", "G-3")
+
+    camp.unreadable, camp.unreadable_year = table, YEAR - 1
+    graph = _graph(client, bunk=GIRLS_CABIN)
+    assert _joined(graph) == [(PILAR, TARIQ, False)]
+    assert {n["id"]: n["last_year_bunk"] for n in graph["nodes"]} == {PILAR: None, TARIQ: None}
+    camp.unreadable = ""
+
+    graph = _graph(client, bunk=GIRLS_CABIN)
+    assert {n["id"]: n["last_year_bunk"] for n in graph["nodes"]} == {PILAR: "G-3", TARIQ: None}
 
 
 # Everything the graph of a whole session is made of: who is there, their names, their requests, their cabins.

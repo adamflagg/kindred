@@ -480,8 +480,8 @@ async def get_bunk_social_graph(
                 related_session_cm_ids=related_session_cm_ids,
             )
 
-            # Cache it if not empty
-            if bunk_graph.number_of_nodes() > 0:
+            # Cache it if not empty, and not if last year could not be read: the next read asks again
+            if bunk_graph.number_of_nodes() > 0 and not bunk_graph.graph.get("last_year_unread"):
                 graph_cache.cache_bunk_graph(bunk_cm_id, session_cm_id, year, bunk_graph, scenario_id=scenario_id)
 
         if bunk_graph.number_of_nodes() == 0:
