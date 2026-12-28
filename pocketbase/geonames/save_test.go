@@ -229,6 +229,80 @@ func TestARefusedSaveStoresNothing(t *testing.T) {
 	}
 }
 
+// A value the table does not take is a refusal that names the field, not a fault that may pass by itself.
+func TestAValueTheTableDoesNotTakeIsRefused(t *testing.T) {
+	s := newServer(t)
+	overrides, err := s.app.FindCollectionByNameOrId("geo_overrides")
+	must(t, err)
+	state, ok := overrides.Fields.GetByName("state").(*core.TextField)
+	if !ok {
+		t.Fatal("state is no text field")
+	}
+	state.Max = 2
+	must(t, s.app.Save(overrides))
+
+	res := s.post(SavePath, "service", saveBody(t, map[string]any{
+		"override_type": "canonical", "canonical_name": "Oakwood Academy", "state": "California",
+	}))
+
+	var sent struct {
+		Data map[string]any `json:"data"`
+	}
+	must(t, json.Unmarshal(res.Body.Bytes(), &sent))
+	if _, named := sent.Data["state"]; res.Code != http.StatusBadRequest || !named {
+		t.Errorf("save = %d %s, want 400 naming the state", res.Code, res.Body)
+	}
+	if n := s.count(); n != 0 {
+		t.Errorf("%d rows stored", n)
+	}
+	s.logged(0)
+}
+
+// FastAPI passes the message on to the page as it is.
+func TestARefusalIsAPlainSentence(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fields map[string]any
+		want   string
+	}{
+		"nothing to save": {
+			map[string]any{"override_type": "alias", "raw_value": "Oakwood Academy", "canonical_name": "Oakwood Academy"},
+			"The name would stay as it is, so there is nothing to save.",
+		},
+		"no email": {
+			map[string]any{"override_type": "rejected", "canonical_name": "Oakwood Academy", "by": ""},
+			"Your account has no email address, so the Audit Log can't say who did it.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t)
+			res := s.post(SavePath, "service", saveBody(t, tc.fields))
+			var sent struct {
+				Message string `json:"message"`
+			}
+			must(t, json.Unmarshal(res.Body.Bytes(), &sent))
+			if res.Code != http.StatusBadRequest || sent.Message != tc.want {
+				t.Errorf("save = %d %q, want %q", res.Code, sent.Message, tc.want)
+			}
+		})
+	}
+}
+
+// An approved town comes with the spot the lookup found. The name in raw_value is what tells it from a spot alone.
+func TestAnApprovalWithASpotIsUndoneWithIt(t *testing.T) {
+	s := newServer(t)
+
+	record := s.save(map[string]any{
+		"category": "city", "override_type": "canonical", "raw_value": "Oakdale Springs, CA",
+		"canonical_name": "Oakdale Springs, CA", "state": "CA", "lat": 37.5, "lng": -122.0,
+	})
+	s.want(http.StatusNoContent, "service", undo(record.Id, "Oakdale Springs, CA"))
+
+	s.wantStored(record.Id, false)
+	for _, row := range s.logged(2) {
+		wantJSON(t, row, "detail", map[string]any{"kind": "approval", "category": "city", "year": 2026.0})
+	}
+}
+
 // The row and its line in the log stand or fall together.
 func TestASaveThatCannotBeLoggedIsNotSaved(t *testing.T) {
 	s := newServer(t)

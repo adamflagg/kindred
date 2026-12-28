@@ -10,12 +10,15 @@ This router provides endpoints for:
 - The hand-saved spots the Geographic map draws
 """
 
+from collections.abc import Awaitable
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pocketbase.errors import ClientResponseError
 from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
+from api.utils.pb_error import pb_error_to_http
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -56,6 +59,34 @@ def _get_service() -> GeoService:
 def _editor(request: Request, user: AuthUser) -> Editor:
     """Who a choice is logged as."""
     return Editor(email=user.email, ip=request.client.host if request.client else "")
+
+
+# What the page says about a field that PocketBase does not take (pb_migrations/1500000065_geo_overrides.js).
+_WRONG_FIELD = {
+    "lat": "A latitude is a number from -90 to 90.",
+    "lng": "A longitude is a number from -180 to 180.",
+    "city": "The city is too long.",
+    "state": "The state is too long.",
+    **dict.fromkeys(("canonical_name", "raw_value", "merged_into"), "The name is empty or too long."),
+}
+
+
+async def _saved[T](save: Awaitable[T]) -> T:
+    """What `save` answers. Every save on Geo Data goes through here, so a refusal by PocketBase keeps its status and
+    says why in a sentence for staff. As a 500 it read as a fault that would pass."""
+    try:
+        return await save
+    except ClientResponseError as exc:
+        refused = pb_error_to_http(exc)
+        if refused.status_code == 400:
+            fields = exc.data.get("data") or {}
+            words = next((words for field, words in _WRONG_FIELD.items() if field in fields), None)
+            if not fields and "/api/custom/geo/" in exc.url:  # pocketbase/geonames words its refusals for staff
+                words = exc.data.get("message")
+            refused.detail = words or "It can't be saved as it is."
+        elif refused.status_code == 404:
+            refused.detail = "It isn't there any more. Reload the page."
+        raise refused from exc
 
 
 # ============================================================================
@@ -160,7 +191,7 @@ async def batch_resolve_coords(
 ) -> BatchResolveResponse:
     """Batch auto-resolve coordinates for unambiguous canonical entries."""
     service = _get_service()
-    result = await service.batch_resolve_coords(category, year)
+    result = await _saved(service.batch_resolve_coords(category, year))
     return BatchResolveResponse(**result)
 
 
@@ -201,7 +232,7 @@ async def create_override(
 ) -> OverrideResponse:
     """Save a mapping, a new name or a spot. A choice about a name is written to the Audit Log."""
     service = _get_service()
-    return await service.create_override(data, _editor(request, user))
+    return await _saved(service.create_override(data, _editor(request, user)))
 
 
 @router.patch("/overrides/{override_id}", response_model=OverrideResponse)
@@ -212,7 +243,7 @@ async def update_override(
 ) -> OverrideResponse:
     """Update an existing geo override."""
     service = _get_service()
-    return await service.update_override(override_id, data)
+    return await _saved(service.update_override(override_id, data))
 
 
 # ============================================================================
@@ -239,7 +270,7 @@ async def undo_saved_name(
 ) -> Response:
     """Undo one saved choice about a name. Campers' names follow at the next sync. Written to the Audit Log."""
     try:
-        await _get_service().undo_saved_name(override_id, body.becomes, _editor(request, user))
+        await _saved(_get_service().undo_saved_name(override_id, body.becomes, _editor(request, user)))
     except SavedNameGoneError as exc:
         raise HTTPException(status_code=404, detail="This was already undone") from exc
     except SavedNameChangedError as exc:
@@ -260,8 +291,8 @@ async def merge_canonical(
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> MergeResponse:
     """Merge one canonical into another, reassigning all mappings. Written to the Audit Log, as the two below are."""
-    count = await _get_service().merge_canonical(
-        canonical_name, body.target, body.category, body.year, _editor(request, user)
+    count = await _saved(
+        _get_service().merge_canonical(canonical_name, body.target, body.category, body.year, _editor(request, user))
     )
     return MergeResponse(merged_count=count)
 
@@ -273,9 +304,11 @@ async def approve_suggested(
     request: Request,
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> dict[str, str]:
-    """Approve a suggested canonical by creating a canonical override."""
-    await _get_service().approve_suggested(
-        canonical_name, body.category, body.year, _editor(request, user), body.city, body.state, body.country
+    """Save that a name is right as it is. A town gets its spot on the map with it, if the lookup finds one."""
+    await _saved(
+        _get_service().approve_suggested(
+            canonical_name, body.category, body.year, _editor(request, user), body.city, body.state, body.country
+        )
     )
     return {"status": "approved"}
 
@@ -288,5 +321,7 @@ async def reject_suggested(
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> RejectResponse:
     """Reject a suggested canonical by dissolving its cluster."""
-    count = await _get_service().reject_suggested(canonical_name, body.category, body.year, _editor(request, user))
+    count = await _saved(
+        _get_service().reject_suggested(canonical_name, body.category, body.year, _editor(request, user))
+    )
     return RejectResponse(dissolved_count=count)

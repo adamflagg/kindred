@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import toast from '../kit/toast'
+import type { SavedNameItem } from '../types/api-generated'
 import { queryKeys } from '../utils/queryKeys'
 import {
   useApproveSuggested,
@@ -17,6 +18,7 @@ import {
   useRejectSuggested,
   useUpdateOverride,
 } from './useGeoData'
+import { useUndoSavedName } from './useGeoSavedNames'
 
 const fetchWithAuth = vi.fn<(url: string, options?: RequestInit) => Promise<Response>>()
 
@@ -111,6 +113,42 @@ describe.each(Object.entries(SAVES))('saving %s', (_name, useSave) => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Try again in a minute\.$/))
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('a save the server refuses for good', () => {
+  const ALL = {
+    ...SAVES,
+    'an undo': saving(useUndoSavedName, { id: 'ov1', becomes: 'Oakwood Academy' } as SavedNameItem),
+  }
+  const LEAD: Record<string, string> = {
+    'auto-fill': "They aren't all filled in yet.",
+    'an undo': "That wasn't undone.",
+  }
+
+  async function refuse(useSave: () => () => Promise<unknown>, status: number, detail: unknown) {
+    fetchWithAuth.mockResolvedValue(Response.json({ detail }, { status }))
+    await setUp(useSave).save()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    return vi.mocked(toast.error).mock.calls[0]?.[0]
+  }
+
+  it.each(Object.entries(ALL))('says what is wrong with %s', async (name, useSave) => {
+    const words = await refuse(useSave, 400, 'The state is too long.')
+
+    expect(words).toBe(`${LEAD[name] ?? "That wasn't saved."} The state is too long.`)
+  })
+
+  it('has words for a reason that is no sentence', async () => {
+    const words = await refuse(SAVES['a mapping'], 422, [{ loc: ['body', 'lat'], msg: 'bad' }])
+
+    expect(words).toBe("That wasn't saved. It can't be saved as it is.")
+  })
+
+  it('says it is not allowed, whoever refused it', async () => {
+    const words = await refuse(SAVES['a mapping'], 403, 'Permission required: metrics.geo')
+
+    expect(words).toBe("That wasn't saved. It isn't allowed. Ask an admin to look at it.")
   })
 })
 

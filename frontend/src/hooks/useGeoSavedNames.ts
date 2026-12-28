@@ -33,9 +33,10 @@ export function useUndoSavedName() {
     save: (item: SavedNameItem, fetchWithAuth) => geoService.undoSavedName(item, fetchWithAuth),
     saved: ({ kind }) =>
       UNDONE[kind] ?? 'Undone. The lists here and Analytics show it after the next sync.',
-    failed: (error) =>
+    failed: "That wasn't undone.",
+    refused: (error) =>
       movedOn(error)
         ? 'Someone changed this name since the list loaded. Here is the list as it is now.'
-        : "That wasn't undone. Try again in a minute.",
+        : undefined,
   })
 }

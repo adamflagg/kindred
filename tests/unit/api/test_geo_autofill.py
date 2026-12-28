@@ -294,6 +294,13 @@ class TestAnAnswerFromElsewhereIsRefused:
 
         assert (saved.lat, saved.lng) == (52.2, 0.12)
 
+    @pytest.mark.parametrize("country", ["USA", "United States", "us"])
+    async def test_the_us_may_be_written_any_way(self, geocoder: AsyncMock, country: str) -> None:
+        answers(geocoder, IN_MASSACHUSETTS)
+
+        assert await geocode_location("", "Cambridge", "MA", country) == (42.37, -71.1)
+        assert asked(geocoder)["countrycodes"] == "us"
+
     @pytest.mark.parametrize(("state", "country", "codes"), [("MA", "", "us"), ("", "GB", "gb")])
     async def test_only_that_country_is_searched(
         self, geocoder: AsyncMock, state: str, country: str, codes: str
