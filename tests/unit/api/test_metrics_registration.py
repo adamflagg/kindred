@@ -116,7 +116,7 @@ def sample_persons_2026() -> list[Mock]:
         create_mock_person(105, "Ava", "Brown", "F", 7, 1, 2026),
         create_mock_person(106, "Mason", "Davis", "M", 7, 2, 2026),
         # Session 4 campers
-        create_mock_person(107, "Sophia", "Martinez", "F", 8, 4, 2026),
+        create_mock_person(107, "Tamsin", "Kobayashi", "F", 8, 4, 2026),
         create_mock_person(108, "Jackson", "Lee", "M", 8, 1, 2026),
     ]
 
@@ -135,7 +135,7 @@ def sample_attendees_2026(sample_sessions_2026: list[Mock]) -> list[Mock]:
         create_mock_attendee(105, session_cm_id=session_3.cm_id, session=session_3, year=2026),  # Ava F G7
         create_mock_attendee(106, session_cm_id=session_3.cm_id, session=session_3, year=2026),  # Mason M G7
         # Session 4 attendees (2 campers)
-        create_mock_attendee(107, session_cm_id=session_4.cm_id, session=session_4, year=2026),  # Sophia F G8
+        create_mock_attendee(107, session_cm_id=session_4.cm_id, session=session_4, year=2026),  # Tamsin F G8
         create_mock_attendee(108, session_cm_id=session_4.cm_id, session=session_4, year=2026),  # Jackson M G8
     ]
 
@@ -191,7 +191,7 @@ def sample_attendees_history() -> list[Mock]:
         # Person 106 (Mason): 2 summers (2025, 2026)
         create_mock_attendee(106, session_cm_id=session_2025.cm_id, session=session_2025, year=2025),
         create_mock_attendee(106, session_cm_id=session_2026.cm_id, session=session_2026, year=2026),
-        # Person 107 (Sophia): 4 summers (2023, 2024, 2025, 2026)
+        # Person 107 (Tamsin): 4 summers (2023, 2024, 2025, 2026)
         create_mock_attendee(
             107, session_cm_id=501, session=create_mock_session(501, "Session 4", 2023, "main"), year=2023
         ),
@@ -333,7 +333,7 @@ class TestGenderByGradeBreakdown:
         assert by_grade[7]["M"] == 1
         assert by_grade[7]["F"] == 1
 
-        # Verify grade 8: 1M (Jackson), 1F (Sophia)
+        # Verify grade 8: 1M (Jackson), 1F (Tamsin)
         assert by_grade[8]["M"] == 1
         assert by_grade[8]["F"] == 1
 
@@ -363,7 +363,7 @@ class TestSummerYearsBreakdown:
         - 3 campers with 1 summer: Liam (102), Ava (105), Jackson (108)
         - 3 campers with 2 summers: Emma (101), Noah (104), Mason (106)
         - 1 camper with 3 summers: Olivia (103)
-        - 1 camper with 4 summers: Sophia (107)
+        - 1 camper with 4 summers: Tamsin (107)
         """
         # Group by person and count unique years
         by_person: dict[int, set[int]] = {}
@@ -384,7 +384,7 @@ class TestSummerYearsBreakdown:
         assert summer_years[104] == 2  # Noah: 2025, 2026
         assert summer_years[105] == 1  # Ava: 2026 only
         assert summer_years[106] == 2  # Mason: 2025, 2026
-        assert summer_years[107] == 4  # Sophia: 2023, 2024, 2025, 2026
+        assert summer_years[107] == 4  # Tamsin: 2023, 2024, 2025, 2026
         assert summer_years[108] == 1  # Jackson: 2026 only
 
         # Count by summer years
@@ -438,7 +438,7 @@ class TestFirstSummerYearBreakdown:
         """First summer year should be the minimum year from enrollment history.
 
         Expected (based on fixture data):
-        - 2023 cohort: Sophia (107) - 1 camper
+        - 2023 cohort: Tamsin (107) - 1 camper
         - 2024 cohort: Olivia (103) - 1 camper
         - 2025 cohort: Emma (101), Noah (104), Mason (106) - 3 campers
         - 2026 cohort: Liam (102), Ava (105), Jackson (108) - 3 campers
@@ -461,7 +461,7 @@ class TestFirstSummerYearBreakdown:
         assert first_years[104] == 2025  # Noah
         assert first_years[105] == 2026  # Ava (first year)
         assert first_years[106] == 2025  # Mason
-        assert first_years[107] == 2023  # Sophia
+        assert first_years[107] == 2023  # Tamsin
         assert first_years[108] == 2026  # Jackson (first year)
 
         # Count by first summer year (cohort counts)
@@ -469,7 +469,7 @@ class TestFirstSummerYearBreakdown:
         for year in first_years.values():
             cohorts[year] = cohorts.get(year, 0) + 1
 
-        assert cohorts[2023] == 1  # Sophia
+        assert cohorts[2023] == 1  # Tamsin
         assert cohorts[2024] == 1  # Olivia
         assert cohorts[2025] == 3  # Emma, Noah, Mason
         assert cohorts[2026] == 3  # Liam, Ava, Jackson
@@ -1900,7 +1900,7 @@ class TestGenderBySessionLength:
         From fixtures:
         - All sessions are 3-week (Sessions 2, 3, 4)
         - 4 males: Liam (102), Noah (104), Mason (106), Jackson (108)
-        - 4 females: Emma (101), Olivia (103), Ava (105), Sophia (107)
+        - 4 females: Emma (101), Olivia (103), Ava (105), Tamsin (107)
 
         Expected:
         [{ length_category: "3-week", by_gender: {"Girl/woman": 4, "Boy/man": 4}, total: 8 }]

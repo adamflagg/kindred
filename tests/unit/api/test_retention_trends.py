@@ -68,14 +68,14 @@ def multi_year_persons() -> dict[int, list[Mock]]:
             create_mock_person(102, "Liam", "Garcia", "M", 6, 2, 2025),
             create_mock_person(103, "Olivia", "Chen", "F", 7, 3, 2025),
             # New in 2025
-            create_mock_person(201, "Sophia", "Martinez", "F", 5, 1, 2025),
+            create_mock_person(201, "Tamsin", "Kobayashi", "F", 5, 1, 2025),
             create_mock_person(202, "Jackson", "Lee", "M", 5, 1, 2025),
         ],
         2026: [
             # 101, 102, 201 returned (3 of 5 = 60% retention from 2025)
             create_mock_person(101, "Emma", "Johnson", "F", 7, 3, 2026),
             create_mock_person(102, "Liam", "Garcia", "M", 7, 3, 2026),
-            create_mock_person(201, "Sophia", "Martinez", "F", 6, 2, 2026),
+            create_mock_person(201, "Tamsin", "Kobayashi", "F", 6, 2, 2026),
             # New in 2026
             create_mock_person(301, "Mason", "Davis", "M", 5, 1, 2026),
             create_mock_person(302, "Isabella", "Wilson", "F", 5, 1, 2026),

@@ -33,7 +33,7 @@ from bunking.financial_aid.reports.recipients import ReportedRecipient
 
 HOME, OTHER_HOME, STRANGER = 9000001, 9000002, 9000099
 PILAR, JASPER = 1000001, 1000002
-S2, AG2, TASTE, FC4, YEAR_1, SCHOOL = 700002, 700012, 700001, 800004, 700010, 700011
+S2, AG2, STARTER, FC4, YEAR_1, SCHOOL = 700002, 700012, 700001, 800004, 700010, 700011
 CAMP_LINE, GRANT_LINE = "camp aid", "community grant"
 
 
@@ -61,7 +61,7 @@ SESSIONS = [
     for cm_id, name, kind, nights, parent in (
         (S2, "Session 2", "main", 12 if year == 2027 else 19, 0),
         (AG2, "All-Gender Cabin-Session 2", "ag", 12 if year == 2027 else 19, S2),
-        (TASTE, "Taste of Camp", "main", 5, 0),
+        (STARTER, "Starter Camp", "main", 5, 0),
         (FC4, "Family Camp 4: Labor Day Weekend", "family", 3, 0),
         (YEAR_1, "Year 1", "bmitzvah", 20, 0),
     )
@@ -398,8 +398,8 @@ async def test_the_old_sheet_says_which_camper_the_aid_was_for() -> None:
         [posting(2025, 3000)],
         [person(2025), person(2025, JASPER)],
         FamilyRows(
-            [*here(2025), *here(2025, cm_id=JASPER, session_cm_id=TASTE)],
-            [fee(2025, 6480), fee(2025, 1795, JASPER, TASTE)],
+            [*here(2025), *here(2025, cm_id=JASPER, session_cm_id=STARTER)],
+            [fee(2025, 6480), fee(2025, 1795, JASPER, STARTER)],
             sheet=[on_sheet(PILAR, 2200), on_sheet(JASPER, 800)],
         ),
     )
@@ -544,7 +544,7 @@ async def test_a_session_carries_its_type_so_the_screen_can_shorten_its_name() -
 
 @pytest.mark.asyncio
 async def test_a_session_the_family_did_not_go_to_before_has_no_length_note() -> None:
-    rows = FamilyRows([*here(2026, session_cm_id=TASTE), *here(2027)])
+    rows = FamilyRows([*here(2026, session_cm_id=STARTER), *here(2027)])
     got = await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), AIDED_2027)
     assert season_of(got, 2027).campers[0].sessions[0].nights_before is None
 
@@ -635,7 +635,7 @@ async def test_a_cancelled_requests_ask_is_one_for_somebody_not_here() -> None:
     requests = [
         (record("r1"), (1000.0,), 6690.0),
         (record("r2", person_cm_id=JASPER, ask=1500), (), None),
-        (record("r3", session_cm_id=TASTE, key="taste", ask=800), (), None),
+        (record("r3", session_cm_id=STARTER, key="starter", ask=800), (), None),
     ]
     seasons = FakeSeasons(
         {

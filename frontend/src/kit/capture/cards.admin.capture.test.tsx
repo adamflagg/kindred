@@ -46,7 +46,7 @@ const item: ConfigWithMetadata = {
   id: 'rec123',
   category: 'budget',
   subcategory: '2026',
-  config_key: 'session_9344559',
+  config_key: 'session_940000019',
   value: 42,
   description: 'A test config',
   created: '2026-01-01T00:00:00Z' as unknown as IsoAutoDateString,

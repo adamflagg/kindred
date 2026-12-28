@@ -158,7 +158,7 @@ export const THORNQUIST = pastSeasons({
             camper(
               BARNABY,
               'Barnaby',
-              [stay('Taste of Camp 1', 5, 2180)],
+              [stay('Starter Camp 1', 5, 2180)],
               figures(2180, 1100, 850, 0, [39, 0, 61], [850, null, null])
             ),
           ],
@@ -180,7 +180,7 @@ export const THORNQUIST = pastSeasons({
           camper(
             CLEMENTINE,
             'Clementine',
-            [stay('Taste of Camp', 5, 1950, { nights_before: 4, nights_before_year: 2022 })],
+            [stay('Starter Camp', 5, 1950, { nights_before: 4, nights_before_year: 2022 })],
             figures(1950, 1200, 1000, 0, [51, 0, 49])
           ),
           { aid_without_program: 1000 }
@@ -190,7 +190,7 @@ export const THORNQUIST = pastSeasons({
           camper(
             CLEMENTINE,
             'Clementine',
-            [stay('Taste of Camp', 4, 1790)],
+            [stay('Starter Camp', 4, 1790)],
             figures(1790, 1000, 800, 0, [45, 0, 55])
           )
         ),
@@ -292,7 +292,7 @@ export const MARCHETTI = pastSeasons({
             camper(
               TAMSIN,
               'Tamsin',
-              [stay('Taste of Camp', 5, 2015)],
+              [stay('Starter Camp', 5, 2015)],
               figures(2015, 900, null, 0, null),
               { split_recorded: false }
             ),
@@ -308,7 +308,7 @@ export const MARCHETTI = pastSeasons({
           camper(
             BRUNO,
             'Bruno',
-            [stay('Taste of Camp', 5, 1950)],
+            [stay('Starter Camp', 5, 1950)],
             figures(1950, null, 0, 0, [0, 0, 100])
           )
         ),

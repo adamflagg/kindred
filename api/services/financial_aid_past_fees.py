@@ -22,7 +22,7 @@ from decimal import Decimal
 from typing import Final
 
 _EXTRA: Final = re.compile(r"canteen|\btax\b|\brefund\b|\bforfeit\b", re.IGNORECASE)
-# "Family Camp 4 - Adult", "Spring Family Retreat-Adult", "Spring Family Retreat (Child)".
+# "Family Camp 4 - Adult", "Spring Meadow Retreat-Adult", "Spring Meadow Retreat (Child)".
 _HEAD: Final = re.compile(r"^(?P<weekend>.+?)\s*[-(]\s*(?P<kind>adult|child|infant)\)?\s*$", re.IGNORECASE)
 # A second fee this big beside the first is another session's, not an extra (a teen bus is 4% of its program).
 _LIKE_SIZED: Final = Decimal("0.5")

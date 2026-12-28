@@ -125,16 +125,16 @@ def test_two_weekends_in_one_season_keep_their_own_lines() -> None:
 
 def test_a_weekend_renamed_since_its_fees_were_named_is_found_by_its_child_line() -> None:
     lines = [
-        line("Spring Family Retreat-Adult", 930, quantity=2),
-        line("Spring Family Retreat (Child)", 465, person=CLEMENTINE, session=WEEKEND),
+        line("Spring Meadow Retreat-Adult", 930, quantity=2),
+        line("Spring Meadow Retreat (Child)", 465, person=CLEMENTINE, session=WEEKEND),
     ]
     assert weekend_fees(lines, {WEEKEND: "Ready, Set, Camp"}, [WEEKEND], {}) == {WEEKEND: Fee(Decimal(1395), 3)}
 
 
 def test_the_one_weekend_left_takes_the_one_set_of_fees_left() -> None:
     lines = [
-        line("Spring Family Retreat-Adult", 930, quantity=2),
-        line("Spring Family Retreat - Infant", 200, person=BARNABY),
+        line("Spring Meadow Retreat-Adult", 930, quantity=2),
+        line("Spring Meadow Retreat - Infant", 200, person=BARNABY),
     ]
     assert weekend_fees(lines, {WEEKEND: "Ready, Set, Camp", OTHER_WEEKEND: "Family Camp 6"}, [WEEKEND], {}) == {
         WEEKEND: Fee(Decimal(1130), 3)

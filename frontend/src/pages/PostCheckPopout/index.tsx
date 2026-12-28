@@ -47,7 +47,7 @@ interface CampSessionsResponse {
  * the modal. The popout fetches the same data independently via useQuery so
  * the result is cached and shareable.
  *
- * The :sessionId path segment is a friendly URL segment (e.g. "2", "taste-1")
+ * The :sessionId path segment is a friendly URL segment (e.g. "2", "3a")
  * resolved via useSessionForSeason. The ?scenario= query param is optional.
  *
  * OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so only a manager gets past the gate, as only
