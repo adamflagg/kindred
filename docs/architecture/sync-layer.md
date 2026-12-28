@@ -283,24 +283,23 @@ read-side filter is correct where a delete is not: the filter is scoped to the v
 delete is not.
 
 ⛔ **`family_camp_registrations` must never be touched, swept, or filtered destructively.** Its
-`cabin_assignment` column is populated on 427 / 423 / 472 / 464 rows for 2022 / 2023 / 2024 / 2025 and
-is the only pre-2026 placement history anywhere in the database.
+`cabin_assignment` column holds the cabins of 2022 through 2025 and is the only pre-2026 placement
+history anywhere in the database.
 
-**Which tables the predicate applies to** (measured 2026-08-08 against the production snapshot — cited
-as measured on that date, not re-derived live):
+**Which tables the predicate applies to:**
 
-| Table                    | Grain                                                      | 2026 rows       | no active enrollment (2026)                                                                                                                                               | 2025               |
-| ------------------------ | ---------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `camper_dietary`         | person × year                                              | 895             | 64 (7.2%)                                                                                                                                                                 | 145 / 1084 (13.4%) |
-| `camper_transportation`  | person × session                                           | 1661            | 10 (0.6%)                                                                                                                                                                 | 11 / 1969          |
-| `quest_registrations`    | person × year                                              | 69              | 1                                                                                                                                                                         | 0 / 64             |
-| `staff_skills`           | person, not enrollment                                     | 401             | predicate does not apply — staff are not attendees                                                                                                                        | —                  |
-| `household_demographics` | **(household, person, year)** — re-grained by kindred#2260 | ~2210 projected | **predicate DOES apply** to the person-attributed rows (~2181 of ~2210 for 2026); the ~29 `person_id = 0` rows carry genuinely household-level answers and are outside it | —                  |
+| Table                    | What it holds                                         | Grain                                                      | Predicate                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `camper_dietary`         | Food and allergy answers                              | person × year                                              | applies — of the three enrollment-grain tables, this one carries the largest share of rows for people no longer enrolled                            |
+| `camper_transportation`  | How a camper arrives and leaves                       | person × session                                           | applies                                                                                                                                             |
+| `quest_registrations`    | Answers from the Quest registration form              | person × year                                              | applies                                                                                                                                             |
+| `staff_skills`           | Skills and certifications staff report                | person, not enrollment                                     | does not apply — staff are not attendees                                                                                                            |
+| `household_demographics` | Family background, custody and congregation answers   | **(household, person, year)** — re-grained by kindred#2260 | applies to the person-attributed rows, which are nearly all; the few `person_id = 0` rows carry genuinely household-level answers and are outside it |
 
-**The point worth stating plainly: a dashboard that reads `camper_dietary` unfiltered ships a 7.2%
-(2026) / 13.4% (2025) error.** That gap is the whole reason this rule exists: the three
+**The point worth stating plainly: a dashboard that reads `camper_dietary` unfiltered is wrong by enough
+to matter, in every season.** That gap is the whole reason this rule exists: the three
 enrollment-grain tables above (`camper_dietary`, `camper_transportation`, `quest_registrations`) each
-carry stale rows for people no longer actively enrolled, at the percentages measured.
+carry stale rows for people no longer actively enrolled.
 
 **No reader applies this filter today, because these three tables have no reader today.**
 `table_exporter.go`'s `SyncJobToCollections` map is _not_ a reader — its own comment says it exists

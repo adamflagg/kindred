@@ -7,8 +7,8 @@ Companion to `docs/reference/family-camp-field-provenance.md`, which covers what
 fields *mean*. This file covers what the code *does to them*. Read that one first —
 several decisions here only make sense once you know a value's grain and its form.
 
-Measured against the production snapshot at `pocketbase/pb_data/data.db`, tree `ffd5ee87`.
-2026 was mid-registration when measured, so 2026 counts are floors.
+Measured against real data at tree `ffd5ee87`. This repo is public, so the results are given
+in words; the queries that produced them are here to run again.
 
 **Line numbers (`file.go:NNN`) throughout are as of that tree and have drifted** —
 `family_camp_derived.go` alone has grown by several hundred lines since (`processAdults` is
@@ -41,7 +41,7 @@ The one genuinely unordered site is elsewhere: `household_demographics.go` passe
 sort (`:369`), which is `#2260`'s summer-path defect and a different file.
 
 **2. Eight derived columns are zero for every year except 2026.** `share_eligibility` is
-empty on all 3,459 rows for 2017-2025 and populated on all 464 for 2026 — only 2026 has
+empty on every row for 2017-2025 and populated on every row for 2026 — only 2026 has
 been through a current `family_camp_derived` run. Same for `needs_power`,
 `needs_private_bathroom`, `share_cabin_gate`, `request_text`, `wants_*`,
 `accommodation_is_mandatory` (and `opt_out_vip`, since retired — owner ruling 2026-08-22). **2025 currently reads as a year with no
@@ -51,11 +51,10 @@ prerequisite for measuring anything historical.
 **3. State your denominator.** This is the error the verification pass kept finding. Three
 populations give three different answers and none is wrong:
 
-| Population | 2024 | 2025 | 2026 |
-|---|---|---|---|
-| All households with any family-camp value | 612 | 566 | 428 |
-| Households with any FC adult signal | 469 | 418 | 382 |
-| **Rostered** — actively enrolled (`status_id = 2`) in a `family` or `adult` session | **696** | **619** | **516** |
+- all households with any family-camp value
+- households with any family-camp adult signal (fewer)
+- **rostered** households — someone actively enrolled (`status_id = 2`) in a `family` or `adult`
+  session. This is the largest of the three, because some rostered households answered nothing
 
 The rostered cut is the operational one. Use it, and say so.
 
@@ -96,8 +95,8 @@ replaced; the rest of this section is unchanged and still current.
 |---|---|---|---|
 | R1 | `share_cabin_preference` | 240877 | ~~first-wins~~ → **join**. Still **resolved by a different rule than `share_cabin_gate` on the same row**, deliberately: this is the RAW profile value, `share_cabin_gate` is the board's verdict and stays newest-wins in `CollapseToHouseholdGrain` |
 | R2 | `shared_cabin_modes_raw` | 263379 | ~~first-wins~~ → **join** (no readers) |
-| R3 | `arrival_eta` | 36529 | ~~first-wins~~ → **join, BOUNDED**. The column caps at 200 chars and 3 household-years join past it, so this remains a loss site — whole answers dropped at the cap, never half a sentence, and `slog.Warn`ed with the household and the count. It is the only *counted* loss anywhere on this path, and the only one of the six that can still discard an answer |
-| R4 | `special_occasions` | 60413 | ~~first-wins~~ → **join, collapsed as a PAIR per answering person** with `Family Camp-describe special occasion` (kindred#2276's live gap). The gate is a bare Yes/No — 3,665 No / 344 Yes — so the column used to store "Yes" and discard what the occasion was |
+| R3 | `arrival_eta` | 36529 | ~~first-wins~~ → **join, BOUNDED**. The column caps at 200 chars and a few household-years join past it, so this remains a loss site — whole answers dropped at the cap, never half a sentence, and `slog.Warn`ed with the household and the count. It is the only *counted* loss anywhere on this path, and the only one of the six that can still discard an answer |
+| R4 | `special_occasions` | 60413 | ~~first-wins~~ → **join, collapsed as a PAIR per answering person** with `Family Camp-describe special occasion` (kindred#2276's live gap). The gate is a bare Yes/No, so the column used to store "Yes" and discard what the occasion was |
 | R5 | `goals` | 36526 | ~~first-wins~~ → **join** (retired after 2024) |
 | R6 | `notes` | 36528 | ~~first-wins~~ → **join** |
 | R7 | `cabin_assignment` | 218072 | household grain, no collapse (`:877-889`) |
@@ -140,32 +139,22 @@ what each site does today.
 
 Method: group by `(year, household, cm_id)`. A group with ≥2 non-empty person rows is
 **sparsity** if all values are equal, **conflict** if ≥2 distinct. Only conflict is loss.
-Sparsity outruns conflict roughly **5:1** — most of the flatten is legitimately collapsing
+Sparsity outruns conflict several times over — most of the flatten is legitimately collapsing
 one parent's answer copied onto several children's forms.
 
-⚠️ Every figure in the rest of this section is the loss as it stood BEFORE R1-R6 shipped —
-the table immediately below, and the per-site list under it. Re-measure before quoting
-them: 810 of the discarded answers over all years, 195 of them since 2025, belong to R1-R6,
-and all but R3's share no longer go anywhere.
+⚠️ This section describes the loss as it stood BEFORE R1-R6 shipped. Re-measure before sizing
+anything from it.
 
-| Cut | 2024 | 2025 | 2026 |
-|---|---|---|---|
-| Answers discarded, all households | 828 | 843 | 637 |
-| Answers discarded, **rostered** | **689** | **676** | **569** |
-| Rostered households losing ≥1 answer | 252 / 696 (36%) | 207 / 619 (33%) | 196 / 516 (38%) |
+Before the fixes, about a third of rostered households lost at least one answer each year. The
+sites that lost the most, in order: date of birth, dietary narrative, allergy narrative, email,
+first name, additional medical, arrival ETA, bathroom explain, gender, relationship.
 
-Top sites by 2026 loss, rostered cut: DOB 92 · dietary narrative 75 · allergy narrative 67
-· email 60 · first name 57 · additional medical 44 · arrival ETA 38 · bathroom explain 22
-· gender 20 · relationship 17.
-
-Lossless sites, confirmed by measurement: **C2** (57-87 second answers *survive* per year
-that the other sites would discard), the five OR sites **B1-B5** (0-6 conflicts a year,
-ORing to the fail-safe direction rather than discarding), and — since 2026-08-13 —
-**R1, R2 and R4-R6**, which recover **382** of the 810 answers counted in the note above.
-The other **428** are R3's, and R3 is the one of the six that is not lossless:
-**`arrival_eta` is bounded rather than lossless**: 3 household-years across all years join
-past its 200-char column, and those answers are dropped at the cap and logged. It is the
-only site in the file that counts what it discards.
+Lossless sites, confirmed by measurement: **C2** (it keeps the second answers the other sites
+would discard), the five OR sites **B1-B5** (their rare conflicts OR to the fail-safe direction
+rather than discarding), and — since 2026-08-13 — **R1, R2 and R4-R6**. R3 is the one of the
+six that is not lossless: **`arrival_eta` is bounded rather than lossless**: a few
+household-years join past its 200-char column, and those answers are dropped at the cap and
+logged. It is the only site in the file that counts what it discards.
 
 ### Reproducing it
 
@@ -198,12 +187,11 @@ JOIN (SELECT DISTINCT p.year, p.household
 
 ### Confirmed on the staff artifact
 
-The housing-request CSV has 98 child rows across 63 households; 31 have ≥2 children.
-**23 of those 31 (74%) carry at least one column where sibling rows hold different
-non-empty values** — 45 discarded answers on one weekend's report. Worst: `Share Bunk With`
-10 households (but see the provenance doc — that column is summer-scoped and not a lodging
-input), `FamilyMedical-Additional` 9, `Housing-Bathroom` 7, then `Shared-request`,
-`COVID-19BunkingRequests` and `FamilyCamp-SpecialNeedsYes` at 3 each.
+On one weekend's housing-request CSV, about three quarters of the households with two or more
+children carry at least one column where sibling rows hold different non-empty values. The worst
+columns: `Share Bunk With` (but see the provenance doc — that column is summer-scoped and not a
+lodging input), `FamilyMedical-Additional` and `Housing-Bathroom`, then `Shared-request`,
+`COVID-19BunkingRequests` and `FamilyCamp-SpecialNeedsYes`.
 
 Columns 25-29 (`FamilyCampAdult1-5`) show **zero** conflicts and pure repetition across
 sibling rows — confirming they are household-partition values fanned onto child rows.
@@ -221,9 +209,9 @@ decision).
 | Issue | Sites | Status against the tree |
 |---|---|---|
 | `#2257` | tracking | Says "20 sites, three mechanisms". The catalogue finds **26 sites**; 20 lossy is right |
-| `#2255` | M0 + the M1 `break` | **SHIPPED in two parts — #2450 (2026-08-19) replaced the flatten and the `break`; kindred#2542 (2026-08-22) gave the five gates their own three-state columns.** Anchors were correct. Reproduced: 330 rows reading `"No; <narrative>"` (243 with 2+ answerers); 703 household-years hold both camper CPAP generations, **70 disagreeing** |
-| `#2274` | R1-R6 | **SHIPPED 2026-08-13** (dedup-and-join, plus kindred#2276's occasion detail routed into R4). **Every cell had been reproduced exactly:** Trans ETA 420/428/121 · Goals 240/247/0 · Anything else 73/75/29 · Share Cabins 30/30/24 · Shared Cabin 16/16/16 · Special occasions 14/14/5. Its one wrong anchor — "the person loop at `:757`" — was corrected in the body before implementation; cite the **person loop inside `processRegistrations`** by name rather than by line, since it has moved three times in a week |
-| `#2275` | A1-A7 | **Reproduced exactly:** DOB 1,124 colliding / **1,151 lost** · first name 791/801 · gender 511/513 · relationship 315/323 · email 326 colliding. Its latent-collision warning is real and confirmed: `FAM CAMP Adult 1/2 Gender-Other` (240871/240872) and `FAM Camp Adult 1/2-Pronouns other` (241040/241042) would funnel into the `gender`/`pronouns` arms and carry zero values in every year |
+| `#2255` | M0 + the M1 `break` | **SHIPPED in two parts — #2450 (2026-08-19) replaced the flatten and the `break`; kindred#2542 (2026-08-22) gave the five gates their own three-state columns.** Anchors were correct. Reproduced: many rows read `"No; <narrative>"`, most of them with two or more answerers; many household-years hold both camper CPAP generations, and some of those disagree |
+| `#2274` | R1-R6 | **SHIPPED 2026-08-13** (dedup-and-join, plus kindred#2276's occasion detail routed into R4). **Every cell of its loss table had been reproduced exactly.** Its one wrong anchor — "the person loop at `:757`" — was corrected in the body before implementation; cite the **person loop inside `processRegistrations`** by name rather than by line, since it has moved three times in a week |
+| `#2275` | A1-A7 | **Reproduced exactly**; date of birth loses the most, then first name, gender, email and relationship. Its latent-collision warning is real and confirmed: `FAM CAMP Adult 1/2 Gender-Other` (240871/240872) and `FAM Camp Adult 1/2-Pronouns other` (241040/241042) would funnel into the `gender`/`pronouns` arms and carry zero values in every year |
 | `#2269` | C4 | Not a data-loss site — C1's collapse is correct; the review flag is what is missing. Correctly scoped |
 | `#2270` | ingest upsert, not a transform | Latent — 0 duplicate key groups today. The household twin at `household_custom_field_values.go:319-320`/`:329` has the identical shape |
 | `#2260` | `household_demographics.go:494` | **Summer path, distinct file and loader.** Also the only genuinely unordered site |
@@ -241,10 +229,10 @@ changed. See `CLAUDE.md` §4.
 - **`#2275`** — add that slots 3-5 carry *no* attributes in any year, so the entire
   attribute loss is a slots-1-and-2 phenomenon.
 - **`#2276`** — claims three unrouted questions; the live population is **35** admitted-
-  but-unrouted family-camp definitions, ~5,000 values in 2026 alone.
+  but-unrouted family-camp definitions, which hold thousands of values.
 - **`#2256`** — three factual errors and an unmentioned blocker; see the provenance doc's
   bunking section. Someone implementing from it today ships something that looks correct
-  on 10 children and silently omits 27.
+  on some children and silently omits most of them.
 
 ---
 
@@ -290,14 +278,14 @@ every site above. Both `#2255` and `#2275` name it.
 5. **Point the weekend medical panel** at the per-answer table and wire
    `original_bunk_requests` into the roster — the two things staff asked for directly.
 
-**No backfill, no data migration, no CampMinder re-fetch.** `person_custom_values` holds
-1,608,513 rows under `UNIQUE(year, person, field_definition)` with **zero** duplicate key
+**No backfill, no data migration, no CampMinder re-fetch.** `person_custom_values` is
+under `UNIQUE(year, person, field_definition)` with **zero** duplicate key
 groups; `household_custom_values` likewise. The three `family_camp_*` tables are
 sync-owned and have no `staff_touched` column. Two caveats on the write path, added 2026-08-13:
 all three collections carry `@request.auth.is_admin = true` for create/update/delete, so a
 superuser *can* write through the admin UI or REST — that is the house norm rather than a
 GUI, and any such edit is silently overwritten by the next upsert. And "every value is
-recovered" is verified for **2026 only**: the 4,618 `family_camp_adults` rows for 2017-2021
+recovered" is verified for **2026 only**: the `family_camp_adults` rows for 2017-2021
 were written by an earlier code generation off person-level `Family Camp-P1/P2 *` fields
 (`name` empty, `first_name` populated), and whether today's `processAdults` reproduces them
 at all has **never been tested**. Until 2026-08-13 the sweep was unguarded, which made "does
@@ -308,20 +296,20 @@ which of the two it is before anything is written.
 
 ## 6. Carry-forward warnings
 
-- **Person grain preserves *who answered*, not *who the answer is about*.** 31.5% of
+- **Person grain preserves *who answered*, not *who the answer is about*.** About a third of
   allergy narratives name a household member other than the record holder. Any UI built on
   the per-answer table must say **"reported by"**, never "about". This is the single
   easiest way to turn a data fix into a clinical error.
-- **`family_camp_medical` holds rows it should not, and "381 of 886" is TWO defects, not one.**
-  Corrected 2026-08-13 — the figure silently merged them, which would have produced one fix
+- **`family_camp_medical` holds rows it should not, for TWO reasons, not one.**
+  Corrected 2026-08-13 — an earlier count silently merged them, which would have produced one fix
   for two problems:
-  - **310** rows belong to households that never touched a family or adult session at all,
+  - **Most** of them belong to households that never touched a family or adult session at all,
     because `processMedical` reads `Family Medical-*` fields that summer campers also answer.
-    That is **kindred#2306**. Corroborated from the source side: 663 households hold a value on
-    those fields in 2026, only 398 touched a family/adult session, so 265 never did.
-  - **71** rows belong to households that registered but had nobody actively enrolled — the
-    enrollment-status defect, which also affects `family_camp_registrations` (51) and
-    `family_camp_adults` (46). That is **kindred#2305**.
+    That is **kindred#2306**. The source side agrees: well over a third of the households that
+    hold a value on those fields never touched a family or adult session.
+  - **The rest** belong to households that registered but had nobody actively enrolled — the
+    enrollment-status defect, which also affects `family_camp_registrations` and
+    `family_camp_adults`. That is **kindred#2305**.
     Nothing ever read the `enrollment_status` column it added, and kindred#2561 dropped it: ask
     `attendees` instead.
   Owner ruling 2026-08-13 on the first: **filter at read, do not narrow the write.** It matches
@@ -356,9 +344,9 @@ which of the two it is before anything is written.
 
   | Read | Table | Year scope | Renders, 2017-2025 |
   |---|---|---|---|
-  | `fetch_household_adults_by_year` (`lodging_repository.py`) | `family_camp_adults` | **all years, no bound** | **8,955** adult names, **5,214** relationship labels |
-  | ~~`fetch_household_registration_years`~~ → `fetch_household_registration_cabins` | `family_camp_registrations` | **all years** | As measured: **3,459** rows whose mere *existence* put a year on a family's timeline. **No longer true (kindred#2516):** the read now returns only the per-year cabin string, and a registration row alone never adds a year; only a cabin on a household with no attendee row (paper registrations) rescues one |
-  | `fetch_cabin_assignments_by_household_cm_id(year)` | `.cabin_assignment` | per traced year | 1,786 cabin strings — the only one this bullet named. (Today the journey does not call it; the roster's last-year-cabin read does, at `year - 1`. The journey also reads `fetch_household_family_attendees` and `fetch_household_live_assignments`.) |
+  | `fetch_household_adults_by_year` (`lodging_repository.py`) | `family_camp_adults` | **all years, no bound** | adult names and relationship labels |
+  | ~~`fetch_household_registration_years`~~ → `fetch_household_registration_cabins` | `family_camp_registrations` | **all years** | At the time: rows whose mere *existence* put a year on a family's timeline. **No longer true (kindred#2516):** the read now returns only the per-year cabin string, and a registration row alone never adds a year; only a cabin on a household with no attendee row (paper registrations) rescues one |
+  | `fetch_cabin_assignments_by_household_cm_id(year)` | `.cabin_assignment` | per traced year | cabin strings — the only one this bullet named. (Today the journey does not call it; the roster's last-year-cabin read does, at `year - 1`. The journey also reads `fetch_household_family_attendees` and `fetch_household_live_assignments`.) |
 
   **Two hazards had to be cleared before any replay wider than 2026. Both are CLEARED as of
   2026-08-13** — they were the whole content of the first family-camp grain PR, and the
@@ -375,7 +363,7 @@ which of the two it is before anything is written.
      records a per-table `DryRunDiff` — would-create / would-update / unchanged / would-delete,
      judged by the SAME `needsUpdate` comparisons the writing path uses — on `s.DryRunDiff`, logs
      it, and mirrors would-create / would-update / unchanged into `Stats`. It also reports
-     `GuardWouldRefuse`, so a diff promising 3,000 deletions says whether hazard 1's guard would
+     `GuardWouldRefuse`, so a diff promising mass deletions says whether hazard 1's guard would
      then block them. **A dry run still writes nothing**, which is pinned by test.
 
      **`Stats.Deleted` is deliberately left at 0 on a dry run**, and would-delete is read off
@@ -399,7 +387,7 @@ which of the two it is before anything is written.
 A broader audit ran first and produced this issue family. It covers **the whole sync
 layer** — 118 grain-reduction sites, 19 losing — and classifies loss into three
 mechanisms: **A** person→household first-wins, **B** coarse target grain on a relation key,
-**C** mapping gaps (the largest class, ~23,254 values). Its framing is still the right one
+**C** mapping gaps (the largest class). Its framing is still the right one
 and this file does not replace it: this file is the family-camp **depth** pass under its
 mechanism A.
 
@@ -428,9 +416,8 @@ Three things in it to correct before relying on it:
    kept, to revisit on evidence); do not re-open it as a fresh question.
 
 4. **Its counts are superseded — do not size this campaign from it.** Re-measured 2026-08-13:
-   `quest_registrations` 358 → **430** discarded links; bunk_assignments' "23 lost" → **97
-   hazard pairs / 74 ceiling**; "1,213 map entries" → **1,146** (1,213 is *sessions discarded*,
-   a different quantity). Its inventory also still advertises `household_demographics.go:494`
+   several of its figures no longer held, and one ("map entries") was really a count of *sessions
+   discarded*, a different quantity. Its inventory also still advertises `household_demographics.go:494`
    — its largest mechanism-A site — and all four `staff_vehicle_info` sites as open. **All of
    those shipped.** Where the audit and an issue body disagree on a number, the body has usually
    been re-measured and the audit has not.

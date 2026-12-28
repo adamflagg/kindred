@@ -11,9 +11,9 @@ re-measure what has already been measured, and does not re-open decisions that
 have already been settled with a reason.
 
 Every number here was measured in a browser at a **1600px viewport**, where the
-board area is **1188px**. Against the 2026 registry **after #2040**: **76
-cards** across 8 areas, 62 parties, 52 occupied cards, 24 empty, 4 rooms with no
-recorded capacity. Numbers are restated when the layout changes underneath them
+board area is **1188px**, on a full board of several dozen cards **after
+#2040**. Counts of parties, cabins and registrations are given in words: this
+repo is public. Numbers are restated when the layout changes underneath them
 — several already have been, twice.
 
 **Read `frontend/CLAUDE.md` and CLAUDE.md §4 first.** This document assumes
@@ -149,8 +149,8 @@ production mode; these cards are small enough that a blank body reads as broken
 rather than read-only, so the state is stated instead."_
 
 That reasoning was sound about ONE card and wrong about the board. Measured:
-**81% of live cards are empty**, so "Drop families here" was the most-repeated
-sentence on the screen — and a sentence repeated sixty times is chrome, not a
+**Most live cards are empty**, so "Drop families here" was the most-repeated
+sentence on the screen — and a sentence repeated on every empty card is chrome, not a
 state. The dashed border and the visibly empty well already say it, which lands
 the board where summer's production mode already was.
 
@@ -196,16 +196,13 @@ fit verdict. So the two boards now agree on the shape.
 
 They still disagree on FILTERING, deliberately: `BunkSwapModal` hides
 ineligible bunks via `isEligibleSwapTarget`, and this list hides nothing.
-`placementCandidates.ts` carries the arithmetic — **36 of 118 units** answer the
-bathroom need against **66 of 479 registrations** asking for one, so a list
-narrowed to "what fits" would be empty most of the time and staff would go back
-to dragging. (An earlier draft of this paragraph said "45 parties". That figure
-is real but belongs to `needsFit.ts`, which counts ROSTERED parties for the
-drag-time hatch rather than raw registrations — a different population, and the
-mis-attribution is the defect rather than the number. It is **41** on the
-2026-08-20 snapshot.) The supply figure read **6 of 118** until that same day:
-kindred#2501 moved the need from exclusivity to presence and kindred#2502
-resolved 8 of the 15 containers over their rooms. Summer's gender rule is a hard
+`placementCandidates.ts` carries the reasoning: only a minority of units answer
+the bathroom need, and many registrations ask for one, so a list narrowed to
+"what fits" would be empty most of the time and staff would go back to dragging.
+(Two populations are easy to confuse here: `needsFit.ts` counts ROSTERED parties
+for the drag-time hatch, not raw registrations.) The supply grew on 2026-08-20,
+when kindred#2501 moved the need from exclusivity to presence and kindred#2502
+resolved containers over their rooms. Summer's gender rule is a hard
 constraint; amenity fit here is explicitly advisory.
 
 **Swap came later (kindred#3667) and is summer's own.** A `Swap` pill in the card's
@@ -320,15 +317,15 @@ and the width-driven form degrades better across the viewports staff use.
 
 **What `minmax(280px)` bought,** over `minmax(200px)` (5 columns at 228px):
 
-- truncated unit titles **12 of 82 → 2**. An 18px title had ~180px to work with
+- far fewer truncated unit titles. An 18px title had ~180px to work with
   at 228px once padding and the capacity figure were out.
 - amenity-row free space on its last line: median **153px → 213px**, 25th
   percentile **115px → 175px**. Roughly one more indicator chip per card, which
   is why the change was wanted.
 - cost: **+11% scroll**.
 
-**Widening did NOT reduce how often the amenity row wrapped.** 28 / 29 / 25 cards
-sat at one, two and three lines at _both_ widths. The wrapping was structural:
+**Widening did NOT reduce how often the amenity row wrapped.** As many cards
+sat at one, two and three lines at one width as at the other. The wrapping was structural:
 `UnitAvailabilityControl` gave its stored-reason line and its open form
 `w-full`, so each took its own line however wide the card was.
 
@@ -362,15 +359,14 @@ family**. Adopting summer's filter would hide 74 usable rooms to show 8. That
 copies the widget while discarding the reason it works. §4 asks for the reasoning
 to transfer, not the control.
 
-The earlier justification — "82 rooms across 8 areas need grouping where summer's
-~40 bunks don't" — argued from volume. Volume argues for chunking, not for _this_
+The earlier justification — "many rooms across several areas need grouping where
+summer's bunks don't" — argued from volume. Volume argues for chunking, not for _this_
 chunking. The semantic argument is the load-bearing one.
 
-Measured cost of sectioning, for the record: **24 card rows against a flat 21**
-at four columns, plus 8 headings and 7 inter-section gaps, plus **18 empty slots
-in partial last rows** — roughly 20% of board height. Area distribution is even
-(18 / 13 / 13 / 10 / 8 / 7 / 7 / 6, median 8.5, no degenerate single-room areas),
-so the sections carry real weight rather than fragmenting into noise.
+Measured cost of sectioning, for the record: a few more card rows than a flat
+grid, a heading and a gap per area, and the empty slots in each area's last row —
+roughly 20% of board height. The areas are of similar size, with no single-room
+ones, so the sections carry real weight rather than fragmenting into noise.
 
 **Collapse state lives in the URL** (`?closed=GT&closed=HC`), not `useState`.
 Collapsing seven of eight areas _is_ the filter this board was said to lack, and
@@ -431,7 +427,7 @@ rhythm; this card is `p-2.5 px-3` with `gap-2`.
 A summer bunk card holds **10–14 campers**, so 16px of padding and a 12px
 rhythm are a small fraction of a tall card. A lodging card holds nothing, one
 party, or occasionally two — at `p-4` the chrome was most of an empty card, and
-81% of live cards are empty. Measured: **−148px across the board, 8.3%**, and
+most live cards are empty. Measured: **−148px across the board, 8.3%**, and
 with the dropped well min-height about **−15% of column height**. The two were
 measured together and found perfectly additive.
 
@@ -442,8 +438,7 @@ half, the horizontal one is not.
 ⚠️ **MEASURED IN THE APP AFTER THE FACT, and it is bigger than the mock's
 figure — do not "correct" this back.** The review artifact measured B·1 and
 B·2 alone at −148px (8.3%) and about −15% of column height. Driven in a real
-browser against the 2026 board, 73 cards at the same viewport, the whole stage
-lands at:
+browser against a full board at the same viewport, the whole stage lands at:
 
 |                      | before  | after   |            |
 | -------------------- | ------- | ------- | ---------- |
@@ -535,7 +530,7 @@ pipeline cannot take that filename.
 | **Do-not-place-with** | `not_bunk_with`, a TARGETED negative edge (`bunking/satisfaction/predicate.py:88`, `bunking/solver/objective_evaluator.py:210`) | `ShareRequestSummary.eligibility` (`api/schemas/lodging.py`, class + field) — an UNTARGETED 3-state self-gate, not a pair | ❌ **DIFFERENT OBJECT — open ruling.** Not a status a household names about another household, just about itself; whether a targeted version is ever wanted is undecided |
 | Scenario scoring / comparison (solver objective score) | `scenarios.py` `GET /score`, `ScenarioComparisonPage.tsx` | none — nothing to score without a solver | ❌ Absent. Default: **does not apply** until a solver exists. **Not the same thing as** `ScenarioCompareEntry.tsx` / "Compare with CampMinder" below, which diffs a scenario against the live CampMinder mirror, not against an objective score |
 | Swap two spaces' people | `BunkSwapModal.tsx`, `utils/bunkSwap.ts`, hides ineligible targets via `isEligibleSwapTarget` | `SpaceSwapModal.tsx`, `spaceSwap.ts`, `POST /api/lodging/swap`; families and write-ins, one save (kindred#3667) | ✅ SHIPPED, shared `kit/SwapDialog` |
-| Picker started from a container | `BunkSwapModal.tsx` | the Assign modal (§3): same interaction, shows every candidate rather than filtering (36 of 118 units answer the bathroom need against 66 of 479 registrations asking for one, so a filtered list would usually be empty) | ✅ **CONVERGED, deliberately unfiltered**, see §3 |
+| Picker started from a container | `BunkSwapModal.tsx` | the Assign modal (§3): same interaction, shows every candidate rather than filtering (few units answer the bathroom need and many registrations ask for one, so a filtered list would usually be empty) | ✅ **CONVERGED, deliberately unfiltered**, see §3 |
 | PDF export | `PdfExport/BunkPlanReport.tsx` | none | ❌ Absent. Default: **adapt later** |
 | Popouts | `pages/CamperPopout/`, `pages/PostCheckPopout/` | none | ❌ Absent. Default: **adapt later** |
 | Pre/post validation | `PreValidateRequestsButton`, `PostValidationResultsModal`, `ValidateBunkingButton` | none | ❌ Absent. Default: **does not apply** — presupposes a solver |
@@ -572,10 +567,10 @@ the parent**: the card is the container's own registry row.
 ⚠️ **This paragraph used to add that the container row "carries its measured
 whole-house `sleeps`, which is not the sum of its rooms (one building records 7
 against rooms summing to 6)", and to say _never re-derive it_. That is false
-against the registry and was measured so on 2026-08-20**: **all 15 containers
-record `sleeps = 0`**, so no container carries a measured whole-house figure at
-all. The four combined ones hold 8, 7, 5 and 5 beds in their rooms and 0 on
-their own row.
+against the registry and was measured so on 2026-08-20**: **every container
+records `sleeps = 0`**, so no container carries a measured whole-house figure at
+all. The combined ones hold their beds in their rooms and 0 on their own
+row.
 
 What supersedes it is kindred#2041's delta ruling — a container's own `sleeps`
 is the beds belonging to no single room, so the whole-house capacity IS the

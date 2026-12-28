@@ -15,8 +15,8 @@ If you were invoked with this prompt and no language/section specified, do **not
 
 > The modernization backlog has these sections:
 > - §1 Python (3.14)
-> - §2 Go (audit closed at 1.26; `go.mod` is now 1.27, so the next audit floor is 1.27) — uses §a/§b/§c structure
-> - §3 Frontend (React 19, TypeScript 6.0, Node 22, Tailwind 4) — uses §a/§b/§c structure
+> - §2 Go (audit closed at 1.26; `go.mod` is now 1.27, so a 1.27 pass is due)
+> - §3 Frontend (closed at ES2024, React 19 and TypeScript 6.0 except one React Query row; a pass for Node 26 and TypeScript 7 is due)
 > - §4 Infrastructure + Caddy (hardening checklist, different artifact)
 >
 > Which section should I work in? And do you want **Part A** (re-run / upgrade the audit for that section) or **Part B** (execute the next row)?
