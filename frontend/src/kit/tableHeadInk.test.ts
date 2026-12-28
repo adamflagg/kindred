@@ -97,24 +97,24 @@ describe('every grey table heading wears it', () => {
     }
   })
 
-  /** The captured tables are the app's own markup, so a second line or a sort button in a head is seen here too. */
+  /**
+   * The captured pages are the app's own markup, so a second line, a sort button or an ink set on the whole head row is
+   * seen here too. Every family is read, since a card's capture holds its table.
+   */
   it('nor is any word inside a column head: a second line, a sort button, a footnote mark', () => {
-    const dir = join(FIXTURE_ROOT, 'table')
     const weak: string[] = []
     let heads = 0
-    for (const file of readdirSync(dir)) {
+    for (const file of readdirSync(FIXTURE_ROOT, { recursive: true, encoding: 'utf-8' })) {
+      if (!file.endsWith('.html')) continue
       const box = document.createElement('div')
-      box.innerHTML = readFileSync(join(dir, file), 'utf-8')
-      for (const head of box.querySelectorAll('thead th')) {
-        heads += 1
-        for (const el of [head, ...head.querySelectorAll('*')]) {
-          const inks = [...el.classList]
-          if (
-            inks.includes('text-muted-foreground') &&
-            !inks.includes('in-[thead]:text-table-head')
-          )
-            weak.push(`${file}: ${head.textContent}`)
-        }
+      box.innerHTML = readFileSync(join(FIXTURE_ROOT, file), 'utf-8')
+      heads += box.querySelectorAll('thead th, [role="columnheader"]').length
+      for (const el of box.querySelectorAll(
+        'thead, thead *, [role="columnheader"], [role="columnheader"] *'
+      )) {
+        const inks = [...el.classList]
+        if (inks.includes('text-muted-foreground') && !inks.includes('in-[thead]:text-table-head'))
+          weak.push(`${file}: ${el.textContent}`)
       }
     }
     expect(heads).toBeGreaterThan(300)
