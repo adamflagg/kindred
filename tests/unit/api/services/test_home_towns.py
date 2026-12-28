@@ -85,7 +85,7 @@ HOMES = {
 class TestSetCountries:
     """The household the address came from says the country, chosen as normalize_geographic.go chooses it."""
 
-    def _country(self, age: float, childhood: str, own: str) -> str:
+    def _country(self, age: float, childhood: str, own: str) -> Any:
         person = SimpleNamespace(
             address_city="Dublin", age=age, primary_childhood_household=childhood or None, household=own
         )

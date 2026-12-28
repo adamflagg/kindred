@@ -4,6 +4,7 @@ under the name the nightly will give, so no town is two rows for a day (Retentio
 from __future__ import annotations
 
 import sqlite3
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -17,7 +18,7 @@ from api.services.retention_trends_service import RetentionTrendsService
 
 
 @pytest.fixture
-def summer(sql_db: sqlite3.Connection) -> MetricsSQLRepository:
+def summer(sql_db: sqlite3.Connection) -> Any:
     """Summer 2025: Emma was named last night in Denver, CO. Liam (Denver) and Olivia (Dublin, Ireland) are new today."""
     sql_db.execute("UPDATE persons SET address_city = 'Denver', address_state = 'CO', normalized_city = 'Denver, CO'")
     sql_db.execute("UPDATE persons SET normalized_city = '' WHERE id = 'per_liam'")
@@ -31,14 +32,14 @@ def summer(sql_db: sqlite3.Connection) -> MetricsSQLRepository:
 
 
 @pytest.mark.asyncio
-async def test_registration_counts_one_denver_and_says_dublin_is_abroad(summer: MetricsSQLRepository) -> None:
+async def test_registration_counts_one_denver_and_says_dublin_is_abroad(summer: Any) -> None:
     result = await RegistrationService(summer).calculate_registration(2025)
 
     assert {(c.city, c.count, c.abroad) for c in result.by_city} == {("Denver, CO", 2, False), ("Dublin", 1, True)}
 
 
 @pytest.mark.asyncio
-async def test_retention_does_too(summer: MetricsSQLRepository) -> None:
+async def test_retention_does_too(summer: Any) -> None:
     result = await RetentionService(summer).calculate_retention(2025, 2026)
 
     assert {(c.city, c.base_count, c.abroad) for c in result.by_city} == {
@@ -48,7 +49,7 @@ async def test_retention_does_too(summer: MetricsSQLRepository) -> None:
 
 
 @pytest.mark.asyncio
-async def test_trends_do_too(summer: MetricsSQLRepository) -> None:
+async def test_trends_do_too(summer: Any) -> None:
     result = await RetentionTrendsService(summer).calculate_retention_trends(2025, 2)
 
     year = next(y for y in result.enrollment_by_year if y.year == 2025)
@@ -56,16 +57,14 @@ async def test_trends_do_too(summer: MetricsSQLRepository) -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_list_behind_the_town_holds_them_all(summer: MetricsSQLRepository) -> None:
+async def test_the_list_behind_the_town_holds_them_all(summer: Any) -> None:
     rows = await DrilldownService(summer).get_attendees_for_breakdown(2025, "city", "Denver, CO")
 
     assert {(r.first_name, r.city, r.state) for r in rows} == {("Emma", "Denver", "CO"), ("Liam", "Denver", "CO")}
 
 
 @pytest.mark.asyncio
-async def test_the_name_this_season_gave_the_same_address_wins(
-    summer: MetricsSQLRepository, sql_db: sqlite3.Connection
-) -> None:
+async def test_the_name_this_season_gave_the_same_address_wins(summer: Any, sql_db: sqlite3.Connection) -> None:
     """Staff merged Denver into another name. Another season's name for it is not this one's."""
     sql_db.executemany(
         "INSERT INTO normalized_mappings VALUES (?,?,?,?,?,?,?)",
@@ -81,7 +80,7 @@ async def test_the_name_this_season_gave_the_same_address_wins(
 
 
 @pytest.mark.asyncio
-async def test_a_season_all_named_reads_no_names(summer: MetricsSQLRepository, sql_db: sqlite3.Connection) -> None:
+async def test_a_season_all_named_reads_no_names(summer: Any, sql_db: sqlite3.Connection) -> None:
     sql_db.execute("UPDATE persons SET normalized_city = 'Denver, CO'")
     sql_db.commit()
     asked: list[str] = []
