@@ -86,7 +86,7 @@ func listedNames(t *testing.T, app core.App) []string {
 // wantNames checks that exactly these names are listed, in exactly these seasons.
 func wantNames(t *testing.T, app core.App, when string, years []int, names ...string) {
 	t.Helper()
-	var want []string
+	want := make([]string, 0, len(years)*len(names))
 	for _, year := range years {
 		for _, name := range names {
 			want = append(want, fmt.Sprintf("%d %s", year, name))
@@ -264,7 +264,7 @@ func tokenWith(t *testing.T, app core.App, email string, permissions ...string) 
 	}
 	if users.Fields.GetByName("cached_permissions") == nil {
 		users.Fields.Add(&core.JSONField{Name: "cached_permissions"}, &core.BoolField{Name: "is_admin"})
-		if err := app.Save(users); err != nil {
+		if err = app.Save(users); err != nil {
 			t.Fatalf("save users: %v", err)
 		}
 	}
@@ -272,7 +272,7 @@ func tokenWith(t *testing.T, app core.App, email string, permissions ...string) 
 	user.SetEmail(email)
 	user.SetPassword("correct-horse-battery-staple")
 	user.Set("cached_permissions", permissions)
-	if err := app.Save(user); err != nil {
+	if err = app.Save(user); err != nil {
 		t.Fatalf("save user: %v", err)
 	}
 	token, err := user.NewAuthToken()

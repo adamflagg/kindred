@@ -81,7 +81,7 @@ func begunSeason(re *core.RequestEvent) (int, error) {
 	}
 	primary, err := sync.PrimarySeason(time.Now())
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("the current season is unknown: %w", err)
 	}
 	if !sync.ValidSyncYear(year) || year > primary {
 		return 0, fmt.Errorf("year must be a season up to %d", primary)

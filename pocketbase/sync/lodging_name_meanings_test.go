@@ -19,7 +19,9 @@ func addNamedUnit(t *testing.T, app core.App, code, name string, year int) strin
 }
 
 // addHouse adds a building called name with one room per room code.
-func addHouse(t *testing.T, app core.App, code, name string, year int, rooms ...string) (house string, roomIDs []string) {
+func addHouse(
+	t *testing.T, app core.App, code, name string, year int, rooms ...string,
+) (house string, roomIDs []string) {
 	t.Helper()
 	house = saveRecord(t, app, "lodging_units", map[string]any{
 		"code": code, "name": name, "is_active": true, "is_container": true, "year": year,
@@ -30,26 +32,26 @@ func addHouse(t *testing.T, app core.App, code, name string, year int, rooms ...
 	return house, roomIDs
 }
 
-func previewMeanings(t *testing.T, app core.App, year int) NameMeaningsResult {
+func previewMeanings(t *testing.T, app core.App, year int) *NameMeaningsResult {
 	t.Helper()
 	got, err := PreviewNameMeanings(app, year)
 	if err != nil {
 		t.Fatalf("PreviewNameMeanings(%d): %v", year, err)
 	}
-	return got
+	return &got
 }
 
-func fillMeanings(t *testing.T, app core.App, year int) NameMeaningsResult {
+func fillMeanings(t *testing.T, app core.App, year int) *NameMeaningsResult {
 	t.Helper()
 	got, err := FillNameMeanings(app, year)
 	if err != nil {
 		t.Fatalf("FillNameMeanings(%d): %v", year, err)
 	}
-	return got
+	return &got
 }
 
 // wantLine compares the one line for key; a nil want means the name has no line.
-func wantLine(t *testing.T, got NameMeaningsResult, key string, want *NameMeaning) {
+func wantLine(t *testing.T, got *NameMeaningsResult, key string, want *NameMeaning) {
 	t.Helper()
 	var line *NameMeaning
 	for i := range got.Lines {
@@ -147,7 +149,7 @@ func TestNameMeaningsGiveTheRoomsAnAliasNamesAndKeepTheHouse(t *testing.T) {
 func TestNameMeaningsNameTheHouseOnlyForItsOwnRooms(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	oak, rooms := addHouse(t, app, "oak", "Oak House", 2026, "oak-1")
+	_, rooms := addHouse(t, app, "oak", "Oak House", 2026, "oak-1")
 	elm := addNamedUnit(t, app, "elm", "Elm", 2026)
 	pine, _ := addHouse(t, app, "pine", "Pine House", 2026, "pine-1")
 	addAlias(t, app, "Oak House", []string{elm}, 0, 0)
@@ -158,7 +160,6 @@ func TestNameMeaningsNameTheHouseOnlyForItsOwnRooms(t *testing.T) {
 	wantLine(t, got, "oak house", unitsLine("elm"))
 	wantLine(t, got, "oak", unitsLine("oak-1", "elm"))
 	wantLine(t, got, "pine house", unitsLine("pine"))
-	_ = oak
 }
 
 // The fifth: a house without an alias. A page may show it, and the sync still places nobody there.
@@ -272,7 +273,7 @@ func storedMeanings(t *testing.T, app core.App, year int) map[string]*core.Recor
 	return out
 }
 
-func wantCounts(t *testing.T, got NameMeaningsResult, created, changed, deleted, same int) {
+func wantCounts(t *testing.T, got *NameMeaningsResult, created, changed, deleted, same int) {
 	t.Helper()
 	if got.Created != created || got.Changed != changed || got.Deleted != deleted || got.Same != same {
 		t.Errorf("created, changed, deleted, same = %d, %d, %d, %d; want %d, %d, %d, %d",
