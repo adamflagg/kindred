@@ -827,7 +827,7 @@ describe('B4 (owner 2026-12-08): left sessions, CampMinder cancellations, the cu
     enrolled_session_cm_ids: [],
     became: [
       became({ request_id: 'r7', session_cm_id: S3, ask: 2000 }),
-      became({ request_id: 'r10', session_cm_id: TWR, ask: 585 }),
+      became({ request_id: 'r10', session_cm_id: TWR, ask: 600 }),
     ],
     left_sessions: [
       { session_cm_id: S3, status: 'not_registered', on: null, request_id: 'r7' },

@@ -34,7 +34,7 @@ vi.mock('../../../hooks/camperships/useAidAwardTypePreview', () => ({
                 round1_before: 450,
                 round1_after: 1600,
                 label: 'Full-cost type',
-                extra_amount: 75,
+                extra_amount: 100,
                 cost: 6800,
                 outside_grants: 5300,
                 allows_appeal: false,
@@ -49,7 +49,7 @@ const TYPES = [
   {
     key: 'full_cost_type',
     label: 'Full-cost type',
-    extra_amount: 75,
+    extra_amount: 100,
     allows_appeal: false,
     counts_toward_budget: true,
   },
@@ -143,7 +143,7 @@ describe('AwardTypeForm', () => {
         key: 'full_cost_type',
         label: 'Full-cost type',
         kind: 'full_cost',
-        extra_amount: 75,
+        extra_amount: 100,
       },
     })
     expect(aidPicked('Award type')).toBe('Full-cost type')
@@ -162,7 +162,7 @@ describe('AwardTypeForm', () => {
         key: 'full_cost_type',
         label: 'Full-cost type',
         kind: 'full_cost',
-        extra_amount: 75,
+        extra_amount: 100,
       },
     })
     await userEvent.type(screen.getByLabelText('Note'), 'Again')
