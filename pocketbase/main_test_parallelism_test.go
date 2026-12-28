@@ -165,6 +165,7 @@ var serialGroups = []struct {
 			"TestBuildNormalizationLookupCompositeKeyDedup",
 			"TestNotifyAPIRunCompletedWaitsForTheAPIToAnswer",
 			"TestInvalidateAPICachesNamesTheJobAndReportsFailure",
+			"TestProcessRequestsSaysHowManyWereNotSaved",
 		},
 	},
 	{
