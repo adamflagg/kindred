@@ -450,20 +450,33 @@ func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year 
 	return result, nil
 }
 
-// getCongregationFieldID returns the PocketBase ID for the "HH-Name of Congregation" field
+// getCongregationFieldID returns the PocketBase ID of the congregation question: the one with its
+// CampMinder number, else one with its name (questionName).
 func (n *NormalizeGeographicSync) getCongregationFieldID() (string, error) {
 	records, err := n.App.FindRecordsByFilter(
 		"custom_field_defs",
-		"name = {:name}",
+		"cm_id = {:cm_id} || name = {:name}",
 		"",
-		1,
 		0,
-		dbx.Params{"name": congregationQuestion},
+		0,
+		dbx.Params{"cm_id": congregationQuestionCMID, "name": congregationQuestion},
 	)
-	if err != nil || len(records) == 0 {
+	if err != nil {
+		return "", fmt.Errorf("finding the congregation question: %w", err)
+	}
+	id := ""
+	for _, record := range records {
+		if record.GetInt("cm_id") == congregationQuestionCMID {
+			return record.Id, nil
+		}
+		if id == "" && questionName(record) == congregationQuestion {
+			id = record.Id
+		}
+	}
+	if id == "" {
 		return "", fmt.Errorf("congregation field not found")
 	}
-	return records[0].Id, nil
+	return id, nil
 }
 
 // loadPersonCongregations loads congregation values from person_custom_values

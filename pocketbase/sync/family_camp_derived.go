@@ -705,24 +705,11 @@ func (s *FamilyCampDerivedSync) loadFieldDefinitions(_ context.Context) (map[str
 		return nil, fmt.Errorf("querying field definitions: %w", err)
 	}
 
-	// Registered request fields resolve to the registry's canonical name rather
-	// than the one CampMinder currently reports, so a rename cannot disconnect
-	// an answer from the switch arm that routes it. Built from the same slice
-	// LodgingRequestFieldNames exposes; done inline here to avoid a second pass
-	// over custom_field_defs we have already loaded.
-	canonical := make(map[int]string, len(lodgingRequestFields))
-	for _, f := range lodgingRequestFields {
-		canonical[f.CMID] = f.Name
-	}
-
+	// questionName and not the name CampMinder reports, so a rename cannot disconnect an answer from
+	// the arm that routes it.
 	for _, record := range records {
-		cmID := record.GetInt("cm_id")
-		if registered, ok := canonical[cmID]; ok {
-			result[record.Id] = registered
-			continue
-		}
-		name := normalizeFieldName(record.GetString("name"))
-		if isFamilyCampField(name) || extraFieldCMIDs[cmID] {
+		name := questionName(record)
+		if isFamilyCampField(name) || extraFieldCMIDs[record.GetInt("cm_id")] {
 			result[record.Id] = name
 		}
 	}
@@ -739,17 +726,12 @@ func (s *FamilyCampDerivedSync) loadFieldDefinitions(_ context.Context) (map[str
 // CampMinder spelled it inconsistently (Housing Accomodation, one m, is the
 // Adult-partition twin of Housing Accommodation).
 //
-// Scope: these ids govern only whether a definition is ADMITTED into the field
-// map. Routing is handled separately, and for the fields that carry a request or
-// a housing flag it now goes through lodgingRequestFields, which resolves the
-// canonical display name from the cm_id — so a rename survives admission AND
-// routing. What is left here is the residue: fields admitted by id whose routing
-// is either by name heuristic or, for the two medical narratives, by a name-keyed
-// lookup in processMedical.
+// These ids only ADMIT a definition into the field map. What the code calls it, and so where its
+// answer goes, comes from questionName, which knows every one of them by number too: a rename
+// survives admission and routing alike.
 //
-// The entries duplicated in lodgingRequestFields are kept rather than deleted:
-// admission runs first, and leaving a field's admission dependent on the routing
-// registry would couple two things that fail differently.
+// The entries stay though questionNames has them all: that list also holds questions this job does not
+// read, so being in it can't be what admits a question here.
 var extraFieldCMIDs = map[int]bool{
 	274057: true, // Housing Accommodation        (Camper) — successor to FAM Camp-Accommodation
 	274055: true, // Housing Accomodation  (sic)  (Adult)
@@ -2028,13 +2010,12 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 //
 // "Housing Accommodation-Yes" (cm_id 274058) is the Camper partition and
 // "Accommodation-Explain" (224987) the Adult twin. The remaining two are
-// DEFENSIVE successors, not fields that exist today: admission is by cm_id
-// (extraFieldCMIDs) and survives a CampMinder rename, but routing is by display
-// name and does not, so a rename silently stops population with no error. The
-// gate's own arm already carries three generations for the same reason, and
-// CampMinder's one-m misspelling of "Accomodation" is real -- it is how the
-// live Adult gate is spelled -- so it is the likeliest shape a successor takes.
-// A name here that never appears costs nothing: nothing is admitted under it.
+// DEFENSIVE successors, not fields that exist today. A rename needs neither: both
+// questions are known by number (questionNames). They are for a question made
+// again, whose number is new: it is found by its name, and CampMinder's one-m
+// misspelling of "Accomodation" is real -- it is how the live Adult gate is
+// spelled -- so it is the likeliest shape a successor takes. A name here that
+// never appears costs nothing: nothing is admitted under it.
 var accommodationExplainFieldNames = []string{
 	"Housing Accommodation-Yes",
 	"Accommodation-Explain",

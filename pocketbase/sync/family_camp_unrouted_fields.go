@@ -12,8 +12,9 @@ import (
 // added or renamed, and Sync warns about it by name (kindred#2624): until this
 // existed, "nobody wants it" and "nobody noticed it" looked the same.
 //
-// Both are keyed by name, as the routing is. A renamed question therefore shows
-// up here on the run that stops storing it.
+// Both are keyed by name, as the routing is. A question listed as not used that
+// CampMinder renames shows up here on the next run. A routed one does not: it is
+// known by its number (questionNames) and keeps its name here.
 
 // routedFamilyCampFields names every question whose answer this sync stores.
 //

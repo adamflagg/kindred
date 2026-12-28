@@ -394,7 +394,7 @@ func seedDryRunFixture(t *testing.T, app core.App, year int) {
 	}{
 		{fdAdult1, 219270, "Family Camp Adult 1"},
 		{fdETA, 36529, "Family Camp-Trans ETA"},
-		{fdMedAdd, 60414, "Family Medical-Additional"},
+		{fdMedAdd, 36874, "Family Medical-Additional"},
 	} {
 		rec := core.NewRecord(defCol)
 		rec.Id = def.id

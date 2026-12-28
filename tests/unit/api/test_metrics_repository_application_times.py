@@ -33,6 +33,9 @@ async def test_times_by_camper_from_the_registration_form_fields_only() -> None:
     times = await repo.fetch_application_times(2026)
 
     assert times == {1001: ["2025-11-12T18:05:00+00:00", "2025-11-12T18:06:00+00:00"]}
+    questions = tables["custom_field_defs"].get_full_list.call_args.kwargs["query_params"]["filter"]
+    named = 'name = "CA-Donation amount" || name = "CA-FinancialAssistanceInterest"'
+    assert questions.startswith(f"cm_id = 78044 || cm_id = 28905 || (({named}) && cm_id != ")
     query = tables["person_custom_values"].get_full_list.call_args.kwargs["query_params"]
     assert "year = 2026" in query["filter"]
     assert 'field_definition = "fd_aid"' in query["filter"]
