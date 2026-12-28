@@ -272,6 +272,23 @@ describe('CardEditor (§4.6: the editor in place on the request card)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  // Bug 184 again: with nothing typed the exit didn't wait, though Enter had sent a save.
+  it('waits for a save in flight before an exit, even with nothing typed', async () => {
+    mode = 'manual'
+    const ref = createRef<CardEditorHandle>()
+    render(<CardEditor ref={ref} request={request} page={page} kind="appeal" onClose={onClose} />)
+    await userEvent.keyboard('{Enter}')
+    act(() => ref.current?.leave(go))
+    expect(go).not.toHaveBeenCalled()
+    settle(new Error('The server said no'))
+    expect(go).not.toHaveBeenCalled()
+    expect(screen.getByText('The server said no')).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    act(() => ref.current?.leave(go))
+    settle()
+    expect(go).toHaveBeenCalledTimes(1)
+  })
+
   // Owner 12-26 (209): the server writes nothing for the amount already there, and its note went with it.
   describe('a save that changed nothing', () => {
     const decided = householdRequest(

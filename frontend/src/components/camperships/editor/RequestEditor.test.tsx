@@ -784,4 +784,40 @@ describe('RequestEditor on an ask already keyed: its own note', () => {
     rerender(<RequestEditor {...props} initialNote="Father called" />)
     expect(screen.getByLabelText('Note')).toHaveValue('Mother called twice')
   })
+
+  // Each field follows on its own, so correcting one never sends a colleague's old value back in the other.
+  it("follows a colleague's note while only the amount is typed", async () => {
+    const { onSave, rerender, ...props } = setup({
+      initialAmount: 1200,
+      initialNote: 'Mother called',
+    })
+    await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+    await userEvent.type(screen.getByLabelText('Round 2 ask'), '1300')
+    rerender(<RequestEditor {...props} onSave={onSave} initialNote="Father called" />)
+    expect(screen.getByLabelText('Note')).toHaveValue('Father called')
+    await userEvent.keyboard('{Enter}')
+    expect(onSave).toHaveBeenCalledWith({ amount: 1300, reason: 'Father called' })
+  })
+
+  it("follows a colleague's amount, priced again, while only the note is typed", async () => {
+    const { onSave, onAmountChange, rerender, ...props } = setup({
+      initialAmount: 1200,
+      initialNote: 'Mother called',
+    })
+    await userEvent.type(screen.getByLabelText('Note'), ' twice')
+    expect(onAmountChange).not.toHaveBeenCalled()
+    rerender(
+      <RequestEditor
+        {...props}
+        onSave={onSave}
+        onAmountChange={onAmountChange}
+        initialAmount={1300}
+      />
+    )
+    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1300')
+    expect(onAmountChange).toHaveBeenCalledTimes(1)
+    expect(onAmountChange).toHaveBeenCalledWith(1300)
+    await userEvent.keyboard('{Enter}')
+    expect(onSave).toHaveBeenCalledWith({ amount: 1300, reason: 'Mother called twice' })
+  })
 })

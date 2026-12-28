@@ -1777,7 +1777,13 @@ describe('ticks (§4.10, §5.2)', () => {
                     ...r,
                     rounds: [
                       r.rounds[0] as ApiAidRound,
-                      roundOut(2, 'needs_offer', { ask: 1300, decided: 1040 }),
+                      // The server answers with the day and the note just saved.
+                      roundOut(2, 'needs_offer', {
+                        ask: 1300,
+                        asked_on: '2027-04-09',
+                        ask_note: 'Family emailed (Apr 9)',
+                        decided: 1040,
+                      }),
                     ],
                   }
                 : r

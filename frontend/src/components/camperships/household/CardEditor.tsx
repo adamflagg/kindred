@@ -142,7 +142,9 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
     leave: (go) => {
       const report = lastReport.current
       if (report === null) {
-        go()
+        // Enter can send the figure as it stands: its refusal must be seen too (bug 184).
+        if (writing.isPending) goAfter.current ??= go
+        else go()
         return
       }
       if (report.save === null) {

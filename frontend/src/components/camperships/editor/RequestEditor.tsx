@@ -298,28 +298,43 @@ export function RequestEditor(props: RequestEditorProps) {
   const advanced = useRef<{ saved: Baseline; before: Baseline } | null>(null)
   const parsed = parseMoneyInput(raw)
 
-  const untouched =
-    reason === base.note &&
-    (parsed.kind === 'ok'
+  const noteUntouched = reason === base.note
+  const amountUntouched =
+    parsed.kind === 'ok'
       ? parsed.amount === base.amount
-      : parsed.kind === 'empty' && base.amount === null)
+      : parsed.kind === 'empty' && base.amount === null
+  const untouched = noteUntouched && amountUntouched
 
+  // Each field follows a refetch on its own while nothing is typed in it, so correcting one never
+  // writes a colleague's old value back in the other.
+  const [followed, setFollowed] = useState<{ readonly amount: number | null } | null>(null)
   if (props.initialAmount !== seenInitial) {
-    setSeenInitial(props.initialAmount)
-    if (untouched) {
-      setRaw(props.initialAmount === null ? '' : String(props.initialAmount))
-      setBase({ amount: props.initialAmount, note: base.note })
+    const amount = props.initialAmount
+    setSeenInitial(amount)
+    if (amountUntouched) {
+      setRaw(amount === null ? '' : String(amount))
+      setBase((b) => ({ ...b, amount }))
+      // Not after this editor's own save: that amount is on screen, and priced, already.
+      if (amount !== base.amount) setFollowed({ amount })
     }
   }
-  // The note keyed with it follows a refetch the same way, so a correction never writes an old one back.
   if (props.initialNote !== seenNote) {
-    setSeenNote(props.initialNote)
-    if (untouched && props.initialNote !== undefined) {
-      const note = props.initialNote
+    const note = props.initialNote
+    setSeenNote(note)
+    if (noteUntouched && note !== undefined) {
       setReason(note)
       setBase((b) => ({ ...b, note }))
     }
   }
+
+  const priceTo = useRef(props.onAmountChange)
+  useEffect(() => {
+    priceTo.current = props.onAmountChange
+  })
+  // An amount that changed under the editor is priced like a typed one: the award shown is its own.
+  useEffect(() => {
+    if (followed !== null) priceTo.current(followed.amount)
+  }, [followed])
 
   useEffect(() => {
     amountRef.current?.focus()
