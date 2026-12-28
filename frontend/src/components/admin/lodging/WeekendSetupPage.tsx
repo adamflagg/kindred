@@ -26,6 +26,7 @@ import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
 import { WEEKEND_SETUP_PATH, cabinsToMeasure } from '../../../config/weekendSetup'
+import { useUnresolvedNames } from '../../../hooks/useUnresolvedNames'
 import { PageBand } from '../../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { keepSeason } from '../../../utils/programUrls'
@@ -72,6 +73,8 @@ export function WeekendSetupPage() {
   // page — a mistyped URL should not look like a broken feature.
   const active: SectionId = isSectionId(section) ? section : 'units'
 
+  const namesWaiting = useUnresolvedNames().data?.length ?? 0
+
   // A board's notes stay in view while it scrolls, and the browser keeps the scroll of the page that was left: without
   // this a link from far down a board opened the end of this page. Back, Forward and a reload keep their own place.
   const [arrivedBy] = useState(useNavigationType())
@@ -99,6 +102,7 @@ export function WeekendSetupPage() {
               active={isActive}
               aria-current={isActive ? 'page' : undefined}
               icon={entry.icon}
+              count={entry.id === 'unresolved' && namesWaiting > 0 ? namesWaiting : undefined}
             >
               {entry.label}
             </PageTab>

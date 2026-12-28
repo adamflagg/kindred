@@ -7,6 +7,7 @@
  * `useJotformAdmin.test.tsx` and `useJotformPull.test.tsx`.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,7 +36,12 @@ const pull = { pull: vi.fn(), isPulling: false }
 const save = { mutateAsync: vi.fn(), isPending: false }
 const act = { mutate: vi.fn(), isPending: false }
 const forms = { data: undefined as unknown, isLoading: false, error: null as Error | null }
-const queue = { data: undefined as unknown, isLoading: false, error: null as Error | null }
+const queue = {
+  data: undefined as unknown,
+  isLoading: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
+}
 vi.mock('../../../hooks/useJotformAdmin', () => ({
   useJotformForms: () => forms,
   useJotformQueue: () => queue,
@@ -446,6 +452,40 @@ describe('JotformPanel — the queue lives on the weekend (kindred#2828 ruling 2
       '/weekend/1000003/requests'
     )
     expect(screen.getByTestId('jotform-requests-link')).toHaveTextContent('No filings need a guest')
+  })
+})
+
+describe('JotformPanel — when the list of filings is not there', () => {
+  const line = () => screen.getByTestId('jotform-requests-link')
+  afterEach(() => {
+    queue.isLoading = false
+    queue.error = null
+  })
+
+  it('says it could not be loaded, never that no filing needs a guest', async () => {
+    queue.data = undefined
+    queue.error = new Error('network')
+    renderPanel()
+    expect(line()).not.toHaveTextContent(/need/)
+    expect(screen.getByText(/filings that need a guest could not be loaded/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Requests tab/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(queue.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('says nothing about filings while the list loads', () => {
+    queue.data = undefined
+    queue.isLoading = true
+    renderPanel()
+    expect(line()).not.toHaveTextContent(/need/)
+    expect(screen.queryByText(/could not be loaded/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps the number it had when a refresh fails, and says so', () => {
+    queue.error = new Error('network')
+    renderPanel()
+    expect(line()).toHaveTextContent('1 filing needs a guest')
+    expect(screen.getByText(/last refresh failed/i)).toBeInTheDocument()
   })
 })
 

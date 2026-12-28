@@ -15,6 +15,9 @@
  * are the ones that alias already names, offers to extend it instead — one
  * alias per name rather than two with the same units.
  *
+ * SEASONS: the one picked in the header and the one before it, with a line on top
+ * that says which (kindred#2762). The number on the tab counts the same rows.
+ *
  * SCOPE: this reads `lodging_ingest_issues` filtered to `kind =
  * "unresolved_alias"`. The other six kinds (ambiguous session, unknown party,
  * write failure…) are real ingest problems but none is fixable by mapping a
@@ -22,7 +25,7 @@
  * They are deliberately not shown here.
  */
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Info } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import toast from '../../../kit/toast'
@@ -31,10 +34,10 @@ import { EmptyPanel, StateLine } from '../../../kit/States'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
 import { useLodgingUnits } from '../../../hooks/useLodgingUnits'
+import { useUnresolvedNames } from '../../../hooks/useUnresolvedNames'
 import {
   extendAliasForIssue,
   ignoreIngestIssue,
-  listUnresolvedAliasIssues,
   mapUnresolvedAlias,
 } from '../../../services/lodgingCrud'
 import type {
@@ -42,11 +45,7 @@ import type {
   LodgingIngestIssueRecord,
   LodgingUnitRecord,
 } from '../../../types/lodging'
-import {
-  invalidateLodgingRegistryQueries,
-  queryKeys,
-  userDataOptions,
-} from '../../../utils/queryKeys'
+import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { AliasUnitPicker } from './AliasUnitPicker'
 import {
@@ -68,28 +67,27 @@ export function UnresolvedAliasQueue() {
   const queryClient = useQueryClient()
   const { currentYear } = useCurrentYear()
 
-  // CurrentYearContext returns the literal 0 until the backend supplies the
-  // configured year. PocketBase answers `year = 0` with a successful `200
-  // []` rather than an error, so without this gate a cold load would render
-  // an empty queue as if there were genuinely nothing to resolve.
-  // FETCH gate for queueQuery below (`enabled: yearReady`), and RENDER guard
-  // for both queries — including unitsQuery, which gates its own fetch on
-  // year-readiness internally (see useLodgingUnits.ts) and does not take
-  // yearReady as an argument. A disabled TanStack query is `isLoading ===
-  // false` (pending but idle -- nothing is fetching) with `data === undefined`,
-  // which is indistinguishable from a settled empty result to every consumer
-  // below, so the render guard is still needed here separately from the fetch
-  // gate.
+  // RENDER guard for the reads below, which each gate their own fetch on it. A
+  // disabled TanStack query is `isLoading === false` with `data === undefined`,
+  // indistinguishable from a settled empty result: a cold load would read as
+  // genuinely nothing to resolve.
   const yearReady = currentYear > 0
 
-  const queueQuery = useQuery({
-    queryKey: queryKeys.lodgingIngestIssues(currentYear),
-    ...userDataOptions,
-    queryFn: () => listUnresolvedAliasIssues(currentYear),
-    enabled: yearReady,
+  const queueQuery = useUnresolvedNames()
+  // A name is mapped to its own season's units: an alias resolves only in a
+  // season its unit has a record for.
+  const rows = queueQuery.data ?? []
+  const thisSeason = useLodgingUnits()
+  const lastSeason = useLodgingUnits({
+    year: currentYear - 1,
+    enabled: yearReady && rows.some((row) => row.year !== currentYear),
   })
-  const unitsQuery = useLodgingUnits()
   const aliasesQuery = useLodgingAliases()
+
+  // What a row's form needs stays, once here, when a later read of it fails: the
+  // form keeps the pick, under one line. A first read that fails is told on the row.
+  const formReads = rows.length === 0 ? [] : [thisSeason, lastSeason, aliasesQuery]
+  const staleRead = formReads.find((read) => read.isError && read.data !== undefined)
 
   const refresh = () => {
     invalidateLodgingRegistryQueries(queryClient)
@@ -114,13 +112,15 @@ export function UnresolvedAliasQueue() {
   return (
     <QueryGuard
       isLoading={queueQuery.isLoading || !yearReady}
-      error={queueQuery.error}
+      error={queueQuery.error ?? staleRead?.error ?? null}
       data={queueQuery.data}
       label="unresolved cabin names"
-      onRetry={() => void queueQuery.refetch()}
+      onRetry={() => {
+        for (const read of [queueQuery, ...formReads]) if (read.isError) void read.refetch()
+      }}
       emptyMessage="No unresolved cabin names. Other kinds of ingest issue are not shown here."
     >
-      {(rows) =>
+      {() =>
         rows.length === 0 ? (
           // QueryGuard's emptyMessage only fires on `!data`, and an empty array
           // is truthy — without this the settled-empty case renders a blank
@@ -131,53 +131,76 @@ export function UnresolvedAliasQueue() {
           />
         ) : (
           <div className="flex flex-col gap-4">
-            {rows.map((row) => (
-              <Card key={row.id} pad="4" className="flex flex-col gap-3">
-                <div>
-                  <p className="text-foreground font-mono text-sm font-semibold">{row.raw_value}</p>
-                  <p className="text-muted-foreground text-xs">{row.source_field}</p>
-                  <p className="text-muted-foreground text-xs">
-                    Seen {row.occurrences}× · {row.year}
-                  </p>
-                </div>
+            <p data-testid="unresolved-names-seasons" className="text-muted-foreground text-sm">
+              {seasonsLine(rows, currentYear)}
+            </p>
+            {rows.map((row) => {
+              const unitsQuery = row.year === currentYear ? thisSeason : lastSeason
+              const unitsFailed = unitsQuery.isError && unitsQuery.data === undefined
+              const aliasesFailed = aliasesQuery.isError && aliasesQuery.data === undefined
+              return (
+                <Card key={row.id} pad="4" className="flex flex-col gap-3">
+                  <div>
+                    <p className="text-foreground font-mono text-sm font-semibold">
+                      {row.raw_value}
+                    </p>
+                    <p className="text-muted-foreground text-xs">{row.source_field}</p>
+                    <p className="text-muted-foreground text-xs">
+                      Seen {row.occurrences}× · {row.year}
+                    </p>
+                  </div>
 
-                {/* The picker is this screen's only mapping action, so a failed
+                  {/* The picker is this screen's only mapping action, so a failed
                     fetch has to say so. Coerced to [], the row renders with
                     nothing to pick and a disabled button, which reads as the
                     queue being broken rather than as a fetch that failed. The
                     alias list is needed too: without it a mapping cannot be
                     checked against the name's other aliases. "Not a cabin"
                     still works — it needs neither. */}
-                {unitsQuery.isError || aliasesQuery.isError ? (
-                  <>
-                    <StateLine tone="error">
-                      {unitsQuery.isError
-                        ? 'The units could not be loaded, so this name cannot be mapped right now.'
-                        : 'The cabin-name aliases could not be loaded, so this name cannot be mapped right now.'}
-                    </StateLine>
-                    <div>{notACabin(row)}</div>
-                  </>
-                ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
-                  <>
-                    <StateLine loading>Loading units…</StateLine>
-                    <div>{notACabin(row)}</div>
-                  </>
-                ) : (
-                  <MappingControls
-                    row={row}
-                    units={unitsQuery.items}
-                    aliases={aliasesQuery.data ?? []}
-                    onDone={refresh}
-                    secondaryAction={notACabin(row)}
-                  />
-                )}
-              </Card>
-            ))}
+                  {unitsFailed || aliasesFailed ? (
+                    <>
+                      <StateLine tone="error">
+                        {unitsFailed
+                          ? 'The units could not be loaded, so this name cannot be mapped right now.'
+                          : 'The cabin-name aliases could not be loaded, so this name cannot be mapped right now.'}
+                      </StateLine>
+                      <div>{notACabin(row)}</div>
+                    </>
+                  ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
+                    <>
+                      <StateLine loading>Loading units…</StateLine>
+                      <div>{notACabin(row)}</div>
+                    </>
+                  ) : (
+                    <MappingControls
+                      row={row}
+                      units={unitsQuery.items}
+                      aliases={aliasesQuery.data ?? []}
+                      onDone={refresh}
+                      secondaryAction={notACabin(row)}
+                    />
+                  )}
+                </Card>
+              )
+            })}
           </div>
         )
       }
     </QueryGuard>
   )
+}
+
+/** "3 names wait: 2 from 2027 and 1 from last season, 2026." */
+function seasonsLine(rows: LodgingIngestIssueRecord[], season: number): string {
+  const current = rows.filter((row) => row.year === season).length
+  const earlier = rows.length - current
+  const last = `last season, ${String(season - 1)}`
+  const wait = rows.length === 1 ? '1 name waits' : `${String(rows.length)} names wait`
+  if (current > 0 && earlier > 0) {
+    return `${wait}: ${String(current)} from ${String(season)} and ${String(earlier)} from ${last}.`
+  }
+  const all = rows.length === 1 ? '' : 'all '
+  return `${wait}, ${all}from ${current > 0 ? String(season) : last}.`
 }
 
 /** Unit codes are the cross-season identity: an alias stores whichever season's ids it was written with. */

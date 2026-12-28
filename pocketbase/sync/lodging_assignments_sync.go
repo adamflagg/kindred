@@ -210,9 +210,8 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	// Resolve is all-or-nothing on (code, year), so every alias's stored
 	// member id -- still pointing at whatever year it was last authored
 	// against -- misses. Left unguarded that unresolves every cabin: each
-	// distinct raw string queues an unresolved_alias work-queue item that
-	// never self-clears (IssueRecorder.Flush only sets is_resolved on
-	// create), and writeHistory on the unresolved path is unconditional, so
+	// distinct raw string queues an unresolved_alias work-queue item staff
+	// cannot fix by mapping it, and writeHistory on the unresolved path is unconditional, so
 	// every run appends another lodging_assignment_history row per household.
 	// Skip and return nil -- one unseeded season must not fail the whole sync
 	// run. Two distinguishable messages, because they call for different

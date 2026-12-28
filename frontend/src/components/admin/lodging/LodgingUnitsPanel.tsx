@@ -110,6 +110,8 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
 
   const unitsQuery = useLodgingUnits()
   const areasQuery = useLodgingAreas()
+  // Not `isSuccess`: that turns false when a later read fails, and would take the open form, with what is typed in it, away.
+  const areasLoaded = areasQuery.data !== undefined
 
   /**
    * Move FOCUS into the editor form in the cases Modal cannot cover. Modal's
@@ -117,7 +119,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
    * flip of `editor.isOpen`, `appear` included), so this effect exists for
    * the two paths that flip no open state:
    *
-   * 1. `areasQuery.isSuccess` resolving AFTER the dialog opened — until the
+   * 1. The areas loading AFTER the dialog opened — until the
    *    areas resolve, the dialog holds the "Loading areas…" paragraph and
    *    there is nothing to focus; when the real form mounts, this pulls
    *    focus off the trigger behind the backdrop.
@@ -132,7 +134,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   useEffect(() => {
     if (!editor.isOpen) return
     formRef.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
-  }, [editor.isOpen, editor.nonce, areasQuery.isSuccess])
+  }, [editor.isOpen, editor.nonce, areasLoaded])
 
   // Opened for a cabin: bring the first one into view, once per address, so a later read of the list never pulls the
   // page back. After the areas, which decide where each row stands.
@@ -262,7 +264,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
           what makes a FAILED areas fetch dangerous: every unit collapses into
           one unnamed group, which reads as data loss rather than as a fetch
           that failed. The rows stay — only the grouping is untrustworthy. */}
-      {areasQuery.isError && (
+      {areasQuery.isError && !areasLoaded && (
         <p className="text-sm text-red-600 dark:text-red-400">
           The areas could not be loaded, so these units are not grouped by zone and no unit can be
           edited.
@@ -329,7 +331,7 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
             {/* Area is a required relation with no blank option, so a form
                 opened against an empty area list can only end in a server
                 rejection the staffer reads as their own mistake. */}
-            {areasQuery.isSuccess ? (
+            {areasLoaded ? (
               /* Keyed on the per-open nonce so React remounts rather than
                  reusing the same instance. The nonce covers BOTH hazards: a
                  record switch while open (the useState initialisers never
@@ -374,7 +376,8 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
 
       <QueryGuard
         isLoading={unitsQuery.isLoading || !yearReady}
-        error={unitsQuery.error}
+        // The areas count once they have loaded: until then the line above names them.
+        error={unitsQuery.error ?? (areasLoaded ? areasQuery.error : null)}
         // Deliberately `.data`, not `.items` — QueryGuard's empty-vs-loading
         // branch below keys on `!data`. `.items` coerces to `[]` while
         // pending, which reads to QueryGuard as a settled empty result and
@@ -382,7 +385,10 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
         // warning on `UseLodgingUnitsResult.data` in useLodgingUnits.ts.
         data={unitsQuery.data}
         label="lodging units"
-        onRetry={unitsQuery.refetch}
+        onRetry={() => {
+          if (unitsQuery.isError) unitsQuery.refetch()
+          if (areasQuery.isError) areasQuery.refetch()
+        }}
         emptyMessage="No lodging units yet."
       >
         {(units) =>

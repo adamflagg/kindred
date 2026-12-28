@@ -124,7 +124,7 @@ describe('createLodgingAlias', () => {
 })
 
 describe('listUnresolvedAliasIssues', () => {
-  it('reads the ingest work queue, unresolved alias rows only, for one season', async () => {
+  it('reads the ingest work queue, unresolved alias rows only', async () => {
     await listUnresolvedAliasIssues(2026)
 
     expect(collection).toHaveBeenCalledWith('lodging_ingest_issues')
@@ -132,6 +132,13 @@ describe('listUnresolvedAliasIssues', () => {
     expect(options.filter).toContain('year = 2026')
     expect(options.filter).toContain('kind = "unresolved_alias"')
     expect(options.filter).toContain('is_resolved = false')
+  })
+
+  it('reads the season before too, and lists the newer season first (#2762)', async () => {
+    await listUnresolvedAliasIssues(2027)
+    const [options] = getFullList.mock.calls[0] as [{ filter: string; sort: string }]
+    expect(options.filter).toContain('(year = 2027 || year = 2026) &&')
+    expect(options.sort).toBe('-year,-occurrences,raw_value')
   })
 })
 

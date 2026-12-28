@@ -271,23 +271,21 @@ export async function deleteLodgingAlias(id: string): Promise<void> {
 // ── Ingest work queue ─────────────────────────────────────────────────────────
 
 /**
- * The open unresolved-cabin-name queue.
+ * The open unresolved-cabin-name queue: the season asked for and the one before it.
  *
- * Filtered to `kind = "unresolved_alias"` because the other six kinds
- * (ambiguous sessions, unknown parties, write failures…) are not fixable by
- * mapping a name to a unit, and mixing them into this list would offer staff
- * an action that cannot resolve the row.
- */
-/**
- * Already wrong before this change: `lodging_ingest_issues` has carried a
- * required `year` since 1500000122 and this read never used it. With one
- * season loaded that was invisible; the moment lodging_units.year exists this
- * queue would show every season's unresolved cabin names in one list.
+ * Both, because a name typed last season leaves its guest without a cabin there, and in autumn
+ * the header already stands on the new season, where nobody would see it (owner ruling
+ * 2026-12-26, kindred#2762). The sync keeps exactly those two seasons up to date.
+ *
+ * Filtered to `kind = "unresolved_alias"` because the other kinds (ambiguous sessions, unknown
+ * parties, write failures…) are not fixable by mapping a name to a unit, and mixing them into
+ * this list would offer staff an action that cannot resolve the row. Names only cancelled people
+ * typed are left out by the sync itself: a row names no party.
  */
 export async function listUnresolvedAliasIssues(year: number): Promise<LodgingIngestIssueRecord[]> {
   return pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
-    filter: `year = ${year} && kind = "unresolved_alias" && is_resolved = false`,
-    sort: '-occurrences,raw_value',
+    filter: `(year = ${year} || year = ${year - 1}) && kind = "unresolved_alias" && is_resolved = false`,
+    sort: '-year,-occurrences,raw_value',
   })
 }
 
