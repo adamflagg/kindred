@@ -16,6 +16,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
+import { awardsNotRecordedWords } from '../shell/AwardsNotRecorded'
 import { BASIS_WORDS } from './basis'
 import type { ReportHeading } from '../../../kit/report'
 import {
@@ -272,7 +273,8 @@ export function programsNotes(programs: {
 }
 
 export function programsHeading(programs: ApiAidPrograms): ReportHeading {
-  const notes = programsNotes(programs)
+  const unrecorded = awardsNotRecordedWords(programs)
+  const notes = [...(unrecorded === null ? [] : [unrecorded]), ...programsNotes(programs)]
   return {
     title: 'By session',
     season: programs.year,

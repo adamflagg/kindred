@@ -12,9 +12,9 @@ the screen): the pool grouping and subtotals, the Round 3 columns and total awar
   a request         counts once, in its own session (a request is one camper × one session, or one household ×
                     one Family Camp session; a camper at two sessions is two requests), under that session's pool;
                     a request with no rules session counts in its home pool's "session not matched" row.
-  apps, requested   as Statistics (D72): received requests, cancelled included; their asks capped as Statistics'
-                    round chips (owner A1/A2, 2026-10-09: at most the cost less the awards posted before the
-                    round), with the asks as keyed beside them for the CSV and Copy (A3).
+  apps, requested   as Statistics (D72, owner 234): received requests, cancelled included, but not the camp's
+                    match alone; their asks capped as Statistics' round chips (owner A1/A2, 2026-10-09: at most the
+                    cost less the awards posted before the round), with the asks as keyed beside them for the CSV and Copy (A3).
   awarded           as Statistics (D80, D129): Posted on live requests, net of clawback.
   average request   requested ÷ requests with an ask; average award: awarded ÷ requests with an award (D80, labelled,
                     O-930-16; the sheet divided by every app).
@@ -38,7 +38,7 @@ from decimal import Decimal
 from typing import Final, Literal
 
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import ReportRequest, average, capped_ask, in_round, is_capped
+from bunking.financial_aid.reports.facts import ReportRequest, average, capped_ask, in_round, is_application, is_capped
 from bunking.financial_aid.scenarios.committee import pct
 from bunking.session_order import SessionLike, session_order
 
@@ -55,8 +55,8 @@ def block_counts_in(request: ReportRequest, n: int) -> frozenset[ProgramsCount]:
     is 0 on a request that isn't live (D129)."""
     if not request.counts_as_received or not in_round(request, n):
         return frozenset()
-    found: set[ProgramsCount] = {"apps"}
-    if request.asked((n,)) is not None:
+    found: set[ProgramsCount] = {"apps"} if is_application(request) else set()
+    if is_application(request) and request.asked((n,)) is not None:
         found.add("asks")
     if request.awarded((n,)) > 0:
         found.add("awarded")
@@ -155,9 +155,10 @@ class ProgramsTable:
 def _block(requests: Sequence[ReportRequest], n: int) -> RoundBlock:
     members = [r for r in requests if in_round(r, n)]
     requested = requested_as_typed = live_asked = awarded = ZERO
-    asks = awarded_count = 0
+    apps = asks = awarded_count = 0
     for request in members:
         found = block_counts_in(request, n)
+        apps += "apps" in found
         asks += "asks" in found
         awarded_count += "awarded" in found
         # Owner A1/A2 (2026-10-09): Statistics' round chip, the round's ask at most the cost less the awards before
@@ -168,7 +169,7 @@ def _block(requests: Sequence[ReportRequest], n: int) -> RoundBlock:
             live_asked += in_budget  # A5: % awarded divides by the same capped asks
         awarded += request.awarded((n,))
     return RoundBlock(
-        apps=len(members),
+        apps=apps,
         requested=requested,
         requested_as_typed=requested_as_typed,
         asks=asks,

@@ -19,6 +19,7 @@ import {
   STATISTICS_ALL_TABLES,
   STATISTICS_PAST,
   STATISTICS_THROUGH,
+  STATISTICS_UNRECORDED,
 } from './statisticsFixtures'
 import { StatisticsTab } from './StatisticsTab'
 
@@ -825,5 +826,67 @@ describe('StatisticsTab as the final mock draws it (ux3 statistics)', () => {
     const table = await screen.findByRole('table', { name: 'By session' })
     const subtotal = within(table).getByText('Pool A subtotal')
     expect(subtotal.className).toContain('line-clamp-2')
+  })
+})
+
+describe('a season whose awards were never recorded by request (owner 232)', () => {
+  const VIEW_2025 = { year: 2025, asOf: { kind: 'live' } as const }
+  const render2025 = (path = '/aid/reports/statistics?year=2025') =>
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <StatisticsTab view={VIEW_2025} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+  beforeEach(() => {
+    statistics = () => json(STATISTICS_UNRECORDED)
+  })
+
+  it('draws a dash for what was given and one line that opens Year over year', async () => {
+    render2025()
+    const table = await screen.findByRole('table', { name: 'By tier' })
+    const total = within(table).getByText('Table A · Round 1').closest('tr') as HTMLElement
+    expect(within(total).getByText('$44,000')).toBeInTheDocument() // what families asked stays
+    // Awarded, Avg award, Awards, then % of ask and % incl. grants (the label spans four columns)
+    const cells = [...total.querySelectorAll('td')].map((td) => td.textContent)
+    expect([...cells.slice(5, 8), ...cells.slice(9)]).toEqual(['—', '—', '—', '—', '—'])
+    const line = screen.getByTestId('awards-not-recorded')
+    expect(line).toHaveTextContent(
+      "Awards for 2025 weren't recorded request by request, so they show as — here. Year over year › has the season's totals."
+    )
+    expect(within(line).getByRole('link', { name: 'Year over year ›' })).toHaveAttribute(
+      'href',
+      '/aid/reports/year-over-year?year=2025'
+    )
+    // never "No aid recipient has cancelled.": nobody recorded who had an award
+    expect(screen.queryByText('No aid recipient has cancelled.')).toBeNull()
+    expect(screen.getByText('Not recorded for 2025.')).toBeInTheDocument()
+  })
+
+  it('says so in the CSV too', async () => {
+    render2025()
+    await screen.findByRole('table', { name: 'By tier' })
+    await userEvent.click(screen.getAllByRole('button', { name: 'Download CSV' })[0] as HTMLElement)
+    expect(downloadCsv.mock.calls[0]?.[0]).toContain(
+      "Awards for 2025 weren't recorded request by request"
+    )
+  })
+
+  it('says so over the session rows', async () => {
+    programs = { ...PROGRAMS_TWO_POOLS, year: 2025, awards_recorded: false }
+    render2025('/aid/reports/statistics?year=2025&rows=session')
+    await screen.findByRole('table', { name: 'By session' })
+    expect(screen.getByTestId('awards-not-recorded')).toBeInTheDocument()
+  })
+
+  it('says nothing on a season with awards', async () => {
+    statistics = () => json(STATISTICS)
+    renderTab()
+    await screen.findByRole('table', { name: 'By tier' })
+    expect(screen.queryByTestId('awards-not-recorded')).toBeNull()
   })
 })

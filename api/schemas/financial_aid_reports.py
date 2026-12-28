@@ -46,20 +46,24 @@ class StatisticsRowOut(BaseModel):
     income_from: float | None
     income_to: float | None
     fee_pct: float | None  # None: varies (All tables), or no table value (Round 3)
-    apps: int
+    apps: int | None  # None: a later round, never recorded (`awards_recorded` False)
     cancelled: int  # received requests cancelled (D131); on a past date, cancelled by that day
-    asked: float  # capped (owner A1/A2, 2026-10-09): All rounds is Development's need at most the cost; a round chip
+    asked: (
+        float | None
+    )  # None: a round never recorded (`awards_recorded` False). Capped (owner A1/A2, 2026-10-09): All rounds is Development's need at most the cost; a round chip
     # its ask at most the cost less the awards posted before it. No cost known: as typed.
-    asked_as_typed: float = 0.0  # A3: the asks as keyed, summed, uncapped: the CSV and Copy's "Asked (as typed)"
-    asks: int  # apps with an ask: the average ask's population
+    asked_as_typed: float | None = 0.0  # A3: the asks as keyed, summed, uncapped: the CSV and Copy's "Asked (as typed)"
+    asks: int | None  # apps with an ask: the average ask's population
     average_ask: float | None
-    amount: float  # awarded (Posted); with basis posted_and_decided, plus `decided`
-    decided: float  # "Decided (not yet offered)": 0 on the posted basis
-    awarded: float  # Posted alone (D80), net of clawback, live requests, on either basis: amount − decided
-    awarded_count: int  # live apps whose AWARDED (Posted) money is above $0: the average award's population
-    decided_count: int  # live apps with decided money not yet offered (0 on the posted basis)
+    amount: (
+        float | None
+    )  # None: never recorded (`awards_recorded` False). Awarded (Posted); with basis posted_and_decided, plus `decided`
+    decided: float | None  # "Decided (not yet offered)": 0 on the posted basis
+    awarded: float | None  # Posted alone (D80), net of clawback, live requests, on either basis: amount − decided
+    awarded_count: int | None  # live apps whose AWARDED (Posted) money is above $0: the average award's population
+    decided_count: int | None  # live apps with decided money not yet offered (0 on the posted basis)
     average_award: float | None  # awarded ÷ awarded_count, on either basis (O-930-16; D130)
-    live_asked: float  # the live apps' in-budget capped asks (A5): % of ask's denominator (not % incl. grants')
+    live_asked: float | None  # the live apps' in-budget capped asks (A5): % of ask's denominator (not % incl. grants')
     pct_of_ask: float | None
     grants: float | None  # Round 1 and All rounds only
     pct_of_ask_with_grants: float | None
@@ -86,9 +90,9 @@ class TierAppealsRowOut(BaseModel):
     income_to: float | None
     round1_apps: int
     round1_fee_pct: float | None
-    appeals: int
+    appeals: int | None  # None, as the next figures: never recorded (`awards_recorded` False)
     round2_max_pct: float | None  # a rules value, not an outcome
-    round3_awarded: float
+    round3_awarded: float | None
     appeal_rate: float | None  # Kindred-derived
 
 
@@ -96,11 +100,12 @@ class OutcomeRowOut(BaseModel):
     pool: str | None  # None: no pool or all pools; see kind
     kind: RowKind  # "pool", "no_pool" or "headline" (the every-request row)
     pool_label: str
-    accepted: int
-    accepted_amount: float
-    appealed: int
-    appealed_asked: float
-    waiting: int
+    # Each None where the season's rounds were never recorded (`awards_recorded` False).
+    accepted: int | None
+    accepted_amount: float | None
+    appealed: int | None
+    appealed_asked: float | None
+    waiting: int | None
 
 
 class StatisticsResponse(BaseModel):
@@ -121,6 +126,8 @@ class StatisticsResponse(BaseModel):
     recipients_cancelled: list[CancelledRowOut]
     tier_appeals: list[TierAppealsRowOut]  # RPT-9, for the same table chip
     outcomes: list[OutcomeRowOut]  # RPT-23, every pool
+    # False: the season's awards were never recorded by request (through 2025), so those figures are null, never $0.
+    awards_recorded: bool = True
     request_set: RequestSetNote | None  # D138: "requests received through <date>" when a control is on
     not_rebuilt: list[NotRebuiltOut]
 
@@ -129,12 +136,13 @@ class StatisticsResponse(BaseModel):
 
 
 class RoundBlockOut(BaseModel):
-    apps: int
-    requested: float  # capped as Statistics' round chip (owner A1/A2, 2026-10-09)
-    requested_as_typed: float = 0.0  # A3: the asks as keyed, for the CSV and Copy
-    asks: int
-    awarded: float
-    awarded_count: int
+    # Null figures: never recorded (`awards_recorded` False): Round 1's awards, and all of Rounds 2 and 3.
+    apps: int | None
+    requested: float | None  # capped as Statistics' round chip (owner A1/A2, 2026-10-09)
+    requested_as_typed: float | None = 0.0  # A3: the asks as keyed, for the CSV and Copy
+    asks: int | None
+    awarded: float | None
+    awarded_count: int | None
     average_request: float | None
     average_award: float | None
     pct_awarded: float | None
@@ -151,7 +159,7 @@ class ProgramRowOut(BaseModel):
     round1: RoundBlockOut
     round2: RoundBlockOut
     round3: RoundBlockOut
-    total_awarded: float
+    total_awarded: float | None  # None: never recorded (`awards_recorded` False)
 
 
 class PoolGroupOut(BaseModel):
@@ -170,6 +178,7 @@ class ProgramsResponse(BaseModel):
     pools: list[PoolGroupOut]
     total: ProgramRowOut
     requests_capped: int = 0  # received requests whose need is above their session's cost (All-rounds basis, A1)
+    awards_recorded: bool = True  # as Statistics'
     request_set: RequestSetNote | None
     not_rebuilt: list[NotRebuiltOut]
 

@@ -18,6 +18,8 @@ Only RECEIVED requests become ReportRequests (D72: every intake request except r
 answer is the same application, so the request it replaced is not counted again). The service decides that. The one
 exception is a CONFIRMED duplicate holding a posted award (owner ruling, queue 4): it carries `counts_as_received`
 False, reads as "cancelled", and only its money (As offered, the recipients-who-cancelled line) is counted.
+A request that is only the camp's match (`match_only`) is no application either and has no ask (owner 234); it is
+live, so its money stays in Awarded. `is_application` is the one test for both.
 """
 
 from __future__ import annotations
@@ -175,6 +177,12 @@ class ReportRequest:
         """The asks as keyed on the rounds named, summed (D80's "asked $"); None when none of them has one."""
         asks = [facts.ask for n in rounds if (facts := self.round(n)) is not None and facts.ask is not None]
         return sum(asks, ZERO) if asks else None
+
+
+def is_application(request: ReportRequest) -> bool:
+    """Whether the request counts as an application, and its ask as asked: received (D72), and not the camp's match
+    alone (owner 234, RULED 2026-12-27: "out of both, money stays in Awarded"), which nobody applied for."""
+    return request.counts_as_received and not request.match_only
 
 
 def capped_at_cost(amount: Decimal, cost: Decimal | None) -> Decimal:

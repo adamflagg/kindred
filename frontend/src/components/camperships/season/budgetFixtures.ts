@@ -460,3 +460,44 @@ export function overBudget(): ApiAidBudget {
     total: { ...BUDGET.total, total: { ...BUDGET.total.total, remaining: -8366 } },
   }
 }
+
+const NO_CELL = {
+  posted: null,
+  accepted: null,
+  needs_offer: null,
+  pending_approval: null,
+  committed: null,
+  needs_offer_count: null,
+  pending_approval_count: null,
+  unconfirmed: null,
+}
+
+const unrecordedPool = (pool: ApiAidBudgetPool): ApiAidBudgetPool => ({
+  ...pool,
+  rounds: pool.rounds.map((r) => ({ ...r, ...NO_CELL })),
+  total: { ...pool.total, ...NO_CELL, allocated: null, remaining: null },
+  below: { ...pool.below, held_asked: null, outside_budget: null, outside_budget_posted: null },
+  demand: { round2_asks: null, round2_asked: null, round2_computed: null, round1_unmet: null },
+  decision_types: [],
+  share_pct: null,
+})
+
+/** A season whose awards were never recorded by request (owner 232), as 2025: no rules, no pool, what was given null. */
+export function unrecordedBudget(): ApiAidBudget {
+  return {
+    ...BUDGET,
+    year: 2025,
+    rules_version: null,
+    awards_recorded: false,
+    pools: BUDGET.pools.filter((p) => p.pool === '').map(unrecordedPool),
+    total: unrecordedPool(BUDGET.total),
+    strip: BUDGET.strip.map((s) => ({
+      round: s.round,
+      held: s.held,
+      needs_offer: null,
+      posted: null,
+      accepted: null,
+      pending_approval: null,
+    })),
+  }
+}
