@@ -79,10 +79,8 @@ func (s *BunkPlansSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("syncing bunk plans: %w", err)
 	}
 
-	// Delete orphaned bunk plans
-	if err := s.deleteOrphans(); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-	}
+	// Delete orphaned bunk plans. A refused sweep fails the run, below: the rows above are written.
+	sweepErr := s.deleteOrphans()
 
 	// Force WAL checkpoint to ensure data is flushed
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -92,7 +90,7 @@ func (s *BunkPlansSync) Sync(ctx context.Context) error {
 
 	s.LogSyncCompleteWithExpansion("Bunk plans", s.totalTemplates, s.totalAssignments)
 
-	return nil
+	return wrapOrphanSweepError(sweepErr)
 }
 
 // loadMappings loads valid CampMinder IDs from PocketBase

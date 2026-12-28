@@ -144,10 +144,9 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 
 		slog.Info("Processing attendees page", "page", page, "count", len(attendees))
 
-		// Mark sync as successful once we've successfully fetched data
-		if page == 1 && len(attendees) > 0 {
-			s.SyncSuccessful = true
-		}
+		// The fetch succeeded, so the sweep may run. An empty list too: CampMinder keeps a cancelled
+		// enrollment on the list, so none at all is a broken answer, and the sweep's guard refuses it.
+		s.SyncSuccessful = true
 
 		// Process each attendee on this page
 		for _, attendee := range attendees {
@@ -164,10 +163,8 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 		page++
 	}
 
-	// Delete orphaned attendees
-	if err := s.deleteOrphans(); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-	}
+	// Delete orphaned attendees. A refused sweep fails the run, below: the rows above are written.
+	sweepErr := s.deleteOrphans()
 
 	// Force WAL checkpoint to ensure data is flushed
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -178,7 +175,7 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Attendees",
 		fmt.Sprintf("duplicate_session_enrollments=%d", s.DuplicateSessionEnrollments))
 
-	return nil
+	return wrapOrphanSweepError(sweepErr)
 }
 
 // loadSessionIDs loads all session CampMinder IDs for validation
@@ -512,7 +509,10 @@ func (s *AttendeesSync) deleteOrphans() error {
 			// Lookup session CM ID
 			sessions, err := s.App.FindRecordsByFilter("camp_sessions", "id = {:id}", "", 1, 0,
 				dbx.Params{"id": sessionID})
-			if err == nil && len(sessions) > 0 {
+			if err != nil {
+				return fmt.Errorf("looking up session %s: %w", sessionID, err)
+			}
+			if len(sessions) > 0 {
 				if cmID, ok := sessions[0].Get("cm_id").(float64); ok {
 					sessionMappings[sessionID] = int(cmID)
 				}

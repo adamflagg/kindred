@@ -113,7 +113,8 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 	// Second pass: Resolve parent_division relations
 	if len(parentDivisionIDs) > 0 {
 		if err := s.resolveParentDivisionRelations(parentDivisionIDs); err != nil {
-			slog.Warn("Error resolving parent division relations", "error", err)
+			slog.Error("Error resolving parent division relations", "error", err)
+			s.Stats.Errors++
 		}
 	}
 
@@ -133,6 +134,7 @@ func (s *DivisionsSync) Sync(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphans", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint
@@ -180,6 +182,7 @@ func (s *DivisionsSync) resolveParentDivisionRelations(parentDivisionIDs map[int
 		record, err := s.App.FindRecordById("divisions", childRecordID)
 		if err != nil {
 			slog.Error("Error finding division for parent update", "id", childRecordID, "error", err)
+			s.Stats.Errors++
 			continue
 		}
 
@@ -191,6 +194,7 @@ func (s *DivisionsSync) resolveParentDivisionRelations(parentDivisionIDs map[int
 		record.Set("parent_division", parentRecordID)
 		if err := s.App.Save(record); err != nil {
 			slog.Error("Error updating parent division relation", "cm_id", cmID, "error", err)
+			s.Stats.Errors++
 		} else {
 			updated++
 		}
