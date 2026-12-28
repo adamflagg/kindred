@@ -193,10 +193,10 @@ def name_score(sub: QueueSubmission, guest: QueueGuest) -> float:
 
 
 def same_person(a: QueueSubmission, b: QueueSubmission) -> str | None:
-    """The measured same-person signal (20/20 duplicates, 0 false alarms over
-    11,488 pairs): an identical name, or a shared emergency phone/email AND the
-    same first name or nickname. A shared contact alone is NOT enough --
-    relatives and friends list each other."""
+    """The measured same-person signal (checked on real filings, it found every
+    duplicate and raised no false alarm): an identical name, or a shared
+    emergency phone/email AND the same first name or nickname. A shared contact
+    alone is NOT enough -- relatives and friends list each other."""
     if fold(a.first) and fold(a.first) == fold(b.first) and fold(a.last) == fold(b.last):
         return "identical name"
     phone = _phone(a.emergency_phone)

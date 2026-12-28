@@ -25,7 +25,7 @@ vi.mock('recharts', () => ({
   Tooltip: ({ content }: { content: ReactElement }) =>
     cloneElement(content as ReactElement<Record<string, unknown>>, {
       active: true,
-      payload: [{ payload: { name: 'Grade 5', rate: 67.9, baseCount: 1293, returnedCount: 878 } }],
+      payload: [{ payload: { name: 'Grade 5', rate: 58.3, baseCount: 1350, returnedCount: 787 } }],
     }),
   ReferenceLine: () => null,
   LabelList: ({ formatter }: { formatter?: (v: unknown) => string }) => {
@@ -82,18 +82,18 @@ describe('RetentionRateLineChart', () => {
 
   describe('number format', () => {
     const precise: RetentionRateBarItem[] = [
-      { name: 'Grade 5', retentionRate: 0.679, baseCount: 1293, returnedCount: 878 },
+      { name: 'Grade 5', retentionRate: 0.583, baseCount: 1350, returnedCount: 787 },
     ]
 
     it('writes the tooltip rate to one decimal and the counts with separators', () => {
       render(<RetentionRateLineChart data={precise} title="Number format" />)
-      expect(screen.getByText('67.9%')).toBeInTheDocument()
-      expect(screen.getByText('878 of 1,293 returned')).toBeInTheDocument()
+      expect(screen.getByText('58.3%')).toBeInTheDocument()
+      expect(screen.getByText('787 of 1,350 returned')).toBeInTheDocument()
     })
 
     it('labels each dot with the rate to one decimal', () => {
       render(<RetentionRateLineChart data={precise} title="Number format" />)
-      expect(capturedLabelFormatter?.(67.94)).toBe('67.9%')
+      expect(capturedLabelFormatter?.(58.34)).toBe('58.3%')
     })
   })
 })

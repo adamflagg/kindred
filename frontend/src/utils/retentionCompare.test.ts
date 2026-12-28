@@ -30,9 +30,9 @@ function prior(extra: Partial<RetentionMetrics>): RetentionMetrics {
   return {
     base_year: 2024,
     compare_year: 2025,
-    base_year_total: 1801,
-    returned_count: 1145,
-    overall_retention_rate: 0.636,
+    base_year_total: 2250,
+    returned_count: 1179,
+    overall_retention_rate: 0.524,
     by_gender: [],
     by_grade: [],
     by_session: [],
@@ -61,7 +61,7 @@ describe('changeInk', () => {
 
 describe('points', () => {
   it('reads a change of rates in points, one decimal, with a true minus', () => {
-    expect(pointsBetween(0.655, 0.636)).toBeCloseTo(1.9, 5)
+    expect(pointsBetween(0.545, 0.524)).toBeCloseTo(2.1, 5)
     expect(pointsBetween(0.6, null)).toBeNull()
     expect(formatSignedPoints(1.94)).toBe('+1.9 pts')
     expect(formatSignedPoints(-6.1)).toBe('−6.1 pts')
@@ -101,7 +101,7 @@ describe('an unreadable comparison year', () => {
       prior_unavailable_reason: 'registration_dates_unreadable',
     })
     expect(
-      describeRetentionBasis(unreadable, { year: 2026, base: 1862, returned: 1220 })
+      describeRetentionBasis(unreadable, { year: 2026, base: 2400, returned: 1308 })
     ).toBeNull()
     expect(retentionUnavailableText(unreadable, 2026)).toBe(
       "No comparison: 2025's registration dates couldn't be read."
@@ -122,7 +122,7 @@ describe('describeRetentionBasis (#86)', () => {
         as_of_date: '2025-10-16',
         day_offset: -27,
       }),
-      { year: 2026, base: 1862, returned: 1220 }
+      { year: 2026, base: 2400, returned: 1308 }
     )!
     expect(basis.live).toBe(true)
     expect(basis.label).toBe('vs same point last year')
@@ -132,7 +132,7 @@ describe('describeRetentionBasis (#86)', () => {
     expect(basis.notes).toHaveLength(1)
     expect(basis.notes[0]!.n).toBe(1)
     expect(basis.notes[0]!.text).toContain(
-      'of the 1,862 campers enrolled in 2025, 1,220 are already enrolled for 2026'
+      'of the 2,400 campers enrolled in 2025, 1,308 are already enrolled for 2026'
     )
     expect(basis.notes[0]!.text).toContain(
       'campers from 2024 who were enrolled by Oct 16, 2025 and not cancelled by then'
@@ -142,7 +142,7 @@ describe('describeRetentionBasis (#86)', () => {
   it('numbers its notes from the first free number', () => {
     const basis = describeRetentionBasis(
       prior({ prior_basis: 'final' }),
-      { year: 2026, base: 1862, returned: 1300 },
+      { year: 2026, base: 2400, returned: 1400 },
       3
     )!
     expect(basis.notes[0]!.n).toBe(3)
@@ -151,8 +151,8 @@ describe('describeRetentionBasis (#86)', () => {
   it('after registration says "vs last year\'s final"', () => {
     const basis = describeRetentionBasis(prior({ prior_basis: 'final' }), {
       year: 2026,
-      base: 1862,
-      returned: 1300,
+      base: 2400,
+      returned: 1400,
     })!
     expect(basis.live).toBe(false)
     expect(basis.label).toBe("vs last year's final")

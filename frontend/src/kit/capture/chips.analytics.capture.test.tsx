@@ -50,11 +50,11 @@ describe('chip capture 03b: analytics', () => {
     const outliers = [
       {
         name: 'Springfield',
-        retentionRate: 0.679,
-        baseCount: 1293,
-        returnedCount: 878,
+        retentionRate: 0.583,
+        baseCount: 1350,
+        returnedCount: 787,
         deviation: 12,
-        impact: 155,
+        impact: 162,
       },
       {
         name: 'Shelbyville',

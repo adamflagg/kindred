@@ -6,11 +6,11 @@ import type { RetentionOutlier } from '../../utils/retentionTransforms'
 const outliers = [
   {
     name: 'Springfield',
-    retentionRate: 0.679,
-    baseCount: 1293,
-    returnedCount: 878,
+    retentionRate: 0.583,
+    baseCount: 1350,
+    returnedCount: 787,
     deviation: 12,
-    impact: 155,
+    impact: 162,
   },
   {
     name: 'Shelbyville',
@@ -25,9 +25,9 @@ const outliers = [
 describe('OutlierSection number format', () => {
   it('writes each rate to one decimal and the counts with separators', () => {
     render(<OutlierSection outliers={outliers} max={5} />)
-    expect(screen.getByText('67.9%')).toBeInTheDocument()
+    expect(screen.getByText('58.3%')).toBeInTheDocument()
     expect(screen.getByText('42.1%')).toBeInTheDocument()
-    expect(screen.getByText('878 of 1,293 returned')).toBeInTheDocument()
+    expect(screen.getByText('787 of 1,350 returned')).toBeInTheDocument()
   })
 
   it('writes the deviation as a signed percentage with a true minus', () => {
