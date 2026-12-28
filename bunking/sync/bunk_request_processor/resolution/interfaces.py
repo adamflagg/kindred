@@ -50,11 +50,6 @@ class ResolutionResult:
         """Check if multiple candidates were found"""
         return len(self.candidates or []) > 1
 
-    @property
-    def needs_review(self) -> bool:
-        """Check if manual review is needed"""
-        return self.is_ambiguous or (self.is_resolved and self.confidence < 0.8)
-
 
 class ResolutionStrategy(ABC):
     """Base class for name resolution strategies"""
