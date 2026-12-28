@@ -143,7 +143,7 @@ func (g OrphanSweepGuard) Check(existing int) error {
 // That is the whole justification, and it is worth being precise about what it is
 // NOT. An earlier revision of this comment also claimed a returned error would
 // abort the rest of a multi-collection service. It would not: staff_lookups and
-// financial_lookups log a DeleteOrphans error and `return nil`, so the later
+// financial_lookups log and count a DeleteOrphans error and `return nil`, so the later
 // collections sync regardless (staff_lookups.go, syncProgramAreas). The warn-only
 // grounds stand on their own; that second argument was false.
 //

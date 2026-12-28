@@ -1292,6 +1292,7 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 					slog.Error("Error updating persons normalized fields",
 						"id", record.Id,
 						"error", err)
+					n.Stats.Errors++
 					continue
 				}
 				updatedCount++

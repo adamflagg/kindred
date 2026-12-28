@@ -54,7 +54,8 @@ Max, below):
   - **embedded** — the longest session sharing its start or end date (the date-overlap pass);
   - **family_adult** — the Family Camp weekend it belongs to (see below).
 
-  Every other session has none.
+  Every other session has none. A session that no longer finds a parent loses the stored one, except in a
+  closed season, which keeps it.
 - `camp_sessions.session_type`: Distinguishes main, ag, embedded (and the non-summer programs)
 - `bunks.gender`: `'M'`, `'F'`, or `'Mixed'` determines which area dropdowns show which cabins
 

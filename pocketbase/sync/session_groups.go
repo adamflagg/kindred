@@ -131,6 +131,7 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 		filter,
 	); err != nil {
 		slog.Error("Error deleting orphans", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint

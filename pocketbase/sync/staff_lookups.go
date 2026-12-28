@@ -135,6 +135,7 @@ func (s *StaffLookupsSync) syncProgramAreas(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphan program areas", "error", err)
+		s.Stats.Errors++
 	}
 
 	return nil
@@ -216,6 +217,7 @@ func (s *StaffLookupsSync) syncOrgCategories(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphan org categories", "error", err)
+		s.Stats.Errors++
 	}
 
 	return nil
@@ -305,6 +307,7 @@ func (s *StaffLookupsSync) syncPositions(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphan positions", "error", err)
+		s.Stats.Errors++
 	}
 
 	return nil

@@ -164,10 +164,8 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 		page++
 	}
 
-	// Delete orphaned attendees
-	if err := s.deleteOrphans(); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
-	}
+	// Delete orphaned attendees. A refused sweep fails the run, below: the rows above are written.
+	sweepErr := s.deleteOrphans()
 
 	// Force WAL checkpoint to ensure data is flushed
 	if err := s.ForceWALCheckpoint(); err != nil {
@@ -178,7 +176,7 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Attendees",
 		fmt.Sprintf("duplicate_session_enrollments=%d", s.DuplicateSessionEnrollments))
 
-	return nil
+	return wrapOrphanSweepError(sweepErr)
 }
 
 // loadSessionIDs loads all session CampMinder IDs for validation

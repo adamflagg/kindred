@@ -259,6 +259,11 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		if keepClosedSeasonSessionName(closed, existingRecords[CompositeKey(key, rowYear)], pbData) {
 			namesKept++
 		}
+		// Nor does it lose a parent it stored: CampMinder answers an old season with today's
+		// sessions, and those may no longer pair the way that season's did.
+		if closed && pbData["parent_id"] == 0 {
+			delete(pbData, "parent_id")
+		}
 
 		if err := s.ProcessSimpleRecord("camp_sessions", key, pbData, existingRecords, sessionCompareFields); err != nil {
 			if errors.Is(err, errRejectedRecord) {
@@ -279,6 +284,7 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 	// deleted; in a closed one an unreferenced session is retired and a referenced one kept.
 	if err := s.sweepSeasonOrphans(year, filter); err != nil {
 		slog.Error("Error sweeping orphaned sessions", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint
@@ -366,10 +372,8 @@ func (s *SessionsSync) transformSessionToPBWithParent(
 		}
 	}
 
-	// Only set parent_id if we found a valid parent
-	if parentID > 0 {
-		pbData["parent_id"] = parentID
-	}
+	// 0 is no parent. Always sent, so a session that lost its parent loses the stored link too.
+	pbData["parent_id"] = parentID
 
 	// Extract new fields from CampMinder (all optional, pass through as-is)
 	pbData["description"] = data["Description"]

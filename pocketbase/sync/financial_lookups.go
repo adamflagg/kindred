@@ -128,6 +128,7 @@ func (s *FinancialLookupsSync) syncFinancialCategories(ctx context.Context) erro
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphan financial categories", "error", err)
+		s.Stats.Errors++
 	}
 
 	return nil
@@ -206,6 +207,7 @@ func (s *FinancialLookupsSync) syncPaymentMethods(ctx context.Context) error {
 		"", // No filter - all records
 	); err != nil {
 		slog.Error("Error deleting orphan payment methods", "error", err)
+		s.Stats.Errors++
 	}
 
 	return nil

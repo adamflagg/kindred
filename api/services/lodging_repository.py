@@ -805,6 +805,7 @@ class LodgingRepository:
                 "filter": (
                     f'session.session_type = "{pb_escape(FAMILY_ADULT_SESSION_TYPE)}"'
                     f" && session.parent_id = {int(weekend_cm_id)} && year = {year} && {ACTIVE_ENROLLED_FILTER}"
+                    f" && {LIVE_FILTER}"
                 ),
                 "expand": "person",
                 "sort": STABLE_SORT,

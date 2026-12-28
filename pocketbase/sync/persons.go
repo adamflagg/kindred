@@ -1465,6 +1465,7 @@ func (s *PersonsSync) updateAttendeeRelations(year int) error {
 	filter := fmt.Sprintf("year = %d && person_id > 0 && person = ''", year)
 	records, err := s.App.FindRecordsByFilter("attendees", filter, "", 0, 0)
 	if err != nil {
+		s.attendeeRelationStats.Errors++ // the caller only logs this, and no link was written
 		return fmt.Errorf("querying attendees for relation update: %w", err)
 	}
 
@@ -1863,6 +1864,7 @@ func (s *PersonsSync) updatePersonHouseholdRelations(
 
 	records, err := s.App.FindRecordsByFilter("persons", "year = {:year}", "", 0, 0, dbx.Params{"year": year})
 	if err != nil {
+		s.householdRelationStats.Errors++ // the caller only logs this, and no link was written
 		return fmt.Errorf("querying persons for household relation update: %w", err)
 	}
 

@@ -33,17 +33,22 @@ const (
 )
 
 // fakeCampMinder answers every CampMinder request from a map of path to result
-// list, and signs in with a token the client reads as good for an hour.
+// list, and signs in with a token the client reads as good for an hour. The list is under
+// both names CampMinder uses for it: most endpoints say Results, a few say result. The
+// tag list alone comes bare.
 type fakeCampMinder map[string][]map[string]any
 
 func (f fakeCampMinder) RoundTrip(req *http.Request) (*http.Response, error) {
-	body := map[string]any{"Token": "test-token"}
+	var body any = map[string]any{"Token": "test-token"}
 	if !strings.HasSuffix(req.URL.Path, "/auth/apikey") {
 		result, ok := f[strings.TrimPrefix(req.URL.Path, "/")]
 		if !ok {
 			return nil, fmt.Errorf("unexpected CampMinder request: %s", req.URL.Path)
 		}
-		body = map[string]any{"totalCount": len(result), "result": result}
+		body = map[string]any{"totalCount": len(result), "result": result, "Results": result}
+		if strings.HasSuffix(req.URL.Path, "/persons/tags") {
+			body = result
+		}
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil {

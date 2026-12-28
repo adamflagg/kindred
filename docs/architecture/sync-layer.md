@@ -663,6 +663,15 @@ nightly sync stops deleting what CampMinder stops returning.
   row) is the exception: every count skips it, metrics included, as it skipped the deleted row it
   replaces (NG-02). This summer's bunking board and the solver are unaffected.
 
+### A refused clean-up fails the run
+
+When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
+(`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
+counts. The rows the run did receive are written. A sweep, or a pass that links rows, whose own database
+read or write fails counts as a failed database operation and fails the run too. Refresh Bunking and
+Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
+sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
+
 ### Financial transactions: rolling seasons and the one-off backfill
 
 The daily cron's `financial_transactions` re-syncs seasons **N−1, N and N+1** around
