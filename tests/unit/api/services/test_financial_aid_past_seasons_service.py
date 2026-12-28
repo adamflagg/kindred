@@ -33,7 +33,7 @@ from bunking.financial_aid.reports.recipients import ReportedRecipient
 
 HOME, OTHER_HOME, STRANGER = 9000001, 9000002, 9000099
 PILAR, JASPER = 1000001, 1000002
-S2, AG2, TASTE, FC4, YEAR_1 = 700002, 700012, 700001, 800004, 700010
+S2, AG2, TASTE, FC4, YEAR_1, SCHOOL = 700002, 700012, 700001, 800004, 700010, 700011
 CAMP_LINE, GRANT_LINE = "camp aid", "community grant"
 
 
@@ -71,6 +71,10 @@ SESSIONS = [
 def a_longer_one(row: SimpleNamespace) -> SimpleNamespace:
     """The same session, five nights longer."""
     return SimpleNamespace(**{**vars(row), "end_date": f"{row.year}-06-26 07:00:00.000Z"})
+
+
+def replace_dates(row: SimpleNamespace, start: str, end: str) -> SimpleNamespace:
+    return SimpleNamespace(**{**vars(row), "start_date": f"{start} 07:00:00.000Z", "end_date": f"{end} 07:00:00.000Z"})
 
 
 def posting(year: int, amount: float, program: str = "summer", *, key: str = CAMP_LINE, **kw: Any) -> SimpleNamespace:
@@ -493,6 +497,27 @@ async def test_a_program_that_runs_all_year_has_no_nights() -> None:
 
 
 @pytest.mark.asyncio
+async def test_family_school_meets_through_the_school_year_so_it_has_no_nights() -> None:
+    school = [
+        replace_dates(session(y, SCHOOL, "Family School", "school", 1), f"{y - 1}-10-{y - 2015:02d}", f"{y}-05-03")
+        for y in (2024, 2025)
+    ]
+    rows = FamilyRows([RegistrationRow(y, PILAR, SCHOOL) for y in (2024, 2025)])
+    reads = FakeReads([posting(2025, 900, "family_school")], PILAR_ALWAYS, rows, sessions_=[*SESSIONS, *school])
+    (now,) = season_of(await read(reads), 2025, "family_school").campers[0].sessions
+    assert (now.name, now.nights, now.nights_before) == ("Family School", None, None)
+
+
+@pytest.mark.asyncio
+async def test_a_session_that_ends_the_day_it_starts_has_no_nights() -> None:
+    day = session(2025, 700020, "Trial Day", "main", 0)
+    rows = FamilyRows(here(2025, session_cm_id=700020))
+    reads = FakeReads([posting(2025, 900)], PILAR_ALWAYS, rows, sessions_=[*SESSIONS, day])
+    (now,) = season_of(await read(reads), 2025).campers[0].sessions
+    assert now.nights is None
+
+
+@pytest.mark.asyncio
 async def test_an_all_gender_cabin_is_its_sessions_own_length_story() -> None:
     rows = FamilyRows([*here(2026), *here(2027, session_cm_id=AG2)])
     got = await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), AIDED_2027)
@@ -552,6 +577,15 @@ async def test_a_season_with_rounds_is_the_requests_grids_own() -> None:
         [2400, 500, 300],
         3200,
     )
+
+
+@pytest.mark.asyncio
+async def test_the_read_says_how_much_campminder_holds_beyond_the_rounds() -> None:
+    season = priced_season(2026, [(record("r1"), (2400,), 6690)], camp_lines=(camp_line(2650),))
+    got = season_of(await read(FakeReads(people_=PILAR_ALWAYS), FakeSeasons({2026: season})), 2026)
+    assert got.totals is not None
+    assert (got.totals.camp, got.totals.camp_beyond_rounds) == (2650, 250)
+    assert got.campers[0].camp_beyond_rounds == 250
 
 
 @pytest.mark.asyncio

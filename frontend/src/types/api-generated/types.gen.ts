@@ -13327,6 +13327,12 @@ export type PastCamperOut = {
    * Aid beyond the price, when camp aid and grants pass it
    */
   over_price?: number
+  /**
+   * Camp Beyond Rounds
+   *
+   * How much more camp aid CampMinder holds than Round 1 to 3 add up to. 0 when rounds is None
+   */
+  camp_beyond_rounds?: number
   shares: PastSharesOut | null
   /**
    * Person Cm Id
@@ -13434,6 +13440,12 @@ export type PastFiguresOut = {
    * Aid beyond the price, when camp aid and grants pass it
    */
   over_price?: number
+  /**
+   * Camp Beyond Rounds
+   *
+   * How much more camp aid CampMinder holds than Round 1 to 3 add up to. 0 when rounds is None
+   */
+  camp_beyond_rounds?: number
   shares: PastSharesOut | null
 }
 
@@ -13569,7 +13581,7 @@ export type PastSessionOut = {
   /**
    * Nights
    *
-   * None for a program that meets all year
+   * None when its dates are no stay: it meets all year, or on one day
    */
   nights: number | null
   /**

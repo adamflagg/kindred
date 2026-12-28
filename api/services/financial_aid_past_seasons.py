@@ -109,6 +109,13 @@ class Figures:
     over_price: Decimal = _ZERO
     shares: tuple[int, int, int] | None = None
 
+    @property
+    def camp_beyond_rounds(self) -> Decimal:
+        """How much more camp aid the line holds than its rounds add up to; 0 when no rounds were recorded."""
+        if self.rounds is None or self.camp is None:
+            return _ZERO
+        return self.camp - (_sum(self.rounds) or _ZERO)
+
 
 @dataclass(frozen=True)
 class CamperLine:

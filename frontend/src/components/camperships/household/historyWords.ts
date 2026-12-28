@@ -13,6 +13,7 @@
  * <what happened>" (ruled 2026-10-05), the event said of the round rather than done by someone.
  */
 import type { ApiAidHistoryEntry, ApiAidHouseholdPage } from '../../../types/api-types'
+import { addedReasonWords } from './addedReason'
 import { costReasonLower } from './costReasons'
 import { campDay, formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyApart } from '../../../kit/money'
@@ -334,7 +335,9 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
       }
       return [plain("added the family's form")]
     case 'aid_requests':
-      if (entry.action === 'create') return [plain(`added ${camper} request`)]
+      // `add_request`: one staff added, or one made for a match CampMinder posted.
+      if (entry.action === 'create' || entry.action === 'add_request')
+        return [plain(`added ${camper} request`)]
       if (entry.action === 'status') {
         const status = textOf(field(entry.after, 'status'))
         return [
@@ -534,7 +537,7 @@ export function historyLines(page: ApiAidHouseholdPage): HistoryLine[] {
       key: `${entry.operation_id}:${entry.entity}:${entry.entity_id}:${String(i)}`,
       date: formatShortDate(campDay(entry.at)),
       parts: [plain(lead), ...parts],
-      reason: entry.reason.trim() === '' ? null : entry.reason,
+      reason: entry.reason.trim() === '' ? null : addedReasonWords(entry.reason),
     })
   })
   return lines

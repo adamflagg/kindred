@@ -835,6 +835,15 @@ describe('a C1 round on the decision panel', () => {
       )
     })
 
+    it("says a loaded request's reason in plain words, on the line and on the mark", () => {
+      const stored = 'Weekend request; registration ask (sheet row 12)'
+      renderCard(householdRequest(ROW_EMMA, { addition: { ...added, added_reason: stored } }))
+      const words =
+        "Added by Registrar, Mar 3: “From the season's sheet: the ask is the one from the registration”"
+      expect(screen.getByTestId('added-by')).toHaveTextContent(words)
+      expect(screen.getByText('added')).toHaveAttribute('title', words)
+    })
+
     it('marks one the retired registration rule left stored "added", in the words it was made with', () => {
       const reason =
         "CampMinder registration ask $290, typed 2027-09-30 at this session's registration"

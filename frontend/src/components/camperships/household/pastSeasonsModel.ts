@@ -177,13 +177,45 @@ function moneyNotes(season: ApiAidPastSeason, totals: ApiAidPastFigures): string
           : `${and(amounts)} ${amounts.length > 1 ? 'are' : 'is'} on no one camper.`
       )
   }
-  return [...notes, ...overNote(totals)]
+  return [...beyondNote(totals, season.campers), ...notes, ...overNote(totals, season.campers)]
 }
 
-const overNote = (totals: ApiAidPastFigures): string[] =>
-  isMoney(totals.over_price)
-    ? [`Camp aid and grants came to ${formatMoneyGap(totals.over_price)} more than the price.`]
-    : []
+/** The campers a figure of the season's own line is on, when there are several to tell apart and theirs make it up. */
+function campersBehind(
+  campers: readonly ApiAidPastCamper[],
+  total: number | null | undefined,
+  of: (camper: ApiAidPastCamper) => number | null | undefined
+): ApiAidPastCamper[] {
+  const theirs = campers.filter((c) => isMoney(of(c)))
+  const cents = theirs.reduce((sum, c) => sum + toCents(of(c) ?? 0), 0)
+  return campers.length > 1 && cents === toCents(total ?? 0) ? theirs : []
+}
+
+/** Why the total is more than its rounds: CampMinder's own figure always counts. */
+function beyondNote(
+  totals: ApiAidPastFigures,
+  campers: readonly ApiAidPastCamper[] = []
+): string[] {
+  const more = totals.camp_beyond_rounds
+  if (!isMoney(more)) return []
+  const theirs = campersBehind(campers, more, (c) => c.camp_beyond_rounds)
+  const who =
+    theirs.length === 0 ? '' : ` for ${and(theirs.map((c) => c.first_name || 'one camper'))}`
+  return [`CampMinder holds ${formatMoneyGap(more)} more camp aid${who} than the rounds add up to.`]
+}
+
+/** Aid past the price. One camper's never lowers a sibling's share, so with several it is said of the one it is on. */
+function overNote(totals: ApiAidPastFigures, campers: readonly ApiAidPastCamper[] = []): string[] {
+  if (!isMoney(totals.over_price)) return []
+  const theirs = campersBehind(campers, totals.over_price, (c) => c.over_price)
+  if (theirs.length === 0)
+    return [`Camp aid and grants came to ${formatMoneyGap(totals.over_price)} more than the price.`]
+  const others = theirs.length < campers.length ? ", which lowers nobody else's share" : ''
+  return theirs.map(
+    (c) =>
+      `${c.first_name || 'One camper'}'s camp aid and grants came to ${formatMoneyGap(c.over_price ?? 0)} more than the price${others}.`
+  )
+}
 
 function priceNote(season: ApiAidPastSeason): string[] {
   const missing = season.campers.flatMap((c) =>
@@ -226,7 +258,7 @@ function acrossNotes(across: ApiAidPastAcross): string[] {
       : across.programs.length === 2
         ? ' and could be for either, so it is shown once for both.'
         : ' and could be for any of them, so it is shown once for all.'
-  return [`${lead}${why}`, ...overNote(across.totals)]
+  return [`${lead}${why}`, ...beyondNote(across.totals), ...overNote(across.totals)]
 }
 
 // ── The rows ─────────────────────────────────────────────────────────────────

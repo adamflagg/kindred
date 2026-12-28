@@ -43,6 +43,10 @@ class PastFiguresOut(BaseModel):
         description="The price less camp aid and grants, never below 0. It is not what the family has paid"
     )
     over_price: float = Field(default=0, description="Aid beyond the price, when camp aid and grants pass it")
+    camp_beyond_rounds: float = Field(
+        default=0,
+        description="How much more camp aid CampMinder holds than Round 1 to 3 add up to. 0 when rounds is None",
+    )
     shares: PastSharesOut | None
 
 
@@ -50,7 +54,7 @@ class PastSessionOut(BaseModel):
     session_cm_id: int
     name: str
     session_type: str = Field(description="camp_sessions.session_type, which the short names go by; empty: not known")
-    nights: int | None = Field(description="None for a program that meets all year")
+    nights: int | None = Field(description="None when its dates are no stay: it meets all year, or on one day")
     price: float | None
     price_missing: Literal["no_fee_billed"] | None = Field(
         default=None,
