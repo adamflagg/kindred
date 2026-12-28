@@ -154,7 +154,7 @@ class TestEveryListOfThePage:
     @pytest.mark.parametrize("year", [OLDER, LIVE])
     @pytest.mark.parametrize("pick", [{}, {"session_cm_id": S1}, {"session_cm_id": S2}])
     async def test_the_campers_add_up_to_the_card_and_to_its_registration_months(
-        self, year: int, pick: dict[str, int]
+        self, year: int, pick: dict[str, Any]
     ) -> None:
         page = await CancellationService(_served()).calculate_cancellations(year, CAMP, **pick)
         rows = await _list(year, "cancellation_total", "all", **pick)
