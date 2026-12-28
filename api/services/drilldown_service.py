@@ -13,7 +13,12 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.metrics import DrilldownAttendee, DrilldownSession
-from api.services.cancellation_service import CANCELLED_STATUSES, PriorStatus, classify_prior_status
+from api.services.cancellation_service import (
+    CANCELLED_STATUSES,
+    CancellationService,
+    PriorStatus,
+    classify_prior_status,
+)
 from api.services.day_enrolled import fetch_enrolled_on
 from api.services.extractors import (
     counted_by_binary_field,
@@ -145,6 +150,10 @@ PLACE_BREAKDOWNS = frozenset(_PLACE_EXTRACTORS)
 ENROLLED_ELSEWHERE_TYPES = (*SUMMER_SESSION_TYPES, *SUMMER_TEEN_TYPES)
 
 
+# (person, session) CampMinder ids -> the day applied (``CancellationService.applied_days``)
+type AppliedDays = dict[tuple[int, int], date | None]
+
+
 def _get_str_attr(obj: Any, attr: str) -> str | None:
     """Get a string attribute, returning None for empty/non-string values."""
     val = getattr(obj, attr, None)
@@ -182,11 +191,19 @@ def _session_ref(session: Any, **dates: str | None) -> DrilldownSession:
     )
 
 
-def _session_entry(record: Any, session: Any) -> DrilldownSession:
+def _registered(record: Any, applied_days: AppliedDays | None) -> str | None:
+    """A row's Registered day: the day applied where the list has them, else CampMinder's own date."""
+    if applied_days is None:
+        return _get_str_attr(record, "effective_date")
+    day = applied_days.get(CancellationService.application_of(record))
+    return day.isoformat() if day else None
+
+
+def _session_entry(record: Any, session: Any, applied_days: AppliedDays | None = None) -> DrilldownSession:
     """One enrollment's session, with that enrollment's own Registered and current-status dates."""
     return _session_ref(
         session,
-        effective_date=_get_str_attr(record, "effective_date"),
+        effective_date=_registered(record, applied_days),
         enrollment_date=_get_str_attr(record, "enrollment_date"),
     )
 
@@ -520,7 +537,8 @@ class DrilldownService:
 
         # The Cancellations page's grade bars and gender rings (they name all its statuses) count every part of a picked
         # program, as its cards do
-        if set(status_filter) == set(CANCELLED_STATUSES):
+        cancellations_list = set(status_filter) == set(CANCELLED_STATUSES)
+        if cancellations_list:
             session_cm_id, ag_session_ids, scope_session_ids = await self._pick_by_lineage(
                 year, session_cm_id, ag_session_ids, session_types or list(SUMMER_SESSION_TYPES), scope_session_ids
             )
@@ -574,6 +592,10 @@ class DrilldownService:
             season_year=year,
         )
 
+        applied_days = (
+            await self._applied_days(year, filtered_attendees, filtered_attendees) if cancellations_list else None
+        )
+
         # Deduplicate for person-level breakdowns
         person_attendee_groups: dict[int, list[Any]] | None = None
         if breakdown_type in PERSON_LEVEL_BREAKDOWNS:
@@ -612,7 +634,18 @@ class DrilldownService:
             person_attendee_groups,
             enrolled_attendee_groups=enrolled_attendee_groups,
             returned_person_ids=returned_person_ids,
+            applied_days=applied_days,
         )
+
+    async def _applied_days(self, year: int, records: list[Any], rows: list[Any]) -> AppliedDays:
+        """The day the Cancellations page counts from, for every one of ``records`` whose camper is in ``rows``, so its
+        lists show that day. A list with nobody on it reads nothing."""
+        people = {row.person_id for row in rows}
+        records = [record for record in records if record.person_id in people]
+        if not records:
+            return {}
+        page = CancellationService(self.repo)
+        return await page.applied_days(year, await page.fetch_anchor(year), records)
 
     async def _gated_returned_person_ids(
         self,
@@ -967,6 +1000,7 @@ class DrilldownService:
         person_attendee_groups: dict[int, list[Any]] | None = None,
         enrolled_attendee_groups: dict[int, list[Any]] | None = None,
         returned_person_ids: set[int] | None = None,
+        applied_days: AppliedDays | None = None,
     ) -> list[DrilldownAttendee]:
         """Build the response list from filtered attendees.
 
@@ -981,6 +1015,8 @@ class DrilldownService:
             returned_person_ids: If provided, determines is_returning based on
                 membership in this set. Otherwise enrolled rows use
                 is_returning_camper and non-enrolled rows use years_at_camp > 1.
+            applied_days: If provided (the Cancellations lists), each row's Registered day
+                comes from it instead of CampMinder's own date.
 
         Returns:
             List of DrilldownAttendee records.
@@ -1024,9 +1060,9 @@ class DrilldownService:
                 for group_a in person_attendee_groups[person_id]:
                     g_session = get_session_from_expand(group_a)
                     if g_session:
-                        sessions_list.append(_session_entry(group_a, g_session))
+                        sessions_list.append(_session_entry(group_a, g_session, applied_days))
             else:
-                sessions_list = [_session_entry(a, session)]
+                sessions_list = [_session_entry(a, session, applied_days)]
 
             # Build enrolled_sessions list from enrolled attendee records
             enrolled_sessions_list: list[DrilldownSession] = []
@@ -1049,7 +1085,7 @@ class DrilldownService:
                     state=state,
                     years_at_camp=years_at_camp,
                     enrollment_date=_get_str_attr(a, "enrollment_date"),
-                    effective_date=_get_str_attr(a, "effective_date"),
+                    effective_date=_registered(a, applied_days),
                     session_name=session_name,
                     session_type=str(getattr(session, "session_type", "")),
                     session_cm_id=session_cm_id,
@@ -1718,6 +1754,7 @@ class DrilldownService:
             sessions,
             person_attendee_groups=cancelled_groups,
             enrolled_attendee_groups=enrolled_attendee_groups,
+            applied_days=await self._applied_days(year, cancelled_attendees, matching),
         )
 
     async def _handle_cancellation_re_enrolled(
@@ -1783,4 +1820,5 @@ class DrilldownService:
             persons,
             sessions,
             person_attendee_groups=enrolled_groups,
+            applied_days=await self._applied_days(year, filtered_enrolled, matching),
         )

@@ -128,7 +128,7 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 
 | Page | Follows the rule? |
 |---|---|
-| Registration > Cancellations, Trends > Cancellations | Yes, by cancel date, on the same registration day. The days to cancellation and the registration month run from the day applied, by `api/services/applications.py` (owner, 2026-12-26: 2020 and 2021 too) |
+| Registration > Cancellations, Trends > Cancellations | Yes, by cancel date, on the same registration day. The days to cancellation and the registration month run from the day applied, by `api/services/applications.py` (owner, 2026-12-26: 2020 and 2021 too), and the camper lists and their CSV show that day as Registered |
 | Day 1 | Yes: applied, by `api/services/applications.py` |
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |

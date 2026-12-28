@@ -946,7 +946,8 @@ class DrilldownSession(BaseModel):
     session_type: str = Field(description="Its session_type, by which the page prints the name")
     session_cm_id: int = Field(description="Session CampMinder ID")
     effective_date: str | None = Field(
-        None, description="This enrollment's Registered day (EffectiveDate), for one row per enrollment"
+        None,
+        description="This enrollment's Registered day, for one row per enrollment, as the row's own effective_date",
     )
     enrollment_date: str | None = Field(
         None, description="This enrollment's current-status instant (PostDate): Enrolled on, Cancelled or Applied"
@@ -983,7 +984,11 @@ class DrilldownAttendee(BaseModel):
     state: str | None = Field(None, description="State abbreviation (parsed from address)")
     years_at_camp: int | None = Field(None, description="Years at camp")
     enrollment_date: str | None = Field(None, description="Enrollment date for waitlist ordering")
-    effective_date: str | None = Field(None, description="Original registration date (EffectiveDate from CampMinder)")
+    effective_date: str | None = Field(
+        None,
+        description="The day registered: EffectiveDate from CampMinder. On the Cancellations lists, the day applied "
+        "that the page counts from",
+    )
     session_name: str = Field(description="Session name")
     session_type: str = Field(description="Its session_type, by which the page prints the name")
     session_cm_id: int = Field(description="Session CampMinder ID")

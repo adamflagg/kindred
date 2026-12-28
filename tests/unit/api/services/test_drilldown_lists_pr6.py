@@ -22,7 +22,7 @@ import pytest
 from api.services.drilldown_service import DrilldownService
 from api.services.metrics_repository import DrilldownHousehold
 from bunking.session_lineage import LineageRow
-from tests.unit.api.conftest import wire_session_lineages
+from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
 YEAR = 2026
 ALL_SUMMER = ["main", "embedded", "ag", "quest", "scit", "tli"]
@@ -84,6 +84,7 @@ def _repo(
     postal_codes: dict[str, str] | None = None,
 ) -> AsyncMock:
     repo = AsyncMock()
+    wire_day_applied(repo)
 
     async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, Session]:
         return {k: s for k, s in SESSIONS.items() if not types or s.session_type in types}
