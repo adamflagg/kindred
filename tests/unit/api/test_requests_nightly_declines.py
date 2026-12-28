@@ -168,6 +168,14 @@ def declines(app: FastAPI, store: FakePocketBase, requester: int, session: int, 
             id="the session they share has ended",
         ),
         pytest.param({PILAR: {MAIN, AG}, SHILOH: {AG}}, PILAR, MAIN, set(), {}, id="enrolled in both kinds of cabin"),
+        pytest.param(
+            {PILAR: {MAIN, AG}, BLAIR: {AG_OLDER}},
+            PILAR,
+            MAIN,
+            set(),
+            {BLAIR: "The nightly sync will decline this: Blair is in an all-gender cabin and Pilar is not."},
+            id="enrolled in both kinds of cabin, asking for another all-gender one",
+        ),
     ],
 )
 def test_it_says_what_the_nightly_sync_will_do(
