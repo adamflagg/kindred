@@ -265,6 +265,7 @@ describe('Check Bunking, the top of the window', () => {
           } as never
         }
         impossibilityReport={{ ...impossible, total_impossible: 0, by_reason: {} }}
+        onClose={() => {}}
       />
     )
     return screen.getByTestId('dialog-head')
@@ -321,6 +322,77 @@ describe('Check Bunking, the top of the window', () => {
       expect(top).toHaveTextContent('1 cabin to review')
     }
   )
+
+  // The owner, Dec 27 (question 251): a plan with no requests goes only by whether everyone has a cabin.
+  describe('of a plan with no requests at all', () => {
+    const none = (campers: number) => ({
+      ...without(campers),
+      total_requests: 0,
+      satisfied_requests: 0,
+      request_satisfaction_rate: 0,
+      material_parent_requests: 0,
+      satisfied_material_parent_requests: 0,
+      campers_with_no_requests: 50,
+    })
+    it.each([
+      ['everyone has a cabin', 'Excellent!', 'Bunking looks great', 'forest', 0, []],
+      ['a cabin is left to review', 'Looks good', '1 cabin to review', 'forest', 0, amber],
+      ['one has no cabin', 'Needs Attention', '1 camper without a cabin', 'amber', 1, []],
+      ['nobody has a cabin', 'Needs Attention', '50 campers without a cabin', 'amber', 50, []],
+    ])('%s: "%s"', (_, title, line, colour, campers, found) => {
+      const top = head(0, found, none(campers))
+      expect(within(top).getByRole('heading', { name: title })).toBeInTheDocument()
+      expect(top).toHaveTextContent(line)
+      expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    })
+
+    // The server leaves a request out of the totals while its camper has no cabin.
+    it('is not what an empty plan is: its campers have requests, and none is met', () => {
+      const top = head(0, [], { ...none(50), campers_with_no_requests: 10 })
+      expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    })
+
+    it('is not what a session with no campers is', () => {
+      const empty = { total_campers: 0, assigned_campers: 0, campers_with_no_requests: 0 }
+      const top = head(0, [], { ...none(0), ...empty })
+      expect(within(top).getByRole('heading', { name: 'Needs Work' })).toBeInTheDocument()
+    })
+  })
+
+  // Question 251: the line says how many have no cabin.
+  it.each([
+    [0.9, 1, amber, '1 camper without a cabin · 1 cabin to review'],
+    [0.9, 3, [], '3 campers without a cabin'],
+    [0.3, 9, [], '9 campers without a cabin'],
+  ])('says how many campers have no cabin (%s met, %s without)', (rate, campers, found, line) => {
+    const top = head(rate, found, without(campers))
+    expect(top).toHaveTextContent(line)
+    expect(top).not.toHaveTextContent('Nothing to review')
+  })
+
+  it('says so on a red top too, before the families and the cabins', () => {
+    expect(head(0.9, issues, stats)).toHaveTextContent(
+      /2 campers without a cabin · \d+ families to contact · 2 cabins to review/
+    )
+  })
+
+  // Question 251: never "Looks Great!" under a red top.
+  const redOnlyByFamily = {
+    ...quiet,
+    negative_request_violations_detail: stats.negative_request_violations_detail,
+  }
+  it.each([
+    ['red by a family to contact', 0.9, [], redOnlyByFamily, 'Close'],
+    ['red by few requests met', 0.3, [], quiet, 'Close'],
+    ['amber by one without a cabin', 0.9, [], without(1), 'Close'],
+    ['green', 0.9, amber, quiet, 'Looks Great!'],
+    ['green at 70%', 0.7, [], quiet, 'Looks Great!'],
+  ])('is followed by the button at the bottom: %s', (_, rate, found, statistics, words) => {
+    head(rate, found, statistics)
+    const other = words === 'Close' ? 'Looks Great!' : 'Close'
+    expect(screen.getByRole('button', { name: words })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: other })).toBeNull()
+  })
 
   it('keeps every word in it, and the button that opens its own window', () => {
     at.pathname = '/summer/session/2/bunks'
