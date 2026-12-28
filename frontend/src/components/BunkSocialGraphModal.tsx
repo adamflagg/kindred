@@ -30,10 +30,12 @@ import {
   FIRST_YEAR_RING_COLOR,
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
+  countWithoutConnections,
   getBunkCytoscapeStyles,
   getBunkGradeColors,
 } from './bunkGraphStyles'
 import { EDGE_COLORS } from './graph/constants'
+import { DashedLine, SolidLine } from './graph/legendMarks'
 import { socialGraphService } from '../services/socialGraph'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { useScenario } from '../hooks/useScenario'
@@ -223,6 +225,11 @@ export default function BunkSocialGraphModal({
     enabled: isOpen,
   })
 
+  const withoutConnections = useMemo(
+    () => (graphData ? countWithoutConnections(graphData, showCrossScopeEdges) : 0),
+    [graphData, showCrossScopeEdges]
+  )
+
   // Derive bunk roster for CamperDetailsPanel so it can compute accurate
   // unsatisfied-requests alerts (Issue #1061). Since this modal is scoped to
   // a single bunk, every node in graphData IS a bunkmate.
@@ -232,7 +239,11 @@ export default function BunkSocialGraphModal({
   )
 
   // Fetch session bunks for navigation
-  const { data: allBunks } = useQuery({
+  const {
+    data: allBunks,
+    isLoadingError: bunksUnread,
+    refetch: refetchBunks,
+  } = useQuery({
     queryKey: ['session-bunks', sessionCmId, year],
     queryFn: async () => {
       // Get the session by CampMinder ID and year
@@ -527,6 +538,11 @@ export default function BunkSocialGraphModal({
       {/* Modal Content */}
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
         {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
+        {bunksUnread && !isAGBunk && (
+          <FailedLine onRetry={() => void refetchBunks()}>
+            Couldn't load the other cabins, so there are no arrows to them.
+          </FailedLine>
+        )}
         {isLoading ? (
           <div className="flex h-64 items-center justify-center sm:h-96">
             <LoadingBlock>Loading bunk social network...</LoadingBlock>
@@ -601,20 +617,16 @@ export default function BunkSocialGraphModal({
                     <AlertTriangle
                       className={clsx(
                         'h-4 w-4 flex-shrink-0',
-                        graphData.metrics.isolated_count === 0
-                          ? 'text-forest-600'
-                          : 'text-destructive'
+                        withoutConnections === 0 ? 'text-forest-600' : 'text-destructive'
                       )}
                     />
                     <span
                       className={clsx(
                         'font-semibold',
-                        graphData.metrics.isolated_count === 0
-                          ? 'text-forest-600'
-                          : 'text-destructive'
+                        withoutConnections === 0 ? 'text-forest-600' : 'text-destructive'
                       )}
                     >
-                      {graphData.metrics.isolated_count}
+                      {withoutConnections}
                     </span>
                     <span className="text-muted-foreground">no connections</span>
                   </span>
@@ -713,39 +725,24 @@ export default function BunkSocialGraphModal({
                     </div>
                   </div>
 
-                  {/* Directionality — line style matches the canvas:
+                  {/* Requests — line style and color match the canvas:
                           dashed for one-way, bold solid for mutual (#1309). */}
                   <div className="mb-2">
                     <div className="text-muted-foreground mb-1 text-[11px] font-medium">
-                      Direction
+                      Requests
                     </div>
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <svg width="20" height="6" className="flex-shrink-0">
-                          <line
-                            x1="0"
-                            y1="3"
-                            x2="20"
-                            y2="3"
-                            stroke={EDGE_COLORS['request']}
-                            strokeWidth="2"
-                            strokeDasharray="4 2"
-                          />
-                        </svg>
+                        <DashedLine color={EDGE_COLORS['request']} />
                         <span>One-way</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <svg width="20" height="8" className="flex-shrink-0">
-                          <line
-                            x1="0"
-                            y1="4"
-                            x2="20"
-                            y2="4"
-                            stroke={EDGE_COLORS['request']}
-                            strokeWidth="3"
-                          />
-                        </svg>
+                        <SolidLine color={EDGE_COLORS['request']} />
                         <span>Mutual</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <DashedLine color={EDGE_COLORS['not_bunk_with']} />
+                        <span>Don't bunk with</span>
                       </div>
                     </div>
                   </div>

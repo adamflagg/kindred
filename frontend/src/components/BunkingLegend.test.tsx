@@ -6,13 +6,17 @@
  * corresponding entry in the legend. This test fails if someone adds a new
  * indicator without updating the legend.
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
 import { BunkingLegendButton, WeekendLegendButton } from './BunkingLegend'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 import { cssValueUsesColor } from '../test/test-helpers'
+import { TRACK_TONE } from '../kit/charts/chartLook'
+import { BUNK_NODE_COLORS, CROSS_SCOPE_NODE_COLOR, FIRST_YEAR_RING_COLOR } from './bunkGraphStyles'
+import { EDGE_COLORS } from './graph/constants'
+import { StaffRequestMark, UnmetRequestsMark } from './camperMarks'
 
 /** Every case here goes through `BunkingLegendButton`, not a direct
  *  `isOpen`/`onClose`-controlled render (kindred#2158): the file's own
@@ -26,6 +30,70 @@ async function openLegend() {
   render(<BunkingLegendButton />)
   await userEvent.click(screen.getByRole('button', { name: /show visual guide/i }))
 }
+
+/** The row of the guide with this title: its picture and its words. */
+const row = (title: string) =>
+  screen.getByText(title, { selector: 'p' }).closest('.gap-4') as HTMLElement
+/** The picture in front of these words inside a row. */
+const beside = (title: string, words: string) =>
+  within(row(title)).getByText(words).previousElementSibling as Element
+
+describe("the Visual Guide shows the board's and the graph's own colors", () => {
+  it.each([
+    ['Mutual', EDGE_COLORS['request'], false],
+    ['One-way', EDGE_COLORS['request'], true],
+    ["Don't bunk with", EDGE_COLORS['not_bunk_with'], true],
+  ])("draws the cabin graph's line for %s", async (words, color, dashed) => {
+    await openLegend()
+    const line = beside('Social Graph', words).querySelector('line')
+    expect(line).toHaveAttribute('stroke', color)
+    expect(line?.hasAttribute('stroke-dasharray')).toBe(dashed)
+  })
+
+  it.each([
+    ['Has connections', 'backgroundColor', BUNK_NODE_COLORS.hasConnections],
+    ['No connections', 'backgroundColor', BUNK_NODE_COLORS.noConnections],
+    ['In another bunk / unassigned', 'backgroundColor', CROSS_SCOPE_NODE_COLOR],
+    ['First year', 'borderColor', FIRST_YEAR_RING_COLOR],
+  ] as const)("draws the cabin graph's dot for %s", async (words, where, color) => {
+    await openLegend()
+    expect(beside('Social Graph', words)).toHaveStyle({ [where]: color })
+  })
+
+  it('no longer says that the lines are green and amber', async () => {
+    await openLegend()
+    expect(row('Social Graph').textContent).not.toMatch(/green|amber/i)
+  })
+
+  it.each([
+    ['<70%', 'green'],
+    ['70-90%', 'yellow'],
+    ['90-100%', 'orange'],
+    ['Over', 'red'],
+  ] as const)('fills the capacity bar at %s as the board does', async (words, tone) => {
+    await openLegend()
+    expect(beside('Capacity Bar', words)).toHaveClass(TRACK_TONE[tone])
+  })
+
+  it("draws a camper card's own two request marks", async () => {
+    await openLegend()
+    for (const [title, mark] of [
+      ['Unsatisfied Requests', <UnmetRequestsMark key="p" />],
+      ['Unsatisfied Staff Request', <StaffRequestMark key="s" />],
+    ] as const) {
+      const { container } = render(mark)
+      expect(container.querySelector('svg')).not.toBeNull()
+      expect(row(title).innerHTML).toContain(container.innerHTML)
+    }
+  })
+
+  it('shows a locked cabin, and the live badge with the word it has on the page', async () => {
+    await openLegend()
+    expect(row('Locked Cabin').querySelector('.ring-amber-400\\/70')).not.toBeNull()
+    expect(within(row('Production Mode')).getByText('CM')).toBeInTheDocument()
+    expect(screen.queryByText('Live')).toBeNull()
+  })
+})
 
 describe('BunkingLegend', () => {
   it('starts closed, behind a trigger button', () => {

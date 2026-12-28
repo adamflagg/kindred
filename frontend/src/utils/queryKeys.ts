@@ -491,18 +491,18 @@ export const queryKeys = {
    * by useScopedGraphData; the caller is responsible for stable sorting.
    */
   scopedSocialGraph: (
-    sessionCmId: number,
+    sessionCmIds: readonly number[],
     year: number,
     scenarioId: string | null,
     unitsKey: string,
     bunksKey: string,
     cross: boolean
   ) =>
-    ['social-graph', 'scoped', sessionCmId, year, scenarioId, unitsKey, bunksKey, cross] as const,
-  // AG session linked to a main session (resolved via parent_id + bunk_plans).
+    ['social-graph', 'scoped', sessionCmIds, year, scenarioId, unitsKey, bunksKey, cross] as const,
+  // A main session's all-gender groups (resolved via parent_id + bunk_plans).
   linkedAgSession: (mainSessionCmId: number, year: number) =>
     ['linked-ag-session', mainSessionCmId, year] as const,
-  // The invalidation prefix. This query answers "does the linked AG session have
+  // The invalidation prefix. This query answers "do the all-gender groups have
   // bunk_plans yet", so a bunking refresh that CREATES them is exactly what has
   // to make the AG tab appear — see `invalidateBunkingQueries`.
   linkedAgSessionPrefix: () => ['linked-ag-session'] as const,
@@ -567,7 +567,7 @@ export const queryKeys = {
   // Prefix factories for social-graph invalidation (Issue #1040).
   // Passing the bare prefix catches every keyed variant under each root:
   //   ['social-graph', sessionCmId, year, scenarioId]                — unscoped
-  //   ['social-graph', 'scoped', sessionCmId, year, ...filterSig]    — scoped (live graph)
+  //   ['social-graph', 'scoped', sessionCmIds, year, ...filterSig]    — scoped (live graph)
   //   ['bunk-social-graph', bunkCmId, sessionCmId, year, scenarioId] — bunk subgraph
   // The `'scoped'` variant lives under the same root so a single
   // `socialGraphPrefix()` invalidation refreshes useScopedGraphData, which

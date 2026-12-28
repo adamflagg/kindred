@@ -37,8 +37,8 @@ vi.mock('../../hooks/useScopedGraphData', () => ({
   useScopedGraphData: () => ({ data: graph, isLoading: false, error: null, isFetching: false }),
 }))
 vi.mock('../../hooks/useBunkNames', () => ({ useBunkNames: () => ({ data: [] }) }))
-vi.mock('../../hooks/useLinkedAgSession', () => ({
-  useLinkedAgSession: () => ({ data: null }),
+vi.mock('../../hooks/useLinkedAgSessions', () => ({
+  useLinkedAgSessions: () => ({ data: [] }),
 }))
 vi.mock('cytoscape', () => {
   const make = (): unknown => {

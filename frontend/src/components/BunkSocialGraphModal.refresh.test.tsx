@@ -1,4 +1,4 @@
-/** A cabin's graph window asks the server again once the board's data has changed, however recently it was opened. */
+/** A cabin's graph window: when it asks the server again, and what its line of figures and its notes say. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -6,17 +6,25 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import BunkSocialGraphModal from './BunkSocialGraphModal'
+import { EDGE_COLORS } from './graph/constants'
 
-const api = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), session: vi.fn() }))
 
-vi.mock('cytoscape', () => ({ default: Object.assign(() => ({}), { use: () => {} }) }))
+// A stand-in for the drawing: it takes every call and answers with itself.
+vi.mock('cytoscape', () => {
+  const drawing: unknown = new Proxy(function () {}, {
+    get: (_t, key) => (key === 'destroyed' ? () => false : () => drawing),
+    apply: () => drawing,
+  })
+  return { default: Object.assign(() => drawing, { use: () => {} }) }
+})
 vi.mock('cytoscape-fcose', () => ({ default: {} }))
 vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => api }))
 vi.mock('../hooks/useScenario', () => ({ useScenario: () => ({ currentScenario: null }) }))
 vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: () => ({
-      getList: () => Promise.resolve({ items: [] }),
+      getList: () => api.session(),
       getFullList: () => Promise.resolve([]),
     }),
   },
@@ -42,6 +50,7 @@ function openGraph(bunkCmId = 1001) {
 const graphReads = () => api.fetchWithAuth.mock.calls.length
 
 beforeEach(() => {
+  api.session.mockReset().mockResolvedValue({ items: [{ cm_id: 1000001 }] })
   // The app's own defaults: a graph stays fresh for half an hour unless something says otherwise.
   client = new QueryClient({ defaultOptions: { queries: { staleTime: HALF_HOUR, retry: false } } })
   api.fetchWithAuth
@@ -104,4 +113,59 @@ it('keeps the graph under one line when a later refresh fails, until Try again w
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+})
+
+it('counts as "no connections" the campers drawn that way, with and without the other bunks', async () => {
+  const camper = (id: number) => ({ id, name: `Camper ${id}`, grade: 5 })
+  const line = { weight: 1, edge_type: 'request', request_type: 'bunk_with', reciprocal: false }
+  api.fetchWithAuth.mockImplementation((url: string) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          nodes: [1, 2, 3, 4].map(camper),
+          edges: [{ ...line, source: 1, target: 2 }],
+          // The server counts lines inside the cabin only, whatever is on screen.
+          metrics: { isolated_count: 2 },
+          ...(url.includes('cross_scope=true') && {
+            cross_scope_nodes: [camper(9)],
+            cross_scope_edges: [{ ...line, source: 3, target: 9, cross_scope: true }],
+          }),
+        })
+      )
+    )
+  )
+  openGraph()
+  const figure = () => screen.getByTitle('Campers with no connections').textContent
+  await waitFor(() => expect(figure()).toBe('1no connections'))
+
+  fireEvent.click(screen.getByLabelText('Show requests to campers outside this bunk'))
+  await waitFor(() => expect(figure()).toBe('2no connections'))
+})
+
+it('says so when the other cabins did not load, and Try again asks for them', async () => {
+  api.session.mockRejectedValueOnce(new Error('server is down'))
+  openGraph()
+  expect(
+    await screen.findByText(/Couldn't load the other cabins, so there are no arrows to them/)
+  ).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(/Couldn't load the other cabins/)).toBeNull())
+  expect(graphReads()).toBe(1)
+})
+
+it("explains the red dashed line in the cabin graph's own legend", async () => {
+  api.fetchWithAuth.mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({ nodes: [{ id: 1, name: 'Camper 1', grade: 5 }], edges: [], metrics: {} })
+      )
+    )
+  )
+  openGraph()
+  const words = await screen.findByText("Don't bunk with")
+  expect(words.previousElementSibling?.querySelector('line')).toHaveAttribute(
+    'stroke',
+    EDGE_COLORS['not_bunk_with']
+  )
 })

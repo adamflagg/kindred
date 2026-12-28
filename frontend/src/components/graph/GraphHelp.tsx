@@ -15,8 +15,8 @@ export default function GraphHelp() {
       <div className="text-forest-700 dark:text-forest-300 space-y-2 text-sm">
         <div>
           <strong className="text-forest-800 dark:text-forest-200">Edge Directionality:</strong>{' '}
-          Arrows show the direction of requests. Dashed lines indicate bundled relationships
-          (multiple types between same campers).
+          Arrows point from the camper who asked. A dashed line is one camper's request; a solid
+          line means both asked.
         </div>
         <div>
           <strong className="text-forest-800 dark:text-forest-200">Node Size:</strong> Larger nodes

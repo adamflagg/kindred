@@ -16,6 +16,7 @@ import { displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import type { Camper } from '../types/app-types'
 import { useBunkRequestContext, useCamperHistoryContext } from '../hooks'
+import { StaffRequestMark, UnmetRequestsMark } from './camperMarks'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { MenuPanel } from '../kit/MenuPanel'
@@ -294,31 +295,17 @@ function CamperCard({
           <span className="flex flex-shrink-0 items-center gap-1">
             {/* Parent-paramount: material parent request unsatisfied (>=1 request, 0 satisfied). */}
             {satisfiedInfo.flags.parent_min_one_violation && (
-              <span
-                className="text-orange-500 dark:text-orange-400"
+              <UnmetRequestsMark
                 title={`${satisfiedInfo.counted_totals.material_parent.total} parent request${satisfiedInfo.counted_totals.material_parent.total > 1 ? 's' : ''}, none satisfied`}
-              >
-                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </span>
+              />
             )}
             {/* Staff requests unsatisfied. Always shown when staff_unsatisfied_alert is true,
                   independent of parent state — user wants the complete "what didn't land" picture
                   for staff input even when parent is met. */}
             {satisfiedInfo.flags.staff_unsatisfied_alert && (
-              <span
-                className="text-amber-500 dark:text-amber-400"
+              <StaffRequestMark
                 title={`${satisfiedInfo.counted_totals.staff.total} staff request${satisfiedInfo.counted_totals.staff.total > 1 ? 's' : ''}, ${satisfiedInfo.counted_totals.staff.total - satisfiedInfo.counted_totals.staff.satisfied} unsatisfied`}
-              >
-                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                  <circle cx="10" cy="10" r="7" />
-                </svg>
-              </span>
+              />
             )}
             {/* Lock: in friend group with member count */}
             {isInLockedGroup && (

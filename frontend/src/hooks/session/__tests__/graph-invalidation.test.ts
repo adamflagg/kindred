@@ -70,7 +70,7 @@ function buildQcWithGraphCache() {
   // prefix-match this key, otherwise the live graph never refreshes.
   qc.setQueryData(
     queryKeys.scopedSocialGraph(
-      SESSION_CM_ID,
+      [SESSION_CM_ID],
       YEAR,
       SCENARIO_ID,
       SCOPED_FILTER_UNITS,
@@ -81,7 +81,7 @@ function buildQcWithGraphCache() {
   )
   qc.setQueryData(
     queryKeys.scopedSocialGraph(
-      SESSION_CM_ID,
+      [SESSION_CM_ID],
       YEAR,
       null,
       SCOPED_FILTER_UNITS,
@@ -122,7 +122,7 @@ function isScopedSocialGraphStale(
 ) {
   const state = qc.getQueryState(
     queryKeys.scopedSocialGraph(
-      sessionCmId,
+      [sessionCmId],
       year,
       scenarioId,
       SCOPED_FILTER_UNITS,

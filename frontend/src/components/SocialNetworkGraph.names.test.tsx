@@ -13,7 +13,10 @@ import { renderCapture } from '../test/captureStateHarness'
 const h = vi.hoisted(() => ({
   graphs: [] as unknown[],
   query: vi.fn(),
-  agSessionCmId: null as number | null,
+  agSessionCmIds: [] as number[],
+  /** What the two small reads say beside their data: an error, and what Try again asks. */
+  names: {} as Record<string, unknown>,
+  groups: {} as Record<string, unknown>,
   agBunks: undefined as Record<number, string> | undefined,
   bunks: { 901: '', 902: '' },
 }))
@@ -22,14 +25,19 @@ vi.mock('../hooks/useScopedGraphData', () => ({
   useScopedGraphData: (...args: unknown[]) => h.query(...args) as unknown,
 }))
 vi.mock('../hooks/useBunkNames', () => ({
-  useBunkNames: (sessionCmId: number) => ({
-    data: sessionCmId === 1000002 ? h.agBunks : h.bunks,
+  useBunkNames: (sessionCmIds: readonly number[]) => ({
+    data: sessionCmIds.includes(1000002) ? h.agBunks : h.bunks,
+    ...h.names,
   }),
 }))
-vi.mock('../hooks/useLinkedAgSession', () => ({
-  useLinkedAgSession: () => ({ agSessionCmId: h.agSessionCmId }),
+vi.mock('../hooks/useLinkedAgSessions', () => ({
+  useLinkedAgSessions: () => ({ data: h.agSessionCmIds, ...h.groups }),
 }))
-vi.mock('./CamperDetailsPanel', () => ({ default: () => <div data-testid="camper-panel" /> }))
+vi.mock('./CamperDetailsPanel', () => ({
+  default: ({ openedFromSessionCmId }: { openedFromSessionCmId?: number }) => (
+    <div data-testid="camper-panel">{openedFromSessionCmId}</div>
+  ),
+}))
 // The coloured cabin labels are page elements placed by measuring the screen, which jsdom cannot do.
 vi.mock('./graph/bubbleRenderer', () => ({ drawBunkBubbles: vi.fn(), clearBubbles: vi.fn() }))
 vi.mock('cytoscape', async (importOriginal) => {
@@ -153,7 +161,9 @@ async function visit(kind: 'first' | 'return') {
 
 beforeEach(() => {
   h.graphs.length = 0
-  h.agSessionCmId = null
+  h.agSessionCmIds = []
+  h.names = {}
+  h.groups = {}
   h.agBunks = { 903: 'AG-8' }
   h.bunks = { 901: 'B-5', 902: 'B-6' }
   vi.stubGlobal('Worker', InstantWorker)
@@ -218,8 +228,8 @@ it("keeps its toolbar under the page's stuck tab row, except when it fills the w
 describe('the switch when a choice has nothing to draw', () => {
   /** The main session answers `main`, the AG session `ag`. */
   function sessions(main: unknown, ag: unknown) {
-    h.agSessionCmId = 1000002
-    h.query.mockImplementation((sessionCmId: number) => (sessionCmId === 1000002 ? ag : main))
+    h.agSessionCmIds = [1000002]
+    h.query.mockImplementation(([sessionCmId]: number[]) => (sessionCmId === 1000002 ? ag : main))
   }
 
   it('stays above the note when AG has no requests, and leads back to everyone', async () => {
@@ -269,9 +279,9 @@ describe('the switch when a choice has nothing to draw', () => {
   // The empty AG answer stands in while the boys are fetched. It is not theirs, so it must not count as "no boys".
   it('goes from an empty AG to Boys without saying there are no boys', async () => {
     let boys: unknown = { ...loaded(EMPTY), isFetching: true, isPlaceholderData: true }
-    h.agSessionCmId = 1000002
+    h.agSessionCmIds = [1000002]
     h.bunks = { 901: 'B-5', 902: 'G-6' }
-    h.query.mockImplementation((sessionCmId: number, scope: { bunks: string[] }) => {
+    h.query.mockImplementation(([sessionCmId]: number[], scope: { bunks: string[] }) => {
       if (sessionCmId === 1000002) return loaded(EMPTY)
       return scope.bunks.length > 0 ? boys : loaded(GRAPH)
     })
@@ -296,5 +306,107 @@ describe('the switch when a choice has nothing to draw', () => {
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
     await screen.findByText(/Loading social network/)
     expect(screen.queryByText(EMPTY_NOTE)).toBeNull()
+  })
+})
+
+describe("a session's all-gender cabins, when they are in two groups", () => {
+  beforeEach(() => {
+    h.agSessionCmIds = [1000002, 1000003]
+    h.agBunks = { 901: 'AG-8', 902: 'AG-10' }
+    const both = {
+      ...GRAPH,
+      nodes: GRAPH.nodes.map((n) => ({
+        ...n,
+        session_cm_id: n.bunk_cm_id === 901 ? 1000002 : 1000003,
+      })),
+    }
+    h.query.mockReturnValue(loaded(both))
+  })
+
+  it('draws both groups under AG, and offers every one of their cabins', async () => {
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    expect(h.query).toHaveBeenLastCalledWith(
+      [1000002, 1000003],
+      expect.objectContaining({ bunks: ['ag-8', 'ag-10'] })
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cabins/ }))
+    for (const unit of screen.getAllByRole('button', { name: /^Expand / })) {
+      if (unit.title !== 'Expand graph') await userEvent.click(unit)
+    }
+    for (const cabin of ['AG-8', 'AG-10']) {
+      expect(screen.getByLabelText(`Select ${cabin}`)).toBeChecked()
+    }
+    await userEvent.click(screen.getByLabelText('Select AG-8'))
+    expect(h.query).toHaveBeenLastCalledWith(
+      [1000002, 1000003],
+      expect.objectContaining({ bunks: ['ag-10'] })
+    )
+  })
+
+  it("opens a camper's panel for the group they are in", async () => {
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await settled()
+    act(() => {
+      graph().getElementById('1').emit('tap')
+    })
+    expect(await screen.findByTestId('camper-panel')).toHaveTextContent('1000003')
+  })
+})
+
+describe('the small reads beside the graph', () => {
+  const failed = (refetch: () => void) => ({
+    data: undefined,
+    error: new Error('server is down'),
+    isFetched: true,
+    refetch,
+  })
+
+  it.each([
+    [
+      'names',
+      "Couldn't load this session's cabins, so they are not outlined or named here and can't be chosen.",
+    ],
+    ['groups', "Couldn't load the all-gender cabins, so AG can't be chosen."],
+  ] as const)(
+    'says so when the %s did not load, and Try again asks for them',
+    async (what, words) => {
+      const again = vi.fn()
+      h[what] = failed(again)
+      h.query.mockReturnValue(loaded(GRAPH))
+      renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+      await settled()
+
+      expect(screen.getByText(words, { exact: false })).toBeTruthy()
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(again).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('keeps to one line when all three failed after they had loaded', async () => {
+    const again = vi.fn()
+    const stale = { error: new Error('server is down'), isFetched: true, refetch: again }
+    h.names = stale
+    h.groups = stale
+    h.query.mockReturnValue({ ...loaded(GRAPH), ...stale })
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+
+    expect(screen.getAllByText(/The last refresh failed/)).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(again).toHaveBeenCalledTimes(3)
+  })
+
+  it("does not say there are no boys when the boys' cabins could not be read", async () => {
+    h.names = failed(vi.fn())
+    h.query.mockReturnValue(loaded(EMPTY))
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />, { route: '/?gender=boys' })
+    expect(await screen.findByRole('button', { name: 'Boys' })).toBeTruthy()
+    expect(screen.queryByText(/No boys bunked/)).toBeNull()
+    expect(screen.getByText(/Couldn't load this session's cabins/)).toBeTruthy()
   })
 })

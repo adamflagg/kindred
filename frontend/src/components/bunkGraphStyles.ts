@@ -45,6 +45,23 @@ export function getNodeColor(degree: number): string {
   return degree === 0 ? BUNK_NODE_COLORS.noConnections : BUNK_NODE_COLORS.hasConnections
 }
 
+/**
+ * How many of the cabin's campers are drawn with no connection. The line of figures
+ * above the graph says it, so it counts what is drawn: with the other bunks shown, a
+ * camper joined only to somebody in another cabin has a connection.
+ */
+export function countWithoutConnections(
+  data: BunkGraphElementsInput,
+  showCrossScopeEdges: boolean
+): number {
+  const lines = [
+    ...data.edges,
+    ...(showCrossScopeEdges && data.cross_scope_nodes ? (data.cross_scope_edges ?? []) : []),
+  ]
+  const joined = new Set(lines.flatMap((line) => [line.source, line.target]))
+  return data.nodes.filter((node) => !joined.has(node.id)).length
+}
+
 /** Unordered pair key so A→B and B→A bucket together. Used to detect
  *  mixed-type conflict pairs that must splay onto opposing beziers. */
 const pairKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`)
@@ -86,6 +103,11 @@ const conflictedPairs = (
  *   (cola's default settle animation is gone).
  * - `fit: false` → the modal's `layoutstop` `cy.fit()` is the sole framing
  *   authority.
+ * - `nodeDimensionsIncludeLabels: true` → a camper takes the room of their dot AND
+ *   their name. By default only the dot counts, and names lay over each other,
+ *   worst for campers joined to nobody, who are packed in a tight block.
+ * - `nodeRepulsion: 20000` → at 4500 a camper joined to six others still had a
+ *   name covered in some layouts.
  * - `packComponents: true` → keeps disconnected sub-clusters visually separate
  *   (replaces cola's `handleDisconnected` for the #1640 concern).
  *
@@ -99,12 +121,13 @@ export function buildBunkFcoseLayoutOptions(): Record<string, unknown> {
     animate: false,
     fit: false,
     padding: 30,
+    nodeDimensionsIncludeLabels: true,
     quality: 'default',
     randomize: true,
     packComponents: true,
     nodeSeparation: 75,
     idealEdgeLength: 80,
-    nodeRepulsion: 4500,
+    nodeRepulsion: 20000,
     numIter: 2500,
   }
 }
