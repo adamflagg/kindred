@@ -21,12 +21,14 @@ import { useYear } from '../hooks/useCurrentYear'
 import { ageText, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { formatGradeName } from '../utils/gradeUtils'
+import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import type { Camper, Bunk, Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
+import { Cut } from '../kit/Cut'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
@@ -43,47 +45,6 @@ interface CampersViewProps {
 
 interface CamperWithDetails extends Camper {
   bunkName?: string
-}
-
-// Helper function to properly case a name
-function properCase(str: string | undefined): string {
-  if (!str) return ''
-  // Split by spaces or hyphens, keeping the delimiters
-  return str
-    .split(/(\s+|-)/)
-    .map((part) => {
-      // Keep spaces and hyphens as-is
-      if (part === ' ' || part === '-' || part === '') return part
-      // Capitalize first letter, lowercase the rest
-      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
-    })
-    .join('')
-}
-
-// Helper function to strip quotes from a string
-function stripQuotes(str: string | undefined): string {
-  if (!str) return ''
-  return str.replace(/^["']|["']$/g, '')
-}
-
-// Helper function to format camper name like in CamperDetail
-function formatCamperName(camper: Camper): string {
-  // Handle missing fields gracefully
-  if (!camper.first_name || !camper.last_name) {
-    // Fall back to the name field if individual name parts are missing
-    return properCase(camper.name || '')
-  }
-
-  const firstName = properCase(camper.first_name)
-  const preferredName = properCase(stripQuotes(camper.preferred_name))
-  const lastName = properCase(camper.last_name)
-
-  // Match CamperDetail format exactly
-  if (preferredName && preferredName !== firstName) {
-    return `${firstName} "${preferredName}" ${lastName}`
-  }
-
-  return `${firstName} ${lastName}`
 }
 
 export default function CampersView({
@@ -131,7 +92,7 @@ export default function CampersView({
     return campers.map((camper) => {
       const result: CamperWithDetails = {
         ...camper,
-        name: formatCamperName(camper), // Use formatted name
+        name: nameWithNickname(camper) || camper.name,
         ...(camper.expand?.assigned_bunk?.name ||
         (camper.assigned_bunk && bunkMap.get(camper.assigned_bunk))
           ? {
@@ -152,14 +113,7 @@ export default function CampersView({
 
     // Search filter
     if (searchTerm) {
-      const term = searchTerm.toLowerCase()
-      filtered = filtered.filter(
-        (camper) =>
-          camper.name.toLowerCase().includes(term) ||
-          (camper.first_name?.toLowerCase().includes(term) ?? false) ||
-          (camper.last_name?.toLowerCase().includes(term) ?? false) ||
-          (camper.preferred_name?.toLowerCase().includes(term) ?? false)
-      )
+      filtered = filtered.filter((camper) => matchesPersonName(camper, searchTerm))
     }
 
     // Sex filter
@@ -403,12 +357,12 @@ export default function CampersView({
                         </div>
                       </div>
 
-                      {/* Bunk Badge / Unassigned */}
-                      <div className="w-28 flex-shrink-0 text-center">
+                      {/* Bunk Badge / Unassigned: wide enough for a Quest's trip name */}
+                      <div className="w-44 flex-shrink-0 text-center">
                         {camper.bunkName ? (
                           <Chip shape="list" tone={bunkAreaTone(camper.bunkName)}>
                             <Home className="h-3.5 w-3.5" />
-                            {camper.bunkName}
+                            <Cut text={camper.bunkName} keepLast />
                           </Chip>
                         ) : (
                           <span className="dark:text-muted-foreground text-sm text-stone-400 italic">

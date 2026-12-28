@@ -42,11 +42,12 @@ import {
   FILTER_QUESTS,
   FILTER_TEENS,
 } from '../utils/allCampersUtils'
+import { distinctNickname, matchesPersonName } from '../utils/nickname'
 import { queryKeys } from '../utils/queryKeys'
 import { liveOnly } from '../utils/retired'
 import { enrollmentsOf, mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
 import type { Enrollment, MergedCamper } from '../utils/mergeMultiSessionCampers'
-import type { Camper, Session } from '../types/app-types'
+import type { Session } from '../types/app-types'
 import type { BunksResponse } from '../types/pocketbase-types'
 import {
   SUMMER_CAMP_TYPES,
@@ -59,6 +60,7 @@ import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
+import { Cut } from '../kit/Cut'
 import type { ChipTone } from '../kit/chipLooks'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { LoadError, FailedLine } from '../kit/QueryGuard'
@@ -67,33 +69,6 @@ import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
-
-// Helper function to properly case a name
-function properCase(str: string | undefined): string {
-  if (!str) return ''
-  return str
-    .split(/(\s+|-)/)
-    .map((part) => {
-      if (part === ' ' || part === '-' || part === '') return part
-      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
-    })
-    .join('')
-}
-
-// Format camper name
-function formatCamperName(camper: Camper): string {
-  if (!camper.first_name || !camper.last_name) {
-    return properCase(camper.name || '')
-  }
-  return `${properCase(camper.first_name)} ${properCase(camper.last_name)}`
-}
-
-// Get preferred name if different from first name
-function getPreferredName(camper: Camper): string | null {
-  if (!camper.preferred_name || !camper.first_name) return null
-  if (camper.preferred_name.toLowerCase() === camper.first_name.toLowerCase()) return null
-  return properCase(camper.preferred_name)
-}
 
 // Session colors - hash-based for stability across renames/additions
 // 8 visually distinct colors (no red/pink overlap) with dark mode support
@@ -367,15 +342,7 @@ export default function AllCampersView() {
     let inPickedSession = (_: Enrollment) => true
 
     if (searchTerm) {
-      const term = searchTerm.toLowerCase()
-      filtered = filtered.filter((camper) => {
-        const formattedName = formatCamperName(camper)
-        if (formattedName.toLowerCase().includes(term)) return true
-        if (camper.first_name?.toLowerCase().includes(term)) return true
-        if (camper.last_name?.toLowerCase().includes(term)) return true
-        if (camper.preferred_name?.toLowerCase().includes(term)) return true
-        return camper.name.toLowerCase().includes(term)
-      })
+      filtered = filtered.filter((camper) => matchesPersonName(camper, searchTerm))
     }
 
     // mergedCampers is already scoped to window-gated dropdown sessions
@@ -417,7 +384,7 @@ export default function AllCampersView() {
     }
 
     // Sort by name
-    filtered.sort((a, b) => formatCamperName(a).localeCompare(formatCamperName(b)))
+    filtered.sort((a, b) => a.name.localeCompare(b.name))
 
     return filtered
   }, [
@@ -433,6 +400,9 @@ export default function AllCampersView() {
     questSessions,
     teenSessions,
   ])
+
+  // No figure until the list can be shown, never 0
+  const listPending = isLoading || sessionsPending || waitingFor !== null
 
   // The same rule as the Unassigned pick, so the count and the list agree
   const unassignedCount = mergedCampers.filter((camper) =>
@@ -607,24 +577,28 @@ export default function AllCampersView() {
         <Card surface="stone" className="overflow-hidden">
           {/* Results Header */}
           <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
-            <div className="flex items-center gap-3">
-              <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
-                {filteredCampers.length}
-              </span>
-              <span className="text-stone-500 dark:text-stone-400">
-                {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
-                {filteredCampers.length !== mergedCampers.length && (
-                  <span className="text-stone-400 dark:text-stone-500">
-                    {' '}
-                    of {mergedCampers.length}
+            <div className="flex min-h-8 items-center gap-3">
+              {!listPending && (
+                <>
+                  <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
+                    {filteredCampers.length}
                   </span>
-                )}
-              </span>
+                  <span className="text-stone-500 dark:text-stone-400">
+                    {getCampersHeadlineNoun(scopedSessions, filteredCampers.length)}
+                    {filteredCampers.length !== mergedCampers.length && (
+                      <span className="text-stone-400 dark:text-stone-500">
+                        {' '}
+                        of {mergedCampers.length}
+                      </span>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-3">
               {/* Quick stats */}
-              {!hasActiveFilters && !searchTerm && (
+              {!listPending && !hasActiveFilters && !searchTerm && (
                 <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
                   <span>{mergedCampers.length - unassignedCount} assigned</span>
                   <span className="text-stone-300 dark:text-stone-600">|</span>
@@ -632,7 +606,7 @@ export default function AllCampersView() {
                 </div>
               )}
               {/* CSV export — respects active filters */}
-              {filteredCampers.length > 0 && (
+              {!listPending && filteredCampers.length > 0 && (
                 <CsvButton
                   onDownload={() => {
                     const rows = buildCamperRows(filteredCampers, allSessions, {
@@ -649,7 +623,7 @@ export default function AllCampersView() {
           </div>
 
           {/* Results List */}
-          {isLoading || sessionsPending || waitingFor !== null || !isTableVisible ? (
+          {listPending || !isTableVisible ? (
             <LoadingBlock>Loading campers...</LoadingBlock>
           ) : filteredCampers.length === 0 ? (
             <EmptyPanel
@@ -681,7 +655,11 @@ export default function AllCampersView() {
                   const sessionDisplayName = getSessionDisplayName(session, allSessions)
                   const bunk = camper.expand?.assigned_bunk
                   const bunkName = bunk && 'name' in bunk ? bunk.name : null
-                  const preferredName = getPreferredName(camper)
+                  const nickname = distinctNickname(
+                    camper.first_name,
+                    camper.preferred_name,
+                    camper.last_name
+                  )
                   const genderIdentity = getGenderIdentityDisplay(camper)
                   const gradeLabel = formatGradeName(camper.grade_name, 'long')
 
@@ -717,11 +695,11 @@ export default function AllCampersView() {
                               rel="noopener noreferrer"
                               className="hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors dark:text-stone-100"
                             >
-                              {formatCamperName(camper)}
+                              {camper.name}
                             </Link>
-                            {preferredName && (
+                            {nickname && (
                               <span className="truncate text-sm text-stone-400 dark:text-stone-500">
-                                "{preferredName}"
+                                "{nickname}"
                               </span>
                             )}
                           </div>
@@ -769,8 +747,8 @@ export default function AllCampersView() {
                           })}
                         </div>
 
-                        {/* Bunk Badge / Unassigned */}
-                        <div className="w-28 flex-shrink-0 text-center">
+                        {/* Bunk Badge / Unassigned: wide enough for a Quest's trip name */}
+                        <div className="w-44 flex-shrink-0 text-center">
                           {bunkName ? (
                             <ChipLink
                               to={keepSeason(`/summer/session/${sessionUrl}/board`, search)}
@@ -779,7 +757,11 @@ export default function AllCampersView() {
                               title="View on bunk board"
                             >
                               <Home className="h-3.5 w-3.5" />
-                              {bunkName}
+                              <Cut
+                                text={bunkName}
+                                title={`${bunkName} · View on bunk board`}
+                                keepLast
+                              />
                             </ChipLink>
                           ) : (
                             <span className="text-sm text-stone-400 italic dark:text-stone-500">

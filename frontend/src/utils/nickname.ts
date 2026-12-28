@@ -4,32 +4,43 @@ import { matchesSearch } from '../kit/table'
 const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
 
 /**
- * The nickname to print beside a first name, without CampMinder's quotes round it, or '' when it is blank or only
- * the first name again in other capitals or spaces. The side panels (`PersonPanelName`) and the camper page's
- * "Goes by" line both ask here, so they can't disagree about a person.
+ * The nickname to print beside a name, without CampMinder's quotes round it, or '' when it is blank or only the first
+ * name, the last name or both again in other capitals or spaces. The side panels (`PersonPanelName`), the camper
+ * page's "Goes by" line and the camper lists all ask here, so they can't disagree about a person.
  */
-export function distinctNickname(first: string | undefined, preferred: string | undefined): string {
+export function distinctNickname(
+  first: string | undefined,
+  preferred: string | undefined,
+  last: string | undefined
+): string {
   const nickname = (preferred ?? '')
     .trim()
     .replace(/^["']|["']$/g, '')
     .trim()
-  return sameNameKey(nickname) === sameNameKey(first ?? '') ? '' : nickname
+  const repeats = [first ?? '', last ?? '', `${first ?? ''}${last ?? ''}`]
+  return repeats.some((name) => sameNameKey(name) === sameNameKey(nickname)) ? '' : nickname
 }
 
 interface NamedPerson {
-  first_name: string
-  last_name: string
+  first_name?: string
+  last_name?: string
   preferred_name?: string
+  /** The whole name, for a record that may lack its parts. */
+  name?: string
 }
 
-/** A person by name in a list to pick from: `Theodore "Teddy" Winterbourne`, the nickname only when it adds one. */
+/** A person by name in a list: `Theodore "Teddy" Winterbourne`, the nickname only when it adds one. */
 export function nameWithNickname({ first_name, last_name, preferred_name }: NamedPerson): string {
-  const nickname = distinctNickname(first_name, preferred_name)
-  return nickname ? `${first_name} "${nickname}" ${last_name}` : `${first_name} ${last_name}`
+  const nickname = distinctNickname(first_name, preferred_name, last_name)
+  return [first_name, nickname && `"${nickname}"`, last_name].filter(Boolean).join(' ')
 }
 
-/** Every word typed is somewhere in the person's first name, nickname or last name, as the Analytics lists search. */
+/**
+ * Every word typed is somewhere in the person's first name, nickname or last name, as the Analytics lists search.
+ * Quotes don't count, so a name copied from a list (`Theodore "Teddy" Winterbourne`) finds its person.
+ */
 export function matchesPersonName(person: NamedPerson | undefined, typed: string): boolean {
   if (!person) return false
-  return matchesSearch([person.first_name, person.preferred_name ?? '', person.last_name], typed)
+  const { first_name = '', preferred_name = '', last_name = '', name = '' } = person
+  return matchesSearch([first_name, preferred_name, last_name, name], typed.replace(/["“”]/g, ' '))
 }

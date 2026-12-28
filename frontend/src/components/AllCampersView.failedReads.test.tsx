@@ -1,6 +1,6 @@
 /** The camper list says a failed read failed: never "No campers found", and no count of 0. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -108,6 +108,19 @@ describe('AllCampersView when a read fails', () => {
     expect(reads.attendees).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Loading campers...')).toBeInTheDocument()
     expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+  })
+
+  it('shows no figure until the campers are read, then the real one', async () => {
+    const read = Promise.withResolvers<unknown[]>()
+    reads.attendees.mockReturnValueOnce(read.promise)
+    open()
+    await waitFor(() => expect(reads.attendees).toHaveBeenCalled())
+    expect(screen.getByText('Loading campers...')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\d/)
+    expect(screen.queryByText(/assigned/)).not.toBeInTheDocument()
+
+    read.resolve([{ id: 'att-1' }])
+    expect(await screen.findByText('1 assigned')).toBeInTheDocument()
   })
 
   it('still says no campers were found when the read worked and brought none', async () => {
