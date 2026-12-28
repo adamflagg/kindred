@@ -138,8 +138,8 @@ def offset_as_of(
         share,
         (
             program_key,
-            r1.locked_at if r1 is not None and r1.posted else None,
-            r2.locked_at if r2 is not None and r2.posted else None,
+            r1.decided_at if r1 is not None and r1.posted else None,
+            r2.decided_at if r2 is not None and r2.posted else None,
             rules,
         ),
     )

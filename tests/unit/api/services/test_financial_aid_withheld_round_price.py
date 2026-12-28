@@ -18,17 +18,26 @@ import pytest
 from api.constants.collections import AID_APPLICATIONS, AID_DECISIONS
 from api.schemas.financial_aid_decisions import ChangedRowOut, PostedIn, PostedRow
 from api.schemas.financial_aid_to_place import PlaceOut
-from api.services.financial_aid_decisions_service import DecisionChangedError, as_of_instant
+from api.services.financial_aid_decisions_service import (
+    DecisionChangedError,
+    FinancialAidDecisionsService,
+    as_of_instant,
+)
+from api.services.financial_aid_grant_offsets import ShareOffset, offset_as_of, share_offset
+from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
 from api.services.financial_aid_reconciliation import LedgerTick
 from api.services.financial_aid_to_place import SYNC_HISTORY, on_placed_money
 from api.services.financial_aid_to_place_service import ToPlaceService
+from api.services.financial_aid_today import _late_outside_grant, priced_on
 from bunking.financial_aid.decisions import DecisionEvent, lock_snapshot
+from bunking.financial_aid.decisions.rounds import PRICED_AS_OF
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     T0,
     FakeRules,
     approved,
+    grant_row,
     log_seeded,
     log_update,
     seed_line,
@@ -36,7 +45,8 @@ from tests.unit.api.services.decisions_fakes import (
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR
 from tests.unit.api.services.test_financial_aid_to_place_changed_since import _place
-from tests.unit.api.services.to_place_fakes import EMMA, MAR8, FakeToPlaceStore, one_line, to_place_service
+from tests.unit.api.services.test_financial_aid_today import _inputs as today_inputs
+from tests.unit.api.services.to_place_fakes import EMMA, MAR8, FakeLabels, FakeToPlaceStore, one_line, to_place_service
 
 SIBLING = "reqliam00000001"  # Emma's brother (person 1000012), same household
 POSTED_ON = date(2027, 3, 8)
@@ -189,7 +199,8 @@ async def test_a_person_ticks_a_withheld_round_at_its_posting_day_price() -> Non
     service, placed = await _placed(store)
     assert [n.round for n in placed.not_ticked] == [1]
     decisions = service._decisions
-    expected = lock_snapshot((await decisions.past_season(YEAR, POSTED_ON)).priced[EMMA], 1, 1)
+    receipt = lock_snapshot((await decisions.past_season(YEAR, POSTED_ON)).priced[EMMA], 1, 1)
+    expected = {**receipt, PRICED_AS_OF: as_of_instant(POSTED_ON).isoformat()}  # bug 86: which day's price it is
     with pytest.raises(DecisionChangedError) as moved:
         await decisions.tick_posted(YEAR, _tick_in((EMMA, "1100")), ACTOR)
     assert moved.value.rows == [ChangedRowOut(request_id=EMMA, round=1, confirmed=1100.0, decided_now=1500.0)]
@@ -267,7 +278,8 @@ async def test_one_tick_moves_only_the_withheld_round() -> None:
     assert [n.round for n in placed.not_ticked] == [1]
     decisions = service._decisions
     today = lock_snapshot((await decisions.season(YEAR)).priced[OTHER], 1, 1)
-    then = lock_snapshot((await decisions.past_season(YEAR, POSTED_ON)).priced[EMMA], 1, 1)
+    receipt = lock_snapshot((await decisions.past_season(YEAR, POSTED_ON)).priced[EMMA], 1, 1)
+    then = {**receipt, PRICED_AS_OF: as_of_instant(POSTED_ON).isoformat()}
     operations = len(store.operations)
     out = await decisions.tick_posted(YEAR, _tick_in((EMMA, "1500"), (OTHER, "1500")), ACTOR)
     assert (out.written, out.total_locked, len(store.operations)) == (2, 3000.0, operations + 1)
@@ -333,3 +345,79 @@ async def test_two_withheld_rounds_of_one_request_lock_todays_amounts() -> None:
     )
     await decisions.tick_posted(YEAR, rows, ACTOR)
     assert {e.round: e.amount for e in store.events if e.kind == "post"} == {1: r1.decided, 2: r2.decided}
+
+
+# --- a grant that arrived between the posting day and the tick ------------------------------------------------------
+
+
+GRANT_AT = CHANGED  # recorded the day after CampMinder posted the award, before the tick
+
+
+async def _ticked_after_a_grant() -> tuple[FakeToPlaceStore, Any, RegisterRow]:
+    """CampMinder posted Emma's 1,500 on Mar 8; a 500 outside grant followed on Mar 9; then a person placed the award's
+    line and ticked it. The lock is the Mar 8 price, which never saw the grant."""
+    store = FakeToPlaceStore()
+    seed_request(store, EMMA, income=LOW)
+    store.requests[EMMA] = replace(store.requests[EMMA], equity=UNKNOWN_EQUITY)
+    log_seeded(store, SEEDED)
+    grant = replace(
+        grant_row(EMMA, "500", transaction_cm_id=9500),
+        recorded_at=GRANT_AT,
+        posted_at=GRANT_AT,
+        recorded_on="2027-03-09",
+    )
+
+    async def register(year: int) -> list[RegisterRow]:
+        return [grant]
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved()), register, clock=lambda: T0)
+    service = ToPlaceService(decisions, store, labels=FakeLabels(), clock=lambda: T0)
+    today = (await decisions.season(YEAR)).priced[EMMA].view(1)
+    assert today is not None
+    assert today.decided == Decimal(1000)  # the premise: today's price takes the grant off
+    seed_line(store, 9001, "1500", person=0, posted=MAR8)
+    placed = await service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
+    assert [n.round for n in placed.not_ticked] == [1]
+    await decisions.tick_posted(YEAR, _tick_in((EMMA, "1500")), ACTOR)
+    return store, decisions, grant
+
+
+@pytest.mark.asyncio
+async def test_a_grant_after_the_posting_day_is_after_the_offer_though_the_tick_came_later() -> None:
+    """Bug 86. The lock's own receipt took nothing off for the grant, so every later read says the same: the offer
+    stands, the request says a late grant was left out, and Money > Grants does not claim Round 1 counted it."""
+    store, decisions, grant = await _ticked_after_a_grant()
+    season = await decisions.season(YEAR)
+    priced = season.priced[EMMA]
+    assert priced.view(1).locked == Decimal(1500)
+    assert priced.result.grants_offset == 0
+    assert "late_grant" in [note.code for note in priced.notes]
+    assert share_offset(grant, grant.requests[0], season) == ShareOffset("after_offer")
+    at = as_of_instant(date(2027, 12, 1))
+    then = offset_as_of(
+        grant, grant.requests[0], at, events=store.events, program_key=priced.program_key, rules=season.rules.document
+    )
+    assert then == ShareOffset("after_offer")
+
+
+@pytest.mark.asyncio
+async def test_the_tick_itself_stays_dated_and_recorded_when_it_was_made() -> None:
+    """Only what the lock was priced on moves back: the reconciliation's awaiting-sync check reads when it was
+    recorded, and Posted's own day is today."""
+    store, decisions, _ = await _ticked_after_a_grant()
+    state = (await decisions.season(YEAR)).rounds[EMMA][1]
+    assert state.locked_at == store.events[-1].created
+    assert state.posted_on == date(2027, 3, 9)
+    assert state.decided_at == as_of_instant(POSTED_ON)
+
+
+@pytest.mark.asyncio
+async def test_today_lists_the_grant_that_came_between_the_posting_day_and_the_tick() -> None:
+    _, decisions, grant = await _ticked_after_a_grant()
+    season = await decisions.season(YEAR)
+    (row,) = (await decisions.grid(YEAR)).rows
+    inputs = today_inputs([row], register=[grant], priced_on=priced_on(season.rounds))
+    assert [r.request_id for r in _late_outside_grant(inputs)] == [EMMA]
+    # A grant known by the end of the posting day was in that price.
+    known = replace(grant, recorded_at=as_of_instant(POSTED_ON))
+    assert _late_outside_grant(replace(inputs, register=[known])) == []

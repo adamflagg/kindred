@@ -221,7 +221,7 @@ async def _late_match_undone(store: FakeDecisionsStore) -> FinancialAidDecisions
 
 
 async def _match_stop(store: FakeDecisionsStore) -> list[tuple[int, str, bool]]:
-    return [(u.round, u.code, u.match) for u in (await _grid_row(store, EMMA)).unticked]
+    return [(u.round, u.code, u.match) for u in (await _grid_row(store, EMMA)).unticked or []]
 
 
 @pytest.mark.asyncio

@@ -52,6 +52,11 @@ LOADED: Final = frozenset({REPRODUCED, FROM_CAMPMINDER})
 ADDED_AT_CAMPMINDER: Final = "campminder_added"
 
 
+# On a Posted tick's snapshot: the instant whose price it locked, when that is not the tick's own. A person's tick of a
+# withheld round locks its posting-day price (D152), so a grant known after that day was not in it.
+PRICED_AS_OF: Final = "priced_as_of"
+
+
 @dataclass(frozen=True)
 class DecisionEvent:
     """One aid_decisions row. `created` is when Kindred recorded it; `effective_on` is the day it
@@ -130,6 +135,15 @@ class RoundState:
     # Owner answer to Q1 (2026-12-16): how much the standing lock was lowered for the cost (`lower` events since its
     # post): CampMinder held the award lower by the amount the over-cost to-do named, so Posted follows it. 0 when none.
     lowered: Decimal = Decimal(0)
+
+    @property
+    def decided_at(self) -> datetime | None:
+        """The instant the lock was priced on, which decides the grants it counted: a withheld round's posting day
+        (its snapshot's PRICED_AS_OF), else when its tick was recorded. None while not posted."""
+        priced_as_of = (self.snapshot or {}).get(PRICED_AS_OF)
+        if self.locked_at is None or not priced_as_of:
+            return self.locked_at
+        return datetime.fromisoformat(str(priced_as_of))
 
 
 # The late-match fields as they stand when none is posted: a (re-)post, an unpost and a match_unpost all return here.
@@ -221,7 +235,7 @@ def _apply_match_event(state: RoundState, event: DecisionEvent) -> RoundState:
 def _lowered(state: RoundState, event: DecisionEvent) -> RoundState:
     """`lower` (owner answer to Q1, 2026-12-16): the posted round's lock comes down to `amount`, what CampMinder holds
     for it after the registrar lowered the award for the cost. Everything else the post recorded stands: its decision
-    time (`locked_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
+    time (`decided_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
     acceptance. A round not posted has no lock to lower."""
     if not state.posted or state.locked_amount is None or event.amount is None:
         return state
