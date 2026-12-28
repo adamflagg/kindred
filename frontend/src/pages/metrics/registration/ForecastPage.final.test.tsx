@@ -277,6 +277,38 @@ describe('a season still running while the next one signs up', () => {
     expect(at.search).toBe('?week=today')
   })
 
+  it.each([2025, 2026])("waits for %s's own weeks with nothing picked", (year) => {
+    season.year = year
+    weeks[year] = undefined
+    show()
+    expect(screen.getByText('Loading forecast data...')).toBeInTheDocument()
+    expect(asked(year)).toEqual([])
+  })
+
+  it.each(['', '?week=priority'])(
+    "waits for the newest season's week before it reads anything: '%s'",
+    async (link) => {
+      const newest = weeks[2027]
+      weeks[2027] = undefined
+      const { goTo } = show(`/${link}`)
+      expect(screen.getByText('Loading forecast data...')).toBeInTheDocument()
+      expect(asked(2026)).toEqual([])
+
+      weeks[2027] = newest
+      goTo(2026)
+      expect(await picked()).toBe('Week 5')
+      expect(asked(2026)).toEqual(['34'])
+    }
+  )
+
+  it("reads its own Today, or a week, without waiting for the newest season's", async () => {
+    weeks[2027] = undefined
+    show('/?week=today')
+    await waitFor(() => expect(asked(2026)).toEqual(['now']))
+    show('/?week=5')
+    await waitFor(() => expect(asked(2026)).toEqual(['now', '34']))
+  })
+
   it('waits for its weeks before it reads a link to Today', () => {
     weeks[2026] = undefined
     show('/?week=today')

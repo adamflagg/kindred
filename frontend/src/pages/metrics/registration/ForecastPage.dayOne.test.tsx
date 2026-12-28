@@ -101,12 +101,12 @@ const AT_EARLY: Partial<ForecastResponse> = {
   prior_as_of_date: '2026-03-16',
 }
 
-function show() {
+function show(link = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // A new element each time: the same one would let React skip the page when only a mock changed
   const page = () => (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[link]}>
         <ForecastPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -266,8 +266,9 @@ describe('Forecast, changing seasons with a week in force', () => {
     season.year = 2026
     weeks[2027] = notLoaded
     serve()
-    const { again } = show()
-    await pickWeek('Week 4')
+    // From a link: nothing else is on the page until the newest season's weeks are in
+    const { again } = show('/?week=4')
+    expect(await pickedWeek()).toContain('Week 4')
     await goTo(2027, again)
     expect(daysAsked(2027)).toEqual(['27'])
 

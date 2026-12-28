@@ -33,7 +33,7 @@ export function useForecastPoint() {
   // Always know "today's week" from the latest (current) season — React Query
   // deduplicates when currentYear === latestYear, so no extra fetch in that case
   const latestYear = Math.max(0, ...availableYears)
-  const { data: latestYearOptions = [] } = useWeekOptions(latestYear)
+  const { data: latestYearOptions = [], isPending: latestPending } = useWeekOptions(latestYear)
   const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
 
   const older = currentYear < latestYear
@@ -69,13 +69,18 @@ export function useForecastPoint() {
   const point = offered && landed !== 'today' ? landed : null
   // Nothing picked reads the season as it is now, which is its Final once its weeks have run out
   const over = weekOptions?.some((o) => o.is_final) ?? false
+  // An older season with nothing picked, or a name it does not have, opens on the newest season's week
+  const opensOnNewest = older && (landed === null || !offered)
 
   return {
     point: point === null && over ? ('final' as const) : point,
     /** Null is Today, which an older season's link says by name. */
     setPoint: (next: ForecastPoint) => setPick(next === null && older ? 'today' : next),
     weekOptions: weekOptions ?? [],
-    /** The pick is a name this season is not yet known to have: ask for nothing until it is. */
-    waiting: !offered && isPending,
+    /**
+     * Ask for nothing yet: the pick is a name this season is not yet known to have, or the week an older season opens on
+     * is not known. Its count as of now would show first, then change by itself.
+     */
+    waiting: (isPending && !offered) || (opensOnNewest && (isPending || latestPending)),
   }
 }
