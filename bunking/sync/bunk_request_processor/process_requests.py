@@ -297,13 +297,14 @@ async def process_bunk_requests(
 def run_totals(result: dict[str, Any]) -> dict[str, int]:
     """The created / updated / skipped / errors counts a processing run reports.
 
+    - updated: stored requests the friend check changed (target_enrollment_reconcile.py).
     - skipped: answers the resolver left ambiguous, plus requests that already existed.
     - errors: requests that could not be saved, and one more when the run itself did not succeed.
     """
     stats = result.get("statistics", {})
     return {
         "created": stats.get("requests_created", 0),
-        "updated": 0,  # Python creates, doesn't update
+        "updated": sum(stats.get(f"target_{what}_count", 0) for what in ("declined", "reopened", "updated")),
         "skipped": stats.get("phase2_ambiguous", 0) + stats.get("requests_skipped_existing", 0),
         "errors": stats.get("requests_save_failed", 0) + (0 if result.get("success") else 1),
     }

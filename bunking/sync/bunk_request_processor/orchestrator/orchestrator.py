@@ -25,6 +25,7 @@ from ..core.models import (
     ParsedRequest,
     ParseRequest,
     ParseResult,
+    Person,
     RequestStatus,
     RequestType,
 )
@@ -81,6 +82,7 @@ from ..shared.constants import (
     is_no_preference,
     strip_na_prefix,
 )
+from ..shared.request_session import session_to_count_in
 from ..social.adapters import SocialGraphSignalsAdapter
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
@@ -247,6 +249,9 @@ class RequestOrchestrator:
         self.year = year
         self.session_cm_ids = session_cm_ids or []
         self._person_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] current year
+        # The same for every bunking session of the season, for a run of only some of them
+        self._enrolled_sessions: dict[int, list[int]] = {}
+        self._sessions_over: set[int] = set()
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] previous year
 
         # Session repository for DB-based session queries
@@ -661,7 +666,8 @@ class RequestOrchestrator:
 
         # Load person-session mapping and pass to resolution pipeline
         self._load_person_sessions()
-        self.resolution_pipeline.set_person_sessions(self._person_sessions)
+        self.resolution_pipeline.set_person_sessions(self._person_sessions, self._sessions_over)
+        self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
 
         logger.info(
             f"Initialized RequestOrchestrator for year {self.year}, "
@@ -870,6 +876,8 @@ class RequestOrchestrator:
 
             # Extract mappings
             self._person_sessions = result["person_sessions"]
+            self._enrolled_sessions = result["all_person_sessions"]
+            self._sessions_over = result["sessions_over"]
             self._person_previous_year_sessions = result["person_previous_year_sessions"]
             stats = result["stats"]
 
@@ -899,6 +907,18 @@ class RequestOrchestrator:
 
         except Exception as e:
             raise EnrollmentLoadError(self.year, e) from e
+
+    def _session_for_request(self, parse_request: ParseRequest, friend: Person | None) -> int:
+        """The session to save a request under: the one its answer was read for, or one shared with the friend."""
+        filed = parse_request.session_cm_id
+        if friend is None:
+            return filed
+        return session_to_count_in(
+            filed,
+            self._enrolled_sessions.get(parse_request.requester_cm_id, []),
+            self._enrolled_sessions.get(friend.cm_id, []),
+            self._sessions_over,
+        )
 
     def get_previous_year_session(self, person_cm_id: int) -> int | None:
         """Get the session a person attended in the previous year.
@@ -932,6 +952,7 @@ class RequestOrchestrator:
                            Uses granular per-field clearing to only remove requests
                            from source_fields being reprocessed, preserving others.
                            The requests of an answer whose text changed go either way.
+                           Those of an answer the AI could not read stay until a run reads it.
             progress_callback: Optional callback for progress updates
             before_ai_parse: Awaited once before the first AI call, and only when some answer needs
                 AI (dropdown answers do not). It stops the run by raising.
@@ -964,8 +985,7 @@ class RequestOrchestrator:
         if parse_requests and before_ai_parse:
             await before_ai_parse()
 
-        # Clear only once the model check has passed, so a refused model leaves the old requests in place
-        if not dry_run:
+        async def clear_old_requests() -> None:
             if clear_existing:
                 await self._clear_existing_requests(raw_requests)
             self._clear_changed_answers(raw_requests)
@@ -975,6 +995,7 @@ class RequestOrchestrator:
             pre_parsed_results=pre_parsed_results,
             progress_callback=progress_callback,
             dry_run=dry_run,
+            before_save=clear_old_requests,
         )
         result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
         return result
@@ -1067,6 +1088,7 @@ class RequestOrchestrator:
         stop_at_phase: str | None = None,
         dry_run: bool = False,
         progress_callback: Callable[..., Any] | None = None,
+        before_save: Callable[[], Awaitable[None]] | None = None,
     ) -> dict[str, Any]:
         """Run all pipeline phases with trace recording.
 
@@ -1078,6 +1100,8 @@ class RequestOrchestrator:
             stop_at_phase: If set, stop after this phase. None runs all phases.
             dry_run: If True, skip writing bunk requests to the database.
             progress_callback: Optional callback for progress updates.
+            before_save: Awaited right before the new requests are saved, never in a dry run. The old ones
+                go here and not sooner, so a run that stops early or cannot reach the AI leaves them.
 
         Returns:
             Dict with pipeline results and statistics.
@@ -1368,7 +1392,7 @@ class RequestOrchestrator:
                             requester_cm_id=pr.parse_request.requester_cm_id,
                             target_cm_id=rr.person.cm_id,
                             request_type=req_type,
-                            session_cm_id=pr.parse_request.session_cm_id,
+                            session_cm_id=self._session_for_request(pr.parse_request, rr.person),
                             household_id=requester_household_id,
                         )
                     )
@@ -1381,7 +1405,8 @@ class RequestOrchestrator:
                 continue
             for rr in resolution_list:
                 if rr.is_resolved and rr.person:
-                    key = (pr.parse_request.requester_cm_id, rr.person.cm_id, pr.parse_request.session_cm_id)
+                    session = self._session_for_request(pr.parse_request, rr.person)
+                    key = (pr.parse_request.requester_cm_id, rr.person.cm_id, session)
                     if key in batch_signals:
                         if rr.metadata is None:
                             rr.metadata = {}
@@ -1478,6 +1503,8 @@ class RequestOrchestrator:
             logger.info("=== Skipping Bunk Request Creation (dry_run=True) ===")
             created_requests: list[Any] = []
         else:
+            if before_save:
+                await before_save()
             logger.info("=== Creating Bunk Requests ===")
             created_requests, deduped_keys = await self._create_bunk_requests(resolved_requests)
         self._stats["requests_created"] = len(created_requests)
@@ -2095,6 +2122,9 @@ class RequestOrchestrator:
                 }
 
                 if resolution_result and resolution_result.is_resolved and resolution_result.person:
+                    resolution_info["session_cm_id"] = self._session_for_request(
+                        parse_result.parse_request, resolution_result.person
+                    )
                     resolution_info["person_cm_id"] = resolution_result.person.cm_id
                     resolution_info["person_name"] = resolution_result.person.full_name
                     resolution_info["resolution_method"] = resolution_result.method
@@ -2145,6 +2175,10 @@ class RequestOrchestrator:
 
         return resolved_requests
 
+    def _was_not_read(self, requester_cm_id: int, field: str) -> bool:
+        """Whether this run's AI call for the answer failed (_hold_back_failed_ai_calls), so the next run reads it."""
+        return self._source_request_ids.get((requester_cm_id, field)) in self._failed_source_request_ids
+
     async def _clear_existing_requests(self, raw_requests: list[dict[str, Any]]) -> None:
         """Clear existing requests for specific source fields per person.
 
@@ -2171,13 +2205,13 @@ class RequestOrchestrator:
             # Method 1: Check _original_request_ids (from original_requests_loader)
             original_ids = row.get("_original_request_ids", {})
             for field_name in original_ids:
-                if field_name in ALL_PROCESSING_FIELDS:
+                if field_name in ALL_PROCESSING_FIELDS and not self._was_not_read(person_id, field_name):
                     person_source_fields[person_id].add(field_name)
 
             # Method 2: Check which data fields are present in the row
             # This handles direct CSV processing
             for field_name in ALL_PROCESSING_FIELDS:
-                if row.get(field_name):
+                if row.get(field_name) and not self._was_not_read(person_id, field_name):
                     person_source_fields[person_id].add(field_name)
 
         # Clear requests per person, per source field
@@ -2213,6 +2247,8 @@ class RequestOrchestrator:
         for row in raw_requests:
             requester = int(row["requester_cm_id"])
             for field in row.get("_changed_fields", []):
+                if self._was_not_read(requester, field):
+                    continue
                 try:
                     cleared += self.request_repository.delete_from_answer(requester, field, self.year)
                 except Exception as e:

@@ -3,6 +3,7 @@
 Manages the flow of resolution attempts through multiple strategies,
 handling caching, fallbacks, and ambiguous results."""
 
+from collections.abc import Collection
 from typing import Any
 
 from bunking.logging_config import get_logger
@@ -31,6 +32,7 @@ class ResolutionPipeline:
         self.minimum_confidence = 0.0
         self.spread_filter: SpreadFilter | None = None
         self._person_sessions: dict[int, list[int]] | None = None
+        self._sessions_over: Collection[int] = ()
 
     def add_strategy(self, strategy: ResolutionStrategy) -> None:
         """Add a resolution strategy to the pipeline"""
@@ -48,17 +50,22 @@ class ResolutionPipeline:
         """Set spread filter for age/grade validation"""
         self.spread_filter = spread_filter
 
-    def set_person_sessions(self, person_sessions: dict[int, list[int]]) -> None:
+    def set_person_sessions(self, person_sessions: dict[int, list[int]], sessions_over: Collection[int] = ()) -> None:
         """Set pre-loaded person-to-session mappings from orchestrator.
 
         When set, batch_resolve() uses these instead of calling
         bulk_get_sessions_for_persons(), avoiding per-chunk DB round-trips.
         An empty dict is treated as "not set" so the fallback path still runs.
+        `sessions_over` is the sessions that have ended: no request is filed under one any more.
         """
         self._person_sessions = person_sessions
+        self._sessions_over = sessions_over
 
     def batch_resolve(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
         """Batch resolve multiple names efficiently.
+
+        A name nobody in the requester's session answers to is looked for once more from each other session
+        the requester is in. Two campers found equally well there leave it as it was, for the AI or staff.
 
         Args:
             requests: List of tuples (name, requester_cm_id, session_cm_id, year)
@@ -66,6 +73,30 @@ class ResolutionPipeline:
         Returns:
             List of ResolutionResult in the same order as the input requests
         """
+        results = self._resolve_batch(requests)
+        again = [
+            (i, (name, requester, other, year))
+            for i, (name, requester, session, year) in enumerate(requests)
+            if session and not self._names_someone_in(results[i], session)
+            for other in (self._person_sessions or {}).get(requester, [])
+            if other != session and other not in self._sessions_over
+        ]
+        elsewhere: dict[int, list[ResolutionResult]] = {}
+        for (i, _), found in zip(again, self._resolve_batch([request for _, request in again]), strict=True):
+            elsewhere.setdefault(i, []).append(found)
+        for i, looks in elsewhere.items():
+            best = max(looks, key=lambda look: look.confidence)
+            named = {look.person.cm_id for look in looks if look.person and look.confidence == best.confidence}
+            if best.confidence > results[i].confidence and len(named) < 2:
+                results[i] = best
+        return results
+
+    def _names_someone_in(self, result: ResolutionResult, session_cm_id: int) -> bool:
+        people = [result.person] if result.person else result.candidates or []
+        return any(session_cm_id in (self._person_sessions or {}).get(p.cm_id, []) for p in people)
+
+    def _resolve_batch(self, requests: list[tuple[str, int, int | None, int | None]]) -> list[ResolutionResult]:
+        """One pass of batch_resolve, each name in the session it came with."""
         if not requests:
             return []
 

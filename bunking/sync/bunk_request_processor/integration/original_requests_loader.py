@@ -365,7 +365,8 @@ class OriginalRequestsLoader:
                     "last_name": person.last_name,
                     "preferred_name": getattr(person, "preferred_name", None),
                     "grade": getattr(person, "grade", None),
-                    "school": getattr(person, "school", None),
+                    # The cleaned name first, as the campers in the AI's list carry it (person_repository.py)
+                    "school": getattr(person, "normalized_school", None) or getattr(person, "school", None),
                 }
             else:
                 # expand: requester is always included - if missing, something is wrong

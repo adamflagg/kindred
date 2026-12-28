@@ -5,6 +5,7 @@ The runs are the real ones over an in-memory PocketBase. The answers are dropdow
 AI, except where a test says so.
 """
 
+import contextlib
 import re
 from collections.abc import Iterator
 from types import SimpleNamespace
@@ -14,10 +15,12 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from pocketbase.errors import ClientResponseError
 
+from bunking.sync.bunk_request_processor.core.models import ParseRequest, ParseResult
 from bunking.sync.bunk_request_processor.data.data_access_context import DataAccessContext
 from bunking.sync.bunk_request_processor.data.repositories import RequestRepository
 from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
-from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
+from bunking.sync.bunk_request_processor.process_requests import AIModelUnavailableError, process_bunk_requests
+from bunking.sync.bunk_request_processor.services.phase1_parse_service import Phase1ParseService
 
 YEAR, SESSION, OTHER_SESSION = 2026, 1000002, 1000003
 PILAR_BIRDSONG, TARIQ_CASTELLANOS = 1001, 1002
@@ -43,6 +46,11 @@ class _Table:
                 rows = [r for r in rows if r["requester_id"] == int(who[1])]
             if fields := re.findall(r"source_field = '(\w+)'", text):
                 rows = [r for r in rows if r["source_field"] in fields]
+        if self.name == "attendees":
+            if "status = 'enrolled'" in text:
+                rows = [r for r in rows if r["status_id"] == 2]
+            if people := re.findall(r"person_id = (\d+)", text):
+                rows = [r for r in rows if str(r["person_id"]) in people]
         return [SimpleNamespace(**r) for r in rows]
 
     def get_full_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
@@ -170,8 +178,7 @@ async def _nightly(store: _Store, **kwargs: Any) -> dict[str, Any]:
         result: dict[str, Any] = await process_bunk_requests(
             data_source="database",
             year=YEAR,
-            session_cm_ids=[SESSION],
-            **{"clear_existing": False, "trigger": "scheduled", **kwargs},
+            **{"session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
         )
     return result
 
@@ -217,12 +224,53 @@ async def test_only_the_changed_answers_requests_go() -> None:
     store.answer("bunk_request_form", "Wants to bunk with Quiana Voss", changed=True)
     store.answer("bunking_notes", "Do not change")
 
-    done = {"success": True, "statistics": {}}
-    with patch.object(RequestOrchestrator, "_execute_pipeline", AsyncMock(return_value=done)):
+    with patch.object(Phase1ParseService, "batch_parse", _read_nothing):
         with patch(f"{MODULE}.check_ai_model", AsyncMock(return_value=None)):
             await _nightly(store)
 
     assert list(store.requests()) == ["holds a hand-made one", "from the notes"]
+
+
+async def _read_nothing(_: Any, requests: list[ParseRequest], *__: Any) -> list[ParseResult]:
+    """The AI read every answer and found no request in it."""
+    return [ParseResult(parsed_requests=[], is_valid=True, parse_request=request) for request in requests]
+
+
+async def _ai_down(_: Any, requests: list[ParseRequest], *__: Any) -> list[ParseResult]:
+    error = {"error_type": "APIConnectionError"}
+    return [
+        ParseResult(parsed_requests=[], is_valid=False, parse_request=request, metadata=error) for request in requests
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("clear_existing", [False, True], ids=["nightly", "read again by hand"])
+@pytest.mark.parametrize("also_a_dropdown", [False, True], ids=["every answer failed", "only this one failed"])
+async def test_an_answer_the_ai_could_not_read_keeps_its_old_requests(
+    clear_existing: bool, also_a_dropdown: bool
+) -> None:
+    """They went first, so a night with the AI down left the camper with none, an approved one included."""
+    store = _Store()
+    friend = {"requestee_id": TARIQ_CASTELLANOS, "request_type": "bunk_with"}
+    store.request("old friend", "bunk_request_form", **friend)
+    store.answer("bunk_request_form", "Wants to bunk with Quiana Voss", changed=True)
+    if also_a_dropdown:
+        store.request("old preference", "socialize_with", age_preference_target="older")
+        store.answer("socialize_with", YOUNGER, changed=True)
+
+    with (
+        patch.object(Phase1ParseService, "batch_parse", _ai_down),
+        patch(f"{MODULE}.check_ai_model", AsyncMock(return_value=None)),
+        contextlib.suppress(AIModelUnavailableError),
+    ):
+        await _nightly(store, clear_existing=clear_existing)
+
+    assert "old friend" in store.requests()
+    answer = store.stored_answer("bunk_request_form")
+    assert not answer["processed"]
+    assert answer["content_changed"] is True, "the run that reads it must still replace them"
+    if also_a_dropdown:
+        assert store.preferences() == ["younger"]
 
 
 @pytest.mark.asyncio

@@ -695,6 +695,19 @@ class TestRunTotals:
         assert run_totals({"success": False, "statistics": {}})["errors"] == 1
         assert run_totals({"success": False, "statistics": {"requests_save_failed": 3}})["errors"] == 4
 
+    def test_what_the_friend_check_changed_counts_as_updated(self):
+        """Manage > Sync shows these counts, and said nothing when the nightly check moved requests."""
+        from bunking.sync.bunk_request_processor.process_requests import run_totals
+
+        totals = run_totals(
+            {
+                "success": True,
+                "statistics": {"target_declined_count": 4, "target_reopened_count": 2, "target_updated_count": 1},
+            }
+        )
+
+        assert totals == {"created": 0, "updated": 7, "skipped": 0, "errors": 0}
+
     def test_a_clean_run_reports_zero_errors(self):
         from bunking.sync.bunk_request_processor.process_requests import run_totals
 
