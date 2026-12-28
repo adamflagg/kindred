@@ -29,6 +29,7 @@ from api.constants.collections import (
     NORMALIZED_MAPPINGS,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.geo import (
     CanonicalEntry,
     CanonicalSearchResponse,
@@ -44,6 +45,7 @@ from api.schemas.geo import (
 from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items, saves_for
 from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
+from api.services.pb_read import pb_read
 from api.services.season_facts_repository import Editor
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
@@ -336,6 +338,17 @@ class GeoService:
     def __init__(self, pb: PocketBase) -> None:
         self.pb = pb
 
+    async def _page(self, collection: str, query_params: dict[str, str]) -> list[Any]:
+        """Every row that matches, 1,000 to a request, through the limit on PocketBase reads.
+
+        The only place `get_full_list` is named here, so a read added later can't forget either. Writes don't
+        come this way, so a save never waits behind reads.
+        """
+        rows: list[Any] = await pb_read(
+            self.pb.collection(collection).get_full_list, batch=PB_PAGE_SIZE, query_params=query_params
+        )
+        return rows
+
     @staticmethod
     def _overrides_query(category: str | None, year: int, extra_filter: str = "") -> dict[str, str]:
         """Build query_params for loading the geo_overrides that count in the given year or before it, oldest save
@@ -366,10 +379,7 @@ class GeoService:
         A picked session keeps its AG cabins, teen types are summer-window gated, and
         Family Camp never folds in. An empty set means "nothing matches".
         """
-        sessions_raw: list[Any] = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={"filter": f"year = {year}"},
-        )
+        sessions_raw: list[Any] = await self._page(CAMP_SESSIONS, {"filter": f"year = {year}"})
         sessions = {int(s.cm_id): s for s in sessions_raw if getattr(s, "cm_id", None)}
         # The geo pages pick from `year`'s list, so the pick is (year, session_cm_id); its lineage reaches every TLI
         # part of the season (2026-10-14 ruling).
@@ -406,10 +416,7 @@ class GeoService:
             id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(scope_ids)]
             att_filter += f" && ({' || '.join(id_clauses)})"
 
-        attendees: list[Any] = await asyncio.to_thread(
-            self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": att_filter, "fields": "person"},
-        )
+        attendees: list[Any] = await self._page(ATTENDEES, {"filter": att_filter, "fields": "person"})
         result = {a.person for a in attendees if a.person}
         _store_person_ids(cache_key, result, now)
         return result
@@ -450,10 +457,7 @@ class GeoService:
         id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(duration_ids)]
         att_filter = f"year = {year} && ({' || '.join(id_clauses)}) && {LIVE_FILTER}"
 
-        attendees: list[Any] = await asyncio.to_thread(
-            self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": att_filter, "fields": "person"},
-        )
+        attendees: list[Any] = await self._page(ATTENDEES, {"filter": att_filter, "fields": "person"})
         result = {a.person for a in attendees if a.person}
         _store_person_ids(cache_key, result, now)
         return result
@@ -562,14 +566,10 @@ class GeoService:
         canonical_values = set(lookup.values())
 
         # Fetch all PB data in parallel
-        mappings_task = asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={"filter": f'category = "{pb_escape(category)}" && year = {year}'},
+        mappings_task = self._page(
+            NORMALIZED_MAPPINGS, {"filter": f'category = "{pb_escape(category)}" && year = {year}'}
         )
-        overrides_task = asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).get_full_list,
-            query_params=self._overrides_query(category, year),
-        )
+        overrides_task = self._page(GEO_OVERRIDES, self._overrides_query(category, year))
 
         mappings_raw, overrides_raw, person_ids = await asyncio.gather(
             mappings_task,
@@ -679,14 +679,10 @@ class GeoService:
         coords = _load_static_coords(category)
 
         # Fetch PB data in parallel
-        mappings_task = asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={"filter": f'category = "{pb_escape(category)}" && year = {year}'},
+        mappings_task = self._page(
+            NORMALIZED_MAPPINGS, {"filter": f'category = "{pb_escape(category)}" && year = {year}'}
         )
-        overrides_task = asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).get_full_list,
-            query_params=self._overrides_query(category, year, 'override_type != "alias"'),
-        )
+        overrides_task = self._page(GEO_OVERRIDES, self._overrides_query(category, year, 'override_type != "alias"'))
 
         mappings_raw, overrides_raw, person_ids = await asyncio.gather(
             mappings_task,
@@ -799,9 +795,9 @@ class GeoService:
         Groups by original_value with camper counts and confidence scores.
         """
         # Fetch normalized_mappings for this canonical
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={
+        mappings: list[Any] = await self._page(
+            NORMALIZED_MAPPINGS,
+            {
                 "filter": (
                     f'category = "{pb_escape(category)}" && year = {year} && normalized_value = "{pb_escape(canonical_name)}"'
                 )
@@ -852,13 +848,10 @@ class GeoService:
         """What the Geographic map draws over its own table, one spot per place: the ones staff saved that count in
         `year`, and for a school name that several towns have, the school nearest that season's campers."""
         found: tuple[list[Any], list[Any]] = await asyncio.gather(
-            asyncio.to_thread(
-                self.pb.collection(GEO_OVERRIDES).get_full_list,
-                query_params=self._overrides_query(None, year),
-            ),
-            asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-                query_params={
+            self._page(GEO_OVERRIDES, self._overrides_query(None, year)),
+            self._page(
+                NORMALIZED_MAPPINGS,
+                {
                     "filter": f'category = "school" && year = {year}',
                     "fields": "id,person,normalized_value,address_city,address_state,address_country",
                 },
@@ -878,9 +871,8 @@ class GeoService:
 
     async def list_overrides(self, category: str, year: int) -> list[OverrideResponse]:
         """List all overrides for a category and year."""
-        records: list[Any] = await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).get_full_list,
-            query_params={"filter": f'category = "{pb_escape(category)}" && year = {year}'},
+        records: list[Any] = await self._page(
+            GEO_OVERRIDES, {"filter": f'category = "{pb_escape(category)}" && year = {year}'}
         )
         return [_override_to_response(r) for r in records]
 
@@ -888,14 +880,8 @@ class GeoService:
         """What staff chose about names that counts in `year`, newest first, and what undoing each changes."""
         synced = await synced_season_years(self.pb)
         saved: tuple[list[Any], list[Any]] = await asyncio.gather(
-            asyncio.to_thread(
-                self.pb.collection(GEO_OVERRIDES).get_full_list,
-                query_params=self._overrides_query(category, max(year, *synced)),
-            ),
-            asyncio.to_thread(
-                self.pb.collection(ADMIN_AUDIT_LOG).get_full_list,
-                query_params={"filter": 'action = "geo_save"', "sort": "created"},
-            ),
+            self._page(GEO_OVERRIDES, self._overrides_query(category, max(year, *synced))),
+            self._page(ADMIN_AUDIT_LOG, {"filter": 'action = "geo_save"', "sort": "created"}),
         )
         rows, log = saved
         return list_items(
@@ -1002,9 +988,8 @@ class GeoService:
             seasons = f"year = {year}"
             if year - 1 in await synced_season_years(self.pb):
                 seasons = f"({seasons} || year = {year - 1})"
-            mappings: list[Any] = await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-                query_params={"filter": f'category = "{pb_escape(category)}" && {seasons} && {which}'},
+            mappings: list[Any] = await self._page(
+                NORMALIZED_MAPPINGS, {"filter": f'category = "{pb_escape(category)}" && {seasons} && {which}'}
             )
             for m in mappings:
                 await asyncio.to_thread(change, m.id)
@@ -1133,14 +1118,8 @@ class GeoService:
         canonical_values = set(static_lookup.values())
 
         mappings_raw, overrides_raw = await asyncio.gather(
-            asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-                query_params={"filter": f'category = "{pb_escape(category)}" && year = {year}'},
-            ),
-            asyncio.to_thread(
-                self.pb.collection(GEO_OVERRIDES).get_full_list,
-                query_params=self._overrides_query(category, year),
-            ),
+            self._page(NORMALIZED_MAPPINGS, {"filter": f'category = "{pb_escape(category)}" && year = {year}'}),
+            self._page(GEO_OVERRIDES, self._overrides_query(category, year)),
         )
         mappings: list[Any] = mappings_raw
         overrides = saves_for(year, overrides_raw)

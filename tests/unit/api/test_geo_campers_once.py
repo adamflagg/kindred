@@ -89,7 +89,7 @@ def geo(signups: list[Record], enrolled: list[str]) -> GeoService:
 
     pb = MagicMock()
     pb.collection.side_effect = lambda name: MagicMock(
-        get_full_list=lambda query_params: full_list(name, query_params),
+        get_full_list=lambda batch, query_params: full_list(name, query_params),
     )
     return GeoService(pb)
 
