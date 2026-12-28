@@ -4,12 +4,14 @@ import { placeInPage } from './heldTabs'
 /** `bottom-14`, where the corner list stands, and a gap under the row. */
 const UNDER_LIST = 56
 const GAP = 8
+/** What the list needs for its head, its filters and a few rows. In a window lower than this it covers the row again. */
+const LEAST = 280
 
 function roomUnderTabs(): number | null {
   const row = document.querySelector<HTMLElement>('[data-tab-row]')
   if (row === null) return null
   const rowEnd = placeInPage(row) + row.getBoundingClientRect().height
-  return Math.floor(window.innerHeight - UNDER_LIST - rowEnd - GAP)
+  return Math.max(LEAST, Math.floor(window.innerHeight - UNDER_LIST - rowEnd - GAP))
 }
 
 /**

@@ -188,7 +188,8 @@ export function FloatingQueueBadge<T>({
     if (isGroupFiltered) return
     const element = listRef.current
     if (element) unfilteredListHeight.current = element.clientHeight
-  }, [isExpanded, isGroupFiltered, items, trimmedSearchTerm])
+    // `room` too: the card opens at 70vh, and only the draw after it has been measured gives the list its real height.
+  }, [isExpanded, isGroupFiltered, items, trimmedSearchTerm, room])
 
   const handleClickOutside = useCallback(
     (event: MouseEvent) => {
@@ -362,7 +363,7 @@ export function FloatingQueueBadge<T>({
             ref={listRef}
             // The pin is a FLOOR, never a cap, and it is only ever a height this
             // same list already occupied at this viewport — so it cannot push
-            // the card past `max-h-[70vh]`. A mid-filter viewport change
+            // the card past its greatest height. A mid-filter viewport change
             // self-corrects on the next unfiltered render.
             style={
               isGroupFiltered && unfilteredListHeight.current !== null

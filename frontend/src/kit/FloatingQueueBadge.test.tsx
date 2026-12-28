@@ -33,6 +33,7 @@ function Harness({
   isDropTarget = false,
   footer,
   dropRef,
+  itemFilter,
 }: {
   items?: Row[]
   rowSortKey?: (row: Row) => Array<string | number>
@@ -40,6 +41,7 @@ function Harness({
   isDropTarget?: boolean
   footer?: ReactNode
   dropRef?: ((node: HTMLElement | null) => void) | undefined
+  itemFilter?: ((row: Row) => boolean) | undefined
 }) {
   const [isExpanded, setIsExpanded] = useState(false)
   return (
@@ -71,6 +73,7 @@ function Harness({
       isPanelOpen={isPanelOpen}
       isDropTarget={isDropTarget}
       {...(dropRef ? { dropRef } : {})}
+      {...(itemFilter ? { itemFilter } : {})}
     />
   )
 }
@@ -530,6 +533,65 @@ describe('FloatingQueueBadge — under the row of tabs and figures', () => {
     fireEvent(window, new Event('resize'))
     expect(card?.style.maxHeight).toBe('min(70vh, 306px)')
     expect(list).not.toHaveClass('min-h-[200px]')
+  })
+
+  it('covers the row in a very low window rather than show nobody', async () => {
+    window.innerHeight = 475
+    render(
+      <>
+        <Row top={232} />
+        <Harness />
+      </>
+    )
+    // Only 131 is free under the row, which the head and the filters fill by themselves.
+    expect((await openCard())?.style.maxHeight).toBe('min(70vh, 280px)')
+  })
+
+  it('leaves the page where it was scrolled to', async () => {
+    // Taken out of its held place for a moment, the row no longer keeps a short tab's page long, so the browser
+    // scrolls it up.
+    window.innerHeight = 900
+    window.scrollY = 600
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    render(
+      <>
+        <div
+          data-tab-row
+          ref={(el) => {
+            if (!el) return
+            el.getBoundingClientRect = () => {
+              if (el.style.position === 'static') window.scrollY = 0
+              return { top: 232, height: 48 } as DOMRect
+            }
+          }}
+        />
+        <Harness />
+      </>
+    )
+    await openCard()
+    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'instant' })
+    scrollTo.mockRestore()
+  })
+
+  it('holds a filtered list at the height it has under the row, not at the taller one before', async () => {
+    window.innerHeight = 900
+    // The list is what the card leaves it: 150 for the head and the filters, out of 70% of the window or less.
+    const listHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    listHeight.mockImplementation(function (this: HTMLElement) {
+      const cap = /(\d+)px/.exec(this.closest<HTMLElement>('.card-lodge')?.style.maxHeight ?? '')
+      return Math.min(630, Number(cap?.[1] ?? 630)) - 150
+    })
+    const page = (filter?: (row: Row) => boolean) => (
+      <>
+        <Row top={232} />
+        <Harness itemFilter={filter} />
+      </>
+    )
+    const { rerender } = render(page())
+    const card = await openCard()
+    rerender(page((row) => row.last === 'Chen'))
+    expect(card?.querySelector<HTMLElement>('.overflow-y-auto')?.style.minHeight).toBe('406px')
+    listHeight.mockRestore()
   })
 
   it('keeps its own height on a page with no such row', async () => {
