@@ -22,6 +22,9 @@ var staffSkillsCompareFields = []string{
 // partitionStaff is the partition value for staff-related custom fields
 const partitionStaff = "Staff"
 
+// staffSkillPrefix marks a question as a staff skill, so a new skill appears by itself.
+const staffSkillPrefix = "Skills-"
+
 // StaffSkillsSync extracts Skills- fields from person_custom_values
 // into a normalized staff_skills table for activity assignment queries.
 //
@@ -322,7 +325,7 @@ func (s *StaffSkillsSync) loadSkillDefinitions(_ context.Context) ([]skillDefini
 		name := normalizeFieldName(record.GetString("name"))
 
 		// Filter: must be Skills- field with Staff partition
-		if !strings.HasPrefix(name, "Skills-") {
+		if !strings.HasPrefix(name, staffSkillPrefix) {
 			continue
 		}
 		// Use Get() for partition - PocketBase stores select fields as JSON arrays
@@ -339,7 +342,7 @@ func (s *StaffSkillsSync) loadSkillDefinitions(_ context.Context) ([]skillDefini
 		}
 
 		// Extract skill name (strip "Skills-" prefix)
-		skillName := strings.TrimPrefix(name, "Skills-")
+		skillName := strings.TrimPrefix(name, staffSkillPrefix)
 
 		result = append(result, skillDefinition{
 			pbID:  record.Id,

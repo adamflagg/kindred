@@ -87,6 +87,8 @@ Custom field definitions from CampMinder `/persons/custom-fields` endpoint.
 | `is_seasonal` | bool | Whether field is seasonal |
 | `is_array` | bool | Whether field holds multiple values |
 | `is_active` | bool | Whether field is active |
+| `previous_name` | text | The name before CampMinder's last rename; empty if never renamed |
+| `renamed_at` | date | When the sync saw that rename. Manage > Sync shows it for 30 days |
 
 **Unique**: `cm_id`
 

@@ -454,10 +454,11 @@ func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year 
 func (n *NormalizeGeographicSync) getCongregationFieldID() (string, error) {
 	records, err := n.App.FindRecordsByFilter(
 		"custom_field_defs",
-		`name = "HH-Name of Congregation"`,
+		"name = {:name}",
 		"",
 		1,
 		0,
+		dbx.Params{"name": congregationQuestion},
 	)
 	if err != nil || len(records) == 0 {
 		return "", fmt.Errorf("congregation field not found")

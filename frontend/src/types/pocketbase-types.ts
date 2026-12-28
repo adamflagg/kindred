@@ -1417,6 +1417,8 @@ export type CustomFieldDefsRecord = {
   is_seasonal?: boolean
   name: string
   partition?: CustomFieldDefsPartitionOptions[]
+  previous_name?: string
+  renamed_at?: IsoDateString
   updated: IsoAutoDateString
 }
 

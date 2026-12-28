@@ -107,6 +107,14 @@ describe('Disclosure', () => {
     )
   })
 
+  it('rowEnd: a mark stands between the note and the caret', () => {
+    const { container } = render(
+      <DisclosureButton variant="rowEnd" open={false} {...base} mark={<b>new</b>} />
+    )
+    const parts = [...container.querySelector('button')!.children].slice(-3)
+    expect(parts.map((part) => part.textContent)).toEqual(['(3 jobs)', 'new', ''])
+  })
+
   it('iconOnly alone carries type, aria-expanded and the Collapse/Expand label', () => {
     const onToggle = vi.fn()
     const { container, rerender } = render(
