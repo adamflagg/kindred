@@ -128,10 +128,13 @@ func recordFor(txApp core.App, req *saveRequest) (record *core.Record, before ma
 // pocketbase/sync/normalize_geographic_known_names.go). A group already moved away has nobody listed under it, but its
 // earlier row says it was one.
 func groupsNewName(txApp core.App, req *saveRequest) (string, error) {
-	params := dbx.Params{categoryField: req.Category, yearField: req.Year, "raw": req.RawValue}
+	params := dbx.Params{
+		categoryField: req.Category, yearField: req.Year, "raw": req.RawValue,
+		"next": req.Year + 1, // a save for next season counts here too
+	}
 	for collection, filter := range map[string]string{
 		"normalized_mappings": "category = {:category} && year = {:year} && normalized_value = {:raw}",
-		overridesCollection:   "category = {:category} && year <= {:year} && raw_value = {:raw} && merged_into != ''",
+		overridesCollection:   "category = {:category} && year <= {:next} && raw_value = {:raw} && merged_into != ''",
 	} {
 		_, err := txApp.FindFirstRecordByFilter(collection, filter, params)
 		if err == nil {

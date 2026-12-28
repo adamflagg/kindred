@@ -79,10 +79,12 @@ describe('MergeDialog', () => {
     expect(screen.getByText('Merge: Riverside Elementary')).toBeInTheDocument()
   })
 
-  it('shows description text about reassigning variants', () => {
-    render(<MergeDialog {...defaultProps} />)
+  it('says which seasons the merge counts for', () => {
+    render(<MergeDialog {...defaultProps} year={2027} />)
     expect(
-      screen.getByText('All source variants will be reassigned to the target canonical.')
+      screen.getByText(
+        'Everyone counted as “Riverside Elementary” will count as the name you pick, from 2027 on, and in 2026 while that season is still synced.'
+      )
     ).toBeInTheDocument()
   })
 

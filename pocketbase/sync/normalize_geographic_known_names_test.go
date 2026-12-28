@@ -56,9 +56,13 @@ func TestKnownNames_WhatStaffSavedIsSent(t *testing.T) {
 			s.override("canonical", categorySchool,
 				map[string]any{"canonical_name": "Oakwood Academy", "nominatim_status": "resolved"})
 		}, nil},
-		"saved for a later season": {func(s *geoSeason) {
+		"saved for next season": {func(s *geoSeason) {
 			s.override("canonical", categorySchool,
 				map[string]any{"canonical_name": "Oakwood Academy", "year": overrideYear + 1})
+		}, []knownName{{Name: "Oakwood Academy", Kind: nameApproved}}},
+		"saved for the season after next": {func(s *geoSeason) {
+			s.override("canonical", categorySchool,
+				map[string]any{"canonical_name": "Oakwood Academy", "year": overrideYear + 2})
 		}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

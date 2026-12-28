@@ -138,22 +138,22 @@ func (n *NormalizeGeographicSync) namesByTown(
 	return names, nil
 }
 
-// namesStaffDecided is every name of the category in a decision saved up to this season, in lower
+// namesStaffDecided is every name of the category in a decision that counts in this season, in lower
 // case: renamed, merged, approved or rejected. Staff's word is the last one.
 //
 // A school name counts from either end of a decision. A synagogue that others were put under does
 // not: the registrar does that to listed names all the time, and it says nothing about the families
 // from elsewhere who wrote the listed name itself.
 func (n *NormalizeGeographicSync) namesStaffDecided(category string, year int) (map[string]bool, error) {
-	records, err := n.App.FindRecordsByFilter(
-		"geo_overrides", "category = {:category} && year <= {:year}", "", 0, 0,
-		dbx.Params{"category": category, "year": year},
-	)
+	records, err := n.savesFor(year)
 	if err != nil {
 		return nil, fmt.Errorf("loading the %s names staff decided: %w", category, err)
 	}
 	decided := make(map[string]bool)
 	for _, record := range records {
+		if record.GetString("category") != category {
+			continue
+		}
 		raw, name := record.GetString("raw_value"), record.GetString("canonical_name")
 		names := []string{raw, name, record.GetString("merged_into")}
 		if category == categoryCongregation {

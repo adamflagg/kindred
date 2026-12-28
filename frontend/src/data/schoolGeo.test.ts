@@ -55,4 +55,8 @@ describe('getSchoolCoords', () => {
     expect(upper).toEqual(direct)
     expect(lower).toEqual(direct)
   })
+
+  it("keeps the s after an apostrophe small, as the server's list does", () => {
+    expect(Object.keys(SCHOOL_COORDS).filter((name) => /[a-z]['’]S\b/.test(name))).toEqual([])
+  })
 })

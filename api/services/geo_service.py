@@ -41,7 +41,7 @@ from api.schemas.geo import (
     SourceItem,
     SourcesResponse,
 )
-from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items
+from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items, saves_for
 from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
 from api.services.season_facts_repository import Editor
@@ -244,7 +244,7 @@ def _saved_coords(record: Any) -> tuple[float, float] | None:
 
 
 def _approved(overrides: list[Any]) -> dict[str, Any]:
-    """The rows of the names staff approved or created, by name. `overrides` are oldest save first.
+    """The rows of the names staff approved or created, by name. `overrides` are in the order of `saves_for`.
 
     A name merged away or rejected since is not among them. An alias names its target only to point at it, so it
     decides nothing about that name.
@@ -338,20 +338,20 @@ class GeoService:
 
     @staticmethod
     def _overrides_query(category: str | None, year: int, extra_filter: str = "") -> dict[str, str]:
-        """Build query_params for loading geo_overrides up to the given year, oldest save first.
+        """Build query_params for loading the geo_overrides that count in the given year or before it, oldest save
+        first. `saves_for` then puts one season's in order: a save counts from the season before its own.
 
         No category means all three.
 
-        Every reader keeps the last row it sees, so the newest save wins. By `updated`, not
-        `created`: resolving a name again rewrites its row (`create_override`), and that is
-        the newer decision.
+        By `updated`, not `created`: resolving a name again rewrites its row (`create_override`), and that is the
+        newer decision.
         """
-        filt = f"year <= {year}"
+        filt = f"year <= {year + 1}"
         if category:
             filt = f'category = "{pb_escape(category)}" && {filt}'
         if extra_filter:
             filt += f" && {extra_filter}"
-        return {"filter": filt, "sort": "year,updated"}
+        return {"filter": filt, "sort": "updated"}
 
     async def _resolve_scope_cm_ids(
         self,
@@ -577,7 +577,7 @@ class GeoService:
             self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
         )
         mappings = self._campers_once(mappings_raw, person_ids)
-        overrides: list[Any] = overrides_raw
+        overrides = saves_for(year, overrides_raw)
 
         # Build set of canonical names that have override coords
         override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
@@ -694,7 +694,7 @@ class GeoService:
             self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
         )
         signups: list[Any] = mappings_raw
-        overrides: list[Any] = overrides_raw
+        overrides = saves_for(year, overrides_raw)
         mappings = self._campers_once(signups, person_ids)
         location = self._locations(category, signups)
 
@@ -736,10 +736,11 @@ class GeoService:
                 )
 
         # Add override canonical entries, tracking latest override type per canonical.
-        # Overrides sorted by year ASC so last-seen type = newest year's decision.
+        # `saves_for` puts the row that decides last, so last-seen type = the decision that counts.
         # After the loop, entries whose latest type is "rejected" or "merge" are
         # removed — a rejection means the grouping was wrong, a merge means the
-        # canonical was redirected into another entry.
+        # canonical was redirected into another entry. One that sign-ups still have stays:
+        # a save for next season moves nobody in a closed one until Normalize Geo is run for it.
         latest_override_type: dict[str, str] = {}
         for ov in overrides:
             latest_override_type[ov.canonical_name] = ov.override_type
@@ -758,7 +759,7 @@ class GeoService:
 
         # Remove entries whose latest override is a rejection or merge
         for name, otype in latest_override_type.items():
-            if otype in ("rejected", "merge"):
+            if otype in ("rejected", "merge") and name not in camper_counts:
                 all_canonicals.pop(name, None)
 
         # Filter by in_use_only (names on a sign-up this season)
@@ -848,8 +849,8 @@ class GeoService:
         )
 
     async def place_coords(self, year: int) -> list[PlaceCoords]:
-        """What the Geographic map draws over its own table, one spot per place: the ones staff saved up to `year`,
-        and for a school name that several towns have, the school nearest that season's campers."""
+        """What the Geographic map draws over its own table, one spot per place: the ones staff saved that count in
+        `year`, and for a school name that several towns have, the school nearest that season's campers."""
         found: tuple[list[Any], list[Any]] = await asyncio.gather(
             asyncio.to_thread(
                 self.pb.collection(GEO_OVERRIDES).get_full_list,
@@ -863,12 +864,12 @@ class GeoService:
                 },
             ),
         )
-        overrides, signups = found
+        rows, signups = found
         places: dict[tuple[str, str], PlaceCoords] = {
             ("school", name): PlaceCoords(category="school", name=name, lat=place.at[0], lng=place.at[1])
             for name, place in self._schools_near_their_campers(signups).items()
         }
-        for ov in overrides:
+        for ov in saves_for(year, rows):
             if coords := _saved_coords(ov):
                 places[(ov.category, ov.canonical_name)] = PlaceCoords(
                     category=ov.category, name=ov.canonical_name, lat=coords[0], lng=coords[1]
@@ -884,7 +885,7 @@ class GeoService:
         return [_override_to_response(r) for r in records]
 
     async def list_saved_names(self, category: str, year: int) -> list[SavedNameItem]:
-        """What staff chose about names up to `year`, newest first, and what undoing each changes."""
+        """What staff chose about names that counts in `year`, newest first, and what undoing each changes."""
         synced = await synced_season_years(self.pb)
         saved: tuple[list[Any], list[Any]] = await asyncio.gather(
             asyncio.to_thread(
@@ -930,7 +931,7 @@ class GeoService:
         return await asyncio.to_thread(self.pb.send, route, request)
 
     async def create_override(self, data: OverrideCreate, editor: Editor) -> OverrideResponse:
-        """Save a geo override, and move the season's campers to the name it gives them.
+        """Save a geo override, and move the campers of its seasons to the name it gives them.
 
         For canonical overrides with city+state, attempts Nominatim geocoding. A `raw_value` is
         the name being resolved: the one a group is listed under, or one typed spelling of it.
@@ -978,14 +979,17 @@ class GeoService:
         return _override_to_response(record)
 
     async def _move_mappings(self, category: str, year: int, which: str, target_name: str) -> int:
-        """Point one season's mappings that match `which` at `target_name`; returns how many."""
+        """Point the mappings that match `which` at `target_name`; returns how many."""
         mappings = self.pb.collection(NORMALIZED_MAPPINGS)
         return await self._change_mappings(
             category, year, which, lambda row_id: mappings.update(row_id, {"normalized_value": target_name})
         )
 
     async def _change_mappings(self, category: str, year: int, which: str, change: Callable[[str], Any]) -> int:
-        """Run `change` on each of one season's mappings that match `which`; returns how many it changed.
+        """Run `change` on each mapping that matches `which`, of `year` and of the season before while that is still
+        synced: a save counts for both. Returns how many it changed.
+
+        A closed season keeps the names it has until Normalize Geo is run for it.
 
         For the Geographic Data page only, so a save shows there at once. The persons columns
         that Analytics reads have one writer, the Normalize Geo sync.
@@ -995,9 +999,12 @@ class GeoService:
         """
         changed = 0
         try:
+            seasons = f"year = {year}"
+            if year - 1 in await synced_season_years(self.pb):
+                seasons = f"({seasons} || year = {year - 1})"
             mappings: list[Any] = await asyncio.to_thread(
                 self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-                query_params={"filter": f'category = "{pb_escape(category)}" && year = {year} && {which}'},
+                query_params={"filter": f'category = "{pb_escape(category)}" && {seasons} && {which}'},
             )
             for m in mappings:
                 await asyncio.to_thread(change, m.id)
@@ -1136,7 +1143,7 @@ class GeoService:
             ),
         )
         mappings: list[Any] = mappings_raw
-        overrides: list[Any] = overrides_raw
+        overrides = saves_for(year, overrides_raw)
 
         approved = _approved(overrides)
         names_in_use = {m.normalized_value for m in mappings}

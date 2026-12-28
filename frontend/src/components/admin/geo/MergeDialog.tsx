@@ -2,7 +2,7 @@
  * MergeDialog -- Dialog for merging one canonical into another.
  *
  * Lets the user search for a target canonical and merge the source into it.
- * All source variants will be reassigned to the target canonical.
+ * The merge counts from the season before `year` on (`saves_for` in api/services/geo_saved_names.py).
  */
 
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
@@ -101,7 +101,7 @@ export function MergeDialog({
       <div className="space-y-4">
         {/* Description */}
         <p className="text-muted-foreground text-sm">
-          All source variants will be reassigned to the target canonical.
+          {`Everyone counted as “${sourceCanonical}” will count as the name you pick, from ${year} on, and in ${year - 1} while that season is still synced.`}
         </p>
 
         {/* Search input */}

@@ -33,7 +33,7 @@ const filterYearParam = "year = {:year}"
 // Orchestrates normalization by:
 //  1. Loading attendees with person+session data (school/city from persons,
 //     congregation from person_custom_values, state/country from household),
-//     then geo_overrides (alias, merge, rejected) up to the current year, and the
+//     then geo_overrides (alias, merge, rejected) that count in the year, and the
 //     names groups already go by (normalize_geographic_known_names.go)
 //  2. Building normalization lookup via Python geo_normalizer (RapidFuzz, static lookups),
 //     then joining schools typed without their level to the one near the camper, and
@@ -257,7 +257,7 @@ func (n *NormalizeGeographicSync) nameSeason(ctx context.Context, year int) (*na
 		return nil, nil //nolint:nilnil // nobody enrolled is an answer, not an error
 	}
 
-	// Step 1b: Load geo_overrides (alias + merge + rejected) up to current year
+	// Step 1b: Load the geo_overrides (alias + merge + rejected) that count in the year
 	// Going on without them would write every merge and rename back to the old name,
 	// and bring rejected names back, so a failed load ends the run before any write.
 	season.aliases, season.merges, season.rejected, err = n.loadGeoOverrides(year)
@@ -529,23 +529,10 @@ func (n *NormalizeGeographicSync) loadGeoOverrides(year int) (
 		categoryCity: {}, categorySchool: {}, categoryCongregation: {},
 	}
 
-	records, findErr := n.App.FindRecordsByFilter(
-		"geo_overrides",
-		"year <= {:year}",
-		// ASCENDING, and the direction is load-bearing: the loop below overwrites on
-		// each hit, so the newest save is the one that survives. `updated`, not
-		// `created`: resolving a name again rewrites its row (geo_service.py).
-		// A bare field name IS ascending in PocketBase -- `+year` and
-		// `-year` are the only decorated forms, and "year ASC" was read as a
-		// field name called "year ASC", failed the whole query, and left the
-		// caller logging a warning and continuing with no overrides at all.
-		"year,updated",
-		0,
-		0,
-		dbx.Params{"year": year},
-	)
+	// The loop below overwrites on each hit, so the row that decides has to come last.
+	records, findErr := n.savesFor(year)
 	if findErr != nil {
-		return aliasOverrides, mergeOverrides, rejectedOverrides, fmt.Errorf("loading geo_overrides: %w", findErr)
+		return aliasOverrides, mergeOverrides, rejectedOverrides, findErr
 	}
 
 	forget := func(cat, name string) {

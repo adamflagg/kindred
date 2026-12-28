@@ -19444,9 +19444,15 @@ export type SavedNameItem = {
   /**
    * Year
    *
-   * The season it was saved in; it holds from then on
+   * The season it was saved in
    */
   year: number
+  /**
+   * Counts From
+   *
+   * The first season it counts in, the one before `year`; it holds from then on
+   */
+  counts_from: number
   /**
    * Saved At
    *
@@ -19480,7 +19486,7 @@ export type SavedNameItem = {
   /**
    * Unchanged Seasons
    *
-   * Closed seasons it was applied to, which no sync redoes
+   * Closed seasons it counts in, which no sync redoes
    */
   unchanged_seasons: Array<number>
   /**

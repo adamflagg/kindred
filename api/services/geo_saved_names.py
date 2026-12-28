@@ -4,8 +4,8 @@ A saved row says "this name is now called that". Rows act together: a newer one 
 name, and one can lead on to the next. So what an undo does is worked out by reading all the rows twice, with and
 without the undone one.
 
-`NameRules` is a copy of the Normalize Geo sync's own rules (`loadGeoOverrides` and `followOverrides` in
-pocketbase/sync/normalize_geographic.go), which decide what Analytics reads. Change both together: both run the cases in
+`saves_for` and `NameRules` are a copy of the Normalize Geo sync's own rules (`savesFor`, `loadGeoOverrides` and
+`followOverrides` in pocketbase/sync), which decide what Analytics reads. Change both together: both run the cases in
 tests/fixtures/geo_saved_name_cases.json.
 """
 
@@ -59,6 +59,21 @@ def saved_name(row: Any) -> SavedName | None:
     return choice if choice.name and choice.becomes and choice.name != choice.becomes else None
 
 
+def counts_from(row: Any) -> int:
+    """The first season `row` counts in: the one before the season it was saved in, or a comparison of the two would
+    say that a place is gone when it only has a new name."""
+    return int(row.year) - 1
+
+
+def saves_for(season: int, rows: Iterable[Any]) -> list[Any]:
+    """The rows that count in `season`, the one that decides last. `rows` are oldest save first.
+
+    A later season's save beats an earlier one's. One for next season stands among the season's own by when it was
+    saved, so staff who change only this season's name afterwards get what they chose.
+    """
+    return sorted((r for r in rows if counts_from(r) <= season), key=lambda r: min(r.year, season))
+
+
 def is_spot(row: Any) -> bool:
     """A row that only says where a place is: typed by staff, or looked up by Auto-fill."""
     return row.override_type == "canonical" and not row.raw_value and (_has_spot(row) or bool(_lookup(row)))
@@ -79,7 +94,7 @@ class _Rule(NamedTuple):
 
 
 class NameRules:
-    """What the saved rows do together. `rows` are oldest save first."""
+    """What the saved rows do together. `rows` are one season's, in the order of `saves_for`."""
 
     def __init__(self, rows: Iterable[Any]) -> None:
         self._aliases: dict[str, _Rule] = {}  # by lowercase name
@@ -116,10 +131,13 @@ class NameRules:
         return any(rule.row_id == row_id for rules in (self._aliases, self._merges) for rule in rules.values())
 
 
-def seasons_changed(saved_in: int, synced: Collection[int]) -> list[int]:
-    """The seasons an undo reaches by itself, newest first. The sync keeps only `synced` current; a save for a season
-    it has not reached yet waits for that season's first run."""
-    return sorted((year for year in synced if year >= saved_in), reverse=True) or [saved_in]
+def seasons_changed(row: Any, synced: Collection[int]) -> list[int]:
+    """The seasons an undo of `row` reaches by itself, newest first. The sync keeps only `synced` current; a save for a
+    season it has not reached yet waits for that season's first run."""
+    reached = {year for year in synced if year >= counts_from(row)}
+    if row.year > max(synced):
+        reached.add(row.year)
+    return sorted(reached, reverse=True)
 
 
 def _saved_at(row: Any) -> str:
@@ -142,19 +160,20 @@ def list_items(
     located: Collection[str],
     savers: Mapping[str, str],
 ) -> list[SavedNameItem]:
-    """Every choice about a name saved up to the `viewed` season, newest first, each with what undoing it changes.
+    """Every choice about a name that counts in the `viewed` season, newest first, each with what undoing it changes.
 
-    `rows` are one category's, oldest save first, up to the newest season that is viewed or synced. `listed` names are
+    `rows` are one category's, oldest save first, with all that count in a season that is viewed or synced. `listed` names are
     known without staff, `located` ones have a spot without them. `savers` names who saved a row, by its id.
     """
     names = list(dict.fromkeys(saved.name for saved in _renames(rows)))
-    shown = NameRules(r for r in rows if r.year <= viewed)
+    in_view = saves_for(viewed, rows)
+    shown = NameRules(in_view)
 
     def kept_name(saved: SavedName) -> SavedNameItem:
         """An approval or a rejection. Undoing one gives nobody another name."""
         row = saved.row
         others = [choice for r in rows if r.id != row.id and (choice := saved_name(r))]
-        seasons = seasons_changed(row.year, synced)
+        seasons = seasons_changed(row, synced)
         is_approval = saved.kind == "approval"
         gone = [row]
         if is_approval:
@@ -164,24 +183,25 @@ def list_items(
             (keepers or gone).extend(r for r in rows if is_spot(r) and r.canonical_name == saved.name)
         else:
             keepers = [o.row for o in others if o.kind == "rejection" and o.name.lower() == saved.name.lower()]
-        kept_from = min((r.year for r in keepers), default=None)
+        kept_from = min(map(counts_from, keepers), default=None)
         split = kept_from or seasons[0] + 1
         parts = [s for s in seasons if s >= split], [s for s in seasons if s < split]
-        newest = next(r for r in reversed(rows) if r.year <= viewed and _is_about(r, saved.name))
+        newest = next(r for r in reversed(in_view) if _is_about(r, saved.name))
         return SavedNameItem(
             id=row.id,
             kind=saved.kind,
             name=saved.name,
             becomes=saved.becomes,
             year=row.year,
+            counts_from=counts_from(row),
             saved_at=_saved_at(row),
             saved_by=savers.get(row.id),
             replaced=saved.kind == "approval" and newest.override_type != "canonical",
             kept_from=kept_from,
             changes=[UndoChange(seasons=part, moves=[]) for part in parts if part],
-            unchanged_seasons=list(range(row.year, seasons[-1])),
+            unchanged_seasons=list(range(counts_from(row), seasons[-1])),
             stays=[],
-            drops_name=is_approval and saved.name not in listed and (kept_from is None or kept_from > row.year),
+            drops_name=is_approval and saved.name not in listed and (kept_from is None or kept_from > counts_from(row)),
             drops_spot=is_approval
             and saved.name not in located
             and any(map(_has_spot, gone))
@@ -193,20 +213,20 @@ def list_items(
             return kept_name(saved)
         row = saved.row
         others = [r for r in rows if r.id != row.id]
-        seasons = seasons_changed(row.year, synced)
+        seasons = seasons_changed(row, synced)
         changes: list[UndoChange] = []
         for season in seasons:
             moves = _moves(
                 [saved.name, *(n for n in names if n != saved.name)],
-                NameRules(r for r in rows if r.year <= season),
-                NameRules(r for r in others if r.year <= season),
+                NameRules(saves_for(season, rows)),
+                NameRules(saves_for(season, others)),
             )
             if changes and changes[-1].moves == moves:
                 changes[-1].seasons.append(season)
             else:
                 changes.append(UndoChange(seasons=[season], moves=moves))
 
-        left = NameRules(r for r in others if r.year <= seasons[0])
+        left = NameRules(saves_for(seasons[0], others))
         target = left.lead(saved.becomes)
         moved = {move.name for move in changes[0].moves}
         made = [r for r in others if r.override_type == "canonical" and r.canonical_name == saved.becomes]
@@ -217,12 +237,13 @@ def list_items(
             name=saved.name,
             becomes=saved.becomes,
             year=row.year,
+            counts_from=counts_from(row),
             saved_at=_saved_at(row),
             saved_by=savers.get(row.id),
             kept_from=None,
             replaced=not shown.uses(row.id),
             changes=changes,
-            unchanged_seasons=list(range(row.year, seasons[-1])),
+            unchanged_seasons=list(range(counts_from(row), seasons[-1])),
             stays=[n for n in names if n not in moved and left.lead(n) == target] if moved else [],
             drops_name=is_rename and saved.becomes not in listed and not made,
             drops_spot=is_rename
@@ -232,7 +253,7 @@ def list_items(
         )
 
     # Reversed first: `updated` comes back in whole seconds, and a tie keeps this order.
-    saved_rows = [saved for r in reversed(rows) if r.year <= viewed and (saved := saved_name(r))]
+    saved_rows = [saved for r in reversed(rows) if counts_from(r) <= viewed and (saved := saved_name(r))]
     return [item(saved) for saved in sorted(saved_rows, key=lambda s: _saved_at(s.row), reverse=True)]
 
 
