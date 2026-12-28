@@ -410,7 +410,7 @@ func (s *FinancialAidApplicationsSync) loadFieldDefinitions(_ context.Context) (
 	}
 
 	for _, record := range records {
-		name := normalizeFieldName(record.GetString("name"))
+		name := questionName(record)
 		if isFAFieldName(name) {
 			result[record.Id] = faFieldDef{name: name, seasonal: record.GetBool("is_seasonal")}
 		}

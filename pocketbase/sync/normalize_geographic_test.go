@@ -2363,6 +2363,7 @@ func newNormalizeGeographicSyncTestApp(t *testing.T) core.App {
 		} {
 			col.Fields.Add(&core.TextField{Name: f})
 		}
+		col.Fields.Add(&core.NumberField{Name: "cm_id"}) // custom_field_defs' question number
 		col.Fields.Add(&core.NumberField{Name: "year"})
 		// Set by PocketBase on the real tables; a plain date here, so a test can say which row is newer.
 		col.Fields.Add(&core.DateField{Name: "updated"})

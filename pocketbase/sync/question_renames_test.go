@@ -1,11 +1,14 @@
 package sync
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -174,8 +177,19 @@ func TestReadersByName(t *testing.T) {
 		{"admitted by its wording, stored nowhere", 1, []string{"Family Camp-Day Group Request", "Groups"}, []string{}},
 		// Found by number, so a rename changes nothing.
 		{"housing request", cmIDSharedRequest, []string{fieldSharedRequest, "Family Camp-Share with"}, []string{}},
-		{"found by number on the weekend, by name in Analytics", cmIDAdditionalAdults,
-			[]string{fieldAdditionalAdults, "More adults"}, []string{"analytics"}},
+		{"weekend goals, by number", 36526, []string{"Family Camp-Goals Attending", "Goals"}, []string{}},
+		{"aid form, by number", 213010, []string{"FA-Total Rent", "Rent"}, []string{}},
+		{"aid and Analytics, by number", 78044, []string{"CA-Donation amount", "Donation"}, []string{}},
+		{"weekend and Analytics, by number", cmIDAdditionalAdults, []string{fieldAdditionalAdults, "Adults"}, []string{}},
+		{"Analytics only, by number", 209430, []string{"Total Adults-FC", "Adults"}, []string{}},
+		// Analytics knows only its own numbers, so another question with one of its names is counted.
+		{"another numbered question took an Analytics name", 36528,
+			[]string{"Family Camp-Anything else", "Total Adults-FC"}, []string{"analytics"}},
+		// A job that fills a Google Sheets tab still finds it by name.
+		{"found by number in Geo Data, by name in household_demographics", congregationQuestionCMID,
+			[]string{congregationQuestion, "Congregation"}, []string{"household_demographics"}},
+		{"found by number on the weekend, by name in camper_dietary", 36870,
+			[]string{"Family Medical-Allergies", "Allergies"}, []string{"camper_dietary"}},
 		{"no longer collected", raceFieldCMID, []string{"BUS-to camp", "Bus"}, []string{}},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
@@ -187,8 +201,9 @@ func TestReadersByName(t *testing.T) {
 	}
 }
 
-// Analytics is Python, so its four names are copied here. This fails when the copy falls behind.
-func TestAnalyticsQuestionsMatchThePythonNames(t *testing.T) {
+// Analytics is Python, so its four questions are copied here, with their numbers in questionNames. This
+// fails when either copy falls behind.
+func TestAnalyticsQuestionsMatchThePythonOnes(t *testing.T) {
 	t.Parallel()
 	source, err := os.ReadFile("../../api/services/metrics_repository.py")
 	if err != nil {
@@ -207,6 +222,34 @@ func TestAnalyticsQuestionsMatchThePythonNames(t *testing.T) {
 	}
 	if got := analyticsQuestions; !slices.Equal(got, want) {
 		t.Errorf("analyticsQuestions = %q, want %q", got, want)
+	}
+
+	_, numbers, found := bytes.Cut(source, []byte("\nQUESTION_NUMBERS: dict[str, int] = {\n"))
+	if !found {
+		t.Fatal("the Python file has no QUESTION_NUMBERS")
+	}
+	numbers, _, _ = bytes.Cut(numbers, []byte("\n}"))
+	constants := map[string]string{}
+	for _, assigned := range regexp.MustCompile(`(?m)^(\w+_FIELD) = "([^"]+)"$`).FindAllSubmatch(source, -1) {
+		constants[string(assigned[1])] = string(assigned[2])
+	}
+	lines := regexp.MustCompile(`(?m)^ +(?:"([^"]+)"|(\w+)): (\d+),$`).FindAllSubmatch(numbers, -1)
+	numbered := make([]string, 0, len(lines))
+	for _, line := range lines {
+		cmID, err := strconv.Atoi(string(line[3]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := cmp.Or(string(line[1]), constants[string(line[2])])
+		if got := questionNames[cmID]; got != name {
+			t.Errorf("Python has %d as %q, questionNames as %q", cmID, name, got)
+		}
+		numbered = append(numbered, name)
+	}
+	slices.Sort(numbered)
+	slices.Sort(want)
+	if !slices.Equal(numbered, want) {
+		t.Errorf("Python has numbers for %q, want %q", numbered, want)
 	}
 }
 

@@ -19,10 +19,14 @@ import (
 // count of the last run alone would be gone at the next one.
 const renameNoticeDays = 30
 
-// congregationQuestion is the one question normalize_geographic reads, by its exact name.
-const congregationQuestion = "HH-Name of Congregation"
+// congregationQuestion is the one question normalize_geographic reads. household_demographics reads
+// it too, by its name.
+const (
+	congregationQuestion     = "HH-Name of Congregation"
+	congregationQuestionCMID = 34485
+)
 
-// analyticsQuestions are the questions Analytics finds by name: APPLICATION_FORM_FIELDS,
+// analyticsQuestions are the questions Analytics reads: APPLICATION_FORM_FIELDS,
 // TOTAL_ADULTS_FIELD and ADDITIONAL_ADULTS_FIELD in api/services/metrics_repository.py.
 var analyticsQuestions = []string{
 	"CA-Donation amount", "CA-FinancialAssistanceInterest", "Total Adults-FC", fieldAdditionalAdults,
@@ -38,8 +42,9 @@ func routes(columnFor ...func(string) string) func(string) bool {
 }
 
 // questionReaders are the jobs (and "analytics", which is not one) that find a question by its name,
-// each with its own routing. The wider is...Field checks would not do here: they also admit retired
-// questions whose answers are stored nowhere.
+// each with its own routing (numberReaders only one that is not in questionNames). The wider
+// is...Field checks would not do here: they also admit retired questions whose answers are stored
+// nowhere.
 var questionReaders = []struct {
 	id    string
 	reads func(name string) bool
@@ -57,16 +62,23 @@ var questionReaders = []struct {
 	{serviceNameStaffVehicleInfo, routes(MapSVIFieldToColumnImpl)},
 }
 
+// numberReaders are the readers that find a question by its number in questionNames first.
+var numberReaders = []string{
+	"analytics", serviceNameFamilyCampDerived, serviceNameFinancialAidApplications, "normalize_geographic",
+}
+
 // readersByName lists who finds the question by any of these names, in questionReaders' order. Never nil.
 func readersByName(cmID int, names ...string) []string {
 	readers := []string{}
 	if uncollectedFieldCMIDs[cmID] {
 		return readers
 	}
-	// The weekend job finds its housing requests by number, so a rename is nothing to it.
-	byNumber := slices.ContainsFunc(lodgingRequestFields, func(f lodgingSourceField) bool { return f.CMID == cmID })
+	name, numbered := questionNames[cmID]
 	for _, reader := range questionReaders {
-		if byNumber && reader.id == serviceNameFamilyCampDerived {
+		// It finds this one by number, so a rename is nothing to it. Analytics knows only its own
+		// questions' numbers (QUESTION_NUMBERS), and takes any other question that gets one of their names.
+		if numbered && slices.Contains(numberReaders, reader.id) &&
+			(reader.id != "analytics" || slices.Contains(analyticsQuestions, name)) {
 			continue
 		}
 		if slices.ContainsFunc(names, reader.reads) {

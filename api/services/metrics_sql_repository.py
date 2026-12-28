@@ -7,6 +7,7 @@ service-layer code expects.
 
 import json
 import sqlite3
+from collections.abc import Sized
 from decimal import Decimal
 from itertools import batched
 from types import SimpleNamespace
@@ -28,6 +29,7 @@ from .metrics_repository import (
     ADDITIONAL_ADULTS_FIELD,
     APPLICATION_FORM_FIELDS,
     PERSON_FIELDS,
+    QUESTION_NUMBERS,
     TOTAL_ADULTS_FIELD,
     DrilldownHousehold,
     FamilyRate,
@@ -69,6 +71,20 @@ def _json_or_none(value: str | None) -> Any:
         return json.loads(value)
     except ValueError:
         return None
+
+
+def _questions_sql(names: tuple[str, ...]) -> tuple[str, list[str | int]]:
+    """A subquery for these questions' custom_field_defs ids, found as metrics_repository._questions_filter does,
+    and its parameters."""
+
+    def marks(values: Sized) -> str:
+        return ",".join("?" * len(values))
+
+    numbers = [QUESTION_NUMBERS[name] for name in names]
+    sql = f"""SELECT id FROM custom_field_defs
+              WHERE cm_id IN ({marks(numbers)})
+                 OR (name IN ({marks(names)}) AND cm_id NOT IN ({marks(QUESTION_NUMBERS)}))"""
+    return sql, [*numbers, *names, *QUESTION_NUMBERS.values()]
 
 
 class MetricsSQLRepository:
@@ -640,14 +656,14 @@ class MetricsSQLRepository:
 
     async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
         """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
-        marks = ",".join("?" * len(APPLICATION_FORM_FIELDS))
+        questions, params = _questions_sql(APPLICATION_FORM_FIELDS)
         rows = self._query(
             f"""SELECT p.cm_id, v.last_updated
                 FROM person_custom_values v
                 JOIN persons p ON p.id = v.person
                 WHERE v.year = ? AND v.last_updated != ''
-                  AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name IN ({marks}))""",
-            (year, *APPLICATION_FORM_FIELDS),
+                  AND v.field_definition IN ({questions})""",
+            (year, *params),
         )
         times: dict[int, list[str]] = {}
         for r in rows:
@@ -707,13 +723,14 @@ class MetricsSQLRepository:
         return self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
 
     def _form_answers(self, year: int, field: str) -> dict[int, str]:
+        questions, params = _questions_sql((field,))
         rows = self._query(
-            """SELECT p.cm_id, v.value
+            f"""SELECT p.cm_id, v.value
                FROM person_custom_values v
                JOIN persons p ON p.id = v.person
                WHERE v.year = ? AND v.value != ''
-                 AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name = ?)""",
-            (year, field),
+                 AND v.field_definition IN ({questions})""",
+            (year, *params),
         )
         return {int(r["cm_id"]): r["value"] for r in rows}
 

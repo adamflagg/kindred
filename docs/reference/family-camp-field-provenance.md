@@ -623,8 +623,9 @@ Facts worth not rediscovering:
 
 - **Match on `cm_id`, never the display name.** Staff rename fields. One shipped field
   (`Family Camp-Physician `, 39680) still carries a trailing space; `normalizeFieldName`
-  exists because of it. The adult pipeline currently violates this and routes on
-  display-name substrings.
+  exists because of it. The transforms still route by name, but by the name beside the
+  question's number in `questionNames` (`pocketbase/sync/question_numbers.go`), so a rename
+  changes nothing. A new question needs its number there (kindred#3710).
 - **Two live fields differ by one letter.** `Housing Accommodation` (274057, Camper) and
   `Housing Accomodation` (274055, Adult) are not a typo to correct.
 - **A field can be admitted and still routed nowhere.** "The value is in

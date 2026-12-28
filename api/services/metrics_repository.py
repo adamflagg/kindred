@@ -56,6 +56,26 @@ TOTAL_ADULTS_FIELD = "Total Adults-FC"
 # The adults it names besides the two parents, in free text (`family_camp_people.is_named` looks for someone in it).
 ADDITIONAL_ADULTS_FIELD = "Family Camp-Additional Adults"
 
+# Their numbers in CampMinder (custom_field_defs.cm_id), the same in every season. CampMinder's admins can reword a
+# question at any time (#3710), so a question is looked up by its number first, and by its name only when its number is
+# none of these: one deleted and made again. A wrong number counts another question's answers and nothing complains;
+# question_renames_test.go holds each to the stored definition.
+QUESTION_NUMBERS: dict[str, int] = {
+    "CA-Donation amount": 78044,
+    "CA-FinancialAssistanceInterest": 28905,
+    TOTAL_ADULTS_FIELD: 209430,
+    ADDITIONAL_ADULTS_FIELD: 36525,
+}
+
+
+def _questions_filter(names: tuple[str, ...]) -> str:
+    """The custom_field_defs filter for these questions."""
+    numbered = " || ".join(f"cm_id = {int(QUESTION_NUMBERS[name])}" for name in names)
+    named = " || ".join(f'name = "{pb_escape(name)}"' for name in names)
+    unknown = " && ".join(f"cm_id != {int(number)}" for number in QUESTION_NUMBERS.values())
+    return f"{numbered} || (({named}) && {unknown})"
+
+
 # Every table either metrics repository reads (this one's collections and expands, MetricsSQLRepository's FROM and
 # JOIN), and so every table a metrics_cache entry is built from: every metrics service reads through one of the two.
 # The sync notify clears that cache only when the finished job writes one of these (`sync_writes_any`).
@@ -444,9 +464,9 @@ class MetricsRepository:
 
     async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
         """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
-        names = " || ".join(f'name = "{pb_escape(name)}"' for name in APPLICATION_FORM_FIELDS)
         defs = await asyncio.to_thread(
-            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list, query_params={"filter": names, "fields": "id"}
+            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
+            query_params={"filter": _questions_filter(APPLICATION_FORM_FIELDS), "fields": "id"},
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}
@@ -548,7 +568,7 @@ class MetricsRepository:
     async def _form_answers(self, year: int, field: str) -> dict[int, str]:
         defs = await asyncio.to_thread(
             self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
-            query_params={"filter": f'name = "{pb_escape(field)}"', "fields": "id"},
+            query_params={"filter": _questions_filter((field,)), "fields": "id"},
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}

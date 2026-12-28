@@ -619,14 +619,21 @@ class TestFetchApplicationTimes:
     """When each camper's family filled in the registration form (Day 1's clock for an older season)."""
 
     @pytest.mark.asyncio
-    async def test_the_two_registration_form_fields_by_camper_and_season(self, sql_db: sqlite3.Connection) -> None:
+    @pytest.mark.parametrize(
+        ("aid", "gift"),
+        [
+            ((28905, "CA-FinancialAssistanceInterest"), (78044, "CA-Donation amount")),
+            ((28905, "Do you need help paying?"), (78044, "Your gift")),
+            ((900002, "CA-FinancialAssistanceInterest"), (900003, "CA-Donation amount")),
+        ],
+        ids=["today's names", "renamed in CampMinder", "deleted and made again"],
+    )
+    async def test_the_two_registration_form_fields_by_camper_and_season(
+        self, sql_db: sqlite3.Connection, aid: tuple[int, str], gift: tuple[int, str]
+    ) -> None:
         sql_db.executemany(
-            "INSERT INTO custom_field_defs VALUES (?,?)",
-            [
-                ("fd_aid", "CA-FinancialAssistanceInterest"),
-                ("fd_gift", "CA-Donation amount"),
-                ("fd_other", "Allergies"),
-            ],
+            "INSERT INTO custom_field_defs VALUES (?,?,?)",
+            [("fd_aid", *aid), ("fd_gift", *gift), ("fd_other", 900004, "Allergies")],
         )
         sql_db.executemany(
             "INSERT INTO person_custom_values (id, field_definition, person, year, value, last_updated)"

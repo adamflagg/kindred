@@ -129,6 +129,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
 
         CREATE TABLE custom_field_defs (
             id TEXT PRIMARY KEY,
+            cm_id INTEGER,
             name TEXT
         );
 
@@ -403,8 +404,8 @@ def _seed_data(conn: sqlite3.Connection) -> None:
 
     # -- Field Definitions --
     conn.execute(
-        "INSERT INTO custom_field_defs VALUES (?,?)",
-        ("fd_syn", "Synagogue"),
+        "INSERT INTO custom_field_defs VALUES (?,?,?)",
+        ("fd_syn", 900001, "Synagogue"),
     )
 
     # -- Household Custom Values --
