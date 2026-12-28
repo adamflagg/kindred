@@ -13,6 +13,7 @@ import { useRetentionMetrics } from './useMetrics'
 import { useBunkStaff } from './useBunkStaff'
 import type { BunkStaffInfo } from './useBunkStaff'
 import type { RetentionBySessionBunk } from '../types/metrics'
+import { bunkSortKey, getBunkType } from '../utils/bunkNaming'
 
 export interface StaffSessionData {
   bunkName: string
@@ -36,6 +37,15 @@ export interface StaffRetentionRow {
 interface BuildResult {
   staffRows: StaffRetentionRow[]
   sessions: string[]
+}
+
+/** By side, then in cabin order: Aleph and Bet come before the numbers, as on Bunk Analysis. */
+function byCabin({ bunkName: a }: StaffSessionData, { bunkName: b }: StaffSessionData): number {
+  return (
+    getBunkType(a).localeCompare(getBunkType(b)) ||
+    bunkSortKey(a) - bunkSortKey(b) ||
+    a.localeCompare(b)
+  )
 }
 
 /**
@@ -112,8 +122,7 @@ export function buildStaffRetentionData(
       totalReturned += r.returned_count
       sessionsSet.add(sessionName)
     }
-    for (const cabins of sessionData.values())
-      cabins.sort((a, b) => a.bunkName.localeCompare(b.bunkName, undefined, { numeric: true }))
+    for (const cabins of sessionData.values()) cabins.sort(byCabin)
 
     staffRows.push({
       personId,
@@ -139,6 +148,7 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
   const {
     data: retentionData,
     isLoading: retLoading,
+    isPlaceholderData: isLastSeason,
     error: retError,
     refetch: refetchRetention,
   } = useRetentionMetrics(priorYear, currentYear)
@@ -159,7 +169,8 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
   return {
     ...result,
     bunkStaff: bunkStaffData ?? new Map(),
-    isLoading: retLoading || staffLoading,
+    // Rates kept from the season before the switch are not this staff's: wait for their own.
+    isLoading: retLoading || isLastSeason || staffLoading,
     error: retError ?? staffError,
     refetch: () => {
       if (retError) void refetchRetention()

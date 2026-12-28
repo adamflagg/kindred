@@ -402,6 +402,33 @@ describe('buildStaffRetentionData', () => {
     })
   })
 
+  it('puts the cabins of one session in cabin order: Aleph and Bet before the numbers, as on Bunk Analysis', () => {
+    const bunks = ['B-10', 'G-5', 'B-3', 'AG-8', 'B-Bet', 'B-Aleph']
+    const { staffRows } = buildStaffRetentionData(
+      new Map(
+        bunks.map((bunk) => [
+          `Session 2|${bunk}`,
+          [{ name: 'Pilar Birdsong', personId: '2000001' }],
+        ])
+      ),
+      bunks.map((bunk) => ({
+        session: 'Session 2',
+        bunk,
+        base_count: 8,
+        returned_count: 6,
+        retention_rate: 0.75,
+      }))
+    )
+    expect(staffRows[0]?.sessionData.get('Session 2')?.map((c) => c.bunkName)).toEqual([
+      'AG-8',
+      'B-Aleph',
+      'B-Bet',
+      'B-3',
+      'B-10',
+      'G-5',
+    ])
+  })
+
   describe('edge cases', () => {
     it('should handle zero base_count without division by zero', () => {
       const bunkStaff = new Map<string, BunkStaffInfo[]>([

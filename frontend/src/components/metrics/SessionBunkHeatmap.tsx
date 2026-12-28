@@ -15,6 +15,7 @@ import type { SessionDateLookup } from '../../utils/sessionUtils'
 import { compareByDateThenName } from '../../utils/sessionUtils'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { BunkCellTooltip } from './BunkStaffTooltip'
+import { bunkSortKey } from '../../utils/bunkNaming'
 import { formatRate } from '../../utils/numberFormat'
 import { getRetentionCellColor as getCellColor } from '../../utils/retentionColors'
 import { TableExportButtons } from './TableExportButtons'
@@ -41,14 +42,6 @@ function categorizeBunk(bunk: string): BunkCategory | null {
   if (bunk.startsWith('B-')) return 'boys'
   if (bunk.startsWith('G-')) return 'girls'
   return null
-}
-
-function bunkSortKey(bunk: string): number {
-  const level = bunk.replace(/^(AG-|[BG]-)/, '')
-  if (level === 'Aleph') return -2
-  if (level === 'Bet') return -1
-  const n = parseInt(level, 10)
-  return isNaN(n) ? 999 : n
 }
 
 interface BunkHeatmapTableProps {
