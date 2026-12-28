@@ -166,6 +166,13 @@ def _graph(client: TestClient, bunk: int = AG_CABIN, session: int = MAIN, **para
     return dict(response.json())
 
 
+def _tab(client: TestClient) -> dict[str, Any]:
+    """The Graph tab's graph of the main session."""
+    response = client.get(f"/api/sessions/{MAIN}/social-graph", params={"year": YEAR})
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
 def _campers(graph: dict[str, Any]) -> list[int]:
     return sorted(node["id"] for node in graph["nodes"])
 
@@ -293,13 +300,8 @@ def test_the_whole_session_graph_keeps_its_own_campers(camp: FakeCamp, client: T
     camp.ask(PILAR, QUIANA, ALL_GENDER)
     camp.ask(QUIANA, PILAR, MAIN)
 
-    def tab() -> list[int]:
-        response = client.get(f"/api/sessions/{MAIN}/social-graph", params={"year": YEAR})
-        assert response.status_code == 200, response.text
-        return _campers(response.json())
-
     assert [n["id"] for n in _graph(client, cross_scope=True)["cross_scope_nodes"]] == [QUIANA]
-    assert tab() == [QUIANA]
+    assert _campers(_tab(client)) == [QUIANA]
     assert [n["id"] for n in _graph(client, cross_scope=True)["cross_scope_nodes"]] == [QUIANA]
 
 
@@ -320,3 +322,71 @@ def test_a_failed_read_is_an_error_not_an_empty_cabin_or_a_cabin_with_nobody_joi
     graph = _graph(client)
     assert _campers(graph) == [PILAR, TARIQ]
     assert _joined(graph) == [(TARIQ, PILAR, False)]
+
+
+# Everything the graph of a whole session is made of: who is there, their names, their requests, their cabins.
+WHOLE_SESSION_READS = ["attendees", "persons", "bunk_requests", "bunk_assignments"]
+
+
+@pytest.mark.parametrize("table", WHOLE_SESSION_READS)
+def test_a_failed_read_is_an_error_on_the_graph_tab_and_is_not_kept(
+    camp: FakeCamp, client: TestClient, table: str
+) -> None:
+    """It was drawn as a session without campers, requests or cabins, for up to 15 minutes."""
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(QUIANA, MAIN, GIRLS_CABIN)
+    camp.ask(PILAR, QUIANA, MAIN)
+
+    camp.unreadable = table
+    with pytest.raises(TimeoutError):
+        _tab(client)
+    camp.unreadable = ""
+
+    graph = _tab(client)
+    assert {n["id"]: n["bunk_cm_id"] for n in graph["nodes"]} == {PILAR: GIRLS_CABIN, QUIANA: GIRLS_CABIN}
+    assert _joined(graph) == [(PILAR, QUIANA, False)]
+
+
+@pytest.mark.parametrize("table", WHOLE_SESSION_READS)
+def test_friends_in_other_cabins_that_could_not_be_read_are_an_error_not_nobody(
+    camp: FakeCamp, client: TestClient, table: str
+) -> None:
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(QUIANA, ALL_GENDER, AG_CABIN)
+    camp.ask(PILAR, QUIANA, MAIN)
+    _graph(client, bunk=GIRLS_CABIN)  # the cabin itself is read already: only the wider read is left to fail
+
+    camp.unreadable = table
+    with pytest.raises(TimeoutError):
+        _graph(client, bunk=GIRLS_CABIN, cross_scope=True)
+    camp.unreadable = ""
+
+    graph = _graph(client, bunk=GIRLS_CABIN, cross_scope=True)
+    assert [(n["id"], n["bunk_name"]) for n in graph["cross_scope_nodes"]] == [(QUIANA, "AG-8")]
+
+
+def test_names_that_could_not_be_read_are_an_error_not_person_1(camp: FakeCamp, client: TestClient) -> None:
+    """Names are read again for a graph that is kept already. A failed read drew every camper as "Person 1"."""
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(QUIANA, MAIN, GIRLS_CABIN)
+    camp.ask(PILAR, QUIANA, MAIN)
+    names = {PILAR: "Pilar Birdsong", QUIANA: "Quiana Voss"}
+    reads = [lambda: _tab(client), lambda: _graph(client, bunk=GIRLS_CABIN)]
+    assert [{n["id"]: n["name"] for n in read()["nodes"]} for read in reads] == [names, names]
+
+    camp.unreadable = "persons"
+    for read in reads:
+        with pytest.raises(TimeoutError):
+            read()
+    camp.unreadable = ""
+
+    assert [{n["id"]: n["name"] for n in read()["nodes"]} for read in reads] == [names, names]
+
+
+def test_a_session_nobody_asked_anything_in_still_says_so(camp: FakeCamp, client: TestClient) -> None:
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+
+    graph = _tab(client)
+
+    assert graph["nodes"] == []
+    assert graph["warnings"][0].startswith("No bunk requests found for this session.")
