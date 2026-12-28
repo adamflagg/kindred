@@ -12,6 +12,8 @@ export interface ConfirmPopoverProps {
   message: string // also the dialog's aria-label, as today
   confirmLabel: string // the visible confirm word
   tone: 'approve' | 'decline'
+  /** One sentence to know before confirming, under the message; the card is then 300px wide. */
+  note?: string
   /** What goes with it, one line each, under the message; the card is then 300px wide. */
   items?: readonly string[]
   /** What the items are, on a line of its own above them: "This also changes:". */
@@ -28,6 +30,7 @@ export function ConfirmPopover({
   message,
   confirmLabel,
   tone,
+  note,
   items = [],
   itemsLabel,
   choices = [],
@@ -105,18 +108,19 @@ export function ConfirmPopover({
       style={{
         top: `${String(position?.top ?? -9999)}px`,
         left: `${String(position?.left ?? -9999)}px`,
-        width: items.length > 0 ? '300px' : choices.length > 0 ? '250px' : '220px',
+        width: items.length > 0 || note ? '300px' : choices.length > 0 ? '250px' : '220px',
       }}
     >
       <p
         className={
-          items.length > 0
+          items.length > 0 || note
             ? 'text-foreground mb-1 text-sm font-medium [overflow-wrap:anywhere]'
             : 'text-foreground mb-3 text-sm font-medium'
         }
       >
         {message}
       </p>
+      {note && <p className={`${KIT_POPEN_META} mb-3`}>{note}</p>}
       {items.length > 0 && itemsLabel && <p className={`${KIT_POPEN_META} mb-0.5`}>{itemsLabel}</p>}
       {items.length > 0 && (
         <ul

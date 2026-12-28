@@ -38,7 +38,7 @@ export function ConfirmActionPopover({
       }
       confirmLabel={isApprove ? 'Approve' : 'Decline'}
       tone={action}
-      {...(isApprove && warning && { items: [warning] })}
+      {...(isApprove && warning && { note: warning })}
       {...(asks && {
         choices: [
           { label: 'Older', onPick: () => onConfirm('older') },

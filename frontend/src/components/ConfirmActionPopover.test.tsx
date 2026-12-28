@@ -29,6 +29,16 @@ describe('ConfirmActionPopover', () => {
     expect(screen.getByText(/Decline this request\?/)).toBeInTheDocument()
   })
 
+  it('says a warning under the question, as a sentence and not a list, and only before Approve', () => {
+    const warning = 'The nightly sync will decline this.'
+    const { rerender } = render(<ConfirmActionPopover {...defaultProps} warning={warning} />)
+    expect(screen.getByText(warning)).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.getByRole('button', { name: /confirm/i })).toHaveFocus()
+    rerender(<ConfirmActionPopover {...defaultProps} action="decline" warning={warning} />)
+    expect(screen.queryByText(warning)).toBeNull()
+  })
+
   it('calls onConfirm when confirm button is clicked', () => {
     const onConfirm = vi.fn()
     render(<ConfirmActionPopover {...defaultProps} onConfirm={onConfirm} />)
