@@ -425,15 +425,12 @@ export default function CamperDetailsPanel({
       const collapsed = collapseAgEnrollments(enrollments)
       const agPairs = buildAgParentPairs(collapsed, currentYear)
       const parentByKey = await fetchParentMainSessions(agPairs)
-      const visibleEnrollments: CurrentEnrollment[] = collapsed.map((e) =>
-        e.sessionType === 'ag'
-          ? {
-              ...e,
-              sessionName: parentByKey.get(`${currentYear}:${e.parentId}`)?.name ?? e.sessionName,
-              sessionType: 'main',
-            }
-          : e
-      )
+      // One whose parent is not found stays AG, so its own name still shortens ("AG 2 (7-9)").
+      const visibleEnrollments: CurrentEnrollment[] = collapsed.map((e) => {
+        const parentName =
+          e.sessionType === 'ag' ? parentByKey.get(`${currentYear}:${e.parentId}`)?.name : undefined
+        return parentName ? { ...e, sessionName: parentName, sessionType: 'main' } : e
+      })
 
       // PERSON-RETIRE (OD-08): the footer's CampMinder link becomes a label for a person CampMinder no longer returns.
       return { camper, enrollments: visibleEnrollments, retiredAt: person.retired_at }

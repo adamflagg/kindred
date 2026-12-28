@@ -1020,6 +1020,17 @@ describe('CamperDetailsPanel', () => {
       expect(within(strip).queryByText(/AG|All-Gender/)).toBeNull()
       expect(within(strip).queryAllByText('W')).toHaveLength(mark === undefined ? 0 : 1)
     })
+
+    it('keeps the short all-gender name when the session it belongs to is not found', async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue([AG_ATTENDEE])
+      mockGetFullListCampSessions.mockResolvedValue([])
+
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      expect(within(strip).getByText('AG 2 (7-9)')).toBeInTheDocument()
+    })
   })
 
   describe('Quick Stats bar — not drawn with nothing to say', () => {
