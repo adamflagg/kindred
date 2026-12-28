@@ -49,6 +49,7 @@ import {
 } from './session'
 import { useSolverConfigValue } from '../hooks/useSolverConfig'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
+import BoardMarksFailed from './BoardMarksFailed'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { CamperHistoryProvider } from '../providers/CamperHistoryProvider'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
@@ -520,6 +521,7 @@ export default function SessionView() {
               sessionCmId={session.cm_id || 0}
               camperPersonIds={campers.map((c) => c.person_cm_id)}
             >
+              <BoardMarksFailed />
               {/* Notes are editable on the live view even though summer
                   placement is not (a note is not a placement). */}
               <SubjectNotesScope

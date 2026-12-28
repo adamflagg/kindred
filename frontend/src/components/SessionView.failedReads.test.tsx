@@ -5,6 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BunkRequestContextValue } from '../contexts/BunkRequestContext'
 
 interface Read {
   data: unknown
@@ -106,9 +107,17 @@ vi.mock('./session', async (importOriginal) => ({
   ),
   ClearAssignmentsDialog: () => null,
 }))
-vi.mock('../providers/BunkRequestProvider', () => ({
-  BunkRequestProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
+const marks = vi.hoisted(() => ({ marksFailed: null as 'unread' | null, retryMarks: vi.fn() }))
+vi.mock('../providers/BunkRequestProvider', async () => {
+  const { BunkRequestContext } = await import('../contexts/BunkRequestContext')
+  return {
+    BunkRequestProvider: ({ children }: { children: React.ReactNode }) => (
+      <BunkRequestContext value={marks as unknown as BunkRequestContextValue}>
+        {children}
+      </BunkRequestContext>
+    ),
+  }
+})
 vi.mock('../providers/CamperHistoryProvider', () => ({
   CamperHistoryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
@@ -145,6 +154,7 @@ beforeEach(() => {
   reads.bunks = { data: [], refetch: vi.fn() }
   reads.campers = { data: [], refetch: vi.fn() }
   reads.count = { data: 3, refetch: vi.fn() }
+  marks.marksFailed = null
 })
 
 const ERROR = 'Failed to load board data: read timed out'
@@ -218,6 +228,25 @@ describe('SessionView when a read fails', () => {
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(campers.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the board and says so when only the request marks could not be read', () => {
+    marks.marksFailed = 'unread'
+    renderTab('bunks')
+
+    expect(screen.getByText('the board')).toBeVisible()
+    expect(screen.getByText(/Couldn't load the request marks/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(marks.retryMarks).toHaveBeenCalledOnce()
+    expect(reads.campers.refetch).not.toHaveBeenCalled()
+  })
+
+  it('says nothing about the marks on the campers tab, which has none', () => {
+    marks.marksFailed = 'unread'
+    renderTab('campers')
+
+    expect(screen.getByText('the campers table')).toBeVisible()
+    expect(screen.getByText(/Couldn't load the request marks/)).not.toBeVisible()
   })
 
   it('shows no number on a tab whose count could not be read, never 0', () => {

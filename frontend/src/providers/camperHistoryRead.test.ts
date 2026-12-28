@@ -203,15 +203,9 @@ describe('fetchLastYearHistory', () => {
     }
   })
 
-  it('answers every camper null when a read fails, as before', async () => {
+  it('fails when a read fails, never "nobody was here last year"', async () => {
     const { client } = fakePb([EMMA], [], true)
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect(await fetchLastYearHistory(client, [1000001, 1000002], YEAR)).toEqual({
-      1000001: null,
-      1000002: null,
-    })
-
-    error.mockRestore()
+    await expect(fetchLastYearHistory(client, [1000001, 1000002], YEAR)).rejects.toThrow('boom')
   })
 })
