@@ -77,9 +77,17 @@ func TestTheDefinitionsSyncRemembersARename(t *testing.T) {
 			[]run{first, {8, "Goals", true}, {15, "Your Goals", true}},
 			[]QuestionRename{{renamedFieldCMID, first.name, "Your Goals", "2026-12-15", weekend}}},
 		{"renamed back says nothing", []run{first, {8, "Goals", true}, {15, first.name, true}}, nil},
-		{"renamed again long after starts over",
+		// Nobody repaired the job after the first rename, so it is still cut off.
+		{"renamed again long after keeps the name the jobs know",
 			[]run{first, {8, "Goals", true}, {50, "Your Goals", true}},
-			[]QuestionRename{{renamedFieldCMID, "Goals", "Your Goals", "2027-01-19", []string{}}}},
+			[]QuestionRename{{renamedFieldCMID, first.name, "Your Goals", "2027-01-19", weekend}}},
+		{"renamed back long after says nothing", []run{first, {8, "Goals", true}, {50, first.name, true}}, nil},
+		{"renamed away from a name a job had just come to know",
+			[]run{{1, "Goals", true}, {8, first.name, true}, {15, "Your Goals", true}},
+			[]QuestionRename{{renamedFieldCMID, first.name, "Your Goals", "2026-12-15", weekend}}},
+		{"renamed again long after starts over when no job knows either name",
+			[]run{{1, "Song", true}, {8, "Favorite song", true}, {50, "Best song", true}},
+			[]QuestionRename{{renamedFieldCMID, "Favorite song", "Best song", "2027-01-19", []string{}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := newRenameTestApp(t)

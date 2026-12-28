@@ -77,8 +77,9 @@ func readersByName(cmID int, names ...string) []string {
 }
 
 // noteRename adds the old name and the time to pbData when CampMinder now calls a stored question
-// something else. Within the notice's window a second rename keeps the first name, the one the jobs
-// still look for, and a rename back to it clears the notice.
+// something else. After an earlier rename the old name is whichever of the two something looks for,
+// however long ago that was; when that can't tell them apart, the first one within the notice's window.
+// A rename back to it clears the notice.
 func noteRename(stored *core.Record, pbData map[string]any, now time.Time) {
 	if stored == nil {
 		return
@@ -87,8 +88,13 @@ func noteRename(stored *core.Record, pbData map[string]any, now time.Time) {
 	if oldName == newName {
 		return
 	}
-	if stored.GetDateTime("renamed_at").Time().After(now.AddDate(0, 0, -renameNoticeDays)) {
-		oldName = stored.GetString("previous_name")
+	if first := stored.GetString("previous_name"); first != "" {
+		cmID := stored.GetInt("cm_id")
+		firstRead, oldRead := len(readersByName(cmID, first)) > 0, len(readersByName(cmID, oldName)) > 0
+		recent := stored.GetDateTime("renamed_at").Time().After(now.AddDate(0, 0, -renameNoticeDays))
+		if (firstRead && !oldRead) || (firstRead == oldRead && recent) {
+			oldName = first
+		}
 	}
 	if oldName == newName {
 		pbData["previous_name"], pbData["renamed_at"] = "", ""
