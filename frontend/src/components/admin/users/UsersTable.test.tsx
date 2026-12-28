@@ -275,7 +275,7 @@ describe('UsersTable', () => {
     ] as const) {
       const header = screen.getByRole('columnheader', { name: label })
       await userEvent.click(within(header).getByRole('button'))
-      expect(url.toggleSort).toHaveBeenLastCalledWith(key, { key: 'roles', dir: 'asc' })
+      expect(url.toggleSort).toHaveBeenLastCalledWith(key)
     }
   })
 
