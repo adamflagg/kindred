@@ -20,13 +20,13 @@ FIRST_NAMES = {row[0] for row in _PEOPLE}
 SURNAMES = {row[1] for row in _PEOPLE}
 
 STOCK_NAMES = {
-    *("Ava Parker", "Bella Torres", "Chloe Bennett", "Daniel Garcia-Lopez"),
+    *("Ava Parker", "Bella Torres", "Chloe Bennett"),
     *("Emma Chen", "Emma Garcia", "Emma Johnson", "Emma Smith", "Emma Wilson", "Harper Collins"),
-    *("Jane Garcia", "Jordan Parker", "Kai Williams", "Liam Chen"),
-    *("Liam Patel", "Lily Parker", "Marco Silva"),
+    *("Jane Garcia", "Jordan Parker", "Liam Chen"),
+    *("Liam Patel", "Lily Parker"),
     *("Max Thompson", "Maya Anderson", "Maya Chen", "Mia Chen", "Nico Park", "Noah Chen", "Noah Garcia"),
     *("Nora Kim", "Olivia Chen", "Olivia Patel", "Olivia Rose Thompson", "Riley Brooks", "Riley Cooper"),
-    *("Riley Sam", "Ryan Murphy"),
+    "Riley Sam",
 }
 KNOWN_WORDS = FIRST_NAMES | SURNAMES | {word for name in STOCK_NAMES for word in name.split()}
 

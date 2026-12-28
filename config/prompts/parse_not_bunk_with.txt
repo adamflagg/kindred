@@ -82,7 +82,7 @@ Input: "Neg req Harper Collins in Ses 3"
 Output: 1 not_bunk_with for "Harper Collins", parse_notes: "Session 3 specific"
 
 Example 7 - Multiple with uncertainty markers:
-Input: "Kai Williams (Ses 4), Daniel Garcia-Lopez (?) Ryan Murphy (Ses 2) Marco Silva (?)"
+Input: "Cormac Kowalczyk (?), Paxton Echeverria (Ses 3) Wendell Dunwoody - Ses 1, Amadou Quimby (?)"
 Output: 4 not_bunk_with requests, (?) entries noted as uncertain in reasoning, session info in parse_notes
 
 Example 8 - Flexibility note:
