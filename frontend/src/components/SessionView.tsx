@@ -24,7 +24,12 @@ import { scopeLockedToBunks } from '../hooks/session/scopeLockedToBunks'
 import SolverProgressModal, { useSolverProgress } from './SolverProgressModal'
 import SolverDiagnosticsModal from './SolverDiagnosticsModal'
 import type { SolverDiagnostics } from '../services/solver'
-import { resolveYields, hasReviewableDiagnostics } from '../utils/solverDiagnostics'
+import {
+  hasReviewableDiagnostics,
+  nameBrokenKeepAparts,
+  nameCampersInCabins,
+  resolveYields,
+} from '../utils/solverDiagnostics'
 
 import { isValidTab, type ValidTab, sessionNameToUrl } from '../utils/sessionUtils'
 import { keepSeason } from '../utils/programUrls'
@@ -253,7 +258,7 @@ export default function SessionView() {
   const boardReady = !boardError && !boardLoading
   const boardRefreshFailed = boardReady && Boolean(campersError ?? bunksError)
 
-  // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
+  // #1638 — name map for resolving parent-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
     () =>
       new Map<number, string>(
@@ -274,6 +279,9 @@ export default function SessionView() {
       const result = await runSolverInternal(timeLimit)
 
       if (result.success) {
+        // A camper the save skipped is not in the cabin the solver picked, and is named as skipped instead.
+        const skipped = new Set(result.skipped?.map((c) => c.person_cm_id))
+        const validation = result.stats?.request_validation
         // Show stats in modal
         solverProgress.complete({
           satisfied_request_count: result.stats?.satisfied_request_count,
@@ -283,15 +291,23 @@ export default function SessionView() {
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
           request_validation: result.stats?.request_validation,
+          saved: result.saved,
           skipped_campers: result.skipped,
-          // #1638 — resolve staff-separation yields to names for the advisory.
-          staff_separation_yields: resolveYields(
-            result.stats?.request_validation?.staff_nbw_yielded,
-            camperNameById
+          staff_keep_aparts_broken: nameBrokenKeepAparts(
+            validation?.staff_separations_broken?.filter(
+              (pair) => !skipped.has(pair.subject_cm) && !skipped.has(pair.target_cm)
+            ),
+            campers
           ),
-          // #1638 Stream C — resolve parent-NBW yields to names for the rose advisory.
+          campers_without_family_request: nameCampersInCabins(
+            validation?.campers_without_family_request?.filter((c) => !skipped.has(c.person_cm)),
+            campers
+          ),
+          // #1638 Stream C — resolve parent-NBW yields to names for its notice.
           parent_separation_yields: resolveYields(
-            result.stats?.request_validation?.parent_nbw_yielded,
+            validation?.parent_nbw_yielded?.filter(
+              (y) => !skipped.has(y.subject_cm) && !skipped.has(y.target_cm)
+            ),
             camperNameById
           ),
         })
@@ -307,7 +323,14 @@ export default function SessionView() {
         solverProgress.fail(result.errorMessage ?? 'Optimization failed')
       }
     },
-    [solverProgress, runSolverInternal, currentScenario?.name, camperNameById, openDiagnostics]
+    [
+      solverProgress,
+      runSolverInternal,
+      currentScenario?.name,
+      camperNameById,
+      campers,
+      openDiagnostics,
+    ]
   )
 
   // Reset selected area if All-Gender is selected but no longer available (render-time check)

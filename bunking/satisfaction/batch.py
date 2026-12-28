@@ -8,18 +8,24 @@ whether it landed. It exists so the solver's post-solve stats path
 (`bunking/solver/direct_solver.py`) shares one satisfaction definition with
 the CP-SAT model and `/api/satisfaction`, instead of re-deriving the
 request-type branching itself.
+
+`staff_separations_broken` asks the same predicate which staff keep-aparts the
+finished cabins do not keep.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from bunking.logging_config import get_logger
 from bunking.satisfaction.predicate import is_request_satisfied
+from bunking.satisfaction.request_registry import is_hard_separation
 
 if TYPE_CHECKING:
-    from bunking.models_v2 import DirectBunkAssignment, DirectBunkRequest, DirectPerson
+    from collections.abc import Iterable
+
+    from bunking.models_v2 import DirectBunkAssignment, DirectBunkRequest, DirectPerson, DirectSolverInput
 
 logger = get_logger(__name__)
 
@@ -97,3 +103,49 @@ def satisfied_request_ids_by_person(
                 satisfied[person_cm_id].append(request.id)
 
     return dict(satisfied)
+
+
+class BrokenStaffSeparation(TypedDict):
+    """A pair staff asked to keep apart, in one cabin."""
+
+    subject_cm: int
+    target_cm: int
+    bunk_name: str
+    # Set when it gave way so this camper keeps one family request.
+    protected_camper_cm: int | None
+
+
+def staff_separations_broken(
+    working_input: DirectSolverInput,
+    assignments: Iterable[DirectBunkAssignment],
+    staff_nbw_yields: Iterable[dict[str, Any]],
+) -> list[BrokenStaffSeparation]:
+    """The staff separations the final cabins do not keep, one entry per pair.
+
+    Read from the cabins, not from what the model could give up: break-glass makes every separation breakable
+    but breaks one only where its least-bad plan needs it, and one that yielded can still end up kept.
+    ``working_input`` is the set the solver placed, so a pair staff locked into a cabin is not in it.
+    """
+    person_to_bunk = {a.person_cm_id: a.bunk_cm_id for a in assignments}
+    name_of = {b.campminder_id: b.name for b in working_input.bunks}
+    protected = {y["nbw_request_id"]: y["protected_camper_cm"] for y in staff_nbw_yields}
+
+    broken: dict[frozenset[int], BrokenStaffSeparation] = {}
+    for request in working_input.requests:
+        subject, target = request.requester_person_cm_id, request.requested_person_cm_id
+        if target is None or request.status != "resolved" or subject not in person_to_bunk:
+            continue
+        if not is_hard_separation(request.source_field or "", request.request_type):
+            continue
+        if is_request_satisfied(request.model_dump(), person_to_bunk):
+            continue
+        broken.setdefault(
+            frozenset((subject, target)),
+            {
+                "subject_cm": subject,
+                "target_cm": target,
+                "bunk_name": name_of[person_to_bunk[subject]],
+                "protected_camper_cm": protected.get(request.id),
+            },
+        )
+    return list(broken.values())
