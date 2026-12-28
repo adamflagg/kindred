@@ -31,13 +31,13 @@ Even if text mentions friendship ("still friends"), the intent is separation.
 
 CRITICAL: When multiple first names share a single last name, apply the last name to ALL first names:
 - "Maya & Emma Chen" -> "Maya Chen" AND "Emma Chen" (2 separate requests)
-- "Ben, Max & Zoe Miller" -> "Ben Miller", "Max Miller", "Zoe Miller" (3 separate requests)
+- "Diego, Pablo & Vera Zapata" -> "Diego Zapata", "Pablo Zapata", "Vera Zapata" (3 separate requests)
 - "The Parker twins (Ava, Lily)" -> "Ava Parker" AND "Lily Parker" (2 separate requests)
 
 Common separators between shared-last-name individuals:
 - Ampersand: "Maya & Emma"
-- Comma: "Ben, Zoe"
-- "and": "Ben and Max"
+- Comma: "Diego, Vera"
+- "and": "Diego and Pablo"
 - Slash: "Ava/Lily"
 
 This pattern is common for siblings or relatives who share a surname.
@@ -66,8 +66,8 @@ Output: 2 not_bunk_with requests - "Maya Chen" and "Emma Chen"
 parse_notes for each: "Likely siblings - shared last name"
 
 Example 4c - Three or more sharing a last name:
-Input: "Ben, Max & Zoe Miller"
-Output: 3 not_bunk_with requests - "Ben Miller", "Max Miller", "Zoe Miller"
+Input: "Diego, Pablo & Vera Zapata"
+Output: 3 not_bunk_with requests - "Diego Zapata", "Pablo Zapata", "Vera Zapata"
 
 Example 4d - Mixed pattern (some shared, some not):
 Input: "Riley Brooks, Nora Kim, Maya & Emma Chen"
