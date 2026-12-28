@@ -101,6 +101,10 @@ export default function VelocityPage() {
     duration: durationParam,
   })
 
+  // While the next length loads the page shows the last answer, so its words keep the length that one is for
+  const [answered, setAnswered] = useState(durationParam)
+  if (!isPlaceholderData && answered !== durationParam) setAnswered(durationParam)
+
   const chartData = useVelocityChartData(data, sessions, {
     metric: 'enrollment',
     splitByGender: controls.splitByGender,
@@ -498,7 +502,7 @@ export default function VelocityPage() {
           view={seasonView}
           controls={controls}
           onCount={setCount}
-          duration={durationParam}
+          duration={answered}
           drawnKey={`${String(currentYear)}:${String(data.year)}:${String(weeklyChartData.length)}`}
           notes={pageNotes}
           headlineNotes={[countNote.n, ...(genderNoteN === undefined ? [] : [genderNoteN])]}

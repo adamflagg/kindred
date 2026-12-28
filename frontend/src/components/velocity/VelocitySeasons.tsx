@@ -127,7 +127,7 @@ export function VelocitySeasons({
   controls: VelocitySeasonControls
   /** Velocity's choice of what to count; a page with one count gives none. */
   onCount?: (count: VelocityCount) => void
-  /** The picked session length: a compared season that ran none of it has nothing to be ahead of. */
+  /** The session length the answer is for: a compared season that ran none of it has nothing to be ahead of. */
   duration?: string | undefined
   /** Names what the chart draws: a zoom clears when it changes. */
   drawnKey: string
@@ -145,16 +145,23 @@ export function VelocitySeasons({
   const [picked, setPicked] = useState<VelocityChart>('total')
   const page = PAGE[count === 'cancelled' ? 'cancellations' : 'velocity']
   const compares = canCompare(view)
+  const nothing = nothingToCompare(view, duration)
   const charts = [
     { value: 'total', label: 'Running total', tour: `${page.tour}-chart-total` },
     ...(compares
-      ? [{ value: 'gap', label: page.gap, tour: `${page.tour}-chart-gap` } as const]
+      ? [
+          {
+            value: 'gap',
+            label: page.gap,
+            // The tour tells of the line: with none to draw it passes the view over
+            ...(nothing === null && { tour: `${page.tour}-chart-gap` }),
+          } as const,
+        ]
       : []),
     { value: 'weekly', label: 'Week by week', tour: `${page.tour}-chart-weekly` },
-  ] as const satisfies ReadonlyArray<{ value: VelocityChart; label: string; tour: string }>
+  ] as const satisfies ReadonlyArray<{ value: VelocityChart; label: string; tour?: string }>
   const chart = picked === 'gap' && !compares ? 'total' : picked
   const weekly = chart === 'weekly'
-  const nothing = nothingToCompare(view, duration)
   const empty = chart === 'gap' ? nothing : null
   const [pointed, setPointed] = useState<number | null>(null)
   const onPoint = useCallback((at: number | null) => setPointed(at), [])
@@ -272,7 +279,7 @@ export function VelocitySeasons({
           <GenderBasisPicker value={controls.genderBasis} onChange={controls.setGenderBasis} />
         )}
         <span className="ml-auto flex items-center gap-2" data-tour={`${page.tour}-range`}>
-          {range.own ? (
+          {empty ? null : range.own ? (
             <>
               <span className="text-foreground font-medium whitespace-nowrap">
                 {range.own}
@@ -283,7 +290,7 @@ export function VelocitySeasons({
               </button>
             </>
           ) : (
-            !empty && <span className={`${KIT_SMALL} whitespace-nowrap`}>Drag across to zoom</span>
+            <span className={`${KIT_SMALL} whitespace-nowrap`}>Drag across to zoom</span>
           )}
           <Segmented
             label="Weeks shown"
