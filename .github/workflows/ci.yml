@@ -577,6 +577,7 @@ jobs:
             - 'bunking/**'
             - 'pocketbase/**'
             - 'go.work'
+            - 'docker/healthcheck/go.mod' # in go.work: a bad one fails every go build
             - 'pyproject.toml'
             - 'uv.lock'
             - '.python-version'

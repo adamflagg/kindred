@@ -12,7 +12,7 @@ import pytest
 
 from tests.integration.pocketbase import conftest as scratch
 from tests.unit.scripts.test_ci_job_consolidation import _env_reading, _jobs, _run_gate
-from tests.unit.scripts.test_ci_path_filters import _matches, _patterns_gating, _tracked
+from tests.unit.scripts.test_ci_path_filters import _matches, _patterns_gating, _tracked, _workspace_modules
 
 FOLDER = "tests/integration/pocketbase"
 
@@ -38,12 +38,14 @@ def test_the_job_builds_the_server_first_and_does_not_skip_the_tests() -> None:
     "inputs",
     [
         (f"{FOLDER}/**", ":(glob)tests/*.py", ":(glob)tests/integration/*.py"),
-        ("api/**/*.py", "bunking/**/*.py"),
-        ("pocketbase/**/*.go", "pocketbase/go.mod", "pocketbase/go.sum", "pocketbase/pb_migrations/**", "go.work"),
+        # git's own `*` crosses `/`, so these take in the top-level files too; `api/**/*.py` would leave them out.
+        ("api/*.py", "bunking/*.py"),
+        ("pocketbase/*.go", "pocketbase/go.sum", "pocketbase/pb_migrations/**", "go.work"),
+        tuple(f"{module}/go.mod" for module in _workspace_modules()),
         ("pyproject.toml", "uv.lock", ".python-version"),
         (".github/workflows/ci.yml",),
     ],
-    ids=["the tests", "the API", "the server", "the tools", "the job itself"],
+    ids=["the tests", "the API", "the server", "the Go modules", "the tools", "the job itself"],
 )
 def test_a_change_to_anything_the_job_runs_starts_it(inputs: tuple[str, ...]) -> None:
     patterns = _patterns_gating(_job())
