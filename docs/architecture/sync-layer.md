@@ -207,7 +207,7 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 An export somebody asks for has no such filter and writes every tab. In the automatic runs (`GOOGLE_SHEETS_AUTO_EXPORT=true`), three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
 
-**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next export of the current season deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. While the export is paused no nightly does that, so press **Full Export** after the deploy; one season's own button on Manage > Sheets ("Export 2027") clears that season's workbook only (`SyncForYears`). `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`).
+**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next export of the current season deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. While the export is paused no nightly does that, so press **Full Export** after the deploy; one season's own button on Manage > Sheets ("Export 2027") clears that season's workbook only (`SyncForYears`). `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`). `household_demographics` left the same way (`TestHouseholdDemographicsAreNeverExportedToSheets`): it holds what families answered about their home and background, and no page in Kindred reads that table. (The camper page's Congregation comes from the same CampMinder question, but through `persons.normalized_congregation`.)
 
 **The two rows above are independent.** A job may need a `SyncJobToCollections` entry and **no**
 export config at all — that is the correct shape for anything writing data that must never reach a
@@ -305,16 +305,16 @@ carry stale rows for people no longer actively enrolled, at the percentages meas
 **No reader applies this filter today, because these three tables have no reader today.**
 `table_exporter.go`'s `SyncJobToCollections` map is _not_ a reader — its own comment says it exists
 only so the export-skip optimisation knows which collections a sync job writes; nothing there touches
-a row. The one real live reader, `GetReadableYearExports()`, covers `staff_skills` and
-`household_demographics`. ⚠️ **Only the first of those is now outside the predicate.** Staff are not
-attendees, so `staff_skills` genuinely has no enrollment to check. `household_demographics` used to be
-in the same position and **is not any more**: kindred#2260 re-grained it to one row per (household,
-person, year), so all but ~29 of its ~2210 2026 rows are attributed to a specific camper.
+a row. The one real live reader, `GetReadableYearExports()`, covers `staff_skills`: staff are not
+attendees, so it genuinely has no enrollment to check.
+
+⚠️ **`household_demographics` has no reader either, since its Sheets tab was dropped (kindred#2836),
+and it IS inside the predicate.** kindred#2260 re-grained it to one row per (household, person, year),
+so nearly every row is attributed to a specific camper.
 `loadPersonHouseholdMapping` admits any person with a household that year **regardless of enrollment
-status**, so a cancelled camper keeps a row — and that row is exported, unfiltered, beside Jewish
-identity, family description and custody answers. Anyone adding or changing a reader of this table
-must decide the enrollment question deliberately rather than inheriting the old "household-grain, does
-not apply" answer, which was true before that change and is false now.
+status**, so a cancelled camper keeps a row. Anyone adding a reader of this table must decide the
+enrollment question deliberately rather than inheriting the old "household-grain, does not apply"
+answer, which was true before that change and is false now.
 
 This rule is written down for whoever builds the first reader of `camper_dietary`,
 `camper_transportation`, or `quest_registrations` — a future staff dashboard or PDF export — so that

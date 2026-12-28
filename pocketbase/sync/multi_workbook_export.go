@@ -660,21 +660,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 		resolver.SetCMIDLookupData("session_groups", sessionGroupCMIDs)
 	}
 
-	// Load financial categories (names and CM IDs)
-	categoryLookup, categoryCMIDs, err := m.loadLookupWithCMID("financial_categories", "name", "")
-	if err == nil {
-		resolver.SetLookupData("financial_categories", categoryLookup)
-		resolver.SetCMIDLookupData("financial_categories", categoryCMIDs)
-	}
-
-	// Load households (mailing_title and CM IDs, year-scoped)
-	householdFilter := fmt.Sprintf("year = %d", year)
-	householdLookup, householdCMIDs, err := m.loadLookupWithCMID("households", "mailing_title", householdFilter)
-	if err == nil {
-		resolver.SetLookupData("households", householdLookup)
-		resolver.SetCMIDLookupData("households", householdCMIDs)
-	}
-
 	return nil
 }
 
@@ -818,9 +803,11 @@ func (m *MultiWorkbookExport) loadSimpleLookup(collection, field, filter string)
 // The exporter never deletes a tab it stopped writing, so each retired tab is
 // removed from existing workbooks by exact name (owner ruling 2026-12-10: the
 // raw ledger and the aid applications must not sit in the wider-audience
-// Exports folder; 2026-12-23: nor every custom answer). Exact names only, never a pattern.
+// Exports folder; 2026-12-23: nor every custom answer; 2026-12-26: nor what families
+// answered about their home and background). Exact names only, never a pattern.
 var retiredExportTabs = []string{
 	"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+	"Household Demographics",
 }
 
 // retiredExportColumn is one column of one tab, by exact name.
