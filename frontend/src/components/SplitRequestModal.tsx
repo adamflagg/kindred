@@ -271,7 +271,7 @@ function SplitRequestForm({
   return (
     <>
       {/* The negative margin puts the scroll bar at the window's edge. */}
-      <ModalBody className="-mx-6 space-y-6 px-6">
+      <ModalBody className="-mx-6 space-y-6 px-6 pb-6">
         {/* Current request info */}
         <div className="bg-muted/30 rounded-lg p-4">
           <h3 className="mb-2 text-sm font-medium">Current Request</h3>
@@ -420,12 +420,12 @@ function SplitRequestForm({
 
       {/* In view however long the notes are, and a refusal with them. */}
       {error && (
-        <div className="bg-destructive/10 border-destructive/20 text-destructive mt-4 flex items-center gap-2 rounded-lg border p-3">
+        <div className="bg-destructive/10 border-destructive/20 text-destructive mb-4 flex items-center gap-2 rounded-lg border p-3">
           <AlertCircle className="h-4 w-4" />
           <span className="text-sm">Error: {error}</span>
         </div>
       )}
-      <div className="border-border mt-6 flex justify-end gap-3 border-t pt-4">
+      <div className="border-border flex justify-end gap-3 border-t pt-4">
         <button type="button" onClick={onClose} className={KIT_BTN2}>
           Cancel
         </button>
