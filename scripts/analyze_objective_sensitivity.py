@@ -64,7 +64,7 @@ def request_weight(source: str, slot: int, mutual: bool, config: ObjectiveConfig
     Mirrors the arithmetic in `direct_solver.py:562-583`:
         int(BASE_REQUEST_WEIGHT × source_multiplier × mutual_boost × slot_multiplier)
 
-    The mutual boost only applies to `bunk_with` (per `score_evaluator`); other
+    The mutual boost only applies to `bunk_with` (per `add_objective`); other
     sources ignore the `mutual` flag.
 
     Raises:

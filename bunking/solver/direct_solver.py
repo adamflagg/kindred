@@ -568,11 +568,10 @@ class DirectBunkingSolver:
         """Objective multiplier for a request, routed through the canonical
         `(source, type)` registry (PR #1552 completion).
 
-        Matches `score_evaluator.py` / `objective_evaluator.py` byte-for-byte
-        on in-registry data and on missing config keys (per-key
-        `_WEIGHT_DEFAULTS` fallback). Off-axis combos and missing source
-        fields fall back to a neutral 1.0 with a warning — same pattern the
-        evaluators use.
+        Matches `objective_evaluator.py` byte-for-byte on in-registry data
+        and on missing config keys (per-key `_WEIGHT_DEFAULTS` fallback).
+        Off-axis combos and missing source fields fall back to a neutral 1.0
+        with a warning — same pattern the evaluator uses.
         """
         source_field = getattr(request, "source_field", None)
         if not source_field:

@@ -84,16 +84,6 @@ def test_objective_evaluator_imports_centralized_accessors():
         assert hasattr(obj_mod, name), f"objective_evaluator.py must import {name} from bunking.solver.penalties"
 
 
-def test_score_evaluator_imports_centralized_accessors():
-    import bunking.solver.score_evaluator as score_mod
-
-    for name in (
-        "min_occupancy_penalty",
-        "min_occupancy_threshold",
-    ):
-        assert hasattr(score_mod, name), f"score_evaluator.py must import {name} from bunking.solver.penalties"
-
-
 def test_objective_evaluator_drops_legacy_penalty_keys():
     """The four legacy keys must no longer be read in objective_evaluator."""
     import inspect
@@ -115,29 +105,5 @@ def test_objective_evaluator_drops_legacy_penalty_keys():
     ):
         assert legacy_key not in src, (
             f"objective_evaluator.py still reads legacy key {legacy_key} — "
-            "must read the canonical key via the centralized accessor."
-        )
-
-
-def test_score_evaluator_drops_legacy_penalty_keys():
-    """The four legacy keys must no longer be read in score_evaluator."""
-    import inspect
-
-    import bunking.solver.score_evaluator as score_mod
-
-    src = inspect.getsource(score_mod)
-    for legacy_key in (
-        '"penalty.grade_spread"',
-        '"penalty.over_capacity"',
-        '"penalty.under_occupancy"',
-        '"constraint.cabin_occupancy.minimum"',
-        # Phase 2: cabin_capacity.{standard, max, mode, penalty} are gone.
-        '"constraint.cabin_capacity.standard"',
-        '"constraint.cabin_capacity.max"',
-        '"constraint.cabin_capacity.mode"',
-        '"constraint.cabin_capacity.penalty"',
-    ):
-        assert legacy_key not in src, (
-            f"score_evaluator.py still reads legacy key {legacy_key} — "
             "must read the canonical key via the centralized accessor."
         )

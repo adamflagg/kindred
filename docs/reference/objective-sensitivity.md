@@ -68,7 +68,7 @@ applied. If `objective.enable_first_boost = 1` (seed: 1), each family's
 fills in order.
 
 The mutual boost applies **only** to `bunk_with`. Other source types ignore
-the `mutual` flag — see `score_evaluator.py` and the regression test
+the `mutual` flag — see `add_objective` in `direct_solver.py` and the regression test
 `test_request_weight_mutual_boost_only_applies_to_bunk_with`.
 
 | Source | Bucket | Slot 0 (first) | Slot 1 (second) | Slot 2+ (third+) | Mutual boost applies? |

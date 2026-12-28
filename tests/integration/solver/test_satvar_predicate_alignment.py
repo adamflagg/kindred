@@ -232,7 +232,7 @@ def test_age_preference_satvar_predicate_alignment(mock_config: Any) -> None:
         sat_var = sat_vars[req_id]
         solver_satisfied = bool(cp_solver.Value(sat_var))
         # is_request_satisfied reads requester_grade off the request dict (the
-        # production callers in score_evaluator / bunking_validator pad it on
+        # production callers in satisfaction/batch.py / bunking_validator pad it on
         # before calling). Mirror that here.
         request_payload = request.model_dump()
         request_payload["requester_grade"] = grade_by_cm_id[request.requester_person_cm_id]

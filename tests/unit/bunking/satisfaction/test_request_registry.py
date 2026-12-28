@@ -239,8 +239,8 @@ def test_weight_for_manual_is_neutral() -> None:
 
 
 def test_weight_defaults_match_evaluator_fallbacks() -> None:
-    """_WEIGHT_DEFAULTS must equal the fallback defaults the objective evaluators
-    hardcode (score_evaluator / objective_evaluator). Pins the Phase-3 reroute as
+    """_WEIGHT_DEFAULTS must equal the fallback defaults the solver and the
+    objective evaluator had hardcoded. Pins the Phase-3 reroute as
     a no-op: a config missing a key resolves to the same value as before.
     """
     from bunking.satisfaction import request_registry
