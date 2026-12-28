@@ -502,7 +502,7 @@ class FinancialAidReportsService:
             request_set=read.note,
             not_rebuilt=self._gaps(read),
         )
-        return out if read.season.awards_recorded else unrecorded_statistics(out)
+        return out if read.season.awards_recorded else unrecorded_statistics(out, requests=bool(read.season.requests))
 
     # --- Programs ---------------------------------------------------------------------------------------------
 
@@ -572,7 +572,7 @@ class FinancialAidReportsService:
             request_set=read.note,
             not_rebuilt=self._gaps(read),
         )
-        return out if read.season.awards_recorded else unrecorded_programs(out)
+        return out if read.season.awards_recorded else unrecorded_programs(out, requests=bool(read.season.requests))
 
     # --- the requests behind a count (slice 4 asks 1 and 8; D20) -------------------------------------------------
 

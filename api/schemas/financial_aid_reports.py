@@ -46,8 +46,10 @@ class StatisticsRowOut(BaseModel):
     income_from: float | None
     income_to: float | None
     fee_pct: float | None  # None: varies (All tables), or no table value (Round 3)
-    apps: int | None  # None: a later round, never recorded (`awards_recorded` False)
-    cancelled: int  # received requests cancelled (D131); on a past date, cancelled by that day
+    # None: never recorded (`awards_recorded` False): a later round's, or any of a season with no request in Kindred,
+    # as `cancelled` and the asks below
+    apps: int | None
+    cancelled: int | None  # received requests cancelled (D131); on a past date, cancelled by that day
     asked: (
         float | None
     )  # None: a round never recorded (`awards_recorded` False). Capped (owner A1/A2, 2026-10-09): All rounds is Development's need at most the cost; a round chip
@@ -88,7 +90,7 @@ class TierAppealsRowOut(BaseModel):
     tier: int | None
     income_from: float | None
     income_to: float | None
-    round1_apps: int
+    round1_apps: int | None  # None: the season has no request in Kindred (`awards_recorded` False)
     round1_fee_pct: float | None
     appeals: int | None  # None, as the next figures: never recorded (`awards_recorded` False)
     round2_max_pct: float | None  # a rules value, not an outcome
@@ -122,7 +124,7 @@ class StatisticsResponse(BaseModel):
     tables: list[ChipOut]  # every award table of the rules, for the chips
     rows: list[StatisticsRowOut]
     total: StatisticsRowOut
-    cancelled_applicants: int  # D131's line beside apps (the total's `cancelled`)
+    cancelled_applicants: int | None  # D131's line beside apps (the total's `cancelled`)
     recipients_cancelled: list[CancelledRowOut]
     tier_appeals: list[TierAppealsRowOut]  # RPT-9, for the same table chip
     outcomes: list[OutcomeRowOut]  # RPT-23, every pool
@@ -136,7 +138,8 @@ class StatisticsResponse(BaseModel):
 
 
 class RoundBlockOut(BaseModel):
-    # Null figures: never recorded (`awards_recorded` False): Round 1's awards, and all of Rounds 2 and 3.
+    # Null figures: never recorded (`awards_recorded` False): Round 1's awards, and all of Rounds 2 and 3. All of Round 1
+    # too where the season has no request in Kindred.
     apps: int | None
     requested: float | None  # capped as Statistics' round chip (owner A1/A2, 2026-10-09)
     requested_as_typed: float | None = 0.0  # A3: the asks as keyed, for the CSV and Copy
@@ -516,11 +519,12 @@ class DevelopmentResponse(BaseModel):
     not_built: list[NotBuiltOut]
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
+    # Both None where the season's awards were never recorded (through 2025), so who they helped isn't known.
     # The WHOLE helped count (campers and families together); the camper part alone is campers_helped - families_helped.
-    campers_helped: int = 0
+    campers_helped: int | None = 0
     # Of campers_helped, the households whose grant names no camper (owner 12-09: "6 helped · 4 campers · 2 families").
     # Part of campers_helped, never added to it: campers alone is campers_helped - families_helped.
-    families_helped: int = 0
+    families_helped: int | None = 0
     # The funders Today's bar folds into one key, and their campers helped (each once); None: seven or fewer funders.
     other_funders: OtherFundersOut | None = None
 
