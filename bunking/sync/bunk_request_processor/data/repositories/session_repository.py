@@ -4,7 +4,6 @@ Provides methods to query camp session data and find related sessions."""
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any
 
 from bunking.logging_config import get_logger
@@ -56,62 +55,6 @@ class SessionRepository:
             logger.error(f"Error finding session {cm_id}: {e}")
             return None
 
-    def get_friendly_name(self, session_cm_id: int) -> str:
-        """Get friendly name for a session CampMinder ID.
-
-        Looks up the session name from the database. Falls back to a generic
-        format if database is unavailable.
-
-        Args:
-            session_cm_id: CampMinder session ID
-
-        Returns:
-            Friendly session name like "Session 2" or "Session 3a"
-        """
-        # Try DB lookup (if client available)
-        if self.pb:
-            try:
-                result = self.pb.collection("camp_sessions").get_list(
-                    1, 1, query_params={"filter": f"cm_id = {session_cm_id}"}
-                )
-                if result.items:
-                    name: str = getattr(result.items[0], "name", "")
-                    return name
-            except Exception as e:
-                logger.debug(f"DB lookup failed for session {session_cm_id}: {e}")
-
-        # Fallback to generic format
-        return f"Session {session_cm_id}"
-
-    def get_all_for_year(self, year: int) -> list[dict[str, Any]]:
-        """Get all sessions for a given year.
-
-        Args:
-            year: The year to filter by
-
-        Returns:
-            List of session data dicts
-        """
-        if not self.pb:
-            return []
-
-        try:
-            sessions = self.pb.collection("camp_sessions").get_full_list(query_params={"filter": f"year = {year}"})
-            return [
-                {
-                    "id": s.id,
-                    "cm_id": getattr(s, "cm_id", None),
-                    "name": getattr(s, "name", ""),
-                    "year": getattr(s, "year", None),
-                    "session_type": getattr(s, "session_type", None),
-                    "parent_id": getattr(s, "parent_id", None),
-                }
-                for s in sessions
-            ]
-        except Exception as e:
-            logger.error(f"Error getting sessions for year {year}: {e}")
-            return []
-
     def get_valid_bunking_session_ids(self, year: int, *, raise_on_error: bool = False) -> set[int]:
         """Get CampMinder IDs of all valid bunking sessions for a year.
 
@@ -148,18 +91,6 @@ class SessionRepository:
             if raise_on_error:
                 raise
             return set()
-
-    def is_valid_bunking_session(self, session_cm_id: int, year: int) -> bool:
-        """Check if a session is a valid bunking session for the given year.
-
-        Args:
-            session_cm_id: CampMinder session ID to check
-            year: The year to check
-
-        Returns:
-            True if the session is valid for bunking, False otherwise
-        """
-        return session_cm_id in self.get_valid_bunking_session_ids(year)
 
     def get_related_session_ids(self, session_cm_id: int, year: int | None = None) -> list[int]:
         """Get all related session IDs for a given session.
@@ -272,20 +203,3 @@ class SessionRepository:
 
         # Expand main sessions to include their AG children
         return self.get_related_session_ids(cm_id)
-
-
-# Module-level async function for backward compatibility with solver_service_v2
-async def get_related_session_ids_async(session_cm_id: int, pb_client: PocketBase | None = None) -> list[int]:
-    """Async wrapper for get_related_session_ids.
-
-    This provides backward compatibility for async code that imports this function.
-
-    Args:
-        session_cm_id: The CampMinder ID of the main session
-        pb_client: Optional PocketBase client to use
-
-    Returns:
-        List of all related session CampMinder IDs (including the original)
-    """
-    repo = SessionRepository(pb_client)
-    return await asyncio.to_thread(repo.get_related_session_ids, session_cm_id)

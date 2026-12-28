@@ -25,6 +25,7 @@ export {
   ATTENTION_LABEL,
   ATTENTION_ORDER,
   attentionSections,
+  cabinsWithoutSleeps,
   countUnmeasuredSpaces,
   indexUnitsByCode,
   partyAttention,

@@ -63,7 +63,6 @@ class TestOrchestrator:
         orchestrator = _orchestrator(_pb(sessions=sessions))
 
         assert orchestrator._person_sessions == {}
-        assert orchestrator._person_previous_year_sessions == {}
 
 
 class TestReads:

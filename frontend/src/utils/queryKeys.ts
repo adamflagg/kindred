@@ -137,9 +137,13 @@ export const queryKeys = {
   // Solver/movement status derived from bunk requests (no parameters — global flag).
   bunkRequestStatus: () => ['bunk-request-status'] as const,
 
-  // Scenario Validation (Tier 2 - user data, computed from solver)
+  // Compare Scenarios (Tier 2 - user data): a scenario's cabins, and each side's scores.
+  draftAssignments: (scenarioId: string, sessionCmId: number, year: number) =>
+    ['draft-assignments', scenarioId, sessionCmId, year] as const,
+  draftAssignmentsPrefix: () => ['draft-assignments'] as const,
   scenarioValidation: (scenarioId: string, sessionCmId: number, year: number) =>
     ['scenario-validation', scenarioId, sessionCmId, year] as const,
+  scenarioValidationPrefix: () => ['scenario-validation'] as const,
 
   // Locked Groups (Tier 2 - user data). The records themselves, as the board's lock provider reads them.
   lockedGroups: (scenarioId: string | null, sessionId: string | null, year: number) =>
@@ -1048,14 +1052,16 @@ export function invalidateRequestQueries(
   void queryClient.invalidateQueries({ queryKey: queryKeys.cohortRequestRelationsPrefix() })
   // Issue #1040 — social-graph node borders reflect request satisfaction; invalidate
   // so approve/decline/merge/split re-read the graph's node colours. The API keeps its
-  // own copy of a graph for up to 15 minutes (`graph_cache`, api/dependencies.py), and
-  // these writes do not clear it, so the new colours can lag by that much.
+  // own copy of a graph (`graph_cache`, api/dependencies.py), and each of these saves has
+  // cleared it by the time it is answered.
   void queryClient.invalidateQueries({ queryKey: queryKeys.socialGraphPrefix() })
   void queryClient.invalidateQueries({ queryKey: queryKeys.bunkSocialGraphPrefix() })
   // #1041 — satisfaction endpoint is authoritative; request mutations must refresh it.
   void queryClient.invalidateQueries({ queryKey: queryKeys.satisfactionPrefix() })
   // #1607 / #1608 — post-check report must refresh after any request disposition change.
   void queryClient.invalidateQueries({ queryKey: queryKeys.postCheckPrefix() })
+  // Compare Scenarios' scores count the resolved requests.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.scenarioValidationPrefix() })
   // The pre-check report behind Check Bunking's impossible requests is made from the resolved requests.
   void queryClient.invalidateQueries({ queryKey: queryKeys.preCheckPrefix() })
   // The request summary in an expanded row, and the camper's all-requests window.

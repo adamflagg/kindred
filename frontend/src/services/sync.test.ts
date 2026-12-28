@@ -269,6 +269,45 @@ describe('syncService', () => {
       })
     })
 
+    // The answers are the server's own: `{ error, details }` from the upload route, `{ message }` from PocketBase.
+    it.each([
+      [
+        'a season it does not sync',
+        {
+          error:
+            'invalid year parameter "2025": a staff-triggered sync covers the synced seasons 2027 and 2026',
+        },
+        { error: 'This sync runs only for 2027 and 2026, not 2025.' },
+      ],
+      [
+        'a file it cannot read, with what to do about it',
+        { error: 'invalid CSV format: EOF', details: 'Please ensure the file is a valid CSV' },
+        {
+          error: "The file couldn't be read as a CSV.",
+          details: 'Please ensure the file is a valid CSV',
+        },
+      ],
+      [
+        'a missing permission',
+        { data: {}, message: 'Permission required: bunking.manage.', status: 403 },
+        { error: "You don't have permission to do this." },
+      ],
+      ['no reason staff could use', { error: 'Invalid multipart form' }, { error: '' }],
+    ])('puts a refused upload in words staff can use: %s', async (_name, sent, shown) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const answer = vi.fn().mockResolvedValue(new Response(JSON.stringify(sent), { status: 400 }))
+      await expect(
+        syncService.uploadBunkRequestsCSV(new File(['x'], 'a.csv'), answer, 2025)
+      ).rejects.toMatchObject(shown)
+    })
+
+    it('gives no reason when the answer is not one the server wrote', async () => {
+      const answer = vi.fn().mockResolvedValue(new Response('<html>Bad Gateway', { status: 502 }))
+      await expect(
+        syncService.uploadBunkRequestsCSV(new File(['x'], 'a.csv'), answer)
+      ).rejects.toEqual({ error: '' })
+    })
+
     it('should include run_process_requests=true parameter in upload URL', async () => {
       const mockFile = new File(['PersonID,Last Name,First Name\n123,Doe,John'], 'test.csv', {
         type: 'text/csv',

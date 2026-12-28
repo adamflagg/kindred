@@ -23,16 +23,30 @@ export const isHouseholdLevel = (row: ApiAidGrantRow) =>
   row.person_cm_id === 0 && row.camper_basis !== 'household'
 
 /**
+ * Bug 87: a row the server counts that sits on no request though its family applied this season: for another
+ * camper, program or session, or for a session nobody has matched yet.
+ */
+export const appliedElsewhere = (row: ApiAidGrantRow) =>
+  row.counts && row.requests.length === 0 && row.household_applied === true
+
+/**
  * "Didn't apply" (D126; spec §8.2; grants-v2.html): a row of a family with no aid request this
- * season. Two kinds (R5-2):
- * - a row the server counts that sits on no request (a never-applied household's one camper, D142);
+ * season.
+ */
+export const didntApply = (row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean =>
+  onNoRequest(row, needsCamper) && !appliedElsewhere(row)
+
+/**
+ * A grant on no aid request that isn't waiting for its camper: what the "Didn't apply" choice lists. Two kinds (R5-2):
+ * - a row the server counts that sits on no request (a never-applied household's one camper, D142;
+ *   or `appliedElsewhere`);
  * - a household-level line in a household that never applied and stays at household level: the
  *   server doesn't count it (no camper, not a household program) and it isn't in `needs_camper`,
  *   which holds applied households only (`needsCamper`, from the same read).
  * The server empties `requests` on every row it doesn't count (a reversed line, a line waiting for
  * its camper, a cancelled camper's commitment), so an empty list alone means nothing.
  */
-export function didntApply(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean {
+export function onNoRequest(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): boolean {
   if (row.counts) return row.requests.length === 0
   return (
     row.kind === 'ledger' &&
@@ -161,11 +175,13 @@ const withSession = (session: string, words: string) =>
 
 /**
  * "Aid request it offsets" (money-grants.html): the camper's session, then each share's round
- * ("Session 2 · R1 $1,420"), "didn't apply" (a counted row on no request), "applied · no camper yet" (a
+ * ("Session 2 · R1 $1,420"), "didn't apply" (a counted row of a family with no request), "applied · no
+ * request fits" (a counted row of a family whose requests are for something else), "applied · no camper yet" (a
  * line in the read's needs-a-camper set), else "—" (a reversed line or a cancelled camper's commitment
  * offsets nothing). The session is the row's own: the read names none per share.
  */
 export function offsetWords(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): string {
+  if (appliedElsewhere(row)) return 'applied · no request fits'
   if (didntApply(row, needsCamper)) return "didn't apply"
   if (!row.counts) {
     return row.kind === 'ledger' && needsCamper.has(row.transaction_cm_id)
@@ -175,8 +191,13 @@ export function offsetWords(row: ApiAidGrantRow, needsCamper: ReadonlySet<number
   return withSession(sessionWords(row).short, row.requests.map(shareWords).join(' · '))
 }
 
+/** Why a grant of a family that applied still offsets nothing (bug 87). */
+export const APPLIED_ELSEWHERE =
+  'The family applied this season, but none of its aid requests fits this grant: it counts, and offsets nothing'
+
 /** Why a row offsets nothing, as the cell's title (the opened row says the same in a sentence). */
 export function offsetTitle(row: ApiAidGrantRow, needsCamper: ReadonlySet<number>): string {
+  if (appliedElsewhere(row)) return APPLIED_ELSEWHERE
   if (didntApply(row, needsCamper)) {
     return 'The family has no aid request this season: the grant counts, and offsets nothing'
   }

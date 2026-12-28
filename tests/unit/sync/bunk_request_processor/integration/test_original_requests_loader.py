@@ -10,6 +10,7 @@ Tests cover:
 from datetime import datetime
 from unittest.mock import Mock, patch
 
+from api.utils.retired import LIVE_FILTER
 from bunking.sync.bunk_request_processor.integration.original_requests_loader import (
     OriginalRequest,
     OriginalRequestsLoader,
@@ -39,72 +40,6 @@ class TestOriginalRequest:
 
         # V2: source_field is the same as field (no mapping)
         assert req.source_field == "bunk_with"
-
-    def test_needs_processing_when_never_processed(self):
-        """Should return True when processed is None"""
-        req = OriginalRequest(
-            id="test1",
-            _requester_ref="person_123",
-            requester_cm_id=12345,
-            first_name="Test",
-            last_name="User",
-            preferred_name=None,
-            grade=5,
-            year=2025,
-            field="bunk_with",
-            content="wants to bunk with Sarah",
-            processed=None,
-            created=datetime.now(),
-            updated=datetime.now(),
-        )
-
-        assert req.needs_processing is True
-
-    def test_needs_processing_when_updated_after_processed(self):
-        """Should return True when updated > processed"""
-        processed_time = datetime(2025, 1, 1, 12, 0, 0)
-        updated_time = datetime(2025, 1, 2, 12, 0, 0)  # Later
-
-        req = OriginalRequest(
-            id="test1",
-            _requester_ref="person_123",
-            requester_cm_id=12345,
-            first_name="Test",
-            last_name="User",
-            preferred_name=None,
-            grade=5,
-            year=2025,
-            field="bunk_with",
-            content="wants to bunk with Sarah",
-            processed=processed_time,
-            created=datetime.now(),
-            updated=updated_time,
-        )
-
-        assert req.needs_processing is True
-
-    def test_does_not_need_processing_when_processed_after_updated(self):
-        """Should return False when processed >= updated"""
-        updated_time = datetime(2025, 1, 1, 12, 0, 0)
-        processed_time = datetime(2025, 1, 2, 12, 0, 0)  # Later
-
-        req = OriginalRequest(
-            id="test1",
-            _requester_ref="person_123",
-            requester_cm_id=12345,
-            first_name="Test",
-            last_name="User",
-            preferred_name=None,
-            grade=5,
-            year=2025,
-            field="bunk_with",
-            content="wants to bunk with Sarah",
-            processed=processed_time,
-            created=datetime.now(),
-            updated=updated_time,
-        )
-
-        assert req.needs_processing is False
 
     def test_to_orchestrator_format_includes_required_fields(self):
         """Should convert to orchestrator dict format with all required fields"""
@@ -235,33 +170,20 @@ class TestOriginalRequestsLoader:
         assert 12345 in loader._person_sessions
         assert 9876543 in loader._person_sessions[12345]
 
-    def test_load_persons_cache_tracks_previous_year_sessions(self):
-        """Should track previous year sessions for disambiguation"""
+    def test_load_persons_cache_reads_only_its_own_season(self):
+        """Nothing uses last season's sessions, so they are not read"""
         mock_pb, mock_collection = self._create_mock_pocketbase()
-
-        # Create mock attendee for previous year
-        mock_person = Mock()
-        mock_person.cm_id = 12345
-
-        mock_session = Mock()
-        mock_session.cm_id = 9876543
-
-        mock_attendee = Mock()
-        mock_attendee.year = 2024  # Previous year
-        mock_attendee.expand = {"person": mock_person, "session": mock_session}
-
-        mock_collection.get_full_list = Mock(return_value=[mock_attendee])
+        mock_collection.get_full_list = Mock(return_value=[])
 
         with patch(
             "bunking.sync.bunk_request_processor.integration.original_requests_loader.SessionRepository"
         ) as mock_session_repo:
             mock_session_repo.return_value.get_valid_bunking_session_ids.return_value = {9876543}
 
-            loader = OriginalRequestsLoader(mock_pb, year=2025)
-            loader.load_persons_cache()
+            OriginalRequestsLoader(mock_pb, year=2025).load_persons_cache()
 
-        assert 12345 in loader._person_previous_year_sessions
-        assert 9876543 in loader._person_previous_year_sessions[12345]
+        filter_str = mock_collection.get_full_list.call_args[1]["query_params"]["filter"]
+        assert filter_str == f"year = 2025 && status = 'enrolled' && {LIVE_FILTER}"
 
     def test_fetch_requests_filters_by_year_and_unprocessed(self):
         """Should filter for year and processed = ''"""
@@ -508,47 +430,6 @@ class TestOriginalRequestsLoader:
             result = loader.get_session_for_person(99999)
 
         assert result is None
-
-    def test_get_previous_year_session_returns_session(self):
-        """Should return previous year session for disambiguation"""
-        mock_pb, _ = self._create_mock_pocketbase()
-
-        with patch(
-            "bunking.sync.bunk_request_processor.integration.original_requests_loader.SessionRepository"
-        ) as mock_session_repo:
-            mock_session_repo.return_value.get_valid_bunking_session_ids.return_value = set()
-
-            loader = OriginalRequestsLoader(mock_pb, year=2025)
-            loader._person_previous_year_sessions = {12345: [333]}
-
-            result = loader.get_previous_year_session(12345)
-
-        assert result == 333
-
-    def test_mark_row_as_processed_uses_original_request_ids(self):
-        """Should mark all original requests from row metadata"""
-        mock_pb, mock_collection = self._create_mock_pocketbase()
-        mock_collection.update = Mock()
-
-        with patch(
-            "bunking.sync.bunk_request_processor.integration.original_requests_loader.SessionRepository"
-        ) as mock_session_repo:
-            mock_session_repo.return_value.get_valid_bunking_session_ids.return_value = set()
-
-            loader = OriginalRequestsLoader(mock_pb, year=2025)
-
-            row = {
-                "requester_cm_id": 12345,
-                "_original_request_ids": {
-                    "bunk_with": "rec1",
-                    "not_bunk_with": "rec2",
-                },
-            }
-
-            count = loader.mark_row_as_processed(row)
-
-        assert count == 2
-        assert mock_collection.update.call_count == 2
 
 
 class TestClearProcessedFlags:

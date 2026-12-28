@@ -13,3 +13,14 @@ export const WEEKEND_SETUP_ACCESS: TabAccess = {
   kind: 'permission',
   codename: Permission.BUNKING_MANAGE,
 }
+
+/** Units, opened at these cabins (their codes): the first that still has no number is brought into view. */
+export function setupUnitsPath(cabins: readonly string[]): string {
+  const query = new URLSearchParams(cabins.map((code) => ['cabin', code])).toString()
+  return `${WEEKEND_SETUP_PATH}/units${query === '' ? '' : `?${query}`}`
+}
+
+/** The cabins `setupUnitsPath` put in the address. */
+export function cabinsToMeasure(search: string): string[] {
+  return new URLSearchParams(search).getAll('cabin')
+}

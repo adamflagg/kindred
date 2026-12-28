@@ -146,6 +146,33 @@ describe('CsvPipelineIndicator', () => {
     expect(screen.getByText(/Import failed\. Click for details\./i)).toBeInTheDocument()
   })
 
+  it('says the matching failed, not the import, and why', () => {
+    setData({
+      phase: 'error',
+      step: 'matching',
+      finishedAt: new Date().toISOString(),
+      message: '3 requests could not be saved.',
+    })
+    render(<CsvPipelineIndicator />)
+    fireEvent.click(screen.getByText('Matching failed. Click for details.'))
+    expect(screen.queryByText(/Import failed/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText('The file was imported, but not all of its requests were matched.')
+    ).toBeInTheDocument()
+    expect(screen.getByText('3 requests could not be saved.')).toBeInTheDocument()
+    expect(screen.getByText('Upload the file again to try once more.')).toBeInTheDocument()
+  })
+
+  it('is complete without numbers when the run left none', () => {
+    setData({ phase: 'done', runId: 'r1', finishedAt: '2026-06-01T12:00:00Z', counts: null })
+    render(<CsvPipelineIndicator />)
+    expect(mockToast.success).toHaveBeenCalledWith('Import complete.', expect.anything())
+    const label = screen.getByRole('button', { name: /CSV pipeline status/i })
+    expect(label).toHaveTextContent(/^Import complete$/)
+    fireEvent.click(label)
+    expect(screen.getByRole('region', { name: /pipeline detail/i })).not.toHaveTextContent(/new/)
+  })
+
   it('fires completion toast exactly once per runId', () => {
     setData({
       phase: 'done',

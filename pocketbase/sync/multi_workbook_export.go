@@ -180,7 +180,8 @@ func (m *MultiWorkbookExport) Sync(ctx context.Context) error {
 	// 2. Export year-specific tables to this run's year workbook.
 	yearErr := m.SyncYearData(ctx, m.year, m.changed)
 
-	// 3. Older seasons' workbooks lose the retired tabs and columns too, once a night like the globals.
+	// 3. Older seasons' workbooks lose the retired tabs and columns too, with each export of the
+	// current season, like the globals.
 	if m.year == currentSeason {
 		m.deleteRetiredFromOtherSeasons(ctx)
 	}
@@ -659,21 +660,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 		resolver.SetCMIDLookupData("session_groups", sessionGroupCMIDs)
 	}
 
-	// Load financial categories (names and CM IDs)
-	categoryLookup, categoryCMIDs, err := m.loadLookupWithCMID("financial_categories", "name", "")
-	if err == nil {
-		resolver.SetLookupData("financial_categories", categoryLookup)
-		resolver.SetCMIDLookupData("financial_categories", categoryCMIDs)
-	}
-
-	// Load households (mailing_title and CM IDs, year-scoped)
-	householdFilter := fmt.Sprintf("year = %d", year)
-	householdLookup, householdCMIDs, err := m.loadLookupWithCMID("households", "mailing_title", householdFilter)
-	if err == nil {
-		resolver.SetLookupData("households", householdLookup)
-		resolver.SetCMIDLookupData("households", householdCMIDs)
-	}
-
 	return nil
 }
 
@@ -817,9 +803,11 @@ func (m *MultiWorkbookExport) loadSimpleLookup(collection, field, filter string)
 // The exporter never deletes a tab it stopped writing, so each retired tab is
 // removed from existing workbooks by exact name (owner ruling 2026-12-10: the
 // raw ledger and the aid applications must not sit in the wider-audience
-// Exports folder; 2026-12-23: nor every custom answer). Exact names only, never a pattern.
+// Exports folder; 2026-12-23: nor every custom answer; 2026-12-26: nor what families
+// answered about their home and background). Exact names only, never a pattern.
 var retiredExportTabs = []string{
 	"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+	"Household Demographics",
 }
 
 // retiredExportColumn is one column of one tab, by exact name.
@@ -856,9 +844,10 @@ func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string
 }
 
 // deleteRetiredFromOtherSeasons deletes the retired tabs and columns from every season workbook but
-// this run's, whose own export does it. A nightly run exports two seasons, so an older one would
-// keep them until somebody exported that season again. A workbook with none costs a few reads. A
-// failure is logged and tried again by the next run.
+// this run's, whose own export does it. The automatic runs export two seasons, or none while
+// GOOGLE_SHEETS_AUTO_EXPORT is off, so an older one would keep them until somebody exported that
+// season again. A workbook with none costs a few reads. A failure is logged and tried again by the
+// next export.
 func (m *MultiWorkbookExport) deleteRetiredFromOtherSeasons(ctx context.Context) {
 	wm, ok := m.workbookManager.(*WorkbookManager)
 	if !ok {

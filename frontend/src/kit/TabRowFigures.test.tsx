@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { FloatingQueueBadge } from './FloatingQueueBadge'
 import { PAGE_TAB_BAR } from './PageTab'
-import { TabRowFigure, TabRowFigures, TabRowTodo } from './TabRowFigures'
+import { TabRowFigure, TabRowFigures, TabRowNoteLink, TabRowTodo } from './TabRowFigures'
 
 describe('TabRowFigures', () => {
   it('takes the free end of the tab row, two lines at most as tall as a tab', () => {
@@ -35,6 +36,24 @@ describe('TabRowFigures', () => {
     render(<TabRowFigure small>3 cabin names need mapping</TabRowFigure>)
     expect(screen.getByText('3 cabin names need mapping')).toHaveClass('text-xs')
     expect(screen.getByText('3 cabin names need mapping')).not.toHaveClass('whitespace-nowrap')
+  })
+})
+
+describe('TabRowNoteLink', () => {
+  it('is a note staff can press: its words underlined, an arrow after them, in the grey of a note', () => {
+    render(
+      <MemoryRouter>
+        <TabRowNoteLink to="/weekend/setup/unresolved?year=2027">
+          3 cabin names need mapping
+        </TabRowNoteLink>
+      </MemoryRouter>
+    )
+    const link = screen.getByRole('link', { name: '3 cabin names need mapping' })
+    expect(link).toHaveAttribute('href', '/weekend/setup/unresolved?year=2027')
+    expect(link).toHaveClass('font-semibold', 'whitespace-nowrap')
+    expect(link.className).not.toMatch(/text-(primary|amber|xs|sm)/)
+    expect(screen.getByText('3 cabin names need mapping')).toHaveClass('underline')
+    expect(link.querySelector('svg')).not.toBeNull()
   })
 })
 

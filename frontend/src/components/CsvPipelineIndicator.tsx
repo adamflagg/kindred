@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, AlertCircle, X } from 'lucide-react'
 import toast from '../kit/toast'
 import { useCsvPipelineStatus } from '../hooks/useCsvPipelineStatus'
+import type { UploadCounts } from '../services/csvPipelineStatus'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'
 import { Spinner } from '../kit/States'
@@ -11,6 +12,11 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const DISMISSED_KEY = 'csvProgressDismissedRunId'
 const LAST_SEEN_KEY = 'csvProgressLastSeenRunId'
+
+function countsSentence({ total, autoMatched, needReview }: UploadCounts): string {
+  const review = needReview > 0 ? `, ${needReview} need${needReview === 1 ? 's' : ''} review` : ''
+  return `Import complete: ${total} new or updated ${total === 1 ? 'request' : 'requests'}, ${autoMatched} auto-matched${review}.`
+}
 
 export default function CsvPipelineIndicator() {
   const { data } = useCsvPipelineStatus()
@@ -39,14 +45,9 @@ export default function CsvPipelineIndicator() {
 
   useEffect(() => {
     if (data?.phase === 'done' && data.runId !== lastSeenRef.current) {
-      const review = data.counts.needReview
-      const reviewLabel = review > 0 ? `, ${review} need${review === 1 ? 's' : ''} review` : ''
-      const total = data.counts.total
-      const matched = data.counts.autoMatched
-      toast.success(
-        `Import complete: ${total} new or updated ${total === 1 ? 'request' : 'requests'}, ${matched} auto-matched${reviewLabel}.`,
-        { duration: 6000 }
-      )
+      toast.success(data.counts ? countsSentence(data.counts) : 'Import complete.', {
+        duration: 6000,
+      })
       lastSeenRef.current = data.runId
       localStorage.setItem(LAST_SEEN_KEY, data.runId)
     }
@@ -54,6 +55,9 @@ export default function CsvPipelineIndicator() {
 
   if (!data || data.phase === 'idle') return null
   if (data.phase === 'done' && dismissedRunId === data.runId) return null
+
+  const matchingFailed = data.phase === 'error' && data.step === 'matching'
+  const failedStep = matchingFailed ? 'Matching' : 'Import'
 
   const handleDismiss = () => {
     if (data.phase !== 'done') return
@@ -92,15 +96,18 @@ export default function CsvPipelineIndicator() {
           <>
             <CheckCircle className="h-3 w-3 text-green-600 dark:text-green-400" />
             <span>
-              Import complete · {data.counts.total} new
-              {data.counts.needReview > 0 ? <> · ⚠ {data.counts.needReview} review</> : null}
+              Import complete
+              {data.counts && <> · {data.counts.total} new</>}
+              {data.counts && data.counts.needReview > 0 && (
+                <> · ⚠ {data.counts.needReview} review</>
+              )}
             </span>
           </>
         )}
         {data.phase === 'error' && (
           <>
             <AlertCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
-            <span>Import failed. Click for details.</span>
+            <span>{failedStep} failed. Click for details.</span>
           </>
         )}
       </button>
@@ -132,26 +139,32 @@ export default function CsvPipelineIndicator() {
           {data.phase === 'done' && (
             <div className="space-y-2 text-sm">
               <p className="font-medium">Import complete</p>
-              <ul className="list-disc pl-5">
-                <li>
-                  {data.counts.total} new or updated{' '}
-                  {data.counts.total === 1 ? 'request' : 'requests'}
-                </li>
-                <li>{data.counts.autoMatched} auto-matched</li>
-                {data.counts.needReview > 0 && (
+              {data.counts && (
+                <ul className="list-disc pl-5">
                   <li>
-                    {data.counts.needReview} {data.counts.needReview === 1 ? 'needs' : 'need'}{' '}
-                    review
+                    {data.counts.total} new or updated{' '}
+                    {data.counts.total === 1 ? 'request' : 'requests'}
                   </li>
-                )}
-              </ul>
+                  <li>{data.counts.autoMatched} auto-matched</li>
+                  {data.counts.needReview > 0 && (
+                    <li>
+                      {data.counts.needReview} {data.counts.needReview === 1 ? 'needs' : 'need'}{' '}
+                      review
+                    </li>
+                  )}
+                </ul>
+              )}
               <p className={KIT_SMALL}>{formatTimestamp(data.finishedAt)}</p>
             </div>
           )}
           {data.phase === 'error' && (
             <div className="space-y-1 text-sm">
-              <p className={`${KIT_STOP_INK} font-semibold`}>Import failed</p>
+              <p className={`${KIT_STOP_INK} font-semibold`}>{failedStep} failed</p>
+              {matchingFailed && (
+                <p>The file was imported, but not all of its requests were matched.</p>
+              )}
               <p className="text-foreground">{data.message}</p>
+              {matchingFailed && <p>Upload the file again to try once more.</p>}
             </div>
           )}
         </MenuPanel>

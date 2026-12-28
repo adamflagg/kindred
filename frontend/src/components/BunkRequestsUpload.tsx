@@ -89,7 +89,7 @@ export default function BunkRequestsUpload({
       } else {
         toast.error(
           <div>
-            <p>{error.error || 'Failed to upload CSV'}</p>
+            <p>{error.error ? `Failed to upload CSV: ${error.error}` : 'Failed to upload CSV'}</p>
             {error.details && <p className="text-muted-foreground mt-1 text-sm">{error.details}</p>}
           </div>,
           { duration: 6000 }

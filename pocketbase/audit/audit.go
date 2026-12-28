@@ -41,6 +41,7 @@ const RealAuthKey = "kindred.realAuth"
 // Collections and fields the package names more than once.
 const (
 	usersCollection = "users"
+	rolesCollection = "roles"
 	fieldIsAdmin    = "is_admin"
 )
 

@@ -609,6 +609,37 @@ describe('RefreshHousingButton — failure', () => {
     expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
   })
 
+  // One cabin that did not save fails the last job, after it saved the others and after the
+  // earlier jobs saved the families. So the board loads what landed, and the message says
+  // some of it may be old.
+  it('says it failed when only the last job did, and still loads what landed', async () => {
+    setStatus(
+      status({ family_camp_derived: { status: 'running', start_time: new Date().toISOString() } })
+    )
+    const { client } = renderButton()
+    await screen.findByText('Tamarack 1')
+
+    rosterFromServer = 'Tamarack 2'
+    await poll(
+      client,
+      status({
+        lodging_assignments: {
+          status: 'failed',
+          end_time: '2026-04-22T10:30:00.000Z',
+          error: '3 database operations failed',
+        },
+      })
+    )
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        'Housing refresh failed. Some cabins may be out of date.'
+      )
+    )
+    expect(toastSuccess).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByTestId('roster').textContent).toBe('Tamarack 2'))
+  })
+
   it('surfaces a rejected POST as an error toast and returns to rest', async () => {
     setStatus(status())
     refreshFamilyCamp.mockRejectedValueOnce(new Error('Failed to refresh family camp housing'))

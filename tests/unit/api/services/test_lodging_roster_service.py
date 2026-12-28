@@ -23,7 +23,8 @@ same AttributeError a real record would, so getattr defaults are exercised.
 
 import asyncio
 import logging
-from datetime import date
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any, ClassVar, cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
@@ -46,6 +47,16 @@ from api.services.lodging_roster_service import (
     _resolve_write_in_covers,
     write_in_covers,
 )
+
+# The boards below are 2026's, and most fixtures carry an age with no birthdate: what this season's board shows. From
+# January 1, 2027 that would be a past season, whose ages come from birthdates (kindred#2819), so the clock stands still.
+THIS_SEASON = datetime(2026, 8, 1, 19, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _in_the_2026_season() -> Iterator[None]:
+    with patch("bunking.camp_time._utcnow", return_value=THIS_SEASON):
+        yield
 
 
 def _rec(**kwargs: Any) -> SimpleNamespace:
@@ -11688,3 +11699,184 @@ class TestBuildRosterReadsTheBoardsLineage:
 
         repo.fetch_session_lineage_rows.assert_not_called()
         repo.fetch_lineage_sessions.assert_not_called()
+
+
+# The two sides of the turn of the year on the West Coast, one minute apart. Both are January 1 in UTC.
+LAST_MINUTE_OF_2026 = datetime(2027, 1, 1, 7, 59, tzinfo=UTC)
+FIRST_MINUTE_OF_2027 = datetime(2027, 1, 1, 8, 0, tzinfo=UTC)
+
+
+class TestPastWeekendAges:
+    """Owner ruling 2026-12-26 (kindred#2819): a weekend of a past season shows how old people were on
+    its first day, worked out from the birthdate. This season and later keep CampMinder's own age (kindred#2088)."""
+
+    # FAMILY_SESSION opens 2026-09-04, ADULT_SESSION 2026-10-10. The stored ages are what CampMinder says months later.
+
+    @staticmethod
+    async def _child_ages(now: datetime, *children: SimpleNamespace, session: Any = FAMILY_SESSION) -> list[Any]:
+        repo = _repo(
+            fetch_session=session, fetch_households={"hh_1": _household()}, fetch_attendees_for_session=list(children)
+        )
+        with patch("bunking.camp_time._utcnow", return_value=now):
+            roster = await LodgingRosterService(repo).build_roster(session.year, 1000001)
+        return [child.age for child in roster.parties[0].children]
+
+    @pytest.mark.asyncio
+    async def test_a_child_shows_the_age_they_were_on_the_first_day(self) -> None:
+        # Born 2018-11-02: 7 years 10 months that Friday, and 8 by the winter.
+        child = _child(age=8.02, birthdate="2018-11-02")
+        assert await self._child_ages(FIRST_MINUTE_OF_2027, child) == [7.10]
+
+    @pytest.mark.asyncio
+    async def test_the_season_turns_past_at_midnight_on_the_west_coast(self) -> None:
+        child = _child(age=8.02, birthdate="2018-11-02")
+        assert await self._child_ages(LAST_MINUTE_OF_2026, child) == [8.02]
+        assert await self._child_ages(FIRST_MINUTE_OF_2027, child) == [7.10]
+
+    @pytest.mark.asyncio
+    async def test_a_coming_season_keeps_campminders_age(self) -> None:
+        coming = _rec(**{**vars(FAMILY_SESSION), "year": 2027, "start_date": "2027-09-03", "end_date": "2027-09-06"})
+        child = _child(age=8.01, birthdate="2018-11-02")
+        assert await self._child_ages(LAST_MINUTE_OF_2026, child, session=coming) == [8.01]
+
+    @pytest.mark.asyncio
+    async def test_no_birthdate_leaves_a_past_age_blank(self) -> None:
+        assert await self._child_ages(FIRST_MINUTE_OF_2027, _child(age=8.02, birthdate="")) == [None]
+
+    @pytest.mark.asyncio
+    async def test_a_birthday_during_the_weekend_is_not_counted_yet(self) -> None:
+        # The first turns 8 on the Saturday, the second on the day they arrive.
+        on_saturday = _child(cm_id=1000001, age=8.04, birthdate="2018-09-05")
+        on_arrival_day = _child(cm_id=1000002, first="Liam", age=8.04, birthdate="2018-09-04")
+        assert await self._child_ages(FIRST_MINUTE_OF_2027, on_saturday) == [7.11]
+        assert await self._child_ages(FIRST_MINUTE_OF_2027, on_arrival_day) == [8.0]
+
+    @pytest.mark.asyncio
+    async def test_a_guest_on_an_adult_weekend_shows_the_age_they_were(self) -> None:
+        guest = _guest(age=41.03)
+        guest.expand["person"].birthdate = "1985-11-20"
+        repo = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[guest])
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
+        assert roster.parties[0].adults[0].age == 41.03
+
+        with patch("bunking.camp_time._utcnow", return_value=FIRST_MINUTE_OF_2027):
+            roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
+        assert roster.parties[0].adults[0].age == 40.10
+
+    @pytest.mark.asyncio
+    async def test_every_adult_reg_adult_shows_the_age_they_were(self) -> None:
+        """The four places an Adult Reg adult can stand: matched to a typed slot, added to their family's card, on a
+        household's own card, and on a card alone."""
+        adult_reg = [
+            _adult_reg(1000050, "Greta", "Nakagawa", "hh_1", 2000001),
+            _adult_reg(1000051, "Pablo", "Nakagawa", "hh_1", 2000001),
+            _adult_reg(1000052, "Celeste", "Balogun", "hh_9", 2000009),
+            _adult_reg(1000053, "Ephraim", "Balogun", "hh_9", 2000009),
+            _adult_reg(1000054, "Hector", "Mirzoyan", "hh_7", 2000007),
+        ]
+        for row in adult_reg:
+            row.expand["person"].birthdate = "1958-12-01"
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={
+                "hh_1": _household(),
+                "hh_7": _household(pb_id="hh_7", cm_id=2000007),
+                "hh_9": _household(pb_id="hh_9", cm_id=2000009),
+            },
+            fetch_attendees_for_session=[_child(birthdate="2018-11-02")],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Greta Nakagawa")]},
+            fetch_adult_reg_attendees=adult_reg,
+        )
+
+        with patch("bunking.camp_time._utcnow", return_value=FIRST_MINUTE_OF_2027):
+            roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        ages = {adult.person_cm_id: adult.age for party in roster.parties for adult in party.adults}
+        assert ages == dict.fromkeys(range(1000050, 1000055), 67.09)
+
+    @pytest.mark.asyncio
+    async def test_beds_do_not_move_when_the_season_becomes_past(self) -> None:
+        """The infant's bed was always judged on the first day; only the age beside the name changes."""
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[
+                _child(age=1.09, birthdate="2025-04-04"),
+                _child(cm_id=1000002, first="Liam", age=8.02, birthdate="2018-11-02"),
+            ],
+        )
+        before = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        with patch("bunking.camp_time._utcnow", return_value=FIRST_MINUTE_OF_2027):
+            after = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [c.age for c in after.parties[0].children] == [7.10, 1.05]
+        assert after.parties[0].party_size == before.parties[0].party_size == 1
+        assert after.counts == before.counts
+
+
+class TestANicknameThatHoldsTheLastName:
+    """Release check finding `name-twice`: the last name was added to a nickname that already ended with it."""
+
+    @staticmethod
+    async def _guest_name(first: str, last: str, preferred: str) -> str:
+        guest = _guest(first=first, last=last)
+        guest.expand["person"].preferred_name = preferred
+        repo = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[guest])
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
+        return roster.parties[0].display_name
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("first", "last", "preferred", "shown"),
+        [
+            ("Marcus", "Adeyemi", "Adeyemi", "Marcus Adeyemi"),  # the nickname IS the last name
+            ("Fiona", "Lindqvist", "Fiona Lindqvist", "Fiona Lindqvist"),  # the whole name again
+            (
+                "Theodore",
+                "Winterbourne",
+                "Teddy winterbourne ",
+                "Teddy Winterbourne",
+            ),  # a real nickname, with the last name after it
+            ("Pieter", "Van Der Zwaan", "Piet van der Zwaan", "Piet Van Der Zwaan"),  # a last name of several words
+            ("Theodore", "Winterbourne", "Teddy", "Teddy Winterbourne"),  # an ordinary nickname is untouched
+            ("Bruno", "Rook", "Brook", "Brook Rook"),  # only whole words count
+        ],
+    )
+    async def test_the_last_name_is_written_once(self, first: str, last: str, preferred: str, shown: str) -> None:
+        assert await self._guest_name(first, last, preferred) == shown
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("first", "last", "preferred", "nickname"),
+        [
+            ("Marcus", "Adeyemi", "Adeyemi", ""),  # nothing left to put between the names
+            ("Theodore", "Winterbourne", "Teddy winterbourne ", "Teddy"),
+            ("Pieter", "Van Der Zwaan", "Piet van der Zwaan", "Piet"),
+            ("Theodore", "Winterbourne", "Teddy", "Teddy"),
+            ("Bruno", "Rook", "Brook", "Brook"),
+        ],
+    )
+    async def test_the_side_panels_nickname_leaves_the_last_name_out(
+        self, first: str, last: str, preferred: str, nickname: str
+    ) -> None:
+        """The panel's heading prints first name, nickname in quotes, last name."""
+        guest = _guest(first=first, last=last)
+        guest.expand["person"].preferred_name = preferred
+        repo = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[guest])
+        identity = (await LodgingRosterService(repo).build_roster(2026, 1000002)).parties[0].guest
+        assert identity is not None
+        assert (identity.first_name, identity.preferred_name, identity.last_name) == (first, nickname, last)
+
+    @pytest.mark.asyncio
+    async def test_a_household_card_writes_the_shared_last_name_once(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_9": _household(pb_id="hh_9", cm_id=2000009)},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000050, "Imogen", "Chakraborty", "hh_9", 2000009, preferred="Imogen Chakraborty"),
+                _adult_reg(1000051, "Yusuf", "Chakraborty", "hh_9", 2000009),
+            ],
+        )
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        assert roster.parties[0].display_name == "Imogen · Yusuf Chakraborty"

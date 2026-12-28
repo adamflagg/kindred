@@ -78,7 +78,7 @@ func buildAppSchema(t testing.TB, app core.App) {
 	userRoles := core.NewBaseCollection("user_roles")
 	userRoles.Fields.Add(
 		&core.RelationField{Name: "user", CollectionId: users.Id, MaxSelect: 1, CascadeDelete: true},
-		&core.RelationField{Name: "role", CollectionId: roles.Id, MaxSelect: 1},
+		&core.RelationField{Name: "role", CollectionId: roles.Id, MaxSelect: 1, CascadeDelete: true},
 	)
 	userRoles.CreateRule, userRoles.DeleteRule = types.Pointer(usersManage), types.Pointer(usersManage)
 	mustSave(t, app, userRoles)

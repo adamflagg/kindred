@@ -319,6 +319,46 @@ describe('useSyncSequenceRun', () => {
   })
 
   /**
+   * The last job takes under two seconds against a 3 s poll, so it is usually never seen running:
+   * its end time moves whether it worked or not, and only its own status says which.
+   */
+  it.each([
+    ['never seen running', undefined],
+    ['seen running', { status: 'running', start_time: '2026-04-22T10:00:07.000Z' }],
+  ])('fires onComplete("last_job_failed") when the last job failed, %s', async (_name, seen) => {
+    const onComplete = vi.fn()
+    const { result, rerender } = renderHook(() =>
+      useSyncSequenceRun({ chain: FAMILY_CAMP_REFRESH_CHAIN, enabled: true, onComplete })
+    )
+    await press(result)
+    setStatus(
+      idleStatus({
+        family_camp_derived: { status: 'running', start_time: '2026-04-22T10:00:01.000Z' },
+      })
+    )
+    rerender()
+    const derived = { status: 'success', end_time: '2026-04-22T10:00:06.000Z' }
+    if (seen) {
+      setStatus(idleStatus({ family_camp_derived: derived, lodging_assignments: seen }))
+      rerender()
+    }
+    setStatus(
+      idleStatus({
+        family_camp_derived: derived,
+        lodging_assignments: {
+          status: 'failed',
+          end_time: '2026-04-22T10:00:08.000Z',
+          error: 'boom',
+        },
+      })
+    )
+    rerender()
+
+    expect(onComplete.mock.calls).toEqual([['last_job_failed']])
+    expect(result.current.isRunning).toBe(false)
+  })
+
+  /**
    * A 4.7 s chain against a 3 s poll: no poll ever catches a chain job
    * actually running. The FIRST reading after the press — the one `start()`'s
    * own invalidation waits for — is always trusted as the baseline, on pain of

@@ -27,6 +27,7 @@ S1, S2, AG = 1001, 1002, 1101
 NORTH, SOUTH, WHOLE = 1031, 1032, 1003  # this year's halves of one session, and last year's whole
 JOINED, FIRST, SECOND = 1053, 1051, 1052  # this year's one session, and last year's two
 EMBEDDED, RETIRED = 1021, 1022
+AG_2 = 1102  # a second all-gender cabin of Session 2, in one test
 STATUS = {1: "none", 2: "enrolled", 4: "applied", 8: "waitlisted", 16: "left_early", 32: "cancelled", 256: "withdrawn"}
 LAST_DAY = 41 * 7 - 1  # a finished season's last chart day
 
@@ -238,6 +239,86 @@ class TestCamperSessions:
         assert _enrolled(result.daily) == dict.fromkeys(range(6), 2)
         assert result.cancelled_to_date == 0
         assert _rows(result) == {NORTH: 1, S2: 1}
+
+    async def test_the_weeks_between_leaving_a_session_and_coming_back_do_not_count(self) -> None:
+        """Out of the all-gender cabin on day 2, into the session's other cabins on day 5 (owner, 2026-12-26). Nobody
+        cancelled: a move inside a session is not a cancellation, so only Enrolled and the net change move."""
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 5, sid=S2), _app(2, 0, sid=S2)]
+        result = await _velocity(moves, on=8)
+        assert _enrolled(result.daily) == {0: 2, 1: 2, 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 7: 2, 8: 2}
+        assert {p.cancelled for p in result.daily} == {0}
+        assert result.cancelled_to_date == 0
+        assert _rows(result) == {S2: 2}
+        assert [p.day_offset for p in result.daily if p.daily_enrolled] == [0]
+
+    async def test_a_gap_across_two_weeks_is_in_each_weeks_net_change(self) -> None:
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 9, sid=S2), _app(2, 0, sid=S2)]
+        weeks = (await _velocity(moves, on=13)).weekly
+        assert [(w.weekly_enrolled, w.weekly_cancelled, w.delta, w.enrolled) for w in weeks] == [
+            (2, 0, 1, 1),
+            (0, 0, 1, 2),
+        ]
+
+    async def test_a_camper_who_came_back_and_then_left_is_still_one_cancellation(self) -> None:
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 4, 6, sid=S2, status_id=32)]
+        charges = {(1, AG): 0, (1, S2): 4}
+        result = await _velocity(moves, on=8, charges=charges)
+        assert _enrolled(result.daily) == {0: 1, 1: 1, 2: 0, 3: 0, 4: 1, 5: 1, 6: 0, 7: 0, 8: 0}
+        assert [p.day_offset for p in result.daily if p.daily_cancelled] == [6]
+        assert result.cancelled_to_date == 1
+
+    async def test_a_third_cabin_that_covers_the_gap_leaves_none(self) -> None:
+        """Day 0 to 7 in one cabin covers the days between leaving a second one and joining a third."""
+        moves = [
+            _app(1, 0, 7, sid=AG, status_id=32),
+            _app(1, 1, 2, sid=AG_2, status_id=32),
+            _app(1, 5, sid=S2),
+        ]
+        seasons = {2027: SESSIONS[2027] | _season(2027, (AG_2, "Cabin B", "ag", "06-21", "07-10", S2))}
+        repo = _repo({2027: moves}, seasons=seasons)
+        result = await VelocityService(repo).get_velocity(
+            2027, session_types=CAMP, today=STARTS[2027] + timedelta(days=8)
+        )
+        assert _enrolled(result.daily) == dict.fromkeys(range(9), 1)
+
+    @pytest.mark.parametrize(
+        ("first", "then", "enrolled"),
+        [
+            pytest.param((3, 1, 32), (5, 5, 2), {5, 6, 7, 8}, id="the first cabin"),
+            pytest.param((0, 2, 32), (5, 4, 32), {0, 1}, id="the last cabin"),
+            pytest.param((3, 1, 32), (5, 4, 32), set(), id="both"),
+        ],
+    )
+    async def test_a_cabin_cancelled_before_the_spot_adds_no_day_and_takes_none(
+        self, first: tuple[int, int, int], then: tuple[int, int, int], enrolled: set[int]
+    ) -> None:
+        moves = [
+            _app(1, applied, status_day, sid=sid, status_id=status_id)
+            for sid, (applied, status_day, status_id) in ((AG, first), (S2, then))
+        ]
+        points = _enrolled((await _velocity(moves, on=8)).daily)
+        assert points == {day: int(day in enrolled) for day in range(9)}
+
+    @pytest.mark.parametrize(("undated", "enrolled"), [(0, {5, 6}), (1, {0, 1})])
+    async def test_a_cancelled_cabin_with_no_cancel_day_takes_no_day_twice(
+        self, undated: int, enrolled: set[int]
+    ) -> None:
+        """The stretch ends on the other cabin's day, so the line never goes below zero."""
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 5, 7, sid=S2, status_id=32)]
+        moves[undated].enrollment_date = ""
+        points = _enrolled((await _velocity(moves, on=8)).daily)
+        assert points == {day: int(day in enrolled) for day in range(9)}
+
+    async def test_the_parts_of_a_program_stay_one_unbroken_stretch(self) -> None:
+        """Between two parts, as Today and Forecast count it (``campers_once_per_row``)."""
+        moves = [_app(1, 0, 2, sid=NORTH, status_id=32), _app(1, 5, sid=SOUTH)]
+        assert _enrolled((await _velocity(moves, on=8)).daily) == dict.fromkeys(range(9), 1)
+
+    async def test_the_gender_lines_leave_the_weeks_between_out_too(self) -> None:
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 5, sid=S2), _app(2, 0, sid=S2, gender="M")]
+        result = await _velocity(moves, on=8, split_by_gender=True)
+        girls = next(c for c in result.by_gender if c.gender == "F")
+        assert _enrolled(girls.daily) == {0: 1, 1: 1, 2: 0, 3: 0, 4: 0, 5: 1, 6: 1, 7: 1, 8: 1}
 
     async def test_a_camper_in_both_parts_of_a_program_holds_two_places_and_one_row_counts_them_once(self) -> None:
         result = await _velocity([_app(1, 0, sid=NORTH), _app(1, 2, sid=SOUTH)], on=5)

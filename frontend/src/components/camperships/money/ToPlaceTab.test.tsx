@@ -170,7 +170,7 @@ function Where() {
 
 function renderTab(householdCmId: number | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ToPlaceTab view={VIEW} householdCmId={householdCmId} />
@@ -178,6 +178,7 @@ function renderTab(householdCmId: number | null = null) {
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return { ...view, client }
 }
 
 /** The words of each "What Confirm does" line, symbol first removed: one effect per line (§16). */
@@ -1851,12 +1852,80 @@ describe('Money › To place › the outside-grant group (M5)', () => {
     expect(screen.queryByText(/Click a line to see/)).toBeNull()
   })
 
-  it('keeps the camp-aid table when the grants read fails', async () => {
+  const GRANTS_UNREAD =
+    "Couldn't load the outside grants, so the ones that still need a camper are not shown or counted here."
+
+  it('keeps the camp-aid table when the grants read fails, and says what is missing', async () => {
     failGrants = true
     renderTab()
-    expect(await screen.findByText('5 lines open')).toBeInTheDocument()
+    expect(await screen.findByText(GRANTS_UNREAD, { exact: false })).toBeInTheDocument()
     expect(screen.getByText('No request behind this line')).toBeInTheDocument()
     expect(screen.queryByText('Outside grant posted to the family')).toBeNull()
+    // The count would leave the grants out, so it is a dash; the camp aid is the server's own total.
+    expect(screen.getByText('— lines open')).toBeInTheDocument()
+    expect(screen.getByText('· $6,920 camp aid · — outside grants')).toBeInTheDocument()
+    expect(screen.queryByText('5 lines open')).toBeNull()
+  })
+
+  it('holds Download CSV while the grants are not read: the file would leave them out', async () => {
+    failGrants = true
+    renderTab()
+    await screen.findByText(GRANTS_UNREAD, { exact: false })
+    const csv = screen.getByRole('button', { name: 'Download CSV' })
+    expect(csv).toBeDisabled()
+    expect(csv).toHaveAttribute(
+      'title',
+      'The outside grants are not loaded, so the file would miss them'
+    )
+  })
+
+  it('counts nothing and holds the file while the grants are still loading, with no failed line', async () => {
+    const serve = fetchSpy.getMockImplementation()
+    fetchSpy.mockImplementation((url, init) =>
+      String(url).includes('/api/financial-aid/grants/')
+        ? new Promise<Response>(() => undefined)
+        : (serve?.(url, init) ?? Promise.reject(new Error('no answer')))
+    )
+    renderTab()
+    expect(await screen.findByText('— lines open')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled()
+    expect(screen.queryByText(GRANTS_UNREAD, { exact: false })).toBeNull()
+  })
+
+  it('Try again asks for the grants again, keeps the line while it waits, and shows what came', async () => {
+    failGrants = true
+    renderTab()
+    await screen.findByText(GRANTS_UNREAD, { exact: false })
+    let answer: (r: Response) => void = () => undefined
+    const serve = fetchSpy.getMockImplementation()
+    fetchSpy.mockImplementation((url, init) =>
+      String(url).includes('/api/financial-aid/grants/')
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : (serve?.(url, init) ?? Promise.reject(new Error('no answer')))
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByText(GRANTS_UNREAD, { exact: false })).toBeInTheDocument()
+    answer(json(WITH_LINES))
+    expect(await screen.findByText('7 lines open')).toBeInTheDocument()
+    expect(screen.queryByText(GRANTS_UNREAD, { exact: false })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+  })
+
+  it('keeps the grant lines when only a later refresh fails, and says they may be out of date', async () => {
+    grantsRead = WITH_LINES
+    const client = renderTab().client
+    await screen.findByText('7 lines open')
+    failGrants = true
+    await client.refetchQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('grants') })
+    expect(
+      await screen.findByText(
+        'The last refresh of the outside grants failed, so they may be out of date.',
+        { exact: false }
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByText('7 lines open')).toBeInTheDocument()
+    expect(screen.getByText('Outside grant posted to the family')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
   })
 
   it("narrows to one household's grant lines under ?household=", async () => {

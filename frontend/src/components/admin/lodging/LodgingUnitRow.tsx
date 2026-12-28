@@ -41,6 +41,8 @@ export interface LodgingUnitRowProps {
   /** How deep `flattenUnitTree` placed this row under its parent. 0 = a root row, no indent. */
   depth: number
   isSelected: boolean
+  /** A weekend's "not measured" note opened the list for this cabin. The list scrolls to it; it looks like any other. */
+  isToMeasure?: boolean
   onToggleSelect: () => void
   onEdit: () => void
   onConfirm: () => void
@@ -51,6 +53,7 @@ export function LodgingUnitRow({
   unit,
   depth,
   isSelected,
+  isToMeasure = false,
   onToggleSelect,
   onEdit,
   onConfirm,
@@ -66,6 +69,7 @@ export function LodgingUnitRow({
         // class generates nothing and the row keeps its light tint in the dark.
         isSelected ? 'bg-forest-50/70 dark:bg-forest-700/40' : 'hover:bg-muted/30'
       }`}
+      data-to-measure={isToMeasure ? '' : undefined}
     >
       <td className={LOOK.tdCheck}>
         <Checkbox

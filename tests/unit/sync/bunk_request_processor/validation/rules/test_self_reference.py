@@ -121,29 +121,6 @@ class TestSelfReferenceRule:
         assert "Possible self-reference" in result.warnings[0]
         assert result.metadata["needs_review"] is True
 
-    def test_high_priority(self, rule):
-        """Test that rule has high priority"""
-        assert rule.priority == 100
-
-    def test_short_circuit_on_error(self, rule, base_request):
-        """Test that self-reference errors cause short-circuit"""
-        base_request.requester_cm_id = 12345
-        base_request.requested_cm_id = 12345
-
-        result = rule.validate(base_request)
-
-        assert not result.is_valid
-        assert rule.can_short_circuit(result) is True
-
-    def test_no_short_circuit_on_warning(self, rule, base_request):
-        """Test that warnings don't cause short-circuit"""
-        base_request.metadata = {"possible_self_reference": True}
-
-        result = rule.validate(base_request)
-
-        assert result.is_valid
-        assert rule.can_short_circuit(result) is False
-
     def test_empty_names_dont_match(self, rule, base_request):
         """Test that empty names don't cause false positives"""
         base_request.requested_cm_id = None

@@ -27,6 +27,7 @@ import { RetiredMark } from '../../../kit/RetiredMark'
 import { HEAT_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { KIT_TH_GREY } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 
 type SortField = 'name' | 'overall'
@@ -212,7 +213,7 @@ export default function StaffCabinAnalysisPage() {
                       direction={sortDirectionFor('name')}
                       onSort={() => handleSort('name')}
                       className={LOOK.pinHead}
-                      buttonClassName="text-muted-foreground hover:text-foreground px-3 py-2 font-medium select-none"
+                      buttonClassName={`${KIT_TH_GREY} hover:text-foreground px-3 py-2 font-medium select-none`}
                     />
                     {sortedSessions.map((session) => (
                       <th key={session} role="columnheader" className={LOOK.th}>
@@ -224,7 +225,7 @@ export default function StaffCabinAnalysisPage() {
                       direction={sortDirectionFor('overall')}
                       onSort={() => handleSort('overall')}
                       className={LOOK.pinEnd}
-                      buttonClassName="text-muted-foreground hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none"
+                      buttonClassName={`${KIT_TH_GREY} hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none`}
                     />
                   </tr>
                 </thead>

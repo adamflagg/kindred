@@ -98,7 +98,7 @@ export function PanelHeadSubject({
   )
 }
 
-/** The dark strip of quick facts under a slide-in panel's head; it scrolls away with the sections. */
+/** The dark strip of quick facts under a slide-in or embedded panel's head; it scrolls away with the sections. */
 export function PanelFactStrip({
   testId,
   children,

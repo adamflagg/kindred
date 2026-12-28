@@ -108,6 +108,12 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
       // rather than the last polled frame of it.
       invalidateLodgingRegistryQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
+      // The last job writes the cabins, and one that did not save fails it after
+      // the rest have. So the board reloads, and some of it may be old.
+      if (outcome === 'last_job_failed') {
+        toast.error('Housing refresh failed. Some cabins may be out of date.')
+        return
+      }
       toast.success('Housing refreshed from CampMinder')
     },
   })

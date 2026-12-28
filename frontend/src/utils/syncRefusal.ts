@@ -73,6 +73,11 @@ const REWORDED: Array<[RegExp, (...groups: string[]) => string]> = [
   ],
   [/^only the live site writes to Google/, () => 'Only the live site can write to Google Sheets.'],
   [/^Invalid session parameter/, () => "That session wasn't recognized. Pick it again."],
+  // A refused CSV upload.
+  [/^no CSV file provided$/, () => 'The file is empty.'],
+  [/^invalid CSV format: /, () => "The file couldn't be read as a CSV."],
+  [/^failed to (create directory|save CSV file)$/, () => "The server couldn't save the file."],
+  [/^(Invalid multipart form|error reading (form data|CSV file))$/, () => NO_REASON],
   [/^Permission required: /, () => "You don't have permission to do this."],
   // PocketBase's stock sentence for a 400 or 500 with nothing to say.
   [/^Something went wrong while processing your request\.$/, () => NO_REASON],

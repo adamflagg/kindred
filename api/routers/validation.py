@@ -7,7 +7,7 @@ against constraints and rules.
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from itertools import batched
 from typing import Any
 
@@ -49,6 +49,7 @@ from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
+from ..services.lodging_roster_service import _as_date, is_past_season
 from ..services.metrics_repository import MetricsRepository
 from ..services.session_context import build_session_context
 from ..services.session_lineage_loader import load_session_lineages
@@ -76,13 +77,19 @@ class AttendeeData:
     session_cm_id: int
 
 
-def calculate_age(birthdate_str: str) -> float | None:
-    """Calculate age in CampMinder format (years.months); None with no readable birthdate, never 0."""
+def calculate_age(birthdate_str: str, as_of: date | None = None) -> float | None:
+    """Calculate age in CampMinder format (years.months), today or on `as_of`; None with no readable birthdate.
+
+    A birthdate after that day is wrong, not missing: it counts as 0, as on the board (`shownAge` in
+    frontend/src/utils/displayAge.ts), so the age checks still flag the cabin.
+    """
     if not birthdate_str:
         return None
     try:
         birthdate = datetime.fromisoformat(birthdate_str).date()
-        today = pacific_today()
+        today = as_of or pacific_today()
+        if birthdate > today:
+            return 0.0
 
         years = today.year - birthdate.year
         months = today.month - birthdate.month
@@ -102,6 +109,22 @@ def calculate_age(birthdate_str: str) -> float | None:
         # Neither the value nor str(e) (which repeats it) goes to the log: a birthdate is PII.
         logger.error("Error calculating age from birthdate (%s); using no age", type(e).__name__)
         return None
+
+
+def _past_ages_as_of(attendees_data: list[Any], year: int) -> dict[int, date]:
+    """The day each camper's age is read on in a past season: their session's first day, as on the board.
+
+    Empty for this season and a coming one, whose ages are today's (`is_past_season`, the weekends' line too).
+    """
+    if not is_past_season(year):
+        return {}
+    first_days: dict[int, date] = {}
+    for attendee in attendees_data:
+        session = get_session_from_expand(attendee)
+        first_day = _as_date(str(getattr(session, "start_date", "") or ""))
+        if first_day is not None:
+            first_days.setdefault(int(getattr(attendee, "person_id", 0) or 0), first_day)
+    return first_days
 
 
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
@@ -216,6 +239,8 @@ async def validate_bunking(
         person_cm_ids = list(set(person_cm_ids))
         logger.info(f"Need to fetch {len(person_cm_ids)} persons")
 
+        ages_as_of = _past_ages_as_of(attendees_data, ctx.year)
+
         # Fetch persons in batches to avoid URL length limits
         persons = []
         if person_cm_ids:
@@ -247,7 +272,7 @@ async def validate_bunking(
                         campminder_id=str(cm_id),
                         name=f"{getattr(person_data, 'first_name', '')} {getattr(person_data, 'last_name', '')}".strip(),
                         grade=raw_grade if raw_grade is not None else None,
-                        age=calculate_age(getattr(person_data, "birthdate", "")),
+                        age=calculate_age(getattr(person_data, "birthdate", ""), ages_as_of.get(int(cm_id))),
                         gender=getattr(person_data, "gender", None),
                     )
                     persons.append(person)
@@ -353,7 +378,7 @@ async def validate_bunking(
                 ai_p1_reasoning=getattr(request_data, "ai_p1_reasoning", None),
                 age_preference_target=getattr(request_data, "age_preference_target", None),
                 priority_keyword_detected=bool(getattr(request_data, "priority_keyword_detected", False)),
-                raw_text=getattr(request_data, "raw_text", "") or "",
+                raw_text=getattr(request_data, "original_text", "") or "",
             )
             requests.append(bunk_request)
 

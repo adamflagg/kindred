@@ -4,7 +4,6 @@ Handles all database operations related to Attendee records,
 which link persons to sessions for specific years."""
 
 from collections.abc import Sequence
-from datetime import datetime
 from itertools import batched
 from typing import Any
 
@@ -15,12 +14,10 @@ from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
-from ...core.models import EnrollmentInfo, Person
-from ...shared import parse_date
+from ...core.models import EnrollmentInfo
 from ...shared.constants import ACTIVE_ENROLLMENT_STATUSES, ENROLLED_STATUS_ID, PENDING_ENROLLMENT_STATUSES
 from ...shared.request_session import session_is_over
 from ..pocketbase_wrapper import PocketBaseWrapper
-from .person_repository import PersonRepository
 from .session_repository import VALID_BUNKING_SESSION_TYPES
 
 logger = get_logger(__name__)
@@ -40,10 +37,6 @@ class AttendeeRepository:
             pb_client: PocketBase client instance
         """
         self.pb = pb_client
-        self.person_repo = PersonRepository(pb_client)
-        # Cache for get_session_attendees - keyed by (session_cm_id, year)
-
-        self._session_attendees_cache: dict[tuple[int, int], list[dict[str, Any]]] = {}
 
     def get_by_person_and_year(
         self, person_cm_id: int, year: int, session_cm_id: int | None = None
@@ -80,76 +73,6 @@ class AttendeeRepository:
 
         return None
 
-    def get_session_attendees(self, session_cm_id: int, year: int) -> list[dict[str, Any]]:
-        """Get all attendees for a specific session and year.
-
-        Returns dict with fields: name, person_id, grade, age, session
-
-        Results are cached per (session_cm_id, year) to avoid repeated DB queries,
-        matching monolith's attendees_by_person and person_cache pattern.
-        """
-        cache_key = (session_cm_id, year)
-
-        # Return cached result if available
-        if cache_key in self._session_attendees_cache:
-            return self._session_attendees_cache[cache_key]
-
-        try:
-            # session_id field was deleted - need to expand session relation
-            result = self.pb.collection("attendees").get_full_list(
-                query_params={"filter": f"year = {year} && {LIVE_FILTER}", "expand": "session"}
-            )
-
-            # Filter by session CM ID in Python (via expanded relation)
-            filtered_attendees: list[Any] = []
-            person_cm_ids: list[int] = []
-            for item in result:
-                session_cm_id_from_expand = self._get_session_cm_id(item)
-                if session_cm_id_from_expand == session_cm_id:
-                    filtered_attendees.append(item)
-                    person_id = getattr(item, "person_id", None)
-                    if person_id is not None:
-                        person_cm_ids.append(person_id)
-
-            persons_dict: dict[int, Person] = {}
-            if person_cm_ids:
-                persons_dict = self.person_repo.bulk_find_by_cm_ids(person_cm_ids)
-
-            # Build result with full data including name and grade
-            attendees: list[dict[str, Any]] = []
-            for item in filtered_attendees:
-                mapped = self._map_attendee_record(item)
-
-                item_person_id = getattr(item, "person_id", None)
-                person = persons_dict.get(item_person_id) if item_person_id is not None else None
-                if person:
-                    first_name = person.first_name or ""
-                    last_name = person.last_name or ""
-                    mapped["name"] = f"{first_name} {last_name}".strip()
-                    mapped["grade"] = person.grade
-                else:
-                    mapped["name"] = ""
-                    mapped["grade"] = None
-
-                mapped["person_id"] = mapped["person_cm_id"]
-
-                mapped["session"] = mapped["session_cm_id"]
-
-                attendees.append(mapped)
-
-            # Cache the result
-            self._session_attendees_cache[cache_key] = attendees
-
-            return attendees
-
-        except Exception:
-            logger.exception("get_session_attendees failed for session_cm_id=%s year=%s", session_cm_id, year)
-            return []
-
-    def clear_cache(self) -> None:
-        """Clear the session attendees cache."""
-        self._session_attendees_cache.clear()
-
     def _get_session_cm_id(self, attendee: Any) -> int | None:
         """Extract session CM ID from expanded relation"""
         session = get_session_from_expand(attendee)
@@ -157,54 +80,6 @@ class AttendeeRepository:
             result: int = session.cm_id
             return result
         return None
-
-    def get_age_filtered_session_peers(
-        self, person_cm_id: int, session_cm_id: int, year: int, max_age_diff_months: int = 24
-    ) -> list[Person]:
-        """Get peers from the same session within a specified age range.
-        Excludes the requester themselves.
-        """
-        try:
-            # Get requester's info - pass session to handle multi-enrolled campers
-            requester_attendee = self.get_by_person_and_year(person_cm_id, year, session_cm_id)
-            if not requester_attendee:
-                return []
-
-            # Get requester's birth date
-            requester_birth_date = None
-            if requester_attendee.get("birth_date"):
-                requester_birth_date = parse_date(requester_attendee["birth_date"])
-
-            if not requester_birth_date:
-                # Can't filter by age without birth date
-                return []
-
-            # Get all session attendees
-            all_attendees = self.get_session_attendees(session_cm_id, year)
-
-            # Filter out self
-            peer_attendees = [a for a in all_attendees if a["person_cm_id"] != person_cm_id]
-
-            if not peer_attendees:
-                return []
-
-            # Get person details for age filtering
-            peer_cm_ids = [a["person_cm_id"] for a in peer_attendees]
-            persons_dict = self.person_repo.bulk_find_by_cm_ids(peer_cm_ids)
-
-            # Filter by age
-            filtered_peers = []
-            for person in persons_dict.values():
-                if person.birth_date:
-                    months_diff = self._calculate_months_difference(requester_birth_date, person.birth_date)
-                    if abs(months_diff) <= max_age_diff_months:
-                        filtered_peers.append(person)
-
-            return filtered_peers
-
-        except Exception:
-            logger.exception("get_age_filtered_session_peers failed for person_cm_id=%s", person_cm_id)
-            return []
 
     _BULK_CHUNK_SIZE = 100
 
@@ -448,12 +323,6 @@ class AttendeeRepository:
 
         return mapped
 
-    def _calculate_months_difference(self, date1: datetime, date2: datetime) -> int:
-        """Calculate difference in months between two dates"""
-        diff = date1 - date2
-        months = diff.days / 30.44  # Average days per month
-        return int(abs(months))
-
     def find_prior_year_bunkmates(self, requester_cm_id: int, year: int) -> dict[str, Any]:
         """Find eligible bunkmates from prior year who are returning.
 
@@ -618,24 +487,22 @@ class AttendeeRepository:
         self, year: int, valid_session_ids: set[int], current_session_cm_ids: list[int] | None = None
     ) -> dict[str, Any]:
         """
-        Build person-to-session mappings for current and previous year.
+        Build person-to-session mappings for one year.
 
-        Loads attendees for both current and previous year in a single query,
-        then builds mappings that support multi-session enrollments.
+        Loads the year's attendees in a single query, then builds mappings
+        that support multi-session enrollments.
 
         Args:
             year: Current year to process
             valid_session_ids: Set of valid bunking session CM IDs
             current_session_cm_ids: Optional filter for current year sessions.
-                If provided, only these sessions are included for current year.
-                Previous year includes all valid sessions.
+                If provided, person_sessions holds only these.
 
         Returns:
             Dict with:
                 - person_sessions: Dict[int, List[int]] - current year person → session mapping
                 - all_person_sessions: the same for every bunking session, whatever current_session_cm_ids says
                 - sessions_over: set[int] - which of the current year's sessions have ended
-                - person_previous_year_sessions: Dict[int, List[int]] - previous year mapping
                 - stats: Dict with filtering/enrollment statistics
 
         Raises:
@@ -650,15 +517,12 @@ class AttendeeRepository:
                     "person_sessions": {},
                     "all_person_sessions": {},
                     "sessions_over": set(),
-                    "person_previous_year_sessions": {},
                     "stats": {"error": "No valid bunking sessions in requested IDs"},
                 }
         else:
             current_year_valid = valid_session_ids
 
-        # Load attendees for current AND previous year
-        previous_year = year - 1
-        filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}"
+        filter_str = f"year = {year} && status = 'enrolled' && {LIVE_FILTER}"
 
         attendees = self.pb.collection("attendees").get_full_list(
             query_params={"filter": filter_str, "expand": "person,session"}
@@ -669,10 +533,8 @@ class AttendeeRepository:
         all_person_sessions: dict[int, list[int]] = {}
         sessions_over: set[int] = set()
         today = pacific_today()
-        person_previous_year_sessions: dict[int, list[int]] = {}
         multi_session_count = 0
         filtered_count = 0
-        prev_year_count = 0
 
         for attendee in attendees:
             person = get_person_from_expand(attendee)
@@ -683,10 +545,9 @@ class AttendeeRepository:
 
             person_cm_id = getattr(person, "cm_id", None)
             session_cm_id = getattr(session, "cm_id", None)
-            attendee_year = getattr(attendee, "year", None)
 
             # Skip if any required field is missing
-            if person_cm_id is None or session_cm_id is None or attendee_year is None:
+            if person_cm_id is None or session_cm_id is None:
                 continue
 
             # Filter by valid session CM IDs (all bunking sessions)
@@ -694,52 +555,38 @@ class AttendeeRepository:
                 filtered_count += 1
                 continue
 
-            if attendee_year == year:
-                every_session = all_person_sessions.setdefault(person_cm_id, [])
-                if session_cm_id not in every_session:
-                    every_session.append(session_cm_id)
-                if session_is_over(session, today):
-                    sessions_over.add(session_cm_id)
+            every_session = all_person_sessions.setdefault(person_cm_id, [])
+            if session_cm_id not in every_session:
+                every_session.append(session_cm_id)
+            if session_is_over(session, today):
+                sessions_over.add(session_cm_id)
 
-                # Current year - also filter by requested sessions
-                if session_cm_id not in current_year_valid:
-                    filtered_count += 1
-                    continue
+            # Current year - also filter by requested sessions
+            if session_cm_id not in current_year_valid:
+                filtered_count += 1
+                continue
 
-                if person_cm_id not in person_sessions:
-                    person_sessions[person_cm_id] = []
+            if person_cm_id not in person_sessions:
+                person_sessions[person_cm_id] = []
 
-                if session_cm_id not in person_sessions[person_cm_id]:
-                    person_sessions[person_cm_id].append(session_cm_id)
+            if session_cm_id not in person_sessions[person_cm_id]:
+                person_sessions[person_cm_id].append(session_cm_id)
 
-                if len(person_sessions[person_cm_id]) > 1:
-                    multi_session_count += 1
-
-            elif attendee_year == previous_year:
-                # Previous year - for disambiguation
-                if person_cm_id not in person_previous_year_sessions:
-                    person_previous_year_sessions[person_cm_id] = []
-
-                if session_cm_id not in person_previous_year_sessions[person_cm_id]:
-                    person_previous_year_sessions[person_cm_id].append(session_cm_id)
-                    prev_year_count += 1
+            if len(person_sessions[person_cm_id]) > 1:
+                multi_session_count += 1
 
         # Build stats
         unique_persons = len(person_sessions)
         total_enrollments = sum(len(s) for s in person_sessions.values())
-        prev_year_persons = len(person_previous_year_sessions)
 
         return {
             "person_sessions": person_sessions,
             "all_person_sessions": all_person_sessions,
             "sessions_over": sessions_over,
-            "person_previous_year_sessions": person_previous_year_sessions,
             "stats": {
                 "unique_persons": unique_persons,
                 "total_enrollments": total_enrollments,
                 "multi_session_count": multi_session_count,
                 "filtered_count": filtered_count,
-                "prev_year_persons": prev_year_persons,
-                "prev_year_count": prev_year_count,
             },
         }

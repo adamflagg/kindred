@@ -6,7 +6,7 @@
  */
 import type { ApiAidGrantRow } from '../../../types/api-types'
 import { aidCsvFilename } from '../export/csvName'
-import { countsInTotal, didntApply, isAfterOffer, isHouseholdLevel } from './registerModel'
+import { countsInTotal, isAfterOffer, isHouseholdLevel, onNoRequest } from './registerModel'
 
 const OTHER_PROGRAM = 'Other program'
 
@@ -85,7 +85,8 @@ export function matchesShow(
     case 'household':
       return isHouseholdLevel(row)
     case 'didnt-apply':
-      return didntApply(row, needsCamper)
+      // Every grant on no request, so its count is as it was: a family that applied for something else is still here.
+      return onNoRequest(row, needsCamper)
     case 'cancelled':
       return row.cancelled
     case 'after-offer':

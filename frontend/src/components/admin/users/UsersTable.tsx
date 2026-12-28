@@ -17,6 +17,7 @@ import {
   canOpenUserDrawer,
   DEFAULT_SORT,
   displayName,
+  EXEC_SLUG,
   filterUsers,
   freshness,
   pageOf,
@@ -34,14 +35,6 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export const PER_PAGE = 15
-
-const BUCKETS: Array<[Bucket | null, string]> = [
-  [null, 'All'],
-  ['admin', 'Admin'],
-  ['exec', 'Executive'],
-  ['other', 'Other roles'],
-  ['none', 'No role'],
-]
 
 const COLUMNS: Array<[SortKey, string]> = [
   ['person', 'Person'],
@@ -74,9 +67,19 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
   // show "Nobody matches" with no chip to clear.
   const roleFilter = url.roleId ? data.roles.find((r) => r.id === url.roleId) : undefined
   const roleId = roleFilter ? url.roleId : null
+  // One role has a filter of its own, for as long as it exists; an old ?bucket=exec link shows everybody.
+  const execRole = data.roles.find((r) => r.slug === EXEC_SLUG)
+  const bucket = url.bucket === 'exec' && !execRole ? null : url.bucket
+  const buckets: Array<[Bucket | null, string]> = [
+    [null, 'All'],
+    ['admin', 'Admin'],
+    ...(execRole ? [['exec', execRole.name] as [Bucket, string]] : []),
+    ['other', 'Other roles'],
+    ['none', 'No role'],
+  ]
   const filtered = useMemo(
-    () => filterUsers(data.users, data.held, { search, bucket: url.bucket, roleId }),
-    [data.users, data.held, search, url.bucket, roleId]
+    () => filterUsers(data.users, data.held, { search, bucket, roleId }),
+    [data.users, data.held, search, bucket, roleId]
   )
   // A ?sort=last_active link opened by someone without that column falls back to the opening order.
   const { key: sortKey, dir: sortDir } =
@@ -105,14 +108,14 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
         <Segmented<Bucket | 'all'>
           label="Show"
           // A role filter replaces the bucket, so no bucket reads as active beside it.
-          value={roleFilter ? null : (url.bucket ?? 'all')}
-          options={BUCKETS.map(([id, label]) => ({
+          value={roleFilter ? null : (bucket ?? 'all')}
+          options={buckets.map(([id, label]) => ({
             value: id ?? 'all',
             label,
             count: id ? counts[id] : counts.all,
           }))}
           onChange={(id) =>
-            url.setBucket(id === 'all' || (id === url.bucket && !roleFilter) ? null : id)
+            url.setBucket(id === 'all' || (id === bucket && !roleFilter) ? null : id)
           }
         />
         {roleFilter && (

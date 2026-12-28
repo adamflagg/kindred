@@ -38,6 +38,7 @@ import {
   TD,
   TFOOT_CELL,
   TH,
+  TH_GREY,
 } from './kitStyles'
 
 // ── Tabs, strips, filters (cs-tab, cs-tabbar, cs-strip, cs-chip, cs-flabel, cs-select, cs-search, cs-btn-tool) ──
@@ -55,6 +56,10 @@ export const KIT_SEARCH = KIT_SEARCH_INPUT
 
 // ── Tables (cs-th, cs-td, cs-tfoot; cs-th-card, cs-td-card inside a card) ──
 export const KIT_TH = TH
+/** The grey of a table's column headings, for a head drawn outside the kit's own strings. */
+export const KIT_TH_GREY = TH_GREY
+/** A heading's small second line ("read-only", a pool's note). */
+export const KIT_TH_SUB = `${TH_GREY} block text-xs font-normal`
 export const KIT_TD = TD
 export const KIT_TFOOT = TFOOT_CELL
 export const KIT_TH_CARD = HH_TH
@@ -379,9 +384,9 @@ export {
 }
 
 // ── Footnotes (§12; .cf-sup, .cf-notes) ──
-/** The footnote mark: 0.72em, raised, 500, muted (about 8.6px in a 12px header, 10px in a 14px cell). */
+/** The footnote mark: 0.72em, raised, 500, muted (about 8.6px in a 12px header, 10px in a 14px cell); a heading's grey in a heading. */
 export const KIT_SUP =
-  'text-muted-foreground static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums'
+  'text-muted-foreground in-[thead]:text-table-head static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums'
 /** The notes list: 11.5/16 muted. */
 export const KIT_NOTES = 'text-muted-foreground text-[11.5px] leading-4'
 

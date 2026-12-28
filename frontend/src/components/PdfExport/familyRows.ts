@@ -215,6 +215,10 @@ export function buildFamilyRows(
   return [...grouped.values()].sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name))
 }
 
+/** How many families are on that list: one camper can stand in it for more than one reason. */
+export const countFamilies = (rows: readonly FamilyRowData[]): number =>
+  new Set(rows.map((r) => r.cm_id)).size
+
 export const cohortLabel = (c: FamilyCohort): string =>
   c === 'got_nothing'
     ? 'Got nothing'

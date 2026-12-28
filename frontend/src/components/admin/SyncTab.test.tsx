@@ -1458,6 +1458,84 @@ describe('SyncTab says when jobs keep waiting for a complete enrollment sync', (
   })
 })
 
+// CampMinder's admins can reword a question at any time, and a job that finds it by name then finds
+// nothing (kindred#3710). Until this, only the emptied column said so.
+describe('SyncTab says when CampMinder renamed a question', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  const goals = {
+    cm_id: 1,
+    old_name: 'Family Camp-Goals Attending',
+    new_name: 'Family Camp-Your Goals',
+    day: '2026-12-20',
+    read_by: ['family_camp_derived'],
+  }
+  const adults = {
+    cm_id: 2,
+    old_name: 'Family Medical-Allergies',
+    new_name: 'Allergies',
+    day: '2026-12-13',
+    read_by: ['analytics', 'camper_dietary', 'family_camp_derived'],
+  }
+  const shirt = {
+    cm_id: 3,
+    old_name: 'Shirt Size',
+    new_name: 'T-shirt size',
+    day: '2026-12-06',
+    read_by: [],
+  }
+  const header = () => screen.getByText('Global Definitions').closest('button')!
+  const openGlobals = () => fireEvent.click(header())
+  const line = (text: RegExp) => {
+    const card = screen
+      .getByText('Field Definitions', { selector: 'span' })
+      .closest('.flex.flex-col')
+    return within(card as HTMLElement).getByText(text)
+  }
+
+  it('on the Field Definitions card, with the old name, the new one and the day', () => {
+    seasonStatusFields = { _renamed_questions: [goals, adults, shirt] }
+    renderSyncTab()
+    openGlobals()
+    expect(line(/Goals Attending/)).toHaveTextContent(
+      'Renamed Dec 20: “Family Camp-Goals Attending”, now “Family Camp-Your Goals”. Weekend Programs looks for it by name.'
+    )
+    expect(line(/Medical-Allergies/)).toHaveTextContent(
+      'Renamed Dec 13: “Family Medical-Allergies”, now “Allergies”. Analytics, Dietary and Weekend Programs look for it by name.'
+    )
+  })
+
+  it('in amber when a job looks for it by name, in gray and without a job when none does', () => {
+    seasonStatusFields = { _renamed_questions: [goals, shirt] }
+    renderSyncTab()
+    openGlobals()
+    expect(line(/Goals Attending/)).toHaveClass('text-amber-600')
+    expect(line(/Shirt Size/).textContent).toBe('Renamed Dec 6: “Shirt Size”, now “T-shirt size”.')
+    expect(line(/Shirt Size/)).toHaveClass('text-muted-foreground')
+  })
+
+  it('with a mark on the closed Global Definitions header, gone once it is open', () => {
+    seasonStatusFields = { _renamed_questions: [goals, shirt] }
+    renderSyncTab()
+    expect(within(header()).getByText('2 questions renamed')).toHaveClass('bg-amber-100')
+    openGlobals()
+    expect(within(header()).queryByText(/renamed/)).not.toBeInTheDocument()
+  })
+
+  it('marks the header in gray when nothing in Kindred looks for the question by name', () => {
+    seasonStatusFields = { _renamed_questions: [shirt] }
+    renderSyncTab()
+    expect(within(header()).getByText('1 question renamed')).not.toHaveClass('bg-amber-100')
+  })
+
+  it('and says nothing when none was', () => {
+    const { container } = renderSyncTab()
+    openGlobals()
+    expect(container).not.toHaveTextContent(/renamed/i)
+  })
+})
+
 describe('SyncTab names a queued CSV upload', () => {
   afterEach(() => {
     seasonStatusFields = {}

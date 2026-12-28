@@ -331,18 +331,3 @@ class Phase1ParseService:
         stats: dict[str, Any] = dict(self._stats)
         stats["first_failure_reason"] = self._first_failure_reason
         return stats
-
-    def reset_stats(self) -> None:
-        """Reset statistics"""
-        self._stats = {
-            "total_parsed": 0,
-            "successful_parses": 0,
-            "failed_parses": 0,
-            "needs_historical": 0,
-            "suspicious_inputs": 0,
-            "high_risk_inputs": 0,
-            "phase_retry_rounds": 0,
-            "recovered_in_retry": 0,
-            "permanently_failed": 0,
-        }
-        self._first_failure_reason = None

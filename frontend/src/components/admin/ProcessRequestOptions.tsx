@@ -11,6 +11,7 @@ import { useStaffCorrectionCount } from '../../hooks/useStaffCorrectionCount'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
+import { sortSessionsByDate } from '../../utils/sessionUtils'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
 
 export interface ProcessRequestOptionsState {
@@ -77,7 +78,6 @@ export default function ProcessRequestOptions({
   })
 
   // Build session options from database — uses cm_id as value (no name parsing)
-  // Sessions are already sorted by start_date from the query
   const sessionOptions = useMemo(() => {
     const options: Array<{ value: string; label: string }> = [
       { value: 'all', label: 'All Sessions' },
@@ -85,8 +85,9 @@ export default function ProcessRequestOptions({
 
     if (sessions) {
       // A session CampMinder no longer returns is not offered (PERSON-RETIRE, OD-08 "the mix"). Filtered here, not
-      // in the read: its cache key (queryKeys.sessions) is shared with Post-check's URL resolver.
-      for (const s of liveOnly(sessions)) {
+      // in the read: its cache key (queryKeys.sessions) is shared with Post-check's URL resolver, which reads them
+      // by name, so they are put in date order here too.
+      for (const s of sortSessionsByDate(liveOnly(sessions))) {
         options.push({ value: String(s.cm_id), label: s.name })
       }
     }

@@ -10,7 +10,6 @@ from api.routers.validation import calculate_age
 from bunking.camp_time import CAMP_TZ, pacific_clock, pacific_day, pacific_today
 from bunking.models_v2 import DirectPerson
 from bunking.sync.bunk_request_processor.services.context_builder import ContextBuilder
-from bunking.sync.bunk_request_processor.utils.campminder_age import CampMinderAge
 
 # 6pm on May 2 in Los Angeles; already May 3 in UTC.
 EVENING = datetime(2026, 5, 3, 1, 0, tzinfo=UTC)
@@ -97,10 +96,6 @@ class TestAgesTurnOverAtMidnightPacific:
             session_cm_id=1,
         )
         assert person.age == pytest.approx(11.11)
-
-    def test_campminder_age(self):
-        age = CampMinderAge.from_birthdate(date(2014, 5, 3))
-        assert (age.years, age.months) == (11, 11)
 
     def test_request_context(self):
         assert ContextBuilder._calculate_age(SimpleNamespace(), BORN) == 11  # type: ignore[arg-type]

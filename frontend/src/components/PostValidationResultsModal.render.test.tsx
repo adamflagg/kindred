@@ -1071,6 +1071,34 @@ describe('PostValidationResultsModal — Families to contact', () => {
     expect(screen.getByText(/priority unmet/i)).toBeInTheDocument()
   })
 
+  it.each([
+    ['Mia, more than anyone', 'Wanted Mia Wilson · “Mia, more than anyone”'],
+    ['', 'Wanted Mia Wilson'],
+    ['  \n', 'Wanted Mia Wilson'],
+  ])('quotes the family (%j), and leaves the marks out when there are no words', (words, line) => {
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={makeResults({
+          priority_unsuccessfuls: [
+            {
+              requester_cm_id: '1005',
+              target_cm_id: '1006',
+              requester_name: 'Sophia Martinez',
+              target_name: 'Mia Wilson',
+              raw_text: words,
+              session_cm_id: '1000001',
+              requester_grade: 5,
+            },
+          ],
+        })}
+      />
+    )
+    expect(screen.getByText(/^Wanted Mia Wilson/).textContent).toBe(line)
+  })
+
   it('hides section when all three sources are empty', () => {
     render(
       <PostValidationResultsModal

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from bunking.sync.bunk_request_processor.data.cache import CacheManager, create_cache_monitor
+from bunking.sync.bunk_request_processor.data.cache import CacheManager
 
 
 class TestCacheMonitoring:
@@ -26,16 +26,6 @@ class TestCacheMonitoring:
             },
         }
         return CacheManager(config)
-
-    @pytest.fixture
-    def cache_monitor(self, cache_manager):
-        """Create a cache monitor"""
-        config = {
-            "log_interval": 1,  # 1 second for testing
-            "detailed_logs": True,
-            "auto_start": False,  # Manual control for tests
-        }
-        return create_cache_monitor(cache_manager, config)
 
     def test_cache_operations_tracked(self, cache_manager):
         """Test that cache operations are tracked in statistics"""
@@ -102,108 +92,13 @@ class TestCacheMonitoring:
         assert stats["caches"]["disambiguation"]["evictions"] == 10  # 60 - 50
         assert stats["caches"]["disambiguation"]["size"] == 50
 
-    def test_monitor_performance_summary(self, cache_monitor, cache_manager):
-        """Test performance summary generation"""
-        # Simulate some cache activity
-        for i in range(10):
-            cache_manager.set(f"key{i}", f"value{i}", "parse")
-
-        for i in range(5):
-            cache_manager.get(f"key{i}", "parse")  # Hits
-
-        for i in range(10, 15):
-            cache_manager.get(f"key{i}", "parse")  # Misses
-
-        # Get performance summary
-        summary = cache_monitor.get_performance_summary()
-
-        assert "uptime_seconds" in summary
-        assert "current_stats" in summary
-        assert "cache_efficiency" in summary
-        assert summary["total_requests"] == 10  # 5 hits + 5 misses
-
-        # Check efficiency metrics
-        parse_efficiency = summary["cache_efficiency"]["parse"]
-        assert parse_efficiency["hit_rate"] == 0.5  # 5 hits / 10 requests
-        assert parse_efficiency["utilization"] == 0.1  # 10 items / 100 capacity
-        assert parse_efficiency["eviction_rate"] == 0.0  # No evictions
-
-    def test_cache_recommendations(self, cache_monitor, cache_manager, caplog):
-        """Test cache optimization recommendations"""
-        import logging
-
-        # Set logging level to capture INFO messages
-        caplog.set_level(logging.INFO)
-
-        # Scenario 1: Underutilized cache with good hit rate
-        for i in range(5):
-            cache_manager.set(f"key{i}", f"value{i}", "parse")
-            cache_manager.get(f"key{i}", "parse")  # All hits
-
-        cache_monitor.log_cache_recommendation()
-        assert "Consider reducing cache size" in caplog.text
-
-        # Scenario 2: Cache with poor hit rate
-        caplog.clear()
-        for i in range(20):
-            cache_manager.get(f"miss{i}", "resolution")  # All misses
-
-        cache_monitor.log_cache_recommendation()
-        assert "Low hit rate" in caplog.text
-
-        # Scenario 3: Cache with high eviction rate
-        caplog.clear()
-        # Fill disambiguation cache beyond capacity
-        for i in range(100):
-            cache_manager.set(f"evict{i}", f"value{i}", "disambiguation")
-
-        cache_monitor.log_cache_recommendation()
-        assert "Consider increasing cache size" in caplog.text
-
-    def test_monitor_logging(self, cache_monitor, cache_manager, caplog):
-        """Test that monitor logs statistics correctly"""
-        import logging
-
-        # Set logging level to capture INFO messages
-        caplog.set_level(logging.INFO)
-
-        # Add some cache activity
-        cache_manager.set("test1", "value1", "parse")
-        cache_manager.get("test1", "parse")
-        cache_manager.get("test2", "parse")  # Miss
-
-        # Log statistics
-        cache_monitor.log_statistics()
-
-        # Check log output
-        assert "Cache Statistics" in caplog.text
-        assert "Total Size: 1" in caplog.text
-        assert "Hit Rate: 50.00%" in caplog.text
-        assert "Hits: 1" in caplog.text
-        assert "Misses: 1" in caplog.text
-
-        # Check detailed logs
-        assert "parse:" in caplog.text
-        assert "Size: 1/100" in caplog.text
-
     def test_convenience_methods(self, cache_manager):
         """Test cache convenience methods"""
-        # Test parse result caching
-        cache_manager.cache_parse_result("John, Jane", "share_bunk_with", 12345, "parsed_data")
-
-        result = cache_manager.get_cached_parse("John, Jane", "share_bunk_with", 12345)
-        assert result == "parsed_data"
-
         # Test resolution caching
         cache_manager.cache_resolution("John Doe", 12345, 1234567, 2025, "resolved_person")
 
         result = cache_manager.get_cached_resolution("John Doe", 12345, 1234567, 2025)
         assert result == "resolved_person"
-
-        # Test person caching
-        cache_manager.cache_person(67890, "person_data")
-        result = cache_manager.get_cached_person(67890)
-        assert result == "person_data"
 
 
 if __name__ == "__main__":

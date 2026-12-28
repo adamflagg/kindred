@@ -1,8 +1,7 @@
-from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from bunking.pb_ids import PBRecordId
 from bunking.pocketbase_batch import MAX_BATCH_REQUESTS
@@ -77,59 +76,11 @@ class Camper(BaseModel):
         # against. Untouched fields on V1 Camper continue to round-trip.
         return v
 
-    def get_sorted_requests(self) -> list[Request]:
-        """Return requests sorted with first-pick requests first."""
-        return sorted(self.requests, key=lambda r: r.is_first_requested, reverse=True)
-
 
 class Cabin(BaseModel):
     id: str
     max_capacity: int = 12
     assigned_campers: list[str] = Field(default_factory=list)
-
-    @property
-    def current_size(self) -> int:
-        return len(self.assigned_campers)
-
-    @property
-    def is_full(self) -> bool:
-        return self.current_size >= self.max_capacity
-
-    def can_add_camper(self) -> bool:
-        return not self.is_full
-
-
-class BunkingAssignment(BaseModel):
-    """Result of the bunking optimization"""
-
-    cabins: dict[str, list[str]]  # cabin_id -> list of camper_ids
-    satisfied_requests: dict[str, list[int]]  # camper_id -> list of satisfied request indices
-    unsatisfied_campers: list[str]  # campers with no satisfied requests
-
-    def get_cabin_for_camper(self, camper_id: str) -> str | None:
-        for cabin_id, campers in self.cabins.items():
-            if camper_id in campers:
-                return cabin_id
-        return None
-
-    def validate_assignment(self, campers: list[Camper]) -> bool:
-        """Validate that every camper has at least one satisfied request"""
-        camper_dict = {c.id: c for c in campers}
-
-        return all(camper_id not in camper_dict for camper_id in self.unsatisfied_campers)
-
-
-class ScenarioChangeType(Enum):
-    """Types of changes that can be made to a scenario"""
-
-    CREATED = "created"
-    ASSIGNMENT_ADDED = "assignment_added"
-    ASSIGNMENT_REMOVED = "assignment_removed"
-    ASSIGNMENT_MOVED = "assignment_moved"
-    CLEARED = "cleared"
-    SOLVER_RUN = "solver_run"
-    RENAMED = "renamed"
-    REVERTED = "reverted"
 
 
 class SavedScenario(BaseModel):
@@ -149,47 +100,6 @@ class SavedScenario(BaseModel):
     copy_skipped: int | None = None
 
     model_config = ConfigDict()
-
-
-class BunkAssignmentDraft(BaseModel):
-    """Represents a draft bunk assignment for a scenario.
-
-    Uses PocketBase relation IDs for database operations. The relational schema
-    ensures data integrity and enables expand queries for related data.
-    """
-
-    id: str | None = None
-    scenario: str  # PocketBase ID → saved_scenarios
-    person: str  # PocketBase ID → persons
-    bunk: str  # PocketBase ID → bunks
-    session: str  # PocketBase ID → camp_sessions
-    bunk_plan: str | None = None  # PocketBase ID → bunk_plans
-    year: int
-    assignment_locked: bool = False
-
-    @field_validator("year")
-    @classmethod
-    def validate_year(cls, v: int) -> int:
-        if v < 2000 or v > 2100:
-            raise ValueError("Year must be between 2000 and 2100")
-        return v
-
-
-class ScenarioHistory(BaseModel):
-    """Represents a change history entry for a scenario"""
-
-    id: str | None = None
-    scenario: str  # PocketBase ID of saved_scenario
-    change_type: ScenarioChangeType
-    change_data: dict[str, Any] | None = None
-    changed_by: str | None = None
-    changed_at: datetime
-
-    model_config = ConfigDict()
-
-    @field_serializer("changed_at")
-    def serialize_datetime(self, dt: datetime) -> str:
-        return dt.isoformat()
 
 
 class CreateScenarioRequest(BaseModel):
@@ -342,114 +252,3 @@ class Session(BaseModel):
     end_date: str | None = None
     session_type: str | None = None
     year: int
-
-
-class Division(BaseModel):
-    """Division model matching PocketBase schema."""
-
-    id: str | None = None
-    campminder_id: str
-    name: str
-    min_grade: int | None = None
-    max_grade: int | None = None
-    gender: str | None = None
-
-
-# Solution Analysis Models
-class WarningType(Enum):
-    """Types of warnings that can be generated"""
-
-    HIGH_ISOLATION = "high_isolation"
-    LOW_SATISFACTION = "low_satisfaction"
-    LEVEL_REGRESSION = "level_regression"
-    UNBALANCED_BUNK = "unbalanced_bunk"
-
-
-class SeverityLevel(Enum):
-    """Severity levels for warnings"""
-
-    LOW = 1
-    MEDIUM = 2
-    HIGH = 3
-    CRITICAL = 4
-
-
-class SolutionWarning(BaseModel):
-    """Warning generated from solution analysis"""
-
-    warning_type: WarningType
-    severity: SeverityLevel
-    message: str
-    affected_bunks: list[str] = Field(default_factory=list)
-    affected_campers: list[str] = Field(default_factory=list)
-    suggestion: str | None = None
-
-
-class BunkHealth(BaseModel):
-    """Health metrics for a single bunk"""
-
-    bunk_name: str
-    cohesion_score: float = Field(ge=0.0, le=1.0)  # 0-1 based on internal connections
-    isolated_count: int = Field(ge=0)
-    satisfaction_rate: float = Field(ge=0.0, le=1.0)
-    size: int = Field(ge=0)
-
-    @property
-    def overall_health(self) -> float:
-        """Calculate overall health score (0-1)"""
-        isolation_penalty = (self.isolated_count / self.size) if self.size > 0 else 0
-        return (self.cohesion_score + self.satisfaction_rate - isolation_penalty) / 2
-
-
-class IsolationAnalysis(BaseModel):
-    """Analysis of camper isolation"""
-
-    isolated_campers: list[str] = Field(default_factory=list)
-    bunk_isolation_counts: dict[str, int] = Field(default_factory=dict)
-    high_isolation_bunks: list[tuple[str, int, float]] = Field(default_factory=list)
-    total_isolated: int = Field(ge=0)
-    isolation_rate: float = Field(ge=0.0, le=1.0)
-
-
-class SatisfactionAnalysis(BaseModel):
-    """Analysis of request satisfaction"""
-
-    overall_satisfaction_rate: float = Field(ge=0.0, le=1.0)
-    satisfaction_by_type: dict[str, float] = Field(default_factory=dict)
-    low_satisfaction_campers: list[tuple[str, int, int, float]] = Field(default_factory=list)
-    total_requests: int = Field(ge=0)
-    total_satisfied: int = Field(ge=0)
-
-
-class LevelProgressionAnalysis(BaseModel):
-    """Analysis of camper level progressions"""
-
-    progressions_up: list[tuple[str, int, int]] = Field(default_factory=list)
-    progressions_flat: list[tuple[str, int, int]] = Field(default_factory=list)
-    progressions_down: list[tuple[str, int, int]] = Field(default_factory=list)
-    progression_rate: float = Field(ge=0.0, le=1.0)
-    regression_rate: float = Field(ge=0.0, le=1.0)
-    total_returning_campers: int = Field(ge=0)
-
-
-class SolutionReport(BaseModel):
-    """Comprehensive solution analysis report"""
-
-    isolation_analysis: IsolationAnalysis
-    satisfaction_analysis: SatisfactionAnalysis
-    level_progression_analysis: LevelProgressionAnalysis
-    bunk_health_scores: dict[str, BunkHealth]
-    warnings: list[SolutionWarning]
-    graph_data: dict[str, Any]  # For visualization
-
-    @property
-    def summary_metrics(self) -> dict[str, float]:
-        """Get summary metrics for quick overview"""
-        return {
-            "isolation_rate": self.isolation_analysis.isolation_rate,
-            "satisfaction_rate": self.satisfaction_analysis.overall_satisfaction_rate,
-            "progression_rate": self.level_progression_analysis.progression_rate,
-            "regression_rate": self.level_progression_analysis.regression_rate,
-            "warnings_count": len(self.warnings),
-            "critical_warnings": len([w for w in self.warnings if w.severity == SeverityLevel.CRITICAL]),
-        }

@@ -26,7 +26,8 @@ import (
 const exportJobID = "multi_workbook_export"
 
 // pinSheetsEnv turns Google Sheets on with a throwaway service account that parses but cannot
-// sign a token, so nothing here can reach Google.
+// sign a token, so nothing here can reach Google. The export's own switch is on, so where the
+// export stays out of a queue, the write guard is the reason.
 func pinSheetsEnv(t *testing.T, isDocker, optIn string) {
 	t.Helper()
 	key := filepath.Join(t.TempDir(), "key.json")
@@ -35,6 +36,7 @@ func pinSheetsEnv(t *testing.T, isDocker, optIn string) {
 		t.Fatalf("writing the fake key: %v", err)
 	}
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("GOOGLE_SERVICE_ACCOUNT_KEY_FILE", key)
 	t.Setenv("IS_DOCKER", isDocker)
 	t.Setenv("GOOGLE_SHEETS_ALLOW_DEV_EXPORT", optIn)
@@ -70,8 +72,8 @@ func initializedOrchestrator(t *testing.T) *Orchestrator {
 	return o
 }
 
-// Prod sets GOOGLE_SHEETS_ENABLED=true and IS_DOCKER=true. The export must stay registered and
-// queued there.
+// The live container has GOOGLE_SHEETS_ENABLED=true and IS_DOCKER=true. With the export's own
+// switch on, it is registered and queued there; google_auto_export_test.go has the switch off.
 func TestTheLiveContainerRegistersAndQueuesTheExport(t *testing.T) {
 	pinSheetsEnv(t, "true", "")
 	o := initializedOrchestrator(t)

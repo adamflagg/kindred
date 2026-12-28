@@ -10,7 +10,10 @@ export function invalidateAfterLineageEdit(qc: QueryClient): void {
   void qc.invalidateQueries()
 }
 
-/** Invalidate every cache derived from session-scoped bunk requests / assignments. */
+/**
+ * Invalidate every cache derived from who is in which cabin. Every writer of a scenario's cabins calls this: a camper
+ * move, Optimize and Clear.
+ */
 export function invalidateAssignmentDerivedQueries(qc: QueryClient): void {
   void qc.invalidateQueries({ queryKey: queryKeys.socialGraphPrefix() })
   void qc.invalidateQueries({ queryKey: queryKeys.bunkSocialGraphPrefix() })
@@ -18,6 +21,11 @@ export function invalidateAssignmentDerivedQueries(qc: QueryClient): void {
   // #1607 / #1608 — post-check report must refresh after any assignment change
   // (drag-drop, solver apply/clear). Prefix catches all sessions + scenarios.
   void qc.invalidateQueries({ queryKey: queryKeys.postCheckPrefix() })
+  // Compare Scenarios: the scenario's cabins and each side's scores.
+  void qc.invalidateQueries({ queryKey: queryKeys.draftAssignmentsPrefix() })
+  void qc.invalidateQueries({ queryKey: queryKeys.scenarioValidationPrefix() })
+  // The cohort drill-down's inline "5th grade · Bunk 4", read from the open scenario or CampMinder's cabins.
+  void qc.invalidateQueries({ queryKey: queryKeys.cohortBunkAssignmentsPrefix() })
 }
 
 /**
@@ -48,9 +56,6 @@ export function invalidateBunkingQueries(qc: QueryClient): void {
   // an exact key would match nothing that is cached.
   void qc.invalidateQueries({ queryKey: queryKeys.bunksPrefix() })
   void qc.invalidateQueries({ queryKey: queryKeys.campersPrefix() })
-  // The cohort drill-down's inline "5th grade · Bunk 4" — reads
-  // `bunk_assignments` directly.
-  void qc.invalidateQueries({ queryKey: queryKeys.cohortBunkAssignmentsPrefix() })
   // The bunk-staff map is keyed on bunk names out of the `bunks` table, which
   // the first job of the chain rewrites.
   void qc.invalidateQueries({ queryKey: queryKeys.bunkStaffPrefix() })

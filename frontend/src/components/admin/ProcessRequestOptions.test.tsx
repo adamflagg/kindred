@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ProcessRequestOptions from './ProcessRequestOptions'
+import { queryKeys } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 
 // Mock PocketBase lib - data must be inline since vi.mock is hoisted
@@ -515,5 +516,27 @@ describe('ProcessRequestOptions', () => {
     expect(screen.getByLabelText(/session/i)).toHaveValue('all')
     expect(screen.getByLabelText(/limit/i)).toHaveValue(null)
     expect(screen.getByLabelText('Bunk With')).not.toBeChecked()
+  })
+
+  it('lists the sessions by date when the page before it read them by name', () => {
+    const client = new QueryClient()
+    client.setQueryData(queryKeys.sessions(2025), [
+      { cm_id: 1000003, name: 'Session 2', start_date: '2025-06-15' },
+      { cm_id: 1000004, name: 'Session 2a', start_date: '2025-06-15' },
+      { cm_id: 1000001, name: 'Starter Camp 1', start_date: '2025-06-01' },
+    ])
+    render(
+      <QueryClientProvider client={client}>
+        <ProcessRequestOptions {...defaultProps} />
+      </QueryClientProvider>
+    )
+
+    const options = Array.from((screen.getByLabelText(/session/i) as HTMLSelectElement).options)
+    expect(options.map((option) => option.text)).toEqual([
+      'All Sessions',
+      'Starter Camp 1',
+      'Session 2',
+      'Session 2a',
+    ])
   })
 })

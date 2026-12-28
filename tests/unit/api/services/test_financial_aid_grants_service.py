@@ -440,6 +440,38 @@ async def test_read_ties_a_never_applied_households_grant_to_its_sole_camper() -
     assert out.needs_camper == []
 
 
+def _refs(*rows: tuple[int, int, str]) -> AsyncMock:
+    """The season's requests in household 100: (person, session, status)."""
+    return AsyncMock(
+        return_value=[
+            SimpleNamespace(id=f"req-{i}", household_cm_id=100, person_cm_id=p, session_cm_id=s, status=status)
+            for i, (p, s, status) in enumerate(rows)
+        ]
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("requests", "applied"),
+    [
+        (_refs(), False),
+        (_refs((1002, 1000101, "withdrawn")), False),
+        (_refs((1002, 1000101, "active")), True),  # their sibling applied
+        (_refs((1001, 1000102, "active")), True),  # the camper applied, for another session
+        (_refs((1001, 0, "unmatched_session")), True),  # they applied, for a session nobody has matched yet
+    ],
+    ids=["no-request", "withdrawn", "their-sibling", "another-session", "session-not-matched"],
+)
+async def test_a_grant_on_no_request_says_whether_its_family_applied(requests: AsyncMock, applied: bool) -> None:
+    """Bug 87: `requests` is empty both for a family that never applied and for one that applied for something else,
+    so the row says which."""
+    line = _posting(9001, 500, person_cm_id=1001)
+    repo = _read_repo(postings=[line])
+    repo.fetch_request_refs = requests
+    (row,) = (await _service(repo)[0].read(2031)).grants
+    assert (row.counts, row.requests, row.household_applied) == (True, [], applied)
+
+
 @pytest.mark.asyncio
 async def test_a_camper_linked_by_a_childhood_household_is_a_second_candidate() -> None:
     """D142 ties only when the household has exactly one camper, counted by the membership rule
@@ -1025,6 +1057,47 @@ async def test_one_bad_placement_refuses_the_whole_batch(row: dict[str, Any], me
     with pytest.raises(FinancialAidValidationError, match=message):
         await service.place(2031, _placements(good, row), ACTOR)
     assert not spy.called
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("row", "words"),
+    [
+        ({"transaction_cm_id": 9999, "person_cm_id": 1001}, "One line: not a live grant line in 2031"),
+        ({"transaction_cm_id": 9003, "person_cm_id": 1001}, f"{BECKERS}, $300: not a live grant line in 2031"),
+        ({"transaction_cm_id": 9001, "person_cm_id": 1050}, f"{BECKERS}, $500: the camper picked is not in the family"),
+        (
+            {"transaction_cm_id": 9001, "person_cm_id": 1001, "session_cm_id": 1000199},
+            f"{BECKERS}, $500: the camper picked has no enrollment in that session in 2031",
+        ),
+    ],
+)
+async def test_a_refused_placement_names_the_line_by_its_family_and_amount(row: dict[str, Any], words: str) -> None:
+    """To place shows no transaction or person id, so a refusal that names one points at nothing on the page."""
+    gone = _posting(9003, 300, is_reversed=True, reversal_date="2031-03-01 17:00:00.000Z")
+    service = _labelled(_place_repo(postings=[_posting(9001, 500), gone]), FakeLabels({100: BECKERS}))
+    with pytest.raises(FinancialAidValidationError) as refused:
+        await service.place(2031, _placements(row), ACTOR)
+    assert str(refused.value) == words
+
+
+@pytest.mark.asyncio
+async def test_a_refused_placement_tells_two_families_that_read_alike_apart() -> None:
+    """The page tie-breaks them over every grant's family, so the refusal does too: asked for alone, a family has no
+    other to be told apart from, and in a bulk Confirm nobody could tell whose line to uncheck."""
+    postings = [
+        _posting(9001, 500),
+        _posting(9002, 500, household_cm_id=150),
+        _posting(9003, 300, is_reversed=True, reversal_date="2031-03-01 17:00:00.000Z"),
+    ]
+    service = _labelled(_place_repo(postings=postings), FakeLabels({100: BECKERS, 150: BECKERS}))
+    for txn, words in (
+        (9001, f"{BECKERS} · #100, $500: the camper picked is not in the family"),
+        (9003, f"{BECKERS} · #100, $300: not a live grant line in 2031"),
+    ):
+        with pytest.raises(FinancialAidValidationError) as refused:
+            await service.place(2031, _placements({"transaction_cm_id": txn, "person_cm_id": 1050}), ACTOR)
+        assert str(refused.value) == words
 
 
 @pytest.mark.asyncio

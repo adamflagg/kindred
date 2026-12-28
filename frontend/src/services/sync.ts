@@ -31,6 +31,7 @@ export interface UploadResponse {
 }
 
 export interface UploadError {
+  /** Why, in words for staff. Empty when there is no reason they could use. */
   error: string
   missing_columns?: string[]
   found_columns?: string[]
@@ -118,8 +119,11 @@ export const syncService = {
     })
 
     if (!response.ok) {
-      const error = await response.json()
-      throw error as UploadError
+      const { message, ...answer } = ((await response.json().catch(() => null)) ??
+        {}) as Partial<UploadError> & { message?: string }
+      const shown = readSyncRefusal(answer.error ?? message ?? NO_REASON)
+      const refusal: UploadError = { ...answer, error: shown === NO_REASON ? '' : shown }
+      throw refusal
     }
     return response.json()
   },

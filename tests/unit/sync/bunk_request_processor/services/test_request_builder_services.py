@@ -786,7 +786,7 @@ class TestBuilderPlaceholderInvariant:
         req = builder.build_single_request(parsed, resolution_info, [parsed], 12345)
         assert req is not None
         assert req.requested_cm_id is None
-        assert req.is_age_preference is True
+        assert req.request_type == RequestType.AGE_PREFERENCE
 
     def test_resolved_person_request_has_target_and_is_not_age_pref(self, builder):
         parsed = ParsedRequest(
@@ -810,7 +810,7 @@ class TestBuilderPlaceholderInvariant:
         req = builder.build_single_request(parsed, resolution_info, [parsed], 12345)
         assert req is not None
         assert req.requested_cm_id == 67890
-        assert req.is_age_preference is False
+        assert req.request_type == RequestType.BUNK_WITH
 
 
 if __name__ == "__main__":

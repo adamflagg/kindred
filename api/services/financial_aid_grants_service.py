@@ -81,6 +81,7 @@ from api.services.financial_aid_ledger_service import (
     money,
     parse_pb_datetime,
     person_display_name,
+    refused_line_name,
 )
 from api.services.financial_aid_program_labels import ProgramLabelLoader
 from api.services.financial_aid_session_resolver import counted_session
@@ -671,6 +672,7 @@ class GrantsService:
         program_names = await self._program_labels(year) if self._program_labels is not None else {}
 
         commitments = {c.id: c for c in inputs.commitments}
+        applied = applied_households(inputs.requests, inputs.family_households)
 
         def row_out(row: RegisterRow) -> GrantRowOut:
             source = descriptions.get(row.source_key)
@@ -701,6 +703,7 @@ class GrantsService:
                 counts=row.counts,
                 fulfils_commitment_id=row.fulfils_commitment_id,
                 requests=[RequestShareOut(request_id=s.request_id, amount=money(s.amount)) for s in row.requests],
+                household_applied=row.household_cm_id in applied,
                 committed_on=commitment.committed_on.isoformat() if commitment is not None else "",
                 commitment_note=commitment.note if commitment is not None else "",
                 label=named.label if named is not None else "",
@@ -799,6 +802,26 @@ class GrantsService:
         async with season_lock(year):
             return await self._place_locked(year, body, actor)
 
+    async def _refused_line(
+        self, year: int, postings: Sequence[Any], payers: PayerIndex, transaction_cm_id: int, why: str
+    ) -> FinancialAidValidationError:
+        """A placement's refusal, led by its line's family and amount as To place shows them (`refused_line_name`). The
+        family is tie-broken over every outside line's, as the read's labels are."""
+        line = next((p for p in postings if int(p.transaction_cm_id) == transaction_cm_id), None)
+        if line is None:
+            return FinancialAidValidationError(f"{refused_line_name('')}: {why}")
+        household = int(line.household_cm_id or 0)
+        named = None
+        if self._labels is not None:
+            outside = {
+                int(p.household_cm_id or 0)
+                for p in postings
+                if payers.meaning(effective_source_key(p), year).side == "outside"
+            }
+            named = (await self._labels(year, outside | {household})).get(household)
+        name = refused_line_name(named.words if named is not None else "", aid_dollars(line.amount))
+        return FinancialAidValidationError(f"{name}: {why}")
+
     async def _place_locked(self, year: int, body: PlaceGrantsIn, actor: str) -> PlaceGrantsOut:
         """place's reads, checks and commit; the caller holds season_lock(year) (not reentrant)."""
         postings, payers = await asyncio.gather(self.repo.fetch_grant_postings(year), self.repo.fetch_payer_index())
@@ -809,8 +832,8 @@ class GrantsService:
         }
         for p in body.placements:
             if p.transaction_cm_id not in lines:
-                raise FinancialAidValidationError(
-                    f"transaction {p.transaction_cm_id} is not a live grant line in {year}"
+                raise await self._refused_line(
+                    year, postings, payers, p.transaction_cm_id, f"not a live grant line in {year}"
                 )
         links = await self.repo.fetch_links(year)
         households = {int(lines[p.transaction_cm_id].household_cm_id or 0) for p in body.placements}
@@ -828,8 +851,8 @@ class GrantsService:
         for p in body.placements:
             household_cm_id = int(lines[p.transaction_cm_id].household_cm_id or 0)
             if p.person_cm_id not in family_members[household_cm_id]:
-                raise FinancialAidValidationError(
-                    f"person {p.person_cm_id} is not in the family of transaction {p.transaction_cm_id}"
+                raise await self._refused_line(
+                    year, postings, payers, p.transaction_cm_id, "the camper picked is not in the family"
                 )
             enrolled = enrollments_by_person.get(p.person_cm_id, [])
             family = _program_family(enrolled, p.session_cm_id)
@@ -841,9 +864,12 @@ class GrantsService:
                 if any(e.program_family == line_family and e.status_id == ACTIVE_ENROLLED_STATUS_ID for e in enrolled):
                     family = line_family
             if family is None:
-                raise FinancialAidValidationError(
-                    f"person {p.person_cm_id} has no enrollment in session {p.session_cm_id} in {year} "
-                    f"(transaction {p.transaction_cm_id})"
+                raise await self._refused_line(
+                    year,
+                    postings,
+                    payers,
+                    p.transaction_cm_id,
+                    f"the camper picked has no enrollment in that session in {year}",
                 )
             current = existing.get(p.transaction_cm_id)
             existing_note = str(getattr(current, "note", "") or "") if current else ""

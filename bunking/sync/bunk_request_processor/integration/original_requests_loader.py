@@ -70,13 +70,6 @@ class OriginalRequest:
         """Source field name — same as self.field (V2 internal name)."""
         return self.field
 
-    @property
-    def needs_processing(self) -> bool:
-        """Check if this record needs (re)processing"""
-        if self.processed is None:
-            return True
-        return self.updated > self.processed
-
     def to_orchestrator_format(self, session_cm_id: int) -> dict[str, Any]:
         """Convert to the format expected by RequestOrchestrator.
 
@@ -122,7 +115,6 @@ class OriginalRequestsLoader:
         self.year = year
         self.session_cm_ids = session_cm_ids  # Target sessions to process
         self._person_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (current year)
-        self._person_previous_year_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (previous year)
         self._loaded_hashes: dict[str, str] = {}  # answer ID -> hash of the text this loader read
         self._answer_campers: dict[str, str] = {}  # answer ID -> the camper whose answer it is (relation ref)
         self._session_names: dict[int, str] = {}  # session CM ID -> name (current year: CampMinder reuses IDs)
@@ -139,34 +131,24 @@ class OriginalRequestsLoader:
     def load_persons_cache(self) -> None:
         """Pre-load session data for the year.
 
-        Loads:
-        - _person_sessions: CM ID → session CM IDs (current year, for filtering)
-        - _person_previous_year_sessions: CM ID → session CM IDs (for disambiguation)
-
-        Session continuity is a strong signal - kids often return to the same
-        session year after year.
+        Loads _person_sessions: CM ID → session CM IDs (for filtering).
         """
-        logger.info(f"Loading session data for year {self.year} (with previous year sessions)")
+        logger.info(f"Loading session data for year {self.year}")
         # A failed read raises, as a failed attendee read below does: an empty set would drop every
         # requester as not enrolled.
         valid_session_ids = self._session_repo.get_valid_bunking_session_ids(self.year, raise_on_error=True)
 
         try:
-            # Get attendees for current AND previous year
-            previous_year = self.year - 1
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"(year = {self.year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}",
+                    "filter": f"year = {self.year} && status = 'enrolled' && {LIVE_FILTER}",
                     "expand": "person,session",
                 }
             )
 
-            prev_year_count = 0
-
             for attendee in attendees:
                 person = get_person_from_expand(attendee)
                 session = get_session_from_expand(attendee)
-                attendee_year = attendee.year  # type: ignore[attr-defined]
 
                 if person:
                     cm_id = person.cm_id
@@ -175,27 +157,13 @@ class OriginalRequestsLoader:
                     if session:
                         session_cm_id = session.cm_id
                         if session_cm_id in valid_session_ids:
-                            if attendee_year == self.year:
-                                # Current year sessions
-                                self._session_names[session_cm_id] = getattr(session, "name", "")
-                                if cm_id not in self._person_sessions:
-                                    self._person_sessions[cm_id] = []
-                                if session_cm_id not in self._person_sessions[cm_id]:
-                                    self._person_sessions[cm_id].append(session_cm_id)
-                            elif attendee_year == previous_year:
-                                # Previous year sessions - for disambiguation
-                                if cm_id not in self._person_previous_year_sessions:
-                                    self._person_previous_year_sessions[cm_id] = []
-                                if session_cm_id not in self._person_previous_year_sessions[cm_id]:
-                                    self._person_previous_year_sessions[cm_id].append(session_cm_id)
-                                    prev_year_count += 1
+                            self._session_names[session_cm_id] = getattr(session, "name", "")
+                            if cm_id not in self._person_sessions:
+                                self._person_sessions[cm_id] = []
+                            if session_cm_id not in self._person_sessions[cm_id]:
+                                self._person_sessions[cm_id].append(session_cm_id)
 
             logger.info(f"Loaded {len(self._person_sessions)} persons with current year sessions")
-            if prev_year_count > 0:
-                logger.info(
-                    f"Loaded {len(self._person_previous_year_sessions)} persons with "
-                    f"{prev_year_count} previous year sessions (for disambiguation)"
-                )
 
         except Exception as e:
             logger.error(f"Failed to load persons cache: {e}")
@@ -439,22 +407,6 @@ class OriginalRequestsLoader:
         """Get all session CM IDs for a person"""
         return self._person_sessions.get(cm_id, [])
 
-    def get_previous_year_session(self, cm_id: int) -> int | None:
-        """Get the session a person attended in the previous year.
-
-        Used for session-based disambiguation when resolving names like
-        "Sarah from last year" - prioritizes Sarahs who were in the same
-        session as the requester last year.
-
-        Args:
-            cm_id: Person's CampMinder ID
-
-        Returns:
-            Session CM ID from previous year, or None if not found
-        """
-        sessions = self._person_previous_year_sessions.get(cm_id, [])
-        return sessions[0] if sessions else None
-
     def convert_to_orchestrator_input(self, requests: list[OriginalRequest]) -> list[dict[str, Any]]:
         """Convert OriginalRequest objects to orchestrator input format.
 
@@ -584,21 +536,6 @@ class OriginalRequestsLoader:
 
         logger.info(f"Marked {success_count}/{len(request_ids)} records as processed")
         return success_count
-
-    def mark_row_as_processed(self, row: dict[str, Any]) -> int:
-        """Mark all original_bunk_requests associated with an orchestrator row as processed.
-
-        Args:
-            row: Orchestrator row with _original_request_ids metadata
-
-        Returns:
-            Number of records marked
-        """
-        request_ids = row.get("_original_request_ids", {})
-        if not request_ids:
-            return 0
-
-        return self.mark_as_processed(list(request_ids.values()))
 
     def clear_processed_flags(self, fields: list[str] | None = None, limit: int | None = None) -> int:
         """Clear processed flags to force reprocessing.

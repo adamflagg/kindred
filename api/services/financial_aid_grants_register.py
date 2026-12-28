@@ -221,7 +221,7 @@ class RegisterRow:
     cancelled: bool
     counts: bool
     fulfils_commitment_id: str
-    requests: tuple[RequestShare, ...]  # the aid requests it sits on; () = didn't apply
+    requests: tuple[RequestShare, ...]  # the aid requests it sits on; () = none matches it
     pays_after_camp_aid: bool = False  # D143: its fund pays what the camp's award leaves ("Pays last")
     # A ledger line's own CampMinder post instant (recorded_at can be an earlier commitment's); None for a
     # commitment, or a line with no post date. To place's D16b check reads it.

@@ -14,6 +14,7 @@ const (
 	// gate reads it.
 	envLiveContainer  = "IS_DOCKER"
 	envAllowDevExport = "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"
+	envAutoExport     = "GOOGLE_SHEETS_AUTO_EXPORT"
 )
 
 // ErrWritesRefused is the refusal for a Google write with Sheets on but neither the live
@@ -30,4 +31,11 @@ func WritesAllowed() bool {
 // ErrWritesRefused describes. With Sheets off it is false, since that refusal is another one.
 func WritesRefused() bool {
 	return IsEnabled() && !WritesAllowed()
+}
+
+// AutoExportAllowed reports whether the Sheets export may run by itself: in the nightly, on
+// Sunday and inside a full run. It is off unless the switch is on, and then the export runs only
+// when somebody asks for it, which needs WritesAllowed alone. Reads don't depend on it.
+func AutoExportAllowed() bool {
+	return WritesAllowed() && envSwitchOn(envAutoExport)
 }

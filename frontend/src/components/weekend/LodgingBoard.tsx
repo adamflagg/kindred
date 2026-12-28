@@ -52,6 +52,7 @@ import { useUnitAvailability } from '../../hooks/useUnitAvailability'
 import { useUnitMerge } from '../../hooks/useUnitMerge'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { DRAG_PICTURE } from '../boardCovers'
 import { partySubject } from '../notes/subjectNoteModel'
 import { SubjectNotesSection } from '../notes/SubjectNotesSection'
 import { useNoteSlots } from '../notes/useNoteSlots'
@@ -826,6 +827,8 @@ export function LodgingBoard({
       <BoardMorphBoundary slotCodes={slotCodes} unitsByCode={unitsByCode} />
       <div
         className="flex flex-col gap-3"
+        // As on the summer board: what `boardCovers` takes as the board itself.
+        data-board-wrapper
         // Board notes: hides the empty-card ghost corner and makes every corner
         // inert for the length of ANY drag (index.css), without re-rendering a
         // memo'd card.
@@ -1095,7 +1098,7 @@ export function LodgingBoard({
         {/* The card follows the pointer out of its slot. Without an overlay the
           only moving thing is dnd-kit's transform on a card sitting inside a
           scrolling grid, which clips it at the section boundary. */}
-        <DragOverlay dropAnimation={null}>
+        <DragOverlay dropAnimation={null} className={DRAG_PICTURE}>
           {dragging === null ? null : (
             <div className="w-[200px] opacity-95">
               <FamilyCardPreview party={dragging} sessionType={sessionType} />

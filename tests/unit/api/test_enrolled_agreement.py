@@ -209,3 +209,22 @@ async def test_who_had_cancelled_last_year_by_the_same_day_is_one_count(day: int
 @pytest.mark.asyncio
 async def test_who_has_cancelled_this_year_is_one_count() -> None:
     assert await _cancelled_per_session(2027, 21) == {key: {S1: 1, S2: 0} for key in CANCELLED_PAGES}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("day", "enrolled"), [(1, 1), (2, 0), (4, 0), (5, 1), (9, 1)])
+async def test_the_weeks_between_leaving_and_coming_back_are_one_count(day: int, enrolled: int) -> None:
+    """Out of Session 2's all-gender cabin on day 2, into its other cabins on day 5: nobody's camper between."""
+    away = [_app(1, 0, 2, sid=AG, year=2026, status_id=CANCELLED), _app(1, 5, sid=S2, year=2026)]
+    for app in away:
+        app.expand["session"] = SESSIONS[2026][app.expand["session"].cm_id]
+    repo, today = _served({2027: _season(2027), 2026: away}), STARTS[2027] + timedelta(days=day)
+    fill = await TodayService(repo).session_fill(2027, CAMP, today=today)
+    forecast = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=today)
+    pace = await VelocityService(repo).get_velocity(2027, compare_years=[2026], session_types=CAMP, today=today)
+    assert {
+        "today": next(row.prior for row in fill.rows if row.session_cm_id == S2),
+        "forecast": forecast.section_totals["camp"].prior_year_count,
+        "pace": pace.prior_years[0].at_current_point,
+    } == {"today": enrolled, "forecast": enrolled, "pace": enrolled}
+    assert pace.prior_year_cancelled_to_date[0].cancelled_at_current_week == 0

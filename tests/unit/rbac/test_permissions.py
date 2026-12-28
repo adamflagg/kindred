@@ -155,7 +155,6 @@ class TestPermissionInfo:
             "Manage › Audit log",
             "Summer › Setup",
             "Summer › Debug",
-            "Camperships › Kit",
             "Role editing",
         )
 

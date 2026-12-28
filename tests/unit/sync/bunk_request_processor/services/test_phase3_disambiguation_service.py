@@ -694,25 +694,6 @@ class TestPhase3DisambiguationServiceStatistics:
         assert stats["invalid_ai_output"] == 1
         assert stats["failed"] == 0
 
-    def test_reset_stats_clears_counters(self):
-        """reset_stats sets all counters to zero"""
-        ai_provider = Mock()
-        context_builder = Mock()
-        service = Phase3DisambiguationService(
-            ai_provider=ai_provider,
-            context_builder=context_builder,
-        )
-
-        # Manually set some stats
-        service._stats["total_processed"] = 10
-        service._stats["successfully_disambiguated"] = 5
-
-        service.reset_stats()
-
-        stats = service.get_stats()
-        assert stats["total_processed"] == 0
-        assert stats["successfully_disambiguated"] == 0
-
     def test_get_stats_returns_copy(self):
         """get_stats returns a copy, not a reference"""
         ai_provider = Mock()

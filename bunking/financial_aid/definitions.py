@@ -752,8 +752,9 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="register_offsets",
         term="Aid request it offsets",
         text=(
-            "Aid request it offsets: the camper's request, by session, and the round the grant lowers, or "
-            "\"didn't apply\". A never-applied household's line goes to a camper only when it has one eligible camper."
+            "Aid request it offsets: the camper's request, by session, and the round the grant lowers; \"applied \u00b7 no "
+            'request fits" when the family applied but none of its requests fits; or "didn\'t apply". A '
+            "never-applied household's line goes to a camper only when it has one eligible camper."
         ),
         spec="§5.8",
         rulings=("D142",),

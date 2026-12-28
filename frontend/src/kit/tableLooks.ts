@@ -23,6 +23,7 @@ import {
   TD,
   TFOOT_CELL,
   TH,
+  TH_GREY,
 } from './kitStyles'
 import { TD_LABEL, TH_LABEL } from './reportStyles'
 import { KIT_BODY, KIT_HIGHLIGHT_EDGE } from './tokens'
@@ -43,9 +44,9 @@ const REPORT = {
   headBarSplit: HEAD_BAR_SPLIT,
   table: 'w-full text-sm',
   headRow: REPORT_HEAD_ROW,
-  th: 'text-muted-foreground px-4 py-3 font-medium',
-  thLeft: 'text-muted-foreground px-4 py-3 text-left font-medium',
-  thNum: 'text-muted-foreground px-4 py-3 text-right font-medium',
+  th: 'text-table-head px-4 py-3 font-medium',
+  thLeft: 'text-table-head px-4 py-3 text-left font-medium',
+  thNum: 'text-table-head px-4 py-3 text-right font-medium',
   row: REPORT_ROW,
   td: 'px-4 py-3',
   tdText: 'text-foreground px-4 py-3',
@@ -68,8 +69,8 @@ const REPORT_TIGHT = {
   table: REPORT.table,
   headRow: REPORT.headRow,
   colGroupRuled: 'border-border border-l',
-  thGroup: 'text-muted-foreground px-1 py-3 text-center font-medium',
-  th: 'text-muted-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
+  thGroup: 'text-table-head px-1 py-3 text-center font-medium',
+  th: 'text-table-head px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
   row: REPORT.row,
   td: 'px-1 py-3 first:pl-4 last:pr-4',
   tdLabel: 'text-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
@@ -83,9 +84,8 @@ const REPORT_TIGHT = {
 const DRILL_DOWN = {
   table: 'w-full text-sm',
   thead: 'bg-muted sticky top-0 z-10',
-  th: 'text-muted-foreground hover:text-foreground px-4 py-3 text-left font-medium',
-  thMid:
-    'text-muted-foreground hover:text-foreground justify-center px-4 py-3 text-center font-medium',
+  th: 'text-table-head hover:text-foreground px-4 py-3 text-left font-medium',
+  thMid: 'text-table-head hover:text-foreground justify-center px-4 py-3 text-center font-medium',
   row: 'border-border hover:bg-muted/30 border-b transition-colors last:border-0',
   td: 'text-foreground px-4 py-3 whitespace-nowrap',
   tdText: 'text-foreground px-4 py-3',
@@ -114,7 +114,7 @@ const RETENTION_GENDER = {
   headBar: HEAD_BAR,
   table: 'w-full text-sm',
   headRow: REPORT_HEAD_ROW,
-  th: 'text-muted-foreground px-4 py-2 font-medium',
+  th: 'text-table-head px-4 py-2 font-medium',
   row: 'border-border border-b',
   td: 'px-4 py-2',
   tdLabel: 'text-foreground px-4 py-2 font-medium',
@@ -124,7 +124,7 @@ const RETENTION_GENDER = {
 } as const
 
 const SIDE_CELL = 'px-1.5 py-0.5 whitespace-nowrap'
-const SIDE_HEAD = `${SIDE_CELL} text-muted-foreground border-border border-b text-[11.5px] font-medium`
+const SIDE_HEAD = `${SIDE_CELL} text-table-head border-border border-b text-[11.5px] font-medium`
 /** The chart's side table: content-width, 12.5px, tight 6/2px cells. */
 const SIDE_TABLE = {
   table: 'text-foreground border-collapse text-[12.5px]',
@@ -168,13 +168,13 @@ const FORECAST = {
 } as const
 
 const HEATMAP_TABLE = 'w-full border-separate border-spacing-0 text-xs'
-const HEATMAP_TH = 'text-muted-foreground px-2 py-2 text-center font-medium'
+const HEATMAP_TH = 'text-table-head px-2 py-2 text-center font-medium'
 const HEATMAP_EMPTY =
   'bg-muted/30 text-muted-foreground border-border/50 min-w-[2.5rem] border px-2 py-2 text-center'
 /** Bunk by session matrix: solid pinned row heads, bordered cells (the rate tint and cursor stay at the site). */
 const HEATMAP = {
   table: HEATMAP_TABLE,
-  pinHead: 'bg-muted text-muted-foreground sticky left-0 z-10 px-3 py-2 text-left font-medium',
+  pinHead: 'bg-muted text-table-head sticky left-0 z-10 px-3 py-2 text-left font-medium',
   th: HEATMAP_TH,
   pinCell:
     'bg-muted text-foreground border-border/50 sticky left-0 z-10 border px-3 py-2 text-left text-xs font-semibold whitespace-nowrap',
@@ -200,17 +200,17 @@ const HEATMAP_STAFF = {
 const AVAILABILITY = {
   table: 'w-full border-separate border-spacing-0 text-xs',
   pinHead:
-    'bg-muted/50 text-muted-foreground border-border sticky left-0 z-10 border-r border-b px-3 py-2 text-left font-medium',
+    'bg-muted/50 text-table-head border-border sticky left-0 z-10 border-r border-b px-3 py-2 text-left font-medium',
   thGirls:
     'border-border border-r border-b bg-pink-50 px-2 py-2 text-center font-medium dark:bg-pink-950/30',
   thBoys: 'border-border border-b bg-blue-50 px-2 py-2 text-center font-medium dark:bg-blue-950/30',
-  th: 'text-muted-foreground border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
+  th: 'text-table-head border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
   thBoysSub:
-    'text-muted-foreground border-border border-b bg-blue-50/50 px-2 py-2 text-center font-medium dark:bg-blue-950/20',
+    'text-table-head border-border border-b bg-blue-50/50 px-2 py-2 text-center font-medium dark:bg-blue-950/20',
   thPurpleSub:
-    'text-muted-foreground border-border border-b bg-purple-50/50 px-2 py-2 text-center font-medium dark:bg-purple-950/20',
+    'text-table-head border-border border-b bg-purple-50/50 px-2 py-2 text-center font-medium dark:bg-purple-950/20',
   thTealSub:
-    'text-muted-foreground border-border border-b bg-teal-50/50 px-2 py-2 text-center font-medium dark:bg-teal-950/20',
+    'text-table-head border-border border-b bg-teal-50/50 px-2 py-2 text-center font-medium dark:bg-teal-950/20',
   gapHead: 'w-3 border-b',
   gap: 'w-3',
   pinCell:
@@ -233,7 +233,7 @@ const REPORT_MID = {
 const SCENARIO_CHANGES = {
   table: 'w-full text-sm',
   thead: 'border-border border-b',
-  th: 'text-muted-foreground px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
+  th: 'text-table-head px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
   tbody: 'divide-border divide-y',
   row: 'hover:bg-muted/60',
   tdLabel: 'px-2 py-[7px] font-medium',
@@ -253,8 +253,8 @@ const GRID = {
   table: 'w-full border-separate border-spacing-0 text-sm tabular-nums',
   th: TH,
   thNum: TH.replace('text-left', 'text-right'),
-  /** The same head in full ink, for a window read on its own: the grey one is 4.3 to 1 on its fill in light mode. */
-  thInk: TH.replace('text-muted-foreground', 'text-foreground'),
+  /** The same head in full ink, for a window read on its own. */
+  thInk: TH.replace(TH_GREY, 'text-foreground'),
   groupCell: GROUP_ROW,
   /** A row that opens something: the whole row answers the pointer, over its opaque cells. */
   rowOpens: 'cursor-pointer [&:hover>*]:bg-muted',
@@ -269,11 +269,11 @@ const REQUEST_GRID = {
   head: 'bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b',
   columns: 'request-table-grid',
   headCheck: 'flex items-center gap-2 px-3 py-3',
-  headLeft: 'text-muted-foreground px-4 py-3 text-left text-sm font-medium',
-  headEnd: 'text-muted-foreground px-4 py-3 text-right text-sm font-medium',
-  headButton: 'text-muted-foreground hover:text-foreground px-4 py-3 text-left text-sm font-medium',
+  headLeft: 'text-table-head px-4 py-3 text-left text-sm font-medium',
+  headEnd: 'text-table-head px-4 py-3 text-right text-sm font-medium',
+  headButton: 'text-table-head hover:text-foreground px-4 py-3 text-left text-sm font-medium',
   headButtonMid:
-    'text-muted-foreground hover:text-foreground justify-center px-4 py-3 text-center text-sm font-medium',
+    'text-table-head hover:text-foreground justify-center px-4 py-3 text-center text-sm font-medium',
   row: 'border-b transition-colors',
   detail: 'bg-parchment-50/50 dark:bg-forest-950/20 border-border border-t px-4 py-4',
   cell: 'flex items-center justify-center gap-1 px-3 py-3',
@@ -286,7 +286,7 @@ const REQUEST_GRID = {
 
 /** Permissions by role: a small uppercase bold header over carded rows (`GRID`, the column template, stays in the module). */
 const PERMISSIONS_GRID = {
-  head: 'text-muted-foreground border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase',
+  head: 'text-table-head border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase',
   row: 'px-4 py-2.5',
 } as const
 
@@ -296,7 +296,7 @@ const PERMISSIONS_GRID = {
 const ROSTER = {
   table: 'w-full min-w-3xl text-left',
   headRow: 'border-border border-b',
-  th: 'text-muted-foreground pb-2 text-xs font-bold tracking-wider uppercase',
+  th: 'text-table-head pb-2 text-xs font-bold tracking-wider uppercase',
   groupCell:
     'bg-forest-50/70 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200 border-border/60 border-y px-3 py-2 text-left text-xs font-bold tracking-wider uppercase',
   row: 'border-border/40 border-b align-top',
@@ -305,7 +305,7 @@ const ROSTER = {
 } as const
 
 const LODGING_HEAD_ROW =
-  'border-border text-muted-foreground border-b text-xs font-semibold tracking-wide uppercase'
+  'border-border text-table-head border-b text-xs font-semibold tracking-wide uppercase'
 /** The lodging admin lists: the lodging header row, unpadded side cells at 6px. */
 const LODGING = {
   table: 'w-full text-left text-sm',
@@ -346,9 +346,9 @@ const SHEETS = {
   table: 'w-full text-sm',
   thead: 'bg-muted/50',
   headRow: 'border-border border-b',
-  th: 'text-muted-foreground px-3 py-2 text-left font-medium',
-  thNum: 'text-muted-foreground px-3 py-2 text-right font-medium',
-  thMid: 'text-muted-foreground px-3 py-2 text-center font-medium',
+  th: 'text-table-head px-3 py-2 text-left font-medium',
+  thNum: 'text-table-head px-3 py-2 text-right font-medium',
+  thMid: 'text-table-head px-3 py-2 text-center font-medium',
   row: 'border-border hover:bg-muted/30 cursor-pointer border-b transition-colors last:border-0',
   td: 'px-3 py-2.5',
   tdNum: 'text-muted-foreground px-3 py-2.5 text-right tabular-nums',
@@ -361,7 +361,7 @@ const AUDIT = {
   wrap: 'bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border',
   table: 'w-full table-fixed text-sm',
   thead: 'bg-muted/50',
-  th: 'text-muted-foreground border-border border-b px-3 py-2 text-left text-sm font-medium',
+  th: 'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium',
   row: 'border-border hover:bg-muted/30 border-b transition-colors last:border-0',
   td: 'px-3 py-2.5 align-top',
 } as const
@@ -384,7 +384,7 @@ const POPULATE = {
 const USERS = {
   table: 'w-full min-w-[760px] text-sm',
   headRow: 'border-border bg-muted/55 border-b',
-  th: 'text-muted-foreground px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
+  th: 'text-table-head px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
   td: 'px-3.5 py-[7px] whitespace-nowrap',
 } as const
 
@@ -426,7 +426,7 @@ const RULED = {
   thGroup: RULED_TH_GROUP,
   thGroupNum: RULED_TH_GROUP.replace('text-left', 'text-right'),
   thGroupMid: RULED_TH_GROUP_MID,
-  thGroupHead: RULED_TH_GROUP_MID.replace('text-muted-foreground', 'text-foreground'),
+  thGroupHead: RULED_TH_GROUP_MID.replace(TH_GREY, 'text-foreground'),
   thNowrap: TH.replace('whitespace-normal', 'whitespace-nowrap'),
   td: RULED_TD,
   tdNum: RULED_TD_NUM,
@@ -452,7 +452,7 @@ const SETTINGS = {
 const COMPACT = {
   wrap: 'bg-card border-border w-full overflow-hidden rounded-lg border',
   table: 'w-full table-fixed border-separate border-spacing-0 text-[12.5px] leading-[18px]',
-  th: `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
+  th: `bg-muted text-table-head border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
   td: `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${KIT_RULE} first:border-l-0`,
   totalCell: `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[3px] font-bold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
 } as const
@@ -488,7 +488,7 @@ const COMPARE = {
 /** The request card's share table: collapsed 13px, 4/6px cells. */
 const SHARE = {
   table: 'mt-1.5 w-full border-collapse text-[13px]',
-  th: 'text-muted-foreground border-border border-b px-1.5 py-1 text-left text-xs font-semibold',
+  th: 'text-table-head border-border border-b px-1.5 py-1 text-left text-xs font-semibold',
   td: 'border-border border-b px-1.5 py-1',
 } as const
 

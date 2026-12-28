@@ -66,7 +66,7 @@ the deriving (`cadenceQueue`, `inPhaseWithTrigger`, `jobsWithTrigger`, `hasTrigg
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `InitializeSyncServices()`               | Register service with `RegisterService()` in dependency order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `servicesForYear()` / `clientServices()` | Add the job's season instance to `servicesForYear` (every year-scoped job): the nightly N−1 pass, a historical replay and a staff run for N−1 all take their instances from it, and a job missing there is skipped for N−1 (`TestServicesForYearCoversEveryDailyAndWeeklyJob` fails). A client-backed job also goes in `clientServices`, so the Oct 15 rollover re-scopes it without a restart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `syncJobMeta`                            | Add ONE row: `{ID, Phase, Description, Cadences, Triggers, SyncedSeasonsOnly, PrimaryOnly, Gate}` (plus `Base`/`Scope` for a scoped variant — see scope.go). `Cadences` puts the job on the crons it should run on (`CadenceDaily`, `CadenceHourly`, `CadenceWeeklyGlobal`, `CadenceWeeklyCustomValues` — a bitset, so a job can carry more than one). `Triggers` says which operator-facing entry points may start it (`TriggerIndividualRoute`, `TriggerPhaseRun`, `TriggerFullRun`). `SyncedSeasonsOnly: true` excludes it from a historical replay. `PrimaryOnly: true` marks a job that covers its own N−1..N+1 window from the primary pass, so the N−1 pass skips it (`financial_transactions`, `aid_postings`). `Gate` is an optional `func() bool` environment check (see `process_requests`' `IS_DOCKER` gate or `multi_workbook_export`'s `google.WritesAllowed` for the pattern; anything that writes to Google must use it, so that only the live site writes). Physical position in the slice matters too — see §9 below. |
+| `syncJobMeta`                            | Add ONE row: `{ID, Phase, Description, Cadences, Triggers, SyncedSeasonsOnly, PrimaryOnly, Gate}` (plus `Base`/`Scope` for a scoped variant — see scope.go). `Cadences` puts the job on the crons it should run on (`CadenceDaily`, `CadenceHourly`, `CadenceWeeklyGlobal`, `CadenceWeeklyCustomValues` — a bitset, so a job can carry more than one). `Triggers` says which operator-facing entry points may start it (`TriggerIndividualRoute`, `TriggerPhaseRun`, `TriggerFullRun`). `SyncedSeasonsOnly: true` excludes it from a historical replay. `PrimaryOnly: true` marks a job that covers its own N−1..N+1 window from the primary pass, so the N−1 pass skips it (`financial_transactions`, `aid_postings`). `Gate` is an optional `func() bool` environment check (see `process_requests`' `IS_DOCKER` gate or `multi_workbook_export`'s `google.AutoExportAllowed` for the pattern). The crons and a full run read it; a job named on its own or run with its phase does not, so its route checks for itself. Anything that writes to Google must check `google.WritesAllowed`, so that only the live site writes. Physical position in the slice matters too — see §9 below. |
 
 **Common mistake**: Registering the service but leaving its `syncJobMeta` row with no `Cadences`
 and no `Triggers` set — `TestRegistryIntegrity` (`registry_test.go`) fails immediately ("no
@@ -86,6 +86,13 @@ Sunday-2am global cron (`CadenceWeeklyGlobal`) now exports too, every tab, the f
 just refreshed included, which nothing did before. The export button (`handleMultiWorkbookExport`)
 registers its run the same way, so a second press while an export is running is refused (409). A
 queue whose own export comes up while the button's is running waits for it (`waitForRunningExport`).
+
+**The export is paused by default.** Its `Gate` is `google.AutoExportAllowed`: `google.WritesAllowed`
+plus `GOOGLE_SHEETS_AUTO_EXPORT=true`. Without the switch the job stays registered but is in no nightly,
+Sunday or full-run queue, for either season, and what this page says about those runs' exports applies only
+with the switch on. It then runs when somebody asks: its own route, `?service=multi_workbook_export`, or the
+export phase. Each of those is a run of one job, so it has no changed-collections filter and writes every
+tab (`sync/google_auto_export_test.go`). A paused export's card shows its last run, or "Not run yet".
 
 **Four exported tables, five global jobs — both numbers are right.** `GetReadableGlobalExports()`
 returns four `ExportConfig`s (`person_tag_defs`, `custom_field_defs`, `financial_categories`,
@@ -198,9 +205,9 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 **Export skip optimization**: When a sync job has no changes (Created=0, Updated=0, Deleted=0, Errors=0), its corresponding sheet export is skipped. The `SyncJobToCollections` map links sync job names to their PocketBase collections so the export system knows which sheets can be skipped.
 
-Three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
+An export somebody asks for has no such filter and writes every tab. In the automatic runs (`GOOGLE_SHEETS_AUTO_EXPORT=true`), three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
 
-**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next nightly run deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`).
+**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next export of the current season deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. While the export is paused no nightly does that, so press **Full Export** after the deploy; one season's own button on Manage > Sheets ("Export 2027") clears that season's workbook only (`SyncForYears`). `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`). `household_demographics` left the same way (`TestHouseholdDemographicsAreNeverExportedToSheets`): it holds what families answered about their home and background, and no page in Kindred reads that table. (The camper page's Congregation comes from the same CampMinder question, but through `persons.normalized_congregation`.)
 
 **The two rows above are independent.** A job may need a `SyncJobToCollections` entry and **no**
 export config at all — that is the correct shape for anything writing data that must never reach a
@@ -298,16 +305,16 @@ carry stale rows for people no longer actively enrolled, at the percentages meas
 **No reader applies this filter today, because these three tables have no reader today.**
 `table_exporter.go`'s `SyncJobToCollections` map is _not_ a reader — its own comment says it exists
 only so the export-skip optimisation knows which collections a sync job writes; nothing there touches
-a row. The one real live reader, `GetReadableYearExports()`, covers `staff_skills` and
-`household_demographics`. ⚠️ **Only the first of those is now outside the predicate.** Staff are not
-attendees, so `staff_skills` genuinely has no enrollment to check. `household_demographics` used to be
-in the same position and **is not any more**: kindred#2260 re-grained it to one row per (household,
-person, year), so all but ~29 of its ~2210 2026 rows are attributed to a specific camper.
+a row. The one real live reader, `GetReadableYearExports()`, covers `staff_skills`: staff are not
+attendees, so it genuinely has no enrollment to check.
+
+⚠️ **`household_demographics` has no reader either, since its Sheets tab was dropped (kindred#2836),
+and it IS inside the predicate.** kindred#2260 re-grained it to one row per (household, person, year),
+so nearly every row is attributed to a specific camper.
 `loadPersonHouseholdMapping` admits any person with a household that year **regardless of enrollment
-status**, so a cancelled camper keeps a row — and that row is exported, unfiltered, beside Jewish
-identity, family description and custody answers. Anyone adding or changing a reader of this table
-must decide the enrollment question deliberately rather than inheriting the old "household-grain, does
-not apply" answer, which was true before that change and is false now.
+status**, so a cancelled camper keeps a row. Anyone adding a reader of this table must decide the
+enrollment question deliberately rather than inheriting the old "household-grain, does not apply"
+answer, which was true before that change and is false now.
 
 This rule is written down for whoever builds the first reader of `camper_dietary`,
 `camper_transportation`, or `quest_registrations` — a future staff dashboard or PDF export — so that
@@ -321,7 +328,7 @@ Unified processor for all 5 bunk request field types:
 | ------------------------ | -------------------------------------------------------------------- |
 | `orchestrator/`          | Main coordination logic, routes AI vs direct parse                   |
 | `services/`              | Phase 1 (AI Parse), Phase 2 (Local Match), Phase 3 (AI Disambiguate) |
-| `integration/`           | AI providers, original_requests_loader, adapters                     |
+| `integration/`           | AI providers, original_requests_loader                               |
 | `resolution/strategies/` | Exact, fuzzy, phonetic, school-based matching                        |
 | `data/repositories/`     | PocketBase data access layer                                         |
 | `validation/`            | Request validation rules                                             |
@@ -398,7 +405,7 @@ global job, so an N−1 failure never costs the primary.
 | ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | Hourly, `0 * * * *` (not 03:00 or 04:00)   | `sessions`, `attendees`, `persons`, `bunk_assignments` | the same four                                                               |
 | Daily, `0 3 * * *`                         | every daily job                                        | every daily job except `financial_transactions`, `aid_postings` and globals |
-| Sunday 02:00, `0 2 * * 0`                  | the global tables + export of every tab                | `multi_workbook_export` only, every tab (when `google.WritesAllowed`)       |
+| Sunday 02:00, `0 2 * * 0`                  | the global tables + export of every tab (same gate)    | `multi_workbook_export` only, every tab (when `google.AutoExportAllowed`)   |
 | Sunday 04:00, `0 4 * * 0`                  | full person/household custom values                    | none: the scoped daily `*_family_camp` passes keep N−1 current              |
 
 **The hourly run** (`RunHourlySync`, epic #3207 PR 5) keeps enrollments, people and sessions as fresh
@@ -636,8 +643,8 @@ nightly sync stops deleting what CampMinder stops returning.
   and the Jotform admin tabs. A picker still keeps the selection being viewed (the board's session
   switcher, the Analytics session picker, the weekend switcher), or it would hold a value matching
   no option. A read of one record by id is never filtered, with one exception:
-  `PersonRepository`'s by-id lookups (`find_by_cm_id`, `bulk_find_by_cm_ids`) resolve a requester
-  or a named target for a match, so they never return a retired person. A list other screens
+  `PersonRepository`'s by-id lookup (`find_by_cm_id`) resolves a requester
+  or a named target for a match, so it never returns a retired person. A list other screens
   also look sessions up in stays whole and is filtered only where the options are drawn: the
   weekend list (a retired weekend still opens from its link and is marked on the lander), the
   sessions cache, Analytics' session groups, the solver session list and last year's sessions in

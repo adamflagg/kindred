@@ -652,6 +652,11 @@ class HouseholdLabel:
     tiebreak: str
     surnames: str = ""
 
+    @property
+    def words(self) -> str:
+        """The label with its tie-break, as the pages join them in a title or a sentence (`labelWords`)."""
+        return f"{self.label} · {self.tiebreak}" if self.tiebreak else self.label
+
 
 # A read's way to name families as the household page does: `labels(year, households)`, the routes' household_labels
 # over the repository. Ruling D (owner 10-06): To place, the Ledger and the Grants Register take it.

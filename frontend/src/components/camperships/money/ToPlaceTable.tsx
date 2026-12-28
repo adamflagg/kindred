@@ -195,6 +195,7 @@ export function ToPlaceTable({
   marks,
   csvFilename,
   csvAppend,
+  csvHeld,
   renderRow,
   selected,
   onSelectedChange,
@@ -216,6 +217,8 @@ export function ToPlaceTable({
   csvFilename: string
   /** The grant lines as CSV rows (toPlaceModel.grantCsvRows), so the one file covers the whole tab. */
   csvAppend?: ReadonlyArray<readonly string[]> | undefined
+  /** Why the file is held: the grant lines it should carry are not loaded. */
+  csvHeld?: string | undefined
   renderRow: (line: ApiAidToPlaceLine) => ReactNode
   selected?: ReadonlySet<string> | undefined
   onSelectedChange?: ((next: ReadonlySet<string>) => void) | undefined
@@ -284,6 +287,7 @@ export function ToPlaceTable({
       onMatchingChange={onMatchingChange}
       csvExtra={csvExtra}
       csvAppend={csvAppend}
+      csvHeld={csvHeld}
       emptyText={emptyWords}
     />
   )

@@ -19,6 +19,7 @@ from tests.unit.api.conftest import (
     create_mock_attendee,
     create_mock_person,
     create_mock_session,
+    wire_day_applied,
     wire_session_lineages,
 )
 
@@ -43,6 +44,7 @@ def mock_repository():
     # The session lineage reads (by-session rows put a program's parts on one row); tests that need rows wire them.
     repo.fetch_session_lineage_rows = AsyncMock(return_value=[])
     repo.fetch_lineage_sessions = AsyncMock(return_value=[])
+    wire_day_applied(repo)
     return repo
 
 

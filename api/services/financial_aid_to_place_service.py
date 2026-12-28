@@ -68,7 +68,7 @@ from api.services.financial_aid_decisions_service import (
 from api.services.financial_aid_grants_register import Placement
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import STATUS_WITHDRAWN
-from api.services.financial_aid_ledger_service import money
+from api.services.financial_aid_ledger_service import money, refused_line_name
 from api.services.financial_aid_reconciliation import (
     CampLine,
     LedgerTick,
@@ -593,14 +593,36 @@ class ToPlaceService:
     def _pool_item(
         season: Season, transaction_cm_id: int, pool: Mapping[int, ToPlaceItem] | None = None
     ) -> ToPlaceItem:
-        """The line's To place item, or why it has none."""
+        """The line's To place item, or why it has none (the caller names the line: `_named`)."""
         items = pool if pool is not None else {i.line.transaction_cm_id: i for i in to_place(season, {})}
         item = items.get(transaction_cm_id)
         if item is not None:
             return item
         if any(line.transaction_cm_id == transaction_cm_id and line.live() for line in season.camp_lines):
-            raise DecisionRefusedError(f"line {transaction_cm_id} is already on a request")
-        raise DecisionNotFoundError(f"no live camp-aid line {transaction_cm_id} in {season.year}")
+            raise DecisionRefusedError("already on a request")
+        raise DecisionNotFoundError(f"no longer a live camp-aid line in {season.year}")
+
+    async def _named(self, season: Season, problems: Sequence[tuple[int, str]]) -> str:
+        """Refusals in staff's words, each led by its line's family and amount (`refused_line_name`). The families are
+        tie-broken over To place's, as the page's own labels are."""
+        lines = {line.transaction_cm_id: line for line in season.camp_lines}
+        refused = {lines[txn].household_cm_id for txn, _ in problems if txn in lines}
+        labels = await self._labels(season.year, refused | {i.line.household_cm_id for i in to_place(season, {})})
+
+        def name(txn: int) -> str:
+            if (line := lines.get(txn)) is None:
+                return refused_line_name("")
+            named = labels.get(line.household_cm_id)
+            return refused_line_name(named.words if named is not None else "", line.amount)
+
+        return "; ".join(f"{name(txn)}: {words}" for txn, words in problems)
+
+    async def _check_open(self, season: Season, transaction_cm_id: int) -> None:
+        """Leave's and Reclassify's check that the line is in To place, refused by name."""
+        try:
+            self._pool_item(season, transaction_cm_id)
+        except (DecisionRefusedError, DecisionNotFoundError) as exc:
+            raise type(exc)(await self._named(season, [(transaction_cm_id, str(exc))])) from exc
 
     async def _commit(
         self, writes: Sequence[AidWrite], *, actor: str, reason: str | None, require_reason: bool = False
@@ -642,7 +664,7 @@ class ToPlaceService:
         by_id = {c.request_id: c for c in item.candidates}
         for part in row.parts:
             if part.request_id not in by_id:
-                raise DecisionRefusedError(f"{part.request_id} is not a request this family holds")
+                raise DecisionRefusedError("this family does not hold the request picked")
         total = sum((p.amount for p in row.parts), ZERO)
         if total != item.line.amount:
             partly = (
@@ -670,7 +692,9 @@ class ToPlaceService:
         return whole, split, write
 
     @staticmethod
-    def _ticked_round_problems(season: Season, outcome: Outcome, rows: Sequence[PlaceLinesRow]) -> list[str]:
+    def _ticked_round_problems(
+        season: Season, outcome: Outcome, rows: Sequence[PlaceLinesRow]
+    ) -> list[tuple[int, str]]:
         """OD-29: a placement replaces the line's whole old placement, so it can take money off a request that
         already holds some of it. Where that request has a ticked (Posted) round, the round's lock was made on
         that money: refuse, naming the round, and let a person untick it first. Only money taken OFF counts;
@@ -682,7 +706,7 @@ class ToPlaceService:
         for request_id, held in season.ledger.by_request.items():
             for txn in dict.fromkeys(ln.transaction_cm_id for ln in held):
                 holders.setdefault(txn, []).append(request_id)
-        problems: list[str] = []
+        problems: list[tuple[int, str]] = []
         for row in rows:
             txn = row.transaction_cm_id
             for request_id in holders.get(txn, ()):
@@ -699,7 +723,7 @@ class ToPlaceService:
                     )
                     them = "it" if len(ticked) == 1 else "them"
                     problems.append(
-                        f"line {txn}: {named} already marked Posted. Uncheck Posted on {them} first, then re-split."
+                        (txn, f"{named} already marked Posted. Uncheck Posted on {them} first, then re-split.")
                     )
         return problems
 
@@ -717,7 +741,7 @@ class ToPlaceService:
         whole: dict[int, Placement] = {}
         splits: dict[int, tuple[SplitPart, ...]] = {}
         writes: list[AidWrite] = []
-        problems: list[str] = []
+        problems: list[tuple[int, str]] = []
         for row in rows:
             txn = row.transaction_cm_id
             try:
@@ -726,8 +750,10 @@ class ToPlaceService:
                     year, item, overrides.get(txn), details.get(txn), row, note, actor
                 )
             except DecisionRefusedError as exc:
-                problems.append(f"line {txn}: {exc}")
+                problems.append((txn, str(exc)))
                 continue
+            except DecisionNotFoundError as exc:
+                raise DecisionNotFoundError(await self._named(season, [(txn, str(exc))])) from exc
             if placement is not None:
                 whole[txn] = placement
             else:
@@ -736,7 +762,7 @@ class ToPlaceService:
             if txn in left:
                 writes.append(self._left_delete(year, txn, left[txn]))
         if problems:
-            raise DecisionRefusedError("; ".join(problems))
+            raise DecisionRefusedError(await self._named(season, problems))
         targets = [p.request_id for row in rows for p in row.parts]
         outcome = placement_outcome(season, whole, splits, targets, today=self._today())
         for row in rows:
@@ -759,10 +785,15 @@ class ToPlaceService:
                         if cause is not None and cause.session_cm_id == 0
                         else ""
                     )
-                    problems.append(f"line {row.transaction_cm_id}: this part would not land on {part.request_id}{why}")
+                    problems.append(
+                        (
+                            row.transaction_cm_id,
+                            f"the {dollars(part.amount)} part would not land on the request picked{why}",
+                        )
+                    )
         problems.extend(self._ticked_round_problems(season, outcome, rows))
         if problems:
-            raise DecisionRefusedError("; ".join(problems))
+            raise DecisionRefusedError(await self._named(season, problems))
         # D16, owner ruling 2026-10-01, refined (option a): each round locks at its decided amount as of its posting
         # day. Where something that prices the request was recorded after that day, the money is still placed and
         # only that round's automatic tick is withheld (no Posted row, no rules lock), named per line for a person.
@@ -932,7 +963,7 @@ class ToPlaceService:
             self._store.fetch_override_rows(year),
             self._store.fetch_line_details(year),
         )
-        self._pool_item(season, transaction_cm_id)
+        await self._check_open(season, transaction_cm_id)
         if pending_reclass(overrides.get(transaction_cm_id), details.get(transaction_cm_id)):
             raise DecisionRefusedError(PENDING_RECLASS)
         current = left.get(transaction_cm_id)
@@ -1001,7 +1032,7 @@ class ToPlaceService:
                 self._store.fetch_source_rows(year),
                 self._store.fetch_left_lines(year),
             )
-        self._pool_item(season, transaction_cm_id)
+        await self._check_open(season, transaction_cm_id)
         key = body.source_key
         target = sources.get(key)
         if target is None:
@@ -1011,7 +1042,9 @@ class ToPlaceService:
         detail = details.get(transaction_cm_id)
         current = overrides.get(transaction_cm_id)
         if not pending_reclass(current, detail) and detail is not None and detail.description_key == key:
-            raise DecisionRefusedError(f"line {transaction_cm_id} is already {target.description}")
+            raise DecisionRefusedError(
+                await self._named(season, [(transaction_cm_id, f"already {target.description}")])
+            )
         owned = {"source_key_override": key, "source": "staff", "note": body.reason}  # any placement is kept
         write = self._override_write(year, transaction_cm_id, current, owned, actor, "reclassify", reason=body.reason)
         if write is None:

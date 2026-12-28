@@ -267,6 +267,10 @@ even if the role lookup broke for an unrelated reason). The narrower
 behavior is the one to write going forward; `1500000130` is not being
 revisited for it.
 
+**Never assume a role exists.** An admin can delete any role on the Users page, the seeded
+ones included, so a migration that changes a role finds it by `slug` (set when the role is
+made, never changed after) and skips it when it is gone, as `1500000274` does.
+
 ## Migration Checklist
 
 Before committing any migration:

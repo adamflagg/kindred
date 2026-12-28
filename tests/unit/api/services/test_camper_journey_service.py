@@ -21,10 +21,11 @@ queries -- the person's facts, the household and housing reads, the feed.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -896,6 +897,33 @@ class TestPersonJourneyFacts:
         """F5: is not an adult at 19.11 -- below the raised 21 cutoff (owner
         ruling 2026-09-22: 18 -> 21)."""
         assert person_journey_facts([person_row(YEAR, age=19.11)], YEAR).is_adult is False
+
+    def test_a_past_year_judges_21_by_the_birthdate_not_by_todays_age(self) -> None:
+        """kindred#2819: 22 by now, 19 in the year on screen, so not a parent on that page."""
+        rows = [person_row(2024, age=22.05, birthdate="2004-11-20")]
+        assert person_journey_facts(rows, 2024).is_adult is False
+
+    def test_a_past_year_counts_who_turned_21_in_it(self) -> None:
+        """The whole year counts, so nobody who was 21 on a page in December stops being so on January 1."""
+        assert person_journey_facts([person_row(2024, age=22, birthdate="2003-12-31")], 2024).is_adult is True
+        assert person_journey_facts([person_row(2024, age=22, birthdate="2004-01-01")], 2024).is_adult is False
+
+    def test_the_year_on_screen_counts_not_the_year_of_the_row(self) -> None:
+        """A parent whose last row is two seasons back is judged for the year being viewed."""
+        rows = [person_row(2022, age=22, birthdate="2002-06-01")]
+        assert person_journey_facts(rows, 2022).is_adult is False
+        assert person_journey_facts(rows, 2024).is_adult is True
+
+    def test_this_year_keeps_campminders_age_until_it_ends_on_the_west_coast(self) -> None:
+        """20 in CampMinder and 21 by December 31: not an adult while the year runs, one once it is past."""
+        rows = [person_row(YEAR, age=20.11, birthdate="2005-12-31")]
+        with patch("bunking.camp_time._utcnow", return_value=datetime(2027, 1, 1, 7, 59, tzinfo=UTC)):
+            assert person_journey_facts(rows, YEAR).is_adult is False
+        with patch("bunking.camp_time._utcnow", return_value=datetime(2027, 1, 1, 8, 0, tzinfo=UTC)):
+            assert person_journey_facts(rows, YEAR).is_adult is True
+
+    def test_a_past_year_with_no_birthdate_reads_the_stored_age(self) -> None:
+        assert person_journey_facts([person_row(2024, age=43.01, birthdate="")], 2024).is_adult is True
 
 
 # --------------------------------------------------------------------------

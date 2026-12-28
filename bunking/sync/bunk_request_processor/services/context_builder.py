@@ -135,29 +135,6 @@ class ContextBuilder:
             additional_context=additional_context,
         )
 
-    def build_historical_context(
-        self,
-        requester_cm_id: int,
-        target_name: str,
-        session_name: str,
-        previous_year: int,
-        previous_attendees: list[dict[str, Any]],
-    ) -> dict[str, Any]:
-        """Build historical context for requests that need prior year information.
-
-        This is used when AI signals it needs historical context for
-        requests like "same as last year".
-        """
-        # Filter to relevant attendees only
-        relevant_attendees = self._filter_relevant_attendees(target_name, previous_attendees, requester_cm_id)
-
-        return {
-            "previous_year": previous_year,
-            "previous_year_attendees": relevant_attendees,
-            "session_name": session_name,
-            "historical_context_type": "filtered",  # Not full list
-        }
-
     def _format_candidates(self, candidates: list[Person]) -> list[dict[str, Any]]:
         """Format candidate information for AI disambiguation.
 
@@ -200,43 +177,6 @@ class ContextBuilder:
             formatted.append(candidate_data)
 
         return formatted
-
-    def _filter_relevant_attendees(
-        self, target_name: str, attendees: list[dict[str, Any]], requester_cm_id: int
-    ) -> list[dict[str, Any]]:
-        """Filter attendees to only those potentially relevant for the target name.
-
-        This reduces the context size for historical lookups.
-        """
-        if not target_name:
-            # For generic "last year" requests, return bunkmates only
-            return [a for a in attendees if a.get("was_bunkmate", False)]
-
-        # For specific names, filter by name similarity
-        target_parts = target_name.lower().split()
-        if not target_parts:
-            return []
-
-        relevant = []
-        for attendee in attendees:
-            # Skip self
-            if attendee.get("person_id") == requester_cm_id:
-                continue
-
-            # Check name similarity
-            first_name = (attendee.get("first_name") or "").lower()
-            last_name = (attendee.get("last_name") or "").lower()
-
-            # First name match or partial match
-            if (
-                target_parts[0] in first_name
-                or first_name in target_parts[0]
-                or (len(target_parts) > 1 and (target_parts[-1] in last_name or last_name in target_parts[-1]))
-            ):
-                relevant.append(attendee)
-
-        # Limit to top 20 to keep context reasonable
-        return relevant[:20]
 
     def _calculate_age(self, birth_date: str | datetime) -> int | None:
         """Calculate age from birth date string or datetime"""

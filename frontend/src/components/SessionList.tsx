@@ -59,7 +59,6 @@ interface SessionStatistics {
   unassignedCampers: number
   totalBunks: number
   areas: Record<CamperArea, number>
-  ageGroups: { '7-9': number; '10-12': number; '13-15': number; '16+': number }
   newCampers: number
   returningCampers: number
   hasAgSessions: boolean
@@ -605,17 +604,6 @@ export default function SessionList() {
           if (area) areas[area]++
         })
 
-        const ageGroups = { '7-9': 0, '10-12': 0, '13-15': 0, '16+': 0 }
-        attendees.forEach((attendee) => {
-          const age = attendee.expand.person?.age
-          if (age !== undefined) {
-            if (age >= 7 && age <= 9) ageGroups['7-9']++
-            else if (age >= 10 && age <= 12) ageGroups['10-12']++
-            else if (age >= 13 && age <= 15) ageGroups['13-15']++
-            else if (age >= 16) ageGroups['16+']++
-          }
-        })
-
         let newCampers = 0,
           returningCampers = 0
         attendees.forEach((attendee) => {
@@ -630,7 +618,6 @@ export default function SessionList() {
           unassignedCampers,
           totalBunks,
           areas,
-          ageGroups,
           newCampers,
           returningCampers,
           hasAgSessions: agSessions.length > 0,

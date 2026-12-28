@@ -42,10 +42,12 @@ from tests.unit.api.services.decisions_fakes import ACTOR, RULES_ID, seed_line, 
 from tests.unit.api.services.financial_aid_fakes import YEAR
 from tests.unit.api.services.test_financial_aid_decisions_service import LIAM, _posted
 from tests.unit.api.services.to_place_fakes import (
+    CAMP_KEY,
     EMMA,
     GRANT_KEY,
     MAR8,
     QUEST_KEY,
+    FakeLabels,
     FakeToPlaceStore,
     one_line,
     seed_override_row,
@@ -151,9 +153,78 @@ async def test_one_bad_line_refuses_the_whole_class_and_says_which() -> None:
             PlaceLinesRow(transaction_cm_id=9002, parts=[PlacePartIn(request_id=EMMA, amount=Decimal(700))]),
         ]
     )
-    with pytest.raises(DecisionRefusedError, match=f"line 9002: {EMMA} is not a request this family holds"):
-        await to_place_service(store).place_lines(YEAR, body, ACTOR)
+    labels = FakeLabels({1000009: "Olivia & Riley Chen"})
+    with pytest.raises(DecisionRefusedError) as refused:
+        await to_place_service(store, labels=labels).place_lines(YEAR, body, ACTOR)
+    assert str(refused.value) == "Olivia & Riley Chen, $700: this family does not hold the request picked"
     assert store.operations == []
+
+
+# --- a refused line is named by its family and amount, never by an id the page does not show ------------
+
+
+@pytest.mark.asyncio
+async def test_a_line_somebody_else_placed_is_named_by_its_family_and_amount() -> None:
+    """Two people on one line: the second reads whose line it was, whichever way they were working it."""
+    store = FakeToPlaceStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500", person=1000011, posted=MAR8)  # already on Emma's request
+    service = to_place_service(store, labels=FakeLabels({1000001: "Emma & Liam Johnson"}))
+    calls: list[Coroutine[Any, Any, Any]] = [
+        service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR),
+        service.preview(YEAR, 9001, PlacePreviewIn(parts=_place((EMMA, "1500")).parts), ACTOR),
+        service.leave(YEAR, 9001, LeaveLineIn(note="n"), ACTOR),
+        service.reclassify(YEAR, 9001, ReclassifyLineIn(source_key=QUEST_KEY, reason="Quest money"), ACTOR),
+    ]
+    for call in calls:
+        with pytest.raises(DecisionRefusedError) as refused:
+            await call
+        assert str(refused.value) == "Emma & Liam Johnson, $1,500: already on a request"
+
+
+@pytest.mark.asyncio
+async def test_several_refused_lines_are_each_named_and_two_families_that_read_alike_are_told_apart() -> None:
+    store = FakeToPlaceStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500.50", person=0, posted=MAR8)
+    seed_line(store, 9002, "700", household=1000009, person=0, posted=MAR8)
+    seed_line(store, 9003, "250", household=1000003, person=0, posted=MAR8)  # open too, and named the same
+    body = PlaceLinesIn(
+        lines=[
+            PlaceLinesRow(transaction_cm_id=9001, parts=[PlacePartIn(request_id=EMMA, amount=Decimal(1500))]),
+            PlaceLinesRow(transaction_cm_id=9002, parts=[PlacePartIn(request_id=EMMA, amount=Decimal(700))]),
+        ]
+    )
+    labels = FakeLabels({1000001: "Emma & Liam Johnson", 1000009: "Sam Garcia", 1000003: "Sam Garcia"})
+    with pytest.raises(DecisionRefusedError) as refused:
+        await to_place_service(store, labels=labels).place_lines(YEAR, body, ACTOR)
+    assert str(refused.value) == (
+        "Emma & Liam Johnson, $1,500.50: the parts add up to $1,500; the line is $1,500.50; "
+        "Sam Garcia · #1000009, $700: this family does not hold the request picked"
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_line_no_longer_there_is_named_when_it_can_be_and_never_by_its_id() -> None:
+    """A reversed line is still in the ledger, so it has a family; a line that left camp aid has none to read."""
+    store = one_line()
+    seed_line(store, 9002, "700", person=0, posted=MAR8, reversed_at=MAR8)
+    service = to_place_service(store, labels=FakeLabels({1000001: "Emma & Liam Johnson"}))
+    with pytest.raises(DecisionNotFoundError) as reversed_line:
+        await service.place(YEAR, 9002, _place((EMMA, "700")), ACTOR)
+    assert str(reversed_line.value) == f"Emma & Liam Johnson, $700: no longer a live camp-aid line in {YEAR}"
+    with pytest.raises(DecisionNotFoundError) as gone:
+        await service.leave(YEAR, 9999, LeaveLineIn(note="n"), ACTOR)
+    assert str(gone.value) == f"One line: no longer a live camp-aid line in {YEAR}"
+
+
+@pytest.mark.asyncio
+async def test_a_reclassification_to_what_the_line_already_is_names_the_line() -> None:
+    store = one_line()
+    service = to_place_service(store, labels=FakeLabels({1000001: "Emma & Liam Johnson"}))
+    with pytest.raises(DecisionRefusedError) as refused:
+        await service.reclassify(YEAR, 9001, ReclassifyLineIn(source_key=CAMP_KEY, reason="Same"), ACTOR)
+    assert str(refused.value) == f"Emma & Liam Johnson, $1,500: already {store.sources[CAMP_KEY].description}"
 
 
 @pytest.mark.asyncio
@@ -226,7 +297,7 @@ async def test_parts_that_do_not_add_up_to_the_line_are_refused_and_nothing_is_w
 async def test_a_request_this_family_does_not_hold_is_refused() -> None:
     store = one_line()
     seed_request(store, LIAM, household=1000002, person=1000021)
-    with pytest.raises(DecisionRefusedError, match="not a request this family holds"):
+    with pytest.raises(DecisionRefusedError, match="this family does not hold the request picked"):
         await to_place_service(store).place(YEAR, 9001, _place((LIAM, "1500")), ACTOR)
 
 
@@ -276,8 +347,13 @@ async def test_a_placement_that_would_not_land_on_the_request_is_refused() -> No
     seed_request(store, EMMA, session=0, status="unmatched_session")
     seed_request(store, "reqemmab0000001", session=1000102)
     seed_line(store, 9001, "1500", person=0, posted=MAR8)
-    with pytest.raises(DecisionRefusedError, match="would not land"):
-        await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
+    labels = FakeLabels({1000001: "Emma & Liam Johnson"})
+    with pytest.raises(DecisionRefusedError) as refused:
+        await to_place_service(store, labels=labels).place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
+    assert str(refused.value) == (
+        "Emma & Liam Johnson, $1,500: the $1,500 part would not land on the request picked (its session is not known "
+        "yet and its camper has another request): resolve the request's session first"
+    )
     assert store.operations == []
 
 

@@ -24,6 +24,7 @@
 
 import { formatShortDate } from '../../../kit/dates'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { KIT_TH_GREY } from '../../../kit/tokens'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
@@ -254,7 +255,7 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
                   <th
                     key={`${tl.tier}-${year}`}
                     className={`${LOOK.thYear} ${
-                      year === currentYear ? 'font-bold' : 'text-muted-foreground font-normal'
+                      year === currentYear ? 'font-bold' : `${KIT_TH_GREY} font-normal`
                     } ${yi === 0 ? 'border-l' : ''}`}
                   >
                     {year}

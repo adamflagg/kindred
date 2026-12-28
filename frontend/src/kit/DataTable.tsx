@@ -209,6 +209,8 @@ export interface DataTableProps<Row> {
   readonly csvExtra?: ReadonlyArray<TableCsvExtra<Row>> | undefined
   /** Finished CSV rows added after the table's own, in the same column order (csvColumns, then csvExtra). */
   readonly csvAppend?: ReadonlyArray<readonly string[]> | undefined
+  /** Why Download CSV is off, as its title: what the file would leave out is not loaded. Undefined: the button works. */
+  readonly csvHeld?: string | undefined
   readonly onOpenTotal?: ((columnKey: string, rows: readonly Row[]) => void) | undefined
   /** True: the totals that open their rows are switched off (the rows on screen are a stand-in for a read in flight). */
   readonly totalsDisabled?: boolean | undefined
@@ -463,6 +465,7 @@ export function DataTable<Row>({
   csvFilename,
   csvExtra,
   csvAppend,
+  csvHeld,
   onOpenTotal,
   totalsDisabled = false,
   renderBelowHighlighted,
@@ -1308,7 +1311,12 @@ export function DataTable<Row>({
               </div>
             )}
             {toolbarActions}
-            <CsvButton onDownload={download} menu={csvMenu} />
+            <CsvButton
+              onDownload={download}
+              menu={csvMenu}
+              disabled={csvHeld !== undefined}
+              {...(csvHeld !== undefined && { title: csvHeld })}
+            />
             {toolbarEnd}
           </div>
         </div>

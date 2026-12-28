@@ -19,7 +19,6 @@ from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.social_graph_builder import SocialGraphBuilder
 from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import TemporalNameCache
 from bunking.sync.bunk_request_processor.data.repositories.attendee_repository import AttendeeRepository
-from bunking.sync.bunk_request_processor.data.repositories.person_repository import PersonRepository
 from bunking.sync.bunk_request_processor.integration.original_requests_loader import OriginalRequestsLoader
 from bunking.sync.bunk_request_processor.orchestrator.target_enrollment_reconcile import run_target_reconcile_phase
 from tests.unit.retired_attendees_pb import (
@@ -29,10 +28,6 @@ from tests.unit.retired_attendees_pb import (
     YEAR,
     RetiredAttendeesPB,
 )
-
-
-def _person_repository(pb: Any) -> PersonRepository:
-    return PersonRepository(pb)
 
 
 def _temporal_cache(pb: Any) -> Any:
@@ -47,7 +42,6 @@ def _original_requests(pb: Any) -> Any:
 
 READERS: list[Any] = [
     pytest.param(lambda pb: AttendeeRepository(pb).get_by_person_and_year(RETIRED_PERSON, YEAR), id="by_person"),
-    pytest.param(lambda pb: AttendeeRepository(pb).get_session_attendees(SESSION_CM_ID, YEAR), id="session_attendees"),
     pytest.param(
         lambda pb: AttendeeRepository(pb).bulk_get_sessions_for_persons([LIVE_PERSON, RETIRED_PERSON], YEAR),
         id="bulk_sessions",
@@ -64,7 +58,6 @@ READERS: list[Any] = [
         lambda pb: AttendeeRepository(pb).build_person_session_mappings(YEAR, {SESSION_CM_ID}),
         id="person_session_mappings",
     ),
-    pytest.param(lambda pb: _person_repository(pb).find_by_session(SESSION_CM_ID, YEAR), id="persons_in_session"),
     pytest.param(_temporal_cache, id="temporal_name_cache"),
     pytest.param(_original_requests, id="original_requests_loader"),
     pytest.param(lambda pb: run_target_reconcile_phase(pb, YEAR), id="target_reconcile"),

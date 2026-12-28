@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 import type { BunkRequest } from '../types/app-types'
 import type { CamperSatisfaction } from '../types/satisfaction'
+import type { ReadFailure } from '../utils/failedReads'
 
 /**
  * The only `bunk_requests` columns the board's provider reads, and the `fields:` it asks
@@ -24,6 +25,9 @@ export interface BunkRequestContextValue {
   getSatisfiedRequestInfo: (personCmId: number) => CamperSatisfaction
   // The answers above may be older than the board: they are being read again, or that read failed
   satisfactionBehind: boolean
+  // The read behind getSatisfiedRequestInfo failed, so every camper answers as if nothing is wrong (BoardMarksFailed)
+  marksFailed: ReadFailure | null
+  retryMarks: () => void
   // Loading state
   isLoading: boolean
   error: Error | null

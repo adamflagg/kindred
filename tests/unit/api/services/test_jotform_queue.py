@@ -365,3 +365,24 @@ class TestDuplicateGroups:
         [group] = duplicate_groups([first, second, other_weekend], [OLIVIA])
         assert group.session_cm_id == S
         assert [s.submission_id for s in group.submissions] == ["66w1", "66w2"]
+
+
+class TestANicknameThatHoldsTheLastName:
+    """Release check finding `name-twice`: the last name was added to a nickname that already ended with it."""
+
+    @pytest.mark.parametrize(
+        ("first", "last", "preferred", "shown"),
+        [
+            ("Marcus", "Adeyemi", "Adeyemi", "Marcus Adeyemi"),
+            ("Fiona", "Lindqvist", "Fiona Lindqvist", "Fiona Lindqvist"),
+            ("Theodore", "Winterbourne", "Teddy winterbourne ", "Teddy Winterbourne"),
+            ("Theodore", "Winterbourne", "Teddy", "Teddy Winterbourne"),
+            ("Theodore", "Winterbourne", "", "Theodore Winterbourne"),
+        ],
+    )
+    def test_the_last_name_is_written_once(self, first: str, last: str, preferred: str, shown: str) -> None:
+        assert _g(1000004, first, last, preferred).display_name == shown
+
+    def test_the_names_a_submission_is_matched_on_do_not_change(self) -> None:
+        guest = _g(1000004, "Theodore", "Winterbourne", "Teddy Winterbourne")
+        assert guest.firsts == {"theodore", "teddy winterbourne"}

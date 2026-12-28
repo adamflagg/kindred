@@ -4,11 +4,13 @@
  * answers "who moves", so the page keeps it in view as the list scrolls.
  *
  * The scores come from the validator and the campers from the page's own comparison. They load and fail apart: a cabin
- * read that fails leaves the scores, and a validation that fails leaves the campers.
+ * read that fails leaves the scores, and a validation that fails leaves the campers. "Families to call" also needs
+ * Pre-Check's report, and without it that one line has no count.
  */
-import type { ValidationStatistics } from '../services/solver'
+import type { ImpossibilityReport, ValidationStatistics } from '../services/solver'
 import { BeforeAfter, BeforeAfterRow, type BeforeAfterChange } from '../kit/BeforeAfter'
-import { QueryGuard } from '../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../kit/QueryGuard'
+import { buildFamilyRows, countFamilies } from './PdfExport/familyRows'
 
 type Stats = ValidationStatistics | null | undefined
 
@@ -18,6 +20,12 @@ export interface HowTheyCompareProps {
   onRetry?: () => void
   before: Stats
   after: Stats
+  /** The requests no plan can meet, the same for both sides; the report is undefined until it is read. */
+  preCheck: {
+    report: ImpossibilityReport | undefined
+    error: Error | null
+    onRetry?: () => void
+  }
   /** The page's comparison; undefined until both sides are read. */
   moves:
     | {
@@ -104,11 +112,16 @@ function CountRow({
   label,
   before,
   after,
+  redWhenAny = false,
+  detail,
   testId,
 }: {
   label: string
   before: number | undefined
   after: number | undefined
+  /** Each one is something to do, so a side that has any is red even when nothing changed. */
+  redWhenAny?: boolean
+  detail?: string | undefined
   testId: string
 }) {
   return (
@@ -119,10 +132,16 @@ function CountRow({
       change={
         before !== undefined && after !== undefined ? changeOf(before, after, false) : undefined
       }
+      alarm={redWhenAny ? { before: Boolean(before), after: Boolean(after) } : undefined}
+      detail={detail}
       testId={testId}
     />
   )
 }
+
+/** Check Bunking's own "Families to contact" (owner, 2026-12-27, question 230), so both say the same of one plan. */
+const familiesToCall = (side: Stats, report: ImpossibilityReport | undefined) =>
+  side && report ? countFamilies(buildFamilyRows(side, report)) : undefined
 
 export function HowTheyCompare({
   isLoading,
@@ -130,6 +149,7 @@ export function HowTheyCompare({
   onRetry,
   before,
   after,
+  preCheck,
   moves,
   sayMoves,
 }: HowTheyCompareProps) {
@@ -170,10 +190,19 @@ export function HowTheyCompare({
             />
             <CountRow
               label="Families to call"
-              before={before ? (before.negative_request_violations ?? 0) : undefined}
-              after={after ? (after.negative_request_violations ?? 0) : undefined}
+              before={familiesToCall(before, preCheck.report)}
+              after={familiesToCall(after, preCheck.report)}
+              redWhenAny
+              detail={preCheck.report || preCheck.error ? undefined : 'Counting…'}
               testId="compare-families-to-call"
             />
+            {preCheck.error && (
+              <FailedLine onRetry={preCheck.onRetry}>
+                {preCheck.report
+                  ? 'The last refresh failed, so the families to call may be out of date.'
+                  : 'The families to call could not be counted.'}
+              </FailedLine>
+            )}
             <CountRow
               label="Isolated campers"
               before={before ? (before.isolation_risks ?? 0) : undefined}
@@ -189,6 +218,8 @@ export function HowTheyCompare({
             label="Campers placed"
             before={moves.totalCampers.left}
             after={moves.totalCampers.right}
+            // More campers with a cabin is better, fewer is worse (owner, 2026-12-27, questions 225 and 256).
+            change={changeOf(moves.totalCampers.left, moves.totalCampers.right, true)}
             testId="compare-placed"
           />
           <p

@@ -133,6 +133,17 @@ describe('SeasonSetupCard lists every running session, by section', () => {
       expect(screen.queryByText(gone)).toBeNull()
   })
 
+  it("writes each list's column headings in the tables' heading grey", async () => {
+    renderSeasonSetup()
+    await screen.findByText('Adult Weekend')
+    for (const first of ['Session', 'Family Camp', 'Adult weekends, B*Mitzvah and Hebrew']) {
+      const head = screen.getByText(first, { selector: 'span' }).parentElement
+      expect(head).toHaveClass('text-table-head', 'text-xs')
+      expect(head).not.toHaveClass('text-muted-foreground')
+      for (const word of head?.children ?? []) expect(word).not.toHaveClass('text-muted-foreground')
+    }
+  })
+
   it('draws no React key warning', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

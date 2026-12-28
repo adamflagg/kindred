@@ -71,6 +71,19 @@ export interface EnrollmentHold {
   reason: 'failed' | 'errors' | 'rejected' | 'removed'
 }
 
+/**
+ * A question CampMinder renamed in the last 30 days (`QuestionRename`, pocketbase/sync/question_renames.go).
+ */
+export interface QuestionRename {
+  cm_id: number
+  old_name: string
+  new_name: string
+  /** The Pacific day the sync saw it, "2026-12-20". */
+  day: string
+  /** Who finds the question by its name: job ids, and "analytics". Empty when nothing in Kindred does. */
+  read_by: string[]
+}
+
 export interface SyncStatus {
   status: 'idle' | 'running' | 'success' | 'failed' | 'pending'
   start_time?: string
@@ -250,6 +263,8 @@ export interface SyncStatusResponse {
   _stopped_runs?: StoppedRun[]
   // Absent until the hold has lasted long enough to tell staff
   _enrollment_hold?: EnrollmentHold
+  // Absent when CampMinder renamed no question lately, and for anyone who is not an admin
+  _renamed_questions?: QuestionRename[]
   // Configured year from backend (CAMPMINDER_SEASON_ID)
   _configured_year?: number
   // Seasons the scheduled runs cover, primary first, and what picked the primary (older backends omit both)

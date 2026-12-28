@@ -39,19 +39,28 @@ interface RoleDrawerProps {
 
 interface RoleForm {
   name: string
-  slug: string
   description: string
   permissions: string[]
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
+
+/**
+ * A new role's slug: from its name, set once and never changed, because migrations find a role by it.
+ * No form shows it, so a taken one gets a number instead of an error nobody could act on.
+ */
+function newSlug(name: string, roles: Array<{ slug: string }>): string {
+  const taken = new Set(roles.map((r) => r.slug))
+  const base =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'role'
+  let slug = base
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`
+  return slug
+}
 
 function namesOf(users: UserLike[]): string {
   const names = users.map((u) => u.name ?? u.email ?? '')
@@ -133,10 +142,8 @@ function DrawerBody({
   const overrides = usePermissionDescriptions().data
 
   const [name, setName] = useState('')
-  const [slug, setSlug] = useState('')
   const [description, setDescription] = useState('')
   const [perms, setPerms] = useState<Set<string>>(new Set())
-  const [slugTouched, setSlugTouched] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const invalidateRoles = () => queryClient.invalidateQueries({ queryKey: queryKeys.roles() })
@@ -145,7 +152,9 @@ function DrawerBody({
     mutationFn: (form: RoleForm) =>
       role
         ? pb.collection('roles').update(role.id, form)
-        : pb.collection('roles').create({ ...form, is_system: false }),
+        : pb
+            .collection('roles')
+            .create({ ...form, slug: newSlug(form.name, data.roles), is_system: false }),
     onSuccess: async (rec) => {
       // Await the refetch: the drawer renders nothing until the new role is in data.roles.
       await invalidateRoles()
@@ -173,7 +182,6 @@ function DrawerBody({
   const startEdit = () => {
     if (!role) return
     setName(role.name)
-    setSlug(role.slug)
     setDescription(str(role.description))
     setPerms(new Set(role.permissions))
     setConfirmDelete(false)
@@ -256,8 +264,7 @@ function DrawerBody({
   // ---- Editor (admins only; a null roleId was gated above) ----------------
   const added = [...perms].filter((c) => !ownPerms.includes(c))
   const removed = ownPerms.filter((c) => !perms.has(c))
-  const metaChanged =
-    !isNew && (name !== role.name || slug !== role.slug || description !== str(role.description))
+  const metaChanged = !isNew && (name !== role.name || description !== str(role.description))
 
   // Registry order; codenames the registry does not know are kept, never dropped.
   const universe = reg ? reg.permissions.map((p) => p.codename) : ownPerms
@@ -267,7 +274,7 @@ function DrawerBody({
   ]
   const orderedAdded = ordered.filter((c) => added.includes(c))
   const nChanges = added.length + removed.length + (metaChanged ? 1 : 0)
-  const ok = isNew ? Boolean(name.trim() && slug.trim()) : nChanges > 0
+  const ok = isNew ? Boolean(name.trim()) : nChanges > 0
 
   const impact = role
     ? roleEditImpact(
@@ -295,10 +302,10 @@ function DrawerBody({
   }
 
   const summary = isNew ? (
-    name.trim() && slug.trim() ? (
+    name.trim() ? (
       `New role with ${plural(perms.size, 'permission')}`
     ) : (
-      'Give it a name and slug'
+      'Give it a name'
     )
   ) : nChanges > 0 ? (
     <>
@@ -333,7 +340,6 @@ function DrawerBody({
   const onSave = () =>
     saveMutation.mutate({
       name: name.trim(),
-      slug: slug.trim(),
       description,
       permissions: ordered,
     })
@@ -388,40 +394,17 @@ function DrawerBody({
               : 'Nobody holds this role yet.'}
           </p>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-3">
           <label className={KIT_FIELD_LABEL}>
             Name
             <input
               className={`${KIT_FIELD} mt-1 w-full`}
               value={name}
               placeholder="e.g. Office Staff"
-              onChange={(e) => {
-                setName(e.target.value)
-                if (isNew && !slugTouched) setSlug(slugify(e.target.value))
-              }}
+              onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <div className={KIT_FIELD_LABEL}>
-            <label>
-              Slug
-              <input
-                className={`${KIT_FIELD} mt-1 w-full`}
-                value={slug}
-                placeholder="health-center"
-                disabled={Boolean(role?.is_system)}
-                onChange={(e) => {
-                  setSlug(e.target.value)
-                  setSlugTouched(true)
-                }}
-              />
-            </label>
-            {role?.is_system && (
-              <span className="text-muted-foreground block font-normal">
-                System roles keep their slug; code refers to it.
-              </span>
-            )}
-          </div>
-          <label className={`${KIT_FIELD_LABEL} col-span-2`}>
+          <label className={KIT_FIELD_LABEL}>
             Description
             <textarea
               className={`${KIT_FIELD_AREA} mt-1 w-full`}
@@ -463,7 +446,6 @@ function DrawerBody({
         </section>
 
         {!isNew &&
-          !role.is_system &&
           (confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2 rounded-[10px] bg-rose-100 p-2.5 text-[13px] dark:bg-rose-900/30">
               <TriangleAlert className={`h-4 w-4 ${TEXT_LOOK.warnText}`} />
@@ -493,11 +475,6 @@ function DrawerBody({
               Delete this role
             </button>
           ))}
-        {!isNew && role.is_system && (
-          <p className="text-muted-foreground m-0 text-xs">
-            System roles can be edited but not deleted.
-          </p>
-        )}
       </div>
 
       <div data-testid="role-footer" className="border-border bg-card sticky bottom-0 border-t">

@@ -18,7 +18,9 @@
  *
  * Output stays CampMinder's yy.mm, so `formatAge`/`displayCampMinderAge`
  * render it unchanged. Weekend surfaces do not read this: their ages come
- * from the server (`lodging_roster_service.py`, kindred#2088/#2420).
+ * from the server (`_shown_age` in `lodging_roster_service.py`), which keeps
+ * CampMinder's own age this season (#2088) and shows the age on the weekend's
+ * first day for a past one (#2819).
  */
 
 import {

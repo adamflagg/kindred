@@ -58,8 +58,9 @@ def test_the_grants_notes_are_the_final_mocks_five_short_notes() -> None:
         "Posted."
     )
     assert _text("register_offsets") == (
-        "Aid request it offsets: the camper's request, by session, and the round the grant lowers, or \"didn't "
-        "apply\". A never-applied household's line goes to a camper only when it has one eligible camper."
+        "Aid request it offsets: the camper's request, by session, and the round the grant lowers; \"applied \u00b7 no "
+        'request fits" when the family applied but none of its requests fits; or "didn\'t apply". A never-applied '
+        "household's line goes to a camper only when it has one eligible camper."
     )
     assert _text("register_stands") == (
         'Where it stands: "\u2713 in CM" once a CampMinder line carries it; "Committed \u00b7 not in CM" while only '

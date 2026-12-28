@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ValidationStatistics } from '../services/solver'
+import type { ImpossibilityReport, ValidationStatistics } from '../services/solver'
+import { makeImpossibilityReport } from '../test/impossibilityReport'
 import { HowTheyCompare } from './HowTheyCompare'
 
 const stats = (over: Partial<ValidationStatistics> = {}): ValidationStatistics => ({
@@ -27,6 +28,32 @@ const stats = (over: Partial<ValidationStatistics> = {}): ValidationStatistics =
   mp_campers_with_all_satisfied: 0,
   ...over,
 })
+type NotBunkWith = NonNullable<ValidationStatistics['negative_request_violations_detail']>[number]
+/** A "not bunk with" the plan breaks: the family of `requester` is one to call. */
+const broken = (requester: number): NotBunkWith => ({
+  requester_cm_id: String(requester),
+  target_cm_id: '1900',
+  requester_name: `Camper ${String(requester)}`,
+  target_name: 'Pilar Birdsong',
+  bunk_cm_id: '77',
+  bunk_name: 'G-1',
+  session_cm_id: '1000002',
+  requester_grade: 5,
+})
+/** Pre-Check's report: `campers` each have a request no plan can meet. */
+const report = (...campers: number[]) =>
+  makeImpossibilityReport({
+    flat: campers.map((cm_id) => ({
+      request_id: `r${String(cm_id)}`,
+      request_type: 'bunk_with',
+      source_field: 'share_bunk_with',
+      reason_code: 'target_not_in_solver',
+      requester: { cm_id, name: `Camper ${String(cm_id)}`, grade: 5, gender: 'F' },
+      requestee: null,
+      detail: {},
+      bucket: 'material_parent',
+    })) as ImpossibilityReport['flat'],
+  })
 const BEFORE = stats({
   mp_campers_total: 59,
   mp_campers_with_at_least_one_satisfied: 47,
@@ -35,6 +62,7 @@ const BEFORE = stats({
   satisfied_staff_requests: 16,
   staff_request_satisfaction_rate: 0.696,
   negative_request_violations: 5,
+  negative_request_violations_detail: [1001, 1002, 1003, 1004, 1005].map(broken),
   isolation_risks: 1,
 })
 const AFTER = stats({
@@ -45,6 +73,7 @@ const AFTER = stats({
   satisfied_staff_requests: 18,
   staff_request_satisfaction_rate: 0.692,
   negative_request_violations: 4,
+  negative_request_violations_detail: [1001, 1002, 1003, 1004].map(broken),
   isolation_risks: 2,
 })
 const MOVES = {
@@ -63,6 +92,7 @@ const draw = (over: Partial<ComponentProps<typeof HowTheyCompare>> = {}) =>
       error={null}
       before={BEFORE}
       after={AFTER}
+      preCheck={{ report: report(), error: null }}
       moves={MOVES}
       sayMoves={false}
       {...over}
@@ -70,13 +100,18 @@ const draw = (over: Partial<ComponentProps<typeof HowTheyCompare>> = {}) =>
   )
 const cells = (testId: string) =>
   [...screen.getByTestId(testId).children].map((cell) => cell.textContent)
+/** The arrow: which way, and what that means. */
 const ink = (testId: string) => {
-  const after = screen.getByTestId(testId).children[2]!
+  const arrow = screen.getByTestId(testId).querySelector('svg')
+  if (!arrow) return null
   return [
-    after.querySelector('svg')?.classList.contains('lucide-trending-up') ? 'up' : 'down',
-    after.className.includes('text-red-600') ? 'worse' : 'better',
+    arrow.classList.contains('lucide-trending-up') ? 'up' : 'down',
+    arrow.classList.contains('text-red-600') ? 'worse' : 'better',
   ]
 }
+/** Which of the two figures are red. */
+const reds = (testId: string) =>
+  [1, 2].map((i) => screen.getByTestId(testId).children[i]!.classList.contains('text-red-600'))
 
 describe('HowTheyCompare', () => {
   it('puts every figure before and after next to each other, with the counts behind a share', () => {
@@ -112,10 +147,20 @@ describe('HowTheyCompare', () => {
     expect(ink('compare-isolated')).toEqual(['up', 'worse'])
   })
 
-  it('judges neither an unchanged figure nor the number placed', () => {
-    draw({ after: BEFORE })
+  it('judges no unchanged figure', () => {
+    draw({ after: BEFORE, moves: { ...MOVES, totalCampers: { left: 106, right: 106 } } })
     for (const row of ['compare-one-request', 'compare-families-to-call', 'compare-placed'])
-      expect(screen.getByTestId(row).querySelector('svg')).toBeNull()
+      expect(ink(row)).toBeNull()
+  })
+
+  it('is worse when fewer campers have a cabin (question 225) and better when more do (question 256)', () => {
+    const { unmount } = draw()
+    expect(ink('compare-placed')).toEqual(['down', 'worse'])
+    expect(reds('compare-placed')).toEqual([false, true])
+    unmount()
+    draw({ moves: { ...MOVES, totalCampers: { left: 102, right: 106 } } })
+    expect(ink('compare-placed')).toEqual(['up', 'better'])
+    expect(reds('compare-placed')).toEqual([false, false])
   })
 
   it('judges no share when a side has nobody to count', () => {
@@ -162,6 +207,112 @@ describe('HowTheyCompare', () => {
     expect(screen.queryByTestId('compare-placed')).toBeNull()
     expect(screen.queryByTestId('compare-moves')).toBeNull()
     expect(screen.getByTestId('compare-all-requests')).toBeInTheDocument()
+  })
+})
+
+/** Check Bunking's "Families to contact" is the list (owner, 2026-12-27, question 230). */
+describe('HowTheyCompare, families to call', () => {
+  const families = () => cells('compare-families-to-call').slice(1, 3)
+
+  it('counts a request no plan can meet, on both sides', () => {
+    draw({ preCheck: { report: report(1101, 1102), error: null } })
+    expect(families()).toEqual(['7', '6'])
+  })
+
+  it('counts a camper who got nothing, a priority request missed and a request dropped', () => {
+    draw({
+      before: stats(),
+      after: stats({
+        mp_campers_entirely_impossible: [
+          {
+            cm_id: 1201,
+            name: 'Pilar Birdsong',
+            grade: 5,
+            gender: 'F',
+            session_cm_id: 1000002,
+            reason_codes: ['target_not_in_solver'],
+            honored_in_plan: false,
+          },
+        ],
+        priority_unsuccessfuls: [
+          {
+            requester_cm_id: '1202',
+            target_cm_id: '1900',
+            requester_name: 'Camper 1202',
+            target_name: 'Pilar Birdsong',
+            raw_text: '',
+            session_cm_id: '1000002',
+            requester_grade: 5,
+          },
+        ],
+        unsatisfied_material_parent_detail: [
+          {
+            requester_cm_id: '1203',
+            requester_name: 'Camper 1203',
+            target_cm_id: '1900',
+            target_name: 'Pilar Birdsong',
+            requester_bunk_name: 'G-1',
+            target_bunk_name: 'G-2',
+          },
+        ],
+      }),
+    })
+    expect(families()).toEqual(['0', '3'])
+    expect(ink('compare-families-to-call')).toEqual(['up', 'worse'])
+  })
+
+  it('counts a family once, however many of its requests are broken', () => {
+    draw({
+      after: stats({
+        negative_request_violations: 3,
+        negative_request_violations_detail: [broken(1001), broken(1001), broken(1002)],
+      }),
+      preCheck: { report: report(1001), error: null },
+    })
+    expect(families()).toEqual(['5', '2'])
+  })
+
+  it('is red on each side that has a family to call, changed or not, and the arrow still says better', () => {
+    const { unmount } = draw({ after: BEFORE })
+    expect(reds('compare-families-to-call')).toEqual([true, true])
+    unmount()
+    const second = draw()
+    expect(reds('compare-families-to-call')).toEqual([true, true])
+    expect(ink('compare-families-to-call')).toEqual(['down', 'better'])
+    second.unmount()
+    draw({ after: stats() })
+    expect(families()).toEqual(['5', '0'])
+    expect(reds('compare-families-to-call')).toEqual([true, false])
+    expect(ink('compare-families-to-call')).toEqual(['down', 'better'])
+  })
+
+  it('leaves isolated campers plain when nothing changed', () => {
+    draw({ after: BEFORE })
+    expect(reds('compare-isolated')).toEqual([false, false])
+  })
+
+  it('waits for the requests that can’t be met, instead of a count without them', () => {
+    draw({ preCheck: { report: undefined, error: null } })
+    expect(families()).toEqual(['—', '—'])
+    expect(reds('compare-families-to-call')).toEqual([false, false])
+    expect(cells('compare-one-request').slice(1, 3)).toEqual(['80%', '94%'])
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('says it could not count them when that read failed, and tries again', () => {
+    const onRetry = vi.fn()
+    draw({ preCheck: { report: undefined, error: new Error('Network error'), onRetry } })
+    expect(families()).toEqual(['—', '—'])
+    expect(cells('compare-one-request').slice(1, 3)).toEqual(['80%', '94%'])
+    expect(screen.getByText(/The families to call could not be counted\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the count under one line when a later read of them failed', () => {
+    draw({ preCheck: { report: report(1101), error: new Error('Network error') } })
+    expect(families()).toEqual(['6', '5'])
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
   })
 })
 

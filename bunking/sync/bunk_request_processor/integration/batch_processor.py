@@ -24,7 +24,6 @@ from typing import Any
 from bunking.logging_config import get_logger
 
 from ..core.models import ParsedRequest, ParseRequest, ParseResult
-from ..shared.constants import VALID_AGE_TARGETS as _VALID_AGE_TARGETS
 from .ai_service import AIProvider, AIRequestContext, ParsedResponse
 from .openai_provider import TRANSIENT_ERRORS, is_transient_error_string
 
@@ -39,8 +38,6 @@ logger = get_logger(__name__)
 # Batch sizing
 BATCH_SIZE = 30
 MAX_CONCURRENT_BATCHES = 3
-FALLBACK_TO_INDIVIDUAL = True
-
 # Dynamic batch sizing
 DYNAMIC_BATCH_SIZING_ENABLED = True
 MAX_TOKENS_PER_BATCH = 8000
@@ -61,89 +58,6 @@ PHASE_RETRY_DELAYS_SECONDS = [30, 60, 60]
 # NAME VALIDATION
 # Filter non-name targets that AI may incorrectly parse as person names
 # ============================================================================
-
-# Known non-name patterns that AI sometimes extracts as target_name
-_NON_NAME_PATTERNS = {
-    # Bunk preferences
-    "upper bunk",
-    "lower bunk",
-    "bottom bunk",
-    "top bunk",
-    "near window",
-    "near door",
-    "by window",
-    "by door",
-    # Descriptive phrases (word combinations)
-    "friendly",
-    "quiet",
-    "nice",
-    "good",
-    "fun",
-    "boys",
-    "girls",
-    "kids",
-    "campers",
-    "children",
-    "friends",
-    # Sensitivity descriptions
-    "sensitive",
-    "light sensitive",
-    "noise sensitive",
-    "sound sensitive",
-    "sleepers",
-    # Family words (unnamed group references — rejected as target_name;
-    # the parse prompts emit a single staff-review fallback record for
-    # these instead)
-    "twins",
-    "twin",
-    "siblings",
-    "sister",
-    "brother",
-    "my sister",
-    "my brother",
-    "my twin",
-    "the twins",
-}
-
-
-def is_likely_person_name(value: str) -> bool:
-    """Check if a value is likely a person's name vs a description/preference.
-
-    This filter rejects obviously non-name targets that AI may incorrectly parse:
-    - Bunk preferences: "upper bunk", "bottom bunk", "near window"
-    - Descriptive phrases: "friendly boys", "quiet kids", "nice girls"
-    - Sensitivity descriptions: "noise sensitive kids", "light sensitive"
-
-    Args:
-        value: The target_name string to validate
-
-    Returns:
-        True if the value appears to be a person's name, False otherwise
-    """
-    if not value or not value.strip():
-        return False
-
-    normalized = value.strip().lower()
-
-    # Accept special placeholders
-    if normalized in _VALID_AGE_TARGETS:
-        return True
-
-    # Reject exact matches to non-name patterns
-    if normalized in _NON_NAME_PATTERNS:
-        return False
-
-    # Check for phrases containing multiple non-name words
-    words = normalized.split()
-
-    # Count how many words are non-name indicators
-    non_name_word_count = sum(1 for word in words if word in _NON_NAME_PATTERNS)
-
-    # If majority of words are non-name indicators, reject it
-    # e.g., "friendly boys" = 2 non-name words out of 2 = reject
-    # e.g., "noise sensitive kids" = 3 non-name words out of 3 = reject
-    # Otherwise, assume it's a valid name (single word or name-like pattern)
-    return not (len(words) > 1 and non_name_word_count >= len(words) - 1)
 
 
 async def _call_callback(callback: Callable[..., Any] | None, *args: Any) -> None:

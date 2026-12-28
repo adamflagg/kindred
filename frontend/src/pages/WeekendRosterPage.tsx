@@ -42,6 +42,7 @@ import { KIT_QUIET_LINK_CELL, KIT_TABBAR } from '../kit/tokens'
 import { Permission } from '../constants/permissions'
 import {
   CabinWeekendEntry,
+  cabinsWithoutSleeps,
   countBoardSlots,
   countMapUnits,
   countUnmeasuredSpaces,
@@ -354,6 +355,7 @@ export default function WeekendRosterPage() {
     [parties]
   )
   const spacesUnmeasured = useMemo(() => countUnmeasuredSpaces(units), [units])
+  const unmeasuredCabins = useMemo(() => cabinsWithoutSleeps(units), [units])
 
   // A FOURTH `FamilyDetailsPanel` call site (kindred#2139's shared hook was
   // built to make exactly this trivial) — `LodgingBoard`, `LodgingMap` and
@@ -606,6 +608,10 @@ export default function WeekendRosterPage() {
                       counts={roster.counts ?? {}}
                       spotsNeeded={spotsNeeded}
                       spacesUnmeasured={spacesUnmeasured}
+                      unmeasuredCabins={unmeasuredCabins}
+                      setupLink={
+                        canManageLodging ? (path: string) => keepSeason(path, search) : undefined
+                      }
                       sessionType={sessionType}
                       parties={parties}
                       units={units}

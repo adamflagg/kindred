@@ -10,11 +10,9 @@ from typing import TYPE_CHECKING, Any
 from api.utils.location_label import person_city_only
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, is_retired
-from api.utils.session_metrics import get_session_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
-from ...core.interfaces import Repository
 from ...core.models import Person
 from ...shared import parse_date
 from ...shared.name_utils import normalize_name
@@ -31,11 +29,11 @@ logger = get_logger(__name__)
 # bunk-request matching chooses a person for them. TemporalNameCache._load_person_cache loads live persons only (#3303),
 # so every cache-backed lookup here already hides them; `_map_to_person` applies the same rule (api.utils.retired) to
 # every PocketBase fallback, so a lookup without the cache never offers a person the cache would not. That includes the
-# exact-id reads (find_by_cm_id, bulk_find_by_cm_ids): with the cache they already answer None for a retired person,
-# and the request processor uses them to resolve a requester or a named target, never a historical reference.
-# Checked after the read, so one rule covers all ten reads. The three by-id reads (find_by_cm_id, bulk_find_by_cm_ids,
-# find_by_session) also ask PocketBase for live rows: they read every season and keep one row, or a page the size of
-# the id list, so a retired older-season row must not take the slot a live row of the same person needs.
+# exact-id read (find_by_cm_id): with the cache it already answers None for a retired person, and the request processor
+# uses it to resolve a requester or a named target, never a historical reference.
+# Checked after the read, so one rule covers every read. The by-id read also asks PocketBase for live rows: it reads
+# every season and keeps one row, so a retired older-season row must not take the slot a live row of the same person
+# needs.
 
 
 def _describe_search_error(e: Exception) -> str:
@@ -49,7 +47,7 @@ def _describe_search_error(e: Exception) -> str:
     return f"{type(e).__name__} (status {status})" if status else type(e).__name__
 
 
-class PersonRepository(Repository):
+class PersonRepository:
     """Repository for Person data access
 
     When name_cache is provided, uses O(1) cache lookups for name resolution,
@@ -73,19 +71,6 @@ class PersonRepository(Repository):
         self.pb = pb_client
         self.cache = cache
         self.name_cache = name_cache
-        self._bulk_cache: dict[int, Person] = {}
-
-    def find_by_id(self, id: int) -> Person | None:
-        """Find person by CM ID"""
-        return self.find_by_cm_id(id)
-
-    def save(self, entity: Person) -> bool:
-        """Save is not implemented for persons (read-only from CampMinder)"""
-        raise NotImplementedError("Person records are read-only from CampMinder")
-
-    def delete(self, id: int) -> bool:
-        """Delete is not implemented for persons (read-only from CampMinder)"""
-        raise NotImplementedError("Person records are read-only from CampMinder")
 
     def find_by_cm_id(self, cm_id: int) -> Person | None:
         """Find a person by their CampMinder ID
@@ -282,44 +267,6 @@ class PersonRepository(Repository):
             logger.error("Error finding people by first name and parent surname: %s", _describe_search_error(e))
             return []
 
-    def find_by_session(self, session_cm_id: int, year: int) -> list[Person]:
-        """Find all people enrolled in a specific session and year"""
-        try:
-            # Get attendee records with session expanded (session_id field was deleted)
-            attendees = self.pb.collection("attendees").get_full_list(
-                query_params={"filter": f"year = {year} && {LIVE_FILTER}", "expand": "session"}
-            )
-
-            if not attendees:
-                return []
-
-            # Filter by session CM ID in Python (via expanded relation)
-            # and extract person CM IDs (person_id still exists as direct field)
-            person_cm_ids = []
-            for a in attendees:
-                # Get session CM ID from expanded relation
-                session = get_session_from_expand(a)
-                if session:
-                    if session.cm_id == session_cm_id:
-                        # person_id is a direct field with CM ID
-                        if hasattr(a, "person_id") and a.person_id:
-                            person_cm_ids.append(a.person_id)
-
-            if not person_cm_ids:
-                return []
-
-            # Batch fetch all persons
-            cm_ids_str = ", ".join(map(str, person_cm_ids))
-            persons = self.pb.collection("persons").get_list(
-                per_page=len(person_cm_ids), query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}"}
-            )
-
-            return [p for p in (self._map_to_person(item) for item in persons.items) if p is not None]
-
-        except Exception as e:
-            logger.error("Error finding people by session %s: %s", session_cm_id, e)
-            return []
-
     def find_by_normalized_name(self, normalized_name: str, year: int | None = None) -> list[Person]:
         """Find people by normalized name (lowercase, no punctuation).
         This requires fetching persons and filtering in memory.
@@ -366,56 +313,6 @@ class PersonRepository(Repository):
         except Exception as e:
             logger.error("Error finding people by normalized name: %s", _describe_search_error(e))
             return []
-
-    def bulk_find_by_cm_ids(self, cm_ids: list[int]) -> dict[int, Person]:
-        """Find multiple people by their CM IDs in one query
-
-        Uses name_cache for O(1) lookups when available.
-        """
-        if not cm_ids:
-            return {}
-
-        # Use name_cache for O(1) lookups if available
-        if self.name_cache:
-            cached = {}
-            for cm_id in cm_ids:
-                person = self.name_cache.get_person(cm_id)
-                if person:
-                    cached[cm_id] = person
-            return cached
-
-        # Fall back to DB query with per-ID caching
-        result: dict[int, Person] = {}
-        uncached_ids: list[int] = []
-
-        for cm_id in cm_ids:
-            if cm_id in self._bulk_cache:
-                result[cm_id] = self._bulk_cache[cm_id]
-            else:
-                uncached_ids.append(cm_id)
-
-        # All requested IDs were cached — skip DB entirely
-        if not uncached_ids:
-            return result
-
-        try:
-            cm_ids_str = ", ".join(map(str, uncached_ids))
-
-            query_result = self.pb.collection("persons").get_list(
-                per_page=len(uncached_ids), query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}"}
-            )
-
-            for item in query_result.items:
-                person = self._map_to_person(item)
-                if person:
-                    self._bulk_cache[person.cm_id] = person
-                    result[person.cm_id] = person
-
-            return result
-
-        except Exception as e:
-            logger.error("Error bulk finding people by CM IDs: %s", e)
-            return result
 
     def get_all_for_phonetic_matching(self, year: int | None = None) -> list[Person]:
         """Get all persons for phonetic matching.

@@ -121,36 +121,6 @@ class TestSpreadFilterCampMinderAgeFormat:
 
         assert len(result) == 3, f"Expected 3 candidates within 24-month spread, got {len(result)}"
 
-    def test_is_within_spread_18_month_boundary(self):
-        """BUG TEST: is_within_spread also uses incorrect CM age math.
-
-        Same scenario as filter_candidates test.
-        """
-        spread_filter = SpreadFilter(age_spread_months=18)
-
-        requester = create_person_with_age(10.06)  # 126 months
-        candidate = create_person_with_age(12.00)  # 144 months
-        # Difference is exactly 18 months - should be within spread
-
-        result = spread_filter.is_within_spread(requester, candidate)
-
-        assert result is True, (
-            "Candidate at 18-month boundary should be within spread. "
-            "Requester: 10.06 (126mo), Candidate: 12.00 (144mo), Diff: 18mo"
-        )
-
-    def test_is_within_spread_excludes_over_boundary(self):
-        """Candidate over the spread should return False."""
-        spread_filter = SpreadFilter(age_spread_months=18)
-
-        requester = create_person_with_age(10.06)  # 126 months
-        candidate = create_person_with_age(12.02)  # 146 months
-        # Difference is 20 months - should NOT be within spread
-
-        result = spread_filter.is_within_spread(requester, candidate)
-
-        assert result is False, "Candidate 20 months away should NOT be within 18-month spread"
-
     def test_cm_age_format_month_wraparound(self):
         """Test that CM format handles month values correctly.
 
@@ -165,9 +135,9 @@ class TestSpreadFilterCampMinderAgeFormat:
         requester = create_person_with_age(11.11)  # 143 months
         candidate = create_person_with_age(12.00)  # 144 months
 
-        result = spread_filter.is_within_spread(requester, candidate)
+        result = spread_filter.filter_candidates(requester, [candidate])
 
-        assert result is True, "1-month difference should be within 24-month spread"
+        assert result == [candidate], "1-month difference should be within 24-month spread"
 
     def test_filter_with_none_age_excludes_candidate(self):
         """Candidates without age should be excluded."""

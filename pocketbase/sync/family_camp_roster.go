@@ -58,7 +58,8 @@ func (a rosterAdult) role() string {
 	return fmt.Sprintf("Adult %d", a.Number)
 }
 
-// rosterAgeLabel renders a birthdate as an age AT EXPORT TIME (design §Age):
+// rosterAgeLabel renders a birthdate as an age on a day -- the export's, or a
+// past season's weekend's first day (BuildFamilyCampRoster) -- (design §Age):
 // whole years from twelve months up, whole months below that, and nothing at all
 // for a blank or unparseable birthdate.
 //
@@ -132,13 +133,21 @@ func rosterAdultName(name, first, last string) string {
 	return strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last))
 }
 
-// rosterCamperName renders a camper as the family would say it.
+// rosterCamperName renders a camper as the family would say it. Some families
+// type the last name into the nickname too; it is taken off there, so it prints
+// once (`_person_first_name` in api/services/lodging_roster_service.py is the
+// board's twin).
 func rosterCamperName(preferred, first, last string) string {
-	given := strings.TrimSpace(preferred)
-	if given == "" {
-		given = strings.TrimSpace(first)
+	given := strings.Fields(preferred)
+	family := strings.Fields(last)
+	if at := len(given) - len(family); at >= 0 && slices.EqualFunc(given[at:], family, strings.EqualFold) {
+		given = given[:at]
 	}
-	return strings.TrimSpace(given + " " + strings.TrimSpace(last))
+	name := strings.Join(given, " ")
+	if name == "" {
+		name = strings.TrimSpace(first)
+	}
+	return strings.TrimSpace(name + " " + strings.TrimSpace(last))
 }
 
 // rosterMonths names the months in full, matching the hand-made sheet.

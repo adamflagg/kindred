@@ -830,23 +830,6 @@ class Phase2ResolutionService:
         """Get resolution statistics"""
         return self._stats.copy()
 
-    def reset_stats(self) -> None:
-        """Reset statistics"""
-        self._stats = {
-            "total_processed": 0,
-            "high_confidence_resolved": 0,
-            "low_confidence_resolved": 0,
-            "ambiguous": 0,
-            "failed": 0,
-            "age_preferences": 0,
-            "networkx_enhanced": 0,
-            "staff_filtered": 0,
-            "prior_bunkmate_resolved": 0,
-            "ai_candidate_resolved": 0,
-            "ai_validated_resolved": 0,
-            "ai_hallucinations_detected": 0,
-        }
-
     def _has_last_year_context(self, parsed_request: ParsedRequest) -> bool:
         """Detect if a request refers to a previous season.
 

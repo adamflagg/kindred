@@ -7,7 +7,6 @@ Tests cover:
 4. Helper methods"""
 
 from datetime import datetime
-from typing import Any
 from unittest.mock import Mock
 
 from bunking.sync.bunk_request_processor.core.models import Person
@@ -347,109 +346,6 @@ class TestContextBuilderDisambiguationContext:
         )
 
         assert context.additional_context.get("needs_historical_context") is True
-
-
-class TestContextBuilderHistoricalContext:
-    """Tests for build_historical_context method"""
-
-    def test_build_historical_context_includes_previous_year(self):
-        """Historical context includes previous year"""
-        builder = ContextBuilder()
-        previous_attendees: list[dict[str, Any]] = []
-
-        context = builder.build_historical_context(
-            requester_cm_id=11111,
-            target_name="Sarah Smith",
-            session_name="Session 2",
-            previous_year=2024,
-            previous_attendees=previous_attendees,
-        )
-
-        assert context["previous_year"] == 2024
-        assert context["session_name"] == "Session 2"
-
-    def test_build_historical_context_filters_attendees(self):
-        """Historical context filters to relevant attendees only"""
-        builder = ContextBuilder()
-        attendees = [
-            {"person_id": 100, "first_name": "Sarah", "last_name": "Smith"},
-            {"person_id": 101, "first_name": "Jane", "last_name": "Doe"},
-            {"person_id": 102, "first_name": "John", "last_name": "Adams"},
-        ]
-
-        context = builder.build_historical_context(
-            requester_cm_id=11111,
-            target_name="Sarah Smith",
-            session_name="Session 2",
-            previous_year=2024,
-            previous_attendees=attendees,
-        )
-
-        # Should only include Sarah (name match)
-        relevant = context["previous_year_attendees"]
-        assert len(relevant) == 1
-        assert relevant[0]["first_name"] == "Sarah"
-
-    def test_build_historical_context_excludes_requester(self):
-        """Historical context excludes the requester themselves"""
-        builder = ContextBuilder()
-        attendees = [
-            {"person_id": 11111, "first_name": "Self", "last_name": "Reference"},
-            {"person_id": 100, "first_name": "Sarah", "last_name": "Smith"},
-        ]
-
-        context = builder.build_historical_context(
-            requester_cm_id=11111,
-            target_name="Sarah Smith",
-            session_name="Session 2",
-            previous_year=2024,
-            previous_attendees=attendees,
-        )
-
-        # Should exclude self (person_id 11111)
-        relevant = context["previous_year_attendees"]
-        for attendee in relevant:
-            assert attendee["person_id"] != 11111
-
-    def test_build_historical_context_handles_empty_target_name(self):
-        """Group references have empty target_name; should return bunkmates only."""
-        builder = ContextBuilder()
-        attendees = [
-            {"person_id": 100, "first_name": "Sarah", "last_name": "Smith", "was_bunkmate": True},
-            {"person_id": 101, "first_name": "Jane", "last_name": "Doe", "was_bunkmate": False},
-            {"person_id": 102, "first_name": "Alice", "last_name": "Brown", "was_bunkmate": True},
-        ]
-
-        context = builder.build_historical_context(
-            requester_cm_id=11111,
-            target_name="",
-            session_name="Session 2",
-            previous_year=2024,
-            previous_attendees=attendees,
-        )
-
-        # Should only include bunkmates when target_name is empty
-        relevant = context["previous_year_attendees"]
-        assert len(relevant) == 2
-        for attendee in relevant:
-            assert attendee["was_bunkmate"] is True
-
-    def test_build_historical_context_limits_results(self):
-        """Historical context limits to 20 attendees"""
-        builder = ContextBuilder()
-        # Create 25 attendees with matching names
-        attendees = [{"person_id": 100 + i, "first_name": "Sarah", "last_name": f"Smith{i}"} for i in range(25)]
-
-        context = builder.build_historical_context(
-            requester_cm_id=11111,
-            target_name="Sarah Smith",
-            session_name="Session 2",
-            previous_year=2024,
-            previous_attendees=attendees,
-        )
-
-        relevant = context["previous_year_attendees"]
-        assert len(relevant) <= 20
 
 
 class TestContextBuilderHelperMethods:

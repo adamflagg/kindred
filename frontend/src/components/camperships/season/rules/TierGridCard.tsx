@@ -8,7 +8,7 @@ import type {
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { KIT_CARD, KIT_QUIET_LINK_SM, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_CARD, KIT_QUIET_LINK_SM, KIT_SMALL, KIT_TH_SUB } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { GRID_PARTS, GRID_TITLES } from './rulesLayout'
 import {
@@ -190,7 +190,7 @@ export function TierGridTable({
                   className={i === 0 || i === r1.length ? GRID.thGroupNum : GRID.thNum}
                 >
                   {col.label}
-                  <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
+                  <span className={KIT_TH_SUB}>{col.caption}</span>
                 </th>
               ))}
             </tr>

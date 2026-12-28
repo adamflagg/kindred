@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { KIT_ROW_RULE, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_ROW_RULE, KIT_TH_GREY } from '../../../../kit/tokens'
 import { adultRegWords, cardNames, weekendDates, type CardRow } from './programsCostsModel'
 import { AdultRegPill, Fig, RowName } from './ProgramsCostsParts'
 
@@ -63,7 +63,9 @@ export function WeekendTable({
   const grid = `grid items-center gap-x-3 ${editing === undefined ? COLUMNS.read : COLUMNS.edit}`
   return (
     <div>
-      <div className={`${grid} ${KIT_SMALL} border-border border-b leading-[22px] font-semibold`}>
+      <div
+        className={`${grid} ${KIT_TH_GREY} border-border border-b text-xs leading-[22px] font-semibold`}
+      >
         {editing !== undefined && <span>Off</span>}
         <span>Weekend</span>
         <span>This year&apos;s name</span>
