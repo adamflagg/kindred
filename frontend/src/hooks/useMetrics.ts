@@ -54,7 +54,6 @@ export type RegistrationFilterOptions = MetricsFilterOptions & {
  */
 export type CompareFilterOptions = MetricsFilterOptions & {
   samePointOf?: number
-  /** Cancellations only. */
   pickedIn?: PickedIn
 }
 
@@ -95,10 +94,11 @@ export function useRetentionMetrics(
    * Read compareYear as this season's comparison (#3207 PR 11, decision 7): at the registration
    * day `samePointOf` has reached while it is live, final after. The response's prior_basis says which.
    */
-  compare?: { samePointOf?: number | undefined }
+  compare?: { samePointOf?: number | undefined; pickedIn?: PickedIn | undefined }
 ) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const samePointOf = compare?.samePointOf
+  const pickedIn = compare?.pickedIn
 
   return useQuery({
     queryKey: queryKeys.retention(
@@ -108,7 +108,8 @@ export function useRetentionMetrics(
       options?.sessionCmId,
       options?.duration,
       includeTeenPipeline,
-      samePointOf
+      samePointOf,
+      pickedIn
     ),
     queryFn: async (): Promise<RetentionMetrics> => {
       const params = new URLSearchParams({
@@ -129,6 +130,9 @@ export function useRetentionMetrics(
       }
       if (samePointOf !== undefined) {
         params.set('same_point_of', samePointOf.toString())
+      }
+      if (pickedIn !== undefined) {
+        params.set('picked_in', pickedIn.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/retention?${params}`)
@@ -269,7 +273,8 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
       options?.sessionTypes,
       options?.sessionCmId,
       options?.duration,
-      options?.samePointOf
+      options?.samePointOf,
+      options?.pickedIn
     ),
     queryFn: async (): Promise<WaitlistMetrics> => {
       const params = new URLSearchParams({
@@ -287,6 +292,9 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
 
       if (options?.samePointOf !== undefined) {
         params.set('same_point_of', options.samePointOf.toString())
+      }
+      if (options?.pickedIn !== undefined) {
+        params.set('picked_in', options.pickedIn.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/waitlist?${params}`)

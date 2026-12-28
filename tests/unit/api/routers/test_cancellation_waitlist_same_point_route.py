@@ -77,11 +77,12 @@ async def test_same_point_cache_key_moves_with_the_camp_day(route: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_cancellations_forwards_the_picks_season_and_keys_the_cache_by_it() -> None:
+@pytest.mark.parametrize("route", sorted(ROUTES))
+async def test_route_forwards_the_picks_season_and_keys_the_cache_by_it(route: str) -> None:
     metrics_cache.invalidate_all()
     calls: list[dict[str, Any]] = []
 
     for picked_in in (2026, None, 2026):
-        await _call("cancellations", calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=picked_in)
+        await _call(route, calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=picked_in)
 
     assert [c["picked_in"] for c in calls] == [2026, None]

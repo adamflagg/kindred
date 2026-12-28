@@ -90,6 +90,17 @@ async def test_retention_same_point_cache_key_moves_with_the_camp_day() -> None:
 
 
 @pytest.mark.asyncio
+async def test_retention_forwards_the_picks_season_and_keys_the_cache_by_it() -> None:
+    metrics_cache.invalidate_all()
+    calls: list[dict[str, Any]] = []
+
+    for picked_in in (2026, None, 2026):
+        await _retention(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=picked_in)
+
+    assert [c["picked_in"] for c in calls] == [2026, None]
+
+
+@pytest.mark.asyncio
 async def test_trends_always_ask_for_the_same_point_series_on_the_camp_day() -> None:
     metrics_cache.invalidate_all()
     calls: list[dict[str, Any]] = []

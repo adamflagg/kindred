@@ -48,13 +48,15 @@ import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNo
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
-import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
+import { usePickedName } from '../../../hooks/useAddedIn'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { formatSignedCount } from '../../../utils/numberFormat'
 import { RetentionChange } from '../../../components/metrics/RetentionChange'
 import {
   describeRetentionBasis,
   firstSummerPairKeys,
+  priorOverallRate,
   regionPriorBars,
   retentionCompareView,
   retentionUnavailableText,
@@ -116,19 +118,17 @@ export default function RetentionOverview() {
   const { data, isLoading, error, isPlaceholderData } = thisRead
 
   // #3207 PR 11 (decision 7): last year's retention, read at this season's registration day while
-  // it is live and final after. A picked session maps onto last year's list through the session
-  // lineage; the read is held (year 0) while the lineage map loads.
-  const { options: priorFilter, ready: priorReady } = useCompareYearFilter(
-    currentYear,
-    priorYear,
-    filterOptions
-  )
+  // it is live and final after. A picked session's id belongs to this season: the server finds the
+  // sessions of the season before last it compares with, by the rule every page reads.
   const priorRead = useRetentionMetrics(
-    priorReady ? priorYear - 1 : 0,
+    priorYear - 1,
     priorYear,
-    priorFilter,
+    filterOptions,
     effectiveTeenPipeline,
-    { samePointOf: currentYear }
+    {
+      samePointOf: currentYear,
+      ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
+    }
   )
   const { data: prior, isPlaceholderData: priorPlaceholder } = priorRead
 
@@ -144,6 +144,7 @@ export default function RetentionOverview() {
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
   // against last year, so the page waits for the map rather than pair by name, unless last year was never read.
   const lineages = useSessionLineages()
+  const pickedName = usePickedName()
   const failed = failedReads({
     main: thisRead,
     compare: priorRead,
@@ -173,6 +174,8 @@ export default function RetentionOverview() {
     return <EmptyPanel title="No retention data available" />
   }
 
+  // Null when the year before had nobody to follow: the cards then show no change, never a gain from nothing
+  const priorRate = prior ? priorOverallRate(prior) : null
   const didNotReturn = data.base_year_total - data.returned_count
 
   // The basis notes come first (#86); the gender note follows them.
@@ -183,6 +186,11 @@ export default function RetentionOverview() {
   })
   const unavailableText = retentionUnavailableText(prior, currentYear)
   const compare = basis ? retentionCompareView(basis, currentYear) : undefined
+  // What the picked session's group takes in from each season (none with no session picked)
+  const seasonsAdded = [
+    { year: priorYear, added: data.added_in ?? [] },
+    { year: priorYear - 1, added: compare ? (prior?.added_in ?? []) : [] },
+  ].filter((season) => pickedName !== null && season.added.length > 0)
   // The compare year's dates ('registration_dates_unreadable') are only read while the season is open, so
   // this year's cards still read live with nothing to compare with; the "by this day" line needs a real
   // comparison. This season's own dates (MG-8) can't say whether it is open: those cards read as final.
@@ -265,8 +273,14 @@ export default function RetentionOverview() {
       onRetry={failed.retry}
     >
       <div className="space-y-6">
-        {basis && <BasisSentence basis={basis} />}
-        {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
+        {(basis !== null || unavailableText !== null || seasonsAdded.length > 0) && (
+          <div className="space-y-1">
+            {basis && <BasisSentence basis={basis} />}
+            {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
+            {/* Every figure here follows these sessions' campers too */}
+            <AddedInSeasonsLine name={pickedName ?? ''} year={currentYear} seasons={seasonsAdded} />
+          </div>
+        )}
 
         {/* Summary Cards */}
         <div
@@ -291,7 +305,7 @@ export default function RetentionOverview() {
             value={data.returned_count}
             subtitle={`${formatRate(data.overall_retention_rate)} ${live ? 'retention so far' : 'retention rate'}`}
             detail={
-              basis?.live && prior
+              basis?.live && prior && priorRate !== null
                 ? `${priorYear} had ${formatCount(prior.returned_count)} by this day of ${priorYear} (${formatSignedCount(data.returned_count - prior.returned_count)})`
                 : undefined
             }
@@ -328,13 +342,13 @@ export default function RetentionOverview() {
             title="Overall Retention Rate"
             value={formatRate(data.overall_retention_rate)}
             subtitle={`${priorYear} → ${currentYear}`}
-            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads
+            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads, or with nobody to follow in either year
             badge={
-              compare && prior ? (
+              compare && priorRate !== null && data.base_year_total > 0 ? (
                 <>
                   <RetentionChange
                     rate={data.overall_retention_rate}
-                    priorRate={prior.overall_retention_rate}
+                    priorRate={priorRate}
                     baseCount={data.base_year_total}
                     suffix={live ? '' : ' vs final'}
                   />

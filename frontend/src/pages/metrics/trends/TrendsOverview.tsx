@@ -36,10 +36,7 @@ import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 
-import {
-  AddedInSeasonsLine,
-  RetentionOwnCampersLine,
-} from '../../../components/metrics/AddedInLine'
+import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { usePickedName } from '../../../hooks/useAddedIn'
 import {
   AnotherIdentityLine,
@@ -382,17 +379,13 @@ export default function TrendsOverview() {
           )}
         </div>
 
-        {/* Every enrolled and cancelled figure here reads these sessions, so the line comes before the charts. The
-            retention rate does not: it follows the session's own campers */}
+        {/* Every enrolled, cancelled and retention figure here reads these sessions, so the line comes before the charts */}
         {pickedName !== null && data.years.some((y) => (y.added_in?.length ?? 0) > 0) && (
-          <div className="space-y-1">
-            <AddedInSeasonsLine
-              name={pickedName}
-              year={currentYear}
-              seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
-            />
-            {retention && <RetentionOwnCampersLine name={pickedName} />}
-          </div>
+          <AddedInSeasonsLine
+            name={pickedName}
+            year={currentYear}
+            seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
+          />
         )}
 
         {/* Line Charts */}

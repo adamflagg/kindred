@@ -536,19 +536,16 @@ describe('TrendsOverview — with one session picked', () => {
     )
   })
 
-  it('says Retention follows the session alone when others were added', () => {
+  it('gives Retention no exception: its rate counts the added sessions too', () => {
     pick()
     show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
-    expect(screen.getByText(/^Retention follows/)).toHaveTextContent(
-      'Retention follows Session 2’s own campers. It doesn’t include the sessions added above.'
-    )
+    expect(screen.queryByText(/Retention follows/)).not.toBeInTheDocument()
   })
 
-  it('has no such lines when nothing was added', () => {
+  it('has no such line when nothing was added', () => {
     pick()
     show([], [], [])
     expect(screen.queryByText(/To compare fairly/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Retention follows/)).not.toBeInTheDocument()
   })
 })
 

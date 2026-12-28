@@ -33,7 +33,7 @@ from api.services.extractors import (
     is_returning_camper,
 )
 from api.services.season_pairing import picked_sessions_in
-from api.services.session_lineage_loader import load_session_lineages, load_session_pick
+from api.services.session_lineage_loader import load_session_lineages
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
 from api.utils.retired import retired_at
@@ -48,7 +48,6 @@ from api.utils.session_metrics import (
     get_person_from_expand,
     get_session_from_expand,
     lineage_row_map,
-    match_with_cabins,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
@@ -409,7 +408,10 @@ class DrilldownService:
 
         # Fetch sessions first to find AG sessions with matching parent
         sessions = await self.repo.fetch_sessions(year, session_types)
-        compared_ids = await self._compared_session_ids(year, session_cm_id, picked_in)
+        # A picked session belongs to another season than the list's in two cases: Geographic's other season
+        # (picked_in), and every Retention list, which holds last year's campers and is picked from this year's
+        # sessions. Both read what the page reads there (pick_in_season).
+        compared_ids = await self._compared_session_ids(year, session_cm_id, picked_in or compare_year)
         if compared_ids is not None:
             session_cm_id = None  # the pick's id means nothing in this season
         ag_session_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
@@ -430,17 +432,6 @@ class DrilldownService:
             scope_session_ids = cohort_session_ids & duration_ids
         if compared_ids is not None:
             scope_session_ids = compared_ids if scope_session_ids is None else scope_session_ids & compared_ids
-
-        # On every Retention list a picked session chooses last year's group as the page does: the pick is this
-        # year's, found in the base year by its session lineage with its all-gender cabins (match_with_cabins, the
-        # page's own resolver). Its id means nothing in the base year, so nothing below filters by it.
-        retention_pick = (
-            None if compare_year is None else await load_session_pick(self.repo, compare_year, session_cm_id)
-        )
-        if retention_pick is not None:
-            picked = match_with_cabins(await self.repo.fetch_sessions(year, None), retention_pick, year)
-            scope_session_ids = picked if scope_session_ids is None else scope_session_ids & picked
-            session_cm_id, ag_session_ids = None, set()
 
         # Retention card breakdowns (top cards: all, returned, not_returned)
         if breakdown_type in RETENTION_CARD_BREAKDOWNS and compare_year is not None:

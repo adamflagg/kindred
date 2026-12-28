@@ -11,7 +11,7 @@ import {
   sortByIdentityOrder,
 } from '../../kit/genderIdentity'
 import { GenderFallbackLine, ReadWithCareLine } from './genderIdentityNotes'
-import type { RetentionCompareView } from '../../utils/retentionCompare'
+import { priorOverallRate, type RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange } from './RetentionChange'
 import { DefRef } from '../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../kit/tableLooks'
@@ -96,7 +96,7 @@ export function RetentionGenderTable({
                 <td className={LOOK.tdNum}>
                   <RetentionChange
                     rate={data.overall_retention_rate}
-                    priorRate={prior.overall_retention_rate}
+                    priorRate={priorOverallRate(prior)}
                     baseCount={data.base_year_total}
                   />
                 </td>

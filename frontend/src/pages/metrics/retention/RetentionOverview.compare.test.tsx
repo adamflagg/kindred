@@ -4,7 +4,7 @@
  * registration day; after it, final against final. Good / Low retires in both states.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RetentionOverview from './RetentionOverview'
 import type { RetentionMetrics, RetentionRateBarItem } from '../../../types/metrics'
@@ -148,9 +148,7 @@ const lineagesState = vi.hoisted((): { value: unknown } => ({ value: null }))
 vi.mock('../../../hooks/useSessionLineages', () => ({
   useSessionLineages: () => lineagesState.value,
 }))
-vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number, options: unknown) => ({ options, ready: true }),
-}))
+const picked = vi.hoisted((): { value: object } => ({ value: {} }))
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: null,
@@ -158,6 +156,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
     activeSessionTypes: ['main', 'embedded', 'ag'],
     durationParam: undefined,
     filterOptions: { sessionTypes: 'main,embedded,ag' },
+    ...picked.value,
     includeTeenPipeline: false,
     scopeHasTeens: false,
   }),
@@ -202,6 +201,102 @@ beforeEach(() => {
   prior = priorLive
   priorPlaceholder = false
   lineagesState.value = loadedLineages(LINEAGES)
+  picked.value = {}
+})
+
+describe('with one session picked (owner, 2026-12-26: the same sessions as every other page)', () => {
+  const pick = () => {
+    picked.value = {
+      selectedSessionCmId: 9100012,
+      sessions: [{ cm_id: 9100012, name: 'Session 2', start_date: '2026-06-21' }],
+      filterOptions: { sessionTypes: 'main,embedded,ag', sessionCmId: 9100012 },
+    }
+  }
+  const added = (count: number) => [{ name: 'Session 2a', prior: count, folded: true }]
+  afterEach(() => {
+    delete current.added_in
+  })
+
+  it("asks for last year's own retention with the season the session was picked in", () => {
+    pick()
+    render(<RetentionOverview />)
+    expect(useRetentionMetricsMock).toHaveBeenCalledWith(
+      2024,
+      2025,
+      expect.objectContaining({ sessionCmId: 9100012 }),
+      false,
+      { samePointOf: 2026, pickedIn: 2026 }
+    )
+  })
+
+  it('names what was added in to both groups of campers', () => {
+    pick()
+    current.added_in = added(14)
+    prior = { ...priorLive, added_in: added(5) }
+    render(<RetentionOverview />)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2026: Session 2a (14) in 2025, and Session 2a (5) in 2024.'
+    )
+  })
+
+  it('leaves out the season before when the page has no comparison', () => {
+    pick()
+    current.added_in = added(14)
+    prior = { ...priorLive, prior_basis: 'unavailable', added_in: added(5) }
+    render(<RetentionOverview />)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14), which ran during the same dates and isn’t offered in 2026.'
+    )
+  })
+
+  it('shows no change for a session last year did not run, whatever the year before did', () => {
+    // A quest that runs every other summer: nobody to follow into this year, so no rate to compare
+    pick()
+    const { base_year_total, returned_count, overall_retention_rate } = current
+    Object.assign(current, { base_year_total: 0, returned_count: 0, overall_retention_rate: 0 })
+    prior = { ...priorFinal, base_year_total: 12, returned_count: 8, overall_retention_rate: 0.67 }
+    try {
+      render(<RetentionOverview />)
+      expect(within(card(/^Overall Retention Rate$/)).queryByText(/pts/)).not.toBeInTheDocument()
+    } finally {
+      Object.assign(current, { base_year_total, returned_count, overall_retention_rate })
+    }
+  })
+
+  // A session that first ran last year: nobody the year before to follow, so its whole rate is not a gain
+  describe('when the year before had nobody', () => {
+    const nobody = { base_year_total: 0, returned_count: 0, overall_retention_rate: 0 }
+    const none = { ...nobody, by_gender: [], by_grade: [], by_prior_session: [], by_city: [] }
+
+    it.each([
+      ['live', priorLive],
+      ['final', priorFinal],
+    ])('shows no change on the cards or in the All row (%s)', (_when, basis) => {
+      pick()
+      prior = { ...basis, ...none }
+      render(<RetentionOverview />)
+      expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/by this day of/)).not.toBeInTheDocument()
+      const all = screen.getByRole('cell', { name: 'All' }).closest('tr') as HTMLElement
+      expect(within(all).getAllByRole('cell').at(-1)).toHaveTextContent(/^—$/)
+      // The figures of its own stay
+      expect(card(/^Overall Retention Rate$/)).toHaveTextContent('65.5%')
+    })
+
+    it('still shows the change when it had campers and none returned', () => {
+      pick()
+      prior = { ...priorLive, returned_count: 0, overall_retention_rate: 0 }
+      render(<RetentionOverview />)
+      expect(within(card(/^Overall Retention Rate$/)).getByText('▲ +65.5 pts')).toBeInTheDocument()
+      expect(screen.getByText('2025 had 0 by this day of 2025 (+1,220)')).toBeInTheDocument()
+    })
+  })
+
+  it('says nothing when nothing was added', () => {
+    pick()
+    render(<RetentionOverview />)
+    expect(screen.queryByText(/^To compare fairly,/)).not.toBeInTheDocument()
+  })
 })
 
 describe('while registration is live (#84, #86, #87, #88)', () => {

@@ -9,8 +9,10 @@ import { useMemo } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
+import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import {
@@ -52,6 +54,7 @@ export default function SessionFlowPage() {
     filterOptions,
     includeTeenPipeline
   )
+  const addedIn = useAddedIn(data)
 
   return (
     <div className="space-y-4">
@@ -68,11 +71,15 @@ export default function SessionFlowPage() {
         {(data) => {
           const sankeyData = sessionFlowToSankeyData(data.session_flow, comparators)
           return sankeyData ? (
-            <div data-tour="retention-flow-sankey">
-              <SessionFlowSankey
-                data={sankeyData}
-                title={`Session Flow: ${priorYear} → ${currentYear}`}
-              />
+            <div className="space-y-4">
+              {/* Each added session is a box of its own on last year's side: say why it is there */}
+              <AddedInLine rows={addedIn} year={currentYear} priorYear={priorYear} className="" />
+              <div data-tour="retention-flow-sankey">
+                <SessionFlowSankey
+                  data={sankeyData}
+                  title={`Session Flow: ${priorYear} → ${currentYear}`}
+                />
+              </div>
             </div>
           ) : null
         }}

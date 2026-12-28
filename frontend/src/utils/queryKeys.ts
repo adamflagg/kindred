@@ -272,7 +272,8 @@ export const queryKeys = {
     sessionCmId?: number,
     duration?: string,
     includeTeenPipeline?: boolean,
-    samePointOf?: number
+    samePointOf?: number,
+    pickedIn?: number
   ) =>
     [
       'metrics',
@@ -284,6 +285,7 @@ export const queryKeys = {
       duration,
       // A same-point read (#3207 PR 11) is its own entry; the teen flag stays last
       samePointOf,
+      pickedIn,
       includeTeenPipeline,
     ] as const,
   /** Root prefix of every Analytics query: a finished sync refetches them all (useAnalyticsSyncRefetch). */
@@ -342,8 +344,19 @@ export const queryKeys = {
     sessionTypes?: string,
     sessionCmId?: number,
     duration?: string,
-    samePointOf?: number
-  ) => ['metrics', 'waitlist', year, sessionTypes, sessionCmId, duration, samePointOf] as const,
+    samePointOf?: number,
+    pickedIn?: number
+  ) =>
+    [
+      'metrics',
+      'waitlist',
+      year,
+      sessionTypes,
+      sessionCmId,
+      duration,
+      samePointOf,
+      pickedIn,
+    ] as const,
   cancellations: (
     year: number,
     sessionTypes?: string,

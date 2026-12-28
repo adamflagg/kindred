@@ -119,34 +119,27 @@ class RetentionTrendsService:
             pick = await load_session_pick(self.repo, picked_year or current_year, session_cm_id)
 
         # Scope each year through the one session resolver: type membership, the
-        # teen summer window, duration, and the picked session (matched by its
-        # lineage, with its AG cabins).
+        # teen summer window, duration, and what the picked session compares with there
+        # (its lineage match with its AG cabins, plus the embedded sessions added to it), as Overview does.
         for year in years:
             year_data = data_by_year[year]
             attendees = year_data["attendees"]
             sessions = year_data["sessions"]
 
-            cohort_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
+            cohort_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
             year_data["cohort_ids"] = cohort_ids
             # The view, length and picked session choose a year's group when it is the BASE of a transition.
             # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
             returned_to_ids = resolve_scope_ids(sessions, None, None, None, year=year)
-            # cohort_ids: whom a rate follows (the base). enrolled_person_ids, below: who the year enrolled (the charts by
-            # year), the same people unless a session is picked. returned_to_ids: where a base camper may
-            # have RETURNED to (the transition's compare year and the same-point read).
+            # cohort_ids: who the year enrolled (the charts by year), and whom a rate follows (the base).
+            # returned_to_ids: where a base camper may have RETURNED to (the transition's compare year and the
+            # same-point read).
             year_data["returned_to_ids"] = returned_to_ids
 
             year_data["returned_to_person_ids"] = self._person_ids(
                 filter_attendees_by_session(attendees, None, session_cm_ids=returned_to_ids)
             )
             attendees = filter_attendees_by_session(attendees, None, session_cm_ids=cohort_ids)
-
-            # Who the year ENROLLED (the charts by year): a picked session's earlier years add the sessions that ran
-            # inside it, as Overview does. The group a retention rate follows stays the session's own campers.
-            enrolled_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
-            year_data["enrolled_person_ids"] = self._person_ids(
-                filter_attendees_by_session(year_data["attendees"], None, session_cm_ids=enrolled_ids)
-            )
 
             # Update attendees and compute person_ids
             year_data["attendees"] = attendees
@@ -165,7 +158,7 @@ class RetentionTrendsService:
         # Fetch enrollment history for summer metrics (union of all person IDs)
         all_person_ids: set[int] = set()
         for year in years:
-            all_person_ids |= data_by_year[year]["enrolled_person_ids"]
+            all_person_ids |= data_by_year[year]["person_ids"]
 
         enrollment_history = await self.repo.fetch_summer_enrollment_history(all_person_ids, max_year=current_year)
 
@@ -429,7 +422,7 @@ class RetentionTrendsService:
 
         for year in years:
             year_data = data_by_year[year]
-            person_ids = year_data["enrolled_person_ids"]
+            person_ids = year_data["person_ids"]
             persons = year_data["persons"]
             # Only count persons that exist in both attendees and persons tables
             # (attendees from excluded programs like family camps may lack person records)
