@@ -38,6 +38,13 @@ def _reset_geo_module_cache() -> Generator[None]:
     clear_person_id_cache()
 
 
+@pytest.fixture(autouse=True)
+def _synced_seasons() -> Generator[None]:
+    """Most saves here are for 2025; the season before it is closed."""
+    with patch("api.services.geo_service.synced_season_years", AsyncMock(return_value=[2026, 2025])):
+        yield
+
+
 # ============================================================================
 # Fixtures
 # ============================================================================

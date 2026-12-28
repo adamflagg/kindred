@@ -1893,7 +1893,8 @@ class FinancialAidRulesService:
                 "round2": round2,
             }
         )
-        body = _body(year, 1, document, initial_status(), parent_year=prior.year, parent_version=prior.version)
+        number = await self._next_version(year)  # past a discarded first draft, which keeps its number
+        body = _body(year, number, document, initial_status(), parent_year=prior.year, parent_version=prior.version)
         created = await self._create(
             body, log_action="start_from_last_year", actor=actor, supersedes=None, reason=_done_log(done)
         )

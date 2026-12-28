@@ -120,6 +120,7 @@ def rollup_daily_to_weekly(
 
     result: list[WeeklyDataPoint] = []
     max_week = max(buckets.keys())
+    enrolled_before = 0
 
     for week_num in sorted(buckets.keys()):
         points = buckets[week_num]
@@ -132,8 +133,6 @@ def rollup_daily_to_weekly(
         week_label = _week_label(week_start_date, season_start)
 
         # Aggregations
-        weekly_enrolled = sum(dp.daily_enrolled for dp in points)
-        weekly_cancelled = sum(dp.daily_cancelled for dp in points)
         is_partial = is_current_year and week_num == max_week and len(points) < 7
 
         result.append(
@@ -147,11 +146,12 @@ def rollup_daily_to_weekly(
                 enrolled=last.enrolled,
                 gross_enrolled=last.gross_enrolled,
                 weekly_new=sum(dp.daily_new for dp in points),
-                weekly_enrolled=weekly_enrolled,
-                weekly_cancelled=weekly_cancelled,
-                delta=weekly_enrolled - weekly_cancelled,
+                weekly_enrolled=sum(dp.daily_enrolled for dp in points),
+                weekly_cancelled=sum(dp.daily_cancelled for dp in points),
+                delta=last.enrolled - enrolled_before,
             )
         )
+        enrolled_before = last.enrolled
 
     return result
 
@@ -325,6 +325,8 @@ class _Place:
     enrolled: date
     left: date | None
     person: Any
+    # (the day they left, the day they came back) for each time they held no spot between
+    away: tuple[tuple[date, date], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -373,6 +375,34 @@ def _further_places(dated: list[Any], row_of: dict[int, int]) -> list[Any]:
     ]
 
 
+def _times_away(
+    dated: list[Any], row_of: dict[int, int], programs: set[int]
+) -> dict[tuple[int, int], list[tuple[date, date]]]:
+    """(person, row) → each (day they left, day they came back) of a camper who left a session and joined it again later.
+
+    ``people_once`` joins a camper's records on a row into one stretch, so a move between a session's cabins is no
+    cancellation. The days between two records are still days without a spot (owner, 2026-12-26). ``programs``: the rows
+    several sessions share, whose stretch stays unbroken, as Today and Forecast count it (``campers_once_per_row``).
+    """
+    held: dict[tuple[int, int], list[tuple[date, date]]] = defaultdict(list)
+    for record in dated:
+        key, enrolled = row_key(record, row_of), registered_day(record)
+        if key is None or key[1] in programs or record.status_id not in ENROLLMENT_STATUSES or enrolled is None:
+            continue
+        # One with no day to leave on held none, and never ends the stretch (as in ``people_once``)
+        left = (cancelled_day(record) or date.min) if record.status_id in CANCELLATION_STATUSES else date.max
+        held[key].append((enrolled, left))
+    away: dict[tuple[int, int], list[tuple[date, date]]] = {}
+    for key, spots in held.items():
+        gone, end = min(spots)[0], max(left for _, left in spots)
+        # A spot cancelled on or before the day it was given held no day; ``end`` closes a stretch that ends on one
+        for enrolled, left in [*sorted(spot for spot in spots if spot[1] > spot[0]), (end, end)]:
+            if enrolled > gone:
+                away.setdefault(key, []).append((gone, enrolled))
+            gone = max(gone, left)
+    return away
+
+
 def _points(
     read: _SeasonCounts, season_start: date, applications: Iterable[_Application], places: Iterable[_Place]
 ) -> list[DailyDataPoint]:
@@ -380,25 +410,30 @@ def _points(
     applied: dict[date, int] = defaultdict(int)
     enrolled: dict[date, int] = defaultdict(int)
     left: dict[date, int] = defaultdict(int)
+    away: dict[date, int] = defaultdict(int)
     for application in applications:
         applied[application.applied] += 1
     for place in places:
         enrolled[place.enrolled] += 1
         if place.left is not None:
             left[place.left] += 1
+        for gone, back in place.away:
+            away[gone] += 1
+            away[back] -= 1
     points: list[DailyDataPoint] = []
-    all_applied = all_enrolled = all_left = 0
+    all_applied = all_enrolled = all_left = all_away = 0
     for n in range((read.last_day - read.first_day).days + 1):
         day = read.first_day + timedelta(days=n)
         all_applied += applied.get(day, 0)
         all_enrolled += enrolled.get(day, 0)
         all_left += left.get(day, 0)
+        all_away += away.get(day, 0)
         points.append(
             DailyDataPoint(
                 date=day.isoformat(),
                 day_offset=(day - season_start).days,
                 gross_enrolled=all_applied,
-                enrolled=all_enrolled - all_left,
+                enrolled=all_enrolled - all_left - all_away,
                 cancelled=all_left,
                 daily_new=applied.get(day, 0),
                 daily_enrolled=enrolled.get(day, 0),
@@ -944,7 +979,7 @@ class VelocityService:
             if applied <= last_day:
                 applications.append(_Application(person_id, row, applied, person_of(record)))
 
-        def places_of(rows: Iterable[Any]) -> list[_Place]:
+        def places_of(rows: Iterable[Any], away: dict[tuple[int, int], list[tuple[date, date]]]) -> list[_Place]:
             """A day past the chart's last is pulled onto it, so the line ends on the live count, or the final one
             Forecast has. Trends > Cancellations drops such a cancellation instead, so its final can be lower."""
             places: list[_Place] = []
@@ -957,12 +992,18 @@ class VelocityService:
                     if enrolled > last_day:
                         continue  # came and went after it
                     left = min(max(cancelled_day(record) or enrolled, enrolled), last_day)
-                places.append(_Place(row, min(enrolled, last_day), left, person_of(record)))
+                between = tuple(
+                    (min(gone, last_day), min(back, last_day))
+                    for gone, back in away.get((int(record.person_id), row), [])
+                )
+                places.append(_Place(row, min(enrolled, last_day), left, person_of(record), between))
             return places
 
         dated = by_day_enrolled(records, first_charges)
-        places = places_of(people_once(dated, row_of))
-        further = places_of(_further_places(dated, row_of))
+        parent_of = build_ag_parent_map(sessions)
+        programs = {row for sid, row in row_of.items() if parent_of.get(sid, sid) != row}
+        places = places_of(people_once(dated, row_of), _times_away(dated, row_of, programs))
+        further = places_of(_further_places(dated, row_of), {})
 
         earliest = min([a.applied for a in applications] + [p.enrolled for p in places], default=season_start)
         if earliest >= season_start:

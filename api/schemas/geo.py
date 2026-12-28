@@ -152,7 +152,8 @@ class SavedNameItem(BaseModel):
     )
     name: str = Field(description="The name the choice is about")
     becomes: str = Field(description="The name it was given. An approval and a rejection keep the name")
-    year: int = Field(description="The season it was saved in; it holds from then on")
+    year: int = Field(description="The season it was saved in")
+    counts_from: int = Field(description="The first season it counts in, the one before `year`; it holds from then on")
     saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
     saved_by: str | None = Field(description="Who saved it last. Null when that was before saves were logged")
     replaced: bool = Field(description="A later choice about the same name counts instead")
@@ -161,7 +162,7 @@ class SavedNameItem(BaseModel):
         "nothing there. Null when none does"
     )
     changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
-    unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
+    unchanged_seasons: list[int] = Field(description="Closed seasons it counts in, which no sync redoes")
     stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
     drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this choice made it")
     drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")

@@ -337,7 +337,14 @@ from bunking.financial_aid.decisions import (
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
-from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN, only_a_match
+from bunking.financial_aid.decisions.rounds import (
+    ADDED_AT_CAMPMINDER,
+    LOADED,
+    PRICED_AS_OF,
+    REGULAR_OPEN,
+    decided_at,
+    only_a_match,
+)
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO, dollars, dollars_apart
 from bunking.financial_aid.payer import PayerIndex
@@ -547,8 +554,8 @@ def _ohc_grant_in_lock(
                 and r1 is not None
                 and r1.posted
                 and r1.match_in_lock == 0
-                and r1.locked_at is not None
-                and row.recorded_at <= r1.locked_at
+                and (priced_at := decided_at(r1)) is not None
+                and row.recorded_at <= priced_at
             ):
                 out.add(share.request_id)
     return frozenset(out)
@@ -1735,11 +1742,12 @@ def budget_out(year: int, rules: RulesVersion | None, budget: SeasonBudget) -> B
 @dataclass(frozen=True)
 class _PostingDay:
     """A withheld round's price at the end of its posting day (3c-2's past pricing): the season then, the request as
-    priced then, and the amount, which is higher than today's decided (owner question 1's default)."""
+    priced then, the amount, which is higher than today's decided (owner question 1's default), and that instant."""
 
     season: Season
     priced: PricedRequest
     amount: Decimal
+    at: datetime
 
 
 _INSTANT: Final = timedelta(microseconds=1)
@@ -2865,7 +2873,7 @@ class FinancialAidDecisionsService:
                 )
             ):
                 continue
-            found[(request_id, tick.round)] = _PostingDay(past, then, view.decided)
+            found[(request_id, tick.round)] = _PostingDay(past, then, view.decided, as_of_instant(tick.posted_on))
         return found
 
     async def past_season(self, year: int, day: date, axis: AsOfAxis = "campminder") -> Season:
@@ -3685,12 +3693,16 @@ class FinancialAidDecisionsService:
         posted_on: date,
         lock_source: str,
         note: str | None = None,
+        priced_as_of: datetime | None = None,
     ) -> AidWrite:
         """A Posted tick's row (D51, D52): the decided amount it locks, the receipt as it was when posted,
-        and the rules version that priced it. A person's tick and the ledger's (D78) write the same row."""
+        and the rules version that priced it. A person's tick and the ledger's (D78) write the same row.
+        `priced_as_of`: the earlier instant whose price it locks (a withheld round's posting day), kept beside the
+        receipt so later reads know which grants that price had seen (rounds.decided_at)."""
         if season.rules is None:
             raise DecisionRefusedError(f"{season.year}'s pricing rules are not approved yet")
         version = season.rules.version
+        extra = {PRICED_AS_OF: priced_as_of.isoformat()} if priced_as_of is not None else {}
         return self._write(
             season.requests[priced.request_id],
             n,
@@ -3700,7 +3712,7 @@ class FinancialAidDecisionsService:
             effective_on=posted_on,
             lock_source=lock_source,
             rules_version=version,
-            snapshot=lock_snapshot(priced, n, version),
+            snapshot=lock_snapshot(priced, n, version) | extra,
             note=note,
         )
 
@@ -3955,7 +3967,7 @@ class FinancialAidDecisionsService:
         posting_day = await self._posting_day_locks(season, confirmed.keys())
         problems: list[str] = []
         changed: list[ChangedRowOut] = []
-        to_post: list[tuple[Season, PricedRequest, int, Decimal]] = []
+        to_post: list[tuple[Season, PricedRequest, int, Decimal, datetime | None]] = []
         unchanged = 0
         for (request_id, n), amount in confirmed.items():
             priced = season.priced.get(request_id)
@@ -3992,7 +4004,9 @@ class FinancialAidDecisionsService:
                     ChangedRowOut(request_id=request_id, round=n, confirmed=money(amount), decided_now=money(lock))
                 )
                 continue
-            to_post.append((then.season, then.priced, n, lock) if then is not None else (season, priced, n, lock))
+            to_post.append(
+                (then.season, then.priced, n, lock, then.at) if then is not None else (season, priced, n, lock, None)
+            )
         posted_on = body.posted_on or self._today()
         match_writes: list[AidWrite] = []
         matched_requests: list[str] = []  # the requests whose late match this call ticks
@@ -4012,10 +4026,10 @@ class FinancialAidDecisionsService:
             return self._unchanged(year, unchanged)
         version = season.rules.version
         writes = [
-            self._post_write(priced_on, priced, n, amount, actor, posted_on=posted_on, lock_source="tick")
-            for priced_on, priced, n, amount in to_post
+            self._post_write(then, priced, n, amount, actor, posted_on=posted_on, lock_source="tick", priced_as_of=at)
+            for then, priced, n, amount, at in to_post
         ]
-        sections = sorted({section for _, _, n, _ in to_post for section in ROUND_SECTIONS[n]})
+        sections = sorted({section for _, _, n, _, _ in to_post for section in ROUND_SECTIONS[n]})
         locks, not_locked = await self._rules.lock_writes(year, version, sections) if sections else ([], ())
         try:
             result = await self._store.commit([*writes, *match_writes, *locks], actor=actor)
@@ -4030,7 +4044,7 @@ class FinancialAidDecisionsService:
             unchanged=unchanged,
             operation_id=result.operation_id,
             total_locked=money(
-                sum((amount for _, _, _, amount in to_post), ZERO)
+                sum((amount for _, _, _, amount, _ in to_post), ZERO)
                 + sum((match_rows[request_id] for request_id in matched_requests), ZERO)
             ),
             sections_not_locked=list(not_locked),
@@ -4587,7 +4601,7 @@ class FinancialAidDecisionsService:
 
     def _recorded_matches(self, season: Season, plan: MatchPlan) -> list[AidWrite]:
         """R-d: the `match` each MatchRecord records (actor system:ledger, source campminder), and a late one's
-        `match_post` at once, dated the posting's day."""
+        `match_post` at once, dated the posting's day, unless a person undid it (MatchRecord.tick)."""
         out: list[AidWrite] = []
         for found in plan.record:
             request = season.requests[found.request_id]
@@ -4603,7 +4617,7 @@ class FinancialAidDecisionsService:
                     note="CampMinder posted the camp's match before it was recorded here",
                 )
             )
-            if found.late:
+            if found.tick:
                 out.append(
                     self._write(
                         request,

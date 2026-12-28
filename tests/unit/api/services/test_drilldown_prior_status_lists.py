@@ -17,7 +17,7 @@ from api.services.cancellation_service import CANCELLED_STATUSES, CancellationSe
 from api.services.drilldown_service import DrilldownService
 from api.services.registration_service import RegistrationService
 from bunking.session_lineage import LineageRow
-from tests.unit.api.conftest import wire_session_lineages
+from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
 YEAR = 2026
 AT_CAMP = ["main", "embedded", "ag"]
@@ -81,6 +81,7 @@ def _repo(
     history = [_History(pid, old, expand={"session": s}) for pid, s, old in cancelled]
     history += [_History(pid, old, "enrolled", {"session": s}) for pid, s, old in back]
     repo = AsyncMock()
+    wire_day_applied(repo)
 
     async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, _Session]:
         return {k: s for k, s in SESSIONS.items() if not types or s.session_type in types}

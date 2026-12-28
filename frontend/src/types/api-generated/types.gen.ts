@@ -19444,9 +19444,15 @@ export type SavedNameItem = {
   /**
    * Year
    *
-   * The season it was saved in; it holds from then on
+   * The season it was saved in
    */
   year: number
+  /**
+   * Counts From
+   *
+   * The first season it counts in, the one before `year`; it holds from then on
+   */
+  counts_from: number
   /**
    * Saved At
    *
@@ -19480,7 +19486,7 @@ export type SavedNameItem = {
   /**
    * Unchanged Seasons
    *
-   * Closed seasons it was applied to, which no sync redoes
+   * Closed seasons it counts in, which no sync redoes
    */
   unchanged_seasons: Array<number>
   /**
@@ -24716,7 +24722,7 @@ export type WeeklyDataPoint = {
   /**
    * Delta
    *
-   * weekly_enrolled - weekly_cancelled: the week's change in enrolled
+   * The week's change in enrolled: weekly_enrolled - weekly_cancelled, except for a camper who left a session and joined it again later, out in one week and back in another
    */
   delta: number
 }

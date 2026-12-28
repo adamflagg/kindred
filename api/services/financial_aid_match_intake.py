@@ -9,7 +9,9 @@ terms, never a key here). Reversed lines never count.
     down by the match (dollar rule) or by the tier's share (fee-first). Posted, it is a late match, ticked Posted at once
     from CampMinder's money, but only when the money beyond Round 1's lock covers it: otherwise the line is already
     inside the lock (a Round 1 recorded at CampMinder's money, whose lock names the line), and recording it would
-    count it twice.
+    count it twice. A late match a person undid is recorded without that tick, even once they removed it: CampMinder
+    still holds the money, so it shows, and only a person ticks it again (owner ruling 208, 2026-12-26). Skipping the
+    line would let its money tick a later round.
   - CREATE (R-e): a live match line D170 finds on no request, credited to a camper, makes a match-only request for that
     camper on its session. Casework's planner refuses a camper with no enrolled registration there; that line waits.
 
@@ -42,14 +44,14 @@ SOURCE_CAMPMINDER = "campminder"
 
 @dataclass(frozen=True)
 class MatchRecord:
-    """Record `amount` from `fund_key` as the request's match; `late`: Round 1 is posted, so tick it Posted too, dated
-    `posted_on` (the latest match line's camp day, never after today)."""
+    """Record `amount` from `fund_key` as the request's match; `tick`: it is late (Round 1 is posted) and no person undid
+    its Posted, so tick it Posted too, dated `posted_on` (the latest match line's camp day, never after today)."""
 
     request_id: str
     fund_key: str
     amount: Decimal
     posted_on: date
-    late: bool
+    tick: bool
 
 
 @dataclass(frozen=True)
@@ -121,7 +123,8 @@ def plan_campminder_matches(
             and _inside_the_lock(state, mine, placed, locked_total(season.priced[request_id]))
         ):
             continue  # the line's money is already inside Round 1's lock
-        record.append(MatchRecord(request_id, funds.pop(), amount, _posted_on(mine, today), late))
+        tick = late and request_id not in season.undone_matches
+        record.append(MatchRecord(request_id, funds.pop(), amount, _posted_on(mine, today), tick))
         used.update(line.transaction_cm_id for line in mine)
     groups: dict[tuple[int, int, int], list[CampLine]] = defaultdict(list)
     for found in no_request:

@@ -4,7 +4,7 @@ The fixture's default request: tier 2, cost 4,000, asking 4,000. Round 1 = 3,000
 is 3,600 less Round 1. Round 3 needs a Round 2 ask and a statement of need; its maximum is 1,500."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -18,6 +18,7 @@ from bunking.financial_aid.decisions.pricing import (
     price_request,
     request_inputs,
 )
+from bunking.financial_aid.decisions.rounds import PRICED_AS_OF
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import DecisionType
 from tests.unit.bunking.financial_aid.fixtures import (
@@ -98,6 +99,23 @@ def test_round_1_s_decision_time_is_this_requests_own_lock() -> None:
     priced = price_request(item(rounds={1: POSTED_R1}), RULES)
     assert priced.inputs is not None
     assert priced.inputs.r1_decided_at == T0
+
+
+def test_each_round_was_decided_when_its_lock_was_priced() -> None:
+    """Both rounds: an earlier day's price where the lock names one, else the tick's own time; none until posted."""
+    r1_day, r2_day = T0 - timedelta(days=9), T0 - timedelta(days=2)
+    posted2 = replace(APPEAL, posted=True, locked_amount=Decimal(600), locked_at=T0, snapshot={})
+
+    def decided(first: RoundState, second: RoundState) -> tuple[datetime | None, datetime | None]:
+        inputs = request_inputs(item(rounds={1: first, 2: second}), RULES)
+        return inputs.r1_decided_at, inputs.r2_decided_at
+
+    def on(state: RoundState, day: datetime) -> RoundState:
+        return replace(state, snapshot={**(state.snapshot or {}), PRICED_AS_OF: day.isoformat()})
+
+    assert decided(on(POSTED_R1, r1_day), on(posted2, r2_day)) == (r1_day, r2_day)
+    assert decided(POSTED_R1, posted2) == (T0, T0)
+    assert decided(POSTED_R1, APPEAL) == (T0, None)
 
 
 def test_a_hold_stops_the_offer_until_it_is_released() -> None:

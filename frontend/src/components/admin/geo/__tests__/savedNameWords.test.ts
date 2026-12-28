@@ -8,7 +8,8 @@ const MERGE: SavedNameItem = {
   kind: 'merge',
   name: 'Oakwood Academy',
   becomes: 'Oakwood Day School',
-  year: 2026,
+  year: 2027,
+  counts_from: 2026,
   saved_at: '2026-03-02T06:05:00Z',
   saved_by: null,
   replaced: false,
@@ -37,7 +38,7 @@ describe('savedLine', () => {
   it('says what was done, the camp day it was saved and its season', () => {
     // 06:05 UTC on Mar 2 is still Mar 1 at camp.
     expect(savedLine(MERGE)).toBe('Merged Mar 1, 2026 · from season 2026 on')
-    expect(savedLine({ ...MERGE, kind: 'mapping', year: 2025 })).toBe(
+    expect(savedLine({ ...MERGE, kind: 'mapping', year: 2026, counts_from: 2025 })).toBe(
       'Mapped Mar 1, 2026 · from season 2025 on'
     )
     expect(savedLine({ ...MERGE, kind: 'rename' })).toBe(
@@ -236,12 +237,13 @@ describe('undoing a rejection', () => {
         },
       ],
       also: [
-        'In 2024 and 2025 it stays off this page: they are closed.',
+        '2024 and 2025 are closed and keep the names they have.',
         'What families wrote stays as it is. The undo goes in the Audit Log.',
       ],
     })
     expect(undoWords(kept('rejection', { unchanged_seasons: [2025] })).also[0]).toBe(
-      'In 2025 it stays off this page: it is closed.'
+      // It may still be on that page: a rejection saved for 2026 reaches a closed 2025 only when Normalize Geo is run.
+      '2025 is closed and keeps the names it has.'
     )
   })
 

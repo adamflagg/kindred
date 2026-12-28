@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import pytest_asyncio
 
-from tests.unit.api.conftest import wire_session_lineages
+from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
 # ============================================================================
 # Helpers
@@ -46,6 +46,7 @@ def _make_attendee(
     att.person_id = person_id
     att.status = status
     att.enrollment_date = enrollment_date
+    att.effective_date = None
     session = MagicMock()
     session.cm_id = session_cm_id
     session.name = session_name
@@ -103,6 +104,7 @@ def mock_repo() -> AsyncMock:
     repo.fetch_attendees.return_value = []
     repo.fetch_persons.return_value = {}
     repo.fetch_status_history.return_value = []
+    wire_day_applied(repo)
     return repo
 
 

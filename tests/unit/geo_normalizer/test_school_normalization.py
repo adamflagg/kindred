@@ -6,6 +6,7 @@ original value for unknown schools.
 """
 
 import json
+import re
 from importlib.resources import files
 
 import pytest
@@ -35,6 +36,16 @@ class TestSchoolCanonicalLookup:
         # Should contain common school name patterns (lowercase keys)
         # At least a few well-known schools should be present
         assert len(lookup) > 100  # California has thousands of schools
+
+    @pytest.mark.parametrize("typed", ["America's Finest Charter", "AMERICA'S FINEST CHARTER"])
+    def test_the_s_after_an_apostrophe_is_small(self, typed: str) -> None:
+        assert normalize_school_value(typed) == "America's Finest Charter"
+
+    def test_no_name_in_the_school_file_has_a_capital_s_after_an_apostrophe(self) -> None:
+        data = json.loads(files("bunking.geo_normalizer.data").joinpath("schools.json").read_text())
+        names = {*data["lookup"].values(), *data["coords"], *data["location"], *data["more_places"]}
+
+        assert sorted(name for name in names if re.search(r"[a-z]['’]S\b", name)) == []
 
     def test_school_coords_has_lat_lng(self) -> None:
         """School coords should contain [lat, lng] pairs."""

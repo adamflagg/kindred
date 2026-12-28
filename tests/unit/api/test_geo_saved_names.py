@@ -13,7 +13,7 @@ from pocketbase.errors import ClientResponseError
 from pocketbase.models.record import Record
 
 from api.schemas.geo import OverrideResponse, SavedNameItem, SourcesResponse
-from api.services.geo_saved_names import NameRules, SavedNameChangedError, SavedNameGoneError
+from api.services.geo_saved_names import NameRules, SavedNameChangedError, SavedNameGoneError, saves_for
 from api.services.geo_service import GeoService
 from api.services.season_facts_repository import Editor
 from bunking.rbac.permissions import Permission
@@ -92,7 +92,7 @@ async def saved_names(
     table: list[Any] = in_order(*rows)
 
     def read(query_params: dict[str, str]) -> list[Record]:
-        assert query_params["sort"] == "year,updated"
+        assert query_params["sort"] == "updated"
         up_to = int(query_params["filter"].rpartition("year <= ")[2])
         return [r for r in table if r.year <= up_to]
 
@@ -130,7 +130,8 @@ def _listed_places() -> Generator[None]:
 def test_saved_names_lead_where_the_sync_takes_them(case: dict[str, Any]) -> None:
     """pocketbase/sync/normalize_geographic_saved_names_test.go runs the same cases on the sync's own rules."""
     build = {"merge": merge, "mapping": mapping, "rename": rename}
-    rules = NameRules(in_order(*(build[r["kind"]](r["from"], r["to"]) for r in case["rows"])))
+    rows = in_order(*(build[r["kind"]](r["from"], r["to"], year=r.get("year", 2026)) for r in case["rows"]))
+    rules = NameRules(saves_for(case.get("season", 2026), rows))
 
     assert {name: rules.lead(name) for name in case["leads"]} == case["leads"]
 
@@ -207,10 +208,33 @@ class TestTheList:
 
         assert [i.name for i in items] == ["The Oaks", "Oakwood Academy"]
 
-    async def test_a_save_from_a_later_season_is_not_on_an_earlier_ones_list(self) -> None:
-        rows = (merge("Oakwood Academy", "Oakwood Day School"), mapping("The Oaks", "Oakwood Day School", year=2025))
+    async def test_next_seasons_saves_are_on_the_list_because_they_count_here_too(self) -> None:
+        rows = (
+            merge("Oakwood Academy", "Oakwood Day School", year=2027),
+            mapping("The Oaks", "Oakwood Day School", year=2026),
+            mapping("Oaks", "Oakwood Day School", year=2025),
+        )
 
-        assert [i.name for i in await saved_names(*rows, year=2025)] == ["The Oaks"]
+        items = await saved_names(*rows, year=2025, synced=(2027, 2026))
+
+        assert {i.name: (i.year, i.counts_from) for i in items} == {"The Oaks": (2026, 2025), "Oaks": (2025, 2024)}
+
+    async def test_a_choice_next_seasons_newer_one_replaced_says_so(self) -> None:
+        items = await saved_names(
+            merge("Oakwood Academy", "Oakwood Day School"),
+            mapping("Oakwood Academy", "Riverside Elementary", year=2027),
+            synced=(2027, 2026),
+        )
+
+        assert {i.kind: i.replaced for i in items} == {"merge": True, "mapping": False}
+
+    async def test_an_approval_next_seasons_merge_took_away_is_replaced(self) -> None:
+        rows = (approval("Oakwood Academy"), merge("Oakwood Academy", "Oakwood Day School", year=2027))
+
+        assert {i.kind: i.replaced for i in await saved_names(*rows, synced=(2027, 2026))} == {
+            "approval": True,
+            "merge": False,
+        }
 
     async def test_a_choice_a_later_one_replaced_says_so(self) -> None:
         items = await saved_names(
@@ -226,23 +250,34 @@ class TestWhatAnUndoChanges:
         item = await the_one(merge("Oakwood Academy", "Oakwood Day School", year=2025), of="ov1")
 
         assert moves(item) == {(2026, 2025): [("Oakwood Academy", "Oakwood Day School", GONE_BACK)]}
-        assert item.unchanged_seasons == []
+        assert item.unchanged_seasons == [2024]
 
-    async def test_a_season_before_the_save_is_not_named(self) -> None:
+    async def test_the_season_before_the_save_goes_back_too(self) -> None:
         item = await the_one(merge("Oakwood Academy", "Oakwood Day School"), of="ov1")
 
-        assert moves(item) == {(2026,): [("Oakwood Academy", "Oakwood Day School", GONE_BACK)]}
+        assert moves(item) == {(2026, 2025): [("Oakwood Academy", "Oakwood Day School", GONE_BACK)]}
+
+    async def test_a_season_two_before_the_save_is_not_named(self) -> None:
+        item = await the_one(merge("Oakwood Academy", "Oakwood Day School", year=2027), of="ov1", year=2027)
+
+        assert 2025 not in item.unchanged_seasons + [season for change in item.changes for season in change.seasons]
+
+    async def test_a_season_before_the_save_that_is_closed_keeps_its_names(self) -> None:
+        item = await the_one(merge("Oakwood Academy", "Oakwood Day School"), of="ov1", synced=(2027, 2026))
+
+        assert list(moves(item)) == [(2027, 2026)]
+        assert item.unchanged_seasons == [2025]
 
     async def test_closed_seasons_keep_the_name(self) -> None:
         item = await the_one(merge("Oakwood Academy", "Oakwood Day School", year=2023), of="ov1")
 
         assert list(moves(item)) == [(2026, 2025)]
-        assert item.unchanged_seasons == [2023, 2024]
+        assert item.unchanged_seasons == [2022, 2023, 2024]
 
-    async def test_a_save_for_a_season_the_sync_has_not_reached_changes_that_season(self) -> None:
+    async def test_a_save_for_a_season_the_sync_has_not_reached_changes_that_season_and_the_one_before(self) -> None:
         item = await the_one(merge("Oakwood Academy", "Oakwood Day School", year=2027), of="ov1", year=2027)
 
-        assert list(moves(item)) == [(2027,)]
+        assert list(moves(item)) == [(2027, 2026)]
 
     async def test_undoing_the_newer_of_two_choices_brings_the_older_back(self) -> None:
         item = await the_one(
@@ -251,7 +286,7 @@ class TestWhatAnUndoChanges:
             of="ov2",
         )
 
-        assert moves(item) == {(2026,): [("Oakwood Academy", "Riverside Elementary", "Oakwood Day School")]}
+        assert moves(item) == {(2026, 2025): [("Oakwood Academy", "Riverside Elementary", "Oakwood Day School")]}
 
     async def test_undoing_a_replaced_choice_moves_nobody(self) -> None:
         item = await the_one(
@@ -260,7 +295,7 @@ class TestWhatAnUndoChanges:
             of="ov1",
         )
 
-        assert moves(item) == {(2026,): []}
+        assert moves(item) == {(2026, 2025): []}
 
     async def test_undoing_a_choice_an_older_one_already_made_moves_nobody(self) -> None:
         """Nothing newer replaced it, so the page may not blame a later choice."""
@@ -270,17 +305,30 @@ class TestWhatAnUndoChanges:
             of="ov2",
         )
 
-        assert moves(item) == {(2026,): []}
+        assert moves(item) == {(2026, 2025): []}
         assert not item.replaced
 
-    async def test_a_choice_replaced_only_this_season_still_counts_last_season(self) -> None:
+    async def test_a_choice_this_seasons_newer_one_replaced_stops_counting_last_season_too(self) -> None:
         item = await the_one(
             merge("Oakwood Academy", "Oakwood Day School", year=2025),
             mapping("Oakwood Academy", "Riverside Elementary", year=2026),
             of="ov1",
         )
 
-        assert moves(item) == {(2026,): [], (2025,): [("Oakwood Academy", "Oakwood Day School", GONE_BACK)]}
+        assert moves(item) == {(2026, 2025): []}
+
+    async def test_a_newer_choice_for_last_season_still_counts_there(self) -> None:
+        """The registrar changed only last season's name, after a save for this season."""
+        item = await the_one(
+            mapping("Oakwood Academy", "Riverside Elementary", year=2026),
+            merge("Oakwood Academy", "Oakwood Day School", year=2025),
+            of="ov2",
+        )
+
+        assert moves(item) == {
+            (2026,): [],
+            (2025,): [("Oakwood Academy", "Oakwood Day School", "Riverside Elementary")],
+        }
 
     async def test_names_that_reached_it_through_the_undone_choice_stop_one_step_earlier(self) -> None:
         item = await the_one(
@@ -288,7 +336,7 @@ class TestWhatAnUndoChanges:
         )
 
         assert moves(item) == {
-            (2026,): [
+            (2026, 2025): [
                 ("Oakwood Academy", "Oakwood Day School", GONE_BACK),
                 ("The Oaks", "Oakwood Day School", "Oakwood Academy"),
             ]
@@ -307,7 +355,7 @@ class TestWhatAnUndoChanges:
         )
 
         assert moves(item) == {
-            (2026,): [
+            (2026, 2025): [
                 ("Oakwood Academy", "Oakwood Day School", GONE_BACK),
                 ("Oakwood Day School", "Oakwood Day School", "Oakwood Academy"),
             ]
@@ -315,7 +363,7 @@ class TestWhatAnUndoChanges:
         assert item.stays == []
 
     async def test_a_save_newer_than_the_viewed_season_counts_too(self) -> None:
-        """Seen from 2025, but the nightly redoes 2026, where a later mapping already decides."""
+        """Seen from 2025, where the mapping saved for 2026 already decides."""
         item = await the_one(
             merge("Oakwood Academy", "Oakwood Day School", year=2025),
             mapping("Oakwood Academy", "Riverside Elementary", year=2026),
@@ -323,8 +371,8 @@ class TestWhatAnUndoChanges:
             year=2025,
         )
 
-        assert moves(item)[(2026,)] == []
-        assert not item.replaced
+        assert moves(item) == {(2026, 2025): []}
+        assert item.replaced
 
 
 @pytest.mark.asyncio
@@ -361,7 +409,7 @@ class TestUndoingAnApprovalOrARejection:
             item = await the_one(made("Oakwood Academy", year=2025), of="ov1")
 
             assert moves(item) == {(2026, 2025): []}
-            assert item.kept_from is None
+            assert (item.kept_from, item.counts_from) == (None, 2024)
 
     async def test_an_undone_approval_takes_the_name_and_its_spots(self) -> None:
         spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0, year=2027)
@@ -378,14 +426,14 @@ class TestUndoingAnApprovalOrARejection:
         spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0)
         item = await the_one(other, approval("Oakwood Academy"), spot, of="ov2")
 
-        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, False)
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2024, False, False)
 
     async def test_an_approval_of_a_later_season_keeps_the_name_only_from_there(self) -> None:
         item = await the_one(
             approval("Oakwood Academy"), approval("Oakwood Academy", year=2027), of="ov1", synced=(2027, 2026)
         )
 
-        assert (item.kept_from, item.drops_name) == (2027, True)
+        assert (item.kept_from, item.counts_from, item.drops_name) == (2026, 2025, True)
 
     async def test_a_spot_that_stays_keeps_the_name_from_its_own_season(self) -> None:
         """The spots stay while another approval holds, and a place with a spot is a known one."""
@@ -393,26 +441,26 @@ class TestUndoingAnApprovalOrARejection:
         later = approval("Oakwood Academy", year=2027)
         item = await the_one(approval("Oakwood Academy"), spot, later, of="ov1", synced=(2027, 2026))
 
-        assert (item.kept_from, item.drops_name, item.drops_spot) == (2026, False, False)
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, False)
 
     async def test_a_spot_on_the_approval_itself_goes_even_when_the_name_stays(self) -> None:
         created = rename("Oakwood Academy", "Oakwood Academy", lat=37.5, lng=-122.0)
         item = await the_one(approval("Oakwood Academy", year=2025), created, of="ov2")
 
-        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, True)
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2024, False, True)
 
     async def test_a_name_rejected_twice_stays_rejected(self) -> None:
         item = await the_one(rejection("Oakwood Academy", year=2025), rejection("oakwood academy"), of="ov2")
 
-        assert item.kept_from == 2025
-        assert moves(item) == {(2026,): []}
+        assert item.kept_from == 2024
+        assert moves(item) == {(2026, 2025): []}
 
     async def test_a_name_rejected_again_for_a_later_season_is_back_only_before_it(self) -> None:
         later = rejection("Oakwood Academy", year=2027)
-        item = await the_one(rejection("Oakwood Academy"), later, of="ov1", synced=(2027, 2026))
+        item = await the_one(rejection("Oakwood Academy", year=2025), later, of="ov1", synced=(2027, 2026, 2025))
 
-        assert item.kept_from == 2027
-        assert [change.seasons for change in item.changes] == [[2027], [2026]]
+        assert item.kept_from == 2026
+        assert [change.seasons for change in item.changes] == [[2027, 2026], [2025]]
 
 
 EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")

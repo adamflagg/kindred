@@ -37,3 +37,9 @@ def test_a_school_listed_twice_at_one_spot_is_one_place() -> None:
         [_school("Pearmain Middle", "Ambervale", 38.0), _school("Pearmain Middle", "Ambervale", 38.00001)]
     )
     assert data["more_places"] == {}
+
+
+def test_the_s_after_an_apostrophe_stays_small() -> None:
+    data = build_json([_school("PEARMAIN'S MIDDLE", "Ambervale", 38.0), _school("O'FARRELL HIGH", "Ambervale", 38.1)])
+    assert data["lookup"]["pearmain's middle"] == "Pearmain's Middle"
+    assert data["lookup"]["o'farrell high"] == "O'Farrell High"

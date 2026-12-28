@@ -113,6 +113,13 @@ func TestSchoolLevels_ANameStaffDecidedIsLeftAlone(t *testing.T) {
 			},
 			"Pearmain",
 		},
+		"approved for next season, which counts here too": {
+			func(s *geoSeason) {
+				s.override("canonical", categorySchool,
+					map[string]any{"canonical_name": "Pearmain", "year": overrideYear + 1})
+			},
+			"Pearmain",
+		},
 		"rejected": {
 			func(s *geoSeason) {
 				s.override("rejected", categorySchool, map[string]any{"canonical_name": "Pearmain"})
