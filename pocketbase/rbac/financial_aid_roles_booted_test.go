@@ -26,7 +26,6 @@ var financialAidPermissions = []string{
 type bootedRole struct {
 	Name        string
 	Permissions []string
-	IsSystem    bool
 }
 
 // loadBootedRoles reads the roles table of a database built by applying the
@@ -51,11 +50,10 @@ func loadBootedRoles(t *testing.T) map[string]bootedRole {
 		Slug        string `db:"slug"`
 		Name        string `db:"name"`
 		Permissions string `db:"permissions"`
-		IsSystem    bool   `db:"is_system"`
 	}
 	var rows []row
 	if err := db.NewQuery(
-		"SELECT slug, name, COALESCE(permissions, '[]') AS permissions, is_system FROM roles",
+		"SELECT slug, name, COALESCE(permissions, '[]') AS permissions FROM roles",
 	).All(&rows); err != nil {
 		t.Fatalf("read roles from %s: %v", dbPath, err)
 	}
@@ -68,14 +66,14 @@ func loadBootedRoles(t *testing.T) map[string]bootedRole {
 		if err := json.Unmarshal([]byte(r.Permissions), &perms); err != nil {
 			t.Fatalf("role %s permissions %q: %v", r.Slug, r.Permissions, err)
 		}
-		roles[r.Slug] = bootedRole{Name: r.Name, Permissions: perms, IsSystem: r.IsSystem}
+		roles[r.Slug] = bootedRole{Name: r.Name, Permissions: perms}
 	}
 	return roles
 }
 
 // TestBootedRolesCarryFinancialAidGrants proves migrations 1500000185 and
 // 1500000227 and the funding-sources permission migration (D100) and its 2026-10-09 retirement (1500000240) against the
-// booted database: finance holds all five, registrar view+casework only, a system
+// booted database: finance holds all five, registrar view+casework only, the
 // development role holds summary and grantors alone, and no
 // other seeded role picked any of them up. (A fresh database has no exec role;
 // that exec is untouched is proven by pocketbase/pb_sp2/check-role-migration.sh and pinned
@@ -118,9 +116,6 @@ func TestBootedRolesCarryFinancialAidGrants(t *testing.T) {
 		"financial_aid.rules", "financial_aid.summary", "financial_aid.grantors", "financial_aid.funding_sources")
 
 	development := get("development")
-	if !development.IsSystem {
-		t.Error("development must be a system role")
-	}
 	wantDevelopment := []string{"financial_aid.grantors", "financial_aid.summary"}
 	if !slices.Equal(development.Permissions, wantDevelopment) {
 		t.Errorf("development (%q) = %v, want exactly %v (never "+

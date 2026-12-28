@@ -261,7 +261,7 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
         **_RECORD,
         **_keep("description", "display_order", "expanded_by_default", "section_key", "title"),
     },
-    "roles": {**_RECORD, **_keep("description", "is_system", "name", "permissions", "slug")},
+    "roles": {**_RECORD, **_keep("description", "name", "permissions", "slug")},
 }
 
 ID_KINDS = frozenset(ID_BANDS)

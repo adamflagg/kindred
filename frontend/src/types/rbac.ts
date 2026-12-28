@@ -5,7 +5,6 @@ export interface Role extends RecordModel {
   slug: string
   description: string
   permissions: string[]
-  is_system: boolean
 }
 
 export interface UserRole extends RecordModel {

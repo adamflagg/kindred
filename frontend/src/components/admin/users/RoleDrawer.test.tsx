@@ -212,11 +212,6 @@ describe('RoleDrawer', () => {
     expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/family detail/i)
   })
 
-  it('does not badge a system role in the title', () => {
-    renderRoleDrawer('r-bunk')
-    expect(screen.queryByText(/^System$/)).not.toBeInTheDocument()
-  })
-
   it('lets every role be deleted, after naming who loses it', async () => {
     renderRoleDrawer('r-bunk')
     await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
@@ -290,7 +285,6 @@ describe('RoleDrawer', () => {
       slug: 'office-staff',
       description: '',
       permissions: ['sheets.export'],
-      is_system: false,
     })
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('r-new'))
   })

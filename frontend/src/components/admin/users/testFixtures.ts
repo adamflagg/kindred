@@ -8,14 +8,14 @@ import type { UsersPageProps } from './types'
 
 const rec = (o: Record<string, unknown>) =>
   ({ collectionId: 'users', collectionName: 'users', ...o }) as unknown as RecordModel
-const role = (id: string, slug: string, name: string, permissions: string[], is_system: boolean) =>
-  ({ id, slug, name, permissions, is_system, description: `${name} access` }) as unknown as Role
+const role = (id: string, slug: string, name: string, permissions: string[]) =>
+  ({ id, slug, name, permissions, description: `${name} access` }) as unknown as Role
 
 export const ROLES: Role[] = [
-  role('r-exec', 'exec', 'Executive', ['bunking.manage', 'metrics.geo', 'users.manage'], false),
-  role('r-bunk', 'bunking-staff', 'Bunking Staff', ['bunking.manage'], true),
-  role('r-fin', 'finance', 'Finance', ['financial_aid.view', 'sheets.export'], false),
-  role('r-empty', 'hiring-team', 'Hiring Team', ['staff.hiring'], false),
+  role('r-exec', 'exec', 'Executive', ['bunking.manage', 'metrics.geo', 'users.manage']),
+  role('r-bunk', 'bunking-staff', 'Bunking Staff', ['bunking.manage']),
+  role('r-fin', 'finance', 'Finance', ['financial_aid.view', 'sheets.export']),
+  role('r-empty', 'hiring-team', 'Hiring Team', ['staff.hiring']),
 ]
 export const USERS: RecordModel[] = [
   rec({
