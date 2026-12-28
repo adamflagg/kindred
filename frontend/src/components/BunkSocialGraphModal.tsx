@@ -31,6 +31,7 @@ import {
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
   countWithoutConnections,
+  fitBesideLegend,
   getBunkCytoscapeStyles,
   getBunkGradeColors,
 } from './bunkGraphStyles'
@@ -184,6 +185,7 @@ export default function BunkSocialGraphModal({
   onBunkChange,
 }: BunkSocialGraphModalProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const legendRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
   const layoutRef = useRef<cytoscape.Layouts | null>(null)
   const { fetchWithAuth } = useApiWithAuth()
@@ -365,7 +367,7 @@ export default function BunkSocialGraphModal({
 
     layoutRef.current = layout
     layout.on('layoutstop', () => {
-      cy.fit(undefined, 30)
+      fitBesideLegend(cy, legendRef.current)
     })
     layout.run()
 
@@ -403,7 +405,7 @@ export default function BunkSocialGraphModal({
       setTimeout(() => {
         if (!cy.destroyed()) {
           cy.resize()
-          cy.fit()
+          fitBesideLegend(cy, legendRef.current)
         }
       }, 350) // After transition
     }
@@ -471,7 +473,7 @@ export default function BunkSocialGraphModal({
 
   const handleFit = () => {
     if (!cyRef.current) return
-    cyRef.current.fit()
+    fitBesideLegend(cyRef.current, legendRef.current)
   }
 
   // Check if this is an AG bunk or single bunk session
@@ -682,6 +684,7 @@ export default function BunkSocialGraphModal({
 
                 {/* Legend - Collapsible on mobile, fixed on desktop */}
                 <div
+                  ref={legendRef}
                   className={clsx(
                     'bg-card/95 shadow-lodge-sm border-border absolute bottom-2 left-2 rounded-xl border p-2 text-xs backdrop-blur-sm transition-all',
                     'hidden sm:block', // Always show on desktop

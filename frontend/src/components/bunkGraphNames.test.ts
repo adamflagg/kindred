@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
+  fitBesideLegend,
   getBunkCytoscapeStyles,
 } from './bunkGraphStyles'
 
@@ -53,6 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  document.body.replaceChildren()
 })
 
 const NAME_ONLY = {
@@ -92,3 +94,65 @@ it.each([
   // The layout starts from a random spot each time.
   for (let i = 0; i < 10; i++) expect(covered(edges).map((c) => c.who)).toEqual([])
 })
+
+/** The graph in a window of 900 by 600, its legend in the bottom left corner. */
+function fitted(places: Array<[number, number]>, legendWidth = 200) {
+  const sized = (sizes: Record<string, number>) => {
+    const box = document.createElement('div')
+    box.style.padding = '0px'
+    document.body.append(box) // jsdom answers '' for the padding of a box that is on no page
+    for (const [side, value] of Object.entries(sizes)) Object.defineProperty(box, side, { value })
+    return box
+  }
+  const cy = cytoscape({
+    container: sized({ clientWidth: 900, clientHeight: 600 }),
+    layout: { name: 'preset' },
+    style: getBunkCytoscapeStyles(),
+    minZoom: 0.5,
+    maxZoom: 3,
+  })
+  cy.add(buildBunkGraphElements({ nodes: NAMES.slice(0, 4).map(camper), edges: [] }, true))
+  cy.nodes().forEach((n, i) => {
+    const [x = 0, y = 0] = places[i] ?? []
+    n.position({ x, y })
+  })
+  const legend = sized({
+    offsetLeft: 8,
+    offsetTop: 340,
+    offsetWidth: legendWidth,
+    offsetHeight: legendWidth && 250,
+  })
+  fitBesideLegend(cy, legend)
+  const boxes = cy.nodes().map((n) => n.renderedBoundingBox({ includeOverlays: false }))
+  const view = { zoom: cy.zoom(), pan: { ...cy.pan() } }
+  cy.fit(undefined, 30)
+  const plain = { zoom: cy.zoom(), pan: { ...cy.pan() } }
+  cy.destroy()
+  return { boxes, view, plain }
+}
+const WIDE: Array<[number, number]> = [
+  [0, 0],
+  [900, 0],
+  [0, 500],
+  [900, 500],
+]
+
+it('keeps every camper and name clear of the legend, inside the window', () => {
+  for (const box of fitted(WIDE).boxes) {
+    expect(box.x1 >= 208 || box.y2 <= 340).toBe(true)
+    expect(Math.min(box.x1, box.y1)).toBeGreaterThanOrEqual(0)
+    expect(box.x2).toBeLessThanOrEqual(900)
+    expect(box.y2).toBeLessThanOrEqual(600)
+  }
+})
+
+it.each([
+  ['nobody is under the legend', [...WIDE.slice(0, 2), WIDE[3] ?? [0, 0], [450, 500]], 200],
+  ['the legend is closed', WIDE, 0],
+] satisfies Array<[string, Array<[number, number]>, number]>)(
+  'uses the whole window when %s',
+  (_when, places, legendWidth) => {
+    const { view, plain } = fitted(places, legendWidth)
+    expect(view).toEqual(plain)
+  }
+)

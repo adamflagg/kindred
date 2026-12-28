@@ -5,7 +5,13 @@
  * and first-year badge logic can be unit-tested without booting cytoscape.
  */
 
-import type { EdgeSingular, ElementDefinition, NodeSingular, StylesheetStyle } from 'cytoscape'
+import type {
+  Core,
+  EdgeSingular,
+  ElementDefinition,
+  NodeSingular,
+  StylesheetStyle,
+} from 'cytoscape'
 import { BOW_LEFT_STYLE, bowsLeft, resolveEdgeColor } from './graph/cytoscapeStyles'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { sessionName } from '../utils/sessionName'
@@ -130,6 +136,35 @@ export function buildBunkFcoseLayoutOptions(): Record<string, unknown> {
     nodeRepulsion: 20000,
     numIter: 2500,
   }
+}
+
+/**
+ * Fits the graph in its window. The legend lies over the bottom left corner: when a
+ * camper or a name would be under it, the graph takes the room beside it instead.
+ */
+export function fitBesideLegend(cy: Core, legend: HTMLElement | null): void {
+  const padding = 30
+  cy.fit(undefined, padding)
+  if (!legend?.offsetWidth) return
+
+  const right = legend.offsetLeft + legend.offsetWidth
+  const underLegend = cy.nodes().some((node) => {
+    const box = node.renderedBoundingBox({ includeEdges: false, includeOverlays: false })
+    return box.x1 < right && box.y2 > legend.offsetTop
+  })
+  if (!underLegend) return
+
+  const graph = cy.elements().boundingBox()
+  const width = cy.width() - right - 2 * padding
+  const fits = Math.min(width / graph.w, (cy.height() - 2 * padding) / graph.h)
+  const zoom = Math.min(Math.max(fits, cy.minZoom()), cy.maxZoom())
+  cy.viewport({
+    zoom,
+    pan: {
+      x: right + padding + (width - graph.w * zoom) / 2 - graph.x1 * zoom,
+      y: (cy.height() - graph.h * zoom) / 2 - graph.y1 * zoom,
+    },
+  })
 }
 
 /** Map each grade present in a bunk to a color from the light/dark ramp.
