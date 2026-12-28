@@ -28,7 +28,7 @@ const broken = {
   requester_cm_id: '1001',
   target_cm_id: '1002',
   requester_name: 'Pilar Birdsong',
-  target_name: 'Emma Johnson',
+  target_name: 'Quiana Voss',
   bunk_cm_id: '77',
   bunk_name: 'G-1',
   session_cm_id: '1000002',
@@ -43,7 +43,7 @@ const REPORT = {
       {
         source_field: 'share_bunk_with',
         reason_code: 'target_not_in_solver',
-        requester: { cm_id: 1003, name: 'Olivia Chen', grade: 5, gender: 'F' },
+        requester: { cm_id: 1003, name: 'Greta Nakagawa', grade: 5, gender: 'F' },
         requestee: null,
         detail: {},
       },
