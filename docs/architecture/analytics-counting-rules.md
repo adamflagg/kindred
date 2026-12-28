@@ -54,6 +54,8 @@ cancellations, or that compares one season with another.
   names who also signed up on their own counts once. Every other program counts who is enrolled; Hebrew, a child once in each class.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
 - A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
+- **Today > Newly enrolled goes by the calendar day,** midnight to midnight: its "today", its last 7 days and its waitlist joins. On that
+  page the camp day, which starts at 9am, only decides which day of last year a comparison reads.
 
 ### Cancelled in detail
 

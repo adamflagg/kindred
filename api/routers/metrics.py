@@ -50,6 +50,7 @@ from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
 from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, Picked, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.camp_time import pacific_today
 from bunking.graph.social_graph_builder import SocialGraphBuilder
 from bunking.rbac.dependencies import require_any_permission, require_permission
 from bunking.rbac.permissions import Permission
@@ -939,12 +940,13 @@ async def get_today_recent(
     """Today's Recent sign-ups: the last 7 days by Enrolled on, one line per camper per day, newest first, at
     most 6 lines, the window's enrollment count (decisions 37, 40) and the campers who joined a waitlist in it (OQ-122)."""
     picked = read_picked(session_cm_id, duration)
-    camp_today = get_camp_today()
+    # A line's day is the calendar day, so the window ends on the calendar day too, not on the 9am camp day
+    today = pacific_today()
     cache_params = {
         "year": year,
         "session_types": session_types,
         "picked": picked,
-        "camp_today": camp_today,
+        "today": today,
     }
     cached: RecentSignupsResponse | None = metrics_cache.get("today_recent", **cache_params)
     if cached is not None:
@@ -957,7 +959,7 @@ async def get_today_recent(
             year,
             parse_summer_session_types(session_types),
             picked=picked,
-            today=camp_today,
+            today=today,
         ),
     )
     metrics_cache.set("today_recent", result, **cache_params)

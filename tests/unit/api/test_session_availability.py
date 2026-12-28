@@ -9,6 +9,7 @@ Tests verify the availability matrix computation:
 - Config-based grade eligibility
 """
 
+from datetime import date
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -166,6 +167,63 @@ class TestOneMaxAndOneStatusPerSession:
         result = await service.calculate_availability(year=2026, picked=Picked(1001))
 
         assert [s.max for s in result.sessions] == [15]
+
+
+class TestAnAllGenderCabinNobodySleptIn:
+    """The page leaves out an all-gender cabin that is over and held nobody. No other row and no figure moves."""
+
+    ENDED = date(2026, 7, 6)  # the day after the sample sessions' last day
+
+    @pytest.mark.asyncio
+    async def test_it_has_no_row_once_it_is_over(self, service, mock_repository, sample_sessions):
+        slept_in = create_mock_session(2002, "AG Session 2", session_type="ag", parent_id=1002)
+        mock_repository.fetch_sessions.return_value = {**sample_sessions, 2002: slept_in}
+        mock_repository.fetch_attendees_with_persons.return_value = campers(2002, 3000001, girls=2)
+
+        result = await service.calculate_availability(year=2026, today=self.ENDED)
+
+        assert [a.session_cm_id for a in result.ag_sessions] == [2002]
+
+    @pytest.mark.asyncio
+    async def test_its_row_stays_through_its_last_day(self, service, mock_repository, sample_sessions):
+        """Until then staff read it as places to fill."""
+        mock_repository.fetch_sessions.return_value = sample_sessions
+
+        result = await service.calculate_availability(year=2026, today=date(2026, 7, 5))
+
+        assert [a.session_cm_id for a in result.ag_sessions] == [2001]
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_someone_still_waits_for_keeps_its_row(self, service, mock_repository, sample_sessions):
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_attendees_with_persons.return_value = campers(2001, 3000001, girls=1, status="waitlisted")
+
+        result = await service.calculate_availability(year=2026, today=self.ENDED)
+
+        assert [(a.enrolled, a.waitlisted) for a in result.ag_sessions] == [(0, 1)]
+
+    @pytest.mark.asyncio
+    async def test_its_session_keeps_the_same_figures(self, service, mock_repository, sample_sessions):
+        """The cabin's Max stays in its session's, and an empty session that is over keeps its row."""
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=5)
+        mock_repository.fetch_attendees_with_persons.return_value = campers(1001, 3000001, girls=2, boys=1)
+
+        every = await service.calculate_availability(year=2026)
+        page = await service.calculate_availability(year=2026, today=self.ENDED)
+
+        assert page.ag_sessions == []
+        assert page.sessions == every.sessions
+        assert page.sessions[0].max == 15
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_with_no_readable_last_day_keeps_its_row(self, service, mock_repository, sample_sessions):
+        sample_sessions[2001].end_date = ""
+        mock_repository.fetch_sessions.return_value = sample_sessions
+
+        result = await service.calculate_availability(year=2026, today=self.ENDED)
+
+        assert [a.session_cm_id for a in result.ag_sessions] == [2001]
 
 
 # ============================================================================

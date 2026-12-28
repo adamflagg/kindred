@@ -7,8 +7,10 @@ for the whole session against its typed Max (``session_max``). The bunk plan is 
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from bunking.camp_time import pacific_day
 from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -40,6 +42,15 @@ from api.utils.session_metrics import (
 logger = get_logger(__name__)
 
 
+def _stood_empty(cabin: Any, campers: int, today: date) -> bool:
+    """An all-gender cabin that is over, and nobody was enrolled in it or waiting for it.
+
+    Until its last day it stays on the page, as places to fill.
+    """
+    last_day = pacific_day(str(getattr(cabin, "end_date", "") or "")[:10])
+    return not campers and last_day is not None and last_day < today
+
+
 class SessionAvailabilityService:
     """Computes the session availability matrix from enrollment and each session's Max."""
 
@@ -53,8 +64,13 @@ class SessionAvailabilityService:
         year: int,
         session_types: list[str] | None = None,
         picked: Picked = Picked(),
+        today: date | None = None,
     ) -> SessionAvailabilityResponse:
-        """Calculate session availability matrix for a year."""
+        """Calculate session availability matrix for a year.
+
+        With ``today``, as the Availability page asks, an all-gender cabin nobody slept in has no row (``_stood_empty``).
+        Today reads every cabin: its AG line also carries last year's campers.
+        """
         effective_types = session_types if session_types is not None else self._DEFAULT_SESSION_TYPES
 
         sessions, attendees, config_records = await asyncio.gather(
@@ -118,6 +134,8 @@ class SessionAvailabilityService:
                 ag_max = cabin_max(configs, cm_id)
                 # An empty cabin CampMinder dropped, with no Max or a 0: it adds nothing to its session's Max
                 if never_ran(session, ag_max or None, held(cm_id)):
+                    continue
+                if today is not None and _stood_empty(session, held(cm_id), today):
                     continue
                 parent = sessions.get(as_int(getattr(session, "parent_id", None)) or 0)
                 ag_enrolled = count(cm_id, "enrolled_total")

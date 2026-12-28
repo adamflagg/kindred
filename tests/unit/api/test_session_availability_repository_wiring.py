@@ -9,6 +9,7 @@ its siblings in metrics.py already used
 ``_create_repository()`` for the direct-SQL route (measured 82ms).
 """
 
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -64,3 +65,22 @@ async def test_session_availability_shares_metrics_factory() -> None:
     assert getattr(session_availability, "_create_repository") is getattr(  # noqa: B009
         metrics, "_create_repository"
     )
+
+
+@pytest.mark.asyncio
+async def test_session_availability_reads_the_calendar_day_in_california() -> None:
+    """8:10 am Pacific on July 6: a cabin whose last day was July 5 is over."""
+    from api.routers import session_availability
+
+    with (
+        patch("api.routers.session_availability._create_repository", return_value=object()),
+        patch("api.routers.session_availability.SessionAvailabilityService") as mock_service_cls,
+        patch("bunking.camp_time._utcnow", return_value=datetime(2026, 7, 6, 15, 10, tzinfo=UTC)),
+    ):
+        mock_service_cls.return_value.calculate_availability = AsyncMock(return_value=object())
+        await session_availability.get_session_availability(
+            year=2026, session_types=None, session_cm_id=None, duration=None, user=_fake_user()
+        )
+        call = mock_service_cls.return_value.calculate_availability.await_args
+
+    assert call.kwargs.get("today") == date(2026, 7, 6)

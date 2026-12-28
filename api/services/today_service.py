@@ -26,7 +26,8 @@ A length picked is a plain filter (owner, 2026-12-23): the rows of that length, 
 is with none picked. The headline and Pace compare the whole length (``compare_length``).
 
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
-day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
+day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. "Today" here is the calendar
+day (``pacific_today``), as each line's day is; Session fill's comparison keeps the 9am camp day. A last footer line
 counts the campers who joined a waitlist in the same window (OQ-122): the day they joined
 the waitlist, from status history (``detected_at``), read the same camp-time way. Waitlist joins are counted, not listed.
 """
@@ -52,7 +53,7 @@ from api.schemas.today import (
     TodaySessionsResponse,
     TodayTotal,
 )
-from api.services.camp_calendar import get_camp_today, pacific_day
+from api.services.camp_calendar import pacific_day
 from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import is_new_camper
 from api.services.forecast_comparison import (
@@ -107,6 +108,7 @@ from api.utils.session_metrics import (
     teen_config_key,
     teen_display_name,
 )
+from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 from bunking.session_order import session_rank
 
@@ -484,7 +486,7 @@ def count_waitlist_joins(
     attendees: Iterable[Any] = (),
     in_scope: set[int] | None = None,
 ) -> int:
-    """Distinct campers who joined a waitlist in the last 7 camp days (the enrollment lines' window).
+    """Distinct campers who joined a waitlist in the last 7 days (the enrollment lines' window).
 
     A join is the day the sync first saw them waitlisted, or their registration day when they were waitlisted
     before the first sync saw them. Two kinds of evidence, either of which counts a camper once:
@@ -771,7 +773,7 @@ class TodayService:
         picked: Picked = Picked(),
         today: date | None = None,
     ) -> RecentSignupsResponse:
-        camp_today = today if today is not None else get_camp_today()
+        today = today if today is not None else pacific_today()
         sessions, attendees, other_attendees, status_history = await asyncio.gather(
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_attendees_with_persons(year, status_filter="enrolled"),
@@ -785,15 +787,15 @@ class TodayService:
         summer_attendees = [
             a for a in attendees if as_int(getattr(get_session_from_expand(a), "cm_id", None)) in summer
         ]
-        lines, enrollments = build_recent_lines(summer_attendees, sessions, camp_today, in_scope=scope)
+        lines, enrollments = build_recent_lines(summer_attendees, sessions, today, in_scope=scope)
         return RecentSignupsResponse(
             year=year,
-            since=(camp_today - timedelta(days=RECENT_DAYS - 1)).isoformat(),
-            today=camp_today.isoformat(),
+            since=(today - timedelta(days=RECENT_DAYS - 1)).isoformat(),
+            today=today.isoformat(),
             session_types=types_by_name({sid: sessions[sid] for sid in summer if sid in sessions}),
             lines=lines,
             enrollments=enrollments,
             waitlist_joins=count_waitlist_joins(
-                status_history, camp_today, attendees=[*attendees, *other_attendees], in_scope=scope
+                status_history, today, attendees=[*attendees, *other_attendees], in_scope=scope
             ),
         )
