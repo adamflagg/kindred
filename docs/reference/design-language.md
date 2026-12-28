@@ -216,6 +216,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - `DataTable` titles a string cell with its own words automatically. Pass `DataColumn.title(row)` when the cell shows a short form ("FC2" titled "Family Camp 2") or rich content.
 - Outside a grid cell, wrap the text in `Cut` (`kit/Cut.tsx`, `KIT_CUT`).
+- **A name in a series keeps its last letter: `Cut keepLast`** (owner, 2026-12-28). When the last word is one letter or a number, a name that does not fit is cut before it ("Maple Downst… A", "Maple Downst… B"), so two rooms of one house stay apart. Any other name is cut at its end. The weekend board's card uses it; `as="h3"` keeps the card's heading.
 - A native `title` is allowed under the accessibility policy (§15) and costs nothing. Set it always rather than measuring overflow.
 
 - **A column of sentences wraps (rule 28, `DataColumn.wrap`).** Form intake's On the aid form, Sessions and What to do (B3, owner 2026-12-08: "text wraps instead of truncating") are read, not scanned, so they wrap and the row grows past 30px. A wrapped cell never truncates, so it needs no title for cut words; it may still carry one with the whole sentence. Use it only where the owner approved a mock that wraps: every other column stays one line (§8). Three cells of the Requests grid wrap without it (owner, 2026-12-27: their words are not cut): a session name longer than the Session column, the "incl. match $500" line under R1, and "pending $400" in R3.

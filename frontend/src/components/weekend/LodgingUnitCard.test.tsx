@@ -2873,6 +2873,18 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
     expect(name).toHaveAttribute('title', 'Maple Downstairs B')
   })
 
+  it('cuts a long name before its last letter, so two rooms of one house stay apart', () => {
+    renderUnit({ name: 'Maple Downstairs B', bathroom: 'private', has_power: true, has_ac: true })
+    const name = screen.getByRole('heading', { name: 'Maple Downstairs B' })
+    expect(name.querySelector('[data-cut-tail]')).toHaveAttribute('data-cut-tail', '… B')
+  })
+
+  it('cuts any other long name at its end', () => {
+    renderUnit({ name: 'The Sycamore Loft by the Creek', bathroom: 'private', has_power: true })
+    const name = screen.getByRole('heading', { name: 'The Sycamore Loft by the Creek' })
+    expect(name.querySelector('[data-cut-tail]')).toBeNull()
+  })
+
   it('draws only what the room actually has', () => {
     const { container } = renderUnit({
       bathroom: 'shared',
