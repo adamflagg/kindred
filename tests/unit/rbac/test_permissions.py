@@ -26,7 +26,6 @@ class TestPermissionConstants:
     def test_expected_permissions_exist(self):
         expected = {
             "bunking.manage",
-            "financial_aid.casework",
             "financial_aid.grantors",
             "financial_aid.rules",
             "financial_aid.summary",
@@ -41,7 +40,6 @@ class TestPermissionConstants:
 
     def test_permission_class_attributes_match_values(self):
         assert Permission.BUNKING_MANAGE == "bunking.manage"
-        assert Permission.FINANCIAL_AID_CASEWORK == "financial_aid.casework"
         assert Permission.FINANCIAL_AID_GRANTORS == "financial_aid.grantors"
         assert Permission.FINANCIAL_AID_RULES == "financial_aid.rules"
         assert Permission.FINANCIAL_AID_SUMMARY == "financial_aid.summary"
@@ -176,8 +174,7 @@ class TestPermissionInfo:
             assert not re.search(r"\b[a-z_]+\.[a-z_]+\b", text), code
 
     def test_add_on_permissions_say_they_only_add(self):
-        for code in ("financial_aid.casework", "financial_aid.rules"):
-            assert "only adds" in PERMISSION_DESCRIPTIONS[code], code
+        assert "only adds" in PERMISSION_DESCRIPTIONS["financial_aid.rules"]
         assert "Scenarios" in PERMISSION_DESCRIPTIONS["financial_aid.rules"]
 
     def test_bunking_manage_does_not_claim_to_open_the_boards(self):
@@ -202,8 +199,8 @@ class TestPermissionInfo:
         does = {
             # Weekend's medical answers, and the top bar's buttons (AppLayout.tsx).
             "bunking.manage": ("medical answers", "Upload and Refresh"),
-            # AidFormIntakePage.tsx works its rows for casework.
-            "financial_aid.casework": ("Form intake",),
+            # Both halves (ruling 310): it opens Camperships, and works a family's aid there, Form intake's rows too.
+            "financial_aid.view": ("Opens Camperships", "each family's aid", "work on it", "Form intake"),
             # Round 3 approval on a household page, reclassify in To place, every funder in Funders.
             "financial_aid.rules": ("appeals", "funder", "counts as"),
             "financial_aid.grantors": ("no menu leads there",),
@@ -215,6 +212,13 @@ class TestPermissionInfo:
         for code, words in does.items():
             for word in words:
                 assert word in PERMISSION_DESCRIPTIONS[code], (code, word)
+
+    def test_casework_is_one_permission(self):
+        """Owner ruling 310: seeing each family's aid and working on it are one permission, under the view code."""
+        info = PERMISSION_INFO["financial_aid.view"]
+        assert (info.short, info.label) == ("Casework", "Camperships: casework")
+        words = [*PERMISSION_DESCRIPTIONS.values(), *(i.label for i in PERMISSION_INFO.values())]
+        assert [w for w in words if re.search(r"family[- ]detail", w, re.IGNORECASE)] == []
 
     def test_users_manage_does_not_claim_the_last_active_column(self):
         """Everybody who opens Users sees it (ruling 311)."""

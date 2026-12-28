@@ -1191,7 +1191,7 @@ def test_a_closed_seasons_finished_rounds_are_not_live_on_the_bar() -> None:
         _closed(_row("reqwaiting000001", 1000003, _round(1, "needs_offer", ask=800.0))),
     ]
     assert [r.stage.code for r in rows if r.stage] == ["posted", "accepted", "closed"]  # the words stay
-    stages = build_today(_inputs(rows), casework=True, finance=True, view=True).stages
+    stages = build_today(_inputs(rows), casework=True, finance=True).stages
     assert stages is not None
     assert (stages.needs_offer, stages.pending_approval, stages.waiting_on_family, stages.on_hold) == (0, 0, 0, 0)
     assert (stages.accepted, stages.live, stages.offered, stages.families) == (0, 0, 0, 0)
@@ -1430,14 +1430,7 @@ def test_posted_this_week_is_finance_only() -> None:
     assert build_today(_inputs(rows), casework=True, finance=False).posted_this_week is None
 
 
-# --- Final review: the view-only hero, and a development read that prices nothing ------------------------------
-
-
-def test_a_view_only_caller_gets_the_registrar_hero() -> None:
-    """Spec §2, §9.3: view only sees the registrar hero, read only."""
-    out = build_today(_inputs([]), casework=False, finance=False, view=True)
-    assert out.stages is not None
-    assert (out.casework, out.finance, out.development) == (None, None, None)
+# --- Final review: a development read that prices nothing ------------------------------
 
 
 def test_a_development_only_caller_gets_no_hero_stages() -> None:
@@ -1465,18 +1458,6 @@ async def test_a_development_only_read_never_prices_the_season() -> None:
     # Audit D8: named as CampMinder writes the description (the fake's "(as written)"), not by its key.
     assert _line(out.development, "needs_group").names == ["Scholarship Other (as written)"]
     assert (out.stages, out.casework, out.finance) == (None, None, None)
-
-
-@pytest.mark.asyncio
-async def test_a_view_only_read_prices_the_season_for_its_hero() -> None:
-    store = FakeDecisionsStore()
-    seed_request(store, "reqemma00000001")
-    out = await _service(store, _Grants(_grants(year=YEAR)), _Drafts(None), _Ledger()).read(
-        YEAR, casework=False, finance=False, view=True
-    )
-    assert out.stages is not None
-    assert out.stages.families == 1
-    assert (out.casework, out.finance, out.development) == (None, None, None)
 
 
 # --- Final review: an undated post still counts, so the last point is the budget's Posted ---------------------

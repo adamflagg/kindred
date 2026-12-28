@@ -34,7 +34,6 @@ from bunking.rbac.permissions import ALL_PERMISSIONS, Permission
 FINANCIAL_AID_PERMISSIONS: frozenset[str] = frozenset(
     {
         Permission.FINANCIAL_AID_VIEW,
-        Permission.FINANCIAL_AID_CASEWORK,
         Permission.FINANCIAL_AID_GRANTORS,
         Permission.FINANCIAL_AID_RULES,
         Permission.FINANCIAL_AID_SUMMARY,
@@ -59,7 +58,6 @@ PERSONAS: Mapping[str, frozenset[str]] = MappingProxyType(
                 Permission.METRICS_GEO,
                 Permission.REGISTRATION_MANAGE,
                 Permission.FINANCIAL_AID_VIEW,
-                Permission.FINANCIAL_AID_CASEWORK,
             }
         ),
         PERSONA_FINANCE: frozenset(

@@ -62,7 +62,7 @@ class JumpIndexResponse(BaseModel):
 # --- Today (§6.4, D24) --------------------------------------------------------------------------------
 
 TodayKey = Literal[
-    # casework (financial_aid.casework)
+    # casework (financial_aid.view)
     "needs_offer",
     "holds",
     "waiting_on_family",
@@ -244,9 +244,9 @@ class LastSeasonRefundsOut(BaseModel):
 
 
 class TodayResponse(BaseModel):
-    """Today's sections follow the user's permissions: casework None without financial_aid.casework,
+    """Today's sections follow the user's permissions: casework None without financial_aid.view,
     finance None without financial_aid.rules, development None without financial_aid.grantors or .summary.
-    stages: casework, finance or view callers (the hero bar); None for a development-only caller.
+    stages: casework or finance callers (the hero bar); None for a development-only caller.
     posted_by_week: finance only (Committed by week); built from the priced rows the budget counts, so its last
     point is the budget's Posted.
     posted_this_week: finance only (This week's "Posted in CM"), from the same rows, by posted_on.

@@ -1048,16 +1048,13 @@ def last_season_refunds(year: int, due: Mapping[str, RefundDue], today: date) ->
     )
 
 
-def build_today(
-    inputs: TodayInputs, *, casework: bool, finance: bool, development: bool = False, view: bool = False
-) -> TodayResponse:
-    """`view`: the caller holds financial_aid.view, so a view-only page still draws the registrar hero (spec §2, §9.3).
-    A development-only caller gets no stages."""
+def build_today(inputs: TodayInputs, *, casework: bool, finance: bool, development: bool = False) -> TodayResponse:
+    """A development-only caller gets no stages."""
     return TodayResponse(
         year=inputs.year,
         casework=_casework(inputs) if casework else None,
         finance=_finance(inputs) if finance else None,
-        stages=_stages(inputs) if casework or finance or view else None,
+        stages=_stages(inputs) if casework or finance else None,
         development=_development(inputs) if development else None,
         posted_by_week=_posted_by_week(inputs) if finance else None,
         posted_this_week=_posted_this_week(inputs) if finance else None,
@@ -1142,21 +1139,18 @@ class TodayService:
         self._labels = labels
         self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
 
-    async def read(
-        self, year: int, *, casework: bool, finance: bool, development: bool = False, view: bool = False
-    ) -> TodayResponse:
-        if not (casework or finance or development or view):
+    async def read(self, year: int, *, casework: bool, finance: bool, development: bool = False) -> TodayResponse:
+        if not (casework or finance or development):
             return TodayResponse(year=year, casework=None, finance=None)
         # One scope for the whole read (aid_build_reads; Today writes nothing): the grants register, the two
         # description reads and To place's line details all read who pays (who-pays spec §5a), so each who-pays table
         # (and each other shared read) is read once per Today, not once per reader. A season build opens its own.
         with build_scoped_reads():
-            return await self._read(year, casework=casework, finance=finance, development=development, view=view)
+            return await self._read(year, casework=casework, finance=finance, development=development)
 
-    async def _read(self, year: int, *, casework: bool, finance: bool, development: bool, view: bool) -> TodayResponse:
+    async def _read(self, year: int, *, casework: bool, finance: bool, development: bool) -> TodayResponse:
         # A development-only caller gets funder upkeep alone: no family line and no hero stages, so the season is
-        # never priced for it. View needs the season for the registrar hero (spec §2, §9.3).
-        priced = casework or finance or view
+        # never priced for it.
         named = casework or finance  # the lines that name households (and their campers, for the drawer)
         shared = OneGrantsLoad(self._grants, year)
         decisions = FinancialAidDecisionsService(
@@ -1179,7 +1173,7 @@ class TodayService:
             (unclassified, named_sources),
             never_labels,
         ) = await asyncio.gather(
-            decisions.named_season(year) if named else _season_only(decisions, year) if priced else _none(),
+            decisions.named_season(year) if named else _none(),
             shared.read(),
             _draft_sections(self._rules, year) if finance else _none(),
             _descriptions(self._ledger, year) if finance or development else _no_descriptions(),
@@ -1226,7 +1220,7 @@ class TodayService:
         )
         if done:
             inputs = _closed_inputs(inputs)
-        out = build_today(inputs, casework=casework, finance=finance, development=development, view=view)
+        out = build_today(inputs, casework=casework, finance=finance, development=development)
         # Decide walk #50: the people who work To reverse and Not reconciled hear, from Sept 15, that the prior season
         # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
         closing = await self._closing_season(inputs.today, year) if casework else None
@@ -1352,5 +1346,5 @@ async def _no_descriptions() -> tuple[list[UnclassifiedSource], dict[str, NamedS
 
 
 async def _season_only(decisions: FinancialAidDecisionsService, year: int) -> tuple[Season, Names]:
-    """A view-only caller's season: the hero's stages need no family or camper name, so none is read."""
+    """The season for its figures alone: they need no family or camper name, so none is read."""
     return await decisions.season(year), ({}, {})

@@ -56,8 +56,8 @@ def _client(user: AuthUser, stub: MagicMock) -> Iterator[TestClient]:
 def test_both_writes_need_casework() -> None:
     from api.routers import financial_aid as r
 
-    assert_requires_permission(r.review_intake_gaps, Permission.FINANCIAL_AID_CASEWORK)
-    assert_requires_permission(r.reopen_intake_gaps, Permission.FINANCIAL_AID_CASEWORK)
+    assert_requires_permission(r.review_intake_gaps, Permission.FINANCIAL_AID_VIEW)
+    assert_requires_permission(r.reopen_intake_gaps, Permission.FINANCIAL_AID_VIEW)
 
 
 @pytest.mark.parametrize(

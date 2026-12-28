@@ -183,13 +183,13 @@ def test_every_handler_declares_its_permission() -> None:
         (r.list_aid_applications, Permission.FINANCIAL_AID_VIEW),
         (r.get_aid_application, Permission.FINANCIAL_AID_VIEW),
         (r.list_aid_requests, Permission.FINANCIAL_AID_VIEW),
-        (r.add_aid_correction, Permission.FINANCIAL_AID_CASEWORK),
-        (r.use_aid_form, Permission.FINANCIAL_AID_CASEWORK),
-        (r.resolve_aid_request_session, Permission.FINANCIAL_AID_CASEWORK),
-        (r.mark_aid_request_duplicate, Permission.FINANCIAL_AID_CASEWORK),
-        (r.set_aid_request_headcount, Permission.FINANCIAL_AID_CASEWORK),
-        (r.set_aid_request_payer_shares, Permission.FINANCIAL_AID_CASEWORK),
-        (r.set_aid_request_household_share, Permission.FINANCIAL_AID_CASEWORK),
+        (r.add_aid_correction, Permission.FINANCIAL_AID_VIEW),
+        (r.use_aid_form, Permission.FINANCIAL_AID_VIEW),
+        (r.resolve_aid_request_session, Permission.FINANCIAL_AID_VIEW),
+        (r.mark_aid_request_duplicate, Permission.FINANCIAL_AID_VIEW),
+        (r.set_aid_request_headcount, Permission.FINANCIAL_AID_VIEW),
+        (r.set_aid_request_payer_shares, Permission.FINANCIAL_AID_VIEW),
+        (r.set_aid_request_household_share, Permission.FINANCIAL_AID_VIEW),
     ):
         assert_requires_permission(endpoint, permission)
 

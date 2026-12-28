@@ -143,7 +143,7 @@ func TestViewAsRoutesWriteStartAndStop(t *testing.T) {
 	}
 	const session = "3f2a9c1e-5b7d-4e2a-9c11-000000000001"
 	start := `{"session_id":"` + session + `","persona":"Registrar",` +
-		`"permissions":["financial_aid.view","financial_aid.casework","financial_aid.view"]}`
+		`"permissions":["financial_aid.view","financial_aid.rules","financial_aid.view"]}`
 	scenarios := []tests.ApiScenario{
 		{
 			Name: "an admin starting a preview", Method: http.MethodPost, URL: audit.ViewAsStartPath,
@@ -153,7 +153,7 @@ func TestViewAsRoutesWriteStartAndStop(t *testing.T) {
 				expect(t, row, map[string]string{"action": "view_as_start", "session_id": session, "actor_email": adminEmail})
 				detail := audittest.JSON(t, row, "detail")
 				perms, _ := json.Marshal(detail["permissions"])
-				if detail["persona"] != "Registrar" || string(perms) != `["financial_aid.casework","financial_aid.view"]` {
+				if detail["persona"] != "Registrar" || string(perms) != `["financial_aid.rules","financial_aid.view"]` {
 					t.Errorf("detail = %v", detail)
 				}
 			},
