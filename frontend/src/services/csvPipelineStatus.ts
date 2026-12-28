@@ -13,6 +13,8 @@ export interface SyncJobStatus {
 export interface MatchingStatus extends SyncJobStatus {
   created: number
   skipped: number
+  /** A run since the last good one failed. After a restart the payload holds only that good one. */
+  lastRunFailed?: true
 }
 
 export interface DebugPipelineRun {
@@ -59,6 +61,10 @@ const CLOCK_SKEW_TOLERANCE_MS = 2 * 60_000
 // never started, or a restart of the server took it away. A run that is there says itself how it goes,
 // however long it takes.
 const MATCHING_START_MAX_MS = 10 * 60_000
+
+// The upload's own matching run starts within seconds of its import's end: the server runs the two
+// back to back. A run that starts later is someone's press or a scheduled one.
+const OWN_MATCHING_GAP_MS = 60_000
 
 export const CSV_UPLOAD_STORAGE_KEY = 'csvUploadStartedAt'
 
@@ -160,7 +166,7 @@ function phaseAfterImport(
   if (matching) {
     const startedAfterMs = new Date(matching.startedAt).getTime() - importedMs
     // Another run has taken over the status, so this upload's own ended long ago.
-    if (startedAfterMs > CSV_UPLOAD_PROXIMITY_MS) return { phase: 'idle' }
+    if (startedAfterMs > OWN_MATCHING_GAP_MS) return { phase: 'idle' }
     // One from before the import still holds the matcher when its start is earlier: this one waits.
     if (matching.status === 'running') return { phase: 'matching', startedAt: matching.startedAt }
     if (startedAfterMs >= 0) {
@@ -178,7 +184,16 @@ function phaseAfterImport(
   }
 
   // The matcher can finish after a restart of the server lost its run; its trace row still says so.
-  if (debug && isSince(debug, sync.startedAt)) return doneFromDebug(debug)
+  // A failed run leaves a row too, and its own reason is gone by then.
+  if (debug && isSince(debug, sync.startedAt)) {
+    if (!matching?.lastRunFailed) return doneFromDebug(debug)
+    return {
+      phase: 'error',
+      step: 'matching',
+      finishedAt: debug.created,
+      message: 'The matching service ran into an error.',
+    }
+  }
   if (Date.now() - importedMs > MATCHING_START_MAX_MS) {
     return {
       phase: 'error',
@@ -200,7 +215,8 @@ function doneFromMatching(matching: MatchingStatus, debug: DebugPipelineRun | nu
   const nothingNew = matching.created + matching.skipped === 0
   return {
     phase: 'done',
-    runId: matching.startedAt,
+    // One spelling: the live status and the one read back after a restart write the time differently.
+    runId: new Date(matching.startedAt).toISOString(),
     finishedAt: matching.finishedAt ?? matching.startedAt,
     counts: nothingNew ? { total: 0, autoMatched: 0, needReview: 0 } : null,
   }
@@ -240,6 +256,7 @@ interface RawSyncEntry {
   start_time?: string
   end_time?: string
   error?: string
+  last_run_failed?: boolean
   summary?: { created?: number; skipped?: number }
 }
 
@@ -287,8 +304,14 @@ export function matchingFromPayload(payload: SyncStatusPayload | null): Matching
   const entry: unknown = payload?.process_requests
   const job = jobFromEntry('process_requests', entry)
   if (!job) return null
-  const { summary } = entry as RawSyncEntry
-  return { ...job, created: summary?.created ?? 0, skipped: summary?.skipped ?? 0 }
+  const { summary, last_run_failed } = entry as RawSyncEntry
+  const run: MatchingStatus = {
+    ...job,
+    created: summary?.created ?? 0,
+    skipped: summary?.skipped ?? 0,
+  }
+  if (last_run_failed) run.lastRunFailed = true
+  return run
 }
 
 // The payload's type says an entry is there; the wire does not promise it.

@@ -356,6 +356,41 @@ describe("derivePhase, with the matching run's own status", () => {
     expect(phase(240, failed)).toEqual({ phase: 'idle' })
   })
 
+  it('does not take a run someone started a few minutes later for its own', () => {
+    // The upload's own run follows its import within seconds. This is a press of Process Requests.
+    const press = matching(1, { status: 'failed', finishedAt: ago(0.5), error: 'Not ours.' })
+    expect(phase(5, press)).toEqual({ phase: 'idle' })
+  })
+
+  it('stays failed after a restart, which gives back only the last good run', () => {
+    // The payload then holds a run from before the import, and says that a later one failed.
+    const good = matching(300, { status: 'completed', finishedAt: ago(299), lastRunFailed: true })
+    const itsRow = row(58)
+    expect(phase(60, good, itsRow)).toEqual({
+      phase: 'error',
+      step: 'matching',
+      finishedAt: itsRow.created,
+      message: 'The matching service ran into an error.',
+    })
+  })
+
+  it('keeps one id for a run, however the server writes its start', () => {
+    // Live it has nanoseconds and an offset; read back after a restart it has milliseconds in UTC.
+    const importedAt = '2026-04-27T17:00:00Z'
+    const sync: SyncJobStatus = {
+      name: 'bunk_requests',
+      status: 'completed',
+      startedAt: importedAt,
+      finishedAt: importedAt,
+    }
+    const id = (startedAt: string) => {
+      const run = matching(0, { status: 'completed', startedAt, finishedAt: startedAt })
+      const result = derivePhase(sync, null, importedAt, false, run)
+      return result.phase === 'done' ? result.runId : result.phase
+    }
+    expect(id('2026-04-27T10:00:01.123456789-07:00')).toBe(id('2026-04-27T17:00:01.123Z'))
+  })
+
   it('says matching was cut off when no run follows the import', () => {
     expect(phase(15, null)).toMatchObject({ phase: 'error', step: 'matching' })
   })
@@ -386,6 +421,13 @@ describe('matchingFromPayload', () => {
       finishedAt: '2026-04-27T19:04:00Z',
       created: 5,
       skipped: 2,
+    })
+  })
+
+  it('says when a run since the last good one failed', () => {
+    const start_time = '2026-04-27T19:02:01Z'
+    expect(read({ status: 'success', start_time, last_run_failed: true })).toMatchObject({
+      lastRunFailed: true,
     })
   })
 

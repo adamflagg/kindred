@@ -62,7 +62,13 @@ export function useCsvPipelineStatus() {
       const uploadQueued = uploadQueuedInPayload(syncResult.value)
       followQueuedUpload(sync, uploadQueued)
       const matching = matchingFromPayload(syncResult.value)
-      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued, matching)
+      const phase = derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued, matching)
+      // "Done" ends the polling, so a run whose numbers could not be read is asked about again. The
+      // line keeps what it said until then.
+      if (debugResult.status === 'rejected' && phase.phase === 'done' && phase.counts === null) {
+        throw debugResult.reason
+      }
+      return phase
     },
     refetchInterval: (q) => pollIntervalForPhase(q.state.data?.phase),
     staleTime: STALE_TIME_MS,

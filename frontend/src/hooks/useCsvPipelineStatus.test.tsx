@@ -186,6 +186,30 @@ describe('useCsvPipelineStatus', () => {
     )
   })
 
+  it('does not call a run done without its numbers when only the read of them failed', async () => {
+    const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString()
+    localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, at(60))
+    const payload = {
+      bunk_requests: { status: 'success', start_time: at(59), end_time: at(50) },
+      process_requests: {
+        status: 'success',
+        start_time: at(49),
+        end_time: at(40),
+        summary: { created: 12 },
+      },
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = vi.fn(async (url: string) =>
+      url.includes('sync/status')
+        ? ({ ok: true, json: async () => payload } as Response)
+        : ({ ok: false, status: 500 } as Response)
+    )
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.isFetched).toBe(true))
+    expect(result.current.isError).toBe(true)
+    expect(result.current.data).toBeUndefined()
+  })
+
   it('returns done phase with mapped counts when fresh debug row exists and CSV context present', async () => {
     const startedAt = new Date(Date.now() - 5 * 60_000).toISOString()
     const finishedAt = new Date(Date.now() - 3 * 60_000).toISOString()
