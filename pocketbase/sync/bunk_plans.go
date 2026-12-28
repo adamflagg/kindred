@@ -461,11 +461,14 @@ func (s *BunkPlansSync) createBunkPlan(planID, bunkCMID, sessionCMID int, name, 
 	yearScopedKey := fmt.Sprintf("%s|%d", key, year)
 	if existing := s.existingPlans[yearScopedKey]; existing == nil {
 		// Fetch the newly created record to add to cache
-		// Use the relation fields to find the record
-		filter := fmt.Sprintf("bunk = {:bunk} && session = {:session} && year = %d", year)
+		// Use the relation fields and the plan's ID to find the record: another plan may cover the same two
+		filter := fmt.Sprintf("bunk = {:bunk} && session = {:session} && cm_id = %d && year = %d", planID, year)
 		records, err := s.App.FindRecordsByFilter("bunk_plans", filter, "", 1, 0,
 			dbx.Params{"bunk": recordData["bunk"], "session": recordData["session"]})
-		if err == nil && len(records) > 0 {
+		if err != nil {
+			return s.lookupFailed("bunk_plans", planID, err)
+		}
+		if len(records) > 0 {
 			s.existingPlans[yearScopedKey] = records[0]
 		}
 	}

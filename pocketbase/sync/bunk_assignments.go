@@ -170,10 +170,6 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		// Don't fail the sync if checkpoint fails
 	}
 
-	if err := s.failedRunError(sweepErr); err != nil {
-		return err
-	}
-
 	// Use extra stats to show fetched count
 	// unresolved_session is named in the completion line, not left to the JSON
 	// alone: it is the counter an operator watches to know kindred#2465 has not
@@ -181,7 +177,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Bunk assignments", fmt.Sprintf("fetched=%d assignments, unresolved_session=%d",
 		totalAssignments, s.Stats.UnresolvedSession))
 
-	return nil
+	return s.failedRunError(sweepErr)
 }
 
 // loadMappings loads valid CampMinder IDs from PocketBase

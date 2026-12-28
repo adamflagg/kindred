@@ -440,23 +440,32 @@ func (s *AttendeesSync) processEnrollment(
 		return fmt.Errorf("populating relations: %w", err)
 	}
 
-	// Detect status changes for history tracking
+	// The save changes existing, so its status is read first.
+	oldStatus := ""
 	if hasExisting {
-		oldStatus := existing.GetString("status")
-		if oldStatus != "" && oldStatus != status {
-			if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
-				slog.Warn("Failed to log status change",
-					"person", personCMID,
-					"session", sessionCMID,
-					"old_status", oldStatus,
-					"new_status", status,
-					"error", err)
-			}
-		}
+		oldStatus = existing.GetString("status")
 	}
 
 	// Use ProcessCompositeRecord utility with year field skipped for idempotency
-	return s.ProcessCompositeRecord(attendeesCollection, key, recordData, existingAttendees, []string{"year"})
+	if err := s.ProcessCompositeRecord(
+		attendeesCollection, key, recordData, existingAttendees, []string{"year"}); err != nil {
+		return err
+	}
+
+	// Detect status changes for history tracking, once they are stored: a change whose save failed is
+	// met again by the next run, and would be kept a second time.
+	if oldStatus != "" && oldStatus != status {
+		if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
+			slog.Warn("Failed to log status change",
+				"person", personCMID,
+				"session", sessionCMID,
+				"old_status", oldStatus,
+				"new_status", status,
+				"error", err)
+		}
+	}
+
+	return nil
 }
 
 // logStatusChange creates a record in attendee_status_history when a status transition is detected.

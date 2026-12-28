@@ -1059,3 +1059,126 @@ func TestADeletedSessionIsForgottenByTheNextBunkPlansRun(t *testing.T) {
 		t.Errorf("%d rows for the session that is left, want 1", n)
 	}
 }
+
+// A new status is kept in the history when its enrollment is saved. The history row was written first:
+// when the save then failed the old status stayed, and the next run kept the same change a second time.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestAStatusChangeIsKeptOnceWhenItsSaveFails(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+	app := storedAttendees(t, 1) // enrolled
+	history := core.NewBaseCollection("attendee_status_history")
+	history.Fields.Add(&core.TextField{Name: "old_status"}, &core.TextField{Name: "new_status"})
+	if err := app.Save(history); err != nil {
+		t.Fatalf("create the history: %v", err)
+	}
+	serveCampMinder(t, fakeCampMinder{"sessions/attendees": {{
+		"PersonID": 9300001, "SessionProgramStatus": []map[string]any{{"SessionID": 5601, "StatusID": 32}},
+	}}})
+	full := true
+	app.OnRecordUpdate(attendeesCollection).BindFunc(func(e *core.RecordEvent) error {
+		if full {
+			return errors.New("disk full")
+		}
+		return e.Next()
+	})
+	service := newQuietAttendees(app, t)
+
+	if status := quietVerdict(service); status.Status != statusFailed {
+		t.Fatalf("the refused save: status = %q, want %q", status.Status, statusFailed)
+	}
+	if n := countRows(t, app, "attendee_status_history", "id != ''"); n != 0 {
+		t.Errorf("%d changes kept for an enrollment that did not change, want 0", n)
+	}
+
+	full = false
+	if status := quietVerdict(service); status.Status != statusSuccess {
+		t.Fatalf("the next run: status = %q, error = %q", status.Status, status.Error)
+	}
+	if n := countRows(t, app, "attendee_status_history", "old_status = 'enrolled'"); n != 1 {
+		t.Errorf("the one change was kept %d times, want 1", n)
+	}
+}
+
+// Two plans may cover one bunk and session. The job reads a new row back for its own list, and took the
+// other plan's: when CampMinder sent the new one twice, it tried to turn that row into the new plan's.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestABunkPlanSentTwiceIsNotTakenForAnotherPlan(t *testing.T) {
+	plan := func(id int, bunks ...int) map[string]any {
+		return map[string]any{"ID": id, "Name": "Plan", "IsActive": true, "BunkIDs": bunks, "SessionIDs": []int{5601}}
+	}
+	for _, tc := range []struct {
+		name     string
+		readBack bool // the read back works
+		status   string
+	}{
+		{"read back", true, statusSuccess},
+		{"the read back fails", false, statusFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+			app, _ := lookupFixtures()["bunk_plans"].build(t)
+			sent := []map[string]any{plan(8101, 7101), plan(8102, 7101)}
+			if tc.readBack {
+				sent[1] = plan(8102, 7101, 7101)
+			}
+			serveCampMinder(t, fakeCampMinder{"bunks/plans": sent})
+			failing := &failingReadApp{App: app, fail: func(collection, filter, _ string) bool {
+				return !tc.readBack && collection == "bunk_plans" && strings.HasPrefix(filter, "bunk = ") &&
+					countRows(t, app, "bunk_plans", "id != ''") == 2
+			}}
+
+			status := quietVerdict(newQuietBunkPlans(failing, t))
+
+			if status.Status != tc.status || (!tc.readBack && !strings.Contains(status.Error, "bunk_plans")) {
+				t.Errorf("status = %q, error = %q; want %q", status.Status, status.Error, tc.status)
+			}
+			for _, id := range []int{8101, 8102} {
+				if n := countRows(t, app, "bunk_plans", fmt.Sprintf("cm_id = %d", id)); n != 1 {
+					t.Errorf("%d rows for plan %d, want 1", n, id)
+				}
+			}
+		})
+	}
+}
+
+// A run can have a lookup that failed and a clean-up that was refused: the page names both, and the
+// job still logs its counts, unresolved_session among them.
+//
+// Not parallel: t.Setenv for the client and the season, serveCampMinder and captureLogs swap globals.
+func TestAFailedLookupAndARefusedSweepAreBothNamed(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+	fixture := lookupFixtures()["bunk_assignments"]
+	app, replies := fixture.build(t)
+	serveCampMinder(t, replies)
+	session, err := app.FindFirstRecordByFilter("camp_sessions", "cm_id = 5601")
+	if err != nil {
+		t.Fatalf("find the session: %v", err)
+	}
+	bunk := saveRecord(t, app, "bunks", map[string]any{"cm_id": 7102, "year": quietTestYear})
+	for i := range 200 { // stored, and not sent: more than the clean-up will take away
+		person := saveRecord(t, app, "persons", map[string]any{"cm_id": 9400001 + i, "year": quietTestYear})
+		saveRecord(t, app, "bunk_assignments", map[string]any{
+			"person": person, "session": session.Id, "bunk": bunk, "year": quietTestYear,
+		})
+	}
+	first := true
+	failing := &failingReadApp{App: app, fail: func(collection, filter, _ string) bool {
+		refuse := first && collection == "bunks" && strings.HasPrefix(filter, "cm_id = ")
+		first = first && !refuse
+		return refuse
+	}}
+	logs := captureLogs(t)
+
+	status := quietVerdict(fixture.service(failing, t))
+
+	for _, want := range []string{"looking up bunks 7101", "orphan sweep refused"} {
+		if status.Status != statusFailed || !strings.Contains(status.Error, want) {
+			t.Errorf("status = %q, error = %q; want %q, with %q", status.Status, status.Error, statusFailed, want)
+		}
+	}
+	if !strings.Contains(logs.String(), "unresolved_session=0") {
+		t.Error("the failed run did not log its counts")
+	}
+}
