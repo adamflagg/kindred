@@ -12,6 +12,7 @@ BUNKS = "bunks"
 BUNK_PLANS = "bunk_plans"
 BUNK_ASSIGNMENTS = "bunk_assignments"
 BUNK_ASSIGNMENTS_DRAFT = "bunk_assignments_draft"
+STAFF = "staff"  # Who works at camp each season; its `person_id` is the CampMinder id
 BUNK_REQUESTS = "bunk_requests"
 ORIGINAL_BUNK_REQUESTS = "original_bunk_requests"
 

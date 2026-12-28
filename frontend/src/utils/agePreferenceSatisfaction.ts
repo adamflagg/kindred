@@ -15,6 +15,21 @@ export interface AgePreferenceSatisfactionResult {
 }
 
 /**
+ * In a cabin of three or more grades only the two most common ones count. `_real_grades` in
+ * bunking/utils/age_preference.py is the same rule; predicate_cases.json holds the two to one answer.
+ *
+ * @returns the grades to compare with, or 'tied' when second place is a tie, which counts as met
+ */
+function gradesThatCount(bunkmateGrades: number[]): number[] | 'tied' {
+  const counts = new Map<number, number>()
+  for (const grade of bunkmateGrades) counts.set(grade, (counts.get(grade) ?? 0) + 1)
+  const [first, second, third] = [...counts].sort((a, b) => b[1] - a[1])
+  // One or two grades, or no single most common one: every bunkmate counts.
+  if (!first || !second || !third || first[1] === second[1]) return bunkmateGrades
+  return second[1] === third[1] ? 'tied' : [first[0], second[0]]
+}
+
+/**
  * Check if an age preference request is satisfied.
  *
  * @param requesterGrade - The grade of the camper making the request
@@ -35,8 +50,13 @@ export function isAgePreferenceSatisfied(
     return { satisfied: false, detail: 'No bunkmates yet' }
   }
 
-  const minGrade = Math.min(...bunkmateGrades)
-  const maxGrade = Math.max(...bunkmateGrades)
+  const grades = gradesThatCount(bunkmateGrades)
+  if (grades === 'tied') {
+    return { satisfied: true, detail: 'Three-grade bunk with tied second-place — satisfied' }
+  }
+
+  const minGrade = Math.min(...grades)
+  const maxGrade = Math.max(...grades)
 
   switch (preference) {
     case 'older': {

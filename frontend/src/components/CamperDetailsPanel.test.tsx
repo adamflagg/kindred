@@ -12,7 +12,11 @@ import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/m
 import { mockPerson } from '../test/mockData'
 import { SourceField } from '../types/sourceField'
 import { sessionName } from '../utils/sessionName'
-import type { CamperSatisfaction, PerRequestStatus } from '../types/satisfaction'
+import {
+  emptyCamperSatisfaction,
+  type CamperSatisfaction,
+  type PerRequestStatus,
+} from '../types/satisfaction'
 import type { HistoricalRecord, JourneyCounts } from '../hooks/camper/types'
 
 function normalizeIds(html: string): string {
@@ -125,6 +129,9 @@ let mockGetSatisfiedRequestInfo = vi.fn((personCmId: number): CamperSatisfaction
   },
 }))
 
+// True while the server's answers are being read again, e.g. after a move.
+let mockSatisfactionBehind = false
+
 // Mock useBunkRequestContext — CamperDetailsPanel uses getSatisfiedRequestInfo
 // from BunkRequestProvider to derive the unsatisfied-requests alert in parity
 // with CamperCard. Default to "no requests / nothing satisfied" so existing
@@ -138,6 +145,7 @@ vi.mock('../hooks', async () => {
       hasRequests: () => false,
       getRequestsForCamper: () => [],
       getSatisfiedRequestInfo: (personCmId: number) => mockGetSatisfiedRequestInfo(personCmId),
+      satisfactionBehind: mockSatisfactionBehind,
       isLoading: false,
       error: null,
     }),
@@ -270,6 +278,7 @@ describe('CamperDetailsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockLockGroupContext.isActionBarVisible = false
+    mockSatisfactionBehind = false
     // Reset getSatisfiedRequestInfo to the default no-op after each test
     mockGetSatisfiedRequestInfo = vi.fn((personCmId: number) => ({
       person_cm_id: personCmId,
@@ -2391,6 +2400,86 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded={true} />)
       expect(await screen.findByText('S')).toBeInTheDocument()
       expect(screen.queryByText('P')).toBeNull()
+    })
+
+    describe('opened from the board: the pill is the answer /api/satisfaction gives', () => {
+      const wish = {
+        id: 'r3-wish',
+        requester_id: 100,
+        requestee_id: 0,
+        request_type: 'age_preference',
+        source_field: 'bunk_request_form',
+        age_preference_target: 'older',
+        status: 'resolved',
+        year: 2025,
+        session_id: 3001,
+        merged_into: '',
+      }
+
+      /** Emma's cabin on the board has one younger camper, so the panel's own sum says "not met". */
+      function openFromBoard(served: PerRequestStatus[], assignedBunkCmId: number | null = 50) {
+        setupR3Mocks([wish])
+        mockGetSatisfiedRequestInfo = vi.fn((personCmId: number) => ({
+          ...emptyCamperSatisfaction(personCmId),
+          per_request: served,
+        }))
+        render(
+          <CamperDetailsPanel
+            camperId="100"
+            onClose={vi.fn()}
+            bunkCampers={[
+              { cmId: 100, grade: 6 },
+              { cmId: 200, grade: 5 },
+            ]}
+            assignedBunkCmId={assignedBunkCmId}
+            getBunkForPerson={() => null}
+          />
+        )
+      }
+
+      const answer = (satisfied: boolean, detail: string): PerRequestStatus => ({
+        request_id: 'r3-wish',
+        bucket: 'material_parent',
+        satisfied,
+        detail,
+      })
+
+      it("shows the server's answer and its reason where the two differ", async () => {
+        openFromBoard([answer(true, 'Has older bunkmates (up to grade 7)')])
+
+        expect(await screen.findByTitle('Has older bunkmates (up to grade 7)')).toHaveTextContent(
+          'Met'
+        )
+        expect(screen.queryByText('Unmet')).toBeNull()
+      })
+
+      it("keeps the cabin's grades in the reason where the two agree", async () => {
+        openFromBoard([answer(false, "Has younger bunkmates (grade 5) - conflicts with 'older'")])
+
+        expect(await screen.findByTitle(/^Bunk: 5th: 1 — /)).toHaveTextContent('Unmet')
+      })
+
+      it('works it out from the board while the server has not answered', async () => {
+        openFromBoard([])
+
+        expect(await screen.findByText('Unmet')).toBeInTheDocument()
+      })
+
+      it('works it out from the board after a move, until the server has answered again', async () => {
+        mockSatisfactionBehind = true
+        openFromBoard([answer(true, 'Has older bunkmates (up to grade 7)')])
+
+        expect(await screen.findByText('Unmet')).toBeInTheDocument()
+        expect(screen.queryByText('Met')).toBeNull()
+      })
+
+      it('shows no pill for a camper the board has in no cabin', async () => {
+        openFromBoard([answer(false, 'Requester not assigned')], null)
+
+        expect(await screen.findByText('P')).toBeInTheDocument()
+        expect(screen.queryByText('Unmet')).toBeNull()
+        expect(screen.queryByText('Met')).toBeNull()
+      })
     })
 
     it('#1172: renders P badge from source_field=bunk_request_form when per_request is empty', async () => {

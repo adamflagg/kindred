@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.constants.collections import BUNK_ASSIGNMENTS, BUNK_ASSIGNMENTS_DRAFT, BUNK_REQUESTS, PERSONS
+from api.constants.collections import ATTENDEES, BUNK_ASSIGNMENTS, BUNK_ASSIGNMENTS_DRAFT, BUNK_REQUESTS, PERSONS
 from bunking.satisfaction.aggregate import session_satisfaction
 from bunking.satisfaction.api_shape import SatisfactionResponse
 from bunking.satisfaction.bucket import RequestBucket
@@ -68,6 +68,8 @@ def _build_pb_mock(
             col.get_full_list.return_value = _draft
         elif name == BUNK_REQUESTS:
             col.get_full_list.return_value = requests
+        elif name == ATTENDEES:
+            col.get_full_list.return_value = [MagicMock(person_id=p.cm_id) for p in persons]
         else:
             raise AssertionError(f"unexpected collection: {name}")
         return col
@@ -494,7 +496,7 @@ def test_session_satisfaction_scopes_persons_fetch_to_assigned() -> None:
             col.get_full_list.side_effect = capture
         elif name == BUNK_ASSIGNMENTS:
             col.get_full_list.return_value = [_assignment(1, 10), _assignment(2, 10)]
-        elif name == BUNK_REQUESTS:
+        elif name in (BUNK_REQUESTS, ATTENDEES):
             col.get_full_list.return_value = []
         else:
             raise AssertionError(f"unexpected collection: {name}")
