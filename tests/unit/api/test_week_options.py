@@ -387,6 +387,12 @@ class TestWeeksToTheLastProgram:
         found = await self.options(service, mock_repository, date(2027, 2, 1), enrolled_in(kind, self.RETREAT))
         assert weekly(found)[0].week_number == 58
 
+    async def test_a_program_whose_start_cannot_be_read_does_not_take_the_menu_away(self, service, mock_repository):
+        found = await self.options(
+            service, mock_repository, date(2027, 2, 1), enrolled_in("adult", "soon"), enrolled_in("teen", self.RETREAT)
+        )
+        assert weekly(found)[0].week_number == 58
+
     @pytest.mark.parametrize("kind", ["school", "other"])
     async def test_a_kind_forecast_does_not_show_adds_no_week(self, service, mock_repository, kind):
         found = await self.options(service, mock_repository, date(2027, 2, 1), enrolled_in(kind, self.RETREAT))

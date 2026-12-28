@@ -38,23 +38,34 @@ interface PickerBase<V extends string | number> {
   readonly placeholder?: string
 }
 
-interface SinglePicker<V extends string | number> extends PickerBase<V> {
+interface SinglePickerBase<V extends string | number> extends PickerBase<V> {
   readonly value: V
   readonly onChange: (value: V) => void
   /** The button's own words where the picked label would not read right (as PickerMulti). */
   readonly faceText?: string
-  /** Analytics' session picker: summer's .listbox-button face and a ~10-row list (kit capture; C2 decides). */
-  readonly look?: 'analytics'
   /** Open the list from the button's right edge, for a picker at the end of a row. */
   readonly align?: 'end'
+}
+
+interface PlainList {
+  /** Analytics' session picker: summer's .listbox-button face and a ~10-row list (kit capture; C2 decides). */
+  readonly look?: 'analytics'
   /** A muted line under a rule at the foot of the list, not a choice. */
   readonly footnote?: string
+  readonly pinned?: never
+}
+
+interface PinnedList<V extends string | number> {
   /**
    * Choices kept in view at the foot of the list, under a rule, while the options scroll above them (Forecast's key
    * dates). One can be an option too: it is ticked in both places.
    */
-  readonly pinned?: ReadonlyArray<PinnedRow<V>>
+  readonly pinned: ReadonlyArray<PinnedRow<V>>
+  readonly look?: never
+  readonly footnote?: never
 }
+
+type SinglePicker<V extends string | number> = SinglePickerBase<V> & (PlainList | PinnedList<V>)
 
 // Compact like the Season picker (owner 2026-12-22): two pickers share the row with the tabs at 1280.
 const ANALYTICS_BUTTON =

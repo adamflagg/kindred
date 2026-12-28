@@ -22,7 +22,10 @@ export function useForecast(
     sessionTypes?: string
     point?: ForecastPoint
     duration?: string | null | undefined
-    /** Hold the read: the picked opening or Final is not known to be one of this season's yet. */
+    /**
+     * Hold the read: the picked opening or Final is not known to be one of this season's yet, or the week an older
+     * season opens on is not known.
+     */
     hold?: boolean
   }
 ) {

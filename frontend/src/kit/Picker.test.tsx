@@ -402,6 +402,19 @@ describe('Picker analytics look (summer’s button at the Season picker’s comp
   })
 })
 
+describe('Picker: what `pinned` does not go with', () => {
+  const props = { label: 'Week', value: 'all', options: PROGRAMS, onChange: () => undefined }
+
+  // Checked by tsc: the analytics list scrolls as a whole, and a footnote's height is not kept in view
+  it('refuses the analytics look and a footnote', () => {
+    // @ts-expect-error pinned with look
+    const look = <Picker {...props} pinned={[]} look="analytics" />
+    // @ts-expect-error pinned with footnote
+    const footnote = <Picker {...props} pinned={[]} footnote="Under the list" />
+    expect([look, footnote]).toHaveLength(2)
+  })
+})
+
 describe('Picker: notes and a footnote in the list (not choices)', () => {
   function WithNotes({ align }: { align?: 'end' }) {
     return (

@@ -112,16 +112,24 @@ WEEKEND_TYPES: Final = ("family", "family_adult", "adult", "teen")
 BAY_AREA_TYPES: Final = ("bmitzvah", "hebrew")
 
 
+def first_day(session: Any) -> date | None:
+    """The day a session starts; None when it has no date that can be read."""
+    try:
+        return date.fromisoformat(str(getattr(session, "start_date", "") or "")[:10])
+    except ValueError:
+        return None
+
+
 def _last_listed_week(attendees: Iterable[Any], anchor: date) -> int:
     """The last week Forecast's menu lists: the one the season's last program starts in, or ``SEASON_WEEKS`` when that is
     later (question 260, owner, 2026-12-27). ``attendees`` are the season's enrolled, so a session made in advance with
     nobody in it holds no week open. Summer is over by ``SEASON_WEEKS``."""
     starts = [
-        date.fromisoformat(start[:10])
+        start
         for attendee in attendees
         if (session := get_session_from_expand(attendee)) is not None
         and session.session_type in (*WEEKEND_TYPES, *BAY_AREA_TYPES)
-        and (start := str(session.start_date or ""))
+        and (start := first_day(session)) is not None
     ]
     return max([SEASON_WEEKS, *(camp_week_offset(start, anchor) + 1 for start in starts)])
 
