@@ -59,7 +59,7 @@ import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../utils/journeyCountLa
 import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCollapse'
 import type { SiblingWithEnrollment } from '../hooks/camper/types'
 import { InitialTile } from '../kit/Avatar'
-import { PanelHeadFrame } from '../kit/PanelHead'
+import { PanelFact, PanelFactStrip, PanelHeadFrame } from '../kit/PanelHead'
 import { SlideOverFrame } from '../kit/SlideOverFrame'
 import { DisclosureButton } from '../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../kit/kitStyles'
@@ -942,100 +942,70 @@ export default function CamperDetailsPanel({
     <div className={embedded ? 'space-y-3' : 'flex-1 space-y-4 overflow-auto'}>
       {refreshFailed && <FailedLine onRetry={retryFailedReads} className="px-4 pt-3" />}
       {/* Quick Stats Bar */}
-      <div
-        data-testid="quick-stats-bar"
-        className="bg-forest-900/50 border-forest-600/20 border-b px-4 py-3"
-      >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-          {location && (
-            <div className="text-forest-100 flex items-center gap-1.5">
-              <MapPin className="text-forest-300 h-3 w-3" />
-              <span>{location}</span>
-            </div>
-          )}
-          {summersLabel.length > 0 && (
-            <div className="text-forest-100 flex items-center gap-1.5">
-              <TreePine className="text-forest-300 h-3 w-3" />
-              <span>{summersLabel}</span>
-            </div>
-          )}
-          {currentEnrollments.length > 1 ? (
-            quickStatsEnrollments.map((enrollment) => {
-              const indicator = getStatusIndicator(enrollment.attendeeStatus)
-              return (
-                <div
-                  key={enrollment.sessionCmId}
-                  className="text-forest-100 flex items-center gap-1.5"
-                >
-                  <Calendar className="text-forest-300 h-3 w-3" />
-                  <span>
-                    {getEnrollmentShortName(enrollment)}
-                    {indicator ? (
-                      <Chip shape="mark" tone={indicator.tone} className="ml-1.5">
-                        {indicator.letter}
-                      </Chip>
-                    ) : enrollment.bunkName ? (
-                      <>
-                        {' '}
-                        <Home className="text-forest-300 inline h-3 w-3" /> {enrollment.bunkName}
-                      </>
-                    ) : isQuestSessionType(enrollment.sessionType) && enrollment.questTripName ? (
-                      // Quest option A (owner ruling 2026-09-23): the trip
-                      // name reads as the Quest's group, not a cabin — no
-                      // Home icon, own <span> so it never merges with the
-                      // session-name text node above.
-                      <span> · {enrollment.questTripName}</span>
-                    ) : isAtCampSessionType(enrollment.sessionType) ? (
-                      // I1 (review, kindred#2753): "(unassigned)" is a
-                      // bunkable (main/embedded/ag) fallback only, the same
-                      // rule `currentYearRows` applies above — a Quest
-                      // enrollment's bunkName is blanked by design (Q9), not
-                      // unplaced, so it shows nothing here instead of a false
-                      // amber "(unassigned)".
-                      <span className="text-amber-300"> (unassigned)</span>
-                    ) : null}
-                  </span>
-                </div>
-              )
-            })
-          ) : singleIndicator ? (
-            <div className="text-forest-100 flex items-center gap-1.5">
-              <Calendar className="text-forest-300 h-3 w-3" />
-              <span>
+      <PanelFactStrip testId="quick-stats-bar">
+        {location && <PanelFact icon={MapPin}>{location}</PanelFact>}
+        {summersLabel.length > 0 && <PanelFact icon={TreePine}>{summersLabel}</PanelFact>}
+        {currentEnrollments.length > 1 ? (
+          quickStatsEnrollments.map((enrollment) => {
+            const indicator = getStatusIndicator(enrollment.attendeeStatus)
+            return (
+              <PanelFact key={enrollment.sessionCmId} icon={Calendar}>
+                {getEnrollmentShortName(enrollment)}
+                {indicator ? (
+                  <Chip shape="mark" tone={indicator.tone} className="ml-1.5">
+                    {indicator.letter}
+                  </Chip>
+                ) : enrollment.bunkName ? (
+                  <>
+                    {' '}
+                    <Home className="text-forest-300 inline h-3 w-3" /> {enrollment.bunkName}
+                  </>
+                ) : isQuestSessionType(enrollment.sessionType) && enrollment.questTripName ? (
+                  // Quest option A (owner ruling 2026-09-23): the trip
+                  // name reads as the Quest's group, not a cabin — no
+                  // Home icon, own <span> so it never merges with the
+                  // session-name text node above.
+                  <span> · {enrollment.questTripName}</span>
+                ) : isAtCampSessionType(enrollment.sessionType) ? (
+                  // I1 (review, kindred#2753): "(unassigned)" is a
+                  // bunkable (main/embedded/ag) fallback only, the same
+                  // rule `currentYearRows` applies above — a Quest
+                  // enrollment's bunkName is blanked by design (Q9), not
+                  // unplaced, so it shows nothing here instead of a false
+                  // amber "(unassigned)".
+                  <span className="text-amber-300"> (unassigned)</span>
+                ) : null}
+              </PanelFact>
+            )
+          })
+        ) : singleIndicator ? (
+          <PanelFact icon={Calendar}>
+            {getSessionShortName()}
+            <Chip shape="mark" tone={singleIndicator.tone} className="ml-1.5">
+              {singleIndicator.letter}
+            </Chip>
+          </PanelFact>
+        ) : (
+          <>
+            {quickStatsBunkName && <PanelFact icon={Home}>{quickStatsBunkName}</PanelFact>}
+            {getSessionShortName() && (
+              <PanelFact icon={Calendar}>
                 {getSessionShortName()}
-                <Chip shape="mark" tone={singleIndicator.tone} className="ml-1.5">
-                  {singleIndicator.letter}
-                </Chip>
-              </span>
-            </div>
-          ) : (
-            <>
-              {quickStatsBunkName && (
-                <div className="text-forest-100 flex items-center gap-1.5">
-                  <Home className="text-forest-300 h-3 w-3" />
-                  <span>{quickStatsBunkName}</span>
-                </div>
-              )}
-              {getSessionShortName() && (
-                <div className="text-forest-100 flex items-center gap-1.5">
-                  <Calendar className="text-forest-300 h-3 w-3" />
-                  <span>{getSessionShortName()}</span>
-                  {/* Quest option A (owner ruling 2026-09-23): a camper with
-                      a SINGLE current enrollment that is a Quest trip reads
-                      its trip name here, beside the session chip, no Home
-                      icon — the single-enrollment mirror of the
-                      multi-enrollment branch above. */}
-                  {currentEnrollments.length === 1 &&
-                    isQuestSessionType(currentEnrollments[0]?.sessionType) &&
-                    currentEnrollments[0]?.questTripName && (
-                      <span> · {currentEnrollments[0].questTripName}</span>
-                    )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+                {/* Quest option A (owner ruling 2026-09-23): a camper with
+                    a SINGLE current enrollment that is a Quest trip reads
+                    its trip name here, beside the session chip, no Home
+                    icon — the single-enrollment mirror of the
+                    multi-enrollment branch above. */}
+                {currentEnrollments.length === 1 &&
+                  isQuestSessionType(currentEnrollments[0]?.sessionType) &&
+                  currentEnrollments[0]?.questTripName && (
+                    <span> · {currentEnrollments[0].questTripName}</span>
+                  )}
+              </PanelFact>
+            )}
+          </>
+        )}
+      </PanelFactStrip>
 
       <div className="space-y-3 px-4">
         {notesSlot}
