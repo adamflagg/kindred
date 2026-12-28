@@ -254,7 +254,7 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
                   <th
                     key={`${tl.tier}-${year}`}
                     className={`${LOOK.thYear} ${
-                      year === currentYear ? 'font-bold' : 'text-muted-foreground font-normal'
+                      year === currentYear ? 'font-bold' : 'text-table-head font-normal'
                     } ${yi === 0 ? 'border-l' : ''}`}
                   >
                     {year}

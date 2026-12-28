@@ -3,7 +3,13 @@ import { Link } from 'react-router'
 
 import type { ApiAidGroup, ApiAidRulesSection } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { KIT_LINK_SM, KIT_PANEL_HEAD, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import {
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+  KIT_PILL,
+  KIT_SMALL,
+  KIT_TH_SUB,
+} from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { checkRows, equityClasses, equityRows, namedAwardRows, settingText } from './rulesCards'
 import { groupWords, type RulesNames } from './rulesModel'
@@ -30,7 +36,7 @@ function RoTh({
   return (
     <th rowSpan={rowSpan} className={className}>
       {children}
-      <span className={`${KIT_SMALL} block font-normal`}>read-only</span>
+      <span className={KIT_TH_SUB}>read-only</span>
     </th>
   )
 }

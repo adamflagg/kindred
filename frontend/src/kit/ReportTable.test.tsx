@@ -320,7 +320,7 @@ describe('ReportTable', () => {
     expect(screen.getByRole('columnheader', { name: '2026' }).querySelector('sup')).toBeNull()
   })
 
-  it("draws a column's sub-line small and muted under its header, and Copy and the CSV read it after the header", async () => {
+  it("draws a column's sub-line small, in the headings' grey, under its header, and Copy and the CSV read it after the header", async () => {
     renderTable({
       columns: [
         { key: 'm', header: 'Metric' },
@@ -329,7 +329,7 @@ describe('ReportTable', () => {
       rows: [{ key: 'r', kind: 'body', cells: [textValue('x'), moneyValue(1)] }],
     })
     const sub = screen.getByText('closed')
-    expect(sub.className).toContain('text-muted-foreground')
+    expect(sub).toHaveClass('text-table-head')
     expect(sub.closest('th')).toHaveTextContent('2026closed')
     await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
     expect(downloadCsv.mock.calls[0]?.[0]).toContain('Metric,2026 closed')
@@ -588,6 +588,7 @@ describe('ReportTable', () => {
       expect(head.className).toContain('text-amber-700')
       expect(head.className).not.toContain('bg-amber-50')
       expect(head.className).not.toContain('text-muted-foreground')
+      expect(head.className).not.toContain('text-table-head')
       const cell = screen.getByText('$1,200').closest('td') as HTMLElement
       expect(cell.className).toContain('text-amber-700')
       expect(cell.className).not.toContain('bg-amber-50')

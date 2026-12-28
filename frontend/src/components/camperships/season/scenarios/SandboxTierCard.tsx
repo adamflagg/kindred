@@ -5,7 +5,7 @@ import {
   KIT_AMBER_NOTE,
   KIT_CARD_HEADING,
   KIT_FIELD_LABEL,
-  KIT_SMALL,
+  KIT_TH_SUB,
 } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import {
@@ -174,7 +174,7 @@ export function SandboxTierCard({
                   className={i === 0 || i === r1.length ? GRID.thGroupNum : GRID.thNum}
                 >
                   {col.label}
-                  <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
+                  <span className={KIT_TH_SUB}>{col.caption}</span>
                 </th>
               ))}
             </tr>

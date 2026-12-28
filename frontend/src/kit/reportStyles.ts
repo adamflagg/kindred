@@ -4,11 +4,11 @@
  * styling rule: no two classes setting one property). Indents are inline padding for the same reason.
  */
 import { KIT_CARD_HEADING } from './tokens'
-import { KIT_BAND, KIT_BAND_EDGE, KIT_RULE, KIT_RULE_GROUP } from './kitStyles'
+import { KIT_BAND, KIT_BAND_EDGE, KIT_RULE, KIT_RULE_GROUP, TH_GREY } from './kitStyles'
 
 // A header is one line by default (the final mock's `nowrap`); a column that must wrap says so
 // (`ReportColumn.wrap`), bottom-aligned. Figures never wrap.
-export const TH_SHAPE = `text-muted-foreground border-border border-b px-2 py-[5px] align-bottom text-xs font-semibold whitespace-nowrap first:border-l-0 ${KIT_RULE}`
+export const TH_SHAPE = `${TH_GREY} border-border border-b px-2 py-[5px] align-bottom text-xs font-semibold whitespace-nowrap first:border-l-0 ${KIT_RULE}`
 const TH_BASE = `bg-muted ${TH_SHAPE}`
 export const TH_LABEL = `${TH_BASE} text-left`
 export const TH_NUMBER = `${TH_BASE} text-right`

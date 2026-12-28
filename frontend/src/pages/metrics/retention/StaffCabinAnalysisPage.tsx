@@ -212,7 +212,7 @@ export default function StaffCabinAnalysisPage() {
                       direction={sortDirectionFor('name')}
                       onSort={() => handleSort('name')}
                       className={LOOK.pinHead}
-                      buttonClassName="text-muted-foreground hover:text-foreground px-3 py-2 font-medium select-none"
+                      buttonClassName="text-table-head hover:text-foreground px-3 py-2 font-medium select-none"
                     />
                     {sortedSessions.map((session) => (
                       <th key={session} role="columnheader" className={LOOK.th}>
@@ -224,7 +224,7 @@ export default function StaffCabinAnalysisPage() {
                       direction={sortDirectionFor('overall')}
                       onSort={() => handleSort('overall')}
                       className={LOOK.pinEnd}
-                      buttonClassName="text-muted-foreground hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none"
+                      buttonClassName="text-table-head hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none"
                     />
                   </tr>
                 </thead>

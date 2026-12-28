@@ -113,8 +113,13 @@ export const TABLE_CARD = 'bg-card border-border shadow-lodge-sm overflow-x-auto
  */
 export const SCROLL_BOX = 'bg-card border-border shadow-lodge-sm overflow-auto rounded-xl border'
 export const TABLE = 'w-full table-fixed border-separate border-spacing-0 text-sm'
-/** The header (§8): 12/15 600 muted on bg-muted, padded 5px 8px, the light column rule. */
-export const TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[5px] align-bottom text-left text-xs leading-tight font-semibold whitespace-normal ${KIT_RULE} first:border-l-0`
+/**
+ * The grey of every table's column headings: the muted grey, a little darker in light mode, where that one is 4.3 to 1
+ * on a head's fill (owner, 2026-12-27). The same grey as ever in dark mode.
+ */
+export const TH_GREY = 'text-table-head'
+/** The header (§8): 12/15 600 in TH_GREY on bg-muted, padded 5px 8px, the light column rule. */
+export const TH = `bg-muted ${TH_GREY} border-border border-b px-2 py-[5px] align-bottom text-left text-xs leading-tight font-semibold whitespace-normal ${KIT_RULE} first:border-l-0`
 /**
  * A cell (§2, §8): padded 5px 8px, the light column rule on every column but the first. No
  * `white-space` here: the cell picks nowrap, or normal on the highlighted flexible column (Ruling
@@ -228,8 +233,7 @@ export const HH_NOTE = 'text-muted-foreground text-[12.5px]'
 /** The mock's table.rounds / table.t: 13px, 1px bottom rules; size the columns, don't stretch values away from labels. */
 export const HH_TABLE = 'border-collapse text-[13px]'
 
-export const HH_TH =
-  'text-muted-foreground border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap'
+export const HH_TH = `${TH_GREY} border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap`
 
 export const HH_TH_NUM = `${HH_TH} text-right`
 

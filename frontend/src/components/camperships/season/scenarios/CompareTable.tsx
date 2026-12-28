@@ -13,6 +13,7 @@ import {
   KIT_BTN2,
   KIT_LINK_SM,
   KIT_SMALL,
+  KIT_TH_GREY,
 } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { EmptyPanel } from '../../../../kit/States'
@@ -250,7 +251,7 @@ export function CompareTable({
                         {head.headline}
                       </b>
                     )}
-                    <span className="text-muted-foreground max-w-full truncate text-[11px] font-normal">
+                    <span className={`${KIT_TH_GREY} max-w-full truncate text-[11px] font-normal`}>
                       {head.meta}
                     </span>
                     {head.option !== null && canEdit ? (
@@ -267,7 +268,7 @@ export function CompareTable({
                           head.option.blocked !== null &&
                           head.option.blocked !== undefined && (
                             <span
-                              className="text-muted-foreground truncate text-xs font-normal"
+                              className={`${KIT_TH_GREY} truncate text-xs font-normal`}
                               title={head.option.blocked}
                             >
                               {head.option.blocked}

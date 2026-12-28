@@ -15,6 +15,7 @@ import {
   TD,
   TFOOT_CELL,
   TH,
+  TH_GREY,
 } from './kitStyles'
 import { TD_LABEL, TH_LABEL } from './reportStyles'
 import { KIT_BODY } from './tokens'
@@ -90,7 +91,7 @@ describe('carried over from the modules that held these strings', () => {
     expect(TABLE_LOOK.ruled.thNum).toMatch(/\btext-right\b/)
     expect(TABLE_LOOK.ruled.thNum).toBe(TH.replace('text-left', 'text-right'))
     expect(TABLE_LOOK.ruled.thGroupHead).toBe(
-      TABLE_LOOK.ruled.thGroupMid.replace('text-muted-foreground', 'text-foreground')
+      TABLE_LOOK.ruled.thGroupMid.replace(TH_GREY, 'text-foreground')
     )
     expect(TABLE_LOOK.ruled.thGroupHead).toContain('text-foreground')
   })
@@ -107,7 +108,7 @@ describe('carried over from the modules that held these strings', () => {
       'bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border'
     )
     expect(audit.th).toBe(
-      'text-muted-foreground border-border border-b px-3 py-2 text-left text-sm font-medium'
+      'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium'
     )
     expect(audit.row).toBe(
       'border-border hover:bg-muted/30 border-b transition-colors last:border-0'
@@ -143,25 +144,25 @@ describe('card head bars and table frames (the rows handed over from plan 02)', 
 
 /** The strings each look's table, th and td (head and row for a grid) must equal. */
 const PINNED: Array<[string, string, string, string]> = [
-  ['report', 'w-full text-sm', 'text-muted-foreground px-4 py-3 font-medium', 'px-4 py-3'],
+  ['report', 'w-full text-sm', 'text-table-head px-4 py-3 font-medium', 'px-4 py-3'],
   [
     'reportTight',
     'w-full text-sm',
-    'text-muted-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
+    'text-table-head px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
     'px-1 py-3 first:pl-4 last:pr-4',
   ],
   [
     'drillDown',
     'w-full text-sm',
-    'text-muted-foreground hover:text-foreground px-4 py-3 text-left font-medium',
+    'text-table-head hover:text-foreground px-4 py-3 text-left font-medium',
     'text-foreground px-4 py-3 whitespace-nowrap',
   ],
   ['reportCompact', 'w-full text-sm', 'px-4 py-2 text-left font-medium', 'px-4 py-2'],
-  ['retentionGender', 'w-full text-sm', 'text-muted-foreground px-4 py-2 font-medium', 'px-4 py-2'],
+  ['retentionGender', 'w-full text-sm', 'text-table-head px-4 py-2 font-medium', 'px-4 py-2'],
   [
     'sideTable',
     'text-foreground border-collapse text-[12.5px]',
-    'px-1.5 py-0.5 whitespace-nowrap text-muted-foreground border-border border-b text-[11.5px] font-medium text-right',
+    'px-1.5 py-0.5 whitespace-nowrap text-table-head border-border border-b text-[11.5px] font-medium text-right',
     'px-1.5 py-0.5 whitespace-nowrap text-right tabular-nums',
   ],
   [
@@ -179,52 +180,47 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'heatmap',
     'w-full border-separate border-spacing-0 text-xs',
-    'text-muted-foreground px-2 py-2 text-center font-medium',
+    'text-table-head px-2 py-2 text-center font-medium',
     'min-w-[2.5rem] border border-border/50 px-2 py-2 text-center font-medium',
   ],
   [
     'heatmapStaff',
     'w-full border-separate border-spacing-0 text-xs',
-    'text-muted-foreground px-2 py-2 text-center font-medium',
+    'text-table-head px-2 py-2 text-center font-medium',
     'border-border/50 min-w-[2.5rem] cursor-help border px-2 py-2 text-center',
   ],
   [
     'availability',
     'w-full border-separate border-spacing-0 text-xs',
-    'text-muted-foreground border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
+    'text-table-head border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
     'border-border/50 min-w-[2.5rem] border px-2 py-2 text-center',
   ],
   [
     'scenarioChanges',
     'w-full text-sm',
-    'text-muted-foreground px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
+    'text-table-head px-2 py-1.5 text-left text-xs font-semibold tracking-wider uppercase',
     'px-2 py-[7px]',
   ],
   [
     'roster',
     'w-full min-w-3xl text-left',
-    'text-muted-foreground pb-2 text-xs font-bold tracking-wider uppercase',
+    'text-table-head pb-2 text-xs font-bold tracking-wider uppercase',
     'py-3 pr-4',
   ],
   ['lodging', 'w-full text-left text-sm', 'pb-2', 'py-1.5'],
   ['lodgingStatus', 'w-full text-sm', 'py-2 pr-4 text-left', 'py-2 pr-4'],
-  [
-    'sheets',
-    'w-full text-sm',
-    'text-muted-foreground px-3 py-2 text-left font-medium',
-    'px-3 py-2.5',
-  ],
+  ['sheets', 'w-full text-sm', 'text-table-head px-3 py-2 text-left font-medium', 'px-3 py-2.5'],
   [
     'audit',
     'w-full table-fixed text-sm',
-    'text-muted-foreground border-border border-b px-3 py-2 text-left text-sm font-medium',
+    'text-table-head border-border border-b px-3 py-2 text-left text-sm font-medium',
     'px-3 py-2.5 align-top',
   ],
   ['populate', 'w-full text-sm', 'px-2 py-1.5 text-left font-medium', 'px-2 py-1.5'],
   [
     'users',
     'w-full min-w-[760px] text-sm',
-    'text-muted-foreground px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
+    'text-table-head px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
     'px-3.5 py-[7px] whitespace-nowrap',
   ],
   [
@@ -236,19 +232,19 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'share',
     'mt-1.5 w-full border-collapse text-[13px]',
-    'text-muted-foreground border-border border-b px-1.5 py-1 text-left text-xs font-semibold',
+    'text-table-head border-border border-b px-1.5 py-1 text-left text-xs font-semibold',
     'border-border border-b px-1.5 py-1',
   ],
   [
     'decision',
     'w-full border-collapse text-[13px]',
-    'text-muted-foreground border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap',
+    'text-table-head border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap',
     'border-border border-b px-2 py-1.5 align-middle whitespace-nowrap',
   ],
   [
     'household',
     `${HH_TABLE.replace('border-collapse', 'border-separate')} border-spacing-0 w-full`,
-    'text-muted-foreground border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap',
+    'text-table-head border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap',
     'border-border border-b px-2 py-[5px] align-middle whitespace-nowrap',
   ],
   [
@@ -260,7 +256,7 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'compact',
     'w-full table-fixed border-separate border-spacing-0 text-[12.5px] leading-[18px]',
-    `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
+    `bg-muted text-table-head border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
     `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${KIT_RULE} first:border-l-0`,
   ],
   ['history', TABLE, `${TH} whitespace-nowrap sticky top-0 z-30`, `${TD} whitespace-nowrap`],
@@ -309,7 +305,7 @@ describe('TABLE_LOOK pins each look', () => {
     )
     expect(TABLE_LOOK.requestGrid.row).toBe('border-b transition-colors')
     expect(TABLE_LOOK.permissionsGrid.head).toBe(
-      'text-muted-foreground border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase'
+      'text-table-head border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase'
     )
     expect(TABLE_LOOK.permissionsGrid.row).toBe('px-4 py-2.5')
   })

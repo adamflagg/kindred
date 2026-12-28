@@ -75,6 +75,7 @@
   --color-secondary-foreground: oklch(from hsl(var(--secondary-foreground)) l c h);
   --color-muted: oklch(from hsl(var(--muted)) l c h);
   --color-muted-foreground: oklch(from hsl(var(--muted-foreground)) l c h);
+  --color-table-head: oklch(from hsl(var(--table-head)) l c h);
   --color-accent: oklch(from hsl(var(--accent)) l c h);
   --color-accent-foreground: oklch(from hsl(var(--accent-foreground)) l c h);
   --color-destructive: oklch(from hsl(var(--destructive)) l c h);
@@ -137,6 +138,7 @@
     --secondary-foreground: 160 60% 15%;
     --muted: 42 25% 92%; /* Muted parchment */
     --muted-foreground: 160 15% 40%;
+    --table-head: 160 15% 36%; /* A table's column headings: 5 to 1 on --muted, where the grey above is 4.3 */
     --accent: 42 92% 62%; /* Golden amber */
     --accent-foreground: 160 60% 12%;
     --destructive: 0 72% 51%;
@@ -181,6 +183,7 @@
     --secondary-foreground: 42 30% 88%;
     --muted: 160 25% 14%; /* Deep shadow */
     --muted-foreground: 160 15% 60%;
+    --table-head: 160 15% 60%; /* The muted grey: it reads well here */
     --accent: 42 85% 55%; /* Campfire glow */
     --accent-foreground: 160 50% 6%;
     --destructive: 0 62% 50%;
