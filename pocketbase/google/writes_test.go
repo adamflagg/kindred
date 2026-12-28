@@ -43,6 +43,31 @@ func TestWritesAllowed(t *testing.T) {
 	}
 }
 
+// The export runs by itself only when the switch is on, and only where it may write at all.
+func TestAutoExportAllowed(t *testing.T) {
+	tests := []struct {
+		name                          string
+		enabled, isDocker, autoExport string
+		want                          bool
+	}{
+		{"live container, switch unset", "true", "true", "", false},
+		{"live container, switch off", "true", "true", "false", false},
+		{"live container, switch set to something else", "true", "true", "nightly", false},
+		{"live container, switch on", "true", "true", "true", true},
+		{"dev checkout, switch on", "true", "", "true", false},
+		{"Sheets off, switch on", "false", "true", "true", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pinWriteEnv(t, tt.enabled, tt.isDocker, "")
+			t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", tt.autoExport)
+			if got := AutoExportAllowed(); got != tt.want {
+				t.Errorf("AutoExportAllowed() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDriveCreateHelpersRefuseOnADevCheckout(t *testing.T) {
 	pinWriteEnv(t, "true", "", "")
 	ctx := context.Background()

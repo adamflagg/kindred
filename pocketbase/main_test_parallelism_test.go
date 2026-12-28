@@ -360,6 +360,20 @@ var serialGroups = []struct {
 		},
 	},
 	{
+		// GOOGLE_SHEETS_AUTO_EXPORT is read from the process environment beside the variables
+		// above, and these set the season clock (withNow) too.
+		pkg:    "sync",
+		reason: "t.Setenv: exercises the paused export's environment read itself",
+		tests: []string{
+			"TestAPausedExportIsRegisteredButInNoAutomaticQueue",
+			"TestAPausedExportNeverRunsByItself",
+			"TestPausingTheExportKeepsTheAidFormPull",
+			"TestAPausedExportByHandStartsFromNothing",
+			"TestAPausedExportByHandCatchesUpOnEverything",
+			"TestAPausedExportIsNotReportedAsWaiting",
+		},
+	},
+	{
 		pkg:    "sync",
 		reason: "t.Setenv: IS_DOCKER drives the process_requests Gate in cadenceQueue",
 		tests:  []string{"TestDailyQueueDerivation", "TestDailyQueueGate"},

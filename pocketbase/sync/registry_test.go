@@ -233,7 +233,7 @@ func TestDerivedQueuesMatchTodaysLists(t *testing.T) {
 
 	t.Run("weekly", func(t *testing.T) {
 		t.Parallel()
-		// multi_workbook_export's presence depends on google.WritesAllowed(), which a t.Parallel()
+		// multi_workbook_export's presence depends on google.AutoExportAllowed(), which a t.Parallel()
 		// test with a t.Parallel() ancestor cannot pin via t.Setenv -- ignored here rather than
 		// asserted, the same way TestDailyQueueDerivation ignores it from the daily queue.
 		// TestWeeklySyncJobsGatesExportOnGoogleEnabled/Disabled pin its conditional membership.
@@ -284,7 +284,7 @@ func withoutManualOnly(phase Phase, jobs []string) []string {
 }
 
 // assertSeqIgnoring delegates to assertSeq after dropping `ignore` from got. Built for
-// TestDailyQueueDerivation: multi_workbook_export's presence depends on google.WritesAllowed(),
+// TestDailyQueueDerivation: multi_workbook_export's presence depends on google.AutoExportAllowed(),
 // which this test does not control, so its membership is left out of the pinned sequence
 // rather than asserted here.
 func assertSeqIgnoring(t *testing.T, label string, got, want []string, ignore ...string) {
@@ -314,7 +314,7 @@ func TestDailyQueueDerivation(t *testing.T) {
 		"camper_transportation", "quest_registrations", "staff_applications",
 		"staff_vehicle_info", "normalize_geographic", "enrollment_snapshots",
 		"reconcile_request_lifecycle", "bunk_requests", "jotform_submissions", "process_requests",
-		// multi_workbook_export lands before the cleanup only when google.WritesAllowed();
+		// multi_workbook_export lands before the cleanup only when google.AutoExportAllowed();
 		// ignored here and asserted by TestDailyQueueGate instead.
 		"stranded_assignment_cleanup",
 	}
@@ -364,6 +364,7 @@ func TestUnifiedRunDerivation(t *testing.T) {
 	// derivation run on a configured machine put multi_workbook_export in the list the
 	// assertion did not expect.
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 
 	full := ResolveUnifiedSyncServices(DefaultService, true, true)
 	for _, id := range []string{"person_custom_values", "household_custom_values"} {
@@ -416,8 +417,8 @@ func TestUnifiedRunDerivation(t *testing.T) {
 	// moves from mid-Transform to dead-last), and until now only its membership and last
 	// element were asserted anywhere. multi_workbook_export is now explicitly IN this list,
 	// right before stranded_assignment_cleanup: it carries TriggerFullRun (Task 13) and
-	// GOOGLE_SHEETS_ENABLED is pinned true above, so available()'s Gate (google.WritesAllowed) lets
-	// it into dockerFull the way it does in production -- see TestExportRunsExactlyOnceInAFullRun
+	// both Sheets switches are pinned true above, so available()'s Gate (google.AutoExportAllowed)
+	// lets it into dockerFull -- see TestExportRunsExactlyOnceInAFullRun
 	// for the "runs exactly once, including through the fresh-DB bootstrap" half of this.
 	assertSeq(t, "current-year full run", dockerFull, []string{
 		"session_groups", "sessions", "attendees", "persons", "bunks", "bunk_plans",
@@ -1019,6 +1020,7 @@ func TestRunSyncAndWaitLeavesYearUnsetRatherThanAbortingTheBatch(t *testing.T) {
 // CAMPMINDER_SEASON_ID are both t.Setenv.
 func TestWeeklySyncResetsAStaleExportYear(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 
 	app := newDryRunTestApp(t)
@@ -1289,7 +1291,7 @@ func TestStandaloneRunFailsClosedOnUnresolvableSeason(t *testing.T) {
 // TestExportRunsExactlyOnceInAFullRun is the regression guard for this task's sharpest risk:
 // the deleted epilogue plus the new TriggerFullRun membership would double-export.
 //
-// GOOGLE_SHEETS_ENABLED must be set: multi_workbook_export's Gate (google.WritesAllowed) is
+// Both Sheets switches must be on: multi_workbook_export's Gate (google.AutoExportAllowed) is
 // applied by available() inside GetDefaultUnifiedSyncJobs like every other gated row, so
 // without it the job is filtered out of the full-run queue entirely and the count assertion
 // below would be vacuously satisfied by n=0, not by the exactly-once property it's meant to
@@ -1297,6 +1299,7 @@ func TestStandaloneRunFailsClosedOnUnresolvableSeason(t *testing.T) {
 func TestExportRunsExactlyOnceInAFullRun(t *testing.T) {
 	t.Setenv("IS_DOCKER", "true")
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	n := 0
 	for _, id := range ResolveUnifiedSyncServices(DefaultService, true, true) {
 		if id == "multi_workbook_export" {
@@ -1353,11 +1356,12 @@ func TestExportRunsExactlyOnceInAFullRun(t *testing.T) {
 // database -- fixed at the same time, in the same commit -- but the existing regression guard
 // only drives RunSyncWithOptions. Reverting RunDailySync's call back to RunWeeklySync(ctx)
 // would reintroduce the fresh-DB double export on the NIGHTLY path with no test noticing.
-// multi_workbook_export carries CadenceDaily (google.WritesAllowed-gated), so it is a member of
+// multi_workbook_export carries CadenceDaily (google.AutoExportAllowed-gated), so it is a member of
 // getDailySyncJobs() too -- a fresh-DB daily run would export once from the bootstrap and once
 // from its own place in that queue.
 func TestExportRunsExactlyOnceInADailyRun(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 
 	app, err := testapp.NewTestApp()
@@ -1597,14 +1601,16 @@ func TestCurrentYearRunResetsAStaleExportYear(t *testing.T) {
 // uniform Gate filtering exists to prevent.
 func TestWeeklySyncJobsGatesExportOnGoogleEnabled(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 	if !slices.Contains(GetWeeklySyncJobs(), "multi_workbook_export") {
-		t.Error("expected multi_workbook_export in the weekly-global queue when Google Sheets is enabled")
+		t.Error("expected multi_workbook_export in the weekly-global queue when Google Sheets and its own switch are on")
 	}
 }
 
 func TestWeeklySyncJobsGatesExportOnGoogleDisabled(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	if slices.Contains(GetWeeklySyncJobs(), "multi_workbook_export") {
 		t.Error("expected multi_workbook_export gated OUT of the weekly-global queue when Google Sheets is disabled")
 	}

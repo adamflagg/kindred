@@ -45,7 +45,7 @@ const runningExportPoll = 500 * time.Millisecond
 
 // waitForRunningExport waits for an export the button started (handleMultiWorkbookExport), which
 // no queue's flag holds off. Refused instead, this run's export would not be retried, and the
-// tabs its batch changed would stay stale until Sunday's full one. It comes before the run's year
+// tabs its batch changed would stay stale until the next full one. It comes before the run's year
 // and filter are set, because both runs share the registered export.
 func (o *Orchestrator) waitForRunningExport(ctx context.Context) error {
 	return o.waitWhile(ctx, "a run's Sheets export", "the export already running",

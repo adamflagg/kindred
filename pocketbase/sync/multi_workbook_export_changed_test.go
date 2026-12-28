@@ -578,6 +578,7 @@ func (s *setStatsService) GetStats() Stats            { return s.stats }
 func TestNightlyWritesTheTabsTheHourlyRunChanged(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 	withNow(t, time.Date(2026, time.October, 20, 10, 0, 0, 0, time.UTC)) // primary 2027
 	client := newTestCampMinderClient(t, 2027)
@@ -622,6 +623,7 @@ func TestNightlyWritesTheTabsTheHourlyRunChanged(t *testing.T) {
 func TestSundayExportWritesEveryTabOfBothSeasons(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 
 	for _, tt := range []struct {
@@ -682,6 +684,7 @@ func TestSundayExportWritesEveryTabOfBothSeasons(t *testing.T) {
 func TestSundayRunIsBusyBetweenItsTwoSeasons(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("GOOGLE_SHEETS_AUTO_EXPORT", "true")
 	t.Setenv("IS_DOCKER", "true")
 	withNow(t, time.Date(2026, time.December, 27, 10, 0, 0, 0, time.UTC)) // primary 2027
 
