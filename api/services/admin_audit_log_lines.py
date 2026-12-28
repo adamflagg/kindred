@@ -33,8 +33,6 @@ SESSIONS_PER_READ = 75
 
 # The rows on Manage > Registration that stand for every session of a type, by what the page calls them.
 TYPE_ROW_NAME = {**TEEN_DISPLAY_NAMES, "bmitzvah": "B*Mitzvah", "hebrew": "Hebrew"}
-# The `config` categories whose rows are a season's, not settings with a name of their own.
-SEASON_CATEGORIES = ("budget", "session_availability", "registration")
 
 # `before` and `after` hold families' data and can be 20 KB a side, so only the parts that choose a sentence's words
 # are asked for, and none of them is kept but a setting's own value.
@@ -131,10 +129,11 @@ def read_names(pb: Any, items: Iterable[AuditLogEntry]) -> Names:
         sessions |= {(int(row.year), int(row.cm_id)): row.name for row in rows if row.name}
     settings: dict[str, str] = {}
     if any(_is_setting(item) and not season_code(item) for item in items):
+        # Without the rows that are a season's (`season_code`): those have no name of their own.
         rows = pb.collection(CONFIG).get_full_list(
             batch=READ_SIZE,
             query_params={
-                "filter": " && ".join(f'category != "{category}"' for category in SEASON_CATEGORIES),
+                "filter": 'category != "budget" && category != "session_availability" && category != "registration"',
                 "fields": "category,subcategory,config_key,metadata",
             },
         )
