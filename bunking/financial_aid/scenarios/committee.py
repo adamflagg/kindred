@@ -118,7 +118,7 @@ class TierCompareRow:
     pct_of_ask: Decimal | None
     round1: Decimal
     average_round1: Decimal | None
-    held: int  # the tier's live requests whose Round 1 is held: in none of the figures above
+    held: int  # the tier's live requests whose Round 1 is held: only a posted match of theirs is above, in `round1`
     held_asked: Decimal = ZERO  # their Round 1 asks, counted apart (a held family's grant can't be counted yet)
     # Counted requests with no Round 1 ask: in `requests` and `round1` (so the average Round 1), but out of the
     # ask-based figures (`asked`, `average_ask`, `pct_of_ask`), which stay like for like.
@@ -183,7 +183,7 @@ def _round1_row(table: str | None, row: TierRow | TableTierRow, document: AidRul
         fee_pct=fee_pct(document, table, row.tier),
         pct_of_ask=pct(row.round1 - row.no_ask_round1, asked),
         round1=row.round1,
-        average_round1=_average(row.round1, row.requests),
+        average_round1=_average(row.round1 - row.uncounted_match, row.requests),
         held=row.held,
         held_asked=row.held_asked,
         no_ask=row.no_ask,

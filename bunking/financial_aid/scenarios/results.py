@@ -74,7 +74,9 @@ class TierRow(_Result):
     # The tier's Round 1 asks (RPT-17's by-tier compare, SP9c). None only on results stored by SP9b: defaulted so
     # its kept options still load.
     asked: Decimal | None = None
-    held: int = 0  # SP9c: the tier's live requests whose Round 1 is held, in none of the figures above
+    # SP9c: the tier's live requests whose Round 1 is held: in none of the figures above, but for a posted match, which
+    # is in `round1` (`uncounted_match`).
+    held: int = 0
     # Their Round 1 asks, counted apart: a held family's grant can't be counted yet, so its ask is not in `asked`
     # (which stays like for like with Round 1). Defaulted so stored results still load.
     held_asked: Decimal = ZERO
@@ -83,6 +85,9 @@ class TierRow(_Result):
     # holds a held request's posted match: its ask is not in `asked` either.
     no_ask: int = 0
     no_ask_round1: Decimal = ZERO
+    # The posted matches of requests the row doesn't count (a held one's): in `round1` and `no_ask_round1`, but not in
+    # `requests`, so the average Round 1 leaves them out.
+    uncounted_match: Decimal = ZERO
 
 
 class TableTierRow(_Result):
@@ -99,6 +104,7 @@ class TableTierRow(_Result):
     held_asked: Decimal = ZERO  # as TierRow's
     no_ask: int = 0  # as TierRow's
     no_ask_round1: Decimal = ZERO
+    uncounted_match: Decimal = ZERO  # as TierRow's
 
 
 class Round2TierRow(_Result):
@@ -188,6 +194,7 @@ class TierTally:
     held_asked: Decimal = ZERO
     no_ask: set[str] = field(default_factory=set)
     no_ask_round1: Decimal = ZERO
+    uncounted_match: Decimal = ZERO
 
     def add(self, priced: PricedRequest, amount: Decimal, ask: Decimal | None) -> None:
         """A counted Round 1. One with no ask is counted apart (`no_ask`), so the ask-based figures stay like for
@@ -205,6 +212,7 @@ class TierTally:
         """The posted match of a request whose own Round 1 is not counted: Round 1 money, with no request or ask."""
         self.round1 += amount
         self.no_ask_round1 += amount
+        self.uncounted_match += amount
 
     def hold(self, priced: PricedRequest, ask: Decimal | None) -> None:
         """A held Round 1: counted apart, with its ask (None: it had none) beside the count."""
@@ -265,6 +273,7 @@ def tier_rows(tiers: Mapping[int, TierTally]) -> list[TierRow]:
             held_asked=t.held_asked,
             no_ask=len(t.no_ask),
             no_ask_round1=t.no_ask_round1,
+            uncounted_match=t.uncounted_match,
         )
         for n, t in sorted(tiers.items())
     ]
@@ -283,6 +292,7 @@ def table_rows(tables: Mapping[tuple[str, int], TierTally]) -> list[TableTierRow
             held_asked=t.held_asked,
             no_ask=len(t.no_ask),
             no_ask_round1=t.no_ask_round1,
+            uncounted_match=t.uncounted_match,
         )
         for (table, n), t in sorted(tables.items())
     ]

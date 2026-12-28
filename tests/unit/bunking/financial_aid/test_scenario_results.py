@@ -607,11 +607,22 @@ def test_a_held_requests_posted_match_is_in_its_tier_and_out_of_the_ask_figures(
             held=1,
             held_asked=Decimal(4000),
             no_ask_round1=Decimal(500),
+            uncounted_match=Decimal(500),
         )
     ]
     assert _adds_up(results)
     # Like for like: the held request's ask is not in `asked`, so its match is not in the share either.
     assert committee_view(results, RULES).round1_by_tier[-1].pct_of_ask == Decimal("75.0")
+
+
+def test_a_held_requests_posted_match_is_out_of_the_average_round1() -> None:
+    """The average divides by the requests the row counts, and a held one is not among them."""
+    held = _with_round1(_held_by_a_check("req-h", 1000005), match_posted=Decimal(500))
+    rows = committee_view(_results([_priced("req-a", 1000001, 60000), held]), RULES).round1_by_tier
+    assert [(r.table, r.requests, r.round1, r.average_round1) for r in rows] == [
+        ("camp", 1, Decimal(3500), Decimal("3000.00")),
+        (None, 1, Decimal(3500), Decimal("3000.00")),
+    ]
 
 
 def test_a_withdrawn_requests_posted_match_is_in_no_tier() -> None:
@@ -655,8 +666,8 @@ def test_every_match_outside_a_counted_round_adds_up_to_the_cent() -> None:
     undecided = match(_priced("req-u", 1000007, 60000), "0.25", status="not_decided", decided=None)
     results = _results([*held, undecided, withdrawn("req-w", 1000008, "40"), withdrawn("req-x", 1000009, "60")])
     assert results.round1 == Decimal("400.75")
-    assert [(t.requests, t.round1, t.no_ask_round1, t.held) for t in results.by_tier] == [
-        (0, Decimal("300.75"), Decimal("300.75"), 2)
+    assert [(t.requests, t.round1, t.no_ask_round1, t.uncounted_match, t.held) for t in results.by_tier] == [
+        (0, Decimal("300.75"), Decimal("300.75"), Decimal("300.75"), 2)
     ]
     assert results.not_in_tiers == Decimal(100)
     assert _adds_up(results)

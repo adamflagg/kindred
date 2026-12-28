@@ -169,9 +169,9 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
           }
           settleEdits(good)
         },
-        // Nothing typed, or only bad figures and ones waiting for them: nothing to record, and nothing on screen changes. Before any
-        // applications are held a trail row can't be written (§S5 M; disagreement 17): nothing is sent, the typing
-        // stays in its boxes, and the next release after Update Applications records it.
+        // Nothing typed, or only bad figures and ones waiting for them: nothing to record, and nothing on screen
+        // changes. Before any applications are held a trail row can't be written (§S5 M; disagreement 17): nothing is
+        // sent, the typing stays in its boxes, and the next release after Update Applications records it.
         () => {
           const draft = draftRef.current
           if (draft === null || !heldRef.current || editsRef.current.size === 0) return true
