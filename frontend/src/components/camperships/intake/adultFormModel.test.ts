@@ -61,7 +61,7 @@ import {
 } from './adultFormModel'
 import { sessionIndex } from './intakeModel'
 import { became, FC2, ROWS_2027, SESSIONS } from './intakeFixtures'
-import type { FormChangeOut, FormIntakeRowOut } from './intakeTypes'
+import type { FormChangeOut, FormIntakeRowOut, LinkRequestOut } from './intakeTypes'
 
 // One season has one Family Camp 2: the adult form's own
 const names = sessionIndex([...SESSIONS.filter((s) => s.session_cm_id !== FC2), ...ADULT_SESSIONS])
@@ -425,7 +425,7 @@ describe("responseNoRequestLine (the opened row's second line, for a response no
 describe('the K4 status slot: Last read from Google, beside Pull Now', () => {
   it('reads the last read in camp time, the title saying it reads hourly', () => {
     expect(lastReadWords(LAST_READ)).toEqual({
-      text: 'Last read from Google: 2:20 PM',
+      text: 'Last read 2:20 PM',
       title:
         'Adult aid form last read from Google Nov 12, 2:20 PM. The dashboard reads it every hour.',
       tone: 'muted',
@@ -760,6 +760,103 @@ describe('Link…', () => {
       },
       { sym: 'info', lead: '', rest: 'Logged with your name' },
     ])
+  })
+
+  describe('someone who already has a request for the weekend: only what changes, with the amounts', () => {
+    const second = (request: LinkRequestOut, r = DANA) =>
+      linkEffects(r, { ...DANA.candidates![0]!, request_session_cm_ids: [FC4], request }, names)
+    const has = (
+      if_linked: LinkRequestOut['if_linked'],
+      ask: number | null = 800,
+      after = ask
+    ) => ({
+      session_cm_id: FC4,
+      ask,
+      ask_after: after,
+      if_linked,
+    })
+
+    it('no decision yet: the request takes this form, and its ask changes', () => {
+      expect(second(has('repriced', 800, 600))).toEqual([
+        {
+          sym: 'ok',
+          lead: "Changes Dana Okafor's FC4 request from $800 to $600",
+          then: '→ priced from this form, not their earlier one',
+        },
+      ])
+    })
+
+    it('two amounts only cents apart keep them', () => {
+      expect(second(has('repriced', 600.4, 600))[0]?.lead).toBe(
+        "Changes Dana Okafor's FC4 request from $600.40 to $600"
+      )
+    })
+
+    it('the same ask: says so, since the income behind it changes', () => {
+      expect(second(has('repriced', 600, 600))).toEqual([
+        {
+          sym: 'ok',
+          lead: "Dana Okafor's FC4 request still asks $600",
+          then: '→ priced from this form, not their earlier one',
+        },
+      ])
+    })
+
+    it('an ask nobody could read is unknown, never $0', () => {
+      expect(second(has('repriced', null, 600))[0]?.lead).toBe(
+        "Changes Dana Okafor's FC4 request from an unknown amount to $600"
+      )
+    })
+
+    it('decided: it stays, and is flagged', () => {
+      expect(second(has('kept'))).toEqual([
+        {
+          sym: 'hand',
+          lead: "Keeps Dana Okafor's FC4 request as decided, asking $800",
+          then: '→ this form asks $600: flagged, not applied. Mark Reviewed keeps the request as it is',
+        },
+      ])
+    })
+
+    it('a newer form of theirs makes the request: nothing changes', () => {
+      expect(second(has('unchanged'))).toEqual([
+        { sym: 'info', lead: '', rest: "Dana Okafor's FC4 request doesn't change: it asks $800" },
+      ])
+    })
+
+    it('a form for another weekend: a second request on the one they are in', () => {
+      expect(second(has('second'))).toEqual([
+        {
+          sym: 'hand',
+          lead: 'Makes a second FC4 request for Dana Okafor, asking $600',
+          then: '→ the one they have asks $800. One of the two waits as a possible duplicate',
+        },
+      ])
+    })
+
+    it('still says it undoes an ignore', () => {
+      expect(second(has('repriced', 800, 600), LIN).map((e) => e.lead)).toEqual([
+        'Undoes the ignore',
+        "Changes Dana Okafor's FC4 request from $800 to $600",
+      ])
+    })
+
+    it("the toolbar's words say the same once it is saved", () => {
+      const words = (r: LinkRequestOut) => linkedWords(DANA, [FC4], r, names)
+      const linked = "✓ Linked “Dana Okafor”'s response: "
+      expect(words(has('repriced', 800, 600))).toBe(`${linked}the FC4 request now asks $600`)
+      expect(words(has('repriced', 600.4, 600))).toBe(`${linked}the FC4 request now asks $600`)
+      expect(words(has('repriced', 600, 600.4))).toBe(`${linked}the FC4 request now asks $600.40`)
+      expect(words(has('repriced', 700, 700))).toBe(`${linked}the FC4 request still asks $700`)
+      expect(words(has('repriced', 800, null))).toBe(
+        `${linked}the FC4 request now asks an unknown amount`
+      )
+      expect(words(has('kept'))).toBe(`${linked}the FC4 request is kept as decided, and flagged`)
+      expect(words(has('unchanged'))).toBe(`${linked}the FC4 request doesn't change`)
+      expect(words(has('second'))).toBe(
+        `${linked}there are two FC4 requests now, and one waits as a possible duplicate`
+      )
+    })
   })
 
   it('registered elsewhere: the request follows the registration, noted', () => {

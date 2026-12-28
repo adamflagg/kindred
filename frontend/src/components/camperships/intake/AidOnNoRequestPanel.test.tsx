@@ -121,6 +121,18 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     expect(await screen.findByText('Family School - East Bay cohort')).toBeInTheDocument()
   })
 
+  it('keeps the cents, in each line and in the total: staff match them to CampMinder', async () => {
+    const read = aidOnNoRequestRead()
+    lines = {
+      ...read,
+      lines: read.lines.map((l, i) => ({ ...l, amount: i === 0 ? 2258.4 : 458.35 })),
+    }
+    renderPanel()
+    expect(await screen.findByText('$2,258.40')).toBeInTheDocument()
+    expect(screen.getByText('$458.35')).toBeInTheDocument()
+    expect(screen.getByText('$2,716.75')).toBeInTheDocument()
+  })
+
   it("shows only Season's selected pool's lines, its footer and total that pool's (?pool=)", async () => {
     renderPanel('camp_pool')
     await screen.findByText('Lucas Garcia')

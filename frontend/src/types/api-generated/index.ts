@@ -999,6 +999,7 @@ export type {
   LinkFormResponseApiFinancialAidIntakeYearFormResponsesRecordIdLinkPostErrors,
   LinkFormResponseApiFinancialAidIntakeYearFormResponsesRecordIdLinkPostResponse,
   LinkFormResponseApiFinancialAidIntakeYearFormResponsesRecordIdLinkPostResponses,
+  LinkRequestOut,
   LinkSubmissionApiJotformSubmissionsSubmissionIdLinkPostData,
   LinkSubmissionApiJotformSubmissionsSubmissionIdLinkPostError,
   LinkSubmissionApiJotformSubmissionsSubmissionIdLinkPostErrors,

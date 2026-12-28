@@ -283,6 +283,29 @@ describe('Requests › Form intake', () => {
     expect(saved[0]).toContain('500.28')
   })
 
+  it("keeps the cents of CampMinder's aid, in the cell and in the total: staff match it to CampMinder", async () => {
+    const aid = (amount: number, on_request: boolean) => [
+      { session_cm_id: 0, amount, posted_on: '2027-03-09', on_request },
+    ]
+    forms = formsRead([
+      { ...EMMA, campminder_aid: aid(1500.28, false) },
+      { ...RILEY, campminder_aid: aid(620.44, false) },
+      { ...AVA, campminder_aid: aid(310.9, true) },
+    ])
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Emma Johnson')
+    const cell = (name: string) =>
+      [...rowOf(name).querySelectorAll('td')].map((td) => td.textContent)
+    expect(cell('Emma Johnson')).toContain('$1,500.28')
+    expect(cell('Riley Sam')).toContain('$620.44')
+    expect(cell('Ava Chen-Okafor')).toContain('$310.90')
+    const total = screen.getByText('$2,120.72')
+    expect(total.closest('td')).toHaveAttribute(
+      'title',
+      '$2,120.72 of CampMinder aid on no request in this list: shown, never counted'
+    )
+  })
+
   it('offers Add a Request… and Mark Reviewed on a gap row, for casework only', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')
@@ -1348,6 +1371,12 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(screen.queryByText('Emma Johnson')).toBeNull()
   })
 
+  it('Responses to link: the weekend and the ask are never cut, they wrap like the other rows', async () => {
+    renderAt('/aid/requests/intake?year=2027&show=link')
+    const dana = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
+    expect(within(dana).getByText('Family Camp 4 · $600').closest('.truncate')).toBeNull()
+  })
+
   it('an ignored response shows under All forms, offering only Link…', async () => {
     renderAt('/aid/requests/intake?year=2027&show=all')
     const lin = (await screen.findByText('“Lin Chen”')).closest('tr') as HTMLElement
@@ -1385,6 +1414,38 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     const [, init] = posts().find(([url]) => String(url).endsWith('/link'))!
     expect(JSON.parse(init?.body as string)).toEqual({ person_cm_id: 1000121 })
     expect(await screen.findByText(/✓ Linked/)).toBeInTheDocument()
+  })
+
+  it('Link… to someone with a request says what changes before the save, and again after it', async () => {
+    const [dana] = DANA_LINK.candidates ?? []
+    const request = {
+      session_cm_id: dana!.session_cm_ids![0]!,
+      ask: 800,
+      ask_after: 600,
+      if_linked: 'repriced',
+    }
+    const answer = fetchSpy.getMockImplementation()!
+    fetchSpy.mockImplementation((url, init) =>
+      String(url).includes('/candidates')
+        ? Promise.resolve(
+            json({
+              ...DANA_LINK,
+              candidates: [{ ...dana, request_session_cm_ids: [request.session_cm_id], request }],
+            })
+          )
+        : answer(url, init)
+    )
+    renderAt('/aid/requests/intake?year=2027&show=link')
+    const row = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Link…' }))
+    expect(
+      await screen.findByText(/^Changes Dana Okafor's .* request from \$800 to \$600$/)
+    ).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-effect]')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+    expect(
+      await screen.findByText(/✓ Linked “Dana Okafor”'s response: the .* request now asks \$600$/)
+    ).toBeInTheDocument()
   })
 
   it("Link… names a candidate's weekend by the season, not by the weekends its own read brings", async () => {
@@ -1439,7 +1500,7 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
 
   it('K4: the last read sits beside Pull Now, and Pull Now starts a read', async () => {
     renderAt()
-    expect(await screen.findByText('Last read from Google: 2:20 PM')).toBeInTheDocument()
+    expect(await screen.findByText('Last read 2:20 PM')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Pull Now' }))
     expect(
       await screen.findByText(

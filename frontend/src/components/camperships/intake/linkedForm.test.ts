@@ -237,6 +237,18 @@ describe('what Link to Someone Else… says', () => {
     ])
   })
 
+  it('to someone who already has a request: what changes on both', () => {
+    const request = { session_cm_id: WW, ask: 300, ask_after: 400, if_linked: 'repriced' as const }
+    expect(linkEffects(made('withdrawn'), { ...dana, request }, names, false, held)).toEqual([
+      {
+        sym: 'ok',
+        lead: "Changes Dana Okafor's WW request from $300 to $400",
+        then: '→ priced from this form, not their earlier one',
+      },
+      { sym: 'ok', lead: "Withdraws Rachel Garcia's WW request", then: '→ no decision on it yet' },
+    ])
+  })
+
   it('no one picked: it stays where it is until someone is, whether or not others tie', () => {
     for (const tied of [false, true])
       expect(linkEffects(made('kept'), null, names, tied, held)).toEqual([

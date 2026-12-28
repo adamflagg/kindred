@@ -21,7 +21,9 @@ import {
   addedStatus,
   addEffects,
   addProblem,
+  askFor,
   askSource,
+  askText,
   sessionOptions,
   startDraft,
   type AddDraft,
@@ -57,6 +59,8 @@ export function AddRequestEditor({
   const add = useAidAddRequest()
   const poolOf = useAidProgramPool()
   const [draft, setDraft] = useState<AddDraft>(() => startDraft(target))
+  /** The ask was typed by hand (an emptied box was not): another session leaves it alone. */
+  const [typed, setTyped] = useState(false)
   const [tried, setTried] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
@@ -170,13 +174,8 @@ export function AddRequestEditor({
               onChange={(value) => {
                 const id = Number(value)
                 if (!Number.isInteger(id) || id <= 0) return
-                // A session CampMinder paid, with no registration ask: the ask follows its amount.
-                const paid = target.campminder.get(id)
-                set(
-                  target.registration_ask === null && paid !== undefined
-                    ? { session: id, ask: String(paid) }
-                    : { session: id }
-                )
+                // The ask is this session's own, never the last one's; an amount typed by hand stays (bug 140).
+                set(typed ? { session: id } : { session: id, ask: askText(askFor(target, id)) })
               }}
             />
           </EditorField>
@@ -196,7 +195,10 @@ export function AddRequestEditor({
                     label: choiceMoney(x),
                     title: `One of the kids entered ${choiceMoney(x)} at registration`,
                   }))}
-                  onChange={(value) => set({ ask: value })}
+                  onChange={(value) => {
+                    setTyped(false)
+                    set({ ask: value })
+                  }}
                 />
               )}
               <input
@@ -205,7 +207,10 @@ export function AddRequestEditor({
                 inputMode="decimal"
                 className={`${KIT_FIELD} w-24 text-right tabular-nums`}
                 value={draft.ask}
-                onChange={(event) => set({ ask: event.target.value })}
+                onChange={(event) => {
+                  setTyped(event.target.value.trim() !== '')
+                  set({ ask: event.target.value })
+                }}
               />
               <span
                 className={`${KIT_POPEN_META} min-w-0 truncate`}

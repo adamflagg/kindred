@@ -61,7 +61,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Final, Literal
 
@@ -80,6 +80,8 @@ from api.services.financial_aid_intake_types import (
     PROGRAM_ADULT_WEEKEND,
     PROGRAM_FAMILY_CAMP,
     RESOLUTION_UNMATCHED,
+    STATUS_ACTIVE,
+    STATUS_DUPLICATE,
     STATUS_WITHDRAWN,
     AttendeeRow,
     FaRow,
@@ -567,6 +569,63 @@ def if_unlinked(
             )
             out[row.response_id] = (priced, "repriced" if spare else "withdrawn")
     return out
+
+
+# What linking a response does to a request its new person already has.
+IfLinked = Literal["repriced", "kept", "unchanged", "second"]
+
+
+def if_linked(
+    row: FormResponseRow,
+    person_cm_id: int,
+    household_cm_id: int,
+    responses: Iterable[FormResponseRow],
+    requests: Iterable[RequestRecord],
+    decided: Collection[str],
+    sessions: Sequence[SessionRow],
+    attendees: Iterable[AttendeeRow],
+) -> tuple[RequestRecord, IfLinked] | None:
+    """The request the person already has that linking the response to them touches, and what it does to it, read off
+    form_response_specs with the response linked, so Link… can say it before staff save:
+
+      - "repriced": no decision yet, and the response becomes the one that makes the request;
+      - "kept": it is decided, so it stays as decided and is flagged as having a second response (GF-4);
+      - "unchanged": a newer form of theirs makes it, or the one it makes was closed as a duplicate of this one;
+      - "second": the response chose another weekend but lands on the session a request of theirs holds, so there are
+        two and intake makes one wait as a possible duplicate.
+
+    None when it touches none: the response makes their first request there, or none yet."""
+    linked = replace(row, match_status=MATCH_STAFF, person_cm_id=person_cm_id, household_cm_id=household_cm_id)
+    theirs = [r for r in requests if r.person_cm_id == person_cm_id and r.status != STATUS_WITHDRAWN]
+    specs = form_response_specs(
+        row.year,
+        [linked, *(r for r in responses if r.id != row.id and r.person_cm_id == person_cm_id)],
+        sessions,
+        [a for a in attendees if a.person_cm_id == person_cm_id],
+        theirs,
+        decided,
+    )
+    key = (row.program_key, row.option_key)
+    spec = next(
+        (s for found in specs.by_household.values() for s in found if (s.program_key, s.program_option_key) == key),
+        None,
+    )
+    if spec is None:
+        return None
+    mine = next((r for r in theirs if (r.program_key, r.program_option_key) == key), None)
+    if mine is not None:
+        if mine.status == STATUS_DUPLICATE:  # the response feeds a closed request: the one kept instead stays as it is
+            kept = next((r for r in theirs if r.id == mine.duplicate_of and r.status == STATUS_ACTIVE), None)
+            if kept is not None:
+                return kept, "unchanged"
+        if mine.id in decided:
+            flagged = any(f.detail.get("response_id") == row.response_id for f in spec.flags)
+            return mine, "kept" if flagged else "unchanged"
+        makes_it = spec.own is not None and spec.own.response_id == row.response_id
+        return mine, "repriced" if makes_it else "unchanged"
+    session = spec.resolution.session_cm_id
+    holder = next((r for r in theirs if session and r.session_cm_id == session and r.status == STATUS_ACTIVE), None)
+    return None if holder is None else (holder, "second")
 
 
 def form_filed_programs(responses: Iterable[FormResponseRow]) -> dict[int, frozenset[str]]:

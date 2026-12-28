@@ -755,6 +755,16 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     )
   })
 
+  it('keeps the cents of CampMinder aid on no request, as the lines it opens onto do; the other lines stay whole', () => {
+    const data = structuredClone(BUDGET)
+    data.total.below.campminder_aid_off_requests = { amount: 3750.4, families: 4 }
+    data.total.below.outside_grants = 44300.4
+    read = { data, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?open=lines:below')
+    expect(within(below('campminder_off_requests')).getByText('$3,750.40')).toBeInTheDocument()
+    expect(within(below('grants')).getByText('$44,300')).toBeInTheDocument()
+  })
+
   it('opens the CampMinder-aid line in place onto its families, the open state in the URL (owner Q4-A)', async () => {
     const data = structuredClone(BUDGET)
     data.total.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
