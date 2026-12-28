@@ -12,15 +12,14 @@ import { Permission } from '../../../constants/permissions'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { buildSessionDateLookup } from '../../../utils/sessionUtils'
 import { SessionBunkHeatmap } from '../../../components/metrics/SessionBunkHeatmap'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { Busy, QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel } from '../../../kit/States'
 export default function BunkRetentionPage() {
   const { currentYear } = useCurrentYear()
-  const { campSessions } = useMetricsSession()
 
   const priorYear = currentYear - 1
 
@@ -32,10 +31,18 @@ export default function BunkRetentionPage() {
 
   // For people with Staff retention, as on Staff Analysis (ruling 281). Season 0 asks nothing.
   const { hasPermission } = usePermissions()
-  const { data: bunkStaffData } = useBunkStaff(
-    hasPermission(Permission.STAFF_HIRING) ? priorYear : 0
+  const {
+    data: bunkStaffData,
+    isError: staffFailed,
+    refetch: refetchStaff,
+  } = useBunkStaff(hasPermission(Permission.STAFF_HIRING) ? priorYear : 0)
+
+  // The rows are last year's sessions, so they stand in last year's order.
+  const { data: priorSessions, isLoading: sessionsLoading } = useMetricsSessions(priorYear)
+  const sessionDateLookup = useMemo(
+    () => buildSessionDateLookup(priorSessions ?? []),
+    [priorSessions]
   )
-  const sessionDateLookup = useMemo(() => buildSessionDateLookup(campSessions), [campSessions])
 
   return (
     <div className="space-y-6">
@@ -56,7 +63,7 @@ export default function BunkRetentionPage() {
         onRetry={() => void refetch()}
         isPlaceholderData={isPlaceholderData}
         loadingLabel={String(currentYear)}
-        isLoading={isLoading}
+        isLoading={isLoading || sessionsLoading}
         error={error}
         data={data}
         label="bunk retention"
@@ -64,14 +71,22 @@ export default function BunkRetentionPage() {
       >
         {(data) =>
           data.by_session_bunk ? (
-            <div data-tour="retention-bunks-heatmap">
-              <SessionBunkHeatmap
-                data={data.by_session_bunk}
-                sessionDateLookup={sessionDateLookup}
-                bunkStaff={bunkStaffData}
-                year={currentYear}
-              />
-            </div>
+            <Busy
+              busy={false}
+              what={undefined}
+              refreshFailed={staffFailed}
+              failedWords={bunkStaffData ? undefined : 'The counselors could not be loaded.'}
+              onRetry={() => void refetchStaff()}
+            >
+              <div data-tour="retention-bunks-heatmap">
+                <SessionBunkHeatmap
+                  data={data.by_session_bunk}
+                  sessionDateLookup={sessionDateLookup}
+                  bunkStaff={bunkStaffData}
+                  year={currentYear}
+                />
+              </div>
+            </Busy>
           ) : (
             <EmptyPanel title="No bunk retention data available" />
           )

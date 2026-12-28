@@ -18,15 +18,13 @@ vi.mock('../../../hooks/useStaffRetentionData', () => ({
   useStaffRetentionData: vi.fn(),
 }))
 
-vi.mock('../../../hooks/useMetricsSession', () => ({
-  useMetricsSession: vi.fn(() => ({
-    campSessions: [],
-  })),
+vi.mock('../../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: vi.fn(() => ({ data: [], isLoading: false })),
 }))
 
 import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
-import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 
 // Import the component under test
 import StaffCabinAnalysisPage from './StaffCabinAnalysisPage'
@@ -656,10 +654,11 @@ describe('StaffCabinAnalysisPage', () => {
   })
 
   describe('session column order', () => {
-    it('orders session columns chronologically using campSessions dates', () => {
-      // Mock campSessions with dates that differ from alphabetical order
-      ;(useMetricsSession as Mock).mockReturnValue({
-        campSessions: [
+    it('orders session columns chronologically using the dates of last season', () => {
+      // Mock last season's sessions with dates that differ from alphabetical order
+      ;(useMetricsSessions as Mock).mockReturnValue({
+        isLoading: false,
+        data: [
           { name: 'Starter Camp', start_date: '2025-06-01' },
           { name: 'Session 1', start_date: '2025-06-15' },
           { name: 'Session 2', start_date: '2025-07-01' },

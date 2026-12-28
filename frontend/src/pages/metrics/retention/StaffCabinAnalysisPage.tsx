@@ -6,7 +6,7 @@
  * Sortable by staff name or overall retention.
  * A session where somebody had two cabins is that many columns wide, in the table and in the download.
  * Portal-based tooltips with co-staff info on hover.
- * Session columns sorted chronologically.
+ * Session columns in the order last year ran them.
  */
 
 import { formatRate } from '../../../utils/numberFormat'
@@ -15,7 +15,7 @@ import { Users } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
-import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableColumnHeader'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
@@ -65,14 +65,17 @@ export default function StaffCabinAnalysisPage() {
     priorYear,
     currentYear
   )
-  const { campSessions } = useMetricsSession()
+  const { data: priorSessions, isLoading: sessionsLoading } = useMetricsSessions(priorYear)
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [hoveredCell, setHoveredCell] = useState<HoveredCell | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
 
-  // Sort sessions chronologically
-  const sessionDateLookup = useMemo(() => buildSessionDateLookup(campSessions), [campSessions])
+  // The columns are last year's sessions, so they stand in last year's order.
+  const sessionDateLookup = useMemo(
+    () => buildSessionDateLookup(priorSessions ?? []),
+    [priorSessions]
+  )
   const sortedSessions = useMemo(
     () => sessions.toSorted((a, b) => compareByDateThenName(a, b, sessionDateLookup)),
     [sessions, sessionDateLookup]
@@ -192,7 +195,7 @@ export default function StaffCabinAnalysisPage() {
       </div>
 
       <QueryGuard
-        isLoading={isLoading}
+        isLoading={isLoading || sessionsLoading}
         error={error}
         data={guardData}
         label="staff retention"

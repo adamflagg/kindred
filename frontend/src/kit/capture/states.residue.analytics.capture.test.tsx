@@ -18,8 +18,8 @@ vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true }),
 }))
 vi.mock('../../hooks/useBunkStaff', () => ({ useBunkStaff: () => ({ data: undefined }) }))
-vi.mock('../../hooks/useMetricsSession', () => ({
-  useMetricsSession: () => ({ campSessions: [] }),
+vi.mock('../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 
 const { default: BunkRetentionPage } =

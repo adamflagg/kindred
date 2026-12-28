@@ -3,7 +3,7 @@
  * list Staff Analysis uses. Everybody else gets the same box without them, and their page asks for nothing.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -36,8 +36,8 @@ vi.mock('../../../hooks/useMetrics', () => ({
     },
   }),
 }))
-vi.mock('../../../hooks/useMetricsSession', () => ({
-  useMetricsSession: () => ({ campSessions: [] }),
+vi.mock('../../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 
@@ -114,5 +114,28 @@ describe('the counselors on Bunk Analysis', () => {
     expect(box().textContent).toBe('B-36 of 8 returned (75.0%)')
     expect(box().querySelector('hr')).toBeNull()
     expect(fetchWithAuth).not.toHaveBeenCalled()
+    expect(screen.queryByText(/counselors could not be loaded/)).toBeNull()
+  })
+
+  it('a failed read says so, keeps the rates, and Try again brings them', async () => {
+    user = holder
+    fetchWithAuth.mockResolvedValueOnce(Response.json({ detail: 'x' }, { status: 500 }))
+    open()
+    const line = await screen.findByText(/The counselors could not be loaded\./)
+    expect(box().textContent).toBe('B-36 of 8 returned (75.0%)')
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(box()).toHaveTextContent('StaffPilar Birdsong'))
+    expect(screen.queryByText(/could not be loaded/)).toBeNull()
+  })
+
+  it('a failed refresh keeps the counselors and says they may be out of date', async () => {
+    user = holder
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    open(client)
+    await waitFor(() => expect(box()).toHaveTextContent('StaffPilar Birdsong'))
+    fetchWithAuth.mockResolvedValueOnce(Response.json({ detail: 'x' }, { status: 500 }))
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.bunkStaff(2025) }))
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(box()).toHaveTextContent('StaffPilar Birdsong')
   })
 })

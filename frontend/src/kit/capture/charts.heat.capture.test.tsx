@@ -26,8 +26,8 @@ vi.mock('../../hooks/useStaffRetentionData', () => ({
     error: null,
   }),
 }))
-vi.mock('../../hooks/useMetricsSession', () => ({
-  useMetricsSession: vi.fn(() => ({ campSessions: [] })),
+vi.mock('../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 
 const cell = (

@@ -31,8 +31,8 @@ vi.mock('../../../hooks/useMetrics', () => ({
     },
   }),
 }))
-vi.mock('../../../hooks/useMetricsSession', () => ({
-  useMetricsSession: () => ({ campSessions: [] }),
+vi.mock('../../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 vi.mock('../../../components/metrics/TableExportButtons', () => ({

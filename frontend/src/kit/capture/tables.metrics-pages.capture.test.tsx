@@ -13,8 +13,8 @@ import { tablesOf } from './tablesOf'
 vi.mock('../../hooks/useStaffRetentionData', () => ({
   useStaffRetentionData: vi.fn(),
 }))
-vi.mock('../../hooks/useMetricsSession', () => ({
-  useMetricsSession: vi.fn(() => ({ campSessions: [] })),
+vi.mock('../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 
 import { useStaffRetentionData } from '../../hooks/useStaffRetentionData'
