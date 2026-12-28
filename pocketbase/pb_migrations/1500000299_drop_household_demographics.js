@@ -11,6 +11,10 @@
  * THE WAY BACK makes the table again as it was, EMPTY: the fields of 1500000041, the camper of 1500000150 and the
  * limits of 1500000163. It cannot bring the rows back, and no current job writes them. They come from a sync of a
  * version before this one, which works each season's rows out again from the raw answers.
+ *
+ * ORDER MATTERS. Undo this file first, with THIS version (`migrate down 1` when it is the newest one applied),
+ * then start the older one. An older version started on the database as it is has no table to write to, so its
+ * household_demographics job fails every night.
  */
 migrate((app) => {
   // Already gone when an older version was started on this database: it forgets this file, and then it runs again.

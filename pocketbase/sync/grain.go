@@ -363,7 +363,7 @@ var serviceGrainDeclarations = []ServiceGrain{
 	{Service: "household_custom_values_family_camp", SameGrainAs: "household_custom_values"},
 
 	// ------------------------------------------------------------- Transform
-	// Ten of the services below carry their own deleteOrphans without embedding
+	// Several services below carry their own orphan sweep without embedding
 	// BaseSyncService at all -- OrphanSweepGuard's doc comment names them. They
 	// build the collapse guard themselves, but the key pair is not readable from
 	// one call site, so declaring one here would assert something nothing reads.
