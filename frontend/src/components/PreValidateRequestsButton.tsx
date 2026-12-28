@@ -5,9 +5,10 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { useSessionList } from '../hooks/useSessionList'
 import { solverService } from '../services/solver'
 import type { ImpossibilityReport, PreCheckCacheValue } from '../services/solver'
+import { checkFailureWords } from '../utils/checkFailure'
 import { queryKeys } from '../utils/queryKeys'
 import PreValidationResultsModal from './PreValidationResultsModal'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { Step, StepButton } from '../kit/StepStrip'
 
 interface PreValidateRequestsButtonProps {
   sessionCmId: number
@@ -15,7 +16,8 @@ interface PreValidateRequestsButtonProps {
   /** The board on screen, as Optimize would get it. */
   scenarioId?: string | null
   lockedBunkCmIds?: number[]
-  className?: string
+  /** Why the last check failed, in words for staff; null when a new one starts. */
+  onFailed: (words: string | null) => void
 }
 
 interface ValidationResult {
@@ -38,14 +40,13 @@ export default function PreValidateRequestsButton({
   year,
   scenarioId = null,
   lockedBunkCmIds = [],
-  className = '',
+  onFailed,
 }: PreValidateRequestsButtonProps) {
   const { fetchWithAuth } = useApiWithAuth()
   const queryClient = useQueryClient()
   const [isValidating, setIsValidating] = useState(false)
   const [showResults, setShowResults] = useState(false)
   const [validationResults, setValidationResults] = useState<ValidationResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const sessionsQuery = useSessionList()
   const sessionLookup = useMemo(() => {
     const map = new Map<number, string>()
@@ -57,7 +58,7 @@ export default function PreValidateRequestsButton({
 
   const handlePreValidate = async () => {
     setIsValidating(true)
-    setError(null)
+    onFailed(null)
 
     try {
       const results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth, {
@@ -71,7 +72,7 @@ export default function PreValidateRequestsButton({
       queryClient.setQueryData<PreCheckCacheValue>(queryKeys.preCheck(sessionCmId, year), results)
     } catch (err) {
       console.error('Pre-validation failed:', err)
-      setError(err instanceof Error ? err.message : 'Pre-validation failed')
+      onFailed(checkFailureWords('Pre-Check', year, err))
     } finally {
       setIsValidating(false)
     }
@@ -79,22 +80,16 @@ export default function PreValidateRequestsButton({
 
   return (
     <>
-      <button
-        onClick={handlePreValidate}
-        disabled={isValidating}
-        className={`${BUTTON_LOOK.lodgeAccentIcon} ${className}`}
-        title="Pre-check requests for issues before running the solver"
-      >
-        <ClipboardCheck className="h-4 w-4" />
-        <span className="hidden sm:inline">{isValidating ? 'Checking...' : 'Pre-Check'}</span>
-        <span className="sm:hidden">{isValidating ? '...' : 'Pre-Check'}</span>
-      </button>
-
-      {error && (
-        <div className="bg-destructive/10 border-destructive/30 text-destructive mt-2 rounded-xl border p-3 text-sm">
-          {error}
-        </div>
-      )}
+      <Step tone="gold" busy={isValidating}>
+        <StepButton
+          onClick={handlePreValidate}
+          disabled={isValidating}
+          title="Pre-check requests for issues before running the solver"
+          icon={<ClipboardCheck className="h-[15px] w-[15px]" />}
+        >
+          {isValidating ? 'Checking...' : 'Pre-Check'}
+        </StepButton>
+      </Step>
 
       {showResults && validationResults && (
         <PreValidationResultsModal

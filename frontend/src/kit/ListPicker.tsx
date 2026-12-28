@@ -29,7 +29,7 @@ import { useHoldEscape } from './useHoldEscape'
  * uses Picker; C2 folds these into it.
  */
 export type ListPickerFace =
-  'filter' | 'filterPlain' | 'season' | 'scenario' | 'compare' | 'row' | 'kitSeason'
+  'filter' | 'filterPlain' | 'season' | 'band' | 'compare' | 'row' | 'kitSeason'
 
 export type ListPickerOptionLook = 'snug' | 'roomy' | 'action' | 'draft' | 'rich' | 'kit'
 
@@ -47,10 +47,12 @@ const FACES: Record<
     button: 'listbox-button-compact disabled:cursor-wait disabled:opacity-50',
     chevron: 'text-muted-foreground h-4 w-4',
   },
-  scenario: {
-    button: 'listbox-button-compact',
-    words: 'flex-1 truncate text-left',
-    chevron: 'text-muted-foreground h-4 w-4 flex-shrink-0',
+  // On the green band of a board, holding a `BandPlace`: as wide as its words, and the name is cut when room runs out.
+  band: {
+    button:
+      'flex h-[22px] max-w-full cursor-pointer items-center gap-[7px] rounded-[7px] border border-white/22 bg-white/12 px-[7px] transition-colors outline-current text-white hover:bg-white/20 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-70 dark:border-white/22 dark:bg-white/12 dark:text-white dark:hover:bg-white/20',
+    words: 'min-w-0',
+    chevron: 'h-3.5 w-3.5 flex-shrink-0 text-white/80 dark:text-white/80',
   },
   compare: {
     button: 'listbox-button font-medium',
@@ -140,7 +142,7 @@ export function ListPickerButton({
   children,
 }: {
   readonly face: ListPickerFace
-  /** Layout only (max-w-40, max-w-[130px] min-w-[130px], min-w-[80px], w-56). */
+  /** Layout only (max-w-40, min-w-[80px], w-56). */
   readonly className?: string | undefined
   /** Mutes the words (the `compare` face's empty "Select a scenario..."). */
   readonly muted?: boolean | undefined

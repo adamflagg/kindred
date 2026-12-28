@@ -55,6 +55,11 @@ export const CHIP_TONES = {
   /** On a tinted heading: the heading's own ink. */
   'on-tint': 'bg-white/60 dark:bg-black/20',
   'on-dark': 'bg-white/20',
+  /** A weekend's kind on the green band: as light in dark mode, where the band is no lighter. */
+  'forest-on-dark': 'bg-forest-100 text-forest-800 dark:bg-forest-100 dark:text-forest-800',
+  'amber-on-dark': 'bg-amber-200 text-amber-900 dark:bg-amber-200 dark:text-amber-900',
+  /** A count on a button of a board's band: the button's own ink, faint. */
+  'on-button': 'bg-current/18',
   'sky-on-dark': 'bg-sky-400/20 text-sky-200',
   'pink-on-dark': 'bg-pink-400/20 text-pink-200',
   'purple-on-dark': 'bg-purple-400/20 text-purple-200',
@@ -63,7 +68,8 @@ export const CHIP_TONES = {
   'dot-amber': 'bg-amber-500',
   'dot-queued': 'bg-amber-400 dark:bg-amber-500',
   'dot-remaining': 'bg-teal-400 dark:bg-teal-500',
-  'dot-solver': 'bg-primary',
+  /** On the green band, where the primary green would vanish. */
+  'dot-solver': 'bg-green-400 dark:bg-green-400',
   'dot-cool': 'bg-blue-500',
   'dot-warm': 'bg-green-500',
   'dot-hot-pulse': 'animate-pulse bg-orange-500',

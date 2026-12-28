@@ -1,59 +1,72 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import { Tent } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 
-import { entries } from './registry/chrome'
 import { SessionHead } from './SessionHead'
 
-const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
-const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
-const expectClasses = (el: Element, expected: string) => expect(classSet(el)).toEqual(set(expected))
+const draw = (more: Partial<Parameters<typeof SessionHead>[0]> = {}) =>
+  render(
+    <SessionHead
+      icon={Tent}
+      title="Session 2"
+      line={<span>Draft</span>}
+      actions={<button>Act</button>}
+      {...more}
+    />
+  )
 
-describe('SessionHead (page-head capture)', () => {
-  it('summer: div.mb-4 > card-lodge p-3 sm:p-4 > flex items-center gap-3 > children then ml-auto actions', () => {
-    const { container } = render(
-      <SessionHead variant="summer" actions={<button>Act</button>}>
-        <span>Title</span>
-      </SessionHead>
+/** The green band of the Summer and Weekend boards (owner, 2026-12-28, question 287: "2 without numbers"). */
+describe('SessionHead', () => {
+  it("heads the page on the green band of Camperships' headings, 4px above the tabs", () => {
+    draw()
+    const root = screen.getByRole('banner')
+    expect(root).toHaveClass('mb-1')
+    expect(root.firstElementChild).toHaveClass(
+      'from-forest-700',
+      'to-forest-800',
+      'rounded-xl',
+      'sm:px-6',
+      'sm:py-4'
     )
-    const root = container.firstElementChild!
-    expect(root.tagName).toBe('DIV')
-    expectClasses(root, 'mb-4')
-    const card = root.firstElementChild!
-    expectClasses(card, 'card-lodge p-3 sm:p-4')
-    const row = card.firstElementChild!
-    expectClasses(row, 'flex items-center gap-3')
-    expect(row.children[0]).toBe(screen.getByText('Title'))
-    expectClasses(row.children[1]!, 'ml-auto flex items-center gap-2')
-    expect(row.children[1]!.firstElementChild).toBe(screen.getByRole('button'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Session 2')
+    expect(root.querySelector('svg')!.parentElement).toHaveClass(
+      'sm:size-[38px]',
+      'sm:p-0',
+      'flex-none'
+    )
   })
 
-  it('weekend: header root, flex-wrap row; printHidden adds print:hidden', () => {
-    const { container, rerender } = render(
-      <SessionHead variant="weekend" actions={<span>A</span>}>
-        <span>Title</span>
-      </SessionHead>
-    )
-    const root = container.firstElementChild!
-    expect(root.tagName).toBe('HEADER')
-    expectClasses(root, 'mb-4')
-    expectClasses(root.firstElementChild!, 'card-lodge p-3 sm:p-4')
-    const row = root.firstElementChild!.firstElementChild!
-    expectClasses(row, 'flex flex-wrap items-center gap-3')
-    expectClasses(row.children[1]!, 'ml-auto flex items-center gap-2')
-
-    rerender(
-      <SessionHead variant="weekend" printHidden actions={<span>A</span>}>
-        <span>Title</span>
-      </SessionHead>
-    )
-    expectClasses(container.firstElementChild!, 'mb-4 print:hidden')
+  it('keeps the band one height: the second line is 20px, also while it is empty', () => {
+    const { container } = draw({ line: undefined })
+    expect(container.querySelector('h1 + div')).toHaveClass('h-5')
   })
 
-  it('every SessionHead export has a page-head registry entry', () => {
-    const ids = entries.filter((e) => e.export === 'SessionHead').map((e) => e.id)
-    expect(ids.sort()).toEqual(['page-head.session-head-summer', 'page-head.session-head-weekend'])
-    for (const e of entries.filter((e) => e.export === 'SessionHead')) {
-      expect(e.family).toBe('page-head')
-    }
+  it('leaves more room under itself while there are no tabs yet', () => {
+    draw({ tabsBelow: false })
+    expect(screen.getByRole('banner')).toHaveClass('mb-4')
+  })
+
+  it('draws the scenario line under the title and the actions at the right end', () => {
+    draw({ tag: <span>Family</span> })
+    expect(within(screen.getByRole('heading')).getByText('Family')).toBeInTheDocument()
+    expect(screen.getByText('Draft').closest('h1')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Act' })).toBeInTheDocument()
+  })
+
+  it('says what failed under the band, not between the buttons', () => {
+    draw({ alert: 'The check failed' })
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('The check failed')
+    expect(alert.previousElementSibling).toHaveClass('from-forest-700')
+  })
+
+  it('leaves the paper only for the printed board, and prints its green otherwise', () => {
+    const { rerender } = draw()
+    const root = screen.getByRole('banner')
+    expect(root).not.toHaveClass('print:hidden')
+    // White words on a background the browser leaves off the paper would print as nothing.
+    expect(root.firstElementChild).toHaveClass('[print-color-adjust:exact]')
+    rerender(<SessionHead icon={Tent} title="Session 2" line={null} actions={null} printHidden />)
+    expect(root).toHaveClass('print:hidden')
   })
 })

@@ -282,6 +282,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
             </Chip>
           }
           title="Scenario Mode"
+          iconClass="min-w-[96px]"
         >
           <p className="text-muted-foreground text-sm">
             Working in a draft scenario. Drag-and-drop is enabled. Changes won't affect live
@@ -292,10 +293,11 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
         <LegendGuideEntry
           icon={
             <Chip shape="pill" tone="amber">
-              CM
+              CampMinder
             </Chip>
           }
           title="Production Mode"
+          iconClass="min-w-[96px]"
         >
           <p className="text-muted-foreground text-sm">
             Viewing live CampMinder data. Drag-and-drop is disabled. Select a scenario or create a
@@ -308,7 +310,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
 ]
 
 export function BunkingLegendButton() {
-  return <LegendGuideButton sections={CAMPER_SECTIONS} look="boardHeader" />
+  return <LegendGuideButton sections={CAMPER_SECTIONS} look="band" />
 }
 
 const WEEKEND_SECTIONS: LegendGuideSection[] = [
@@ -653,7 +655,7 @@ export function WeekendLegendButton({ view }: { view?: string }) {
   return (
     <LegendGuideButton
       sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS}
-      look="boardHeader"
+      look="band"
     />
   )
 }

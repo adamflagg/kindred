@@ -290,13 +290,6 @@ describe('plan 01 capture: WeekendRosterPage', () => {
 })
 
 describe('card surfaces: WeekendRosterPage', () => {
-  it('card-weekend-roster-header', () => {
-    const rendered = renderPage('1000001', 'housing')
-    const card = rendered.container.querySelector('header > div.card-lodge')
-    if (!card) throw new Error('header card not found')
-    expectFixture('card', 'weekend-roster-page-405', normalisedOuterHtml(card))
-  })
-
   it('card-lodging-board', async () => {
     const rendered = renderPage('1000001', 'housing')
     const card = await waitFor(() => {

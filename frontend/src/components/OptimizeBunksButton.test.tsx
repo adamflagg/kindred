@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import OptimizeBunksButton from './OptimizeBunksButton'
 
 function makeProps(overrides: Partial<Parameters<typeof OptimizeBunksButton>[0]> = {}) {
@@ -72,5 +73,24 @@ describe('OptimizeBunksButton — partial re-solve controls (Stream C)', () => {
     )
     fireEvent.click(screen.getByLabelText('Select optimization level'))
     expect(screen.queryByText(/Locked 3 · Re-solving 5/)).not.toBeInTheDocument()
+  })
+
+  it('closes the time menu on a second press of its arrow', async () => {
+    // A real press: the mousedown must not close the menu for the click to open it again.
+    render(<OptimizeBunksButton {...makeProps({})} />)
+    const arrow = screen.getByLabelText('Select optimization level')
+    await userEvent.click(arrow)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    await userEvent.click(arrow)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('closes the time menu when Optimize is pressed, so it does not lie over the progress window', async () => {
+    const props = makeProps({})
+    render(<OptimizeBunksButton {...props} />)
+    await userEvent.click(screen.getByLabelText('Select optimization level'))
+    await userEvent.click(screen.getByRole('button', { name: /optimize bunks/i }))
+    expect(props.onRunSolver).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })

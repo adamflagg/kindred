@@ -6,7 +6,6 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Tent } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TitleSwitcher } from './TitleSwitcher'
@@ -20,7 +19,6 @@ function renderSwitcher(overrides: Record<string, unknown> = {}) {
   const onChange = vi.fn()
   render(
     <TitleSwitcher
-      icon={Tent}
       label="Family Camp 1"
       value="fc1"
       options={OPTIONS}
@@ -56,6 +54,17 @@ describe('TitleSwitcher', () => {
     // to decide, so it cannot be derived from the selected option.
     renderSwitcher({ label: 'Loading weekends…', value: '' })
     expect(screen.getByRole('button', { name: /Loading weekends…/ })).toBeInTheDocument()
+  })
+
+  it("lets nothing of the heading's letters into the list", async () => {
+    renderSwitcher()
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    expect(await screen.findByRole('listbox')).toHaveClass(
+      'font-sans',
+      'font-normal',
+      'tracking-[-0.011rem]',
+      '[font-feature-settings:normal]'
+    )
   })
 
   it('carries the caller class onto the dropdown', async () => {

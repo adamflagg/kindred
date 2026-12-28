@@ -22,7 +22,6 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import type { PushBuildingReport, PushPreview, PushRowPayload } from '../../services/lodgingApi'
 import { PushWriteInsEntry } from './PushWriteInsEntry'
 
@@ -134,6 +133,9 @@ function pushButton() {
   return screen.getByRole('button', { name: /push write-ins/i })
 }
 
+/** The band's outline button: nothing to push. */
+const QUIET = 'border-white/45'
+
 describe('PushWriteInsEntry — the push write-ins button beside the stats line', () => {
   it('is absent without bunking.manage', () => {
     renderEntry({ canManage: false })
@@ -160,8 +162,8 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     expect(mockFetchPushPreview).not.toHaveBeenCalled()
   })
 
-  it("wears the Summer board header's button, greyed when there is nothing to push", async () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+  it('is the white button of the band, and an outline when there is nothing to push', async () => {
+    // Owner, 2026-12-28, question 287: the two Weekend buttons stay apart, each in its colour.
     mockFetchPushPreview.mockResolvedValue(
       preview([building('yurt-5', 'add', [], [row('yurt-5', 'Kitchen crew')])])
     )
@@ -169,17 +171,16 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     await waitFor(() => {
       expect(pushButton()).toHaveTextContent('1')
     })
-    expect(pushButton().className).toBe(`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`)
+    expect(pushButton()).toHaveClass('bg-white')
     unmount()
 
     client.clear()
     mockFetchPushPreview.mockResolvedValue(preview([]))
     renderEntry()
     await waitFor(() => {
-      expect(pushButton().className).toBe(
-        `${BUTTON_LOOK.lodgeSecondaryIcon} text-muted-foreground flex-shrink-0`
-      )
+      expect(pushButton()).toHaveClass(QUIET)
     })
+    expect(pushButton()).not.toHaveClass('bg-white')
   })
 
   it('is present with both', () => {
@@ -219,7 +220,7 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     renderEntry()
 
     await waitFor(() => {
-      expect(pushButton()).toHaveClass('text-muted-foreground')
+      expect(pushButton()).toHaveClass(QUIET)
     })
     expect(pushButton()).toHaveTextContent('0')
   })
@@ -229,7 +230,7 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     renderEntry()
 
     await waitFor(() => {
-      expect(pushButton()).toHaveClass('text-muted-foreground')
+      expect(pushButton()).toHaveClass(QUIET)
     })
     // Greyed, never disabled: staff opening it see WHY there is nothing to
     // do, which a dead button cannot say.
@@ -240,7 +241,7 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     mockFetchPushPreview.mockReturnValue(new Promise(() => undefined))
     renderEntry()
 
-    expect(pushButton()).not.toHaveClass('text-muted-foreground')
+    expect(pushButton()).not.toHaveClass(QUIET)
     // No badge either — a placeholder count would be a guess, and the count
     // is the one thing this button now promises to be right about.
     expect(pushButton()).not.toHaveTextContent(/\d/)
@@ -253,7 +254,7 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
     await waitFor(() => {
       expect(mockFetchPushPreview).toHaveBeenCalled()
     })
-    expect(pushButton()).not.toHaveClass('text-muted-foreground')
+    expect(pushButton()).not.toHaveClass(QUIET)
     expect(pushButton()).not.toHaveTextContent(/\d/)
   })
 })

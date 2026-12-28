@@ -57,6 +57,7 @@ import { SessionChip } from '../SessionChip'
 import { QueueChip, QueueDone, QueueItem, QueuePanel, QueueRail, QueueSection } from '../SideQueue'
 import { SlideInPanel } from '../SlideInPanel'
 import { SortableColumnHeader } from '../SortableColumnHeader'
+import { PageBand } from '../PageBand'
 import { TitleSwitcher } from '../TitleSwitcher'
 import { Toolbar, ToolbarLabel, FilterChip } from '../Toolbar'
 import { SeasonTimeline } from '../Timeline'
@@ -1501,12 +1502,17 @@ export const entries: KitEntry[] = [
     'page title that is the switcher',
     ['picker.picker'],
     () => (
-      <TitleSwitcher
+      <PageBand
+        variant="board"
         icon={Tent}
-        label="Session 1"
-        value="a"
-        options={OPTIONS.slice(0, 2)}
-        onChange={noop}
+        title={
+          <TitleSwitcher
+            label="Session 1"
+            value="a"
+            options={OPTIONS.slice(0, 2)}
+            onChange={noop}
+          />
+        }
       />
     )
   ),

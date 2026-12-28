@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../components/weekend/LodgingBoard'
 import '../components/weekend/LodgingMap'
 import WeekendRosterPage from './WeekendRosterPage'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { standInAppHeader } from '../test/appHeader'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
@@ -424,10 +423,10 @@ beforeEach(() => {
 })
 
 describe('header', () => {
-  it("draws the gear beside the plan picker as the Summer board's header does", () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+  it('writes Manage as a word beside the plan picker, as the Summer board does', () => {
+    // Owner, 2026-12-28, question 287: the band's second line, in place of the gear.
     renderPage()
-    expect(screen.getByTitle('Manage Scenarios').className).toBe(BUTTON_LOOK.lodgeGhostIconMuted)
+    expect(screen.getByRole('button', { name: 'Manage Scenarios' })).toHaveTextContent('Manage')
   })
 
   it('makes the weekend name the title and the switcher', () => {
@@ -587,11 +586,15 @@ describe('header', () => {
     expect(options).toEqual(['Family Camp 1', "Women's Weekend"])
   })
 
-  it('seats the header in a lodge card, as the summer session header is', () => {
-    // `card-lodge` is the container primitive summer's SessionHeader sits in.
-    // Asserting the class rather than "some box is drawn" is the point: a
-    // header boxed by hand-rolled classes is exactly the drift this catches.
-    expect(renderHeader().querySelector('.card-lodge')).not.toBeNull()
+  it('heads the page on the green band, as the Summer board is', () => {
+    // The kit's band, not a box of hand-rolled classes: that is the drift this catches.
+    const header = renderHeader()
+    expect(header.firstElementChild).toHaveClass('from-forest-700', 'to-forest-800')
+    expect(within(header).getByRole('heading', { level: 1 })).toHaveTextContent('Family Camp 1')
+  })
+
+  it("keeps the weekend's kind light on the green band, in dark mode too", () => {
+    expect(within(renderHeader()).getByText('Family')).toHaveClass('dark:bg-forest-100')
   })
 
   it('carries no navigation away from the weekend', () => {

@@ -34,10 +34,11 @@ const FACES_TODAY: Array<[ListPickerFace, string, string | undefined, string]> =
     'text-muted-foreground h-4 w-4',
   ],
   [
-    'scenario',
-    'listbox-button-compact',
-    'flex-1 truncate text-left',
-    'text-muted-foreground h-4 w-4 flex-shrink-0',
+    // On the green band of a board (owner 2026-12-28, question 287).
+    'band',
+    'flex h-[22px] max-w-full cursor-pointer items-center gap-[7px] rounded-[7px] border border-white/22 bg-white/12 px-[7px] transition-colors outline-current text-white hover:bg-white/20 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-70 dark:border-white/22 dark:bg-white/12 dark:text-white dark:hover:bg-white/20',
+    'min-w-0',
+    'h-3.5 w-3.5 flex-shrink-0 text-white/80 dark:text-white/80',
   ],
   [
     'compare',

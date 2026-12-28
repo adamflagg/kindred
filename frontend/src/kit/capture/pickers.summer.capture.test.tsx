@@ -121,11 +121,6 @@ vi.mock('../../components/ValidateBunkingButton', () => ({
 vi.mock('../../components/BunkingLegend', () => ({
   BunkingLegendButton: () => <button>Legend</button>,
 }))
-vi.mock('../../components/ModeBadge', () => ({
-  default: ({ isProductionMode }: { isProductionMode: boolean }) => (
-    <span>{isProductionMode ? 'CM' : 'Draft'}</span>
-  ),
-}))
 vi.mock('../../components/OptimizeBunksButton', () => ({
   default: () => <button>Optimize Bunks</button>,
 }))

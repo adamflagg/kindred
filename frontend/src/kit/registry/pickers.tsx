@@ -251,8 +251,7 @@ export const entries: KitEntry[] = [
       'pages/ScenarioComparisonPage.tsx',
       'components/YearSelector.tsx',
       'components/admin/lodging/JotformQueue.tsx',
-      'components/session/SessionHeader.tsx',
-      'components/weekend/WeekendScenarioPicker.tsx',
+      'components/ScenarioLine.tsx',
     ],
     ['picker.picker', 'page-head.title-switcher'],
     'The Listbox wrapper: optional caption, relative box unless wrap is false.',
@@ -263,7 +262,7 @@ export const entries: KitEntry[] = [
     'ListPickerButton',
     'filter',
     ['components/AllCampersView.tsx', 'components/CampersView.tsx'],
-    ['picker.list-button-filter-plain', 'picker.list-button-scenario'],
+    ['picker.list-button-filter-plain', 'picker.list-button-band'],
     'filter: listbox-button-compact, truncating words, flex-shrink-0 chevron.',
     listSpecimen({ face: 'filter' })
   ),
@@ -286,13 +285,13 @@ export const entries: KitEntry[] = [
     listSpecimen({ face: 'season' })
   ),
   list(
-    'picker.list-button-scenario',
+    'picker.list-button-band',
     'ListPickerButton',
-    'scenario',
-    ['components/session/SessionHeader.tsx', 'components/weekend/WeekendScenarioPicker.tsx'],
+    'band',
+    ['components/ScenarioLine.tsx'],
     ['picker.list-button-filter'],
-    'scenario: listbox-button-compact, words flex-1 truncate text-left.',
-    listSpecimen({ face: 'scenario' })
+    "band: 22px on a board's green band, holding a BandPlace.",
+    listSpecimen({ face: 'band' })
   ),
   list(
     'picker.list-button-compare',
@@ -331,8 +330,7 @@ export const entries: KitEntry[] = [
       'pages/ScenarioComparisonPage.tsx',
       'components/YearSelector.tsx',
       'components/admin/lodging/JotformQueue.tsx',
-      'components/session/SessionHeader.tsx',
-      'components/weekend/WeekendScenarioPicker.tsx',
+      'components/ScenarioLine.tsx',
     ],
     ['picker.list-options-kit', 'page-head.title-switcher'],
     'The global .listbox-options list; width comes in as a literal className.',
@@ -357,8 +355,7 @@ export const entries: KitEntry[] = [
       'pages/ScenarioComparisonPage.tsx',
       'components/YearSelector.tsx',
       'components/admin/lodging/JotformQueue.tsx',
-      'components/session/SessionHeader.tsx',
-      'components/weekend/WeekendScenarioPicker.tsx',
+      'components/ScenarioLine.tsx',
     ],
     ['picker.list-option-roomy', 'page-head.title-switcher'],
     'snug: listbox-option py-1.5.',
@@ -377,7 +374,7 @@ export const entries: KitEntry[] = [
     'picker.list-option-action',
     'ListPickerOption',
     'action',
-    ['components/session/SessionHeader.tsx', 'components/weekend/WeekendScenarioPicker.tsx'],
+    ['components/ScenarioLine.tsx'],
     ['picker.list-option-snug'],
     'action: the "+ New Scenario" row, primary ink over a top rule.',
     listSpecimen({ look: 'action' })

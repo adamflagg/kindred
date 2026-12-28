@@ -10,7 +10,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
 import { BunkingLegendButton, WeekendLegendButton } from './BunkingLegend'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 import { cssValueUsesColor } from '../test/test-helpers'
 import { TRACK_TONE } from '../kit/charts/chartLook'
@@ -90,7 +90,8 @@ describe("the Visual Guide shows the board's and the graph's own colors", () => 
   it('shows a locked cabin, and the live badge with the word it has on the page', async () => {
     await openLegend()
     expect(row('Locked Cabin').querySelector('.ring-amber-400\\/70')).not.toBeNull()
-    expect(within(row('Production Mode')).getByText('CM')).toBeInTheDocument()
+    // The green heading says "CampMinder" since 2026-12-28; its CM badge is gone.
+    expect(within(row('Production Mode')).getByText('CampMinder')).toBeInTheDocument()
     expect(screen.queryByText('Live')).toBeNull()
   })
 })
@@ -234,9 +235,9 @@ describe('BunkingLegend', () => {
  */
 describe('WeekendLegendButton', () => {
   it("wears the Summer board header's guide button", () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    // Owner, 2026-12-28, question 287: both boards have the green band.
     render(<WeekendLegendButton />)
-    expect(screen.getByTitle('Show visual guide').className).toBe(BUTTON_LOOK.lodgeGhostIcon)
+    expect(screen.getByTitle('Show visual guide').className).toBe(KIT_GLYPH_BTN_ON_GREEN)
   })
 
   it('starts closed, behind a trigger button', () => {

@@ -4,7 +4,6 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Tent } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
@@ -62,14 +61,7 @@ const LISTS: Array<[string, ReactNode]> = [
   ],
   [
     'TitleSwitcher',
-    <TitleSwitcher
-      key="t"
-      icon={Tent}
-      label="One"
-      value="a"
-      options={OPTIONS}
-      onChange={vi.fn()}
-    />,
+    <TitleSwitcher key="t" label="One" value="a" options={OPTIONS} onChange={vi.fn()} />,
   ],
 ]
 

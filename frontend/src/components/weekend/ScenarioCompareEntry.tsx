@@ -4,7 +4,8 @@
  *
  * Rides in the page header's action group beside "Push write-ins", where
  * summer's `SessionHeader` puts its own actions, for the reason that entry
- * documents.
+ * documents. The two stay apart where summer joins its three: neither has to
+ * come first (owner, 2026-12-28, question 287).
  *
  * Present only where a comparison could ever mean anything, and ABSENT
  * everywhere else — `opacity-40` is the board's vocabulary for a REFUSAL
@@ -30,7 +31,7 @@ import { GitCompare } from 'lucide-react'
 import { useState } from 'react'
 
 import { ScenarioCompareModal } from './ScenarioCompareModal'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { BandButton } from '../../kit/BandActions'
 
 interface ScenarioCompareEntryProps {
   year: number
@@ -56,17 +57,15 @@ export function ScenarioCompareEntry({
 
   return (
     <>
-      <button
-        type="button"
+      <BandButton
+        tone="sky"
         onClick={() => {
           setOpen(true)
         }}
-        // The Summer board header's button until the owner picks that header's look (#3596).
-        className={`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`}
+        icon={<GitCompare className="h-[15px] w-[15px]" />}
       >
-        <GitCompare className="h-4 w-4" />
         Compare with CampMinder
-      </button>
+      </BandButton>
       <ScenarioCompareModal
         year={year}
         sessionType={sessionType}

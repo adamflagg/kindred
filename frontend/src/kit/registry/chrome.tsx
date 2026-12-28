@@ -2,15 +2,18 @@ import {
   Bug,
   ClipboardList,
   Eye,
+  FlaskConical,
   Globe,
   HelpCircle,
   Home,
+  Package,
   Settings,
   Shield,
   Tent,
+  Trash2,
   User,
 } from 'lucide-react'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 
 import {
   AppBar,
@@ -29,6 +32,7 @@ import {
   SubBarGroup,
 } from '../AppNav'
 
+import { BandButton, BandPlace, BandRule, BandWord, BandWordLink } from '../BandActions'
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
 import {
   ModalHead,
@@ -43,6 +47,8 @@ import { PageTitle, TitleTrees } from '../PageTitle'
 import { PrintFrame } from '../PrintFrame'
 import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
 import { SessionHead } from '../SessionHead'
+import { Step, StepButton, StepStrip } from '../StepStrip'
+import { TitleSwitcher } from '../TitleSwitcher'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -51,6 +57,48 @@ import type { KitEntry } from './types'
 
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
+const SESSION_HEADER = 'frontend/src/components/session/SessionHeader.tsx'
+const WEEKEND_ROSTER = 'frontend/src/pages/WeekendRosterPage.tsx'
+
+const SWITCHER = (
+  <TitleSwitcher
+    label="Session 1"
+    value="a"
+    options={[{ value: 'a', label: 'Session 1' }]}
+    onChange={() => {}}
+  />
+)
+const STRIP = (
+  <StepStrip>
+    <Step tone="gold">
+      <StepButton icon={<ClipboardList size={15} />}>Pre-Check</StepButton>
+    </Step>
+    <Step tone="sky">
+      <StepButton icon={<Eye size={15} />}>Check Bunking</StepButton>
+    </Step>
+  </StepStrip>
+)
+
+/** One part of a board's band, shown on the green it is drawn for. */
+const bandPart = (
+  id: string,
+  name: string,
+  note: string,
+  draw: () => ReactNode,
+  variant?: string
+): KitEntry[] => [
+  {
+    id: `page-head.${id}`,
+    family: 'page-head',
+    export: name,
+    ...(variant !== undefined && { variant }),
+    status: 'final',
+    origin: ['frontend/src/components/ScenarioLine.tsx', SESSION_HEADER, WEEKEND_ROSTER],
+    nearest: ['page-head.session-head'],
+    note,
+    specimen: () => <PageBandFrame>{draw()}</PageBandFrame>,
+  },
+]
 
 export const entries: KitEntry[] = [
   {
@@ -454,33 +502,147 @@ export const entries: KitEntry[] = [
     ),
   },
   {
-    id: 'page-head.session-head-summer',
+    id: 'page-head.session-head',
     family: 'page-head',
     export: 'SessionHead',
-    variant: 'summer',
-    status: 'provisional',
-    origin: ['frontend/src/components/session/SessionHeader.tsx'],
-    nearest: ['page-head.session-head-weekend', 'page-head.title-switcher'],
-    note: 'div root, no wrap; the card-lodge wrapper is plan 02 Card territory',
+    status: 'final',
+    origin: [SESSION_HEADER, WEEKEND_ROSTER],
+    nearest: ['page-head.band-aid', 'page-head.title-switcher'],
+    note: "a board's head: the green band at 80px with the switcher, the scenario line and the actions",
     specimen: () => (
-      <SessionHead variant="summer" actions={<span>Actions</span>}>
-        <span>Pine Session</span>
-      </SessionHead>
+      <SessionHead
+        icon={Tent}
+        title={SWITCHER}
+        line={
+          <>
+            <BandPlace icon={FlaskConical} word="Draft" label="Draft mode: Plan C" name="Plan C" />
+            <BandWord>Manage</BandWord>
+          </>
+        }
+        actions={
+          <>
+            {STRIP}
+            <BandRule />
+            <BandButton tone="red" icon={<Trash2 size={15} />}>
+              Clear
+            </BandButton>
+          </>
+        }
+      />
     ),
   },
   {
-    id: 'page-head.session-head-weekend',
+    id: 'page-head.session-head-alert',
     family: 'page-head',
     export: 'SessionHead',
-    variant: 'weekend',
-    status: 'provisional',
-    origin: ['frontend/src/pages/WeekendRosterPage.tsx'],
-    nearest: ['page-head.session-head-summer'],
-    note: 'header root, flex-wrap, print:hidden on Housing',
+    variant: 'alert',
+    status: 'final',
+    origin: [SESSION_HEADER],
+    nearest: ['page-head.session-head'],
+    note: 'an action failed: the words stand under the band',
     specimen: () => (
-      <SessionHead variant="weekend" actions={<span>Actions</span>}>
-        <span>Fern Weekend</span>
-      </SessionHead>
+      <SessionHead
+        icon={Tent}
+        title={SWITCHER}
+        line={<BandPlace live icon={Package} label="Viewing CampMinder data" name="CampMinder" />}
+        actions={STRIP}
+        alert="Pre-Check couldn't run. Try again in a minute."
+      />
+    ),
+  },
+  {
+    id: 'page-head.band-board',
+    family: 'page-head',
+    export: 'PageBand',
+    variant: 'board',
+    status: 'final',
+    origin: ['frontend/src/kit/SessionHead.tsx'],
+    nearest: ['page-head.band-aid'],
+    note: 'aid with a 20px line under the title and buttons at the right; SessionHead draws it',
+    specimen: () => <PageBand variant="board" icon={Tent} title="Session 1" />,
+  },
+  ...bandPart(
+    'band-place',
+    'BandPlace',
+    'which scenario is open, in the menu button or alone',
+    () => <BandPlace live icon={Package} label="Viewing CampMinder data" name="CampMinder" />
+  ),
+  ...bandPart('band-word', 'BandWord', 'a word to press beside the scenario', () => (
+    <BandWord>Manage</BandWord>
+  )),
+  ...bandPart('band-word-link', 'BandWordLink', 'a word that goes to another page', () => (
+    <BandWordLink to="/">Compare</BandWordLink>
+  )),
+  ...bandPart('band-rule', 'BandRule', 'the thin line before a button that stands apart', () => (
+    <BandRule />
+  )),
+  ...(
+    [
+      ['sky', 'only reports', 'Compare with CampMinder'],
+      ['white', 'does the work', 'Push write-ins'],
+      ['red', 'throws work away', 'Clear'],
+      ['outline', 'nothing to do, still opens', 'Push write-ins'],
+    ] as const
+  ).flatMap(([tone, note, words]) =>
+    bandPart(
+      `band-button-${tone}`,
+      'BandButton',
+      note,
+      () => (
+        <BandButton tone={tone} count={tone === 'white' ? 3 : tone === 'outline' ? 0 : undefined}>
+          {words}
+        </BandButton>
+      ),
+      tone
+    )
+  ),
+  {
+    id: 'button.step-strip',
+    family: 'button',
+    export: 'StepStrip',
+    status: 'final',
+    origin: [SESSION_HEADER],
+    nearest: ['page-head.band-button-white'],
+    note: 'buttons that come in an order, in one arrow shape, with no numbers',
+    specimen: () => <PageBandFrame>{STRIP}</PageBandFrame>,
+  },
+  {
+    id: 'button.step',
+    family: 'button',
+    export: 'Step',
+    status: 'final',
+    origin: ['frontend/src/components/PreValidateRequestsButton.tsx'],
+    nearest: ['button.step-strip'],
+    note: 'one step: gold, white or sky; it dims while it runs',
+    specimen: () => (
+      <PageBandFrame>
+        <StepStrip>
+          {(['gold', 'white', 'sky'] as const).map((tone) => (
+            <Step key={tone} tone={tone} busy={tone === 'white'}>
+              <StepButton>{tone}</StepButton>
+            </Step>
+          ))}
+        </StepStrip>
+      </PageBandFrame>
+    ),
+  },
+  {
+    id: 'button.step-button',
+    family: 'button',
+    export: 'StepButton',
+    status: 'final',
+    origin: ['frontend/src/components/OptimizeBunksButton.tsx'],
+    nearest: ['button.step'],
+    note: "a step's button; parts main and more share a step with a menu",
+    specimen: () => (
+      <PageBandFrame>
+        <StepStrip>
+          <Step tone="white">
+            <StepButton part="main">Optimize</StepButton>
+            <StepButton part="more">1m</StepButton>
+          </Step>
+        </StepStrip>
+      </PageBandFrame>
     ),
   },
   {

@@ -16,8 +16,7 @@
   "listboxImport": {
     "components/AllCampersView.tsx": 1,
     "components/CampersView.tsx": 1,
-    "components/session/SessionHeader.tsx": 1,
-    "components/weekend/WeekendScenarioPicker.tsx": 1,
+    "components/ScenarioLine.tsx": 1,
     "components/YearSelector.tsx": 1,
     "pages/ScenarioComparisonPage.tsx": 1
   },
@@ -120,7 +119,6 @@
     "components/RepeatedRequestDialog.tsx": 1,
     "components/SocialNetworkGraph.tsx": 1,
     "components/SplitRequestModal.tsx": 2,
-    "components/ValidateBunkingButton.tsx": 3,
     "components/weekend/LodgingMap.tsx": 2,
     "components/weekend/LodgingUnitCard.tsx": 1,
     "components/weekend/MapUnitPopover.tsx": 3,
@@ -185,7 +183,7 @@
   "toastImport": {},
   "nativeCheck": {},
   "globalButtonClass": {
-    "kit/buttonLooks.ts": 10,
+    "kit/buttonLooks.ts": 2,
     "kit/PageBand.tsx": 1
   },
   "rawSup": {
@@ -311,7 +309,6 @@
     "components/pipeline-debug/PipelineSidebar.tsx": 1,
     "components/pipeline-debug/sidebar/RequestContext.tsx": 2,
     "components/PostValidationResultsModal.tsx": 1,
-    "components/PreValidateRequestsButton.tsx": 1,
     "components/PreValidationResultsModal.tsx": 3,
     "components/RepeatedRequestDialog.tsx": 1,
     "components/RequestReviewPanel.tsx": 2,
@@ -320,7 +317,6 @@
     "components/SolverDebugImpossibilityModal.tsx": 2,
     "components/SplitRequestModal.tsx": 5,
     "components/User.tsx": 1,
-    "components/ValidateBunkingButton.tsx": 1,
     "components/weekend/FamilyCard.tsx": 1,
     "components/weekend/HouseholdRosterTable.tsx": 1,
     "components/weekend/HousingNeedDetails.tsx": 1,
@@ -341,8 +337,8 @@
     "kit/registry/charts.tsx#legend": 17,
     "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
-    "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 44,
+    "kit/registry/chrome.tsx#page-head": 22,
+    "kit/registry/covered-sweep.tsx#button": 36,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 11,
     "kit/registry/covered-sweep.tsx#note": 3,

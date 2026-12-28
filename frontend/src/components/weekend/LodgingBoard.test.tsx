@@ -481,7 +481,7 @@ describe('LodgingBoard — collapsed areas live in the URL', () => {
 
 describe('LodgingBoard — the mode belongs to the header', () => {
   it('does not repeat the mode over the content', () => {
-    // The header's ModeBadge is the one indicator, as it is on summer's
+    // The header's ScenarioLine is the one indicator, as it is on summer's
     // bunking board — which carries no chip of its own. Two indicators is one
     // more than can be kept honest: the chip here was hardcoded amber and went
     // on claiming the mirror after #1967 let staff select a draft.

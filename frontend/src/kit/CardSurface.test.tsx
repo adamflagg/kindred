@@ -47,7 +47,6 @@ const SURFACES: ReadonlyArray<readonly [CardSurface, string]> = [
 const PADS: ReadonlyArray<readonly [CardPad, string]> = [
   ['2', 'p-2'],
   ['3', 'p-3'],
-  ['3-4', 'p-3 sm:p-4'],
   ['4', 'p-4'],
   ['4-5', 'p-4 sm:p-5'],
   ['4-6', 'p-4 sm:p-6'],

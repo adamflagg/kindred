@@ -2,7 +2,7 @@
  * The weekend lodging board (spec §10, "C1"; drag placement is "C2").
  *
  * WHICH plan it is showing is the header's to say, not this component's — the
- * page's `ModeBadge` carries CM-vs-Draft exactly as summer's `SessionHeader`
+ * page's `ScenarioLine` carries CM-vs-Draft exactly as summer's `SessionHeader`
  * does, and summer's board carries no chip of its own. This one used to, which
  * is how it came to assert the mirror over a draft once #1967 shipped a picker:
  * two indicators, only one of them wired up.

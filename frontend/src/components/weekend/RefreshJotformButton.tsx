@@ -49,7 +49,7 @@ export function RefreshJotformButton() {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        // The season bar's button until the owner picks the board header's look (#3596).
+        // The season bar's captured button: question 287 picked the headers' look, not the bar's (#3596).
         className={BUTTON_LOOK.lodgePrimaryNav}
         title="Pull the latest adult weekend submissions from Jotform"
       >

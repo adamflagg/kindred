@@ -180,7 +180,7 @@ describe('RefreshHousingButton — resting and the press modal', () => {
   })
 
   it("wears the summer season bar's button, not the kit's", () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    // Question 287 picked the look of the boards' headers, not of the season bar.
     renderButton()
     expect(screen.getByRole('button', { name: /Refresh Housing/i }).className).toBe(
       BUTTON_LOOK.lodgePrimaryNav

@@ -7,30 +7,7 @@ import { BUTTON_LOOK, type ButtonLook } from './buttonLooks'
  */
 const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgePrimaryNav', 'btn-primary nav-btn-icon-only px-4 py-2'],
-  [
-    'lodgeSplitMain',
-    'btn-primary border-primary-foreground/20 flex items-center gap-1.5 rounded-none rounded-l-xl border-r px-3 py-2 text-sm disabled:cursor-not-allowed',
-  ],
-  [
-    'lodgeSplitCaret',
-    'btn-primary hover:bg-primary/80 flex items-center gap-1 rounded-none rounded-r-xl px-2 py-2 disabled:cursor-not-allowed',
-  ],
   ['lodgeSecondaryNav', 'btn-secondary nav-btn-icon-only px-4 py-2'],
-  ['lodgeSecondaryIcon', 'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm'],
-  [
-    'lodgeSecondaryIconMuted',
-    'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground',
-  ],
-  [
-    'lodgeSecondaryIconDim',
-    'btn-secondary flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50',
-  ],
-  ['lodgeGhostIcon', 'btn-ghost p-2'],
-  ['lodgeGhostIconMuted', 'btn-ghost text-muted-foreground hover:text-foreground p-1.5'],
-  [
-    'lodgeAccentIcon',
-    'btn-accent flex items-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2',
-  ],
   [
     'loginHero',
     'bg-primary text-primary-foreground shadow-lodge-md hover:shadow-lodge-lg flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0',

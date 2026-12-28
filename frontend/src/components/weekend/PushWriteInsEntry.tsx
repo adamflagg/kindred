@@ -37,22 +37,21 @@
  * nothing to diff against — hence `usePushPreview` here, sharing its cache
  * slot with the modal below rather than counting locally.
  *
- * ## Greyed, never disabled
+ * ## An outline, never disabled
  *
- * With nothing to push the button drops to `text-muted-foreground` and a
- * muted `0`, and stays clickable: the report is still worth reading, and a
+ * With nothing to push the button loses its white fill and reads `0`, and stays
+ * clickable: the report is still worth reading, and a
  * dead button cannot say WHY there is nothing to do. An unknown count — the
- * preview still in flight, or failed — renders no badge and no grey, because
+ * preview still in flight, or failed — renders no badge and keeps its fill, because
  * "we don't know yet" must not look like "nothing to do".
  */
-import { Chip } from '../../kit/Chip'
 import { Send } from 'lucide-react'
 import { useState } from 'react'
 
 import { usePushPreview } from '../../hooks/usePushPreview'
 import { PushWriteInsModal } from './PushWriteInsModal'
 import { actionableRows } from './pushCounts'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { BandButton } from '../../kit/BandActions'
 
 interface PushWriteInsEntryProps {
   year: number
@@ -88,24 +87,16 @@ export function PushWriteInsEntry({
 
   return (
     <>
-      <button
-        type="button"
+      <BandButton
+        tone={nothingToPush ? 'outline' : 'white'}
         onClick={() => {
           setOpen(true)
         }}
-        // The Summer board header's button until the owner picks that header's look (#3596).
-        className={`${
-          nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
-        } flex-shrink-0`}
+        icon={<Send className="h-[15px] w-[15px]" />}
+        count={count}
       >
-        <Send className="h-4 w-4" />
         Push write-ins
-        {count !== undefined && (
-          <Chip shape="pill" tone={nothingToPush ? 'stone' : 'solid'}>
-            {count}
-          </Chip>
-        )}
-      </button>
+      </BandButton>
       <PushWriteInsModal
         year={year}
         sessionType={sessionType}
