@@ -239,7 +239,7 @@ git push
 ### Processing New Bunk Requests
 ```bash
 # Usual path: through the Go API (handles auth, files the run under the season)
-curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?year=2026" -H "Authorization: $TOKEN"   # bunking.manage user token
+curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?year=2026" -H "Authorization: $TOKEN"   # an administrator's user token
 
 # Directly, for debugging: all sessions
 uv run python -m bunking.sync.bunk_request_processor.process_requests --year 2026 --session all

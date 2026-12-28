@@ -154,7 +154,7 @@ anything up.
 | Action                 | Details                                                                                                                                                                                            |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Add handler function   | `handle{JobName}Sync()` with query param validation                                                                                                                                                |
-| Register route         | `POST /api/custom/sync/{job-name}` with `requireAuth` wrapper                                                                                                                                      |
+| Register route         | `POST /api/custom/sync/{job-name}` with `requireAdmin` wrapper; `requirePermission` only when a button outside Manage › Sync starts it                                                             |
 | Add to status endpoint | **Nothing to do.** `statusSyncTypes()` derives from `syncJobMeta` via `allJobIDs()` — the §2 `syncJobMeta` row already publishes the job on the status payload; there is no separate list to edit. |
 
 ### 4. PocketBase Schema (if new table)
@@ -726,10 +726,10 @@ the loop waits for. Avoid
 02:30–04:30 in the container's time zone (`TZ`, `America/Los_Angeles` by default), when the
 daily cron's rolling run touches N−1.
 
-The route requires `bunking.manage`, read from an app **user** (`is_admin` or
-`cached_permissions`). A `_superusers` token is refused: `RequirePermission` checks the
-user record's fields, which a superuser does not have. Take an admin user's token from a
-logged-in browser session (the `pocketbase_auth` entry in local storage), then:
+The route is for administrators, read from an app **user** (`is_admin`). A `_superusers`
+token is refused: `requireAdmin` checks the user record's field, which a superuser does not
+have. Take an admin user's token from a logged-in browser session (the `pocketbase_auth`
+entry in local storage), then:
 
 ```bash
 TOKEN='<admin user token>'

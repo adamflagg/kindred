@@ -156,36 +156,16 @@ func requireAuth(handler func(*core.RequestEvent) error) func(*core.RequestEvent
 // RequirePermission wraps a handler to require authentication and a specific RBAC permission.
 // Admin users (is_admin=true) bypass the permission check. A PocketBase superuser does NOT:
 // it carries neither is_admin nor cached_permissions, so it is refused like any user without
-// the permission. Only RequirePermissionOrSuperuser lets one through.
+// the permission.
 //
 // Exported so other packages gating on the same RBAC permissions (e.g.
 // lodging's roll-forward routes, which gate on "bunking.manage" like every
 // lodging_* write rule) reuse this exact check instead of writing a second
 // one with different semantics.
 func RequirePermission(permission string, handler func(*core.RequestEvent) error) func(*core.RequestEvent) error {
-	return requirePermissionWith(permission, false, handler)
-}
-
-// requirePermissionOrSuperuser is requirePermission plus one door: PocketBase's own superuser
-// passes without the permission check. It is for a route FastAPI calls as the service superuser
-// after gating the person on its own permission (Camperships' Pull now). Use it on that route
-// only; every other gated route keeps the superuser out. No person's token is a superuser's (a
-// view-as preview swaps e.Auth to a users stand-in before this runs).
-func requirePermissionOrSuperuser(
-	permission string, handler func(*core.RequestEvent) error,
-) func(*core.RequestEvent) error {
-	return requirePermissionWith(permission, true, handler)
-}
-
-func requirePermissionWith(
-	permission string, allowSuperuser bool, handler func(*core.RequestEvent) error,
-) func(*core.RequestEvent) error {
-	return func(e *core.RequestEvent) error {
-		if e.Auth == nil {
-			return apis.NewUnauthorizedError("Authentication required", nil)
-		}
+	return requireAuth(func(e *core.RequestEvent) error {
 		// Admin bypass
-		if e.Auth.GetBool("is_admin") || (allowSuperuser && e.Auth.IsSuperuser()) {
+		if e.Auth.GetBool("is_admin") {
 			return handler(e)
 		}
 		// Check cached_permissions JSON array (exact element match, not substring)
@@ -197,7 +177,7 @@ func requirePermissionWith(
 			return apis.NewForbiddenError("Permission required: "+permission, nil)
 		}
 		return handler(e)
-	}
+	})
 }
 
 // requirePermission is the package-local name kept for this file's existing
@@ -206,19 +186,33 @@ func requirePermission(permission string, handler func(*core.RequestEvent) error
 	return RequirePermission(permission, handler)
 }
 
-// requireExportPermissionWhen adds the Google Sheets export's own permission to a route that can
-// start the export by name: a request whose query has param = value needs sheets.export too, as
-// /multi-workbook-export does. A full run and the weekly batch include the export and are not
-// gated by this.
-func requireExportPermissionWhen(
-	param, value string, handler func(*core.RequestEvent) error,
-) func(*core.RequestEvent) error {
-	export := requirePermission("sheets.export", handler)
-	return func(e *core.RequestEvent) error {
-		if e.Request.URL.Query().Get(param) == value {
-			return export(e)
+// requireAdmin is the gate of every route that starts, stops or queues a sync, unless a button
+// outside Manage > Sync presses it (owner ruling 280). Those few take that button's permission:
+// Refresh Bunking, Refresh Housing, Upload Requests and the Jotform pull (bunking.manage), and
+// the Sheets export (sheets.export). TestWhoMayStartAndStopSyncs reads every route out of this
+// file and fails for one that lets anybody else in. During a view-as preview e.Auth is the
+// stand-in, so an administrator previewing a role is refused what that role is.
+func requireAdmin(handler func(*core.RequestEvent) error) func(*core.RequestEvent) error {
+	return requireAuth(func(e *core.RequestEvent) error {
+		if !e.Auth.GetBool("is_admin") {
+			return apis.NewForbiddenError("Only an administrator can start or stop this sync.", nil)
 		}
 		return handler(e)
+	})
+}
+
+// requireAdminOrSuperuser is requireAdmin plus one door: PocketBase's own superuser. It is for a
+// route FastAPI calls as the service superuser after gating the person on its own permission
+// (Camperships' Pull now). Use it on that route only; every other gated route keeps the superuser
+// out. No person's token is a superuser's (a view-as preview swaps e.Auth to a users stand-in
+// before this runs).
+func requireAdminOrSuperuser(handler func(*core.RequestEvent) error) func(*core.RequestEvent) error {
+	admin := requireAdmin(handler)
+	return func(e *core.RequestEvent) error {
+		if e.Auth != nil && e.Auth.IsSuperuser() {
+			return handler(e)
+		}
+		return admin(e)
 	}
 }
 
@@ -289,35 +283,33 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Unified sync endpoint (replaces daily + historical endpoints)
 	// Accepts query params: year, service, includeCustomValues, debug
 	// Returns 202 Accepted if enqueued, 200 OK if started immediately
-	// Requires bunking.manage permission, and sheets.export too for service=multi_workbook_export
-	e.Router.POST("/api/custom/sync/run", requirePermission("bunking.manage",
-		requireExportPermissionWhen("service", "multi_workbook_export", func(e *core.RequestEvent) error {
-			return handleUnifiedSync(e, scheduler)
-		})))
+	e.Router.POST("/api/custom/sync/run", requireAdmin(func(e *core.RequestEvent) error {
+		return handleUnifiedSync(e, scheduler)
+	}))
 
 	// Cancel queued sync endpoint
-	e.Router.DELETE("/api/custom/sync/queue/{id}", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.DELETE("/api/custom/sync/queue/{id}", requireAdmin(func(e *core.RequestEvent) error {
 		return handleCancelQueuedSync(e, scheduler)
 	}))
 
 	// Cancel running sync endpoint
-	e.Router.DELETE("/api/custom/sync/running", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.DELETE("/api/custom/sync/running", requireAdmin(func(e *core.RequestEvent) error {
 		return handleCancelRunningSync(e, scheduler)
 	}))
 
 	// Hourly sync endpoint
-	e.Router.POST("/api/custom/sync/hourly", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/hourly", requireAdmin(func(e *core.RequestEvent) error {
 		return handleHourlySync(e, scheduler)
 	}))
 
 	// Weekly sync endpoint (global data - expensive N API call syncs)
-	e.Router.POST("/api/custom/sync/weekly", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/weekly", requireAdmin(func(e *core.RequestEvent) error {
 		return handleWeeklySync(e, scheduler)
 	}))
 
 	// Custom values sync endpoint (runs person + household custom field values sync)
 	// This is separate from weekly sync because it's even more expensive (1 API call per entity)
-	e.Router.POST("/api/custom/sync/custom-values", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/custom-values", requireAdmin(func(e *core.RequestEvent) error {
 		return handleCustomValuesSync(e, scheduler)
 	}))
 
@@ -327,24 +319,24 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// POST /api/custom/sync/run-phase - Run a specific phase
 	// Accepts query params: year (required), phase (required)
-	// Requires bunking.manage permission, and sheets.export too for phase=export
-	e.Router.POST("/api/custom/sync/run-phase", requirePermission("bunking.manage",
-		requireExportPermissionWhen("phase", string(PhaseExport), func(e *core.RequestEvent) error {
-			return handleRunPhase(e, scheduler)
-		})))
+	e.Router.POST("/api/custom/sync/run-phase", requireAdmin(func(e *core.RequestEvent) error {
+		return handleRunPhase(e, scheduler)
+	}))
 
 	// Process requests endpoint
-	// Processes original_bunk_requests → bunk_requests via Python
+	// Processes original_bunk_requests → bunk_requests via Python. Administrators only: a forced
+	// run deletes and re-reads every answer in scope, undoing staff corrections on them. The CSV
+	// upload's own processing run (ClearExisting, no force) does not come through here.
 	// Accepts optional query parameters:
 	// - ?session=X (session identifier - dynamically validated against camp_sessions table)
 	//              Accepts: "all", main sessions (1-4), embedded (2a, 2b, 3a, etc.), or "toc"
 	// - ?limit=N (optional limit for testing)
-	// - ?force=true (clear processed flags and reprocess; administrators only, 403 otherwise)
+	// - ?force=true (clear processed flags and reprocess)
 	// - ?source_field=X,Y (comma-separated list of fields to process)
 	// - ?debug=true (enable verbose debug logging in Python processor)
 	// - ?trace=true (enable very verbose trace logging in Python processor)
 	e.Router.POST("/api/custom/sync/process-requests",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleProcessRequests(e, scheduler)
 		}))
 
@@ -355,49 +347,49 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// Test connection endpoint
 	e.Router.GET("/api/custom/sync/test-connection",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleTestConnection(e, scheduler)
 		}))
 
 	// Individual sync endpoints
 	// Sessions sync
-	e.Router.POST("/api/custom/sync/sessions", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/sessions", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "sessions")
 	}))
 
 	// Attendees sync
-	e.Router.POST("/api/custom/sync/attendees", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/attendees", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "attendees")
 	}))
 
 	// Persons sync
-	e.Router.POST("/api/custom/sync/persons", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/persons", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "persons")
 	}))
 
 	// Bunks sync
-	e.Router.POST("/api/custom/sync/bunks", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/bunks", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "bunks")
 	}))
 
 	// Bunk plans sync
-	e.Router.POST("/api/custom/sync/bunk-plans", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/bunk-plans", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "bunk_plans")
 	}))
 
 	// Bunk assignments sync
 	e.Router.POST("/api/custom/sync/bunk-assignments",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "bunk_assignments")
 		}))
 
 	// Bunk requests sync
-	e.Router.POST("/api/custom/sync/bunk-requests", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/bunk-requests", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "bunk_requests")
 	}))
 
 	// Session groups sync
-	e.Router.POST("/api/custom/sync/session-groups", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/session-groups", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "session_groups")
 	}))
 
@@ -409,7 +401,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// Person tag definitions sync
 	e.Router.POST("/api/custom/sync/person-tag-defs",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "person_tag_defs")
 		}))
 
@@ -418,35 +410,35 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// Custom field definitions sync
 	e.Router.POST("/api/custom/sync/custom-field-defs",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "custom_field_defs")
 		}))
 
 	// Divisions sync (division definitions - runs in daily sync before persons)
-	e.Router.POST("/api/custom/sync/divisions", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/divisions", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "divisions")
 	}))
 
 	// Staff lookups sync (global: positions, org_categories, program_areas - runs in weekly sync)
-	e.Router.POST("/api/custom/sync/staff-lookups", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/staff-lookups", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "staff_lookups")
 	}))
 
 	// Staff sync (year-scoped staff records - runs in daily sync)
-	e.Router.POST("/api/custom/sync/staff", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/staff", requireAdmin(func(e *core.RequestEvent) error {
 		return handleIndividualSync(e, scheduler, "staff")
 	}))
 
 	// Financial lookups sync (global: financial_categories, payment_methods - runs in weekly sync)
 	e.Router.POST("/api/custom/sync/financial-lookups",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "financial_lookups")
 		}))
 
 	// Financial transactions sync (year-scoped - runs in daily sync)
 	// Accepts optional ?year=YYYY parameter for historical data sync
 	e.Router.POST("/api/custom/sync/financial-transactions",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleFinancialTransactionsSync(e, scheduler)
 		}))
 
@@ -454,14 +446,14 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Person custom values sync
 	// Accepts optional ?session=X parameter (0 or empty = all, 1-4 = specific session)
 	e.Router.POST("/api/custom/sync/person-custom-values",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handlePersonCustomFieldValuesSync(e, scheduler)
 		}))
 
 	// Household custom values sync
 	// Accepts optional ?session=X parameter (0 or empty = all, 1-4 = specific session)
 	e.Router.POST("/api/custom/sync/household-custom-values",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleHouseholdCustomFieldValuesSync(e, scheduler)
 		}))
 
@@ -469,7 +461,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Computes derived tables from person/household custom values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/family-camp-derived",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleFamilyCampDerivedSync(e, scheduler)
 		}))
 
@@ -477,14 +469,14 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Derives lodging_assignments from the CampMinder cabin custom fields
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/lodging-assignments",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleLodgingAssignmentsSync(e, scheduler)
 		}))
 
 	// Staff skills sync
 	// Extracts Skills- fields from person_custom_values into normalized table
 	// Accepts required ?year=YYYY parameter
-	e.Router.POST("/api/custom/sync/staff-skills", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/staff-skills", requireAdmin(func(e *core.RequestEvent) error {
 		return handleStaffSkillsSync(e, scheduler)
 	}))
 
@@ -492,14 +484,14 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Extracts FA- fields from person_custom_values into structured application records
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/financial-aid-applications",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleFinancialAidApplicationsSync(e, scheduler)
 		}))
 
 	// Campership ledger (sub-project 4): recompute aid_postings for one season.
 	// Accepts required ?year=YYYY parameter. Returns no ledger data, so it is gated
 	// like every other sync route rather than on a financial_aid permission.
-	e.Router.POST("/api/custom/sync/aid-postings", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/aid-postings", requireAdmin(func(e *core.RequestEvent) error {
 		return handleAidPostingsSync(e, scheduler)
 	}))
 
@@ -507,14 +499,14 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Computes demographics from HH- custom values + household custom values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/household-demographics",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleHouseholdDemographicsSync(e, scheduler)
 		}))
 
 	// Camper dietary sync
 	// Extracts Family Medical-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
-	e.Router.POST("/api/custom/sync/camper-dietary", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+	e.Router.POST("/api/custom/sync/camper-dietary", requireAdmin(func(e *core.RequestEvent) error {
 		return handleCamperDietarySync(e, scheduler)
 	}))
 
@@ -522,7 +514,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Extracts BUS-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/camper-transportation",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleCamperTransportationSync(e, scheduler)
 		}))
 
@@ -530,7 +522,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Extracts Quest-*/Q-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/quest-registrations",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleQuestRegistrationsSync(e, scheduler)
 		}))
 
@@ -538,7 +530,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Extracts App-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/staff-applications",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleStaffApplicationsSync(e, scheduler)
 		}))
 
@@ -546,21 +538,21 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Extracts SVI-* fields from person_custom_values
 	// Accepts required ?year=YYYY parameter
 	e.Router.POST("/api/custom/sync/staff-vehicle-info",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleStaffVehicleInfoSync(e, scheduler)
 		}))
 
 	// Normalize geographic data sync
 	// Normalizes state/country names in attendees table using normalized_mappings
 	e.Router.POST("/api/custom/sync/normalize-geographic",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "normalize_geographic")
 		}))
 
 	// Enrollment snapshots sync
 	// Captures daily enrollment counts per session
 	e.Router.POST("/api/custom/sync/enrollment-snapshots",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "enrollment_snapshots")
 		}))
 
@@ -576,7 +568,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// POST /api/custom/sync/run?service=aid_google_form_responses&year=YYYY.
 	// Pull now reaches it as the service superuser, so this is the one gated route that admits one.
 	e.Router.POST("/api/custom/sync/aid-google-form-responses",
-		requirePermissionOrSuperuser("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdminOrSuperuser(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "aid_google_form_responses")
 		}))
 
@@ -584,7 +576,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Auto-unassigns scenario-draft campers stranded by bunk-plan changes.
 	// PocketBase-only — no CampMinder API call.
 	e.Router.POST("/api/custom/sync/stranded-assignment-cleanup",
-		requirePermission("bunking.manage", func(e *core.RequestEvent) error {
+		requireAdmin(func(e *core.RequestEvent) error {
 			return handleIndividualSync(e, scheduler, "stranded_assignment_cleanup")
 		}))
 
@@ -597,15 +589,6 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 	// Parse optional force parameter
 	forceParam := e.Request.URL.Query().Get("force")
 	force := forceParam == boolTrueStr || forceParam == "1"
-	// A forced rebuild deletes and re-reads every answer in scope, undoing staff corrections
-	// on them, so it is an admin act: the checkbox lives behind the admin-only Sync tab, and
-	// the route must hold the same line for a direct call. e.Auth is the view-as stand-in
-	// during a preview, so previewing a non-admin role is refused here too. Checked before any
-	// other parameter so a refusal never depends on what else was sent. The CSV upload's
-	// chained run (ClearExisting, no force) is a separate door, deliberately not gated here.
-	if force && (e.Auth == nil || !e.Auth.GetBool("is_admin")) {
-		return apis.NewForbiddenError("Only an administrator can force a rebuild of bunk requests.", nil)
-	}
 
 	// The season staff are viewing (?year=, absent = the primary).
 	season, primary, seasonErr := viewedSeason(e.Request.URL.Query().Get("year"))

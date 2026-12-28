@@ -1056,7 +1056,7 @@ _GOOGLE_FORM_PULL_ROUTE: Final = "/api/custom/sync/aid-google-form-responses"
 
 async def _pull_google_form(year: int) -> object:
     """Ask PocketBase to read the season's adult aid form now, as FastAPI's superuser: the route is
-    bunking.manage-gated for people, which Camperships staff may not hold, so the gate here is
+    an administrator's for people, which Camperships staff are not, so the gate here is
     financial_aid.casework and PocketBase lets its superuser through. The job rebuilds intake itself on a change.
     A 409 (the job is already running) is a started pull too: the form is being read now, as staff asked."""
     try:

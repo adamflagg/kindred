@@ -48,7 +48,7 @@ uv sync
 # Check .env file exists and has credentials
 grep CAMPMINDER .env
 
-# Test the Go sync's CampMinder connection (a user token with bunking.manage)
+# Test the Go sync's CampMinder connection (an administrator's user token)
 curl "http://localhost:8090/api/custom/sync/test-connection" -H "Authorization: $TOKEN"
 ```
 
