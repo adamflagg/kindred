@@ -24,8 +24,8 @@ describe('BeforeAfter', () => {
   })
 
   it.each([
-    ['up', 'better', 'lucide-trending-up', 'text-forest-600', 'dark:text-emerald-300'],
-    ['down', 'better', 'lucide-trending-down', 'text-forest-600', 'dark:text-emerald-300'],
+    ['up', 'better', 'lucide-trending-up', 'text-emerald-700', 'dark:text-emerald-300'],
+    ['down', 'better', 'lucide-trending-down', 'text-emerald-700', 'dark:text-emerald-300'],
     ['up', 'worse', 'lucide-trending-up', 'text-red-600', 'dark:text-red-400'],
     ['down', 'worse', 'lucide-trending-down', 'text-red-600', 'dark:text-red-400'],
   ] as const)('a figure that went %s and is %s says both', (moved, verdict, icon, light, dark) => {
@@ -43,6 +43,22 @@ describe('BeforeAfter', () => {
     const after = screen.getByTestId('row').children[2]!
     expect(after).toHaveClass('text-foreground')
     expect(after.querySelector('svg')).toBeNull()
+  })
+
+  it('a side that asks for action is red, whatever the arrow says', () => {
+    render(
+      <BeforeAfterRow
+        label="L"
+        before="5"
+        after="4"
+        change={{ moved: 'down', verdict: 'better' }}
+        alarm={{ before: true, after: true }}
+      />
+    )
+    expect(screen.getByText('5')).toHaveClass('text-red-600', 'dark:text-red-400')
+    expect(screen.getByText('5')).not.toHaveClass('text-muted-foreground')
+    expect(screen.getByText('4')).toHaveClass('text-red-600', 'dark:text-red-400')
+    expect(screen.getByText('4').querySelector('svg')).toHaveClass('text-emerald-700')
   })
 
   it('puts the counts behind a share on a line of their own', () => {

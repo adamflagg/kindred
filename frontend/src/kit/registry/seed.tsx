@@ -995,7 +995,7 @@ export const entries: KitEntry[] = [
     'BeforeAfterRow',
     'one figure, before and after; plain when it did not change',
     ['table.before-after'],
-    () => <BeforeAfterRow label="Families to call" before={5} after={5} />
+    () => <BeforeAfterRow label="Isolated campers" before={5} after={5} />
   ),
   make(
     'table.before-after',
@@ -1017,8 +1017,14 @@ export const entries: KitEntry[] = [
           before={5}
           after={4}
           change={{ moved: 'down', verdict: 'better' }}
+          alarm={{ before: true, after: true }}
         />
-        <BeforeAfterRow label="Campers placed" before={106} after={102} />
+        <BeforeAfterRow
+          label="Campers placed"
+          before={106}
+          after={102}
+          change={{ moved: 'down', verdict: 'worse' }}
+        />
       </BeforeAfter>
     )
   ),

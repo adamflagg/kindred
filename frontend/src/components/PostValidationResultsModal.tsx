@@ -35,7 +35,12 @@ import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
 import { formatSourceField } from '../utils/formatSourceField'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { friendlyReasonLabel, REASON_SEVERITY } from './impossibility/reasonHints'
-import { buildFamilyRows, type FamilyCohort, type FamilyRowData } from './PdfExport/familyRows'
+import {
+  buildFamilyRows,
+  countFamilies,
+  type FamilyCohort,
+  type FamilyRowData,
+} from './PdfExport/familyRows'
 
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ImpossibilityReport, ValidationStatistics } from '../services/solver'
@@ -856,7 +861,7 @@ export function PostCheckContents({
 
   // familyCount and severity computations use baseRows (pre-decoration) so reasonCodes
   // on sub-rows are available for impossible_request severity keying.
-  const familyCount = new Set(baseRows.map((r) => r.cm_id)).size
+  const familyCount = countFamilies(baseRows)
   // Pre-compute row severity keyed by row.key for O(1) JSX lookup.
   const rowSeverityMap = useMemo(
     () => new Map(baseRows.map((r) => [r.key, rowSeverity(r)])),
