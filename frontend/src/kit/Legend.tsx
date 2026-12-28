@@ -1,5 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 import { HERO_KEY_TONE } from './charts/chartLook'
 import { GENDER_HATCH_IMAGE } from './genderIdentity'
@@ -144,7 +143,7 @@ export function KeySwatch({
   readonly shape: KeySwatchShape
   readonly tone?: string
   readonly color?: string
-  readonly icon?: LucideIcon
+  readonly icon?: ComponentType<{ className?: string }>
 }) {
   switch (shape) {
     case 'heat':

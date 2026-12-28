@@ -6,9 +6,10 @@
 import { Segmented } from '../../kit/Segmented'
 import { TabRowFigure, TabRowFigures, TabRowTodo } from '../../kit/TabRowFigures'
 import type { Bunk, Camper } from '../../types/app-types'
+import { camperArea, type CamperArea } from '../../utils/camperArea'
 import { getEffectivelyUnassignedCampers } from '../bunkingBoardHelpers'
 
-export type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
+export type BunkArea = 'all' | CamperArea
 
 export interface AreaFilterBarProps {
   /** Currently selected area filter */
@@ -39,7 +40,7 @@ export function getAvailableAreas(showAgArea: boolean): Record<string, string> {
   return showAgArea ? { ...baseAreas, 'all-gender': 'All-Gender' } : baseAreas
 }
 
-const BUNK_GENDERS: Readonly<Record<Exclude<BunkArea, 'all'>, readonly string[]>> = {
+const BUNK_GENDERS: Readonly<Record<CamperArea, readonly string[]>> = {
   boys: ['m', 'boys'],
   girls: ['f', 'girls'],
   'all-gender': ['ag', 'all-gender', 'nb', 'mixed'],
@@ -49,12 +50,8 @@ const BUNK_GENDERS: Readonly<Record<Exclude<BunkArea, 'all'>, readonly string[]>
 const bunkIn = (bunk: Bunk, area: BunkArea) =>
   area === 'all' || BUNK_GENDERS[area].includes(bunk.gender.toLowerCase())
 
-/** A camper's area is their session and gender, not their cabin, so someone with no cabin still counts in one. */
-function camperIn(camper: Camper, area: BunkArea, agSessions: ReadonlySet<number>): boolean {
-  if (area === 'all') return true
-  if (agSessions.has(camper.session_cm_id)) return area === 'all-gender'
-  return area !== 'all-gender' && camper.gender === (area === 'boys' ? 'M' : 'F')
-}
+const camperIn = (camper: Camper, area: BunkArea, agSessions: ReadonlySet<number>) =>
+  area === 'all' || camperArea(camper.gender, agSessions.has(camper.session_cm_id)) === area
 
 const plural = (n: number, one: string) => `${String(n)} ${n === 1 ? one : `${one}s`}`
 

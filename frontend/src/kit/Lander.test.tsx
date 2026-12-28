@@ -197,7 +197,7 @@ describe('Lander', () => {
     expect(kids[1]!.textContent).toBe('Session 2')
     expectClasses(
       kids[2]!,
-      'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex'
+      'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex'
     )
     expect(kids[2]!.textContent).toBe('4')
     expectClasses(kids[3]!, 'hidden w-[160px] items-center justify-end gap-2 sm:flex')
@@ -207,10 +207,10 @@ describe('Lander', () => {
 
   // Each column's class string, token for token, as SessionList / WeekendSessionList drew it.
   const COLUMNS: ReadonlyArray<readonly [LanderFigureColumn, string]> = [
-    ['campers', 'hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex'],
+    ['campers', 'hidden w-[240px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex'],
     [
       'cabins',
-      'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+      'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
     ],
     [
       'newRet',

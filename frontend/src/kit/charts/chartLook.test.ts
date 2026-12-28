@@ -136,6 +136,7 @@ describe('chartLook', () => {
     expect(KEY_ICON_TONE).toEqual({
       forest: 'text-forest-600 dark:text-forest-400',
       amber: 'text-amber-500 dark:text-amber-400',
+      purple: 'text-purple-600 dark:text-purple-400',
     })
   })
 

@@ -392,10 +392,10 @@ export const entries: KitEntry[] = [
     'campers',
     SUMMER_LIST,
     ['lander.figure-placed'],
-    'w-[200px], right-aligned, gap-3',
+    'w-[240px], right-aligned, gap-3',
     '12/14'
   ),
-  figure('cabins', 'cabins', SUMMER_LIST, ['lander.figure-spaces'], 'w-[160px], centred', '4 · 48'),
+  figure('cabins', 'cabins', SUMMER_LIST, ['lander.figure-spaces'], 'w-[120px], centred', '4 · 48'),
   figure(
     'newRet',
     'new-ret',
