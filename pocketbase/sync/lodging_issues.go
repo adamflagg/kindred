@@ -74,13 +74,16 @@ func syncClosedCabinConflict(note string) bool {
 	return note == cabinConflictClearedNote || note == cabinConflictLapsedNote
 }
 
-// noSessionSettledNote and fieldAnsweredNote are the resolution_notes the sync
-// writes when it closes a no_session or field_zero_values row whose reason has
-// gone (kindred#2464). Like cabinConflictClearedNote, the exact text is how a
+// noSessionSettledNote, nameSettledNote and fieldAnsweredNote are the
+// resolution_notes the sync writes when it closes a no_session,
+// unresolved_alias or field_zero_values row whose reason has gone
+// (kindred#2464, kindred#2762). Like cabinConflictClearedNote, the exact text is how a
 // later run tells its own close from a tick by staff.
 const (
 	noSessionSettledNote = "Closed by the sync: no cabin value is waiting for a weekend here any more. " +
 		"The registration was cancelled, the cabin was removed in CampMinder, or it has a weekend now."
+	nameSettledNote = "Closed by the sync: nobody waits for this cabin name any more. " +
+		"The registration was cancelled, the name was changed in CampMinder, or Kindred knows it now."
 	fieldAnsweredNote = "Closed by the sync: the question has answers this year."
 )
 
@@ -93,6 +96,8 @@ func closedBySyncBefore(kind, note string) bool {
 		return syncClosedCabinConflict(note)
 	case issueNoSession:
 		return note == noSessionSettledNote
+	case issueUnresolvedAlias:
+		return note == nameSettledNote
 	case issueFieldZeroValues:
 		return note == fieldAnsweredNote
 	}
@@ -651,7 +656,8 @@ type grainsRead struct{ households, persons bool }
 
 // SettledRows returns the open rows whose reason has gone, writing nothing
 // (kindred#2464): a no_session row this run did not record, if its grain was
-// read in full, and a field_zero_values row whose question has values now.
+// read in full; an unresolved_alias row the same way, by the question it was
+// typed in; and a field_zero_values row whose question has values now.
 // counts holds this run's values per source field, by CampMinder id.
 func (r *IssueRecorder) SettledRows(read grainsRead, counts map[int]int) ([]QueueClosure, error) {
 	var out []QueueClosure
@@ -666,6 +672,18 @@ func (r *IssueRecorder) SettledRows(read grainsRead, counts map[int]int) ([]Queu
 		}
 		if complete {
 			out = append(out, closureOf(row, noSessionSettledNote))
+		}
+	}
+
+	if rows, err = r.unobserved(issueUnresolvedAlias, false); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		// The row names no party: its question says whose values it came from.
+		field := row.GetString("source_field")
+		if (field == fieldNameFamilyCampCabin && read.households) ||
+			(field == fieldNameReportableFamilyCampCabin && read.persons) {
+			out = append(out, closureOf(row, nameSettledNote))
 		}
 	}
 

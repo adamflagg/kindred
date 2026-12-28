@@ -5,10 +5,10 @@
  * without being covered here, and this test was the thing that should have
  * noticed. Every section now has a case, including `status` (kindred#2092).
  */
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MANAGE_TABS } from '../../../config/manageTabs'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
@@ -32,6 +32,8 @@ vi.mock('./SeasonRollForwardPanel', () => ({
   SeasonRollForwardPanel: () => <div>SEASON PANEL</div>,
 }))
 vi.mock('./WeekendStatusPanel', () => ({ WeekendStatusPanel: () => <div>STATUS PANEL</div> }))
+const names = vi.hoisted(() => ({ data: undefined as unknown[] | undefined }))
+vi.mock('../../../hooks/useUnresolvedNames', () => ({ useUnresolvedNames: () => names }))
 vi.mock('./JotformPanel', () => ({ JotformPanel: () => <div>JOTFORM PANEL</div> }))
 
 function renderAt(path: string) {
@@ -195,5 +197,30 @@ describe('Jotform section (kindred#2759)', () => {
     renderAt('/weekend/setup/jotform')
     expect(screen.getByText('JOTFORM PANEL')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Jotform' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('how many cabin names wait, on the tab (#2762)', () => {
+  const tabAt = (data: unknown[] | undefined) => {
+    names.data = data
+    renderAt('/weekend/setup/units')
+    return screen.getByRole('link', { name: /^Unresolved names/ })
+  }
+  afterEach(() => {
+    names.data = undefined
+  })
+
+  it("shows the number, last season's names included, from any section", () => {
+    expect(tabAt([{ year: 2027 }, { year: 2026 }])).toHaveTextContent(/^Unresolved names 2$/)
+  })
+
+  it('shows one that is open in last season', () => {
+    expect(tabAt([{ year: 2026 }])).toHaveTextContent(/^Unresolved names 1$/)
+  })
+
+  it('shows no number when none waits, or while that is not known', () => {
+    expect(tabAt([])).toHaveTextContent(/^Unresolved names$/)
+    cleanup()
+    expect(tabAt(undefined)).toHaveTextContent(/^Unresolved names$/)
   })
 })

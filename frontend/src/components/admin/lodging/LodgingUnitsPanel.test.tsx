@@ -95,6 +95,7 @@ vi.mock('./LodgingAreasDrawer', () => ({ LodgingAreasDrawer: () => <div>AREAS DR
 Element.prototype.scrollIntoView = vi.fn()
 
 import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
+import { queryKeys } from '../../../utils/queryKeys'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
 
 // One client per TEST, built outside the render path. Constructing it inside
@@ -559,6 +560,28 @@ describe('LodgingUnitsPanel — areas query state', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Name')).toHaveFocus()
     })
+  })
+
+  it('keeps what is typed in the open form when a later read of the areas fails', async () => {
+    const user = userEvent.setup()
+    render(<LodgingUnitsPanel />, { wrapper })
+    await user.click(await screen.findByRole('button', { name: 'New unit' }))
+    await user.type(await screen.findByLabelText('Name'), 'Far Barn')
+    const notes = screen.getByLabelText('Notes')
+    await user.click(notes)
+
+    listLodgingAreas.mockRejectedValueOnce(new Error('network'))
+    const readAreas = () =>
+      act(() => client.refetchQueries({ queryKey: queryKeys.lodgingAreas(2026) }))
+    await readAreas()
+    expect(await screen.findByText(/last refresh failed/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Far Barn')
+    expect(screen.queryByText(/areas could not be loaded/i)).not.toBeInTheDocument()
+
+    // The next read works: the cursor stays where it was, not back in the first box.
+    await readAreas()
+    await waitFor(() => expect(screen.queryByText(/last refresh failed/i)).not.toBeInTheDocument())
+    expect(notes).toHaveFocus()
   })
 
   it('does not open the editor when there are no areas to assign a unit to', async () => {
