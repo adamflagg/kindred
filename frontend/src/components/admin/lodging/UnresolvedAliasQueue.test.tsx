@@ -458,6 +458,38 @@ describe('UnresolvedAliasQueue — which season a name belongs to (#2762)', () =
       expect.objectContaining({ validFromYear: 2025 })
     )
   })
+
+  // One alias answers a name in every season it covers. Left open, the other season's card said
+  // "an alias already covers it, but it is not resolving" until the next nightly.
+  it.each([
+    ["last season's card also answers this season's", LAST_SEASON.id, ['q5']],
+    ["this season's card leaves last season's open", 'q5', []],
+  ])('mapping %s', async (_name, clicked, alsoResolve) => {
+    listUnresolvedAliasIssues.mockResolvedValue([
+      { ...LAST_SEASON, id: 'q5', raw_value: ' FAR barn', year: 2026 },
+      QUEUE_ROW,
+      LAST_SEASON,
+    ])
+    mapUnresolvedAlias.mockResolvedValue({ id: 'alias_1' })
+    const user = userEvent.setup()
+    render(<UnresolvedAliasQueue />, { wrapper })
+    const at = clicked === 'q5' ? 0 : 2
+    await waitFor(() =>
+      expect(screen.getAllByRole('searchbox', { name: 'Search units' })).toHaveLength(3)
+    )
+    await user.click(screen.getAllByRole('searchbox', { name: 'Search units' })[at] as HTMLElement)
+    await user.click(screen.getByRole('checkbox', { name: 'North 1' }))
+    await user.click(
+      screen.getAllByRole('button', { name: 'Map to selected units' })[at] as HTMLElement
+    )
+    await waitFor(() => expect(mapUnresolvedAlias).toHaveBeenCalledTimes(1))
+    expect(mapUnresolvedAlias).toHaveBeenCalledWith(
+      clicked,
+      expect.any(String),
+      ['u1'],
+      expect.objectContaining({ alsoResolve })
+    )
+  })
 })
 
 describe('UnresolvedAliasQueue — a refresh that fails with the page up', () => {
@@ -488,5 +520,27 @@ describe('UnresolvedAliasQueue — a refresh that fails with the page up', () =>
     const before = read().mock.calls.length
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(read().mock.calls.length).toBe(before + 1)
+  })
+
+  it("does not warn about last season's units once no name of last season is listed", async () => {
+    const last = { ...QUEUE_ROW, id: 'q2', raw_value: 'Far Barn', year: 2025 }
+    listUnresolvedAliasIssues.mockResolvedValue([QUEUE_ROW, last])
+    const user = userEvent.setup()
+    render(<UnresolvedAliasQueue />, { wrapper })
+    await waitFor(() =>
+      expect(screen.getAllByRole('searchbox', { name: 'Search units' })).toHaveLength(2)
+    )
+    listLodgingUnits.mockImplementation((year: number) =>
+      year === 2025 ? Promise.reject(new Error('network')) : Promise.resolve(UNITS)
+    )
+    await act(async () => {
+      await client.refetchQueries({ queryKey: queryKeys.lodgingUnits(2025) })
+    })
+    expect(await screen.findByText(/last refresh failed/i)).toBeInTheDocument()
+
+    listUnresolvedAliasIssues.mockResolvedValue([QUEUE_ROW])
+    await user.click(screen.getAllByRole('button', { name: 'Not a cabin' })[1] as HTMLElement)
+    await waitFor(() => expect(screen.queryByText('Far Barn')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(/last refresh failed/i)).not.toBeInTheDocument())
   })
 })

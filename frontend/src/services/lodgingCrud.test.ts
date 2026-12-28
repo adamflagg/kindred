@@ -282,6 +282,14 @@ describe('extendAliasForIssue', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
+  it('ticks the other open rows of the name that the wider years cover', async () => {
+    await extendAliasForIssue('q1', OLD, { from: 0, to: 0 }, ['q2'])
+    expect(update).toHaveBeenLastCalledWith('q2', {
+      is_resolved: true,
+      resolved_alias: 'alias_old',
+    })
+  })
+
   // Same reasoning as mapUnresolvedAlias's rollback: a widened alias with the
   // row still open is a change nobody can see was made.
   it('puts the old years back when the queue update fails', async () => {
@@ -316,6 +324,19 @@ describe('mapUnresolvedAlias', () => {
 
     expect(update).toHaveBeenCalledWith('q1', { is_resolved: true, resolved_alias: 'alias_1' })
     expect(alias).toEqual({ id: 'alias_1' })
+  })
+
+  // The name can wait in two seasons, and one alias answers both (#2762).
+  it('ticks the other open rows of the name too, and one that fails takes nothing back', async () => {
+    create.mockResolvedValueOnce({ id: 'alias_1' })
+    update.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('queue write failed'))
+
+    await mapUnresolvedAlias('q1', 'Some Cabin', ['u1'], { alsoResolve: ['q2', 'q3'] })
+
+    for (const id of ['q1', 'q2', 'q3']) {
+      expect(update).toHaveBeenCalledWith(id, { is_resolved: true, resolved_alias: 'alias_1' })
+    }
+    expect(deleteRecord).not.toHaveBeenCalled()
   })
 
   it('refuses to create an alias with no member units', async () => {

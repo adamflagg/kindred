@@ -86,7 +86,12 @@ export function UnresolvedAliasQueue() {
 
   // What a row's form needs stays, once here, when a later read of it fails: the
   // form keeps the pick, under one line. A first read that fails is told on the row.
-  const formReads = rows.length === 0 ? [] : [thisSeason, lastSeason, aliasesQuery]
+  // Only what a listed row uses: a season with no row left is not read again.
+  const formReads = [
+    ...(rows.length > 0 ? [aliasesQuery] : []),
+    ...(rows.some((row) => row.year === currentYear) ? [thisSeason] : []),
+    ...(rows.some((row) => row.year !== currentYear) ? [lastSeason] : []),
+  ]
   const staleRead = formReads.find((read) => read.isError && read.data !== undefined)
 
   const refresh = () => {
@@ -174,6 +179,7 @@ export function UnresolvedAliasQueue() {
                   ) : (
                     <MappingControls
                       row={row}
+                      openRows={rows}
                       units={unitsQuery.items}
                       aliases={aliasesQuery.data ?? []}
                       onDone={refresh}
@@ -216,12 +222,15 @@ function sameCodes(a: readonly string[], b: readonly string[]): boolean {
  */
 function MappingControls({
   row,
+  openRows,
   units,
   aliases,
   onDone,
   secondaryAction,
 }: {
   row: LodgingIngestIssueRecord
+  /** Every listed row: one alias also answers the same name in another season it covers. */
+  openRows: LodgingIngestIssueRecord[]
   units: LodgingUnitRecord[]
   aliases: LodgingAliasRecord[]
   onDone: () => void
@@ -279,13 +288,28 @@ function MappingControls({
         ? `These years leave out ${String(row.year)}, so this name would stay unresolved.`
         : ''
 
+  /** The other listed rows of this name in the years the alias will cover. */
+  const alsoAnswered = (first: number, last: number) =>
+    openRows
+      .filter(
+        (other) =>
+          other.id !== row.id &&
+          aliasLookupKey(other.raw_value) === key &&
+          (first <= 0 || first <= other.year) &&
+          (last <= 0 || other.year <= last)
+      )
+      .map((other) => other.id)
+
   const handleMap = async () => {
     setIsSaving(true)
+    const validFromYear = sameName.length > 0 ? from : row.year
+    const validToYear = sameName.length > 0 ? to : 0
     try {
       await mapUnresolvedAlias(row.id, row.raw_value, members, {
-        validFromYear: sameName.length > 0 ? from : row.year,
-        ...(sameName.length > 0 && to > 0 ? { validToYear: to } : {}),
+        validFromYear,
+        ...(validToYear > 0 ? { validToYear } : {}),
         sourceField: row.source_field,
+        alsoResolve: alsoAnswered(validFromYear, validToYear),
       })
       toast.success(`Mapped “${row.raw_value}”`)
       onDone()
@@ -299,7 +323,7 @@ function MappingControls({
   const handleExtend = async (alias: LodgingAliasRecord, years: { from: number; to: number }) => {
     setIsSaving(true)
     try {
-      await extendAliasForIssue(row.id, alias, years)
+      await extendAliasForIssue(row.id, alias, years, alsoAnswered(years.from, years.to))
       toast.success(`Extended “${alias.alias_string}” to cover ${String(row.year)}`)
       onDone()
     } catch (error) {
