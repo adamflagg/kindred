@@ -177,6 +177,5 @@ ADMIN_ONLY_AREAS: tuple[str, ...] = (
     "Manage › Audit log",
     "Summer › Setup",
     "Summer › Debug",
-    "Camperships › Kit",
     "Role editing",
 )

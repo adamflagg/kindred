@@ -6,8 +6,11 @@
  * parent-sourced bunk request form text.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MapPin } from 'lucide-react'
+
 import { render, screen, fireEvent, waitFor, within } from '../test/testUtils'
 import CamperDetailsPanel from './CamperDetailsPanel'
+import { PanelFact, PanelFactStrip } from '../kit/PanelHead'
 import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 import { mockPerson } from '../test/mockData'
 import { SourceField } from '../types/sourceField'
@@ -883,6 +886,89 @@ describe('CamperDetailsPanel', () => {
       const quickStatsBar = await screen.findByTestId('quick-stats-bar')
       expect(within(quickStatsBar).getByText('Session 1')).toBeInTheDocument()
       expect(within(quickStatsBar).getByText('Session 2a')).toBeInTheDocument()
+    })
+  })
+
+  // Owner ruling 2026-12-26 (question 214): in light mode the strip was grey on grey. It is the
+  // strip a family's panel has, the same kit part, wherever the panel is drawn.
+  describe('Quick Stats bar — the dark green strip a family panel has (owner ruling 2026-12-26)', () => {
+    const SESSION_2_ATTENDEE: Record<string, unknown> = {
+      ...EMMA_ATTENDEE,
+      id: 'att-emma-session-2',
+      session: 'sess-2',
+      expand: {
+        session: { id: 'sess-2', cm_id: 2002, name: 'Session 2', session_type: 'main' },
+      },
+    }
+    const QUEST_ATTENDEE_3: Record<string, unknown> = {
+      ...EMMA_ATTENDEE,
+      id: 'att-emma-quest-3',
+      session: 'sess-quest-3',
+      expand: {
+        session: { id: 'sess-quest-3', cm_id: 902, name: 'Session 902', session_type: 'quest' },
+      },
+    }
+
+    /** The look of the kit's strip, of the row in it and of a plain fact. */
+    const kitLook = () => {
+      const { unmount } = render(
+        <PanelFactStrip testId="kit-strip">
+          <PanelFact icon={MapPin}>Riverdale</PanelFact>
+        </PanelFactStrip>
+      )
+      const strip = screen.getByTestId('kit-strip')
+      const row = strip.firstElementChild
+      const fact = row?.firstElementChild
+      const look = {
+        strip: strip.className,
+        row: row?.className,
+        fact: fact?.className,
+        icon: fact
+          ?.querySelector('svg')
+          ?.getAttribute('class')
+          ?.replace(/lucide\S*\s*/g, ''),
+      }
+      unmount()
+      return look
+    }
+
+    it.each([
+      ['slide-in, one session', false, [EMMA_ATTENDEE]],
+      ['slide-in, two sessions', false, [EMMA_ATTENDEE, SESSION_2_ATTENDEE]],
+      ['embedded, one session', true, [EMMA_ATTENDEE]],
+      ['embedded, a waitlisted session', true, [{ ...EMMA_ATTENDEE, status_id: 8 }]],
+    ])('%s', async (_name, embedded, attendees) => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue(attendees)
+      mockGetFullListBunkAssignments.mockResolvedValue([])
+      const kit = kitLook()
+
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      await within(strip).findAllByText(/Session/)
+      expect(strip.className).toBe(kit.strip)
+      const row = strip.firstElementChild!
+      expect(row.className).toBe(kit.row)
+      for (const fact of row.children) {
+        expect(fact.className).toBe(kit.fact)
+        const icon = fact.querySelector('svg')?.getAttribute('class') ?? ''
+        expect(icon.replace(/lucide\S*\s*/g, '')).toBe(kit.icon)
+      }
+    })
+
+    it('says the session and its Quest trip in one fact', async () => {
+      setupDeclinedRequestMocks()
+      mockGetFullListAttendees.mockResolvedValue([QUEST_ATTENDEE_3])
+      mockGetFullListBunkAssignments.mockResolvedValue([
+        { expand: { bunk: { name: 'Trip Name' } } },
+      ])
+
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+
+      const strip = await screen.findByTestId('quick-stats-bar')
+      const trip = await within(strip).findByText(/Trip Name/)
+      expect(trip.parentElement).toHaveTextContent(/^Session 902 · Trip Name$/)
     })
   })
 
