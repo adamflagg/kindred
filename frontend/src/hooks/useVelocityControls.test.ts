@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { renderHook, act } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { useVelocityControls } from './useVelocityControls'
 
 const availableYears = [2022, 2023, 2024, 2025, 2026]
@@ -22,6 +22,8 @@ function renderControls(initialEntry: string, years = availableYears, year = cur
 
 /** Starts with no prior year ticked (`priors=` present and empty). */
 const NONE = '/?priors='
+
+beforeEach(() => sessionStorage.clear())
 
 describe('useVelocityControls', () => {
   it('computes priorYearOptions as years < currentYear, sorted descending', () => {
@@ -201,6 +203,196 @@ describe('useVelocityControls', () => {
     const first = result.current.selectedPriorYears
     rerender()
     expect(result.current.selectedPriorYears).toBe(first)
+  })
+
+  // Owner ruling 211 (2026-12-26): the comparison year moves along with the season while nobody picked it.
+  describe('when the season changes', () => {
+    const seasons = [2023, 2024, 2025, 2026, 2027]
+
+    /** One browser tab: `open` starts it on a link, `setSeason` is the season picker, `goTo` the page tabs. */
+    function openTab(entry: string | { search: string; key: string }, season: number) {
+      const seen: Array<{ year: number; compared: string }> = []
+      const shown: { current: ReturnType<typeof useVelocityControls> | null } = { current: null }
+      const Page = ({ year }: { year: number }) => {
+        const controls = useVelocityControls(seasons, year)
+        seen.push({ year, compared: controls.selectedPriorYears.join(',') })
+        shown.current = controls
+        return null
+      }
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(
+          MemoryRouter,
+          {
+            initialEntries: [
+              typeof entry === 'string' ? `/velocity${entry}` : { pathname: '/velocity', ...entry },
+            ],
+          },
+          children
+        )
+      const { result, rerender } = renderHook(() => ({ nav: useNavigate(), at: useLocation() }), {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          wrapper({ children: [children, createElement(Pages, { key: 'pages' })] }),
+      })
+      function Pages() {
+        // Keyed, so each page starts afresh, as the two real pages do.
+        const page = (key: string) => createElement(Page, { key, year: season })
+        return createElement(
+          Routes,
+          null,
+          createElement(Route, { key: 'v', path: '/velocity', element: page('v') }),
+          createElement(Route, { key: 'c', path: '/cancellations', element: page('c') }),
+          createElement(Route, { key: 'o', path: '/overview', element: null })
+        )
+      }
+      return {
+        /** Every season and comparison drawn, in order: a wrong one is a wasted ask to the server. */
+        seen,
+        controls: () => {
+          if (!shown.current) throw new Error('no page is open')
+          return shown.current
+        },
+        link: () => new URLSearchParams(result.current.at.search).get('priors'),
+        search: () => result.current.at.search,
+        setSeason: (year: number) => {
+          season = year
+          rerender()
+        },
+        goTo: (path: string) => act(() => void result.current.nav(path + result.current.at.search)),
+      }
+    }
+
+    it.each([
+      [2027, 2026, 2025],
+      [2026, 2027, 2026],
+    ])('%i to %i compares with %i', (from, to, prior) => {
+      const tab = openTab('', from)
+      tab.setSeason(to)
+      expect(tab.controls().selectedPriorYears).toEqual([prior])
+      expect(tab.link()).toBe(String(prior))
+      expect(tab.controls().implicitDefaultPrior).toBe(prior)
+      expect(tab.seen.filter((s) => s.year === to && s.compared !== String(prior))).toEqual([])
+    })
+
+    it('keeps a year staff picked while it is still an earlier season', () => {
+      const tab = openTab('', 2026)
+      act(() => tab.controls().togglePriorYear(2025))
+      act(() => tab.controls().togglePriorYear(2024))
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2024])
+      expect(tab.link()).toBe('2024')
+    })
+
+    it('keeps the latest year when staff ticked it themselves', () => {
+      const tab = openTab('', 2026)
+      act(() => tab.controls().togglePriorYear(2025))
+      act(() => tab.controls().togglePriorYear(2025))
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+    })
+
+    it('keeps the picked years that are still earlier seasons', () => {
+      const tab = openTab('?priors=2026,2024', 2027)
+      tab.setSeason(2026)
+      expect(tab.controls().selectedPriorYears).toEqual([2024])
+      expect(tab.controls().implicitDefaultPrior).toBeNull()
+    })
+
+    it('goes back to the default when no picked year is an earlier season any more', () => {
+      const tab = openTab('?priors=2026', 2027)
+      tab.setSeason(2026)
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      expect(tab.link()).toBe('2025')
+      // It is the default from here on, so it moves along again.
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+    })
+
+    it('keeps "none" when staff unticked every year', () => {
+      const tab = openTab('', 2027)
+      act(() => tab.controls().togglePriorYear(2026))
+      tab.setSeason(2026)
+      expect(tab.controls().selectedPriorYears).toEqual([])
+      expect(tab.link()).toBe('')
+    })
+
+    it('keeps the year of a copied link, also when the page would have chosen another', () => {
+      const tab = openTab('?priors=2025', 2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      tab.goTo('/cancellations')
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      expect(tab.link()).toBe('2025')
+    })
+
+    it('a copied link is a pick even in a tab whose own default was the same year', () => {
+      openTab('', 2026)
+      const tab = openTab('?priors=2025', 2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      tab.goTo('/cancellations')
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+    })
+
+    it('the default is still only the default on the other page', () => {
+      const tab = openTab('', 2026)
+      tab.goTo('/cancellations')
+      expect(tab.controls().implicitDefaultPrior).toBe(2025)
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+      tab.goTo('/velocity')
+      expect(tab.controls().implicitDefaultPrior).toBe(2026)
+    })
+
+    it('moves along when the season changed on another Analytics page', () => {
+      const tab = openTab('', 2026)
+      tab.goTo('/overview')
+      tab.setSeason(2027)
+      tab.goTo('/velocity')
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+      expect(tab.link()).toBe('2026')
+    })
+
+    it('a picked year is still a pick on the other page', () => {
+      const tab = openTab('', 2027)
+      act(() => tab.controls().togglePriorYear(2026))
+      act(() => tab.controls().togglePriorYear(2026))
+      tab.goTo('/cancellations')
+      expect(tab.controls().implicitDefaultPrior).toBeNull()
+    })
+
+    it('a reload does not turn the default into a pick', () => {
+      const before = openTab('', 2026)
+      // The browser gives a reloaded page its history key back; a link opened cold has none.
+      const tab = openTab({ search: before.search(), key: 'kept' }, 2026)
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+    })
+
+    it('a default dropped for having no history comes back in another season', () => {
+      const tab = openTab('', 2026)
+      act(() => tab.controls().dropDefaultPrior(2025))
+      expect(tab.link()).toBe('')
+      tab.setSeason(2027)
+      expect(tab.controls().selectedPriorYears).toEqual([2026])
+      expect(tab.controls().droppedDefaultPrior).toBeNull()
+      expect(tab.link()).toBe('2026')
+    })
+
+    it('a default Cancellations dropped is not a "none" on Velocity', () => {
+      const tab = openTab('', 2026)
+      tab.goTo('/cancellations')
+      act(() => tab.controls().dropDefaultPrior(2025))
+      tab.goTo('/velocity')
+      expect(tab.controls().selectedPriorYears).toEqual([2025])
+      expect(tab.controls().implicitDefaultPrior).toBe(2025)
+    })
+
+    it('leaves the link alone in the first season, which has no earlier one', () => {
+      const tab = openTab('', 2024)
+      tab.setSeason(2023)
+      expect(tab.controls().selectedPriorYears).toEqual([])
+      expect(tab.link()).toBe('2023')
+      tab.setSeason(2025)
+      expect(tab.controls().selectedPriorYears).toEqual([2024])
+    })
   })
 
   describe('gender basis (#2898 owner answer #78)', () => {
