@@ -784,6 +784,27 @@ describe('MapUnitPopover — a cluster of rooms', () => {
     expect(screen.getByText('2 · 0 taken, 2 open')).toBeInTheDocument()
   })
 
+  it('cuts a long room name before its last word, so two rooms of one house stay apart', () => {
+    const house = [
+      mapUnit(row({ unit_id: 'u1', code: 'maple-da', name: 'Maple Downstairs A' })),
+      mapUnit(row({ unit_id: 'u2', code: 'maple-d5b', name: 'Maple Downstairs 5b' })),
+      mapUnit(row({ unit_id: 'u3', code: 'maple-loft', name: 'Maple Loft' })),
+      mapUnit(row({ unit_id: 'u4', code: 'maple-ua', name: 'Maple Upstairs A' }), [
+        party('Johnson'),
+      ]),
+    ]
+    render(<MapUnitPopover units={house} hue={HUE} onOpenParty={vi.fn()} />)
+    const tails = screen
+      .getAllByTestId('map-popover-cell')
+      .map((cell) => cell.querySelector('[data-cut-tail]')?.getAttribute('data-cut-tail') ?? null)
+    expect(tails).toEqual(['… A', '… 5b', null, null])
+    // One title, on the whole cell, with the full name and who is in it.
+    expect(screen.getByTitle('Maple Downstairs A — empty')).toBe(
+      screen.getAllByTestId('map-popover-cell')[0]
+    )
+    expect(screen.queryByTitle('Downstairs A')).not.toBeInTheDocument()
+  })
+
   it('leaves unrelated cabin names alone', () => {
     const scattered = [
       mapUnit(row({ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' })),

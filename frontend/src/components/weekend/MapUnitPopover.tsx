@@ -26,6 +26,7 @@ import { type ReactNode, useState } from 'react'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { Chip } from '../../kit/Chip'
+import { Cut } from '../../kit/Cut'
 import { KeyValueList, KeyValueRow } from '../../kit/KeyValue'
 import { menuItemClass } from '../../kit/menuStyles'
 import { PopoverCard } from '../../kit/PopoverCard'
@@ -999,7 +1000,9 @@ function FootprintGrid({
                 style={style}
                 className={className}
               >
-                {label}
+                {/* An empty cell shows its ROOM's name. `keepLast` keeps "Downstairs A" and
+                    "Downstairs B" apart in a narrow cell; the cell's own title says more. */}
+                <Cut text={label} title={null} keepLast />
               </div>
             )
           }
