@@ -107,8 +107,11 @@ export default function SessionHeader({
   )
   const showPulse = (isSolving || isApplyingResults) && capturedScenarioId !== null
 
-  /** Why each check failed, and on which board: on another session or scenario the words would be untrue. */
-  const board = `${session.cm_id}/${currentScenario?.id ?? ''}`
+  /**
+   * Why each check failed, and on which board: on another session or scenario the words would be untrue. The year is in
+   * it because CampMinder reuses a session's id across seasons.
+   */
+  const board = `${String(currentYear)}:${session.cm_id}/${currentScenario?.id ?? ''}`
   const [failures, setFailures] = useState<
     Partial<Record<'preCheck' | 'check', { board: string; words: string }>>
   >({})

@@ -588,6 +588,17 @@ describe('a check that failed', () => {
     )
   })
 
+  it('goes when another season is opened, where the session can have the same id', () => {
+    const { rerender } = renderSessionHeader()
+    fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
+    rerender(
+      <MemoryRouter>
+        <SessionHeader {...defaultProps} currentYear={2027} />
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('goes when another scenario is opened, where no check has run', () => {
     const { rerender } = renderSessionHeader()
     fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
