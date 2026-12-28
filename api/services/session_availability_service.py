@@ -45,7 +45,7 @@ logger = get_logger(__name__)
 def _stood_empty(cabin: Any, campers: int, today: date) -> bool:
     """An all-gender cabin that is over, and nobody was enrolled in it or waiting for it.
 
-    Until its last day it stays on the page, as places to fill.
+    Through its last day it stays on the page, as places to fill.
     """
     last_day = pacific_day(str(getattr(cabin, "end_date", "") or "")[:10])
     return not campers and last_day is not None and last_day < today
