@@ -200,10 +200,8 @@ There is no separate history table. The `camper_history` table was dropped (#236
 - Avoid cross-year queries
 
 ### Data Volume
-- ~5,000 persons
-- ~10 sessions per year
-- ~100 bunks
-- ~2,000 attendees per session
+- Small: thousands of people, tens of sessions and bunks a season
+- Everything grows by season, because the tables are year-scoped. A read without a year filter gets slower every year
 
 ## Evolution Strategy
 

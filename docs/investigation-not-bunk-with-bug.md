@@ -132,29 +132,21 @@ Record for Olivia Chen:
 
 This doesn't break processing (code uses the relation), but is inconsistent.
 
-## All 31 not_bunk_with Records
+## What the not_bunk_with Records Showed
 
-**Removed.** This section used to paste all 31 records verbatim out of production: a
+**The records are removed.** This section used to paste every record verbatim out of production: a
 requester's real name and, in the content field, the real names of the other campers they
 asked not to be bunked with. That is exactly the data `CLAUDE.md` §4 forbids putting in a
 tracked artifact, and this file is tracked and public. Removed rather than translated,
 because a verbatim dump of who does not want to bunk with whom has no engineering value
-once the counts below are recorded — the analysis it supported is the part worth keeping,
-and it is kept.
+once the finding below is recorded.
 
-What the 31 records actually showed:
-
-| | count |
-|---|---|
-| records total | 31 |
-| naming a person explicitly | 31 |
-| using a sibling reference ("my brother", "twin", ...) | **0** |
-| carrying more than one target in one free-text field | several, `&`- and `/`-separated |
+What they showed: every record names a person explicitly, none uses a sibling reference
+("my brother", "twin"), and several carry more than one target in one free-text field,
+separated by `&` or `/`.
 
 To re-read them, query `original_bunk_requests` for the year and source field directly.
 Do not paste the result back into a tracked file.
-
-**Key observation:** None of these contain sibling references like "my brother", "twin", etc. All use explicit names.
 
 ## Files Modified in This Investigation
 

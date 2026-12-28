@@ -1,61 +1,62 @@
 # Claude Harness Improvements
 
-Tracking how the Claude Code setup for this repo measures against [the upstream guidance for large codebases](https://claude.com/blog/how-claude-code-works-in-large-codebases-best-practices-and-where-to-start). This is a living doc — re-audit roughly every 3–6 months, or after a major model release when behavior changes.
+Tracking how the Claude Code setup for this repo measures against [the upstream guidance for large codebases](https://claude.com/resources/articles/how-claude-code-works-in-large-codebases-best-practices-and-where-to-start). This is a living doc — re-audit roughly every 3–6 months, or after a major model release when behavior changes.
 
 The harness — CLAUDE.md layering, hooks, skills, plugins, MCP, LSP, subagents, permissions — often matters more than the model. Tuning it is the work.
+
+**Last checked against the tree: 2026-12-27.** What is left is optional. Finished rows are at the bottom.
 
 ---
 
 ## Status snapshot
 
-| # | Item | State |
-|---|------|-------|
-| 1 | Subdir CLAUDE.md layering | **Done** for `pocketbase/`, `bunking/`, `bunking/solver/`, `api/`, `frontend/`, `tests/`. Root file trimmed. |
-| 2 | `permissions.deny` rules | **Partial** — Tier 1 (binaries + DB files) applied. Tier 2 (noise reducers) pending. |
-| 3 | `.claudeignore` for lockfiles + reference dumps | Not started |
-| 4 | Stop hook (CLAUDE.md self-improvement) | Not started |
-| 5 | SessionStart hook (dynamic branch/PR/worktree context) | Not started |
-| 6 | Custom project subagents (`.claude/agents/`) | Not started |
-| 7 | Clean stale `/home/adam/bunking/` paths from allow lists | Not started |
-| 8 | Dedupe global vs project allow lists | Not started |
-| 9 | Plugin bundling | Deferred (solo dev) |
-| 10 | Cleanup `.claude/worktrees/agent-*` (EnterWorktree leftovers) | Not started |
-| 11 | Disable `rust-analyzer-lsp` plugin (no Rust in tree) | Not started |
-| 12 | Verify committed binaries (`pocketbase/pocketbase`, `pocketbase/diagnose_google`) | **Resolved** — `pocketbase/pocketbase` is the runtime (referenced by `start_dev.sh`, `new.sh`, Dockerfile.pocketbase); `diagnose_google` was an orphan OIDC-debug compile output, deleted. Both were gitignored, never tracked. |
+| Item | State |
+|------|-------|
+| [Subdir CLAUDE.md layering](#subdir-claudemd-maintenance-rules) | **Done**, with maintenance rules |
+| [`permissions.deny` rules](#permissionsdeny) | **Binaries and databases done**, in each machine's local settings. Noise reducers not added |
+| [Stop hook that proposes CLAUDE.md updates](#stop-hook-claudemd-self-improvement) | Not started |
+| [SessionStart hook with worktree and PR context](#sessionstart-hook-dynamic-context) | Not started |
+| [Custom project subagents](#custom-project-subagents) | Not started, on purpose |
+| [Stale and duplicate allow rules](#stale-and-duplicate-allow-rules) | Not started |
+| Plugin bundling | Deferred while there is one developer. Revisit when onboarding anyone |
 
 ---
 
-## 1. Subdir CLAUDE.md — done, with maintenance notes
+## Subdir CLAUDE.md: maintenance rules
+
+There is one for each main surface: `api/`, `bunking/`, `bunking/solver/`, `frontend/`, `pocketbase/` and `tests/`. Two deeper ones, `frontend/src/kit/` and `frontend/src/components/camperships/`, hold rules that apply only inside that folder.
 
 Files load opportunistically: when Claude touches a file at path `P`, it walks up loading every `CLAUDE.md` along the way. Root + subdir stack — they don't replace.
 
-**Maintenance rule**: when adding to a subdir CLAUDE.md, *delete* the duplicate in root. Pre-push grep for the same phrase in both files is the cheap enforcement.
+**Maintenance rule**: when adding to a subdir CLAUDE.md, *delete* the duplicate in root. Searching both files for the same phrase before a push is the cheap enforcement.
 
 **Anti-patterns**:
+
 - Putting tactical detail ("when you change X also update Y") — that's a code comment
-- Depth beyond top-level surface dirs (no `frontend/src/hooks/CLAUDE.md`)
+- A file for a folder with no rules of its own (no `frontend/src/hooks/CLAUDE.md`)
 - Stuffing reusable expertise here that belongs in a skill
 
 ---
 
-## 2. `permissions.deny` — Tier 1 applied, Tier 2 pending
+## `permissions.deny`
 
-Applied (Tier 1, binaries + DBs):
+The checked-in `.claude/settings.json` has an **empty** deny list, on purpose (#2781). The rules it used to hold named `pb_data/` at the repo root, but the databases live in `pocketbase/pb_data/`, so those rules never matched. Keeping large binaries out of the context is a choice per machine, so the corrected rules live in the gitignored `.claude/settings.local.json`:
 
 ```json
-"Read(pb_data/*.db)"
-"Read(pb_data/*.db-*)"
-"Read(pb_data/storage/**)"
-"Read(pocketbase/pocketbase)"
-"Read(local/assets/*.png)"
-"Read(local/assets/*.jpg)"
-"Read(local/assets/*.jpeg)"
-"Read(local/assets/*.ico)"
-"Edit(pb_data/**)"
-"Write(pb_data/**)"
+"Read(**/pb_data/data.db)"
+"Read(**/pb_data/data.db-*)"
+"Read(**/pb_data/auxiliary.db)"
+"Read(**/pb_data/auxiliary.db-*)"
+"Read(**/pb_data/storage/**)"
+"Read(**/pocketbase/pocketbase)"
+"Read(**/local/assets/*.png)"
 ```
 
-Still pending (Tier 2, noise reducers):
+plus the other image types in `local/assets/`, and `Edit(...)` rules for `pocketbase/pb_data/**` in the main checkout and in every worktree. They cover the live databases only: a copy under another name, such as `data-prod.db`, is not matched. A fresh clone has none of these until somebody adds them.
+
+**Write the path the file really has, and test the rule once.** A deny rule that matches nothing gives no warning.
+
+Not added (these only reduce noise in searches, so they are worth less):
 
 ```json
 "Read(frontend/node_modules/**)"
@@ -66,29 +67,17 @@ Still pending (Tier 2, noise reducers):
 "Read(**/.coverage)"
 ```
 
-Reason for staging: Tier 1 prevents context destruction; Tier 2 only reduces grep noise. Worth doing but lower leverage.
+**A deny rule does not stop every shell command.** It covers the file tools and the plain file commands Claude Code recognizes (`cat`, `head`, `sed`), not a program that opens the file itself, such as `sqlite3` or a Python script. That is a gap, not permission: a denied file is off limits by any route. For data, ask the running app, or use the made-up database in `tests/fixtures/synthetic_pb/`.
 
-**Reminder**: deny does NOT block `Bash`. `sqlite3 pb_data/data.db ".schema"` still works (intentionally — preserves DB inspection workflow). If you want to fully restrict, tighten `Bash(cat:*)` and friends — but that has its own cost.
-
----
-
-## 3. `.claudeignore`
-
-Complements `.gitignore` (which only affects git, not Claude) and `permissions.deny` (hard block). Use for files Claude could read but shouldn't surface in discovery (Grep, Glob).
-
-Candidates:
-- `uv.lock`, `frontend/package-lock.json`, `pocketbase/package-lock.json`, `pocketbase/go.sum` — lockfiles, occasionally useful, noisy in grep
-- `docs/api/response-examples.md` — large API output dump, useful when debugging contracts, noisy otherwise
-
-Not started.
+**A `.claudeignore` file has no effect.** An earlier version of this doc planned one for lockfiles. Such entries belong in `Read` deny rules.
 
 ---
 
-## 4. Stop hook — CLAUDE.md self-improvement
+## Stop hook: CLAUDE.md self-improvement
 
-Idea from the upstream blog: at end of session, hook prompts Claude to reflect and propose CLAUDE.md updates while context is fresh. User reviews proposals next session.
+Idea from the upstream article: at the end of a session, a hook prompts Claude to reflect and propose CLAUDE.md updates while context is fresh. The user reviews the proposals next session.
 
-For kindred specifically, would help capture solver/sync/PB invariants that get learned in flight but lost. The auto-memory system catches some of this but is user-initiated.
+For Kindred it would catch solver, sync and PocketBase invariants that get learned in flight and then lost. The auto-memory system catches some of this, but in one person's private notes, not in the repo.
 
 Not started. Implementation sketch:
 
@@ -97,84 +86,59 @@ Not started. Implementation sketch:
 
 ---
 
-## 5. SessionStart hook — dynamic context
+## SessionStart hook: dynamic context
 
 On session start, inject current state:
+
 - `git worktree list` — which worktree am I in, which exist
 - `gh pr list --state open --limit 5` — what's in flight
-- `ls docs/plans/*.md` — what's drafted/being tracked
-- Last 3 commits — what just happened
+- `ls docs/plans/*.md` — what's drafted or being tracked
 
-Currently a fresh session has to ask. The cost of a 5-line shell script is small; the gain on first-turn quality is real.
-
-Not started.
+Claude Code already gives a new session the branch, the working tree status and the last commits, so only these three are missing. The cost is a short shell script. Not started.
 
 ---
 
-## 6. Custom project subagents
+## Custom project subagents
 
-`.claude/agents/` is empty. Today we lean on plugin-provided `Explore` and `general-purpose` — both generic, neither knows kindred.
+There are none in `.claude/agents/`. Today we lean on the built-in agents, which are generic and don't know Kindred.
 
-Candidates by leverage:
+Candidates by leverage, all of them read-only:
 
-| Name | Tools | Model | Job |
-|------|-------|-------|-----|
-| `solver-investigator` | read-only | sonnet | Knows `bunking/solver/` cold — constraints/, base.py protocols, SolverContext, satisfaction split. Maps the solver in one pass instead of grepping. |
-| `pb-migration-auditor` | read-only | haiku | Knows numbering rule, v0.23 syntax change, OnServe history-sync, the `_updated_users.js` outlier. Pre-PR sanity check. |
-| `kindred-frontend-pattern-checker` | read-only | sonnet | Verifies new components wrap with ErrorBoundary, use QueryGuard, use centralized queryKeys, use `fetchWithAuth` not raw `fetch`. |
-| `solver-config-walker` | read-only | sonnet | Agent form of the existing `solver-config-it` skill — walks CONFIG_SCHEMA, seed migration, GUI, code reads. |
+| Name | Job |
+|------|-----|
+| `solver-investigator` | Knows `bunking/solver/` cold — `constraints/`, the `base.py` protocols, `SolverContext`, the satisfaction split. Maps the solver in one pass instead of searching |
+| `pb-migration-auditor` | Knows the numbering rule, the v0.23 syntax change and the OnServe history-sync. Checks a migration before the PR. The `pocketbase-migrations` skill already gives most of this to whoever writes one |
+| `kindred-frontend-pattern-checker` | Verifies that new components wrap with ErrorBoundary, use QueryGuard, use the central `queryKeys`, and use `fetchWithAuth`, not raw `fetch` |
+| `solver-config-walker` | Agent form of the `solver-config-it` skill — walks CONFIG_SCHEMA, seed migration, GUI and code reads |
 
-Win isn't "they can do something the main agent can't" — it's:
-- Pre-loaded with kindred lore (no need to repeat conventions)
-- Don't pollute main context
+The win isn't "they can do something the main agent can't". It is that they:
+
+- Come pre-loaded with Kindred's conventions
+- Don't pollute the main context
 - Can run in parallel
 
-Don't create these until a specific repeated pain calls for one. Premature subagents go stale.
+Don't create one until a specific repeated pain calls for it. Premature subagents go stale.
 
 ---
 
-## 7–8. Stale `/home/adam/bunking/` paths + duplicate allow rules
+## Stale and duplicate allow rules
 
-Global `~/.claude/settings.json` has ~8 entries referencing `/home/adam/bunking/` (the pre-rename path). Project `~/kindred/.claude/settings.local.json` has ~4. They're dead rules — match nothing — but clutter the allow list and obscure what's actually needed.
+This concerns one machine's settings, not the repo. Both the global `~/.claude/settings.json` and the project's `.claude/settings.local.json` still hold a few allow entries for the path the repo had before it was renamed. That folder is gone, so they only clutter the list.
 
-Some entries are hyper-specific (named test files from one investigation). Those should be replaced with broader globs (e.g. `Bash(uv run pytest:*)`).
+More than half of the project's allow entries are also in the global file. Cleaner split:
 
-Also: the project settings.local.json (~31 KB) heavily duplicates global. Cleaner split:
-- **Global**: `gh api:*`, `git push:*`, `gh pr view:*`, common shell utilities
-- **Project**: `./scripts/worktree/*`, `./scripts/start_dev.sh`, `./scripts/vault*`, project-specific PB curl invocations
+- **Global**: `gh api`, `git push`, `gh pr view`, common shell utilities
+- **Project**: `./scripts/worktree/*`, `./scripts/start_dev.sh`, `./scripts/vault*`, project-specific PocketBase curl calls
 
-Not started.
-
----
-
-## 9. Plugin bundling — deferred
-
-Upstream guidance: bundle skills + hooks + MCP configs as a plugin so teammates get the full setup via one install. Low priority while solo. Revisit if onboarding anyone.
+An entry that names one test file from one investigation should become a broader pattern (for example `Bash(uv run pytest:*)`).
 
 ---
 
-## 10. `.claude/worktrees/agent-*` cleanup
+## Finished
 
-Several leftovers from `EnterWorktree` calls in past sessions (the tool we now avoid in favor of `./scripts/worktree/new.sh`). Visible in `git worktree list` as nested entries under `~/kindred/.claude/worktrees/`.
-
-Audit + `git worktree remove` the stale ones. Not urgent — they don't break anything — but they pollute the worktree list.
-
----
-
-## 11. `rust-analyzer-lsp` plugin
-
-Enabled in `~/.claude/settings.json` (`"rust-analyzer-lsp@claude-plugins-official": true`) but no Rust in the kindred tree. Disable to avoid spurious LSP probes.
-
-Verified working: `typescript-lsp`, `pyright-lsp`, `gopls-lsp` — binaries installed (`pyright@1.1.408`, `typescript-language-server@5.1.3`, `~/go/bin/gopls`), LSP tool returns symbols correctly.
-
----
-
-## 12. Committed binaries — resolved
-
-Both were gitignored (`pocketbase/*` blanket rule) and never tracked.
-
-- `pocketbase/pocketbase` (~53 MB) — the actual compiled PocketBase server runtime. Built by `scripts/start_dev.sh`, `scripts/worktree/new.sh`, `docker/Dockerfile.pocketbase`. **Leave alone.** Still in `permissions.deny` to prevent accidental Read.
-- `pocketbase/diagnose_google` (~21 MB) — orphan OIDC-diagnostic compile output. Zero references in code, scripts, docs, or git history. **Deleted.**
+- **A guard for worktrees.** `.claude/hooks/worktree-guard.sh`, a `PreToolUse` hook in the checked-in settings, blocks creating a worktree without `./scripts/worktree/new.sh`, and blocks the `git clean` flags that would delete every worktree. The old `.claude/worktrees/agent-*` leftovers are gone.
+- **`rust-analyzer-lsp` is off.** There is no Rust in the tree. The TypeScript, Python (pyright) and Go (gopls) language servers stay on.
+- **Compiled binaries.** `pocketbase/pocketbase` is the server that `start_dev.sh`, `new.sh` and `Dockerfile.pocketbase` build. Leave it alone. It is gitignored and was never tracked. `pocketbase/diagnose_google`, a leftover debug build, was deleted.
 
 ---
 
@@ -182,12 +146,6 @@ Both were gitignored (`pocketbase/*` blanket rule) and never tracked.
 
 Don't let this go fully cold. Audit when:
 
-- **Major model release** — old workarounds may now constrain (a rule that forced single-file refactors blocks coordinated cross-file edits on a more capable model)
-- **New native feature** — retire hooks/skills the platform now does itself (the blog cites a Perforce `p4 edit` hook that became obsolete when native Perforce support landed)
+- **Major model release** — old workarounds may now constrain (a rule that forces single-file refactors blocks coordinated cross-file edits on a more capable model)
+- **New native feature** — retire hooks and skills the platform now covers itself (the article cites a Perforce `p4 edit` hook that became obsolete when native Perforce support landed)
 - **Every 3–6 months** — drift accumulates silently
-
----
-
-## Reference
-
-Upstream guidance: <https://claude.com/blog/how-claude-code-works-in-large-codebases-best-practices-and-where-to-start>

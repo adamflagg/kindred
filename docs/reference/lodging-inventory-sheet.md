@@ -22,9 +22,9 @@ combination.
   value there also has `H`, and none has one without it. It therefore carries no
   heat information `H` lacks, and its only unique meaning is *cooling*, which is
   why it maps to `has_ac`. **Never derive heat from it.**
-- **Heat is scarcer than it looks.** Fewer than a third of units have `H`, and a
-  space heater covers a different, only partly overlapping set. Around 40% of
-  the site cannot be heated at all — which matters for a winter session.
+- **Heat is scarcer than it looks.** Most units have no `H`, and a space heater
+  covers a different, only partly overlapping set. A large part of the site
+  cannot be heated at all — which matters for a winter session.
 
 ## The plumbing letter predicts the bathroom column exactly
 
@@ -64,9 +64,9 @@ never rendering as 0. Qualifier text ("yes, but there is a lip at the door")
 belongs in `notes`, where it can say what the obstacle actually is.
 
 ⚠️ **It answers nothing on the board (kindred#2327).** Step-free is graded from
-`is_accessible`, which staff answered for all 118 units on the confirm form,
+`is_accessible`, which staff answered for every unit on the confirm form,
 rather than from this column, which is editable nowhere in the product and blank
-on 104 of them. `has_ramp` stays stored as provenance for the 14 assessments
+on most of them. `has_ramp` stays stored as provenance for the few assessments
 that were made; it is a record of what somebody looked at, not a verdict.
 
 ## Legacy codes appear in two places and they disagree

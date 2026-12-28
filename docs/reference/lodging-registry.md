@@ -287,8 +287,8 @@ enumeration, which described only six of the eight. The issue's other figure,
 "8 alias strings resolve to more than one unit", is the one that matches the
 registry file.) A consumer that credits an occupancy count to every member unit
 for every household resolving through the alias, without applying `H > N`,
-overstates multi-family occupancy — one building's apparent 18 multi-household
-occupancies collapsed to 2 once the `H <= N` cases were excluded.
+overstates multi-family occupancy — nearly all of one building's apparent multi-household
+occupancies disappeared once the `H <= N` cases were excluded.
 
 **Audited consumers**, in case a new one is added:
 
@@ -359,8 +359,8 @@ payload field `ramp_coverage` survives under its historical name and is now
 resolved from **`is_accessible`**, over the same leaf walk as `power_coverage`,
 `fridge_coverage` and `ac_coverage`.
 
-The swap is safe in one direction only, which is why it is safe at all. On the
-2026 snapshot (`pocketbase/pb_data/data-prod.db`, 118 units) this returns **0**:
+The swap is safe in one direction only, which is why it is safe at all. For 2026
+this returned **0**:
 
 ```sql
 select count(*) from lodging_units
@@ -369,29 +369,27 @@ select count(*) from lodging_units
 
 `is_accessible` is a **strict subset** of `has_ramp = 'yes'`, so it can only
 ever _narrow_ a ramp assessment and can never promise a wheelchair user access a
-ramp assessment denies. Three rows diverge the other way — a ramp reaches the
+ramp assessment denies. A few rows diverge the other way — a ramp reaches the
 door, the cabin is not accessible inside — and on those `is_accessible` is the
 _more_ informed answer, not the weaker one.
 
-The rest of the distribution, same snapshot: `is_accessible` is `1` on **2** of
-118 rows; `has_ramp` is blank on **104**, `no` on 4, `partial` on 5, `yes` on 5;
-`is_confirmed` is `1` on all 118. After the leaf walk **3 cards grade `all`**
-(the 2 rooms plus the container they fill), **1** grades `some` and **114**
-grade `none`; nothing grades `unknown`, because a bool cannot be unanswered.
-Only `all` escapes the drag hatch, so a step-free household hatches against 115
-of 118 cards. Also **0** of the 118 rows are both `is_container` and
+The rest of the distribution, in words: only a couple of units are accessible,
+and `has_ramp` is blank on most. After the leaf walk a card grades `all` when
+every room is accessible (so a container its accessible rooms fill does too),
+`some` when part of it is, and `none` otherwise; nothing grades `unknown`, because
+a bool cannot be unanswered. No unit is both `is_container` and
 `is_accessible = 1`, which is what makes the container roll-down gap harmless
 today (`test_a_containers_own_accessible_flag_is_discarded_by_its_rooms`).
 
 Two things follow for anyone editing this file. **`has_ramp` is still not a
-bool and blank still means NOT ASSESSED** — 104 of 118 units are blank, because
+bool and blank still means NOT ASSESSED** — most units are blank, because
 the column is editable nowhere in the product, so writing `no` into them would
 fabricate an assessment. And **it is now provenance**: it stays stored (the repo
-forbids a destructive migration over the 14 real staff assessments) and is what
-staff reconcile the three divergent rows against — the rows recording a ramp on
+forbids a destructive migration over real staff assessments) and is what
+staff reconcile the divergent rows against — the rows recording a ramp on
 a cabin that is not accessible inside.
 
-⚠️ **Those three are given as a query rather than a list, and the reason is
+⚠️ **Those rows are given as a query rather than a list, and the reason is
 spec 3.8 — "the registry is DATA, not code" — NOT privacy.** Lodging unit names
 are not PII: this repo's privacy rule covers real camper, family and staff
 names, schools and CampMinder IDs, and unit codes are none of those. Do not
@@ -436,7 +434,7 @@ That is also why the rule needs **no third value, no sentinel, no stored state
 and no schema change**: it is two `is True` tests and an ancestor walk.
 
 **Only one half of the container rule reversed.** A container's `false` is
-still discarded — thirteen of the fifteen 2026 containers record `has_power =
+still discarded — most containers record `has_power =
 0` while their rooms are powered, and publishing that as "nothing here has
 power" states a fact no row supports. Its `true` now answers, because a `1` is
 a claim somebody typed and there is no reading of it that means "no". A
@@ -454,13 +452,13 @@ leaves, so a split building still reads `some`.
 | `has_ramp` | A three-value select kept as provenance only (see the section above). No verdict reads it. |
 | `shareability`, `inventory_class`, `is_active`, `default_combined`, `map_x`/`map_y` | Structure and policy, not amenities. Several already have their own inheritance rule in a different shape. |
 
-**Blast radius was measured at zero before it shipped.** Over the 2026
-snapshot, all 118 units, every graded coverage — power, fridge, AC, heat,
+**Blast radius was measured at zero before it shipped.** Over the whole
+2026 registry, every graded coverage — power, fridge, AC, heat,
 weatherized, step-free — is byte-identical before and after, as is the
 resolved `bathroom`. The only (ancestor true, descendant false) pairs in the
 whole registry are `has_tub` and `has_crib` on a single house, and **neither
 moves either** — neither is a field on `LodgingUnitSummary`, so the roll-down
-cannot reach them at all. Four rooms *would* inherit if those columns were
+cannot reach them at all. A few rooms *would* inherit if those columns were
 ever carried into the payload and graded; today nothing does, and neither
 column has a coverage grain or a board consumer. Re-derive with the walk above
 rather than trusting this paragraph if the registry has moved since.
