@@ -1,7 +1,7 @@
 """Who staffed each cabin in a season, for the people who hold Staff retention (owner ruling 262).
 
-The staff table is admin only: it holds pay, contracts and why somebody left. This reads it for the holders and asks
-PocketBase for the names alone, so nothing else of it can reach an answer.
+The staff table is admin only: it holds pay, contracts and why somebody left. This reads it for the holders, and asks
+PocketBase only for the names and for the status an admin's answer carries, so nothing else of it can get out.
 """
 
 from __future__ import annotations
