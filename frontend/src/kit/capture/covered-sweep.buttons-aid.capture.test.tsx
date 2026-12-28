@@ -37,12 +37,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
     hasPermission: (p: string) =>
-      [
-        'financial_aid.view',
-        'financial_aid.casework',
-        'financial_aid.rules',
-        'financial_aid.grantors',
-      ].includes(p),
+      ['financial_aid.view', 'financial_aid.rules', 'financial_aid.grantors'].includes(p),
   }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({

@@ -31,7 +31,7 @@ vi.mock('../../components/camperships/reports/ZipCodes', () => ({
   ZipCodes: () => <div>ZIP codes body</div>,
 }))
 
-const FINANCE = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+const FINANCE = ['financial_aid.view', 'financial_aid.rules']
 const DEVELOPMENT = ['financial_aid.summary', 'financial_aid.grantors']
 
 function Where() {

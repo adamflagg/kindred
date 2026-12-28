@@ -19,9 +19,8 @@ from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWriteConflictE
 from bunking.rbac.permissions import Permission
 from tests.unit.rbac.permission_personas import PERSONA_FINANCE, PERSONAS, persona_client, persona_user
 
-VIEW, CASEWORK, RULES = (
+VIEW, RULES = (
     Permission.FINANCIAL_AID_VIEW,
-    Permission.FINANCIAL_AID_CASEWORK,
     Permission.FINANCIAL_AID_RULES,
 )
 REQ = "reqemma00000001"
@@ -33,10 +32,10 @@ WRITE = ToPlaceWriteOut(year=2031, transaction_cm_id=9001, written=1, operation_
 ROUTES: list[tuple[str, str, dict[str, Any] | None, tuple[str, ...], int]] = [
     ("GET", BASE, None, (VIEW,), 200),
     ("GET", f"{BASE}?household_cm_id=1000001", None, (VIEW,), 200),
-    ("POST", f"{BASE}/9001/place", PLACE, (CASEWORK,), 200),
-    ("POST", f"{BASE}/place", {"lines": [{"transaction_cm_id": 9001, **PLACE}]}, (CASEWORK,), 200),
-    ("POST", f"{BASE}/9001/leave", {"note": "Pays it in June"}, (CASEWORK,), 200),
-    ("DELETE", f"{BASE}/9001/leave?reason=Left%20by%20mistake", None, (CASEWORK,), 200),
+    ("POST", f"{BASE}/9001/place", PLACE, (VIEW,), 200),
+    ("POST", f"{BASE}/place", {"lines": [{"transaction_cm_id": 9001, **PLACE}]}, (VIEW,), 200),
+    ("POST", f"{BASE}/9001/leave", {"note": "Pays it in June"}, (VIEW,), 200),
+    ("DELETE", f"{BASE}/9001/leave?reason=Left%20by%20mistake", None, (VIEW,), 200),
     (
         "POST",
         f"{BASE}/9001/reclassify",

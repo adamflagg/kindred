@@ -41,13 +41,12 @@ const can = (...p: string[]) => ({ hasPermission: (x: string) => p.includes(x) }
 
 describe('pickTodayPage (spec §2)', () => {
   it.each([
-    [['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules'], 'finance'],
+    [['financial_aid.view', 'financial_aid.rules'], 'finance'],
     [['financial_aid.rules'], 'finance'],
-    [['financial_aid.view', 'financial_aid.casework'], 'registrar'],
+    [['financial_aid.view'], 'registrar'],
     [['financial_aid.summary', 'financial_aid.grantors'], 'development'],
     [['financial_aid.grantors'], 'development'],
-    [['financial_aid.view', 'financial_aid.summary'], 'viewOnly'],
-    [['financial_aid.view'], 'viewOnly'],
+    [['financial_aid.view', 'financial_aid.summary'], 'registrar'],
     [[], 'none'],
   ])('%j → %s', (perms, page) => expect(pickTodayPage(can(...perms))).toBe(page))
 })

@@ -105,6 +105,7 @@ const GRANTORS = {
   ],
 }
 
+let closed = false
 let storedRead: ApiAidGrants = GRANTS_READ
 let pageRead: ApiAidGrants = GRANTS_READ
 let fetchSpy: MockInstance<typeof fetch>
@@ -115,7 +116,8 @@ const writes = () =>
     .filter((call) => call.method !== 'GET')
 
 beforeEach(() => {
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
+  closed = false
   storedRead = GRANTS_READ
   pageRead = GRANTS_READ
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -132,7 +134,7 @@ beforeEach(() => {
       )
     }
     if (path.startsWith('/api/financial-aid/household-page/2027/1000001')) {
-      return Promise.resolve(json(PAGE))
+      return Promise.resolve(json({ ...PAGE, season_done: closed }))
     }
     if (path.includes('offsets=false')) return Promise.resolve(json(storedRead))
     if (path.startsWith('/api/financial-aid/grants/2027')) return Promise.resolve(json(pageRead))
@@ -295,8 +297,8 @@ describe("the household page's grant buttons (rulings:340)", () => {
     expect(add.parentElement).not.toHaveClass('bg-card')
   })
 
-  it('offers view-only staff neither button; the grants stay read-only', async () => {
-    granted = ['financial_aid.view']
+  it('offers neither button on a closed season; the grants stay read-only', async () => {
+    closed = true
     await openGrantsTab()
     expect(screen.queryByRole('button', { name: 'Add a Commitment…' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Place on a Camper…' })).toBeNull()

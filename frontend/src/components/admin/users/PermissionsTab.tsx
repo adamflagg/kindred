@@ -40,7 +40,7 @@ import { KIT_FIELD, KIT_FIELD_AREA } from '../../../kit/tokens'
 type Entry = NamedPermission
 type Field = 'name' | 'description'
 
-/** What a permission that is no use alone takes beside it, a chip each: "Needs Family detail too", or "Needs … " "or …". */
+/** What a permission that is no use alone takes beside it, a chip each: "Needs Casework too", or "Needs … " "or …". */
 function needsLabels(code: string, permissions: Entry[]): string[] {
   // The server may already know a permission this page doesn't.
   const known: Partial<Record<string, { needs: readonly string[] }>> = PERMISSION_PAGES

@@ -42,9 +42,8 @@ from tests.unit.rbac.permission_personas import (
     persona_user,
 )
 
-VIEW, CASEWORK, RULES, SUMMARY = (
+VIEW, RULES, SUMMARY = (
     Permission.FINANCIAL_AID_VIEW,
-    Permission.FINANCIAL_AID_CASEWORK,
     Permission.FINANCIAL_AID_RULES,
     Permission.FINANCIAL_AID_SUMMARY,
 )
@@ -73,10 +72,10 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, tuple[str, ...], int]] = [
         "POST",
         f"/api/financial-aid/requests/{REQ}/asks",
         {"round": 2, "amount": "400", "asked_on": "2031-03-20"},
-        (CASEWORK,),
+        (VIEW,),
         200,
     ),
-    ("POST", f"/api/financial-aid/requests/{REQ}/round3-amount", {"amount": "350"}, (CASEWORK,), 200),
+    ("POST", f"/api/financial-aid/requests/{REQ}/round3-amount", {"amount": "350"}, (VIEW,), 200),
     (
         "POST",
         f"/api/financial-aid/requests/{REQ}/round3-approval",
@@ -88,21 +87,21 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, tuple[str, ...], int]] = [
         "POST",
         "/api/financial-aid/decisions/2031/posted",
         {"rows": [{"request_id": REQ, "round": 1, "amount": "1500"}]},
-        (CASEWORK,),
+        (VIEW,),
         200,
     ),
     (
         "POST",
         "/api/financial-aid/decisions/2031/unposted",
         {"request_id": REQ, "round": 1, "reason": "Ticked the wrong family"},
-        (CASEWORK,),
+        (VIEW,),
         200,
     ),
     (
         "POST",
         "/api/financial-aid/decisions/2031/accepted",
         {"rows": [{"request_id": REQ, "round": 1}], "accepted": True},
-        (CASEWORK,),
+        (VIEW,),
         200,
     ),
 ]

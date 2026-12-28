@@ -31,7 +31,7 @@ from api.services.admin_audit_log_words import other_names, plain, screen_words,
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import TEEN_DISPLAY_NAMES
-from bunking.rbac.permissions import PERMISSION_INFO, PermissionInfo
+from bunking.rbac.permissions import PERMISSION_INFO, Permission, PermissionInfo
 
 SIGN_IN = "sign_in"
 VIEW_AS_START = "view_as_start"
@@ -58,6 +58,11 @@ RECORD_NAME: dict[str, tuple[str, str]] = {
 
 # The rows on Manage > Registration that stand for every session of a type, by what the page calls them.
 TYPE_ROW_NAME = {**TEEN_DISPLAY_NAMES, "bmitzvah": "B*Mitzvah", "hebrew": "Hebrew"}
+
+# What was Casework's own code until it was joined into the view one, and what the two were called then (owner ruling
+# 310). A line that holds the old code, or was written before permissions had names, is older than that.
+FORMER_CASEWORK = "financial_aid.casework"
+CALLED_BEFORE_THE_JOIN = {Permission.FINANCIAL_AID_VIEW: "Family detail", FORMER_CASEWORK: "Casework"}
 
 # `before` and `after` hold families' data and can be 20 KB a side, so only the parts that choose a sentence's words
 # are asked for, and none of them is kept but a setting's own value.
@@ -240,7 +245,10 @@ def named(item: AuditLogEntry, names: Names) -> AuditLogEntry:
     if item.collection == "roles":
         held = [side.get("permissions") for side in (item.before, item.after) if side]
         codes = {code for codes in held if isinstance(codes, list) for code in codes if isinstance(code, str)}
-        more["permission_names"] = {code: names.permissions[code] for code in codes & names.permissions.keys()}
+        said = names.permissions
+        if FORMER_CASEWORK in codes:
+            said = said | {code: f"Camperships: {name.lower()}" for code, name in CALLED_BEFORE_THE_JOIN.items()}
+        more["permission_names"] = {code: said[code] for code in codes & said.keys()}
     if records := {held: names.records[held] for _, held in _record_ids(item) if held in names.records}:
         more["record_names"] = records
     if _is_setting(item) and item.target_label in names.switches:
@@ -251,8 +259,10 @@ def named(item: AuditLogEntry, names: Names) -> AuditLogEntry:
 def _called(item: AuditLogEntry, subject: tuple[int, int] | None, names: Names) -> str | None:
     if item.collection == PERMISSION_DESCRIPTIONS:
         # A row from before permissions had names holds the code only.
+        if (item.detail or {}).get("called"):
+            return None
         info = PERMISSION_INFO.get(item.target_label)
-        return info.short if info and not (item.detail or {}).get("called") else None
+        return CALLED_BEFORE_THE_JOIN.get(item.target_label) or (info.short if info else None)
     if not _is_setting(item):
         return None
     if subject:

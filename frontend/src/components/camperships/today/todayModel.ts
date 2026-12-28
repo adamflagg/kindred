@@ -21,21 +21,16 @@ import { REQUEST_VIEWS } from '../requests/views'
 import { SECTION_TITLES, isRulesSection } from '../season/rules/rulesModel'
 
 export type TodayKey = ApiAidTodayLine['key']
-export type TodayPage = 'finance' | 'registrar' | 'development' | 'viewOnly' | 'none'
+export type TodayPage = 'finance' | 'registrar' | 'development' | 'none'
 
 /** Spec 2026-10-10 §2: permissions, never role names. */
 export function pickTodayPage(can: PermissionCheck): TodayPage {
   if (can.hasPermission(Permission.FINANCIAL_AID_RULES)) return 'finance'
-  if (can.hasPermission(Permission.FINANCIAL_AID_CASEWORK)) return 'registrar'
-  const view = can.hasPermission(Permission.FINANCIAL_AID_VIEW)
-  if (
-    !view &&
-    (can.hasPermission(Permission.FINANCIAL_AID_GRANTORS) ||
-      can.hasPermission(Permission.FINANCIAL_AID_SUMMARY))
-  ) {
-    return 'development'
-  }
-  return view ? 'viewOnly' : 'none'
+  if (can.hasPermission(Permission.FINANCIAL_AID_VIEW)) return 'registrar'
+  return can.hasPermission(Permission.FINANCIAL_AID_GRANTORS) ||
+    can.hasPermission(Permission.FINANCIAL_AID_SUMMARY)
+    ? 'development'
+    : 'none'
 }
 
 /** Spec §5.1 (accepted default 1): grants second, because entering grant information is registrar work. */
@@ -455,7 +450,7 @@ export function bandSentence(
   const items = (lines: readonly ApiAidTodayLine[] | null | undefined, key: TodayKey) =>
     lines?.find((l) => l.key === key)?.items ?? 0
   const none = 'Nothing is waiting on you'
-  if (page === 'registrar' || page === 'viewOnly') {
+  if (page === 'registrar') {
     const overdue = (today.casework ?? []).filter((l) => l.overdue && l.items > 0).length
     const offer = items(today.casework, 'needs_offer')
     const parts = [

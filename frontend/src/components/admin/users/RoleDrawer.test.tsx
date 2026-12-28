@@ -209,7 +209,7 @@ describe('RoleDrawer', () => {
     const footer = screen.getByTestId('role-footer')
     expect(footer).toHaveTextContent('+ Aid details')
     expect(footer).toHaveTextContent('Camperships: aid details:')
-    expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/family detail/i)
+    expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/casework/i)
   })
 
   it('lets every role be deleted, after naming who loses it', async () => {

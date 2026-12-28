@@ -524,7 +524,7 @@ async def test_nothing_is_read_or_said_when_last_seasons_refunds_do_not_apply(
     year: int, now: datetime, casework: bool, done: bool
 ) -> None:
     service = _LastSeason(DUE, now, done=done)
-    out = await service.read(year, casework=casework, finance=False, view=True)
+    out = await service.read(year, casework=casework, finance=not casework)
     assert out.last_season_refunds is None
     assert service.reads == []
 

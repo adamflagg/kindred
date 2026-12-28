@@ -174,15 +174,53 @@ async def test_a_role_line_comes_with_its_permissions_names() -> None:
         collection="roles",
         fields="permissions",
         before={"permissions": ["financial_aid.view"]},
-        after={"permissions": ["financial_aid.view", "financial_aid.casework", "later.permission"]},
+        after={"permissions": ["financial_aid.view", "financial_aid.rules", "later.permission"]},
     )
     given = FakeSessions([SimpleNamespace(codename="financial_aid.view", name="Aid details")])
     tables = {"admin_audit_log": FakeCollection([role, _row(target_label="beds")]), "permission_descriptions": given}
     page = await AdminAuditLogService(SimpleNamespace(collection=tables.__getitem__)).list_page(
         types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10
     )
-    names = {"financial_aid.view": "Camperships: aid details", "financial_aid.casework": "Camperships: casework"}
+    names = {"financial_aid.view": "Camperships: aid details", "financial_aid.rules": "Camperships: rules and budget"}
     assert [(item.detail or {}).get("permission_names") for item in page.items] == [names, None]
+
+
+@pytest.mark.asyncio
+async def test_a_role_line_from_before_casework_was_one_permission_keeps_both_names() -> None:
+    """The two were joined under the view code (ruling 310). A line that holds the old Casework code is from before, so
+    each code reads as it did then, whatever an admin calls the joined one now."""
+    role = _row(
+        type="roles",
+        collection="roles",
+        fields="permissions",
+        before={"permissions": ["financial_aid.view"]},
+        after={"permissions": ["financial_aid.view", "financial_aid.casework"]},
+    )
+    given = FakeSessions([SimpleNamespace(codename="financial_aid.view", name="Work on aid")])
+    tables = {"admin_audit_log": FakeCollection([role]), "permission_descriptions": given}
+    page = await AdminAuditLogService(SimpleNamespace(collection=tables.__getitem__)).list_page(
+        types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10
+    )
+    names = {"financial_aid.view": "Camperships: family detail", "financial_aid.casework": "Camperships: casework"}
+    assert (page.items[0].detail or {}).get("permission_names") == names
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("code", "called"),
+    [
+        ("financial_aid.view", "Family detail"),
+        ("financial_aid.casework", "Casework"),
+        ("financial_aid.rules", "Rules and budget"),
+    ],
+)
+async def test_a_reworded_permission_from_before_names_reads_as_it_was_called_then(code: str, called: str) -> None:
+    """Such a line holds the code only, and is older than the join (ruling 310)."""
+    row = _row(type="roles", collection="permission_descriptions", target_label=code, fields="description")
+    page = await AdminAuditLogService(
+        SimpleNamespace(collection={"admin_audit_log": FakeCollection([row])}.__getitem__)
+    ).list_page(types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10)
+    assert (page.items[0].detail or {}).get("called") == called
 
 
 @pytest.mark.parametrize(

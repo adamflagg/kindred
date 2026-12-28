@@ -13,6 +13,7 @@ import { useRetentionMetrics } from './useMetrics'
 import { useBunkStaff } from './useBunkStaff'
 import type { BunkStaffInfo } from './useBunkStaff'
 import type { RetentionBySessionBunk } from '../types/metrics'
+import { bunkSortKey, getBunkType } from '../utils/bunkNaming'
 
 export interface StaffSessionData {
   bunkName: string
@@ -27,7 +28,7 @@ export interface StaffRetentionRow {
   status?: string
   /** When CampMinder stopped returning the counselor (OD-08 = a): the row stays and wears the mark. */
   retiredAt?: string
-  sessionData: Map<string, StaffSessionData> // sessionName -> data
+  sessionData: Map<string, StaffSessionData[]> // sessionName -> each cabin they had in it
   overallRetention: number // weighted avg by base_count
   totalBaseCount: number
   totalReturnedCount: number
@@ -36,6 +37,15 @@ export interface StaffRetentionRow {
 interface BuildResult {
   staffRows: StaffRetentionRow[]
   sessions: string[]
+}
+
+/** By side, then in cabin order: Aleph and Bet come before the numbers, as on Bunk Analysis. */
+function byCabin({ bunkName: a }: StaffSessionData, { bunkName: b }: StaffSessionData): number {
+  return (
+    getBunkType(a).localeCompare(getBunkType(b)) ||
+    bunkSortKey(a) - bunkSortKey(b) ||
+    a.localeCompare(b)
+  )
 }
 
 /**
@@ -95,21 +105,24 @@ export function buildStaffRetentionData(
   const staffRows: StaffRetentionRow[] = []
 
   for (const [personId, { name, status, retiredAt, entries }] of staffEntries) {
-    const sessionData = new Map<string, StaffSessionData>()
+    const sessionData = new Map<string, StaffSessionData[]>()
     let totalBase = 0
     let totalReturned = 0
 
     for (const { sessionName, retention: r } of entries) {
-      sessionData.set(sessionName, {
+      const cabins = sessionData.get(sessionName) ?? []
+      cabins.push({
         bunkName: r.bunk,
         baseCount: r.base_count,
         returnedCount: r.returned_count,
         retentionRate: r.retention_rate,
       })
+      sessionData.set(sessionName, cabins)
       totalBase += r.base_count
       totalReturned += r.returned_count
       sessionsSet.add(sessionName)
     }
+    for (const cabins of sessionData.values()) cabins.sort(byCabin)
 
     staffRows.push({
       personId,
@@ -135,6 +148,7 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
   const {
     data: retentionData,
     isLoading: retLoading,
+    isPlaceholderData: isLastSeason,
     error: retError,
     refetch: refetchRetention,
   } = useRetentionMetrics(priorYear, currentYear)
@@ -155,7 +169,8 @@ export function useStaffRetentionData(priorYear: number, currentYear: number) {
   return {
     ...result,
     bunkStaff: bunkStaffData ?? new Map(),
-    isLoading: retLoading || staffLoading,
+    // Rates kept from the season before the switch are not this staff's: wait for their own.
+    isLoading: retLoading || isLastSeason || staffLoading,
     error: retError ?? staffError,
     refetch: () => {
       if (retError) void refetchRetention()

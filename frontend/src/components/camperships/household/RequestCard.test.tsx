@@ -715,7 +715,7 @@ describe('a C1 round on the decision panel', () => {
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent(
       'Oct 7: “From the form” · without it: $6,000'
     )
-    // A View-only reader sees the set line, with no Clear or Set Cost….
+    // Where no work is allowed (a closed season) the set line shows, with no Clear or Set Cost….
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
   })
 

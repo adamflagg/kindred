@@ -152,7 +152,7 @@ def test_every_addition_handler_declares_casework() -> None:
     from api.routers import financial_aid as r
 
     for endpoint in (r.add_aid_request, r.add_aid_requests_bulk, r.retire_aid_request_addition):
-        assert_requires_permission(endpoint, Permission.FINANCIAL_AID_CASEWORK)
+        assert_requires_permission(endpoint, Permission.FINANCIAL_AID_VIEW)
 
 
 def test_adding_one_reaches_the_service_with_the_callers_email_then_rebuilds_the_season() -> None:

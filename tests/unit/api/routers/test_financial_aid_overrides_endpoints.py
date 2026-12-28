@@ -44,7 +44,7 @@ def _stop_patches() -> Any:
 @pytest.mark.parametrize(("url", "body"), ROUTES)
 def test_the_override_is_casework(persona: str, url: str, body: dict[str, Any]) -> None:
     _stub()
-    expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+    expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
     assert _client(persona).post(url, json=body).status_code == expected, (persona, url)
 
 
@@ -106,7 +106,7 @@ def test_record_match_needs_casework() -> None:
     url = f"/api/financial-aid/requests/{REQ}/match"
     body = {"fund_key": "riverbend_match", "amount": "500", "note": "The camp's match was approved"}
     for persona in sorted(PERSONAS):
-        expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+        expected = 200 if Permission.FINANCIAL_AID_VIEW in PERSONAS[persona] else 403
         assert _client(persona).post(url, json=body).status_code == expected, persona
     _client().post(url, json=body)
     email = persona_user(PERSONA_REGISTRAR).email

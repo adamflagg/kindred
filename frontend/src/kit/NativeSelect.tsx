@@ -7,13 +7,10 @@ import { KIT_FIELD_SELECT } from './tokens'
  * string a call site wore before capture, kept as-is (missing dark: partners included), but `field`: every select that
  * sits beside a field, drawn to match it (#3799).
  */
-export type NativeSelectLook = 'field' | 'chartZoom' | 'compareYear' | 'auditPerson'
+export type NativeSelectLook = 'field' | 'compareYear' | 'auditPerson'
 
 const LOOKS: Record<NativeSelectLook, { readonly select: string }> = {
   field: { select: KIT_FIELD_SELECT },
-  chartZoom: {
-    select: 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs',
-  },
   compareYear: {
     select:
       'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',

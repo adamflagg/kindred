@@ -8,6 +8,7 @@
 
 import { useMemo } from 'react'
 import { BedDouble } from 'lucide-react'
+import { Permission } from '../../../constants/permissions'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 import { usePermissions } from '../../../hooks/usePermissions'
@@ -29,9 +30,11 @@ export default function BunkRetentionPage() {
     currentYear
   )
 
-  // Admins only here (accessMap.ts says so). Season 0 asks nothing, and shows nothing Staff Analysis left cached.
-  const { isAdmin } = usePermissions()
-  const { data: bunkStaffData } = useBunkStaff(isAdmin ? priorYear : 0)
+  // For people with Staff retention, as on Staff Analysis (ruling 281). Season 0 asks nothing.
+  const { hasPermission } = usePermissions()
+  const { data: bunkStaffData } = useBunkStaff(
+    hasPermission(Permission.STAFF_HIRING) ? priorYear : 0
+  )
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(campSessions), [campSessions])
 
   return (

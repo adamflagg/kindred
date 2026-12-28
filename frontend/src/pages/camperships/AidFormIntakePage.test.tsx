@@ -112,7 +112,7 @@ let fetchSpy: MockInstance<typeof fetch>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 beforeEach(() => {
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   forms = formsRead()
   campSessions = () => Promise.resolve([])
   unlisted = { year: 2027, rows: [], sessions: SESSIONS }
@@ -306,7 +306,7 @@ describe('Requests › Form intake', () => {
     )
   })
 
-  it('offers Add a Request… and Mark Reviewed on a gap row, for casework only', async () => {
+  it('offers Add a Request… and Mark Reviewed on a gap row', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')
     expect(
@@ -321,15 +321,6 @@ describe('Requests › Form intake', () => {
     // No household: nowhere to put a request.
     expect(within(rowOf('Theodore Sam-Lindqvist')).queryByRole('button')).toBeNull()
     expect(screen.getByRole('button', { name: 'Find a Camper Not Listed…' })).toBeInTheDocument()
-  })
-
-  it('hides every action from a view-only person', async () => {
-    granted = ['financial_aid.view']
-    renderAt()
-    await screen.findByText('Emma Johnson')
-    expect(screen.queryByRole('button', { name: 'Add a Request…' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Mark Reviewed' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Find a Camper Not Listed…' })).toBeNull()
   })
 
   it('opens the editor in the row, saves, refreshes, and keeps the row in view, opened, out of the count', async () => {
@@ -866,8 +857,8 @@ describe('B4: a button that does it, right here', () => {
     })
   })
 
-  it('a view-only person gets plain session words, no chips', async () => {
-    granted = ['financial_aid.view']
+  it('a closed season gets plain session words, no chips', async () => {
+    forms = { ...forms, season_done: true }
     renderAt()
     await screen.findByText('Emma Johnson')
     const line = within(rowOf('Emma Johnson'))
@@ -1793,8 +1784,8 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       ).toBeInTheDocument()
     })
 
-    it('a view-only person sees the form, and neither button nor what they would do', async () => {
-      granted = ['financial_aid.view']
+    it('a closed season shows the form, and neither button nor what they would do', async () => {
+      forms = { ...forms, season_done: true }
       await openRachel()
       expect(within(panelSets()[0]!).queryByRole('button')).toBeNull()
       expect(screen.queryByText(/withdraws the/)).toBeNull()

@@ -217,7 +217,7 @@ export default function AidHouseholdPage() {
   // CLOSED-SEASONS-DONE (owner ruling NG-01): a closed season's cards draw read-only, and the server refuses its
   // writes. Until the read lands nothing is drawn to work on, so the flag waits for it.
   const closed = data?.season_done === true
-  const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && !closed
+  const canWork = hasPermission(Permission.FINANCIAL_AID_VIEW) && !closed
   const canApprove = hasPermission(Permission.FINANCIAL_AID_RULES) && !closed
   const missing = !valid || hasStatus(page.error, 404)
   const { hash } = useLocation()

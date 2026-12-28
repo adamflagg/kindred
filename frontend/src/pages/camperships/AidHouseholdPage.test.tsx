@@ -71,7 +71,7 @@ vi.mock('../../hooks/camperships/useAidDefinitions', () => ({
 vi.mock('../../components/camperships/shell/AidDefinitionNotes', () => ({
   AidDefinitionNotes: () => null,
 }))
-// The permissions held: view only by default, so the cards stay plain.
+// The permissions held: Casework alone by default.
 let granted: string[] = ['financial_aid.view']
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
@@ -191,9 +191,10 @@ describe('AidHouseholdPage (§6.3)', () => {
     expect(band).not.toHaveTextContent('1000001')
   })
 
-  it('keeps the cards plain, and the holds without actions, for view only', () => {
+  it('keeps the cards plain, and the holds without actions, on a closed season', () => {
     result = {
       data: householdPage({
+        season_done: true,
         requests: [
           householdRequest(
             gridRow({ holds: [{ code: 'manual_hold', severity: 'hold', message: 'm' }] })
@@ -209,7 +210,7 @@ describe('AidHouseholdPage (§6.3)', () => {
   })
 
   it('gives casework the working cards and the hold actions (§6.3)', () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     result = {
       data: householdPage({
         requests: [
@@ -229,7 +230,7 @@ describe('AidHouseholdPage (§6.3)', () => {
   // CLOSED-SEASONS-DONE (owner ruling NG-01): a closed season's household page draws every request card
   // read-only, with no hold action and no income correction, and says the season is history in the band (CSD-2).
   it('draws a closed season read-only for casework too, and says so in the band', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework', 'financial_aid.rules']
+    granted = ['financial_aid.view', 'financial_aid.rules']
     result = {
       data: householdPage({
         season_done: true,
@@ -256,13 +257,7 @@ describe('AidHouseholdPage (§6.3)', () => {
     expect(screen.queryByRole('button', { name: 'Correct…' })).toBeNull()
   })
 
-  it('puts Correct… on the income answers for casework only, never on the income override (§9.3)', async () => {
-    renderAt('/aid/households/1000001')
-    await userEvent.click(screen.getByRole('button', { name: /^Income/ }))
-    await userEvent.click(screen.getByRole('button', { name: /more answers? match/ }))
-    expect(screen.queryByRole('button', { name: 'Correct…' })).toBeNull()
-    cleanup()
-    granted = ['financial_aid.view', 'financial_aid.casework']
+  it('puts Correct… on the income answers, never on the income override (§9.3)', async () => {
     renderAt('/aid/households/1000001')
     // The exceptions first (income (e)): the corrected answer alone, then every answer.
     await userEvent.click(screen.getByRole('button', { name: /^Income/ }))
@@ -275,7 +270,7 @@ describe('AidHouseholdPage (§6.3)', () => {
 
   // Owner feedback on #3387: the banner says what disagrees and links to the income; the choice of
   // form is made above the disagreeing answers, where the figures sit side by side.
-  it("offers Use X's Form above the answers only, for casework only; the banner names the figures and links the income", async () => {
+  it("offers Use X's Form above the answers only, and not on a closed season; the banner names the figures and links the income", async () => {
     const conflicted = householdPage({
       requests: [
         householdRequest(
@@ -295,11 +290,11 @@ describe('AidHouseholdPage (§6.3)', () => {
       ],
       incomes: FLAGGED_PAGE.incomes,
     })
-    result = { data: conflicted, isLoading: false, error: null }
+    result = { data: { ...conflicted, season_done: true }, isLoading: false, error: null }
     renderAt('/aid/households/1000001')
     expect(screen.queryByRole('button', { name: "Use Emma's Form" })).toBeNull()
     cleanup()
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    result = { data: conflicted, isLoading: false, error: null }
     renderAt('/aid/households/1000001')
     // The flag opens Income by itself: the strip's buttons, and none in the banner.
     expect(screen.getAllByRole('button', { name: "Use Emma's Form" })).toHaveLength(1)
@@ -326,7 +321,7 @@ describe('AidHouseholdPage (§6.3)', () => {
   // Item 4c (owner ruling 10-05): the revived duplicate's hold keeps the request, and links the
   // withdrawn one; no Keep the Other there, and every other hold still says Release….
   it("offers a revived duplicate's banner Keep This Request…, with no link to a withdrawn request on the same page", () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     applicationData = applicationOut({
       requests: [
         requestOut({
@@ -764,7 +759,7 @@ describe('AidHouseholdPage: a link to a place on the page (H1)', () => {
 describe('the walk stands aside for an open editor (F2 4)', () => {
   const OLIVIA = '/aid/households/1000005?from=all'
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     result = {
       data: householdPage({
         household_cm_id: 1000005,
@@ -884,7 +879,7 @@ describe('the walk stands aside for an open editor (F2 4)', () => {
 
 describe('Correct… and the open editor (one open editor per page)', () => {
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     result = {
       data: householdPage({ household_cm_id: 1000005, requests: [householdRequest(ROW_OLIVIA)] }),
       isLoading: false,
@@ -931,7 +926,7 @@ describe('a season change', () => {
   const panel = () => screen.queryByTestId('tab-panel')
 
   it('closes an open correction and keeps Income open', async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     result = at(2027)
     const { rerender } = render(tree())
     await userEvent.click(tab(/^Income/))
@@ -986,7 +981,7 @@ describe('a season change', () => {
   })
 
   it("drops the reason typed beside Use X's Form and what it said", async () => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     const flagged = (year: number): PageResult => ({
       data: { ...FLAGGED_PAGE, year },
       isLoading: false,
@@ -1008,7 +1003,7 @@ describe('a season change', () => {
 
 describe('Correct… opens in the answers column (owner bug B30)', () => {
   beforeEach(() => {
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     result = { data: householdPage(), isLoading: false, error: null }
   })
 

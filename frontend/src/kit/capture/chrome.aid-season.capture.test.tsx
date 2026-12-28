@@ -12,7 +12,7 @@ import { normalisedOuterHtml } from './renderSnapshot'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
-    hasPermission: (p: string) => ['financial_aid.view', 'financial_aid.casework'].includes(p),
+    hasPermission: (p: string) => ['financial_aid.view'].includes(p),
   }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))

@@ -36,7 +36,7 @@ export const PREVIEW_SETTLE_MS = 300
  * split editor opening on the suggestion's parts reuses it instead of re-pricing the season (review
  * R1-2). It writes nothing; it sits under the to-place prefix, so every write still refreshes it (an
  * invalidated query refetches whatever its staleTime). A refusal (the line moved, someone placed it)
- * is said at once, never retried. Casework only: the route is `casework`.
+ * is said at once, never retried. Casework only, as the route is.
  */
 export function useAidPlacePreview(
   year: number,
@@ -54,7 +54,7 @@ export function useAidPlacePreview(
       body.parts.length > 0 &&
       year > 0 &&
       !authLoading &&
-      hasPermission(Permission.FINANCIAL_AID_CASEWORK),
+      hasPermission(Permission.FINANCIAL_AID_VIEW),
     staleTime: Infinity,
     gcTime: 0,
   })

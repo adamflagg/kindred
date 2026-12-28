@@ -16,7 +16,7 @@ export type NamedPermissionRegistry = Omit<ApiPermissionRegistry, 'permissions'>
   permissions: NamedPermission[]
 }
 
-/** "Family detail" → "family detail"; "ZIP totals" stays. */
+/** "Rules and budget" → "rules and budget"; "ZIP totals" stays. */
 const midSentence = (name: string) =>
   /^\p{Lu}(?!\p{Lu})/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name
 

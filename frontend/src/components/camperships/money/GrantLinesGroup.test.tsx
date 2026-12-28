@@ -156,7 +156,7 @@ const PLACED = { year: 2027, placed: 1, unchanged: 0, operation_id: 'op000000000
 let done: string[] = []
 beforeEach(() => {
   done = []
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   read = GRANTS
   campSessions = [SESSION_2]
   stored = null
@@ -170,7 +170,7 @@ beforeEach(() => {
 })
 afterEach(() => fetchSpy.mockRestore())
 
-function renderGroup(householdCmId: number | null = null) {
+function renderGroup(householdCmId: number | null = null, canWork = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -178,7 +178,7 @@ function renderGroup(householdCmId: number | null = null) {
         <GrantLinesGroup
           view={VIEW}
           householdCmId={householdCmId}
-          canWork={granted.includes('financial_aid.casework')}
+          canWork={canWork}
           onDone={(words) => done.push(words)}
         />
       </MemoryRouter>
@@ -536,9 +536,8 @@ describe('To place › Outside grant posted to the family (M5)', () => {
     ])
   })
 
-  it('offers view-only staff nothing to change', async () => {
-    granted = ['financial_aid.view']
-    renderGroup()
+  it('offers nothing to change where the page allows no work', async () => {
+    renderGroup(null, false)
     await userEvent.click(await screen.findByText(GARCIA_LINE))
     const panel = await screen.findByTestId('needs-camper-panel')
     expect(within(panel).queryByRole('button')).toBeNull()

@@ -17,7 +17,6 @@ class Permission:
     """Permission codenames. Used in backend checks and exposed to frontend via API."""
 
     BUNKING_MANAGE = "bunking.manage"
-    FINANCIAL_AID_CASEWORK = "financial_aid.casework"
     FINANCIAL_AID_GRANTORS = "financial_aid.grantors"
     FINANCIAL_AID_RULES = "financial_aid.rules"
     FINANCIAL_AID_SUMMARY = "financial_aid.summary"
@@ -37,26 +36,25 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "and weekend boards, manage lodging, and use the Upload and Refresh buttons in the top bar. Both boards are open "
         "to every signed-in user; this adds the editing, the notes families and staff wrote, and the medical answers."
     ),
-    Permission.FINANCIAL_AID_CASEWORK: (
-        "Work a family's aid on the Requests, Form intake and household pages: move stages, record cancellations, "
-        "set appeal amounts and cost overrides, assign grants and clear the posting worklist. "
-        "It only adds editing to the screens that family-detail access opens."
-    ),
     Permission.FINANCIAL_AID_GRANTORS: (
         "Decide who pays for outside lines (an outside funder or Not aid), and create, edit, archive and "
         "restore outside funders and their season settings. "
-        "Anyone with family-detail access can already see the funder list. "
+        "Anyone with casework access can already see the funder list. "
         "Alone it opens only the Funders page, and no menu leads there."
     ),
     Permission.FINANCIAL_AID_RULES: (
         "Set the aid rules and budget, approve rounds and appeals, and use the Season › Scenarios tab. "
         "Edit every funder, decide who pays, and change what a posted line counts as. "
-        "It only adds these to the Camperships screens that family-detail access opens."
+        "It only adds these to the Camperships screens that casework access opens."
     ),
     Permission.FINANCIAL_AID_SUMMARY: (
         "See Camperships totals by ZIP and program for reporting, without any one family's records."
     ),
-    Permission.FINANCIAL_AID_VIEW: "See each family's aid: applications, requests, awards and postings.",
+    Permission.FINANCIAL_AID_VIEW: (
+        "Opens Camperships with each family's aid: applications, requests, awards and postings. Also lets you work on "
+        "it, on the Requests, Form intake and household pages: move stages, record cancellations, set appeal amounts "
+        "and cost overrides, assign grants and clear the posting worklist."
+    ),
     Permission.METRICS_GEO: (
         "See and edit the geographic data behind the maps. Also read what a family wrote about itself under "
         "Synagogue; everybody else sees Other answers there."
@@ -68,7 +66,8 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (
         "See last season's counselors on Staff Analysis: their names, their cabins, and how many campers of each came "
-        "back. Pay is not shown to anybody. That somebody resigned or was dismissed shows for admins only."
+        "back. On Bunk Analysis, see who a cabin's counselors were. Pay is not shown to anybody. That somebody "
+        "resigned or was dismissed shows for admins only."
     ),
     Permission.USERS_MANAGE: (
         "Give and remove other staff's roles. They can't change their own or an admin's roles, "
@@ -119,8 +118,8 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         ),
     ),
     Permission.FINANCIAL_AID_VIEW: PermissionInfo(
-        "Camperships: family detail",
-        "Family detail",
+        "Camperships: casework",
+        "Casework",
         "Camperships",
         (
             Screen("Camperships", "/aid"),
@@ -135,12 +134,6 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         "Totals only",
         "Camperships",
         (Screen("Camperships", "/aid"), Screen("Camperships › Reports", "/aid/reports")),
-    ),
-    Permission.FINANCIAL_AID_CASEWORK: PermissionInfo(
-        "Camperships: casework",
-        "Casework",
-        "Camperships",
-        (Screen("Camperships › Requests", "/aid/requests"), Screen("Camperships › Money", "/aid/money")),
     ),
     Permission.FINANCIAL_AID_GRANTORS: PermissionInfo(
         "Camperships: grantors",

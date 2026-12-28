@@ -45,7 +45,7 @@ vi.mock('../../../hooks/usePermissions', () => ({
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 // The line cell leads with what differs line to line: the date, who, then the description (final UX ★14).
 const JOHNSON_LINE = 'May 14 · to the household · Camp aid · Summer'
 const GARCIA_LINE = 'Apr 3 · to Liam Garcia · Camp aid · Summer'
@@ -396,15 +396,6 @@ describe('Money › To place (§8.1)', () => {
     const card = within(left).getByTestId('aid-editor-form').parentElement
     expect(card?.className).toContain('var(--color-forest-200)_24%')
     expect(card).not.toHaveClass('bg-card')
-  })
-
-  it('shows view-only staff the line and its preview, and no way to change it', async () => {
-    granted = ['financial_aid.view']
-    renderTab()
-    const panel = await openLine(CHEN_LINE)
-    expect(within(panel).getByText('What Confirm does')).toBeInTheDocument()
-    expect(within(panel).queryByRole('button')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reopen…' })).toBeNull()
   })
 
   it('says why a season before 2027 has nothing to place', async () => {
@@ -907,16 +898,6 @@ describe('Confirm reads a fresh preview when its line opens (P-4; review item 19
     expect(effects(row)).toContain('Marks Posted · Olivia Chen · Quest · R2 · $1,500')
     expect(within(row).getByRole('button', { name: 'Confirm' })).toBeEnabled()
   })
-
-  it('view-only staff see the read’s preview and no preview call (the route is casework)', async () => {
-    granted = ['financial_aid.view']
-    renderTab()
-    const row = await openLine(CHEN_LINE)
-    expect(effects(row)).toContain('Marks Posted · Olivia Chen · Quest · R2 · $1,500')
-    // Past the settle time, so a call would have been made by now.
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(previews()).toHaveLength(0)
-  })
 })
 
 describe('the footnote marks (design-language §12)', () => {
@@ -1267,13 +1248,6 @@ describe('Reclassify… (finance, D104; P-7) and the lines waiting apart', () =>
     expect(within(row).getByRole('button', { name: 'Reclassify… (finance)' })).toBeDisabled()
   })
 
-  it('shows view-only staff no Reclassify at all', async () => {
-    granted = ['financial_aid.view']
-    renderTab()
-    const row = await openLine(SAM_LINE)
-    expect(within(row).queryByRole('button', { name: /Reclassify/ })).toBeNull()
-  })
-
   it('offers finance Reclassify on a no-request or program-mismatch line, never a several-requests one', async () => {
     granted = FINANCE
     renderTab()
@@ -1508,15 +1482,6 @@ describe('the bulk confirm of exact single matches (§4.10; P-6; review §3 A)',
     expect(second.lines.map((l) => l.transaction_cm_id)).toEqual([3000003])
     expect(second.expected_locked).toBe('1500.00')
   })
-
-  it('offers view-only staff no checks and no bulk', async () => {
-    granted = ['financial_aid.view']
-    reads = [TO_PLACE_WITH_RILEY]
-    renderTab()
-    await screen.findByText(CHEN_LINE)
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Exact Match/ })).toBeNull()
-  })
 })
 
 describe('Money › To place › the outside-grant group (M5)', () => {
@@ -1615,11 +1580,7 @@ describe('Money › To place › the outside-grant group (M5)', () => {
     expect(grantIdsInFile()).toEqual(['4000008'])
   })
 
-  it.each([
-    ['casework staff', REGISTRAR],
-    ['view-only staff', ['financial_aid.view']],
-  ])('and does for %s with the group folded, its heading recounted too', async (_, permissions) => {
-    granted = permissions
+  it('and does with the group folded, its heading recounted too', async () => {
     grantsRead = WITH_LINES
     renderTab()
     await userEvent.click(await screen.findByText('Outside grant posted to the family'))

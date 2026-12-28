@@ -54,8 +54,6 @@ const ADMIN_CHECKS: Record<string, string | null> = {
   'hooks/useIsAdmin.ts': null,
   'hooks/usePermissions.ts': null,
   'layouts/AppLayout.tsx': 'summer-debug',
-  // The Analytics row for everybody says so.
-  'pages/metrics/retention/BunkRetentionPage.tsx': null,
 }
 
 // ── Reading the app ───────────────────────────────────────────────────────────
@@ -220,6 +218,14 @@ describe('reading the app', () => {
   })
 })
 
+describe('what everybody can open', () => {
+  it('says all that Users shows of a person: their email, when they were last active and their roles (ruling 311)', () => {
+    expect(EVERYBODY_ROWS.find((r) => r.key === 'users')?.does).toBe(
+      'See who can sign in, their email, when they were last active and which roles they hold. And your own account.'
+    )
+  })
+})
+
 describe('the map is complete', () => {
   it('names every page, for everybody who can open it', () => {
     const missing = PAGES.flatMap((page) =>
@@ -312,6 +318,12 @@ describe('every line is true', () => {
   it("promises no change to an admin's roles, which no screen offers", () => {
     expect(canOpenUserDrawer({ id: 'other', is_admin: true }, 'me', true)).toBe(false)
     expect(ADMIN_ROWS.find((r) => r.key === 'roles')?.does).not.toMatch(/change an admin's roles/)
+  })
+
+  it("says whose the counselors' names on Bunk Analysis are: Staff retention's (owner ruling 281)", () => {
+    const row = EVERYBODY_ROWS.find((r) => r.key === 'analytics')
+    expect(row?.does).toContain("counselors' names on Bunk Analysis show with Staff retention")
+    expect(row?.does).not.toContain('admins only')
   })
 
   it('says what a Camperships permission needs when it opens no menu alone', () => {

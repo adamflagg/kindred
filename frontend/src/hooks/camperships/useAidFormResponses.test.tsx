@@ -46,7 +46,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   client = new QueryClient()
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() => Promise.resolve(new Response(JSON.stringify(BODY), { status: 200 })))
@@ -77,7 +77,7 @@ describe("Link…'s own read", () => {
 
   it('reads nothing while no response is open, or without casework', async () => {
     renderHook(() => useAidLinkCandidates(null), { wrapper })
-    granted = ['financial_aid.view']
+    granted = ['financial_aid.rules']
     renderHook(() => useAidLinkCandidates('rec1'), { wrapper })
     await settle()
     expect(fetchSpy).not.toHaveBeenCalled()

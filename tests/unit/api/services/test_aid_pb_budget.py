@@ -309,7 +309,7 @@ async def _requests_page_set(pb: RecordingPb) -> None:
         to_place=store,
         labels=labels,
         season_cache=aid_season_cache,
-    ).read(YEAR, casework=True, finance=True, development=True, view=True)
+    ).read(YEAR, casework=True, finance=True, development=True)
     await TodayWeekService(
         store=store,
         grants=GrantsService(GrantsRepository(pb)),

@@ -39,7 +39,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const setStatus = vi.fn()
 
 beforeEach(() => {
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   lines = aidOnNoRequestRead()
   campSessions = []
   setStatus.mockReset()
@@ -184,8 +184,8 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     })
   })
 
-  it('offers no Add a Request… without casework', async () => {
-    granted = ['financial_aid.view']
+  it('offers no Add a Request… on a closed season', async () => {
+    lines = { ...aidOnNoRequestRead(), season_done: true }
     renderPanel()
     await screen.findByText('Lucas Garcia')
     expect(screen.queryByRole('button', { name: 'Add a Request…' })).toBeNull()

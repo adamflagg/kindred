@@ -159,11 +159,11 @@ async def test_today_reads_the_sync_status_only_when_a_warning_could_show(now: d
 
 @pytest.mark.asyncio
 async def test_only_the_people_who_work_the_queues_are_warned() -> None:
-    """To reverse and Not reconciled are casework queues: development and view-only Today read no closing season."""
+    """To reverse and Not reconciled are casework queues: development and finance-only Today read no closing season."""
     service = _service(IN_WINDOW, ROWS)
     for out in (
         await service.read(2027, casework=False, finance=False, development=True),
-        await service.read(2027, casework=False, finance=False, view=True),
+        await service.read(2027, casework=False, finance=True),
     ):
         assert out.season_closing is None
     assert service.reads == []

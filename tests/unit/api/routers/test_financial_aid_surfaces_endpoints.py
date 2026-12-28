@@ -25,10 +25,9 @@ from tests.unit.rbac.permission_personas import (
     persona_user,
 )
 
-VIEW, SUMMARY, CASEWORK, GRANTORS = (
+VIEW, SUMMARY, GRANTORS = (
     Permission.FINANCIAL_AID_VIEW,
     Permission.FINANCIAL_AID_SUMMARY,
-    Permission.FINANCIAL_AID_CASEWORK,
     Permission.FINANCIAL_AID_GRANTORS,
 )
 
@@ -157,39 +156,48 @@ def test_today_opens_to_every_camperships_role(persona: str) -> None:
     assert response.status_code == (200 if {VIEW, SUMMARY, GRANTORS} & set(PERSONAS[persona]) else 403), persona
 
 
-def _view_only_client() -> TestClient:
-    """A caller holding financial_aid.view alone (spec section 2's View only page); no shared persona holds just that."""
+def _holding(permission: str) -> TestClient:
+    """A caller holding one permission alone; no shared persona holds just one of Camperships'."""
     from api.routers.financial_aid import router
 
     user = persona_user(PERSONA_NONE)
-    user.permissions = {VIEW}
+    user.permissions = {permission}
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_user] = lambda: user
     return TestClient(app, raise_server_exceptions=False)
 
 
-def _caller(persona: str) -> TestClient:
-    return _view_only_client() if persona == "view_only" else _client(persona)
+@pytest.mark.parametrize(
+    ("held", "casework", "finance", "development"),
+    [
+        (VIEW, True, False, False),  # the one Casework permission (ruling 310)
+        (GRANTORS, False, False, True),
+        (SUMMARY, False, False, True),
+    ],
+)
+def test_todays_sections_follow_one_permission(held: str, casework: bool, finance: bool, development: bool) -> None:
+    """Neither Grantors nor Totals only brings a family's line."""
+    service = _stub_today()
+    assert _holding(held).get("/api/financial-aid/today/2031").status_code == 200
+    service.read.assert_awaited_once_with(2031, casework=casework, finance=finance, development=development)
 
 
 @pytest.mark.parametrize(
-    ("persona", "casework", "finance", "development", "view"),
+    ("persona", "casework", "finance", "development"),
     [
-        (PERSONA_REGISTRAR, True, False, False, True),
-        (PERSONA_FINANCE, True, True, True, True),
-        (PERSONA_DEVELOPMENT, False, False, True, False),
-        ("view_only", False, False, False, True),
+        (PERSONA_REGISTRAR, True, False, False),
+        (PERSONA_FINANCE, True, True, True),
+        (PERSONA_DEVELOPMENT, False, False, True),
     ],
 )
 def test_todays_sections_follow_the_users_permissions(
-    persona: str, casework: bool, finance: bool, development: bool, view: bool
+    persona: str, casework: bool, finance: bool, development: bool
 ) -> None:
-    """§6.4: Casework lines for casework, Finance lines for rules, funder upkeep for grantors or summary, and the
-    registrar hero for anyone holding view (spec section 2, section 9.3)."""
+    """§6.4: Casework lines for casework, Finance lines for rules, funder upkeep for grantors or summary."""
     service = _stub_today()
-    assert _caller(persona).get("/api/financial-aid/today/2031").status_code == 200
-    service.read.assert_awaited_once_with(2031, casework=casework, finance=finance, development=development, view=view)
+    assert _client(persona).get("/api/financial-aid/today/2031").status_code == 200
+    service.read.assert_awaited_once_with(2031, casework=casework, finance=finance, development=development)
 
 
 def test_today_counts_to_place_on_the_repository_it_prices_with() -> None:
@@ -318,7 +326,7 @@ def _stub_preview() -> Any:
 def test_the_preview_is_casework_only(persona: str) -> None:
     _stub_preview()
     response = _client(persona).post(f"/api/financial-aid/requests/{REQ}/preview", json={"round": 2, "amount": "400"})
-    assert response.status_code == (200 if CASEWORK in PERSONAS[persona] else 403), persona
+    assert response.status_code == (200 if VIEW in PERSONAS[persona] else 403), persona
 
 
 @pytest.mark.parametrize(("persona", "can_approve"), [(PERSONA_FINANCE, True), (PERSONA_REGISTRAR, False)])
@@ -412,7 +420,6 @@ def test_this_week_opens_like_today(persona: str) -> None:
         (PERSONA_REGISTRAR, True, False, False),
         (PERSONA_FINANCE, True, True, True),
         (PERSONA_DEVELOPMENT, False, False, True),
-        ("view_only", False, False, False),
     ],
 )
 def test_this_weeks_sections_follow_the_users_permissions(
@@ -420,5 +427,5 @@ def test_this_weeks_sections_follow_the_users_permissions(
 ) -> None:
     """Section 8.3: the week read answers only the sections the caller holds, as Today does."""
     service = _stub_week()
-    assert _caller(persona).get("/api/financial-aid/today/2031/week").status_code == 200
+    assert _client(persona).get("/api/financial-aid/today/2031/week").status_code == 200
     service.read.assert_awaited_once_with(2031, casework=casework, finance=finance, development=development)

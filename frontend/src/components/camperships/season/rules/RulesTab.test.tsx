@@ -109,7 +109,7 @@ vi.stubGlobal(
   }
 )
 
-const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
+const REGISTRAR = ['financial_aid.view']
 const FINANCE = [...REGISTRAR, 'financial_aid.rules']
 
 function Where() {

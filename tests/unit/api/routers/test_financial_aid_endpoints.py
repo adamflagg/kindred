@@ -34,7 +34,7 @@ from tests.unit.rbac.permission_personas import (
     persona_user,
 )
 
-VIEW, CASEWORK, RULES = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_CASEWORK, Permission.FINANCIAL_AID_RULES
+VIEW, RULES = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_RULES
 
 SOURCE = AidSourceRow(
     id="src100000000000",
@@ -77,8 +77,8 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, str | tuple[str, ...], int]]
     ("GET", "/api/financial-aid/data-quality?year=2026", None, VIEW, 200),
     # Owner ruling 2026-10-01: view OR grantors may read the source list (development edits its mappings).
     ("GET", "/api/financial-aid/sources", None, (VIEW, Permission.FINANCIAL_AID_GRANTORS), 200),
-    ("POST", "/api/financial-aid/household-links", LINK_BODY, CASEWORK, 201),
-    ("DELETE", "/api/financial-aid/household-links/l10000000000000?reason=merged%20by%20mistake", None, CASEWORK, 204),
+    ("POST", "/api/financial-aid/household-links", LINK_BODY, VIEW, 201),
+    ("DELETE", "/api/financial-aid/household-links/l10000000000000?reason=merged%20by%20mistake", None, VIEW, 204),
     ("POST", "/api/financial-aid/overrides/bulk", OVERRIDE_BODY, RULES, 200),
     # Who-pays spec §9: deciding who pays is grantors or rules at the route; which payer each may pick is the
     # service's call on the fund's side (tests/unit/api/routers/test_financial_aid_funders_routes.py).

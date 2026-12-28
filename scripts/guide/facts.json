@@ -202,21 +202,6 @@
       ],
       "short": "Bunking and housing"
     },
-    "financial_aid.casework": {
-      "area": "Camperships",
-      "label": "Camperships: casework",
-      "screens": [
-        {
-          "name": "Camperships › Requests",
-          "path": "/aid/requests"
-        },
-        {
-          "name": "Camperships › Money",
-          "path": "/aid/money"
-        }
-      ],
-      "short": "Casework"
-    },
     "financial_aid.grantors": {
       "area": "Camperships",
       "label": "Camperships: grantors",
@@ -264,7 +249,7 @@
     },
     "financial_aid.view": {
       "area": "Camperships",
-      "label": "Camperships: family detail",
+      "label": "Camperships: casework",
       "screens": [
         {
           "name": "Camperships",
@@ -287,7 +272,7 @@
           "path": "/aid/reports"
         }
       ],
-      "short": "Family detail"
+      "short": "Casework"
     },
     "metrics.geo": {
       "area": "Analytics",

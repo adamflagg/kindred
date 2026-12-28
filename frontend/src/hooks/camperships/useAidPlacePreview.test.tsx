@@ -39,7 +39,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  granted = ['financial_aid.view', 'financial_aid.casework']
+  granted = ['financial_aid.view']
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() =>
@@ -62,9 +62,9 @@ describe('useAidPlacePreview', () => {
   })
 
   it('asks nothing without casework, with no parts, or with nothing to ask', async () => {
-    granted = ['financial_aid.view']
+    granted = ['financial_aid.rules']
     renderHook(() => useAidPlacePreview(2027, 3000003, BODY), { wrapper })
-    granted = ['financial_aid.view', 'financial_aid.casework']
+    granted = ['financial_aid.view']
     renderHook(() => useAidPlacePreview(2027, 3000003, null), { wrapper })
     renderHook(() => useAidPlacePreview(2027, 3000003, { parts: [] }), { wrapper })
     await settle()
