@@ -19,6 +19,8 @@ import { formatDateLook } from '../../../kit/dateFormats'
 import { formatCampTime, formatLongDate } from '../../../kit/dates'
 import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
+import { formatGradeOrdinal } from '../../../utils/gradeUtils'
+import { SYNC_PHASES, syncJobName } from '../syncTypes'
 
 export type SentencePart =
   | { kind: 'text'; text: string }
@@ -45,10 +47,8 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
 }
 
-/** "bunk-assignments" → "bunk assignments". */
-function humanize(route: string): string {
-  return route.replace(/[-_]/g, ' ')
-}
+/** "max_occupancy" → "max occupancy". */
+const humanize = (name: string) => name.replaceAll('_', ' ')
 
 // ── Verb wordings — each declared once, read through `verb()` (controller
 // ruling: no inline verb-table literals; a distinct wording gets one name). ──
@@ -164,6 +164,18 @@ function viewAsSentence(entry: AuditEntry): SentencePart[] {
   ]
 }
 
+/** The two buttons that start several jobs at once, by the route each calls. */
+const SYNC_BUTTON: Readonly<Record<string, string>> = {
+  refresh_bunking: 'Refresh Bunking',
+  refresh_family_camp: 'Refresh Housing',
+}
+
+/** What the page calls a sync: its card's name, or its button's. A route spells a job's id with dashes. */
+function syncName(job: string): string {
+  const id = job.replaceAll('-', '_')
+  return SYNC_BUTTON[id] ?? syncJobName(id)
+}
+
 function syncSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
   const year = str(d['year'])
@@ -175,10 +187,13 @@ function syncSentence(entry: AuditEntry): SentencePart[] {
   if (route === 'run' && str(d['service']) === 'all')
     return [t('ran a full sync'), ...forYear, ...tail]
   if (route === 'run')
-    return [t('ran the '), b(humanize(str(d['service']))), t(' sync'), ...forYear, ...tail]
-  if (route === 'run-phase')
-    return [t('ran the '), b(str(d['phase'])), t(' phase'), ...forYear, ...tail]
-  return [t('ran the '), b(humanize(route)), t(' sync'), ...forYear, ...tail]
+    return [t('ran the '), b(syncName(str(d['service']))), t(' sync'), ...forYear, ...tail]
+  if (route === 'run-phase') {
+    const phase = str(d['phase'])
+    const name = SYNC_PHASES.find((p) => p.id === phase)?.name ?? phase
+    return [t('ran the '), b(name), t(' phase'), ...forYear, ...tail]
+  }
+  return [t('ran the '), b(syncName(route)), t(' sync'), ...forYear, ...tail]
 }
 
 /** What a session lineage edit did, before and after the session's name. The keys are the page's own actions. */
@@ -216,18 +231,79 @@ const dayWords = (value: unknown): string | null => formatLongDate(str(value)) |
 const feeWords = (value: unknown): string | null =>
   typeof value === 'number' ? formatExactMoney(value) : null
 
+const countWords = (value: unknown): string | null =>
+  typeof value === 'number' ? String(value) : null
+/** 0 is "no grade" on Manage > Registration. */
+const gradeWords = (value: unknown): string | null =>
+  typeof value === 'number' && value !== 0 ? formatGradeOrdinal(value) : null
+const percentWords = (value: unknown): string | null =>
+  typeof value === 'number' ? `${String(value)}%` : null
+
+type Words = (value: unknown) => string | null
+
+/** What one session's `config` row holds, by its category, in the order and words Manage > Registration shows it. */
+const SESSION_FIGURES: Readonly<
+  Record<string, { all: string; figures: ReadonlyArray<readonly [string, string, Words]> }>
+> = {
+  budget: {
+    all: 'goal',
+    // Fees were kept here until they moved to the sessions themselves.
+    figures: [
+      ['participant_goal', 'goal', countWords],
+      ['session_fee', 'fee', feeWords],
+    ],
+  },
+  session_availability: {
+    all: 'grades and Max',
+    figures: [
+      ['min_grade', 'lowest grade', gradeWords],
+      ['max_grade', 'highest grade', gradeWords],
+      ['capacity_override', 'Max', countWords],
+    ],
+  },
+}
+
+/** The `config` rows that hold one value for the whole season, by their key. */
+const SEASON_VALUE: Readonly<Record<string, readonly [string, Words, moved: string]>> = {
+  priority_reg_date: ['priority registration date', dayWords, 'moved'],
+  early_reg_date: ['early registration date', dayWords, 'moved'],
+  open_reg_date: ['open registration date', dayWords, 'moved'],
+  aid_application_deadline: ['aid deadline', dayWords, 'moved'],
+  limited_threshold: ['“Limited at”', percentWords, 'changed'],
+}
+
+/** A `config` row's code, "budget.2027.session_1000001", taken apart. Null for a setting that is no season's. */
+function seasonCode(entry: AuditEntry): { category: string; year: string; key: string } | null {
+  if (entry.type !== 'settings' || entry.collection !== 'config') return null
+  const [, category, year, key] =
+    /^(budget|session_availability|registration)\.(\d{4})\.(.+)$/.exec(entry.target_label ?? '') ??
+    []
+  return category && year && key ? { category, year, key } : null
+}
+
+/** What a `config` row held before and after: only what changed, and nothing when these words don't cover it. */
+function configChanges(entry: AuditEntry): FieldChange[] {
+  const code = seasonCode(entry)
+  if (!code) return []
+  const before = entry.before?.['value']
+  const after = entry.after?.['value']
+  const season = SEASON_VALUE[code.key]
+  const changes: FieldChange[] = season
+    ? [{ field: season[0], before: season[1](before), after: season[1](after) }]
+    : (SESSION_FIGURES[code.category]?.figures ?? []).map(([key, field, words]) => ({
+        field,
+        before: words((before as Record<string, unknown> | null | undefined)?.[key]),
+        after: words((after as Record<string, unknown> | null | undefined)?.[key]),
+      }))
+  return changes.filter((change) => change.before !== change.after)
+}
+
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
+  const config = configChanges(entry)
+  if (config.length > 0) return config
   const before = entry.before ?? {}
   const after = entry.after ?? {}
-  if (entry.action === 'aid_deadline')
-    return [
-      {
-        field: 'aid deadline',
-        before: dayWords(before['value']),
-        after: dayWords(after['value']),
-      },
-    ]
   if (entry.action !== 'session_fee') return null
   return FEE_WORD.filter(([field]) => entry.fields?.includes(field)).map(([field, word]) => ({
     field: word,
@@ -244,26 +320,48 @@ function changeWords({ before, after }: FieldChange, moved: string): [did: strin
 }
 
 /** "changed Family Camp 1's fee from $500 to $550 and infant fee from $100 to $120 (2027)". */
-function feeSentence(entry: AuditEntry): SentencePart[] {
+function sessionFactSentence(
+  entry: AuditEntry,
+  session: string,
+  year: string,
+  all = ''
+): SentencePart[] {
   const changes = (seasonFactChanges(entry) ?? []).map((change) => {
     const [did, how] = changeWords(change, 'changed')
     return { did, what: change.field + how }
   })
   const did = changes[0]?.did ?? 'changed'
   const what = changes.map((c) => (c.did === did ? c.what : `${c.did} its ${c.what}`))
-  return [
-    t(`${did} `),
-    b(firstText(entry.target_label, entry.record_id)),
-    t(`'s ${what.join(did === 'cleared' ? ', and ' : ' and ')} (${str(detailOf(entry)['year'])})`),
-  ]
+  const said = what.join(did === 'cleared' ? ', and ' : ' and ') || all
+  return [t(`${did} `), b(session), t(`'s ${said} (${year})`)]
 }
 
 /** "moved the 2027 aid deadline from Mar 1 to Mar 15". A day outside the season's year keeps its own year. */
-function deadlineSentence(entry: AuditEntry): SentencePart[] {
-  const year = str(detailOf(entry)['year'])
+function seasonValueSentence(
+  entry: AuditEntry,
+  year: string,
+  what: string,
+  moved: string
+): SentencePart[] {
   const change = seasonFactChanges(entry)?.[0]
-  const [did, how] = change ? changeWords(change, 'moved') : ['changed', '']
-  return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
+  const [did, how] = change ? changeWords(change, moved) : ['changed', '']
+  return [t(`${did} the `), b(year), t(` ${what}${how.replaceAll(`, ${year}`, '')}`)]
+}
+
+/** A `config` row: a season's value or one session's figures on Manage > Registration, else a setting of Summer > Setup. */
+function configSentence(entry: AuditEntry): SentencePart[] {
+  // The server looks up what the code stands for: a session's name, or the setting's own.
+  const called = str(detailOf(entry)['called'])
+  const code = seasonCode(entry)
+  const season = code && SEASON_VALUE[code.key]
+  if (season) return seasonValueSentence(entry, code.year, season[0], season[2])
+  const figures = code && SESSION_FIGURES[code.category]
+  if (figures) {
+    const cmId = code.key.replace(/^session_/, '')
+    return sessionFactSentence(entry, called || `session ${cmId}`, code.year, figures.all)
+  }
+  const did = t(`${verb(VERB_SETTING, entry.action)} the setting `)
+  return [did, called ? b(called) : mono(firstText(entry.target_label, entry.record_id))]
 }
 
 const GEO_ACTIONS: ReadonlySet<string> = new Set(['geo_save', 'geo_undo'])
@@ -300,8 +398,12 @@ function geoSentence(entry: AuditEntry): SentencePart[] {
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
   if (GEO_ACTIONS.has(entry.action)) return geoSentence(entry)
-  if (entry.action === 'session_fee') return feeSentence(entry)
-  if (entry.action === 'aid_deadline') return deadlineSentence(entry)
+  if (entry.action === 'session_fee')
+    return sessionFactSentence(
+      entry,
+      firstText(entry.target_label, entry.record_id),
+      str(d['year'])
+    )
   if (entry.action === 'sync_run') return syncSentence(entry)
   if (entry.action === 'session_lineage') return lineageSentence(entry)
   if (entry.action === 'roll_forward') {
@@ -313,10 +415,8 @@ function settingsSentence(entry: AuditEntry): SentencePart[] {
       t(` (${firstText(str(d['units_created']), '0')} units)`),
     ]
   }
+  if (entry.collection === 'config') return configSentence(entry)
   const target = firstText(entry.target_label, entry.record_id)
-  if (entry.collection === 'config') {
-    return [t(`${verb(VERB_SETTING, entry.action)} the setting `), mono(target)]
-  }
   if (entry.collection === 'lodging_session_status')
     return [t('set the weekend status of '), b(target)]
   const noun = LODGING_NOUN[entry.collection ?? ''] ?? entry.collection ?? 'record'
@@ -419,6 +519,23 @@ const USER_ROLE_NAME_KEYS: Record<string, { before: string; after: string }> = {
 /** What the admin wrote first, since the cell shows three. */
 const PERMISSION_FIELDS = ['name', 'description', 'base_name', 'base_description', 'codename']
 
+/** The words of a `config` row's own columns, which its sentence already says: only its value is worth a cell. */
+const CONFIG_COLUMNS: ReadonlySet<string> = new Set([
+  'category',
+  'subcategory',
+  'config_key',
+  'metadata',
+  'description',
+])
+
+/** A field in words. Behind the app (PB Admin) it keeps the table's own name. */
+const FIELD_WORDS: Readonly<Record<string, string>> = {
+  base_name: 'default name',
+  base_description: 'default description',
+}
+const fieldWords = (entry: AuditEntry, field: string) =>
+  entry.type === 'pb_admin' ? field : (FIELD_WORDS[field] ?? humanize(field))
+
 /** `detail[key]` when it resolved to a name, else the raw stored value —
  * covers rows written before this resolution existed (no `role_before`/
  * `user`/`user_before`), which fall back to the id they always had. */
@@ -435,6 +552,8 @@ function resolvedOrRaw(detail: Record<string, unknown>, key: string, raw: unknow
  * and `user` fields store PocketBase relation ids, not names: those two read
  * the resolved names the Go writer puts in `detail` instead (kindred#2880
  * follow-up), falling back to the raw id only when a name is missing.
+ *
+ * A role's `permissions` are stored as codes; the server names them in `detail.permission_names`.
  */
 export function fieldChanges(entry: AuditEntry): FieldChange[] {
   if (entry.collection === 'user_roles' && entry.action !== 'update') {
@@ -452,7 +571,12 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
   const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
-  const logged = (entry.fields ?? []).filter((field) => !(sameName && field === 'becomes'))
+  const permissionNames = (detail['permission_names'] ?? {}) as Record<string, string>
+  const isSetting = entry.type === 'settings' && entry.collection === 'config'
+  const onlyValue = isSetting && (entry.fields ?? []).includes('value')
+  const logged = (entry.fields ?? []).filter(
+    (field) => !(sameName && field === 'becomes') && !(onlyValue && CONFIG_COLUMNS.has(field))
+  )
   // A permission's row holds a name and words, each with the default under it, and mostly one is blank.
   const fields =
     entry.collection === 'permission_descriptions'
@@ -471,11 +595,13 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
         after: resolvedOrRaw(detail, nameKeys.after, after[field]),
       }
     }
-    return {
-      field,
-      before: formatValue(before[field]),
-      after: formatValue(after[field]),
+    const words = (side: Record<string, unknown>) => {
+      const value = side[field]
+      if (entry.collection !== 'roles' || field !== 'permissions' || !Array.isArray(value))
+        return formatValue(value)
+      return formatValue(value.map((code) => permissionNames[str(code)] ?? code))
     }
+    return { field: fieldWords(entry, field), before: words(before), after: words(after) }
   })
 }
 

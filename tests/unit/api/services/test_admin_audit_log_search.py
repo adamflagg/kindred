@@ -23,6 +23,7 @@ from api.schemas.admin_audit_log import AuditLogPage
 from api.services import admin_audit_log_lines
 from api.services.admin_audit_log_lines import AuditLogLines
 from api.services.admin_audit_log_service import AdminAuditLogService
+from api.services.admin_audit_log_words import SYNC_NAME, SYNC_PHASE
 from tests.fixtures.pb_projection import project
 
 SHARED = json.loads((Path(__file__).parents[3] / "fixtures" / "audit_log_lines.json").read_text())
@@ -81,8 +82,18 @@ class FakeTable:
 
 
 class FakePB:
-    def __init__(self, rows: list[dict[str, Any]], sessions: list[dict[str, Any]] | None = None) -> None:
-        self.tables = {"admin_audit_log": FakeTable(rows), "camp_sessions": FakeTable(sessions or [])}
+    def __init__(
+        self,
+        rows: list[dict[str, Any]],
+        sessions: list[dict[str, Any]] | None = None,
+        settings: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.tables = {
+            "admin_audit_log": FakeTable(rows),
+            "camp_sessions": FakeTable(sessions or []),
+            "config": FakeTable(settings or []),
+            "permission_descriptions": FakeTable([]),
+        }
 
     def collection(self, name: str) -> FakeTable:
         return self.tables[name]
@@ -106,9 +117,23 @@ def _whole_log() -> FakePB:
         if "session_name" in line
         for subject in [line["row"]["detail"]["subject"]]
     }
+    settings = []
+    for line in LINES:
+        code = line["row"].get("target_label", "")
+        if "called" not in line or line["row"].get("collection") != "config":
+            continue
+        if season := re.fullmatch(r"\w+\.(\d{4})\.(?:session_)?(\d+)", code):
+            sessions[(int(season[1]), int(season[2]))] = line["called"]
+        elif not re.search(r"\.\d{4}\.", code):
+            category, *middle, key = code.split(".")
+            metadata = {"friendly_name": line["called"]}
+            settings.append(
+                {"category": category, "subcategory": ".".join(middle), "config_key": key, "metadata": metadata}
+            )
     return FakePB(
         [row for line in LINES for row in _stored(line, line["name"])],
         [{"year": year, "cm_id": cm_id, "name": name} for (year, cm_id), name in sessions.items()],
+        settings,
     )
 
 
@@ -148,7 +173,7 @@ async def test_every_word_of_a_line_finds_it(line: dict[str, Any]) -> None:
 
 @pytest.mark.asyncio
 async def test_fee_finds_the_fee_lines_and_nothing_else() -> None:
-    wanted = {line["name"] for line in LINES if line["row"]["action"] == "session_fee"}
+    wanted = {line["name"] for line in LINES if re.search(r"\bfee\b", line["sentence"])}
     assert set(await _found("fee")) == wanted
     assert set(await _found("infant fee")) == {line["name"] for line in LINES if "infant fee" in line["sentence"]}
 
@@ -241,6 +266,69 @@ async def test_what_search_found_before_it_still_finds() -> None:
     assert "infant fee changed" in await _found("family_rate_infant")
     assert "deadline moved" in await _found("registration.2027.aid_application_deadline")
     assert len(await _found("pilar.birdsong@example.com")) == len(LINES)
+
+
+@pytest.mark.asyncio
+async def test_a_season_setup_line_is_found_by_its_words_and_by_its_code() -> None:
+    assert set(await _found("session 2's goal")) >= {"goal changed", "goal set", "goal cleared"}
+    assert await _found("lowest grade") == ["grades and Max changed"]
+    assert "goal changed" in await _found("budget.2027.session_9100011")
+    assert await _found("Adult Aid Form") == ["one job by its route"]
+
+
+@pytest.mark.asyncio
+async def test_a_figure_of_zero_is_a_figure_and_a_grade_of_zero_is_none() -> None:
+    """A Max of 0 is an all-gender cabin nobody will sleep in; a grade of 0 is a blank box."""
+    line = next(line for line in LINES if line["name"] == "Max set")
+    [row] = _stored(line, "row")
+    zero = {"before": {"value": {"max_grade": 0}}, "after": {"value": {"max_grade": 5, "capacity_override": 0}}}
+    pb = FakePB([row | zero])
+    assert await _found("set highest grade", pb) == ["row"]
+    assert await _found("set max", pb) == ["row"]
+    assert await _found("changed", pb) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("typed", "name"),
+    [
+        ("bunk assignments", "one service"),
+        ("bunk_assignments", "one service"),
+        ("source", "a phase"),
+        ("aid-google-form-responses", "one job by its route"),
+        ("google form", "one job by its route"),
+    ],
+)
+async def test_a_sync_is_still_found_by_the_name_its_code_gives_it(typed: str, name: str) -> None:
+    assert name in await _found(typed)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("field", "words"), SHARED["field_words"].items())
+async def test_a_field_is_found_by_the_words_on_screen_and_by_its_own_name(field: str, words: str) -> None:
+    [row] = _stored(next(line for line in LINES if line["name"] == "permission renamed"), "row")
+    assert await _found(words, FakePB([row | {"fields": field}])) == ["row"]
+    assert await _found(field, FakePB([row | {"fields": field}])) == ["row"]
+    # PB Admin lines show the table's own name.
+    assert await _found(words, FakePB([row | {"fields": field, "type": "pb_admin", "detail": None}])) == []
+
+
+def test_the_sync_names_are_the_cards_names() -> None:
+    assert SHARED["sync_names"] == SYNC_NAME
+    assert SHARED["sync_phases"] == SYNC_PHASE
+
+
+@pytest.mark.asyncio
+async def test_a_line_comes_with_the_name_its_code_stands_for() -> None:
+    """The page is given it in `detail`; the code stays the line's label."""
+    pb = _whole_log()
+    lines = {line["name"]: line for line in LINES if "called" in line}
+    items = [item for page in range(1, 10) for item in (await _page(pb, None, page=page)).items]
+    called = {item.id: (item.detail or {}).get("called") for item in items if item.id in lines}
+    assert called == {name: line["called"] for name, line in lines.items()}
+    assert {item.target_label for item in items if item.id in lines} == {
+        line["row"]["target_label"] for line in lines.values()
+    }
 
 
 @pytest.mark.asyncio

@@ -10,8 +10,9 @@ from typing import Any
 
 import pytest
 
-from api.services.admin_audit_log_lines import to_entry
+from api.services.admin_audit_log_lines import _standing_alone, to_entry
 from api.services.admin_audit_log_service import AdminAuditLogService, build_filter
+from bunking.rbac.permissions import PERMISSION_INFO
 
 
 def _row(**fields: Any) -> SimpleNamespace:
@@ -162,6 +163,35 @@ async def test_a_page_without_lineage_edits_reads_no_sessions() -> None:
     sessions = FakeSessions([])
     assert await _names([_row(target_label="beds")], sessions) == ["beds"]
     assert sessions.calls == []
+
+
+@pytest.mark.asyncio
+async def test_a_role_line_comes_with_its_permissions_names() -> None:
+    """An admin's own name for a permission, else the code's, each with its area as on the Users page; a code nobody
+    knows stays out."""
+    role = _row(
+        type="roles",
+        collection="roles",
+        fields="permissions",
+        before={"permissions": ["financial_aid.view"]},
+        after={"permissions": ["financial_aid.view", "financial_aid.casework", "later.permission"]},
+    )
+    given = FakeSessions([SimpleNamespace(codename="financial_aid.view", name="Aid details")])
+    tables = {"admin_audit_log": FakeCollection([role, _row(target_label="beds")]), "permission_descriptions": given}
+    page = await AdminAuditLogService(SimpleNamespace(collection=tables.__getitem__)).list_page(
+        types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10
+    )
+    names = {"financial_aid.view": "Camperships: aid details", "financial_aid.casework": "Camperships: casework"}
+    assert [(item.detail or {}).get("permission_names") for item in page.items] == [names, None]
+
+
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [("Aid details", "aid details"), ("ZIP totals", "ZIP totals"), ("K-12 totals", "k-12 totals"), ("5th", "5th")],
+)
+def test_a_renamed_permission_reads_as_on_the_users_page(given: str, shown: str) -> None:
+    """The same rule as `midSentence` in permissionNames.ts."""
+    assert _standing_alone(PERMISSION_INFO["financial_aid.view"], given) == f"Camperships: {shown}"
 
 
 @pytest.mark.asyncio

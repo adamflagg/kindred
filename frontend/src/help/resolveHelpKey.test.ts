@@ -52,6 +52,11 @@ describe('resolveHelpKey', () => {
   it('maps Manage › Registration to its own key', () => {
     expect(resolveHelpKey('/manage/registration', '')).toBe('manage.registration')
   })
+  it('maps Manage › Geo Data, each of its lists, and Audit Log to keys of their own', () => {
+    expect(resolveHelpKey('/manage/geo', '')).toBe('manage.geo')
+    expect(resolveHelpKey('/manage/geo/cities', '?year=2027')).toBe('manage.geo')
+    expect(resolveHelpKey('/manage/audit', '?type=settings')).toBe('manage.audit')
+  })
   it('maps the camper detail screen to its key', () => {
     expect(resolveHelpKey('/camper/1000001', '')).toBe('people.camper')
   })

@@ -84,6 +84,16 @@
       "label": "Manage",
       "path": "/manage/*"
     },
+    "manage.audit": {
+      "area": "manage",
+      "label": "Manage › Audit Log",
+      "path": "/manage/audit"
+    },
+    "manage.geo": {
+      "area": "manage",
+      "label": "Manage › Geo Data",
+      "path": "/manage/geo/*"
+    },
     "manage.lineage": {
       "area": "manage",
       "label": "Manage › Session Lineage",

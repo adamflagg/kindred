@@ -1,7 +1,29 @@
-import { describe, it, expect } from 'vitest'
-import { inferComponentType, formatDuration, COMPONENT_MAP } from './ConfigInputs'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { inferComponentType, formatDuration, COMPONENT_MAP, Slider } from './ConfigInputs'
 
 describe('ConfigInputs', () => {
+  describe('Slider', () => {
+    it('hands over a number moved with the arrow keys once, when the key is let go', () => {
+      const onChange = vi.fn()
+      render(<Slider value={5} onChange={onChange} config={{ min: 0, max: 10 }} />)
+      const slider = screen.getByRole('slider')
+      fireEvent.change(slider, { target: { value: '6' } })
+      expect(onChange).not.toHaveBeenCalled()
+      fireEvent.keyUp(slider, { key: 'ArrowRight' })
+      expect(onChange.mock.calls).toEqual([['6']])
+      fireEvent.blur(slider)
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('a key that moves nothing changes nothing', () => {
+      const onChange = vi.fn()
+      render(<Slider value={5} onChange={onChange} config={{ min: 0, max: 10 }} />)
+      fireEvent.keyUp(screen.getByRole('slider'), { key: 'Tab' })
+      expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
   describe('inferComponentType', () => {
     it('should return toggle for boolean-like values with enable keywords', () => {
       expect(inferComponentType('true', 'feature_enabled')).toBe('toggle')

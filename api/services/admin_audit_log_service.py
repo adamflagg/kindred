@@ -9,7 +9,9 @@ Three things the screen needs that the table does not hold directly:
   screen shows ONE line. Stop rows are filtered out of the page and each start
   row on the page gets `ended` from its stop, so `total` counts lines.
 * A session lineage edit holds its session's year and CampMinder id only, so
-  each one on the page gets the session's name as its `target_label`.
+  each one on the page gets the session's name as its `target_label`. A goal, a
+  grades line and a setting hold a code, so each gets the name of what it
+  stands for in `detail.called`.
 * `q` finds the words on screen, which the table does not hold: the sentences are
   written from the fields. admin_audit_log_lines.py finds the lines, over the
   whole log, and this reads the page of them. Never the before/after values,
@@ -22,13 +24,14 @@ import asyncio
 from collections.abc import Sequence
 from typing import Any
 
-from api.constants.collections import ADMIN_AUDIT_LOG, CAMP_SESSIONS
+from api.constants.collections import ADMIN_AUDIT_LOG
 from api.schemas.admin_audit_log import AuditLogActor, AuditLogActors, AuditLogEntry, AuditLogPage
 from api.services.admin_audit_log_lines import (
     SIGN_IN,
     VIEW_AS_STOP,
     AuditLogLines,
-    lineage_subject,
+    named,
+    read_names,
     stamp,
     to_entry,
 )
@@ -77,8 +80,8 @@ class AdminAuditLogService:
             rows, total = result.items, result.total_items
         items = [to_entry(r) for r in rows]
         await self._attach_view_as_ends(items)
-        await self._attach_session_names(items)
-        return AuditLogPage(items=items, page=page, per_page=per_page, total=total)
+        names = await asyncio.to_thread(read_names, self.pb, items)
+        return AuditLogPage(items=[named(item, names) for item in items], page=page, per_page=per_page, total=total)
 
     async def _read_lines(self, ids: list[str]) -> list[Any]:
         """One page's rows, whole, in the order given."""
@@ -110,22 +113,6 @@ class AdminAuditLogService:
         for item in items:
             if item.action == "view_as_start":
                 item.ended = ended.get((item.session_id, item.actor_id))
-
-    async def _attach_session_names(self, items: list[AuditLogEntry]) -> None:
-        subjects = {item.id: subject for item in items if (subject := lineage_subject(item))}
-        if not subjects:
-            return
-        either = " || ".join(f"(year = {year} && cm_id = {cm_id})" for year, cm_id in sorted(set(subjects.values())))
-        rows = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            batch=PAGE_SIZE,
-            query_params={"filter": either, "fields": "year,cm_id,name"},
-        )
-        names = {(int(row.year), int(row.cm_id)): row.name for row in rows}
-        for item in items:
-            subject = subjects.get(item.id)
-            if subject and names.get(subject):
-                item.target_label = f"{names[subject]} ({subject[0]})"
 
     async def list_actors(self) -> AuditLogActors:
         rows = await asyncio.to_thread(
