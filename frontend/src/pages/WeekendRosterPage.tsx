@@ -199,11 +199,18 @@ export default function WeekendRosterPage() {
   // is manual and does not track the calendar.
   const sessions = sortWeekendsByDate(sessionsQuery.data?.sessions ?? [])
 
+  // PENDING, NOT `isLoading`: on a cold load the year is 0 until the backend
+  // reports it, and the sessions query sits DISABLED meanwhile -- `isLoading`
+  // false with no data. "No list and no error" is TanStack's `isPending`,
+  // spelled from the two fields so it holds on any query-shaped value.
+  const sessionsPending = sessionsQuery.data === undefined && !sessionsQuery.error
+
   // A NUMERIC reference resolves without the list; a slug cannot. Reading the
   // number directly keeps the roster fetch off the back of the sessions fetch,
   // which would otherwise be a waterfall on every load.
   // Once the list is here it decides: an id from another season opens that weekend's
-  // lineage in this one.
+  // lineage in this one. A list that could not be read opens nothing: without it nobody
+  // knows an adult weekend from a family one, and the figures would be the wrong kind.
   const numericRef = /^\d+$/.test(sessionRef ?? '') ? Number(sessionRef) : null
   const {
     session: opened,
@@ -219,8 +226,12 @@ export default function WeekendRosterPage() {
       retired_at: session.retired_at,
     })),
     book: WEEKEND_ADDRESSES,
+    listFailed: sessionsQuery.error && {
+      error: sessionsQuery.error,
+      retry: () => void sessionsQuery.refetch(),
+    },
   })
-  const selectedCmId = opened?.cm_id ?? (sessionsQuery.data === undefined ? numericRef : null)
+  const selectedCmId = opened?.cm_id ?? (sessionsPending ? numericRef : null)
 
   // The season's own address, keeping the tab and the query -- except the
   // Roster tab's filters, once the weekend itself has changed: one picked on a
@@ -262,10 +273,6 @@ export default function WeekendRosterPage() {
   // group has no scenario dimension (migration 1500000146).
   const friendGroupsQuery = useWeekendFriendGroups(currentYear, selectedCmId)
 
-  // A slug with no list yet is UNRESOLVED, not unknown — but the title's
-  // `sessionsPending` branch already says "Loading weekends…" in exactly that
-  // gap (year 0 included, see below), so there is nothing more to add here.
-
   const selectedSession = sessions.find((session) => session.session_cm_id === selectedCmId)
   // Computed ONCE and handed to every surface that grades capacity or wording
   // by weekend type (kindred#2765): the stats bar, the board (→ its cards →
@@ -284,17 +291,10 @@ export default function WeekendRosterPage() {
   // applies (Family Camp, say). A caller without `bunking.manage` is known
   // already, and falls back at once.
   //
-  // PENDING, NOT `isLoading`: on a cold load the year is 0 until the backend
-  // reports it, and the sessions query sits DISABLED meanwhile -- `isLoading`
-  // false with no data -- which read as loaded, refused `requests` and seeded
-  // the page on Housing. "No list and no error" is TanStack's `isPending`,
-  // spelled from the two fields so it holds on any query-shaped value; a
-  // failed load ends it, so a broken list falls back instead of waiting forever.
-  const sessionsPending = sessionsQuery.data === undefined && !sessionsQuery.error
-  // The list is here but the address needs the lineage map, which is still loading.
-  const lineagePending = sessionsQuery.data !== undefined && missing?.status === 'loading'
-  const resolving = sessionsPending || lineagePending
-  const requestsPending = canManageLodging && selectedSession === undefined && resolving
+  // A failed read is pending too: the page draws no tab until Try again brings
+  // the list, and `requests` is still the tab the address names then.
+  const resolving = missing?.status === 'loading'
+  const requestsPending = canManageLodging && (resolving || missing?.status === 'failed')
   const view = parseView(viewParam, offeredViews(showRequests || requestsPending))
 
   // Read here for the tab's count as well as inside the tab — one cache entry
@@ -571,11 +571,12 @@ export default function WeekendRosterPage() {
         )}
       </SessionHead>
 
-      {missing && (lineagePending || missing.status === 'none' || missing.status === 'failed') ? (
+      {missing && selectedCmId === null ? (
         <SessionMissing missing={missing} program="weekend" />
       ) : (
         <QueryGuard
-          isLoading={rosterQuery.isLoading}
+          // Not `isLoading`: at year 0 the read is not asked for yet, and that is no empty roster.
+          isLoading={rosterQuery.data === undefined && !rosterQuery.error}
           error={rosterQuery.error}
           data={rosterQuery.data}
           label="weekend roster"

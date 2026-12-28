@@ -257,6 +257,22 @@ def same_link_siblings(sub: QueueSubmission, subs: Sequence[QueueSubmission]) ->
     return [o for o in subs if same_filer(sub, o) and same_link(o)]
 
 
+def other_filers_on_link(sub: QueueSubmission, subs: Sequence[QueueSubmission]) -> list[QueueSubmission]:
+    """Other people's filings linked to the same write-in as `sub`: a party of
+    several. Their shared key belongs on the party's own copies only. On one
+    person's write-in it would show everybody's requests."""
+    if sub.write_in_key == "":
+        return []
+    return [
+        o
+        for o in subs
+        if o.record_id != sub.record_id
+        and o.match_status == "write_in"
+        and o.write_in_key == sub.write_in_key
+        and not same_filer(sub, o)
+    ]
+
+
 def _words(value: str) -> list[str]:
     """The folded words of a name or a request; punctuation and hyphens separate them."""
     return _WORD.findall(fold(value))
@@ -582,6 +598,8 @@ def link_suggestions(
         filer -- which also catches a write-in made by hand outside the copy
         and push paths;
       - a filing still NEEDING A GUEST that the pre-selection picks it for.
+    A linked filing that shares its write-in with another person's is suggested
+    by the write-in's name alone (`other_filers_on_link`).
     Where no exact tier finds any write-in for a filing, the one candidate
     whose name is closest to the filer's is offered as a SIMILAR NAME
     (`_similar_write_in`) -- unless another filing's exact tier picks it,
@@ -648,12 +666,13 @@ def link_suggestions(
         where = LIVE_BOARD if carriers[0].scenario == "" else scenario_names.get(carriers[0].scenario, "a scenario")
         names = {fold(row.occupant_name) for row in carriers}
         hits = {option_id for option_id, row in candidates.items() if fold(row.occupant_name) in names}
+        shared = bool(other_filers_on_link(sub, linked))
         picked = suggest_write_in(sub, options)
-        if picked in candidates:
+        if picked in candidates and not shared:
             hits.add(picked)
         for option_id in sorted(hits):
             suggest(option_id, sub, where)
-        if not hits and not exact[sub.record_id]:
+        if not shared and not hits and not exact[sub.record_id]:
             similar = _similar_write_in(sub, similar_pool)
             if similar:
                 similar_picks.append((similar, sub, where))

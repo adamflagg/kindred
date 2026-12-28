@@ -379,6 +379,40 @@ describe('buildBoard — which units get a card', () => {
     expect(board.offBoard).toHaveLength(0)
   })
 
+  it.each([
+    ['deactivated', { is_active: false }],
+    ['staff housing', { inventory_class: 'staff_default', is_family_available: false }],
+  ] as const)(
+    'keeps a %s cabin that holds only a write-in, so nobody vanishes',
+    (_kind, now: Partial<LodgingUnitRow>) => {
+      const writtenIn = (relation: 'own' | 'descendant' | 'ancestor') =>
+        unit({
+          unit_id: 'u2',
+          code: 'cedar-2',
+          name: 'Cedar 2',
+          ...now,
+          write_ins: [
+            {
+              unit_id: 'u2',
+              unit_code: 'cedar-2',
+              unit_name: 'Cedar 2',
+              occupant_name: 'Riley Sam',
+              relation,
+            },
+          ],
+        })
+      const drawn = (units: LodgingUnitRow[]) =>
+        buildBoard([], units).areas.flatMap((area) => area.slots.map((slot) => slot.unit.code))
+
+      expect(drawn([unit(), writtenIn('own')])).toEqual(['cedar-1', 'cedar-2'])
+      // On a combined card: written into one of its rooms.
+      expect(drawn([unit(), writtenIn('descendant')])).toEqual(['cedar-1', 'cedar-2'])
+      // Written in for the building around it: nobody is in this room itself.
+      expect(drawn([unit(), writtenIn('ancestor')])).toEqual(['cedar-1'])
+      expect(countBoardSlots([], [unit(), writtenIn('own')])).toBe(2)
+    }
+  )
+
   it('drops staff housing nobody is in, because it was never planning inventory', () => {
     // Staff housing is occupied by full-time staff who are not enrolled per
     // session and never appear on a roster, so the card would always be

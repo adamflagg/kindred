@@ -41,6 +41,7 @@ from api.schemas.jotform import (
     JotformUnmappedForm,
     MatchStatus,
 )
+from api.services.jotform_bunking import fold
 from api.services.jotform_queue import (
     JOTFORM_ROLES,
     FormReferenceError,
@@ -52,6 +53,7 @@ from api.services.jotform_queue import (
     link_suggestions,
     mark_linked_filers,
     name_tiers,
+    other_filers_on_link,
     parse_form_id,
     queue_item,
     same_link_siblings,
@@ -739,6 +741,16 @@ class JotformAdminService:
                 and key_of(other)
             }
             key = next((key_of(row) for _, row in rows if key_of(row) in held), "") or own
+            # A key two people share goes on copies of their one write-in, never
+            # on a write-in of another name: that card would show both requests.
+            party = {fold(str(row.occupant_name or "")) for _, row in weekend_rows if key_of(row) == own}
+            if key == own and own in held and fold(name) not in party:
+                others = await self._siblings(record, other_filers_on_link)
+                if others:
+                    names = " and ".join(sorted({o.submitted_name or "somebody else" for o in others}))
+                    raise JotformValidationError(
+                        f"This filing shares a write-in with {names}. Unlink it first, then link it here."
+                    )
         else:
             key = next((key_of(row) for _, row in rows if key_of(row)), "") or secrets.token_hex(8)
         siblings = await self._siblings(record, waiting_siblings)
