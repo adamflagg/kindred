@@ -19,6 +19,7 @@ import type {
   SessionFlowItem,
   RetentionRateBarItem,
 } from '../types/metrics'
+import { OTHER_ANSWERS, otherAnswersLast } from './otherAnswers'
 import { firstSummerYearLabel } from './metricsTransforms'
 import { parseSessionName } from './sessionUtils'
 
@@ -49,7 +50,7 @@ export function sortRetentionBarData(
     case 'none':
       break // preserve input order
   }
-  return topN ? sorted.slice(0, topN) : sorted
+  return otherAnswersLast(sorted, (d) => d.name, topN)
 }
 
 /** A gender identity label as staff read it (#2898). */
@@ -323,7 +324,7 @@ export function computeRetentionOutliers(
   const minImpact = 3.0
 
   return data
-    .filter((d) => d.baseCount >= minBaseCount)
+    .filter((d) => d.baseCount >= minBaseCount && d.name !== OTHER_ANSWERS)
     .map((d) => {
       const deviation = Math.round(d.retentionRate * 100) - Math.round(overallRate * 100)
       const impact = (Math.abs(deviation) * d.baseCount) / 100

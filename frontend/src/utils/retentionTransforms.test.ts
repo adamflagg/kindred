@@ -11,6 +11,7 @@ import {
   regionToBarData,
   genderToPieData,
   priorSessionToBarData,
+  sortRetentionBarData,
 } from './retentionTransforms'
 import type { RetentionRateBarItem, RetentionByGender } from '../types/metrics'
 
@@ -275,5 +276,22 @@ describe('priorSessionToBarData', () => {
       },
     ])
     expect(b).toMatchObject({ name: 'Session A', id: 9100001, baseCount: 10 })
+  })
+})
+
+describe('"Other answers", the synagogue answers that are not a name (ruling 219)', () => {
+  const bars = [
+    makeItem('Other answers', 0.1, 40),
+    ...Array.from({ length: 17 }, (_, i) => makeItem(`Shul ${String(i + 1)}`, 0.5, 30 - i)),
+  ]
+
+  it('comes last, after the fifteen largest names', () => {
+    const names = sortRetentionBarData(bars, 'count', 15).map((bar) => bar.name)
+    expect(names).toHaveLength(16)
+    expect(names.slice(-2)).toEqual(['Shul 15', 'Other answers'])
+  })
+
+  it('is no notable change: it is many families, not a synagogue', () => {
+    expect(computeRetentionOutliers(bars, 0.5)).toEqual([])
   })
 })

@@ -21,6 +21,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { personLocation } from '../utils/addressUtils'
+import { OTHER_ANSWERS } from '../utils/otherAnswers'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 
@@ -183,10 +184,11 @@ export function useCamperCohorts(
 
       return {
         school: buildEntry(selfPerson.normalized_school, (p) => p.normalized_school),
-        congregation: buildEntry(
-          selfPerson.normalized_congregation,
-          (p) => p.normalized_congregation
-        ),
+        // "Other answers" is every family that wrote something else, not a congregation they share.
+        congregation:
+          selfPerson.normalized_congregation === OTHER_ANSWERS
+            ? null
+            : buildEntry(selfPerson.normalized_congregation, (p) => p.normalized_congregation),
         // personLocation (utils/addressUtils.ts, via cityCohortKey above), not
         // a raw normalized_city compare: normalized_city, when set, IS the whole label, but a
         // person the geo-normalization sync hasn't reached yet only has
