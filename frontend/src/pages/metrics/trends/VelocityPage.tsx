@@ -500,9 +500,8 @@ export default function VelocityPage() {
           onCount={setCount}
           drawnKey={`${String(currentYear)}:${String(data.year)}:${String(weeklyChartData.length)}`}
           notes={pageNotes}
-          countNoteN={countNote.n}
+          headlineNotes={[countNote.n, ...(genderNoteN === undefined ? [] : [genderNoteN])]}
           cancelledNoteN={COUNTS.enrolled.note.n}
-          genderNoteN={genderNoteN}
           genderNotes={
             controls.splitByGender && (
               <VelocityGenderNotes

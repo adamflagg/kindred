@@ -110,8 +110,9 @@ export function useVelocityChartData(
         row['weekly_enrolled'] = current?.weekly_enrolled ?? null
         row['weekly_cancelled'] = current?.weekly_cancelled ?? null
       } else {
-        // cancellation: enrolled field repurposed for cancelled count
+        // cancellation: enrolled field repurposed for cancelled count, a week's own in delta
         row['cancelled'] = current?.enrolled ?? null
+        row['newly_cancelled'] = current?.delta ?? null
       }
 
       // Prior year combined lines
@@ -125,6 +126,7 @@ export function useVelocityChartData(
           row[`weekly_cancelled_${py.year}`] = pyPoint?.weekly_cancelled ?? null
         } else {
           row[`cancelled_${py.year}`] = pyPoint?.enrolled ?? null
+          row[`newly_cancelled_${py.year}`] = pyPoint?.delta ?? null
         }
       })
 
@@ -150,8 +152,10 @@ export function useVelocityChartData(
           } else {
             // cancellation: gender maps from enrolled value
             row[`cancelled_${key}`] = point?.enrolled ?? null
+            row[`newly_cancelled_${key}`] = point?.delta ?? null
             for (const { year, map: prior } of priors) {
               row[`cancelled_${key}_${year}`] = prior.get(wn)?.enrolled ?? null
+              row[`newly_cancelled_${key}_${year}`] = prior.get(wn)?.delta ?? null
             }
           }
         }

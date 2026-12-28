@@ -13,26 +13,28 @@ import { formatCount } from '../../utils/numberFormat'
 
 /** Which count the Velocity page is on: everyone who applied, or the camper-sessions enrolled on each day. */
 export type VelocityCount = 'applications' | 'enrolled'
+/** What a season chart counts: Velocity's two, or the Cancellations page's, whose answer has its count in `enrolled`. */
+export type SeasonCount = VelocityCount | 'cancelled'
 
 export function countOf(
   point: Pick<WeeklyDataPoint, 'enrolled' | 'gross_enrolled'>,
-  count: VelocityCount
+  count: SeasonCount
 ): number {
-  return count === 'enrolled' ? point.enrolled : point.gross_enrolled
+  return count === 'applications' ? point.gross_enrolled : point.enrolled
 }
 
 /** A prior session's figure in that count: on the same registration day, or at the season's end. */
 export function priorSessionCount(
   summary: PriorSessionFigures,
-  count: VelocityCount,
+  count: SeasonCount,
   at: 'same_point' | 'final'
 ): number | null {
-  if (count === 'enrolled') {
-    return at === 'final' ? summary.final_enrolled : summary.enrolled_at_current_week
+  if (count === 'applications') {
+    return (
+      (at === 'final' ? summary.final_applications : summary.applications_at_current_week) ?? null
+    )
   }
-  return (
-    (at === 'final' ? summary.final_applications : summary.applications_at_current_week) ?? null
-  )
+  return at === 'final' ? summary.final_enrolled : summary.enrolled_at_current_week
 }
 
 /**

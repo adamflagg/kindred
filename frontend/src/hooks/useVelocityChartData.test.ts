@@ -207,6 +207,30 @@ describe('useVelocityChartData', () => {
     })
   })
 
+  it('cancellation metric: carries how many cancelled in each week, in all and by gender, each season', () => {
+    const girls = (year: number, delta: number) =>
+      makeVelocityCurve({ year, gender: 'F', weekly: [makeWeeklyPoint({ delta })] })
+    const data = makeResponse({
+      by_gender: [girls(2025, 4)],
+      prior_years: [{ year: 2024, daily: [], weekly: [makeWeeklyPoint({ delta: 8 })] }],
+      prior_year_by_gender: [girls(2024, 3)],
+    })
+    const config = { ...cancellationConfig, splitByGender: true }
+    const { result } = renderHook(() => useVelocityChartData(data, defaultSessions, config))
+    expect(result.current.weeklyChartData[0]).toMatchObject({
+      newly_cancelled: 10,
+      newly_cancelled_2024: 8,
+      newly_cancelled_girls: 4,
+      newly_cancelled_girls_2024: 3,
+    })
+    // Last season had no second week
+    expect(result.current.weeklyChartData[1]).toMatchObject({
+      newly_cancelled: 10,
+      newly_cancelled_2024: null,
+      newly_cancelled_girls: null,
+    })
+  })
+
   // 4. Prior year overlay fields use {field}_{year} naming pattern
   describe('prior year overlay fields', () => {
     it('enrollment metric: prior year fields use enrolled_{year} pattern', () => {

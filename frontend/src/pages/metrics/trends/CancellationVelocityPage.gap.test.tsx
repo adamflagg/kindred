@@ -5,7 +5,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReactNode } from 'react'
 
 import CancellationVelocityPage from './CancellationVelocityPage'
 import type { VelocityCurve, VelocityResponse, WeeklyDataPoint } from '../../../types/velocity'
@@ -109,34 +108,7 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({ data: state.data, isLoading: false, error: null }),
 }))
-vi.mock('../../../hooks/useChartZoom', () => ({
-  useChartZoom: () => ({
-    zoomRange: null,
-    handleBrushChange: vi.fn(),
-    resetZoom: vi.fn(),
-    setZoomRange: vi.fn(),
-    isZoomedIn: false,
-  }),
-}))
-vi.mock('recharts', () => {
-  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>
-  return {
-    LineChart: Pass,
-    ResponsiveContainer: Pass,
-    Line: ({ dataKey, name }: { dataKey: string; name: string }) => (
-      <div data-line={dataKey}>{name}</div>
-    ),
-    XAxis: () => null,
-    YAxis: () => null,
-    CartesianGrid: () => null,
-    Tooltip: () => null,
-    Legend: () => null,
-    ReferenceLine: () => null,
-    ReferenceArea: () => null,
-    Brush: () => null,
-  }
-})
-vi.mock('./PartialWeekDot', () => ({ default: () => null }))
+vi.mock('../../../kit/charts/SeasonCharts', () => import('../../../test/seasonChartsStub'))
 
 const show = () =>
   render(

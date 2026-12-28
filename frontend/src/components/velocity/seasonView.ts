@@ -1,7 +1,7 @@
 /**
- * Trends > Velocity's seasons, as its chart and the table beside it read them (owner's pick A, 2026-12-26). Pure: every
- * figure is one the server sent. At rest the table reads the answer's own same-day figures, the ones the six boxes
- * showed; on any other day it reads that day of each season's line.
+ * The seasons of Trends > Velocity and Trends > Cancellations, as the chart and the table beside it read them (owner's
+ * pick A, 2026-12-26). Pure: every figure is one the server sent. At rest the table reads the answer's own same-day
+ * figures, the ones the boxes showed; on any other day it reads that day of each season's line.
  */
 import type {
   DailyDataPoint,
@@ -20,7 +20,7 @@ import type {
 import { CHART_FOREGROUND } from '../../kit/charts/chartLook'
 import { formatCount } from '../../utils/numberFormat'
 import { countOf, todayWeekNumber, vsPriorSamePoint } from './velocityCompare'
-import type { VelocityCount } from './velocityCompare'
+import type { SeasonCount } from './velocityCompare'
 import { cancelledShade } from './velocityGenderSeries'
 import type { VelocityGenderSeries } from './velocityGenderSeries'
 
@@ -28,7 +28,7 @@ export type ChartRow = SeasonChartRow
 
 export interface SeasonView {
   data: VelocityResponse
-  count: VelocityCount
+  count: SeasonCount
   /** The seasons staff ticked, whether the answer has them or not. */
   selectedYears: readonly number[]
   /** The one every "vs" compares with. */
@@ -89,11 +89,27 @@ const numberAt = (row: ChartRow | undefined, key: string): number | null => {
 
 const newestFirst = (years: readonly number[]) => [...years].sort((a, b) => b - a)
 export const isOver = (data: VelocityResponse) => data.prior_basis === 'final'
-export const totalKeyOf = (count: VelocityCount) =>
-  count === 'enrolled' ? 'enrolled' : 'gross_enrolled'
-export const newKeyOf = (count: VelocityCount) =>
-  count === 'enrolled' ? 'weekly_enrolled' : 'weekly_new'
+/** The chart rows' keys (`useVelocityChartData`): the running count, and what came in a week. */
+const ROW_KEYS = {
+  applications: { total: 'gross_enrolled', week: 'weekly_new' },
+  enrolled: { total: 'enrolled', week: 'weekly_enrolled' },
+  cancelled: { total: 'cancelled', week: 'newly_cancelled' },
+} as const satisfies Record<SeasonCount, { total: string; week: string }>
+export const totalKeyOf = (count: SeasonCount) => ROW_KEYS[count].total
+export const newKeyOf = (count: SeasonCount) => ROW_KEYS[count].week
 const EARLIER = '5 4'
+
+/** A season's colour: how many seasons back it is; on Cancellations the one on screen is red. */
+const colorOf = ({ data, count }: SeasonView, year: number) =>
+  count === 'cancelled' && year === data.year ? SEASON_CANCELLED : seasonColor(data.year - year)
+
+/** A compared season without any cancellation records. One that ran none of the picked length is said elsewhere. */
+export function hasNoHistory(data: VelocityResponse, year: number): boolean {
+  return (
+    data.prior_year_cancelled_to_date.find((c) => c.year === year)?.has_cancellation_data ===
+      false && data.prior_years.find((py) => py.year === year)?.length_not_run !== true
+  )
+}
 
 /** The lines (or columns) of a chart, this season's first: one a season, or one a gender for this season and one more. */
 export function seasonLines(view: SeasonView, key: string): SeasonLine[] {
@@ -119,14 +135,14 @@ export function seasonLines(view: SeasonView, key: string): SeasonLine[] {
       key,
       year: data.year,
       label: String(data.year),
-      color: cancelled ? SEASON_CANCELLED : seasonColor(0),
+      color: cancelled ? SEASON_CANCELLED : colorOf(view, data.year),
       now: true,
     },
     ...newestFirst(view.selectedYears.filter((year) => drawn.has(year))).map((year) => ({
       key: `${key}_${String(year)}`,
       year,
       label: String(year),
-      color: seasonColor(data.year - year),
+      color: colorOf(view, year),
       now: false,
       lead: year === comparisonYear,
     })),
@@ -175,8 +191,8 @@ function rowsOf(
           : split
             ? `Total ${String(year)}`
             : String(year),
-        date: date(year),
-        color: part?.color ?? (split ? null : seasonColor(data.year - year)),
+        date: hasNoHistory(data, year) ? 'no history' : date(year),
+        color: part?.color ?? (split ? null : colorOf(view, year)),
         dashed: part !== null && !now,
         now,
         picks: !now && i === 0,
@@ -193,12 +209,27 @@ function rowsOf(
  */
 const isSameDay = (at: number) => at >= 0
 
-const lastCount = (weekly: readonly WeeklyDataPoint[] | undefined, count: VelocityCount) => {
+const lastCount = (weekly: readonly WeeklyDataPoint[] | undefined, count: SeasonCount) => {
   const last = weekly?.at(-1)
   return last ? countOf(last, count) : null
 }
 
-/** Each season on registration day `at`: who had applied (or was enrolled), the change, cancelled by then, the final. */
+/** The answer's own figure of an earlier season for the day this season has reached. */
+function sameDayCount({ data, count }: SeasonView, year: number): number | null {
+  const prior = data.prior_years.find((py) => py.year === year)
+  const at = {
+    applications: prior?.applications_at_current_point,
+    enrolled: prior?.at_current_point,
+    cancelled: data.prior_year_cancelled_to_date.find((c) => c.year === year)
+      ?.cancelled_at_current_week,
+  }
+  return at[count] ?? null
+}
+
+/**
+ * Each season on registration day `at`: who had applied (or was enrolled, or had cancelled), the change, cancelled by
+ * then, the final. Where the count is the cancellations, there is no second figure for them.
+ */
 export function runningRows(view: SeasonView, at: number): SeasonRow[] {
   const { data, count } = view
   const resting = at === restDay(view)
@@ -216,7 +247,14 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
       : now
         ? data.combined.weekly
         : prior?.weekly
-    const final = now && !isOver(data) ? undefined : lastCount(weekly, count)
+    const summary = data.prior_year_cancelled_to_date.find((c) => c.year === year)
+    const own = count === 'cancelled'
+    const final =
+      now && !isOver(data)
+        ? undefined
+        : own && !now && !part
+          ? (summary?.cancelled_final ?? null)
+          : lastCount(weekly, count)
     const suffix = now ? '' : `_${String(year)}`
     if (part) {
       // At rest the Total reads the real day, which a gender's squeezed line does not have
@@ -230,24 +268,20 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
     if (!resting) {
       return {
         value: numberAt(row, `${key}${suffix}`),
-        cancelled: cancelledOn(now ? data.daily : prior?.daily),
+        cancelled: own ? undefined : cancelledOn(now ? data.daily : prior?.daily),
         final,
       }
     }
     if (now) {
       return {
         value: lastCount(data.combined.weekly, count),
-        cancelled: data.cancelled_to_date,
+        cancelled: own ? undefined : data.cancelled_to_date,
         final,
       }
     }
     return {
-      value:
-        (count === 'enrolled' ? prior?.at_current_point : prior?.applications_at_current_point) ??
-        null,
-      cancelled:
-        data.prior_year_cancelled_to_date.find((c) => c.year === year)?.cancelled_at_current_week ??
-        null,
+      value: sameDayCount(view, year),
+      cancelled: own ? undefined : (summary?.cancelled_at_current_week ?? null),
       final,
     }
   }
@@ -277,12 +311,13 @@ export function headline(view: SeasonView): string {
   const { data, count, comparisonYear } = view
   const n = lastCount(data.combined.weekly, count) ?? 0
   const over = isOver(data)
-  const who =
-    count === 'enrolled'
-      ? `${formatCount(n)} ${n === 1 ? 'camper-session' : 'camper-sessions'} enrolled`
-      : `${formatCount(n)} ${n === 1 ? 'camper' : 'campers'} ${over ? '' : n === 1 ? 'has ' : 'have '}applied`
+  const who = {
+    applications: `${formatCount(n)} ${n === 1 ? 'camper' : 'campers'} ${over ? '' : n === 1 ? 'has ' : 'have '}applied`,
+    enrolled: `${formatCount(n)} ${n === 1 ? 'camper-session' : 'camper-sessions'} enrolled`,
+    cancelled: `${formatCount(n)} cancelled${over ? '' : ' so far'}`,
+  }[count]
   const prior = data.prior_years.find((py) => py.year === comparisonYear)
-  const then = count === 'enrolled' ? prior?.at_current_point : prior?.applications_at_current_point
+  const then = prior ? sameDayCount(view, prior.year) : null
   const change = vsPriorSamePoint(n, then)
   if (!prior || change === null) return who
   const ended = over && then === lastCount(prior.weekly, count)

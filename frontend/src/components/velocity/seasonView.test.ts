@@ -19,7 +19,7 @@ import {
   weeklyRows,
 } from './seasonView'
 import type { SeasonView } from './seasonView'
-import { seasonColor } from '../../kit/charts/seasonLook'
+import { SEASON_CANCELLED, seasonColor } from '../../kit/charts/seasonLook'
 
 const day = (offset: number, applied: number, enrolled: number, cancelled = 0): DailyDataPoint => ({
   date: `day ${String(offset)}`,
@@ -538,5 +538,166 @@ describe('seasons that opened on other days', () => {
 describe('ahead or behind', () => {
   it('is this season less the compared one, on every day both have', () => {
     expect(gapDays(view()).map((row) => row['gap'])).toEqual([5, 9, 13, null])
+  })
+})
+
+/** Trends > Cancellations: its answer carries the cancelled count in `enrolled`, and a week's in `delta`. */
+describe('cancellations', () => {
+  const cancelDay = (offset: number, n: number) => day(offset, 0, n, n)
+  const cancelled = (over: Partial<VelocityResponse> = {}) =>
+    answer({
+      combined: curve({
+        daily: [cancelDay(0, 1), cancelDay(1, 3), cancelDay(2, 6)],
+        weekly: [week({ enrolled: 6, delta: 6, is_partial: true, days_in_week: 3 })],
+      }),
+      prior_years: [
+        {
+          year: 2026,
+          daily: [],
+          weekly: [week({ enrolled: 7, delta: 7 }), week({ week_number: 2, enrolled: 11 })],
+          at_current_point: 4,
+        },
+      ],
+      cancelled_to_date: 6,
+      ...over,
+    })
+  const cancels = (over: Partial<SeasonView> = {}): SeasonView =>
+    view({
+      data: cancelled(),
+      count: 'cancelled',
+      daily: [
+        { day_offset: 0, cancelled: 1, cancelled_2026: 2 },
+        { day_offset: 1, cancelled: 3, cancelled_2026: 3 },
+        { day_offset: 2, cancelled: 6, cancelled_2026: 4 },
+        { day_offset: 3, cancelled: null, cancelled_2026: 5 },
+      ],
+      weekly: [
+        { week_number: 1, newly_cancelled: 6, newly_cancelled_2026: 7 },
+        { week_number: 2, newly_cancelled: null, newly_cancelled_2026: 4 },
+      ],
+      ...over,
+    })
+
+  it('rests on the figures of the four boxes, with no Cancelled of its own beside them', () => {
+    expect(figures(runningRows(cancels(), 2))).toEqual([
+      ['2027', 6, undefined, undefined, undefined],
+      ['2026', 4, 2, undefined, 11],
+    ])
+  })
+
+  it('never falls back to the line where the answer has no figure', () => {
+    const data = cancelled({
+      prior_year_cancelled_to_date: [
+        { year: 2026, cancelled_at_current_week: null, cancelled_final: null },
+      ],
+    })
+    expect(figures(runningRows(cancels({ data }), 2))[1]).toEqual([
+      '2026',
+      null,
+      null,
+      undefined,
+      null,
+    ])
+  })
+
+  it('reads another day off each line', () => {
+    expect(figures(runningRows(cancels(), 1))).toEqual([
+      ['2027', 3, undefined, undefined, undefined],
+      ['2026', 3, 0, undefined, 11],
+    ])
+  })
+
+  it('says a season has no history where its date would be', () => {
+    const none = { year: 2026, cancelled_at_current_week: null, cancelled_final: null }
+    const dateOf = (over: Partial<VelocityResponse>) =>
+      runningRows(cancels({ data: cancelled(over) }), 2)[1]?.date
+    expect(
+      dateOf({ prior_year_cancelled_to_date: [{ ...none, has_cancellation_data: false }] })
+    ).toBe('no history')
+    // A length it didn't run is not a season without history: By session says it
+    expect(
+      dateOf({
+        prior_year_cancelled_to_date: [{ ...none, has_cancellation_data: false }],
+        prior_years: [{ year: 2026, daily: [], weekly: [], length_not_run: true }],
+      })
+    ).toBe('Nov 7')
+  })
+
+  it('says it week by week too', () => {
+    const data = cancelled({
+      prior_year_cancelled_to_date: [
+        {
+          year: 2026,
+          cancelled_at_current_week: null,
+          cancelled_final: null,
+          has_cancellation_data: false,
+        },
+      ],
+    })
+    expect(weeklyRows(cancels({ data }), 1)[1]?.date).toBe('no history')
+  })
+
+  it('draws this season in the red of a cancellation, the others in their own colour', () => {
+    expect(seasonLines(cancels(), 'cancelled').map((l) => [l.key, l.color])).toEqual([
+      ['cancelled', SEASON_CANCELLED],
+      ['cancelled_2026', seasonColor(1)],
+    ])
+    expect(runningRows(cancels(), 2).map((r) => r.color)).toEqual([
+      SEASON_CANCELLED,
+      seasonColor(1),
+    ])
+  })
+
+  it('has how many cancelled in each week', () => {
+    expect(weeklyRows(cancels(), 1).map((r) => [r.name, r.value, r.cancelled])).toEqual([
+      ['2027', 6, undefined],
+      ['2026', 7, undefined],
+    ])
+  })
+
+  it('has the difference day by day', () => {
+    expect(gapDays(cancels()).map((r) => r['gap'])).toEqual([-1, 0, 2, null])
+  })
+
+  it('ends each season with its Total by gender, with this gender’s final', () => {
+    const girls = { key: 'girls', gender: 'F', label: 'Girls', color: 'pink' }
+    const data = cancelled({
+      by_gender: [curve({ gender: 'F', weekly: [week({ enrolled: 2 })] })],
+      prior_year_by_gender: [curve({ year: 2026, gender: 'F', weekly: [week({ enrolled: 5 })] })],
+    })
+    const daily = [{ day_offset: 2, cancelled_girls: 2, cancelled_girls_2026: 1 }]
+    const rows = runningRows(cancels({ data, split: true, genderSeries: [girls], daily }), 2)
+    expect(figures(rows)).toEqual([
+      ['Girls 2027', 2, undefined, undefined, undefined],
+      ['Total 2027', 6, undefined, undefined, undefined],
+      ['Girls 2026', 1, 1, undefined, 5],
+      ['Total 2026', 4, 2, undefined, 11],
+    ])
+    // By gender the lines wear the gender's own colour
+    expect(
+      seasonLines(cancels({ data, split: true, genderSeries: [girls] }), 'cancelled')[0]?.color
+    ).toBe('pink')
+  })
+
+  it('says first how many, and against last season on the same day', () => {
+    const says = (data: VelocityResponse) => headline(cancels({ data }))
+    expect(says(cancelled())).toBe(
+      '6 cancelled so far, 2 more than 2026 on the same registration day'
+    )
+    const then = (n: number | null, final = 11) => ({
+      prior_year_cancelled_to_date: [
+        { year: 2026, cancelled_at_current_week: n, cancelled_final: final },
+      ],
+    })
+    expect(says(cancelled(then(9)))).toBe(
+      '6 cancelled so far, 3 fewer than 2026 on the same registration day'
+    )
+    expect(says(cancelled(then(6)))).toBe(
+      '6 cancelled so far, level with 2026 on the same registration day'
+    )
+    expect(says(cancelled(then(null)))).toBe('6 cancelled so far')
+    expect(says(cancelled({ prior_basis: 'final', ...then(11) }))).toBe(
+      '6 cancelled, 5 fewer than 2026 by the end of the season'
+    )
   })
 })

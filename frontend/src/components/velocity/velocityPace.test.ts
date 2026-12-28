@@ -182,3 +182,21 @@ describe('buildPaceModel', () => {
     }
   })
 })
+
+describe('buildPaceModel on Cancellations', () => {
+  const model = (basis: 'same_point' | 'final' = 'same_point') =>
+    buildPaceModel({
+      sessions,
+      priorSessionMap: mapOf(summaries),
+      summaries,
+      basis,
+      count: 'cancelled',
+    })
+
+  it('is level only where the two are the same: a few cancellations are worth a colour', () => {
+    const rows = new Map(model().rows.map((r) => [r.name, r]))
+    expect(rows.get('Session 2')).toMatchObject({ now: 251, prior: 250, change: 1, level: false })
+    expect(rows.get('Session 3')).toMatchObject({ now: 90, prior: 92, change: -2, level: false })
+    expect(model().counts).toMatchObject({ level: 0, new: 1 })
+  })
+})

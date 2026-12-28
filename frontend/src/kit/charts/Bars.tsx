@@ -119,11 +119,15 @@ export function DivergingBar({
   value,
   scale,
   show,
+  upIsBad = false,
 }: {
   readonly value: number
   readonly scale: number
   readonly show: boolean
+  /** More is worse, as with cancellations: right in the bad tone, left in the good one. */
+  readonly upIsBad?: boolean
 }) {
+  const tone = value > 0 !== upIsBad ? DIVERGING_TONE.good : DIVERGING_TONE.bad
   return (
     <span className="relative h-5">
       <span className="bg-muted/85 absolute inset-x-0 top-1.5 h-2 rounded" />
@@ -132,10 +136,8 @@ export function DivergingBar({
         <span
           data-pace-bar
           className={`absolute top-1.5 h-2 ${
-            value > 0
-              ? `left-1/2 rounded-r ${DIVERGING_TONE.good}`
-              : `right-1/2 rounded-l ${DIVERGING_TONE.bad}`
-          }`}
+            value > 0 ? 'left-1/2 rounded-r' : 'right-1/2 rounded-l'
+          } ${tone}`}
           style={{ width: pctText((Math.abs(value) / scale) * 50) }}
         />
       )}
