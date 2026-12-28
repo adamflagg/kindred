@@ -2186,6 +2186,10 @@ export type BunkGraphResponse = {
    */
   health_score: number
   /**
+   * Last Year Unread
+   */
+  last_year_unread?: boolean
+  /**
    * Cross Scope Edges
    */
   cross_scope_edges?: Array<CrossScopeEdge>

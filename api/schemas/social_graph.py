@@ -82,6 +82,7 @@ class BunkGraphResponse(BaseModel):
     edges: list[SocialGraphEdge]
     metrics: BunkGraphMetrics
     health_score: float  # Overall health score 0-1
+    last_year_unread: bool = False  # Last year's cabins could not be read: the graph stands without them
     # Cross-scope edges and ghost nodes — populated when ?cross_scope=true.
     # Same CrossScopeEdge / SocialGraphNode shapes as SocialGraphResponse so the
     # frontend's buildBunkGraphElements ghosts them exactly like the session graph.

@@ -106,6 +106,8 @@ interface BunkGraphData {
   readonly edges: readonly GraphEdge[]
   metrics: BunkGraphMetrics
   health_score: number
+  /** Last year's cabins could not be read, so no name has its second line. */
+  last_year_unread?: boolean
   /** Populated when ?cross_scope=true — edges that cross outside this bunk. */
   readonly cross_scope_edges?: ReadonlyArray<{
     source: number
@@ -538,6 +540,11 @@ export default function BunkSocialGraphModal({
       {/* Modal Content */}
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
         {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
+        {graphData?.last_year_unread && (
+          <FailedLine onRetry={() => void refetch()}>
+            Couldn't load last year's cabins, so the names don't show them.
+          </FailedLine>
+        )}
         {bunksUnread && !isAGBunk && (
           <FailedLine onRetry={() => void refetchBunks()}>
             Couldn't load the other cabins, so there are no arrows to them.

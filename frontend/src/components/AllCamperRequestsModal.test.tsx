@@ -24,12 +24,13 @@ vi.mock('react-hot-toast', () => ({
 // Candidates offered in the target-picker dropdown (session campers for attendees query)
 let attendeesFixture: Array<Record<string, unknown>> = []
 let requestsFail = false
+const readNames = vi.fn<() => Promise<unknown[]>>()
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
       getFullList: () => {
-        if (name === 'persons') return Promise.resolve(personsFixture)
+        if (name === 'persons') return readNames()
         if (name === 'attendees') return Promise.resolve(attendeesFixture)
         if (requestsFail) return Promise.reject(new Error('offline'))
         return Promise.resolve(bunkRequestsFixture)
@@ -58,6 +59,7 @@ vi.mock('react-router', () => ({
 beforeEach(() => {
   userFixture = BUNKING_STAFF
   requestsFail = false
+  readNames.mockReset().mockImplementation(() => Promise.resolve(personsFixture))
   bunkRequestsFixture = []
   personsFixture = []
   attendeesFixture = []
@@ -121,16 +123,58 @@ describe('AllCamperRequestsModal, a read that fails', () => {
     year: 2026,
   }
 
-  it('says it failed when nothing was read yet', async () => {
+  const LIAM = { cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }
+  const NO_NAMES = "Couldn't load the campers' names."
+
+  it('says it failed when nothing was read yet, and shows the cards once Try again works', async () => {
     requestsFail = true
     renderModal()
     expect(await screen.findByText('Failed to load requests.')).toBeInTheDocument()
     expect(screen.queryByText(/The last refresh failed/)).toBeNull()
+
+    requestsFail = false
+    bunkRequestsFixture = [REQUEST]
+    personsFixture = [LIAM]
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect((await screen.findAllByText('Liam Garcia')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Failed to load requests.')).toBeNull()
+  })
+
+  it("says the campers' names could not be read, until Try again has read them", async () => {
+    bunkRequestsFixture = [REQUEST]
+    readNames.mockRejectedValueOnce(new Error('offline'))
+    renderModal()
+    expect(await screen.findByText(NO_NAMES)).toBeInTheDocument()
+    expect(screen.getByText('Resolved')).toBeInTheDocument()
+
+    let answer = (_: unknown[]) => {}
+    readNames.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(readNames).toHaveBeenCalledTimes(2))
+    expect(screen.getByText(NO_NAMES)).toBeInTheDocument()
+
+    answer([LIAM])
+    await waitFor(() => expect(screen.queryByText(NO_NAMES)).toBeNull())
+    expect(screen.getAllByText('Liam Garcia').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the names under one line when only a later refresh of them fails', async () => {
+    bunkRequestsFixture = [REQUEST]
+    personsFixture = [LIAM]
+    const { qc } = renderModal()
+    await screen.findAllByText('Liam Garcia')
+    readNames.mockRejectedValueOnce(new Error('offline'))
+    await act(() => qc.refetchQueries())
+    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+    expect(screen.getAllByText('Liam Garcia').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
   })
 
   it('keeps the cards under one line when a later refresh fails', async () => {
     bunkRequestsFixture = [REQUEST]
-    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    personsFixture = [LIAM]
     const { qc } = renderModal()
     await screen.findAllByText('Liam Garcia')
     requestsFail = true

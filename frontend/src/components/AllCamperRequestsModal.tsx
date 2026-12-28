@@ -23,7 +23,7 @@ import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
-import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
+import { KIT_BTN, KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 import { saveRefusedWords } from '../utils/requestRepeats'
 
@@ -254,7 +254,12 @@ export function AllCamperRequestsModal({
     return Array.from(ids).sort((a, b) => a - b)
   }, [requests])
 
-  const { data: persons = [] } = useQuery({
+  const {
+    data: persons,
+    isFetched: namesTried,
+    isRefetchError: isNamesRefetchError,
+    refetch: refetchNames,
+  } = useQuery({
     queryKey: queryKeys.camperRequestSummaryPersons(requesteeIds, year),
     queryFn: async () => {
       if (requesteeIds.length === 0) return []
@@ -274,7 +279,9 @@ export function AllCamperRequestsModal({
     enabled: isOpen && !isAuthLoading && !!user && requesteeIds.length > 0,
   })
 
-  const personMap = useMemo(() => new Map(persons.map((p) => [p.cm_id, p])), [persons])
+  const personMap = useMemo(() => new Map((persons ?? []).map((p) => [p.cm_id, p])), [persons])
+  // As in CamperRequestSummary: it stays failed until the names are read, also while they are asked for again.
+  const namesFailed = namesTried && persons === undefined
 
   const statusCounts = useMemo(() => {
     const counts = { resolved: 0, pending: 0, declined: 0 }
@@ -361,8 +368,28 @@ export function AllCamperRequestsModal({
     >
       <div className="px-7 pt-5 pb-6">
         {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
-        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
-        {isLoadingError && <ErrorPanel frame={false} title="Failed to load requests." />}
+        {/* Not by `Busy`, which would leave it to the same line of the page behind this window. */}
+        {(isRefetchError || namesFailed || isNamesRefetchError) && (
+          <FailedLine
+            onRetry={() => {
+              if (isRefetchError) void refetch()
+              if (namesFailed || isNamesRefetchError) void refetchNames()
+            }}
+          >
+            {namesFailed ? "Couldn't load the campers' names." : undefined}
+          </FailedLine>
+        )}
+        {isLoadingError && (
+          <ErrorPanel
+            frame={false}
+            title="Failed to load requests."
+            action={
+              <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+                Try again
+              </button>
+            }
+          />
+        )}
         {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
         {requests.length > 0 && (
           <div className="space-y-3">
