@@ -1,6 +1,9 @@
 package sync
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestProgramFamilyForSessionType(t *testing.T) {
 	t.Parallel()
@@ -31,6 +34,20 @@ func TestProgramFamilyForSessionType(t *testing.T) {
 	// Session types are trimmed and case-folded before lookup.
 	if got := programFamilyForSessionType("  MAIN "); got != programFamilySummer {
 		t.Errorf("a padded upper-case type must still map, got %q", got)
+	}
+}
+
+// TestAidVocabularyMatchesMigration checks only the families in aidProgramFamilies, so a family
+// left out of that list would never be checked against the migration.
+func TestAidProgramFamiliesIsComplete(t *testing.T) {
+	t.Parallel()
+	for sessionType, family := range sessionTypeProgramFamily {
+		if !slices.Contains(aidProgramFamilies, family) {
+			t.Errorf("%q maps to %q, which aidProgramFamilies does not list", sessionType, family)
+		}
+	}
+	if len(aidProgramFamilies) != 8 {
+		t.Errorf("expected the eight families of spec §6.3, got %d", len(aidProgramFamilies))
 	}
 }
 

@@ -86,3 +86,9 @@ func buildPersonSessionIndex(app core.App, year int, sessionTypes []string) (map
 	idx, err := buildSessionIndexes(app, year, sessionTypes, false, allParties)
 	return idx.Enrolment, err
 }
+
+// aidProgramFamilies is every program family a posting can carry.
+var aidProgramFamilies = []string{
+	programFamilySummer, programFamilyQuest, programFamilyTeen, programFamilyBMitzvah,
+	programFamilyFamilyCamp, programFamilyAdultWeekend, programFamilyFamilySchool, programFamilyOther,
+}

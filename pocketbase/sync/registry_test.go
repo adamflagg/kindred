@@ -964,8 +964,7 @@ func TestRunSyncAndWaitSetsYearFromOrigin(t *testing.T) {
 // YearSetter's year unset and let its OWN Sync() fail closed on the identical
 // ParseSeasonYear() call (see MultiWorkbookExport.Sync()) -- not abort the rest of the batch.
 // Aborting ~27 services because one gated optional job cannot resolve its year would be the
-// wrong blast radius; that ruling was right for RunSingleSync, where the one service IS the
-// whole run, but does not transfer to a queue. Before this ruling, nothing pinned it as
+// wrong blast radius. Before this ruling, nothing pinned it as
 // behavior rather than as prose in the ledger -- a revert to a whole-batch abort would not
 // have been caught.
 //
@@ -1143,10 +1142,16 @@ func TestBatchChangedEntryDeletedWhenQueueCompletes(t *testing.T) {
 		t.Parallel()
 		o := NewOrchestrator(nil)
 		o.SetJobSpacing(0)
-		o.RegisterService("person_custom_values", &MockService{name: "person_custom_values", stats: Stats{Created: 1}})
-		o.RegisterService("household_custom_values", &MockService{name: "household_custom_values", stats: Stats{}})
+		persons := &MockService{name: "person_custom_values", stats: Stats{Created: 1}}
+		households := &MockService{name: "household_custom_values", stats: Stats{}}
+		o.RegisterService("person_custom_values", persons)
+		o.RegisterService("household_custom_values", households)
 
+		// The pass only logs a job's error, so prove that both jobs ran.
 		o.runCustomValuesPass()
+		if p, h := persons.callCount.Load(), households.callCount.Load(); p != 1 || h != 1 {
+			t.Errorf("person_custom_values ran %d times and household_custom_values %d, want 1 each", p, h)
+		}
 		assertEmpty(t, o)
 	})
 

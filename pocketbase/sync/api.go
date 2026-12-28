@@ -750,8 +750,9 @@ func handleIndividualSync(e *core.RequestEvent, scheduler *Scheduler, syncType s
 	}
 
 	// Check if any sync should cause queueing (admitIndividualRun, IsAnyQueueBusy's check):
-	// 1. Sequence flags (daily/weekly/historical/custom-values/hourly, and the all-seasons
-	//    re-sync's hold) - cover the window between sequence start and first job execution
+	// 1. Sequence flags (daily/weekly/historical/hourly), the queue slots that runs without a
+	//    flag hold (holdRunSlot: Sunday's custom-values pass and others), and the all-seasons
+	//    re-sync's hold - cover the window between sequence start and first job execution
 	//    (before runningJobs is populated), and the gaps between two of a sequence's jobs. The
 	//    scheduled runs start the queue when they end.
 	// 2. A running job - covers individual jobs that were started outside a sequence
@@ -2487,10 +2488,10 @@ func handlePersonCustomFieldValuesSync(e *core.RequestEvent, scheduler *Schedule
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
 	// Request-scoped instance — never the shared registered singleton. Mutating the
-	// singleton let a rejected (409) request's SetSession stick before the job was ever marked
-	// ran, silently narrowing whichever request was actually in flight (#2105).
+	// singleton let a rejected (409) request's SetSession stick before the job was marked
+	// running, silently narrowing whichever request was actually in flight (#2105).
 	// RunSingleSyncWithService also reserves the run atomically, so the check-then-mutate gap
-	// the old pattern had between GetService and that mark can't reopen.
+	// the old pattern had between GetService and marking the job can't reopen.
 	service, origin, answered, answerErr := onDemandCustomValuesRun(e, orchestrator, syncType, session, debug,
 		func() Service {
 			svc := NewPersonCustomFieldValuesSync(e.App, orchestrator.BaseClient())
@@ -2581,10 +2582,10 @@ func handleHouseholdCustomFieldValuesSync(e *core.RequestEvent, scheduler *Sched
 	debug := debugParam == boolTrueStr || debugParam == "1"
 
 	// Request-scoped instance — never the shared registered singleton. Mutating the
-	// singleton let a rejected (409) request's SetSession stick before the job was ever marked
-	// ran, silently narrowing whichever request was actually in flight (#2105).
+	// singleton let a rejected (409) request's SetSession stick before the job was marked
+	// running, silently narrowing whichever request was actually in flight (#2105).
 	// RunSingleSyncWithService also reserves the run atomically, so the check-then-mutate gap
-	// the old pattern had between GetService and that mark can't reopen.
+	// the old pattern had between GetService and marking the job can't reopen.
 	service, origin, answered, answerErr := onDemandCustomValuesRun(e, orchestrator, syncType, session, debug,
 		func() Service {
 			svc := NewHouseholdCustomFieldValuesSync(e.App, orchestrator.BaseClient())

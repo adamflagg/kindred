@@ -220,9 +220,9 @@ function jobStatus(
 /**
  * True when the orchestrator is running one of its OWN sequences. Those run the
  * same services, so without this a 3 a.m. daily sync would render as an
- * operator's refresh. `_current_run` is present for exactly the four run types
- * `GetCurrentRunProgress` knows about, which is every one except
- * `RunSyncSequence`.
+ * operator's refresh. `_current_run` is present for exactly the three run types
+ * `GetCurrentRunProgress` knows about. `RunSyncSequence`, the hourly run and
+ * Sunday's custom-values pass never set it.
  */
 export function orchestratorRunInFlight(status: SyncStatusResponse | null | undefined): boolean {
   if (!status) return false
