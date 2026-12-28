@@ -262,6 +262,11 @@ describe('LodgingMap', () => {
     expect(screen.getByText('Cedar 1')).toBeInTheDocument()
   })
 
+  it("keeps an open popover under the page's stuck tab row", () => {
+    render(<LodgingMap parties={[]} units={UNITS} year={2026} />)
+    expect(screen.getByTestId('map-canvas')).toHaveClass('isolate')
+  })
+
   it('has no unplaced rail beside the canvas', () => {
     render(<LodgingMap parties={[]} units={UNITS} year={2026} />)
     expect(screen.queryByTestId('map-unplaced-rail')).not.toBeInTheDocument()

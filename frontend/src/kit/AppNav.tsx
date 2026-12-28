@@ -1,6 +1,8 @@
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
+
+import { heldTabsContext } from './heldTabs'
 
 /**
  * App navigation chrome: the top bar, its links and menu triggers, the secondary bar, the sticky
@@ -189,26 +191,139 @@ export function SubBarGroup({
   return <div className={SUB_BAR_GROUP[variant]}>{children}</div>
 }
 
-/** Sticky region holding a page's tabs and filters. */
+/**
+ * The held region as a band across the whole window, like the bar above it: the page's own colour, solid, and the
+ * tab row's own line carried on to both ends. Its content stays in the page's column. Each is a shadow cut to the
+ * row's height, because a box this wide would let the page scroll sideways. Not on paper.
+ */
+const HELD_BAND = [
+  'before:absolute before:inset-0 before:-z-10 before:bg-background before:shadow-[0_0_0_100vmax] before:shadow-background before:[clip-path:inset(0_-100vmax)] print:before:hidden',
+  'after:absolute after:inset-x-0 after:bottom-0 after:h-px after:shadow-[0_0_0_100vmax] after:shadow-border/50 after:[clip-path:inset(0_-100vmax)] print:after:hidden',
+].join(' ')
+
+/** Whether a sticky element is held `top` px down the window. Never, where no `top` is given. */
+function useHeld(top: number | undefined) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (top === undefined || el === null) return undefined
+    // One px past the line it sticks at, so sticking there takes it over the edge. The other edges never cut it.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const last = entries.at(-1)
+        if (last !== undefined) setHeld(last.boundingClientRect.top < top + 1)
+      },
+      { rootMargin: `-${String(top + 1)}px 100% 100% 100%`, threshold: 1 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [top])
+  return { ref, held: held && top !== undefined }
+}
+
+const ANCHOR = 'overflow-anchor'
+
+/**
+ * A tab clicked while its row is held opens at its start: the page goes to where the row just begins to stick, so the
+ * row stays where it is and the tab's first line is right under it. It scrolls once the new tab is drawn and before
+ * the window shows it. Only a click on a tab does this: Back, a reload and a link from elsewhere land as they did.
+ */
+function useOpenAtStart(
+  row: RefObject<HTMLDivElement | null>,
+  held: boolean,
+  headerHeight: number | undefined
+) {
+  const clicked = useRef<string | null>(null)
+  const start = useRef(0)
+  // The new tab can be too short to scroll that far, for good or while it loads. Then the row keeps the page long
+  // enough. At the top of the page this can go without moving anything.
+  const [room, setRoom] = useState(false)
+  useEffect(() => {
+    if (!room) return undefined
+    const release = () => document.body.style.removeProperty(ANCHOR)
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - start.current) > 1) release()
+      if (window.scrollY <= 0) setRoom(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      release()
+    }
+  }, [room])
+  const tabs = useMemo(
+    () =>
+      headerHeight === undefined
+        ? null
+        : {
+            opening: (tab: string) => {
+              clicked.current = held ? tab : null
+              if (held) setRoom(true)
+            },
+            opened: (tab: string) => {
+              const el = row.current
+              if (clicked.current !== tab || el === null) return
+              clicked.current = null
+              // Its own place in the page, which a held row does not report.
+              el.style.position = 'static'
+              const place = el.getBoundingClientRect().top + window.scrollY
+              el.style.position = ''
+              start.current = Math.ceil(place - headerHeight)
+              // A line the tab draws late would scroll the page by its height, to keep what is under it in place.
+              document.body.style.setProperty(ANCHOR, 'none')
+              window.scrollTo({ top: start.current, behavior: 'instant' })
+            },
+          },
+    [row, held, headerHeight]
+  )
+  return { tabs, room: room && headerHeight !== undefined }
+}
+
+/**
+ * Sticky region holding a page's tabs and filters. The app header is sticky too and covers the top of the window:
+ * give `headerHeight` (`useAppChromeHeight`) to keep the region in view under it. Without it the region scrolls
+ * away behind the header. While it is held there it runs the full width of the window, and a `PageTab` clicked in it
+ * opens at its start.
+ */
 export function StickyNav({
   printHidden = false,
   appChrome = false,
+  headerHeight,
   children,
 }: {
   readonly printHidden?: boolean
   readonly appChrome?: boolean
+  readonly headerHeight?: number
   readonly children: ReactNode
 }) {
+  const { ref, held } = useHeld(headerHeight)
+  const { tabs, room } = useOpenAtStart(ref, held, headerHeight)
   return (
     <div
+      ref={ref}
       {...(appChrome ? { 'data-app-chrome': true } : {})}
-      className={
-        printHidden
-          ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
-          : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
-      }
+      className={[
+        'bg-background/95 sticky top-0 backdrop-blur-sm',
+        // Held in view it goes over a list's own sticky head (z-10), and under the band's menus (z-20).
+        held ? 'z-11' : 'z-10',
+        printHidden ? 'print:hidden' : '',
+        // On paper it keeps its own place: under the header, it would cover a line of a page printed while scrolled.
+        headerHeight === undefined ? '' : 'print:static',
+        held ? HELD_BAND : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={headerHeight === undefined ? undefined : { top: headerHeight }}
     >
-      {children}
+      <heldTabsContext.Provider value={tabs}>{children}</heldTabsContext.Provider>
+      {room && (
+        <div
+          data-tab-room
+          className="pointer-events-none absolute top-0 left-0 w-px print:hidden"
+          style={{ height: `calc(100vh - ${String(headerHeight)}px)` }}
+        />
+      )}
     </div>
   )
 }
