@@ -597,7 +597,7 @@ describe('dedupeAdultNames -- kindred#2180', () => {
     expect(run.sharedSurname).toBe('Johnson')
   })
 
-  it('leaves two different surnames alone -- 205 of 340 households look like this', () => {
+  it('leaves two different surnames alone -- most households with two or more adults look like this', () => {
     const run = dedupeAdultNames([
       { adult_number: 1, display_name: 'Olivia Johnson' },
       { adult_number: 2, display_name: 'Noah Garcia' },

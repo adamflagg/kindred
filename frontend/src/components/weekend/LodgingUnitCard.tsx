@@ -358,7 +358,7 @@ export interface LodgingUnitCardProps {
    * the bathroom need and many registrations ask for one, so a
    * list narrowed to "what fits" would be empty most of the time.
    * `placementCandidates` annotates and orders them instead, and carries the
-   * arithmetic — including why the supply figure read 6 until 2026-08-20.
+   * arithmetic — including why the supply looked far smaller until 2026-08-20.
    */
   unplacedParties?: RosterPartyRow[]
   /**
@@ -682,8 +682,8 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   // spelling, the split would have had to find all three.
   //
   // A LIST since kindred#2381. A merged container draws in place of its rooms,
-  // so every write-in beneath it lands on this card — several of them on some
-  // 2026 buildings — and each entry pairs the occupant with
+  // so every write-in beneath it lands on this card — several of them on one
+  // 2026 building — and each entry pairs the occupant with
   // the row that holds it, so the card's own X can name that row and no other.
   const writeIns = writeInEntries(unit)
   // Renamed from `held` with kindred#2432, and the rename is the point: this
@@ -1031,7 +1031,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * resolved by `needsFit.ts` against the SERVER's resolved coverage rather
    * than the unit's own row. Most of the 2026 family-pool
    * containers record `has_power = 0` while every leaf beneath them has
-   * power, so judging a building by the raw flag would mark twelve
+   * power, so judging a building by the raw flag would mark
    * entirely-powered buildings unpowered. The TITLE ROW's own plug reads the
    * same resolved field since kindred#2072's T2.
    *
@@ -1241,7 +1241,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
     unit.bathroom !== undefined && unit.bathroom !== 'none' && unit.bathroom !== 'unknown'
 
   /* `power_coverage`, NEVER the raw `has_power` — see `needsFit` above.
-     The raw flag drew no plug on twelve entirely-powered buildings, and
+     The raw flag drew no plug on entirely-powered buildings, and
      T2 would have made that the first thing staff read.
 
      PRESENCE again, so `some` draws the plug: the mark says the
@@ -1264,9 +1264,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
      ⚠️ `ac_coverage`, NEVER THE RAW `has_ac` — kindred#2502, and the
      LAST of this row's three marks to move. The plug above it made the
      same move at kindred#2072 for the same reason, and the server's own
-     count is the measurement: `_resolve_ac_coverage` records that SEVEN
-     of the 15 production containers carry `has_ac = 0` with AC-bearing
-     rooms, so the raw read drew no snowflake on seven buildings that
+     count is the measurement: `_resolve_ac_coverage` records that about
+     half the production containers carry `has_ac = 0` with AC-bearing
+     rooms, so the raw read drew no snowflake on buildings that
      are air-conditioned throughout.
 
      It was also a CONTRADICTION rather than only an omission. #2502

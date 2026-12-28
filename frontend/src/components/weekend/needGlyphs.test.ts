@@ -102,7 +102,7 @@ describe('needCoverage — where each need reads its supply', () => {
   it('reads power off the resolved coverage, never the raw has_power flag', () => {
     // Most of the 2026 family-pool containers record `has_power = 0`
     // while every leaf beneath them has power. `rosterAttention` read the raw
-    // flag and marked those twelve unpowered; this is that bug's fix.
+    // flag and marked them unpowered; this is that bug's fix.
     const container = unit({ has_power: false, power_coverage: 'all' })
     expect(needCoverage('power', party(), container)).toBe('all')
   })
@@ -122,7 +122,7 @@ describe('needCoverage — where each need reads its supply', () => {
     // since kindred#2327 it is not even the supply column: the server grades
     // `ramp_coverage` from `is_accessible`, so a cabin whose ramp reaches the
     // door but is not accessible inside answers `none` while `has_ramp` still
-    // reads `'yes'`. Three production rows are exactly that.
+    // reads `'yes'`. Some production rows are exactly that.
     const rampButNotAccessible = unit({ has_ramp: 'yes', ramp_coverage: 'none' })
     expect(needCoverage('step_free', party(), rampButNotAccessible)).toBe('none')
   })

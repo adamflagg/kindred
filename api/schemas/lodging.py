@@ -659,7 +659,8 @@ class LodgingUnitSummary(BaseModel):
     # because a `has_ramp = 'yes'` row that is not accessible is the exact
     # divergence staff reconcile at leisure. Blank means NOT ASSESSED (most
     # production rows) and is never coerced to "no"; it is a STRING, so
-    # `'no'` is truthy and a boolean read of it inverts those cabins.
+    # `'no'` is truthy and a boolean read of it inverts the cabins
+    # assessed as having no ramp.
     has_ramp: RampAssessment = ""
     # THE STEP-FREE GRADE, and the fourth twin of `power_coverage` --
     # `AmenityCoverage`, resolved over the same leaf walk, defaulting to
@@ -1505,7 +1506,7 @@ class RosterCounts(BaseModel):
     # different facts with different remedies, which is why staff housing
     # gets its own count rather than folding into "not available".
     #
-    # Counted rather than dropped silently: units_total shrinking by 21 with
+    # Counted rather than dropped silently: units_total shrinking with
     # nothing on the surface explaining it reads as data loss to a staff
     # member who knows how many cabins the property has.
     units_staff_housing: int = 0

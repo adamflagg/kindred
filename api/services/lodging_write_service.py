@@ -523,8 +523,8 @@ class LodgingWriteService:
         row `guardDraftAssignmentGrain` refuses) or when every unit it names
         has been deleted (it places nobody, and a relation id with no record
         behind it can fail the create outright). Both are counted so the
-        caller can say so; silently copying 60 of 62 rows would show up only
-        as a board with two families missing.
+        caller can say so; silently copying all but two rows would show up
+        only as a board with two families missing.
 
         The count and the creates are separate round trips, so they RACE, the
         same way `place_party`'s find-then-create does. Two staff seeding the
@@ -584,8 +584,8 @@ class LodgingWriteService:
                 # asked for the copy.
                 "source": str(getattr(row, "source", "") or ""),
                 # A seed is not a staff decision. staff_touched answers "has a
-                # human moved this party?" and is one-way, so marking all 62
-                # rows touched would answer it wrong for the whole weekend at
+                # human moved this party?" and is one-way, so marking every
+                # row touched would answer it wrong for the whole weekend at
                 # once. place_party sets it when someone actually drags.
                 "staff_touched": False,
             }
@@ -628,7 +628,7 @@ class LodgingWriteService:
         it has put rows in the scenario ITSELF; a bare "are there rows?" would
         answer yes to its own output and report every later failure as a race,
         swallowing the upstream status of a genuinely broken create. Past the
-        first row is most of a 62-row weekend.
+        first row is nearly all of a full weekend.
 
         `held > copied` still catches a real race detected part-way, which
         interleaving makes possible: two callers walking the same mirror list

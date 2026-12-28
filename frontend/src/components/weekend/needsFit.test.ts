@@ -56,8 +56,7 @@ describe('worseOf', () => {
    * entry. That symbol was deleted by kindred#2072, and the claim had already
    * been false since kindred#2224 added the fridge entry. The table is
    * `needGlyphs.NEED_GLYPHS` now and carries four, and `resolveDragFit`
-   * grades all four — the `HATCHED_NEEDS` subset that once narrowed it to
-   * three is gone (kindred#2528). The direct test stays for the reason its
+   * grades three of them, leaving step-free out (kindred#2639). The direct test stays for the reason its
    * twin in `needsFit.ts` gives: it is the one that still holds if the scope
    * ever shrinks back to one.
    */

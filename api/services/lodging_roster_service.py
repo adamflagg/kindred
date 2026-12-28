@@ -564,7 +564,7 @@ def _request_blocks(values: Sequence[RequestValueRow]) -> list[RequestTextBlock]
     * A repeated answer collapses to ONE entry naming EVERY contributor. Over
       a third of (household, field) sibling groups are exact duplicates --
       one parent's answer copied onto each child's record -- so rendering it
-      twice is noise, while dropping a name misstates who asked. The other 83
+      twice is noise, while dropping a name misstates who asked. The others
       genuinely disagree and stay separate.
     * Blocks follow `REQUEST_TEXT_SOURCES`: family-authored first, staff notes
       last. Entries within a block sort by contributor then text, so the
@@ -1272,7 +1272,7 @@ def write_in_covers(
     THE DESCENDANT STEP RETURNS ALL OF THEM (kindred#2381), and that is the
     arity fix. A merged container draws in place of its rooms, so returning the
     first match dropped every other occupant off the board -- several of them on
-    some 2026 containers -- and made each clear look like a
+    one 2026 container -- and made each clear look like a
     failed click as the card re-resolved to the next room.
 
     ⚠️ AND SO DOES THE OWN STEP, WHICH THIS DOCSTRING USED TO CALL
@@ -4551,7 +4551,7 @@ class LodgingRosterService:
           multi-option selects, and many answers say the need is *"not CPAP
           related"* -- narrative presence reads those as power (kindred#1875).
         * `needs_private_bathroom` came from `FAM CAMP-bathroom` alone, so it
-          missed `Adult-Bathroom` and those same 75 bathroom answers.
+          missed `Adult-Bathroom` and those same bathroom answers.
         * `accommodation_is_mandatory` came from `not opt_out_vip` (a since-
           retired Yes-pole column), which was OR'd across household members
           and inverted on conflict (kindred#1874).
@@ -4621,7 +4621,7 @@ class LodgingRosterService:
         #
         # A NON-combined container is still excluded, for the original reason:
         # it carries a whole-building aggregate its rooms already report, and
-        # counting both double-counts spots (408 vs a true 389). What changed is
+        # counting both double-counts spots. What changed is
         # that "container" stopped being the same question as "not drawn".
         #
         # Owner ruling, kindred#2041: a container's `sleeps` is a DELTA over

@@ -295,8 +295,8 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     // The direction staff actually see move: kindred#2500 carries the VALUES
     // forward across a season roll and clears only the flag, so an
     // unconfirmed row holds last season's confirmed value. Suppressing it
-    // said "we cannot tell whether this cabin has power" about every cabin
-    // on the property, all of which demonstrably have it.
+    // said "we cannot tell whether this cabin has power" about cabins
+    // that demonstrably have it.
     const a = partyAttention(
       party({ flags: { needs_power: true } }),
       unit({ is_confirmed: false, has_power: true, power_coverage: 'all' })

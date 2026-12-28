@@ -13,7 +13,7 @@
  *
  * The disagreement was not cosmetic. Most of the 2026 family-pool
  * containers record `has_power = 0` while every leaf beneath them has power,
- * so the roster called twelve entirely-powered buildings unpowered while the
+ * so the roster called entirely-powered buildings unpowered while the
  * board's drag-time hatch called the same building fine. Rulings 3 and 4 need
  * ONE grading for all four needs, so this is it, and the tables above call it
  * rather than a fourth being added beside them.
@@ -263,7 +263,7 @@ export const NEED_GLYPHS: readonly NeedGlyphSpec[] = [
     explainSources: ['cpap_info'],
     // `power_coverage`, never the raw `has_power`. Most of the 2026
     // family-pool containers record `has_power = 0` while every leaf beneath
-    // them has power, so the raw flag marks twelve entirely-powered buildings
+    // them has power, so the raw flag marks entirely-powered buildings
     // unpowered — which is precisely the bug `rosterAttention` carried until
     // it started calling this module. `?? 'unknown'` is the Pydantic-default
     // gotcha, not a guess: a field with a default renders optional here.
@@ -402,8 +402,8 @@ export function needExplainTexts(
  * `is_accessible`, which a bool cannot leave unanswered, so what reaches this
  * branch now is the EMPTY AGGREGATION alone — a container with no active room,
  * or a bathroom nobody recorded. `fits` would still be a claim, so the ruling
- * below is unaffected; the branch is simply far rarer than the numbers in this
- * comment describe.
+ * below is unaffected; the branch is simply far rarer than it was when the
+ * measurement below was taken.
  *
  * ⚠️ AN UNPLACED PARTY IS A DIFFERENT CASE AND IS NOT GRADED HERE. No unit
  * means nothing to be unconfirmed ABOUT; `resolveNeedGlyphs` short-circuits to

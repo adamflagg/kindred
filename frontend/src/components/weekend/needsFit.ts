@@ -52,8 +52,8 @@ export type NeedsFit = (typeof FIT_ORDER)[number]
  * could distinguish "worst wins" from "the last dimension wins" — the
  * combining rule would otherwise have shipped untested, so it was pinned
  * directly. That table is `needGlyphs.NEED_GLYPHS` now and carries four, and
- * `resolveDragFit` below grades all four — the `HATCHED_NEEDS` subset that
- * once narrowed it to three is gone. The direct test stays, because it is the
+ * `resolveDragFit` below grades three of them: bathroom, power and fridge, with
+ * step-free left out (rule 4 there, kindred#2639). The direct test stays, because it is the
  * one that still holds if the scope ever shrinks back to one.
  */
 export function worseOf<T extends NeedsFit>(a: T, b: T): T {
@@ -216,8 +216,9 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
 /**
  * Is this cabin a conflict, a match, or neither, for the family in flight?
  *
- * FOUR NEEDS, not three. The mark grades what the glyphs draw — the narrowed
- * `HATCHED_NEEDS` that left `bathroom` out is gone, and with it the argument
+ * THREE NEEDS: bathroom, power and fridge. The mark grades what the glyphs
+ * draw, step-free excepted (rule 4). The older narrowed `HATCHED_NEEDS`, which
+ * left `bathroom` out, is gone, and with it the argument
  * that a board hatched almost everywhere says nothing: that argument was about
  * a mark that could only ever be negative, and half of this one is positive.
  *
@@ -257,11 +258,10 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
  *    active leaf to answer at all — plus a bathroom nobody recorded. Still
  *    reachable, and still the right reading; far rarer.
  *
- *    ⚠️ THAT MAKES THE HATCH LOUDER, DELIBERATELY. A cabin that is simply not
- *    accessible now grades `none` where it used to grade `unknown`, so a
- *    step-free household hatches against it instead of passing over it in
- *    silence. That is the ruling, not a side effect: staff asked to know what
- *    is in fact accessible.
+ *    ⚠️ THAT MADE THE HATCH LOUDER FOR A TIME, AND RULE 4 REVERSED IT. A cabin
+ *    that is simply not accessible grades `none` where it used to grade
+ *    `unknown`, so a step-free household hatched against it until
+ *    kindred#2639 took step-free out of this grading.
  *
  * 3. CAPACITY GATES THE MATCH AND NEVER CAUSES A CONFLICT. A full cabin is not
  *    a bad cabin, it is a cabin with nothing left in it. Measured before it was

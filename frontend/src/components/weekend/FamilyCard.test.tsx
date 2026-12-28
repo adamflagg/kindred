@@ -1278,8 +1278,8 @@ describe('FamilyCard — last year’s housing', () => {
   /*
    * A COMMON CASE. Many of 2026's registered households have no 2025
    * cabin, and "" covers three different facts (first-timer, skipped a year,
-   * last here before 2022 when `cabin_assignment` was blank on all 1,433
-   * rows). None of them is "nobody assigned them", so none of them gets a
+   * last here before 2022 when `cabin_assignment` was blank on every
+   * row). None of them is "nobody assigned them", so none of them gets a
    * placeholder, an em dash, or a "First year" label.
    *
    * ⚠️ THE REVIEW ARTIFACT DRAWS A DIMMED EM DASH HERE. This is one of the
@@ -1984,7 +1984,7 @@ describe('FamilyCard — Returning / First-time is a 20px icon, bottom right (R3
 
 describe('FamilyCard — the child-under-two mark (staff ruling, 2026-08-21)', () => {
   // COMPUTED server-side from the children's birthdates against the session
-  // start — `has_infant` beside it is form-declared and 0 across all 3,923
+  // start — `has_infant` beside it is form-declared and 0 across all
   // production family_camp_registrations rows on family weekends. The mark is
   // UNGRADED, like Returning/First-time: it has no unit coverage side and no
   // red/unmet state, so it is not a fifth NEED_GLYPHS entry.

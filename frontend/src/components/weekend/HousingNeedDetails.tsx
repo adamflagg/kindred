@@ -290,16 +290,13 @@ export function HousingNeedDetails({
   // `seenTexts` with `accommodation_explain`, and a later `fridge` or
   // `step_free` row (both read the same field through `needExplainTexts`)
   // rendered with zero text instead of one paragraph. That combination is
-  // LATENT rather than live, but not because every household is gated:
-  // `AccessibilityFlagSummary`'s own schema comment (`api/schemas/lodging.py`)
-  // documents `needs_fridge`/`needs_step_free` as NOT GATED on
-  // `needs_accommodation` as a CODE decision, and on the 2026 roster fridge
-  // IS fully gated but step-free is NOT: some step-free households raise no
-  // `needs_accommodation` at all. What actually keeps this latent is
-  // narrower: the rostered ungated households have an EMPTY
-  // `accommodation_explain` and narrate through
-  // `bathroom_explain` instead, so there is currently nothing in that field
-  // for a poisoned `seenTexts` to swallow -- no household hits the failing
+  // LATENT rather than live: `AccessibilityFlagSummary`'s own schema comment
+  // (`api/schemas/lodging.py`) documents `needs_fridge`/`needs_step_free` as
+  // NOT GATED on `needs_accommodation` as a CODE decision, but since
+  // kindred#2572 every 2026 household raising either flag also raises
+  // `needs_accommodation`. The ungated households have an EMPTY
+  // `accommodation_explain` and narrate through `bathroom_explain` instead,
+  // which no longer raises step-free, so no household hits the failing
   // combination. Nothing in the data model enforces
   // that emptiness, though -- the Family Camp Information form is a
   // re-submittable, per-child "drift engine"

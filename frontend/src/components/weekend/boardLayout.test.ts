@@ -832,9 +832,9 @@ describe('buildBoard — consent flagging on ELIGIBILITY, not the gate', () => {
   })
 
   it('IGNORES the registration gate: a yes_share gate resolved to declined still flags', () => {
-    // The direction the old rule was blind to, and the larger one — 12
-    // households said yes at registration then declined on the form, plus 39
-    // more from maybe_mutual. The board read them as permissive.
+    // The direction the old rule was blind to, and the larger one:
+    // households said yes at registration then declined on the form, and more
+    // did so from maybe_mutual. The board read them as permissive.
     const slot = shared(['declined', 'open'], 'yes_share').areas[0]?.slots[0]
     expect(slot?.consent?.declinedCount).toBe(1)
   })

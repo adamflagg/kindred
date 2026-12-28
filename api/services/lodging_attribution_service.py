@@ -159,7 +159,7 @@ class LodgingAttributionService:
         its ten year-scoped reads before it knows whether it needs them; there
         is no reason for this to.
 
-        ONE READ PER CANDIDATE WEEKEND, not one per queue row. The eight live
+        ONE READ PER CANDIDATE WEEKEND, not one per queue row. The live
         2026 rows share a handful of weekends between them, so reading per row
         would re-pay four session-scoped reads for every row naming the same
         weekend. Bounded by the same semaphore `build_summary` uses, for the

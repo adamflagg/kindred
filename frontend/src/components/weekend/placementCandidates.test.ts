@@ -175,7 +175,7 @@ describe('candidateFit', () => {
   it('reads power off the leaf-resolved coverage, never the container row own flag', () => {
     // Most of the 2026 family-pool containers record
     // `has_power = 0` while every leaf beneath them has power. Judging by the
-    // raw flag would mark twelve entirely-powered buildings unpowered.
+    // raw flag would mark entirely-powered buildings unpowered.
     const result = candidateFit(
       party({ flags: { needs_power: true } }),
       unit({ has_power: false, power_coverage: 'all', is_container: true, is_combined: true }),

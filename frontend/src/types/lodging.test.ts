@@ -512,7 +512,7 @@ const _exhaustiveLodgingUnit: Required<LodgingUnitRow> = {
   // `CloudOff` on the AND-policy's complement.
   weatherized_coverage: 'none',
   // THREE-VALUE select plus blank, never a bool. `'no'` is a TRUTHY string, so
-  // anything filtering this on truthiness renders the glyph on the four cabins
+  // anything filtering this on truthiness renders the glyph on the cabins
   // staff assessed as having no ramp. PROVENANCE ONLY since kindred#2327 —
   // nothing grades from it; it is the record of the cabins staff walked.
   has_ramp: '',

@@ -270,7 +270,7 @@ function worstCard(cards: readonly LodgingUnitRow[]): LodgingUnitRow | undefined
  * That made the grade a coin flip AND put it at odds with the other two
  * surfaces that grade the same family. `LodgingUnitCard` grades its occupants
  * against the card it drew, and `MapUnitPopover` calls `partyAttention` with
- * the map's drawn unit — for a combined house, the container. Seven 2026
+ * the map's drawn unit — for a combined house, the container. Some 2026
  * placements resolved to a different unit here than on those two. No verdict
  * differed on that data, but only by luck: every container and every leaf
  * resolves `power_coverage: 'all'`, while some containers have leaves that
@@ -432,8 +432,8 @@ export interface AttentionSection {
  * Group parties by attention level, most urgent first, dropping empty levels.
  *
  * Returns a single section when the whole roster shares one state — an
- * untouched adult weekend is 123 unplaced parties, and heading that with
- * "Needs a cabin (123)" tells the reader nothing they cannot already see.
+ * untouched adult weekend is all unplaced parties, and heading that with
+ * "Needs a cabin" and the full count tells the reader nothing they cannot already see.
  * Callers use `length > 1` to decide whether to draw section headers.
  */
 export function attentionSections(
@@ -545,7 +545,7 @@ export function cabinsWithoutSleeps(units: LodgingUnitRow[]): string[] {
  * unknown. Inactive leaves are skipped in both directions: a retired room adds
  * no beds and must not park its house in the unmeasured list forever.
  *
- * Leaves are NOT additionally filtered by inventory class, deliberately. Six
+ * Leaves are NOT additionally filtered by inventory class, deliberately. Some
  * active `staff_default` leaves sit under active containers in production and
  * the backend's sum has counted their beds since kindred#2041 — a family
  * holding the whole house holds that room too, which is what "combined" means.

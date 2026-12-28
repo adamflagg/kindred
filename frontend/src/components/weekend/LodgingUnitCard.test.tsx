@@ -407,7 +407,7 @@ describe('LodgingUnitCard', () => {
   it('draws a staff room rather than hiding it, and no longer badges it', () => {
     // Staff reason about adjacency; hiding a held room makes the site look
     // smaller than it is — THAT half is unchanged and is what this test now
-    // protects. The `Staff` badge itself is struck (kindred#2072): all 25
+    // protects. The `Staff` badge itself is struck (kindred#2072): all
     // staff units fail `isPlanningInventory`, so no staff card is ever drawn
     // on this board and the badge could not appear. It survives on the map and
     // the units admin table, where such a card does exist.
@@ -1107,7 +1107,7 @@ describe('LodgingUnitCard — no shared-space ring (#2179)', () => {
  *
  * A whole describe block went with it, and that is worth stating rather than
  * leaving as a silent deletion. `One-family space` warned when a second party
- * landed in a unit classified `single_party`; it NEVER FIRED, because all 23
+ * landed in a unit classified `single_party`; it NEVER FIRED, because all the
  * room-sharing cards in the registry are classified `shareable`, and staff
  * know which spaces hold one family.
  *
@@ -2889,7 +2889,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
    *
    * The plug two lines above it moved to a resolved coverage field at
    * kindred#2072, for a reason stated in the card itself: the raw flag drew no
-   * plug on twelve entirely-powered buildings. AC had no resolver at all until
+   * plug on entirely-powered buildings. AC had no resolver at all until
    * this branch added one, so it kept the raw read and kept the bug — and the
    * server's own count is the measurement, not an analogy:
    * `_resolve_ac_coverage` records that about half the production containers
@@ -3217,7 +3217,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
      * THE CARD, which is why it is fixed in the same change rather than after
      * it. Most of the 2026 family-pool containers record
      * `has_power = 0` while every leaf beneath them has power. The amenity
-     * strip rendered the raw flag, so those twelve drew no plug; moving that
+     * strip rendered the raw flag, so those drew no plug; moving that
      * to the title row would have made the wrong answer the first thing staff
      * read. `power_coverage` is already on the wire and is what `needsFit` and
      * `needGlyphs` have always used.

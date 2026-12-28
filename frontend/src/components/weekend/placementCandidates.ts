@@ -52,9 +52,8 @@
  * drag-time hatch. Since kindred#2072 both read ONE grading, `needGlyphs.ts`,
  * so a (need, party, cabin) triple can no longer get two answers. What still
  * differs is SCOPE, and each scope is written down where it lives: the hatch
- * grades three needs (bathroom would hatch most cards on any pick-up — nearly
- * all before #2501 and #2502 moved the axis and resolved the containers),
- * this grades all four plus capacity.
+ * grades three needs (bathroom, power and fridge; step-free is left out,
+ * kindred#2639), this grades all four plus capacity.
  *
  * ⚠️ AND ONE READING, which is this module's own contribution to that
  * consolidation. A candidate has NO PLACEMENT, so its bathroom must be graded
@@ -153,8 +152,8 @@ interface DimensionVerdict {
  *
  * `effectiveSleeps` walks a container's leaves and `writeInDemand` reduces the
  * cover list; neither reads the PARTY. `capacityVerdict` ran both from inside
- * `parties.map(...)`, so a modal over ~80 unplaced parties did 80 identical
- * passes — and `candidates` is memoised on the typed filter, so it re-ran on
+ * `parties.map(...)`, so a modal over the unplaced queue did one identical
+ * pass per party — and `candidates` is memoised on the typed filter, so it re-ran on
  * every keystroke in the search box.
  */
 export interface UnitCapacityReading {
