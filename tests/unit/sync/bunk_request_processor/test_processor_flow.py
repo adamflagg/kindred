@@ -9,7 +9,7 @@ This script tests each component of the bunk request processor
 to identify where hangs occur.
 
 Usage:
-    uv run python scripts/test/bunk_request_processor/test_processor_flow.py"""
+    uv run python tests/unit/sync/bunk_request_processor/test_processor_flow.py"""
 
 import asyncio
 import sys
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 # Add project root to path
-project_root = Path(__file__).resolve().parent.parent.parent.parent
+project_root = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(project_root))
 
 
