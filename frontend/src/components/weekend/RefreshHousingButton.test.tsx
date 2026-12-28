@@ -609,6 +609,34 @@ describe('RefreshHousingButton — failure', () => {
     expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
   })
 
+  it('says it failed when the last job did, though no poll saw that job running', async () => {
+    setStatus(
+      status({ family_camp_derived: { status: 'running', start_time: new Date().toISOString() } })
+    )
+    const { client } = renderButton()
+    await screen.findByText('Tamarack 1')
+
+    rosterFromServer = 'Tamarack 2'
+    await poll(
+      client,
+      status({
+        lodging_assignments: {
+          status: 'failed',
+          end_time: '2026-04-22T10:30:00.000Z',
+          error: '3 database operations failed',
+        },
+      })
+    )
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        'Housing refresh failed. The board still shows the previous data.'
+      )
+    )
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(screen.getByTestId('roster').textContent).toBe('Tamarack 1')
+  })
+
   it('surfaces a rejected POST as an error toast and returns to rest', async () => {
     setStatus(status())
     refreshFamilyCamp.mockRejectedValueOnce(new Error('Failed to refresh family camp housing'))

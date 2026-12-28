@@ -89,10 +89,12 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     // screen (kindred#2601).
     session: String(session.session_cm_id),
     onComplete: (outcome) => {
-      if (outcome === 'failed') {
+      if (outcome !== 'success') {
         // §4.4: the two jobs that touch anything staff sees run LAST and are
         // cheap, so an abort leaves the board exactly as it was. Nothing to
         // invalidate, nothing to explain — an error toast, same as summer.
+        // The very last one writes the cabins, so the board keeps its old ones
+        // when only that failed, too.
         toast.error('Housing refresh failed. The board still shows the previous data.')
         return
       }

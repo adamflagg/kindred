@@ -1472,6 +1472,34 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
     expect(screen.getByTestId('board-bunks').textContent).toBe('Bunk 4')
   })
 
+  /** The last job only clears out-of-date draft placements, after the new assignments have landed. */
+  it('still lands the refreshed bunks when only the last job failed', async () => {
+    const { client } = renderSummerShell()
+    await screen.findByText('Bunk 4')
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Bunking/i }))
+    await settlePress()
+    await poll(client, {
+      stranded_assignment_cleanup: {
+        status: 'running',
+        start_time: '2026-04-22T10:00:05.000Z',
+      },
+    })
+    bunksFromServer = 'Bunk 7'
+    await poll(client, {
+      stranded_assignment_cleanup: {
+        status: 'failed',
+        end_time: '2026-04-22T10:00:06.000Z',
+        error: 'database is locked',
+      },
+    })
+
+    await waitFor(() => expect(screen.getByTestId('board-bunks').textContent).toBe('Bunk 7'), {
+      timeout: 3000,
+    })
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
   /**
    * `POST /refresh-bunking` answers `{"status":"started"}` in milliseconds while
    * the chain runs for ~4.7 s, so `isPending` goes false long before the chain
