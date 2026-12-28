@@ -25,8 +25,8 @@ from tests.unit.api.services.test_pb_read import bare_to_thread_calls
 
 MAPPINGS = "normalized_mappings"
 OVERRIDES = "geo_overrides"
-NAMES = ["Riverside Elementary", "Hillcrest Middle", "Oak Valley High"]
-EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")
+NAMES = ["Ambergrove Elementary", "Bluestem Elementary", "Copperleaf Elementary"]
+EDITOR = Editor(email="pilar.birdsong@example.com", ip="203.0.113.7")
 
 type Rows = dict[str, list[dict[str, Any]]]
 
@@ -42,7 +42,7 @@ def signups(count: int) -> list[dict[str, Any]]:
             "normalized_value": NAMES[n % len(NAMES)],
             "original_value": NAMES[n % len(NAMES)].lower(),
             "confidence": 0.9,
-            "address_city": "Riverside",
+            "address_city": "Ambervale",
             "address_state": "CA",
             "address_country": "US",
         }

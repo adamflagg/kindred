@@ -342,7 +342,8 @@ class GeoService:
         """Every row that matches, 1,000 to a request, through the limit on PocketBase reads.
 
         The only place `get_full_list` is named here, so a read added later can't forget either. Writes don't
-        come this way, so a save never waits behind reads.
+        come this way, so what staff chose is saved without waiting behind reads. Finding the campers that a save
+        moves is a read, and takes its turn.
         """
         rows: list[Any] = await pb_read(
             self.pb.collection(collection).get_full_list, batch=PB_PAGE_SIZE, query_params=query_params
