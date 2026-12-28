@@ -12,16 +12,11 @@ import { formatShortDate } from '../../../kit/dates'
 import { KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { formatCount } from '../../../utils/numberFormat'
+import { calledFullName } from '../../../utils/nickname'
 import { listedSessionName } from '../../../utils/sessionName'
 import { DELTA_INK } from '../../../utils/deltaTokens'
-import type { ApiRecentSignupLine, ApiRecentSignups } from '../../../types/api-types'
+import type { ApiRecentSignups } from '../../../types/api-types'
 import { Card, CardHead } from '../../../kit/CardSurface'
-
-function displayName(line: ApiRecentSignupLine): string {
-  // An empty preferred name falls back to the first name, so `||`, not `??`
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-  return `${line.preferred_name || line.first_name} ${line.last_name}`.trim()
-}
 
 export function RecentSignupsCard({
   data,
@@ -78,7 +73,7 @@ export function RecentSignupsCard({
                 to={keepSeason(`/camper/${String(line.person_id)}`, search)}
                 className="text-foreground font-semibold hover:underline"
               >
-                {displayName(line)}
+                {calledFullName(line)}
               </Link>
             )
             return (

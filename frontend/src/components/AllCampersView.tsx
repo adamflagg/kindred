@@ -226,14 +226,24 @@ export default function AllCampersView() {
   const retryList = () => {
     if (campersError) void refetchCampers()
     if (sessionsError) void refetchSessions()
+    if (bunksError) void refetchBunks()
   }
 
   // Fetch bunks for filtering
-  const { data: bunksData, isLoading: bunksLoading } = useQuery({
+  const {
+    data: bunksData,
+    isLoading: bunksLoading,
+    error: bunksError,
+    refetch: refetchBunks,
+  } = useQuery({
     queryKey: ['all-bunks-with-plans', currentYear],
     queryFn: () => fetchBunksWithPlansForYear(currentYear),
     enabled: allSessions.length > 0,
   })
+
+  // Without them nobody can say who needs a cabin, so no figure of the assigned or unassigned shows. A later refresh
+  // that fails keeps them.
+  const cabinsUnread = bunksError !== null && bunksData === undefined
 
   const allBunks = useMemo(() => {
     if (!bunksData) return []
@@ -569,7 +579,14 @@ export default function AllCampersView() {
         </ToolbarRow>
       </PageBandFrame>
 
-      {!listError && (campersError ?? sessionsError) && <FailedLine onRetry={retryList} />}
+      {!listError && (campersError ?? sessionsError ?? (bunksData && bunksError)) && (
+        <FailedLine onRetry={retryList} />
+      )}
+      {!listError && cabinsUnread && (
+        <FailedLine onRetry={retryList}>
+          Couldn't load the cabins, so the list can't say for sure who still needs one.
+        </FailedLine>
+      )}
 
       {/* Results Section */}
       {listError ? (
@@ -579,7 +596,7 @@ export default function AllCampersView() {
           {/* Results Header */}
           <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
             <div className="flex min-h-8 items-center gap-3">
-              {!listPending && (
+              {!listPending && !(cabinsUnread && filterBunk === 'unassigned') && (
                 <>
                   <span className="font-display text-forest-800 dark:text-forest-200 text-2xl font-bold">
                     {filteredCampers.length}
@@ -599,7 +616,7 @@ export default function AllCampersView() {
 
             <div className="flex items-center gap-3">
               {/* Quick stats */}
-              {!listPending && !hasActiveFilters && !searchTerm && (
+              {!listPending && !cabinsUnread && !hasActiveFilters && !searchTerm && (
                 <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
                   <span>{mergedCampers.length - unassignedCount} assigned</span>
                   <span className="text-stone-300 dark:text-stone-600">|</span>

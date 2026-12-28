@@ -33,6 +33,7 @@ import {
 } from '../utils/friendGroupRules'
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
+import { calledFullName, matchesPersonName } from '../utils/nickname'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
@@ -133,9 +134,7 @@ function AddMemberPicker({
   const candidates = useMemo(
     () =>
       sessionCampers.filter(
-        (c) =>
-          !getCamperLockGroup(c.person_cm_id) &&
-          (c.name ?? '').toLowerCase().includes(filter.toLowerCase())
+        (c) => !getCamperLockGroup(c.person_cm_id) && matchesPersonName(c, filter)
       ),
     [sessionCampers, getCamperLockGroup, filter]
   )
@@ -517,10 +516,7 @@ function LockGroupPanel({
   const getMemberDisplayName = (member: ExpandedMember): string => {
     const person = member.expand?.attendee?.expand?.person
     if (person) {
-      // A name that is not on file is '', never missing
-      const firstName = (person.preferred_name ?? '') || (person.first_name ?? '')
-      const lastName = person.last_name ?? ''
-      return `${firstName} ${lastName}`.trim() || `Camper ${person.cm_id}`
+      return calledFullName(person) || `Camper ${person.cm_id}`
     }
     return `Attendee ${member.attendee}`
   }

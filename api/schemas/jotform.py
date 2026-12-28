@@ -116,6 +116,8 @@ class JotformQueueItem(BaseModel):
 class JotformGuest(BaseModel):
     person_cm_id: int
     display_name: str
+    # First and last name when `display_name` leads with a nickname, else "": typing it finds the guest too.
+    legal_name: str = ""
     session_cm_id: int
     has_submission: bool = False
 

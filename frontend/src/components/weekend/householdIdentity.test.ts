@@ -730,6 +730,18 @@ describe('partySearchText', () => {
     expect(text).toContain('noah johnson')
   })
 
+  it('finds somebody by the first name their nickname stands in for', () => {
+    // The card says Rook Rook and Immy Rook; staff may only know the first names.
+    const text = partySearchText(
+      party({
+        adults: [{ adult_number: 1, display_name: 'Rook Rook', legal_name: 'Bruno Rook' }],
+        children: [{ person_cm_id: 9001, display_name: 'Immy Rook', legal_name: 'Imogen Rook' }],
+      })
+    )
+    expect(text).toContain('Bruno Rook')
+    expect(text).toContain('Imogen Rook')
+  })
+
   it('leads with the identity the card shows, not CampMinder salutation', () => {
     // kindred#2084: `display_name` is the mailing_title salutation and
     // disagreed with the attending-adult list on about a quarter of 2026 households.

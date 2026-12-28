@@ -368,6 +368,14 @@ class TestQueueAndLinks:
         assert [(g.person_cm_id, g.has_submission) for g in queue.guests] == [(1000005, False)]
 
     @pytest.mark.asyncio
+    async def test_a_guest_listed_by_nickname_brings_the_first_name_too(self) -> None:
+        guest = _guest(1000005, "Bruno", "Rook")
+        guest.expand["person"].preferred_name = "Rook"
+        repo = _repo(fetch_forms=[FORM], fetch_submissions=[], fetch_answers=[], fetch_enrolled_guests=[guest])
+        queue = await JotformAdminService(repo).build_queue(YEAR)
+        assert [(g.display_name, g.legal_name) for g in queue.guests] == [("Rook Rook", "Bruno Rook")]
+
+    @pytest.mark.asyncio
     async def test_a_form_without_first_and_last_name_mapped_lists_no_submission(self) -> None:
         # kindred#2828: matching never ran for it, so listing every submission
         # as "needs a guest" would be noise. The form is reported once instead.

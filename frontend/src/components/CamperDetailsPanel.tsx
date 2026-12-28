@@ -94,6 +94,7 @@ import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { useRetryFailedReads } from '../hooks/useRetryFailedReads'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { calledFullName } from '../utils/nickname'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -1161,9 +1162,7 @@ export default function CamperDetailsPanel({
                     </InitialTile>
                     <div className="min-w-0 flex-1">
                       <div className="text-foreground group-hover:text-forest-700 dark:group-hover:text-forest-300 flex items-center gap-1.5 truncate text-sm font-medium">
-                        <span>
-                          {sibling.preferred_name || sibling.first_name} {sibling.last_name}
-                        </span>
+                        <span>{calledFullName(sibling)}</span>
                         <StatusBadge status={sibling.attendeeStatus} />
                       </div>
                       <div className="text-muted-foreground mt-0.5 flex items-center gap-2 text-[10px]">

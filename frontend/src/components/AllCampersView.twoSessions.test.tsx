@@ -211,10 +211,13 @@ describe('AllCampersView, a camper in two sessions', () => {
     expect(rows[0]).toContain('1,Pilar,Birdsong,G-2; G-1,Session 3a; Session 2a,')
   })
 
-  it('still counts as unassigned when the cabin plans fail to load', async () => {
+  it('is still listed under Unassigned when the cabin plans fail to load, with no figure to trust', async () => {
     state.plansFail = true
     await openList(secondHasNone)
-    expect(await screen.findByText('1 unassigned')).toBeInTheDocument()
+    expect(await screen.findByText(/Couldn't load the cabins/)).toBeInTheDocument()
+    expect(screen.queryByText(/\d (un)?assigned/)).not.toBeInTheDocument()
+    await pick(/All Bunks/, 'Unassigned')
+    expect(names()).toEqual(['Pilar Birdsong'])
   })
 
   it("exports the age on the row, read at the camper's first session", async () => {

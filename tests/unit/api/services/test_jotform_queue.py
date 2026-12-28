@@ -373,7 +373,13 @@ class TestANicknameThatHoldsTheLastName:
     @pytest.mark.parametrize(
         ("first", "last", "preferred", "shown"),
         [
-            ("Marcus", "Adeyemi", "Adeyemi", "Marcus Adeyemi"),
+            (
+                "Marcus",
+                "Adeyemi",
+                "Adeyemi",
+                "Adeyemi Adeyemi",
+            ),  # shown, though it is the last name (owner, 2026-12-28)
+            ("Marcus", "Adeyemi", "marcus", "Marcus Adeyemi"),
             ("Fiona", "Lindqvist", "Fiona Lindqvist", "Fiona Lindqvist"),
             ("Theodore", "Winterbourne", "Teddy winterbourne ", "Teddy Winterbourne"),
             ("Theodore", "Winterbourne", "Teddy", "Teddy Winterbourne"),
@@ -382,6 +388,10 @@ class TestANicknameThatHoldsTheLastName:
     )
     def test_the_last_name_is_written_once(self, first: str, last: str, preferred: str, shown: str) -> None:
         assert _g(1000004, first, last, preferred).display_name == shown
+
+    def test_the_guest_list_sends_the_name_a_nickname_stands_in_for(self) -> None:
+        assert _g(1000004, "Bruno", "Rook", "Rook").legal_name == "Bruno Rook"
+        assert _g(1000004, "Bruno", "Rook").legal_name == ""
 
     def test_the_names_a_submission_is_matched_on_do_not_change(self) -> None:
         guest = _g(1000004, "Theodore", "Winterbourne", "Teddy Winterbourne")

@@ -252,6 +252,7 @@ function UnmatchedItem({
           choices={sessionGuests.map((guest) => ({
             value: String(guest.person_cm_id),
             label: guest.display_name,
+            alsoMatch: [guest.legal_name ?? ''],
             mark: guest.has_submission === true && <FormMark note="Already has a Jotform form" />,
           }))}
           onChange={setChosen}

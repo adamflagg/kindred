@@ -105,11 +105,11 @@ from api.services.session_lineage_loader import load_session_lineages
 from api.utils.location_label import person_location
 from bunking.camp_time import pacific_today
 from bunking.households.family_name import (
+    distinct_nickname,
     family_label,
     family_surnames,
     family_surnames_across_years,
     household_display_name,
-    nickname_without_last_name,
 )
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages
@@ -644,15 +644,17 @@ def _person_display_name(person: Any) -> str:
 
 
 def _person_first_name(person: Any) -> str:
-    """The name in front of the last name: the nickname when there is one, else the first name.
-
-    A nickname that was only the last name again gives way to the first name (`nickname_without_last_name`).
-    """
+    """The name in front of the last name: the nickname when it says something new, else the first name."""
     return _nickname(person) or _s(person, "first_name")
 
 
 def _nickname(person: Any) -> str:
-    return nickname_without_last_name(_s(person, "preferred_name"), _s(person, "last_name"))
+    return distinct_nickname(_s(person, "first_name"), _s(person, "preferred_name"), _s(person, "last_name"))
+
+
+def _person_legal_name(person: Any) -> str:
+    """`PartyAdult.legal_name`: "" unless `_person_display_name` leads with a nickname."""
+    return f"{_s(person, 'first_name')} {_s(person, 'last_name')}".strip() if _nickname(person) else ""
 
 
 def _guest_identity(person: Any) -> GuestIdentity:
@@ -664,7 +666,7 @@ def _guest_identity(person: Any) -> GuestIdentity:
     return GuestIdentity(
         first_name=_s(person, "first_name").strip(),
         last_name=_s(person, "last_name").strip(),
-        preferred_name=_nickname(person).strip(),
+        preferred_name=_nickname(person),
         gender=_s(person, "gender").strip(),
         pronouns=answer("gender_pronoun"),
         gender_identity=answer("gender_identity"),
@@ -957,6 +959,7 @@ def _party_child(
     return PartyChild(
         person_cm_id=_i(child, "cm_id"),
         display_name=_person_display_name(child),
+        legal_name=_person_legal_name(child),
         # The same column `_person_display_name` appends, sent separately so
         # the client never has to split it back off (kindred#2180) -- some of
         # 2026's rostered children have a SPACE inside their own last_name,
@@ -4041,6 +4044,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             age=_shown_age(person, ages_as_of),
                         )
                     ],
@@ -4289,6 +4293,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=max((a.adult_number for a in family_party.adults), default=0) + 1,
                             display_name=name,
+                            legal_name=_person_legal_name(person),
                             last_name=_s(person, "last_name").strip(),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
@@ -4329,6 +4334,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=index,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             last_name=_s(person, "last_name").strip(),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
@@ -4382,6 +4388,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
+                            legal_name=_person_legal_name(person),
                             age=_shown_age(person, ages_as_of),
                             adult_reg=True,
                             person_cm_id=person_cm_id,

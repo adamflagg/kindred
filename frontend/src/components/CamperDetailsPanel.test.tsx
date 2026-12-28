@@ -1297,6 +1297,7 @@ describe('CamperDetailsPanel', () => {
     })
 
     beforeEach(() => {
+      SAM.preferred_name = ''
       mockGetListPersons.mockResolvedValue({ items: [EMMA_H], totalItems: 1 })
       mockGetFullListPersons.mockImplementation((opts: { filter?: string } = {}) => {
         const filter = opts.filter ?? ''
@@ -1391,6 +1392,12 @@ describe('CamperDetailsPanel', () => {
         expect(screen.queryByText('0 years')).toBeNull()
       }
     )
+
+    it('writes the last name once when a sibling has it in the nickname too', async () => {
+      SAM.preferred_name = 'Sammy Johnson'
+      render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
+      expect(await screen.findByText('Sammy Johnson')).toBeInTheDocument()
+    })
 
     it('leaves out a waitlisted sibling and a parent', async () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)

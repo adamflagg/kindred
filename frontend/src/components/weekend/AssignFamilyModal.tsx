@@ -94,7 +94,7 @@ import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { Modal } from '../../kit/Modal'
 import { capacitySentence } from './capacitySentence'
 import { matchFiler } from './filerMatch'
-import { childrenRunLabel, partyIdentityLabel, partySearchText } from './householdIdentity'
+import { childrenRunLabel, partyIdentityLabel, partyMatches } from './householdIdentity'
 import { NeedGlyphMark } from './NeedGlyph'
 import { resolveNeedGlyphs } from './needGlyphs'
 import { partyKey } from './partyKey'
@@ -556,9 +556,8 @@ export function AssignFamilyModal({
   const occupied = spanWidth === 0 ? occupants : 0
   const candidates = useMemo(
     () =>
-      placementCandidates(parties, unit, units, occupied, isAdult).filter(
-        (candidate) =>
-          needle === '' || partySearchText(candidate.party).toLowerCase().includes(needle)
+      placementCandidates(parties, unit, units, occupied, isAdult).filter((candidate) =>
+        partyMatches(candidate.party, needle)
       ),
     [parties, unit, units, occupied, isAdult, needle]
   )

@@ -1,3 +1,4 @@
+import { calledName } from '../../utils/nickname'
 import { formatCount } from '../../utils/numberFormat'
 import { CursorCard } from '../../kit/CursorCard'
 import type { WaitlistedPerson } from '../../hooks/useSessionAvailability'
@@ -19,9 +20,7 @@ function gradeLabel(grade: number | null | undefined): string {
 }
 
 function abbreviateName(person: WaitlistedPerson): string {
-  const first = person.preferred_name ?? person.first_name
-  const lastInitial = person.last_name.charAt(0)
-  return `${first} ${lastInitial}.`
+  return `${calledName(person)} ${person.last_name.charAt(0)}.`
 }
 
 export function WaitlistTooltip({

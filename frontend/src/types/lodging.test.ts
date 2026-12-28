@@ -58,6 +58,8 @@ import type {
 const _exhaustivePartyChild: Required<PartyChildRow> = {
   person_cm_id: 1000001,
   display_name: 'Ava Martinez Garcia',
+  // Only when `display_name` leads with a nickname: the search reads it.
+  legal_name: '',
   // The STRUCTURED surname, not the trailing token of `display_name` — for
   // some of 2026's rostered children those two disagree, and this fixture
   // value is one of them.
@@ -86,6 +88,7 @@ void _exhaustivePartyChild
 const _exhaustivePartyAdult: Required<PartyAdultRow> = {
   adult_number: 1,
   display_name: 'Olivia Chen',
+  legal_name: '',
   // The structured surname when the source has one (an Adult Reg person), '' otherwise. The family-name rule reads
   // it server-side; the frontend never derives a name from it (kindred#3007).
   last_name: 'Chen',

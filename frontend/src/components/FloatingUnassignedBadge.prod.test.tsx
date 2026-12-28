@@ -5,7 +5,7 @@
  * In prod mode the droppable must be disabled and the inner CamperCards
  * must be non-draggable.
  */
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const useDroppableMock = vi.fn((_args: unknown) => ({ setNodeRef: () => {}, isOver: false }))
@@ -80,6 +80,37 @@ const fakeCamper: Camper = {
   assigned_bunk: '',
   assigned_bunk_cm_id: null,
 } as unknown as Camper
+
+describe('FloatingUnassignedBadge search', () => {
+  it.each([
+    'teddy winterbourne',
+    'Theodore "Teddy" Winterbourne',
+    'dore winter',
+    'winterbourne ted',
+  ])('finds a camper by nickname and last name, and by all it found before: %s', (typed) => {
+    const theodore = {
+      ...fakeCamper,
+      id: 'pb-2',
+      person_cm_id: 1000002,
+      name: 'Theodore Winterbourne',
+      first_name: 'Theodore',
+      last_name: 'Winterbourne',
+      preferred_name: 'Teddy',
+    }
+    render(
+      <FloatingUnassignedBadge
+        campers={[fakeCamper, theodore]}
+        onCamperClick={() => {}}
+        isExpanded={true}
+        onToggle={() => {}}
+        onClose={() => {}}
+      />
+    )
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: typed } })
+    expect(screen.getByText(/Winterbourne/)).toBeInTheDocument()
+    expect(screen.queryByText(/Johnson/)).not.toBeInTheDocument()
+  })
+})
 
 describe('FloatingUnassignedBadge prod-mode gating', () => {
   beforeEach(() => {

@@ -18,7 +18,7 @@ import { FloatingQueueBadge } from '../../kit/FloatingQueueBadge'
 import { UNPLACED_DROPPABLE_ID } from './dragPlacement'
 import { Segmented } from '../../kit/Segmented'
 import { FamilyCard } from './FamilyCard'
-import { partyIdentityLabel, partySearchText } from './householdIdentity'
+import { partyIdentityLabel, partyMatches } from './householdIdentity'
 import { partyKey } from './partyKey'
 import {
   unplacedFilterGroup,
@@ -175,7 +175,7 @@ export function FloatingUnplacedBadge({
     <FloatingQueueBadge
       items={parties}
       sortKey={isAdultWeekend ? AGE_SORT_KEYS[ageOrder] : sortKey}
-      getSearchText={partySearchText}
+      matches={partyMatches}
       renderList={(visible) => (
         <div className="flex flex-col gap-1.5">
           {visible.map((party) => (

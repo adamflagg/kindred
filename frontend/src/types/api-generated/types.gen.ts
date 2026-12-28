@@ -10247,6 +10247,10 @@ export type JotformGuest = {
    */
   display_name: string
   /**
+   * Legal Name
+   */
+  legal_name?: string
+  /**
    * Session Cm Id
    */
   session_cm_id: number
@@ -13301,6 +13305,10 @@ export type PartyAdult = {
    */
   display_name?: string
   /**
+   * Legal Name
+   */
+  legal_name?: string
+  /**
    * Last Name
    */
   last_name?: string
@@ -13336,6 +13344,10 @@ export type PartyChild = {
    * Display Name
    */
   display_name?: string
+  /**
+   * Legal Name
+   */
+  legal_name?: string
   /**
    * Last Name
    */

@@ -67,6 +67,7 @@ import { showUndoToast } from '../undoToast'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 import { WaitingLine, WaitingScope } from '../WaitingLine'
+import { matchesSearch } from '../table'
 
 // Registry files are data: every specimen is a function that returns an element, with no
 // className (the registry sits outside Tailwind's sources) and no network.
@@ -1292,7 +1293,7 @@ export const entries: KitEntry[] = [
       <FloatingQueueBadge
         items={PEOPLE}
         sortKey={(p) => [p.last, p.first]}
-        getSearchText={(p) => `${p.first} ${p.last}`}
+        matches={(p, typed) => matchesSearch([p.first, p.last], typed)}
         renderList={(visible) => (
           <ul>
             {visible.map((p) => (

@@ -133,22 +133,30 @@ func rosterAdultName(name, first, last string) string {
 	return strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last))
 }
 
-// rosterCamperName renders a camper as the family would say it. Some families
-// type the last name into the nickname too; it is taken off there, so it prints
-// once (`_person_first_name` in api/services/lodging_roster_service.py is the
-// board's twin).
+// rosterCamperName renders a camper as the family would say it. A nickname that
+// is only the first name or the whole name again gives way to the first name.
+// Some families type the last name into the nickname too; it is taken off there,
+// so it prints once, unless the nickname is nothing else: staff would not know to
+// call him Rook if the sheet just said Bruno Rook (owner, 2026-12-28). The twin of
+// `distinct_nickname` in bunking/households/family_name.py, which names the board.
 func rosterCamperName(preferred, first, last string) string {
-	given := strings.Fields(preferred)
+	given := strings.Fields(strings.Trim(preferred, rosterOuterQuotes))
 	family := strings.Fields(last)
-	if at := len(given) - len(family); at >= 0 && slices.EqualFunc(given[at:], family, strings.EqualFold) {
+	if at := len(given) - len(family); at > 0 && slices.EqualFunc(given[at:], family, strings.EqualFold) {
 		given = given[:at]
 	}
-	name := strings.Join(given, " ")
-	if name == "" {
+	name := strings.Trim(strings.Join(given, " "), rosterOuterQuotes)
+	sameName := func(other string) bool {
+		return strings.EqualFold(strings.Join(strings.Fields(name), ""), strings.Join(strings.Fields(other), ""))
+	}
+	if sameName("") || sameName(first) || sameName(first+last) {
 		name = strings.TrimSpace(first)
 	}
 	return strings.TrimSpace(name + " " + strings.TrimSpace(last))
 }
+
+// rosterOuterQuotes are the marks families put round a nickname.
+const rosterOuterQuotes = " \t\"“”'"
 
 // rosterMonths names the months in full, matching the hand-made sheet.
 var rosterMonths = [...]string{

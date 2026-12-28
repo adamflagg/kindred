@@ -52,6 +52,7 @@ vi.mock('../utils/transforms', () => ({
 
 const EMPTY = 'No campers found'
 const FAILED = 'Failed to load camper data: read timed out'
+const NO_CABINS = /Couldn't load the cabins/
 const failing = () => Promise.reject(new Error('read timed out'))
 
 let client: QueryClient
@@ -126,7 +127,7 @@ describe('AllCampersView when a read fails', () => {
     expect(await screen.findByText('1 assigned')).toBeInTheDocument()
   })
 
-  it('waits for the cabins too, which say who needs one, unless they cannot be read', async () => {
+  it('waits for the cabins too, which say who needs one, and says so when they cannot be read', async () => {
     const read = Promise.withResolvers<unknown>()
     reads.bunks.mockReturnValueOnce(read.promise)
     open()
@@ -136,7 +137,36 @@ describe('AllCampersView when a read fails', () => {
     expect(screen.getByText('Loading campers...')).toBeInTheDocument()
 
     read.reject(new Error('read timed out'))
+    expect(await screen.findByText(NO_CABINS)).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument() // the campers themselves are known
+    expect(screen.queryByText(/\d (un)?assigned/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('1 assigned')).toBeInTheDocument()
+    expect(screen.queryByText(NO_CABINS)).not.toBeInTheDocument()
+  })
+
+  it('gives no count of the unassigned while the cabins cannot be read, only the list', async () => {
+    reads.bunks.mockImplementation(failing)
+    open()
+    await screen.findByText(NO_CABINS)
+    expect(screen.getByText('1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'All Bunks' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Unassigned' }))
+    expect(screen.queryByText('1')).not.toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+  })
+
+  it('keeps the figures when only a later refresh of the cabins fails', async () => {
+    open()
+    await screen.findByText('1 assigned')
+    reads.bunks.mockImplementation(failing)
+    await act(() => client.invalidateQueries({ queryKey: ['all-bunks-with-plans'] }))
+
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByText('1 assigned')).toBeInTheDocument()
+    expect(screen.queryByText(NO_CABINS)).not.toBeInTheDocument()
   })
 
   it('still says no campers were found when the read worked and brought none', async () => {

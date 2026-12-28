@@ -13,6 +13,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useBunkRequestsFromContext } from '../hooks'
 import type { Camper } from '../types/app-types'
 import type { CardNoteSlots } from '../types/noteSlots'
+import { matchesPersonName } from '../utils/nickname'
 import CamperCard from './CamperCard'
 import { FloatingQueueBadge } from '../kit/FloatingQueueBadge'
 
@@ -34,11 +35,6 @@ const sortKey = (camper: Camper): string[] => [
   camper.last_name ?? camper.name.split(' ').pop() ?? '',
   camper.first_name ?? camper.name.split(' ')[0] ?? '',
 ]
-
-const getSearchText = (camper: Camper): string =>
-  [camper.name, camper.first_name, camper.last_name, camper.preferred_name]
-    .filter((part): part is string => typeof part === 'string')
-    .join(' ')
 
 const EMPTY_STATE = (
   <div className="flex h-full flex-col items-center justify-center py-8 text-center">
@@ -76,7 +72,7 @@ export default function FloatingUnassignedBadge({
     <FloatingQueueBadge
       items={campers}
       sortKey={sortKey}
-      getSearchText={getSearchText}
+      matches={matchesPersonName}
       renderList={(visible) => (
         <div className="space-y-2">
           <SortableContext items={visible.map((c) => c.id)} strategy={verticalListSortingStrategy}>

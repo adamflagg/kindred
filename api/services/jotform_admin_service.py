@@ -558,6 +558,7 @@ class JotformAdminService:
             JotformGuest(
                 person_cm_id=g.person_cm_id,
                 display_name=g.display_name,
+                legal_name=g.legal_name,
                 session_cm_id=g.session_cm_id,
                 has_submission=(g.person_cm_id, g.session_cm_id) in filed,
             )

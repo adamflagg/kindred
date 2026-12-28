@@ -24,7 +24,8 @@ const ROWS: Row[] = [
 ]
 
 const sortKey = (row: Row): Array<string | number> => [row.last, row.first]
-const getSearchText = (row: Row) => `${row.first} ${row.last}`
+const matches = (row: Row, typed: string) =>
+  `${row.first} ${row.last}`.toLowerCase().includes(typed.toLowerCase())
 
 function Harness({
   items = ROWS,
@@ -48,7 +49,7 @@ function Harness({
     <FloatingQueueBadge
       items={items}
       sortKey={rowSortKey}
-      getSearchText={getSearchText}
+      matches={matches}
       renderList={(visible) => (
         <ul>
           {visible.map((row) => (
@@ -402,7 +403,7 @@ describe('the optional filter seam', () => {
       <FloatingQueueBadge<string>
         items={rows}
         sortKey={(i) => [i]}
-        getSearchText={(i) => i}
+        matches={(i, typed) => i.includes(typed)}
         renderList={(visible) => (
           <ul>
             {visible.map((i) => (

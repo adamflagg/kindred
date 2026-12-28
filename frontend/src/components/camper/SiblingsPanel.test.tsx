@@ -65,6 +65,15 @@ describe('SiblingsPanel', () => {
     expect(screen.getByText('No birthdate • 5th')).toBeInTheDocument()
   })
 
+  it.each([
+    ['Dave Johnson', 'Dave Johnson'],
+    ['david', 'David Johnson'],
+    ['Johnson', 'Johnson Johnson'],
+  ])('names a sibling whose nickname is "%s" %s', (preferred_name, shown) => {
+    renderPanel({ siblings: [{ ...partner, preferred_name }] })
+    expect(screen.getByText(shown)).toBeInTheDocument()
+  })
+
   it('lists additional programs', () => {
     renderPanel({
       siblings: [

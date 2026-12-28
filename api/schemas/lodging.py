@@ -860,6 +860,9 @@ class PartyAdult(BaseModel):
 
     adult_number: int = 0
     display_name: str = ""
+    # First and last name when `display_name` leads with a nickname, else "" (a typed form slot has only the one name).
+    # For searching: staff who know Bruno still find the card that says Rook Rook.
+    legal_name: str = ""
     # The STRUCTURED surname, when the source has one: an Adult Reg person's own `last_name`, or the best-effort
     # `family_camp_adults.last_name` (empty on every 2026 row). "" otherwise -- the family-name rule
     # (bunking/households/family_name.py) then reads the trailing word of `display_name`. The frontend never
@@ -886,6 +889,8 @@ class PartyChild(BaseModel):
 
     person_cm_id: int = 0
     display_name: str = ""
+    # As `PartyAdult.legal_name`.
+    legal_name: str = ""
     # The STRUCTURED surname, sent alongside `display_name` rather than left
     # for the client to recover from it (kindred#2180). The board names a
     # household from its children's deduplicated surnames, and

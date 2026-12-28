@@ -25,7 +25,7 @@ import {
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
 import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
-import { distinctNickname, withoutQuotes } from '../../utils/nickname'
+import { calledFullName, withoutQuotes } from '../../utils/nickname'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
@@ -53,11 +53,6 @@ import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.drillDown
 const NOBODY: DrilldownAttendee[] = []
-
-/** The name as the list and its file print it: the nickname in place of the first name, when it says something new. */
-function shownName(a: DrilldownAttendee): string {
-  return `${distinctNickname(a.first_name, a.preferred_name, a.last_name) || a.first_name} ${a.last_name}`
-}
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
@@ -480,7 +475,7 @@ export function DrillDownModal({
     // Zip and Caregivers are CSV-only (decisions 13, 44); Age is the server's season-year rule.
     const lead: CsvColumn[] = [
       ['CampMinder ID', (a) => a.person_id],
-      ['Name', shownName],
+      ['Name', calledFullName],
       ['Grade', (a) => a.grade ?? ''],
       // #80: identity as the list shows it, and the binary Gender field beside it.
       ['Gender identity', (a) => (a.gender ? genderDisplayName(a.gender) : '')],
@@ -610,7 +605,7 @@ export function DrillDownModal({
     <tr key={`${attendee.person_id}-${attendee.session_cm_id}-${index}`} className={LOOK.row}>
       <td
         className={`${LOOK.tdText} max-w-[180px] truncate font-medium`}
-        title={shownName(attendee)}
+        title={calledFullName(attendee)}
       >
         {/* A long name gives way, never the R */}
         <div className="flex items-center">
@@ -620,7 +615,7 @@ export function DrillDownModal({
             rel="noopener noreferrer"
             className="hover:text-forest-700 dark:hover:text-forest-400 min-w-0 transition-colors"
           >
-            <Cut text={shownName(attendee)} title={null} />
+            <Cut text={calledFullName(attendee)} title={null} />
           </Link>
           {attendee.is_returning && (
             <Chip shape="pill" tone="ok" className="ml-1.5">

@@ -108,10 +108,17 @@ export function partyIdentityLabel(party: RosterPartyRow): string {
 export function partySearchText(party: RosterPartyRow): string {
   return [
     partyIdentityLabel(party),
-    ...(party.adults ?? []).map((adult) => adult.display_name ?? ''),
-    ...(party.children ?? []).map((child) => child.display_name ?? ''),
+    ...[...(party.adults ?? []), ...(party.children ?? [])].flatMap((person) => [
+      person.display_name ?? '',
+      // Empty unless `display_name` leads with a nickname: Rook Rook is found as Bruno Rook too.
+      person.legal_name ?? '',
+    ]),
   ].join(' ')
 }
+
+/** Is this party what was typed? The one search of the queue and the placement picker. */
+export const partyMatches = (party: RosterPartyRow, typed: string): boolean =>
+  partySearchText(party).toLowerCase().includes(typed.toLowerCase())
 
 /**
  * `party.adults`, with any blank or placeholder `family_camp_adults` slot
