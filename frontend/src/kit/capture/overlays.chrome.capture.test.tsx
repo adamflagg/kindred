@@ -63,6 +63,9 @@ vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
 
+vi.mock('../../hooks/usePermissionNames', () => ({
+  usePermissionNames: () => ({ data: undefined, isLoading: false }),
+}))
 vi.mock('../../hooks/useRoles', () => ({
   useRoles: () => ({
     data: [

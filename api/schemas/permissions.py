@@ -1,6 +1,6 @@
 """Permission registry models (spec 2026-10-01-users-page-uplift-design §3.1).
 
-The code defaults only. Admin wording overrides live in PocketBase
+The code defaults only. Admins' own names and wording live in PocketBase
 (`permission_descriptions`) and are merged in the browser.
 """
 

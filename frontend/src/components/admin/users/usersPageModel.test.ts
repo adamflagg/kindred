@@ -17,6 +17,7 @@ import {
   roleHolders,
   rolesByUser,
   sortUsers,
+  type OverrideRow,
   type RoleLike,
   type UserLike,
 } from './usersPageModel'
@@ -198,50 +199,124 @@ describe('freshness', () => {
   })
 })
 
-describe('descriptions', () => {
-  const entries = [
-    { codename: 'metrics.geo', description: 'See and edit the geographic data behind the maps.' },
-    {
-      codename: 'sheets.export',
-      description: 'Run the Google Sheets exports and see how they went.',
-    },
-  ]
+describe('an admin’s own words and names for permissions', () => {
+  const geo = {
+    codename: 'metrics.geo',
+    description: 'See and edit the geographic data behind the maps.',
+    default_short: 'Geographic data',
+  }
+  const sheets = {
+    codename: 'sheets.export',
+    description: 'Run the Google Sheets exports and see how they went.',
+    default_short: 'Google Sheets export',
+  }
+  const row = (over: Partial<OverrideRow>): OverrideRow => ({
+    id: 'o1',
+    codename: 'metrics.geo',
+    name: '',
+    base_name: '',
+    description: '',
+    base_description: '',
+    ...over,
+  })
+
   it('overrides win; default-changed compares the captured base; unknown codenames are ignored', () => {
-    const merged = mergeDescriptions(entries, [
-      {
-        id: 'o1',
-        codename: 'metrics.geo',
-        description: 'Edited.',
-        base_description: 'An older default.',
-      },
-      { id: 'o2', codename: 'retired.permission', description: 'Gone.', base_description: 'Gone.' },
-    ])
+    const reworded = row({ description: 'Edited.', base_description: 'An older default.' })
+    const merged = mergeDescriptions(
+      [geo, sheets],
+      [reworded, row({ id: 'o2', codename: 'retired.permission', description: 'Gone.' })]
+    )
     expect(merged).toHaveLength(2)
     expect(merged[0]).toMatchObject({
       description: 'Edited.',
       edited: true,
       defaultChanged: true,
-      overrideId: 'o1',
+      renamed: false,
+      nameDefaultChanged: false,
+      override: reworded,
     })
-    expect(merged[1]).toMatchObject({ edited: false, defaultChanged: false, overrideId: null })
+    expect(merged[1]).toMatchObject({ edited: false, defaultChanged: false, override: null })
   })
-  it('turns an edit into the right write (Review Focus 2)', () => {
-    const e = entries[0]!
-    expect(overrideWriteFor(e, null, '  New wording. ')).toEqual({
-      kind: 'create',
-      codename: 'metrics.geo',
-      description: 'New wording.',
-      base_description: e.description,
+
+  it('a row that only names it leaves the default words, and the other way round', () => {
+    const [named] = mergeDescriptions([geo], [row({ name: 'Maps', base_name: 'Geographic data' })])
+    expect(named).toMatchObject({
+      description: geo.description,
+      edited: false,
+      defaultChanged: false,
+      renamed: true,
+      nameDefaultChanged: false,
     })
-    expect(overrideWriteFor(e, 'o1', 'Again.')).toEqual({
-      kind: 'update',
-      id: 'o1',
-      description: 'Again.',
-      base_description: e.description,
+    const [older] = mergeDescriptions([geo], [row({ name: 'Maps', base_name: 'Geography' })])
+    expect(older).toMatchObject({ renamed: true, nameDefaultChanged: true, defaultChanged: false })
+  })
+
+  describe('one edit is one write', () => {
+    const write = (
+      field: 'name' | 'description',
+      text: string,
+      override: OverrideRow | null = null
+    ) => overrideWriteFor({ entry: geo, override }, field, text)
+    const reworded = row({ description: 'Mine.', base_description: 'An older default.' })
+    const renamed = row({ name: 'Maps', base_name: 'Geography' })
+    const both = row({ ...reworded, name: 'Maps', base_name: 'Geography' })
+
+    it('new words, with the name the log should call it by', () => {
+      expect(write('description', '  New wording. ')).toEqual({
+        kind: 'create',
+        codename: 'metrics.geo',
+        values: {
+          description: 'New wording.',
+          base_description: geo.description,
+          base_name: 'Geographic data',
+        },
+      })
+      expect(write('description', 'Again.', reworded)).toEqual({
+        kind: 'update',
+        id: 'o1',
+        values: {
+          description: 'Again.',
+          base_description: geo.description,
+          base_name: 'Geographic data',
+        },
+      })
     })
-    expect(overrideWriteFor(e, 'o1', '   ')).toEqual({ kind: 'delete', id: 'o1' })
-    expect(overrideWriteFor(e, 'o1', e.description)).toEqual({ kind: 'delete', id: 'o1' })
-    expect(overrideWriteFor(e, null, e.description)).toEqual({ kind: 'none' })
+    it('new words never touch a name, so its "Default changed" stays', () => {
+      expect(write('description', 'Again.', both)).toEqual({
+        kind: 'update',
+        id: 'o1',
+        values: { description: 'Again.', base_description: geo.description },
+      })
+    })
+    it('a new name never touches the words', () => {
+      const values = { name: 'Map data', base_name: 'Geographic data' }
+      expect(write('name', '  Map   data ')).toEqual({
+        kind: 'create',
+        codename: 'metrics.geo',
+        values,
+      })
+      expect(write('name', 'Map data', both)).toEqual({ kind: 'update', id: 'o1', values })
+    })
+    it('blank or default words go back to the default; the row goes with its last override', () => {
+      expect(write('description', '   ', reworded)).toEqual({ kind: 'delete', id: 'o1' })
+      expect(write('description', geo.description, reworded)).toEqual({ kind: 'delete', id: 'o1' })
+      expect(write('description', '', both)).toEqual({
+        kind: 'update',
+        id: 'o1',
+        values: { description: '', base_description: '' },
+      })
+      expect(write('name', 'Geographic data', renamed)).toEqual({ kind: 'delete', id: 'o1' })
+      expect(write('name', 'Geographic data', both)).toEqual({
+        kind: 'update',
+        id: 'o1',
+        values: { name: '', base_name: 'Geographic data' },
+      })
+    })
+    it('the default typed over the default writes nothing', () => {
+      expect(write('description', geo.description)).toEqual({ kind: 'none' })
+      expect(write('description', geo.description, renamed)).toEqual({ kind: 'none' })
+      expect(write('name', 'Geographic data', reworded)).toEqual({ kind: 'none' })
+    })
   })
 })
 

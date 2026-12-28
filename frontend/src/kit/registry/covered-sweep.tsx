@@ -684,7 +684,7 @@ const TEXT_META: Record<
   },
   warnText: {
     family: 'type',
-    origin: [USERS('CanDo'), USERS('UserDrawer'), USERS('RoleDrawer')],
+    origin: [USERS('CanDo'), USERS('UserDrawer'), USERS('RoleDrawer'), USERS('PermissionsTab')],
     nearest: () => [finalId('KIT_OK_INK')],
     note: "the users page's rose no ink (was users/styles WARN_TEXT)",
   },

@@ -18,6 +18,8 @@ import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { usePermissions } from '../hooks/usePermissions'
 import { useCanViewAs } from '../hooks/useCanViewAs'
 import { useRoles } from '../hooks/useRoles'
+import { usePermissionNames } from '../hooks/usePermissionNames'
+import { permissionGroups } from '../utils/permissionNames'
 import { ALL_PERMISSIONS } from '../constants/permissions'
 import { ViewAsPermissionPicker } from './ViewAsPermissionPicker'
 import {
@@ -61,6 +63,9 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
   } = useRoles({ enabled: canSwitch })
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
   const isOpen = open ?? uncontrolledOpen
+  const names = usePermissionNames({ enabled: canSwitch && isOpen })
+  const nameOf = (code: string) =>
+    names.data?.permissions.find((p) => p.codename === code)?.short ?? code
   const [isCustomOpen, setIsCustomOpen] = useState(viewAs?.source === 'custom')
   const [customPerms, setCustomPerms] = useState<string[]>(
     viewAs?.source === 'custom' ? viewAs.permissions : []
@@ -187,7 +192,9 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                     }
                     className={menuItemClass('view-as')}
                     title={
-                      role.permissions.length > 0 ? role.permissions.join(' · ') : 'No permissions'
+                      role.permissions.length > 0
+                        ? role.permissions.map(nameOf).join(' · ')
+                        : 'No permissions'
                     }
                   >
                     <NavMenuCheck on={viewAs?.source === 'role' && viewAs.roleId === role.id} />
@@ -216,11 +223,17 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                 </button>
                 {isCustomOpen && (
                   <div className="px-3 pb-2 pl-9">
-                    <ViewAsPermissionPicker
-                      all={ALL_PERMISSIONS}
-                      selected={customPerms}
-                      onChange={setCustomPerms}
-                    />
+                    {names.isLoading ? (
+                      <StateLine small loading>
+                        Loading permissions…
+                      </StateLine>
+                    ) : (
+                      <ViewAsPermissionPicker
+                        groups={permissionGroups(ALL_PERMISSIONS, names.data)}
+                        selected={customPerms}
+                        onChange={setCustomPerms}
+                      />
+                    )}
                     <button
                       onClick={() =>
                         switchTo({ label: 'Custom', source: 'custom', permissions: customPerms })

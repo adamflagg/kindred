@@ -114,16 +114,33 @@ function accessSentence(entry: AuditEntry): SentencePart[] {
   }
 }
 
-/** Role DEFINITIONS (the `roles` collection) and permission-description overrides — see the ruling above. */
-function rolesSentence(entry: AuditEntry): SentencePart[] {
-  const target = firstText(entry.target_label, entry.record_id)
-  // Permission-description overrides audit under the same Roles type.
-  if (entry.collection === 'permission_descriptions') {
-    return [
-      t(`${entry.action === 'delete' ? 'reset' : 'reworded'} the description of `),
-      chip(target),
-    ]
+/**
+ * An admin's own name or words for a permission. The server says what happened to each and what the
+ * permission was called at the time (label.go's permissionDetail); a row from before names has the
+ * codename only, and always about the words.
+ */
+function permissionSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const called = chip(firstText(str(d['called']), entry.target_label, entry.record_id))
+  const name = str(d['name'])
+  const words = str(d['description'])
+  if (!name) {
+    const did = firstText(words, entry.action === 'delete' ? 'reset' : 'reworded')
+    return [t(`${did} the description of `), called]
   }
+  return [
+    ...(name === 'renamed'
+      ? [t('renamed '), called, t(' to '), chip(str(d['renamed_to']))]
+      : [t(`${name} the name of `), called]),
+    ...(words ? [t(` and ${words} its description`)] : []),
+  ]
+}
+
+/** Role DEFINITIONS (the `roles` collection) and what a permission is called: see the ruling above. */
+function rolesSentence(entry: AuditEntry): SentencePart[] {
+  // An admin's names and words for permissions audit under the same Roles type.
+  if (entry.collection === 'permission_descriptions') return permissionSentence(entry)
+  const target = firstText(entry.target_label, entry.record_id)
   const sentence = [t(`${verb(VERB_DEFINITION, entry.action)} the `), chip(target), t(' role')]
   // Only a deletion lists its holders, and only since the server began to.
   const heldBy = detailOf(entry)['held_by']

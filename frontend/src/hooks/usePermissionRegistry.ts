@@ -6,10 +6,11 @@ import { useApiWithAuth } from './useApiWithAuth'
 
 /**
  * The permission registry (code defaults: labels, areas, screens, wording).
- * Static per deploy, so it never goes stale; admin wording overrides are a
- * separate PocketBase read (usePermissionDescriptions).
+ * Static per deploy, so it never goes stale; admins' names and wording are a
+ * separate PocketBase read. A screen that names a permission reads
+ * usePermissionNames, which puts the two together.
  */
-export function usePermissionRegistry() {
+export function usePermissionRegistry({ enabled = true }: { enabled?: boolean } = {}) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   return useQuery({
     queryKey: queryKeys.permissionRegistry(),
@@ -19,6 +20,6 @@ export function usePermissionRegistry() {
       return (await res.json()) as ApiPermissionRegistry
     },
     staleTime: Infinity,
-    enabled: !isAuthLoading,
+    enabled: enabled && !isAuthLoading,
   })
 }

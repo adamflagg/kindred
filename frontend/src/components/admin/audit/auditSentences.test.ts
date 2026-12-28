@@ -356,6 +356,17 @@ describe('describeEntry', () => {
       },
       'reset the description of [financial_aid.view]',
     ],
+    [
+      'a permission renamed, by the names it had and got',
+      {
+        type: 'roles',
+        action: 'create',
+        collection: 'permission_descriptions',
+        target_label: 'financial_aid.view',
+        detail: { called: 'Family detail', name: 'renamed', renamed_to: 'Aid details' },
+      },
+      'renamed [Family detail] to [Aid details]',
+    ],
     // View as
     [
       'a whole preview',

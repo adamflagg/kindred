@@ -2,7 +2,7 @@ import { Users as UsersIcon, ShieldCheck, KeyRound, Shield } from 'lucide-react'
 import { QueryGuard } from '../kit/QueryGuard'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { PageBand } from '../kit/PageBand'
-import { usePermissionRegistry } from '../hooks/usePermissionRegistry'
+import { usePermissionNames } from '../hooks/usePermissionNames'
 import { useUsersPageUrl, type UsersTab } from './admin/users/useUsersPageUrl'
 import { useUsersPageData } from './admin/users/useUsersPageData'
 import { UsersTable } from './admin/users/UsersTable'
@@ -13,7 +13,7 @@ import { PermissionsTab } from './admin/users/PermissionsTab'
 export default function Users() {
   const url = useUsersPageUrl()
   const data = useUsersPageData()
-  const registry = usePermissionRegistry()
+  const registry = usePermissionNames()
   const counted = data.loaded
   const tabs: Array<[UsersTab, typeof UsersIcon, string, number | undefined]> = [
     ['users', UsersIcon, 'Users', counted ? data.users.length : undefined],

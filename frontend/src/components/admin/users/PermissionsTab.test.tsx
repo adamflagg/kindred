@@ -2,15 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { ClientResponseError } from 'pocketbase'
 import { makeProps, REGISTRY } from './testFixtures'
+import { withPermissionNames } from '../../../utils/permissionNames'
 import type { UsersPageProps } from './types'
 
 let mockIsAdmin = true
 let mockOverrides: Array<{
   id: string
   codename: string
-  description: string
-  base_description: string
+  name?: string
+  base_name?: string
+  description?: string
+  base_description?: string
 }> = []
 let mockOverridesError = false
 let mockPending = false
@@ -53,6 +57,11 @@ function renderPerms(
 ) {
   mockOverrides = overrides
   const props = makeProps(url)
+  // As usePermissionNames hands it over: with the names admins gave.
+  props.registry.data = withPermissionNames(
+    REGISTRY,
+    overrides.map((o) => ({ codename: o.codename, name: o.name ?? '' }))
+  )
   tweak?.(props)
   render(
     <MemoryRouter>
@@ -322,6 +331,118 @@ describe('PermissionsTab', () => {
     expect(screen.getByTestId('perm-metrics.geo').className).toMatch(/ring|shadow-\[inset/)
     expect(scrollIntoView).toHaveBeenCalled()
     expect(props.url.setTab).not.toHaveBeenCalled()
+  })
+
+  describe('an admin renames a permission (#2955)', () => {
+    const aid = () => screen.getByTestId('perm-financial_aid.view')
+    const button = (name: string) => within(aid()).getByRole('button', { name })
+    const typeName = async (text: string) => {
+      await userEvent.click(button('Rename'))
+      const box = within(aid()).getByRole('textbox', { name: 'Name' })
+      await userEvent.clear(box)
+      if (text) await userEvent.type(box, text)
+    }
+    const renamed = {
+      id: 'o1',
+      codename: 'financial_aid.view',
+      name: 'Aid details',
+      base_name: 'Family detail',
+    }
+
+    it('saves the name alone and closes', async () => {
+      mutate.mockImplementation((_w, opts) => opts.onSuccess())
+      renderPerms()
+      await userEvent.click(button('Rename'))
+      expect(within(aid()).getByRole('textbox', { name: 'Name' })).toHaveValue('Family detail')
+      await userEvent.click(button('Cancel'))
+      await typeName('Aid details{Enter}')
+      expect(mutate).toHaveBeenCalledExactlyOnceWith(
+        {
+          kind: 'create',
+          codename: 'financial_aid.view',
+          values: { name: 'Aid details', base_name: 'Family detail' },
+        },
+        expect.anything()
+      )
+      expect(within(aid()).queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it('shows the new name with the code and the default name the guide uses', () => {
+      mockIsAdmin = false
+      renderPerms({}, [renamed])
+      expect(aid()).toHaveTextContent('Aid details')
+      expect(aid()).toHaveTextContent('financial_aid.view')
+      expect(aid()).toHaveTextContent('Default name: Family detail')
+      expect(screen.getByTestId('perm-metrics.geo')).not.toHaveTextContent('Default name')
+      expect(within(aid()).queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument()
+      expect(
+        within(aid()).queryByRole('button', { name: 'Reset name to default' })
+      ).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['', 'A permission needs a name.'],
+      ['a'.repeat(41), '41 letters; 40 is the most.'],
+      ['geographic data', 'Another permission is called “Geographic data”.'],
+    ])('refuses "%s" and says why', async (typed, why) => {
+      renderPerms()
+      await typeName(typed)
+      expect(aid()).toHaveTextContent(why)
+      expect(button('Save')).toBeDisabled()
+      await userEvent.type(within(aid()).getByRole('textbox', { name: 'Name' }), '{Enter}')
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('Reset brings the default name back and leaves the words', async () => {
+      renderPerms({}, [
+        { ...renamed, description: 'Mine.', base_description: "See each family's aid." },
+      ])
+      await userEvent.click(button('Reset name to default'))
+      expect(mutate).toHaveBeenCalledWith(
+        { kind: 'update', id: 'o1', values: { name: '', base_name: 'Family detail' } },
+        expect.anything()
+      )
+    })
+
+    it('a reset leaves an edit that is open elsewhere as it is', async () => {
+      mutate.mockImplementation((_w, opts) => opts.onSuccess?.())
+      renderPerms({}, [renamed])
+      const geo = screen.getByTestId('perm-metrics.geo')
+      await userEvent.click(within(geo).getByRole('button', { name: 'Edit description' }))
+      await userEvent.type(within(geo).getByRole('textbox'), ' And more.')
+      await userEvent.click(button('Reset name to default'))
+      expect(mutate).toHaveBeenCalled()
+      expect(within(geo).getByRole('textbox')).toHaveValue(
+        'See and edit the geographic data behind the maps. And more.'
+      )
+    })
+
+    it('"Default changed" says the code has since renamed it, beside the name', () => {
+      renderPerms({}, [{ ...renamed, base_name: 'Family view' }])
+      expect(within(aid()).getAllByText('Default changed')).toHaveLength(1)
+      expect(button('Reset name to default')).toBeInTheDocument()
+      // The words were never touched, so nothing says they were.
+      expect(within(aid()).queryByText('Edited')).not.toBeInTheDocument()
+      expect(within(aid()).queryByRole('button', { name: 'Reset to default' })).toBeNull()
+    })
+
+    it('a refused name stays in the box, with the reason under it', async () => {
+      mutate.mockImplementation((_w, opts) =>
+        opts.onError(
+          new ClientResponseError({
+            status: 400,
+            response: {
+              data: { name: { code: 'validation_not_unique', message: 'Value must be unique.' } },
+            },
+          })
+        )
+      )
+      renderPerms()
+      await typeName('Aid details')
+      await userEvent.click(button('Save'))
+      expect(within(aid()).getByRole('textbox', { name: 'Name' })).toHaveValue('Aid details')
+      expect(aid()).toHaveTextContent("Couldn't save: another permission has this name.")
+    })
   })
 
   describe('who holds it (popover, owner 2026-10-13 option B)', () => {
