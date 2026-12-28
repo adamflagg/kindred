@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from fractions import Fraction
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -149,6 +149,10 @@ class ValidationStatistics(BaseModel):
     total_requests: int = 0
     satisfied_requests: int = 0
     request_satisfaction_rate: float = 0.0
+    # What stands behind that rate, because 0.0 alone can't tell a bad plan from nothing to score:
+    # no_requests = the session has no request at all; none_count = it has some, but none that the rate counts;
+    # scored = at least one counts, also while its camper has no cabin yet.
+    request_score: Literal["no_requests", "none_count", "scored"] = "scored"
     bunks_over_capacity: int = 0
     bunks_at_capacity: int = 0
     bunks_under_capacity: int = 0
@@ -300,6 +304,7 @@ class BunkingValidator:
         impossible_mp_cohort: list[dict[str, Any]] | None = None,
         prior_sessions: Mapping[int, Collection[tuple[int, int]]] | None = None,
         staff_ids: Collection[str] = (),
+        has_left_out_requests: bool = False,
     ) -> ValidationResult:
         """
         Perform comprehensive validation of bunking assignments.
@@ -315,6 +320,7 @@ class BunkingValidator:
             prior_sessions: Session cm_id -> the `(cm_id, year)` pairs that are the same session last season, from
                 the session lineage; a session missing from it (or no map at all) compares by bare id
             staff_ids: The season's staff. A counselor's cabin row is not a camper who left
+            has_left_out_requests: The session has requests that `requests` leaves out (declined, merged away)
 
         Returns:
             ValidationResult with statistics and issues
@@ -402,6 +408,7 @@ class BunkingValidator:
             bunk_by_id=bunk_by_id,
             impossible_request_ids=impossible_request_ids,
             impossible_mp_cohort=impossible_mp_cohort,
+            has_left_out_requests=has_left_out_requests,
         )
 
         # Validate age/grade spreads
@@ -526,6 +533,7 @@ class BunkingValidator:
         bunk_by_id: dict[str, Bunk] | None = None,
         impossible_request_ids: set[str] | None = None,
         impossible_mp_cohort: list[dict[str, Any]] | None = None,
+        has_left_out_requests: bool = False,
     ) -> None:
         """Validate request satisfaction - tracking by source field.
 
@@ -717,6 +725,9 @@ class BunkingValidator:
                 pass  # non-numeric requester_person_cm_id — skipped, matching rest of validator
         material_request_ids = compute_material_request_ids(material_grouping, impossible_request_ids or set())
 
+        # Requests that will count once their enrolled camper has a cabin.
+        waiting_for_a_cabin: list[BunkRequest] = []
+
         # Process each request
         for request in requests:
             requester_id = request.requester_person_cm_id
@@ -724,17 +735,6 @@ class BunkingValidator:
 
             # Only consider valid requests (resolved status)
             if request.status in valid_statuses:
-                # Skip requests from campers who have no bunk assignment.
-                # An unassigned requester cannot be evaluated for satisfaction,
-                # so the request is excluded from all totals entirely.
-                if requester_id not in assignments_by_person:
-                    continue
-
-                valid_requests_by_person[requester_id].append(request)
-
-                # Get source fields (only known fields, unknown fields filtered out)
-                source_fields = get_source_fields(request)
-
                 # Bin by source_field for material vs best-effort parent tracking.
                 # material = bunk_with source_field; best_effort = socialize_with source_field.
                 # Staff binning derived from source_field via source_from_field helper (#1142).
@@ -763,6 +763,20 @@ class BunkingValidator:
                 is_material = (
                     raw_source_field == SourceField.BUNK_REQUEST_FORM and (request.id or "") in material_request_ids
                 )
+
+                # Skip requests from campers who have no bunk assignment.
+                # An unassigned requester cannot be evaluated for satisfaction,
+                # so the request is excluded from all totals entirely.
+                if requester_id not in assignments_by_person:
+                    if (is_material or is_staff) and requester_id in person_by_id:
+                        waiting_for_a_cabin.append(request)
+                    continue
+
+                valid_requests_by_person[requester_id].append(request)
+
+                # Get source fields (only known fields, unknown fields filtered out)
+                source_fields = get_source_fields(request)
+
                 if is_material:
                     material_parent_by_person[requester_id].append(request)
                     alerting_requests_by_person[requester_id].append(request)
@@ -1140,6 +1154,8 @@ class BunkingValidator:
         stats.satisfied_requests = stats.satisfied_material_parent_requests + stats.satisfied_staff_requests
         if stats.total_requests > 0:
             stats.request_satisfaction_rate = stats.satisfied_requests / stats.total_requests
+        elif not _gated(waiting_for_a_cabin):
+            stats.request_score = "none_count" if requests or has_left_out_requests else "no_requests"
 
         # Add summary issue if there are campers with unsatisfied valid requests
         if campers_with_unsatisfied_valid_requests:

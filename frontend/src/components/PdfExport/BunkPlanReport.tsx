@@ -10,6 +10,7 @@ import { CabinRosterPages } from './CabinRosterPages'
 import type { CabinRosters } from './cabinRosters'
 import { buildFamilyRows, cohortLabel } from './familyRows'
 import { leaveOutKeepAparts } from './keepAparts'
+import { nothingToScore } from '../../utils/nothingToScore'
 import { placedByAreaRows } from '../../utils/placedByArea'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
@@ -222,7 +223,10 @@ export function BunkPlanReport({
     checked.impossibilityReport
   )
   const placedRows = placedByAreaRows(statistics)
-  const mpRate = statistics.material_parent_request_satisfaction_rate
+  const mpRate = nothingToScore(statistics)
+    ? undefined
+    : statistics.material_parent_request_satisfaction_rate
+  const mpRateColor = mpRate === undefined ? STONE_600 : coverageColor(mpRate)
   const mpTotal = statistics.material_parent_requests ?? 0
   const mpSatisfied = statistics.satisfied_material_parent_requests ?? 0
 
@@ -253,9 +257,7 @@ export function BunkPlanReport({
         <Text style={styles.sectionTitle}>Executive Summary</Text>
         <View style={styles.kpiRow}>
           <View style={styles.kpi}>
-            <Text style={[styles.kpiValue, { color: coverageColor(mpRate ?? 0) }]}>
-              {pct(mpRate)}
-            </Text>
+            <Text style={[styles.kpiValue, { color: mpRateColor }]}>{pct(mpRate)}</Text>
             <Text style={styles.kpiLabel}>MSP{'\n'}satisfaction</Text>
           </View>
           <View style={styles.kpi}>
@@ -291,7 +293,7 @@ export function BunkPlanReport({
               width: 50,
               textAlign: 'right',
               fontSize: 8,
-              color: coverageColor(mpRate ?? 0),
+              color: mpRateColor,
               fontWeight: 'bold',
             }}
           >

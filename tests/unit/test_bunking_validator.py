@@ -553,6 +553,60 @@ class TestBunkingValidator:
         # 10003 has no requests
         assert result.statistics.campers_with_no_requests == 1
 
+    @pytest.mark.parametrize(
+        ("asks", "placed", "left_out", "expected"),
+        [
+            # Nobody asked for anything, whoever has a cabin.
+            ([], 3, False, "no_requests"),
+            ([], 0, False, "no_requests"),
+            # Every request was declined or merged away: the file was uploaded, and nothing counts.
+            ([], 3, True, "none_count"),
+            ([("10001", "bunk_with", "pending", "bunk_request_form")], 3, False, "none_count"),
+            ([("10001", "age_preference", "resolved", "socialize_with")], 3, False, "none_count"),
+            # No plan can meet it, so the score leaves it out.
+            ([("10001", "bunk_with", "resolved", "bunk_request_form", "impossible")], 3, False, "none_count"),
+            ([("10001", "bunk_with", "resolved", "bunk_request_form", "impossible")], 0, False, "none_count"),
+            # Its camper is not enrolled any more and has no cabin.
+            ([("99999", "bunk_with", "resolved", "bunk_request_form")], 3, False, "none_count"),
+            # One that counts is enough, met or not.
+            ([("10001", "bunk_with", "resolved", "bunk_request_form")], 3, False, "scored"),
+            ([("10001", "bunk_with", "resolved", "internal_notes")], 3, False, "scored"),
+            # An empty plan leaves these out of its totals only until the camper has a cabin.
+            ([("10001", "bunk_with", "resolved", "bunk_request_form")], 0, False, "scored"),
+            ([("10001", "bunk_with", "resolved", "internal_notes")], 0, False, "scored"),
+            ([("10001", "bunk_with", "pending", "bunk_request_form")], 0, False, "none_count"),
+        ],
+    )
+    def test_says_whether_any_request_counts_toward_the_score(
+        self, validator, basic_session, basic_bunks, basic_persons, asks, placed, left_out, expected
+    ):
+        """Check Bunking shows a dash, not 0%, when nothing counts, and asks about the upload when there is nothing."""
+        result = validator.validate_bunking(
+            session=basic_session,
+            bunks=basic_bunks,
+            assignments=[
+                MockBunkAssignment(person_cm_id=cm, bunk_cm_id=cabin)
+                for cm, cabin in [("10001", "20001"), ("10002", "20002"), ("10003", "20002")][:placed]
+            ],
+            persons=basic_persons,
+            requests=[
+                MockBunkRequest(
+                    requester_person_cm_id=who,
+                    requested_person_cm_id="10002" if kind == "bunk_with" else None,
+                    request_type=kind,
+                    status=status,
+                    source_field=source,
+                    age_preference_target="older" if kind == "age_preference" else None,
+                    id=rest[0] if rest else f"ask{n}",
+                )
+                for n, (who, kind, status, source, *rest) in enumerate(asks)
+            ],
+            impossible_request_ids={"impossible"},
+            has_left_out_requests=left_out,
+        )
+
+        assert result.statistics.request_score == expected
+
     def test_validate_capacity_utilization(self, validator, basic_session):
         """Test capacity utilization calculation.
 
