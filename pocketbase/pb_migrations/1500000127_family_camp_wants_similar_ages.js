@@ -12,7 +12,7 @@
  * has exactly one valid partner and fails if that family does not enrol; an
  * unnamed one can be satisfied by any other household in the same pool. Without
  * this column the roster cannot tell the two apart, and the matchable pool is
- * invisible. 22 households across 2025-2026.
+ * invisible. Some households in 2025 and 2026 are in it.
  *
  * wants_similar_ages IMPLIES wants_with -- ParseSharedCabinModes sets both, so
  * every existing consumer of wants_with keeps seeing these households and this

@@ -35,8 +35,8 @@ import type { LodgingUnitRow } from '../../types/lodging'
  * The parent index, cached against the ARRAY IDENTITY that produced it.
  *
  * `coveredCodes` below rebuilds this on every call, and the board calls
- * `coveredCodes` a great deal: 472 times on the first render of a 73-card
- * board and 352 times on every re-render, each one walking all ~118 units. The
+ * `coveredCodes` a great deal: hundreds of times on the first render of the
+ * board and again on every re-render, each one walking every unit. The
  * work is the same answer every time, because within one render pass every
  * caller is handed the same `units` array.
  *
@@ -59,7 +59,7 @@ const codeIndexByUnits = new WeakMap<LodgingUnitRow[], Map<string, LodgingUnitRo
  * `childrenByParent` above, and here for the same measured reason: this map
  * was being rebuilt inline at ELEVEN call sites across the board helpers,
  * two of them (`slotOccupancy`, `overlappingPartyKeys`) once per card per
- * render — ~17,000 Map insertions per board render for identical answers.
+ * render — thousands of Map insertions per board render for identical answers.
  */
 export function indexUnitsByCode(units: LodgingUnitRow[]): Map<string, LodgingUnitRow> {
   const cached = codeIndexByUnits.get(units)
@@ -164,12 +164,12 @@ export function representingCodes(
  * root would merge two halves staff let separately into one "building"
  * neither of them is. The evidence for the grain is the placement history,
  * not the structural argument alone: whole-building holds resolved per
- * weekend across 2022-2025 are overwhelmingly half-level (13-17/year), not
+ * weekend across 2022-2025 are overwhelmingly half-level, not
  * root-level (see #2008).
  *
  * A leaf with no resolvable parent code is its OWN one-room building — a
- * genuinely freestanding cabin, not a fragment of anything larger. 71 of the
- * 103 leaf units in the production registry are this way (2026 measurement).
+ * genuinely freestanding cabin, not a fragment of anything larger. Most
+ * leaf units in the production registry are this way (2026 measurement).
  *
  * `boardLayout.ts`'s `cardCodesFor` ALSO rolls a named code up toward an
  * ancestor, but to the nearest DRAWN one — whichever ancestor the board
@@ -199,7 +199,7 @@ export function buildingKey(
  * them:
  *
  * - `buildingKey` answers LETTABILITY — which block staff hold at once.
- *   Whole-building holds resolve half-level 13-17 times a year (#2008), so a
+ *   Whole-building holds resolve half-level nearly every time (#2008), so a
  *   half IS a building there and walking to the root would merge two things
  *   staff let separately.
  * - This one answers GEOGRAPHY — where the door is. Halves of one house are
@@ -210,8 +210,8 @@ export function buildingKey(
  * containers beneath one root drew THREE marks for one physical building —
  * and once #2440's Q3 barrier forbade cross-building merges, three marks that
  * could never blob back together at any zoom. Two more roots behave the same
- * way at four rooms and two marks each. Root grain takes the 2026 registry
- * from 86 pin sites to 79. The buildings are named in kindred#2440, not
+ * way at four rooms and two marks each. Root grain leaves the 2026 registry
+ * fewer pin sites. The buildings are named in kindred#2440, not
  * here — spec 3.8, the registry is data, not code.
  *
  * CONTAINERS WALK TOO, unlike under the superseded grain where a drawn
@@ -332,7 +332,7 @@ export function buildingsSpanned(drawnCards: LodgingUnitRow[], units: LodgingUni
  * A group of exactly one is a standalone room, not a building with siblings
  * to hold ALL of — see `buildingKey`'s doc. Requiring `length > 1` is what
  * keeps this signal to the genuine whole-building holds in the placement
- * history rather than firing on most single-room placements: 71 of the 103
+ * history rather than firing on most single-room placements: most
  * production leaf units have no registry parent at all, so without this
  * exclusion every one of those ordinary single-room placements would
  * trivially "cover" its own one-room group.

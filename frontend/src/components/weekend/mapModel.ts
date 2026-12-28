@@ -127,7 +127,7 @@ export interface MapModel {
    * building's (kindred#2440). A room whose own coordinate is unset but whose
    * building is positioned is NOT here: it draws at the building's pin, which
    * is what inheritance means. Unreachable on the 2026 registry, where all
-   * 118 units are positioned.
+   * units are positioned.
    *
    * This is not a totality guarantee for the payload as a whole. `buildBoard` drops two
    * kinds of unit before `buildMapModel` ever sees them (see the `drawn`
@@ -222,14 +222,14 @@ function unitRoomCount(unit: LodgingUnitRow, units: LodgingUnitRow[]): number {
  *
  * RESOLVED AT READ TIME. Nothing is written and no stored value is dropped
  * (question 2, defaulted): `map_x`/`map_y` are classified staff-owned and all
- * 118 production units carry one, so a migration would destroy 103 real values
+ * production units carry one, so a migration would destroy real values
  * to rescue nothing — and this is reversible by deleting this function.
  *
  * THE GRAIN IS THE ROOT — `mapBuildingKey`, whose own doc carries question 4's
  * re-ruling (owner, 2026-08-30) and why the map deliberately does NOT share
  * #2008's `buildingKey`. Everything under one roof draws on one point,
  * containers included: a combined half is still part of its house. That took
- * the 2026 registry from 86 pin sites to 79, and it is what stopped the
+ * the 2026 registry to fewer pin sites, and it is what stopped the
  * registry's largest tree drawing three marks on one building.
  *
  * THE FALLBACK WALKS DOWN, and that is the point of taking the whole chain.
@@ -361,16 +361,16 @@ export function buildMapModel(parties: RosterPartyRow[], units: LodgingUnitRow[]
  * would still have been absurd for the older reason: before #2440 the mark
  * count also moved as you zoomed. It reports the room count, which is stable.
  *
- * ⚠️ This docstring used to claim "76 positioned rooms render as 76 marks at
- * rest (nothing happens to overlap there this year)", which disagreed with
- * `mapClustering`'s own measurement of 8 multi-room clusters at 1x. #2440
+ * ⚠️ This docstring used to claim that every positioned room renders as its own
+ * mark at rest (nothing happens to overlap there this year), which disagreed with
+ * `mapClustering`'s own measurement of multi-room clusters at 1x. #2440
  * settles the disagreement by removing the question: re-measure before
  * quoting a mark count anywhere.
  *
- * The 76 itself is NOT the old 103 with a typo fixed — kindred#1993 stopped
+ * The count also fell for a reason of its own — kindred#1993 stopped
  * `buildBoard` (which this projects) drawing unreleased staff housing, so
  * the room count this function returns fell along with it. Re-measure rather
- * than trusting either number if it drifts again.
+ * than trusting an old count if it drifts again.
  *
  * Shares `buildMapModel` with the surface on purpose: two copies of the
  * predicate is how a tab starts promising a number of rooms this count does

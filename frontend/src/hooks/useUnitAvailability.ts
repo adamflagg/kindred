@@ -171,7 +171,7 @@ export interface UseUnitAvailabilityReturn {
   /**
    * The unit id currently being written, or `''`.
    *
-   * Not a bare `isPending`: 81 cards share one hook, and a boolean would
+   * Not a bare `isPending`: every card shares one hook, and a boolean would
    * disable the control on all of them while one cabin is being held.
    */
   pendingUnitId: string

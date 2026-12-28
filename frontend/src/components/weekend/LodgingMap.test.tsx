@@ -743,7 +743,7 @@ describe('LodgingMap', () => {
   it('dots a room beside a bathhouse, rather than hiding it in the peek', () => {
     // Spec §1 names two questions this surface exists to answer, and this is
     // one of them verbatim. Answering it from the peek alone means clicking
-    // all 82 pins one at a time, which is what a map is meant to replace.
+    // every pin one at a time, which is what a map is meant to replace.
     render(<LodgingMap parties={[]} units={[unit({ near_bathhouse: true })]} year={2026} />)
     expect(screen.getByTestId('map-mark-bathhouse')).toBeInTheDocument()
   })
@@ -964,8 +964,8 @@ describe('LodgingMap legend', () => {
   })
 
   it('counts the containers it deliberately did not draw', () => {
-    // The 408-vs-389 double count lives in the PR body and nowhere the user can
-    // see it. A room count alone reads as "19 rooms are missing".
+    // The total-vs-drawn double count lives in the PR body and nowhere the user can
+    // see it. A room count alone reads as "some rooms are missing".
     const withContainer = [
       ...UNITS,
       unit({ unit_id: 'u3', code: 'cedar-house', name: 'Cedar House', is_container: true }),
@@ -1056,7 +1056,7 @@ describe('LodgingMap legend', () => {
    * kindred#2440 made the lost name permanent. Before it, a multi-room blob
    * was a proximity accident you could zoom apart to read the names; now the
    * rooms are coincident at every zoom, so a bare "N rooms" would be the only
-   * thing 8 buildings on the 2026 registry ever say.
+   * thing a multi-room building on the 2026 registry ever says.
    */
   it('names the building on a mark that is one whole building', () => {
     const house = [

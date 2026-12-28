@@ -95,7 +95,7 @@ export interface UnitAmenities {
 // (LodgingUnitRow filters on `unit[flag.key]`). The four Master Housing flags
 // below cost a typical row nothing — they are true on a handful of units each
 // — but the eight original-inventory flags added below THAT are a different
-// story: `is_weatherized` alone is true on 96 of 118 production units, so a
+// story: `is_weatherized` alone is true on most production units, so a
 // confirmed cabin's row will usually carry several of these glyphs now. That
 // is the accurate picture, not a layout bug — see the module header.
 //

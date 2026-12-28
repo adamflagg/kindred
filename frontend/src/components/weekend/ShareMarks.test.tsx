@@ -92,7 +92,7 @@ describe('ShareMarks — the emphasis halo, per card shape (§3)', () => {
 
   it('a hot cluster: one halo on the CAPSULE, hugging NEAR along with it', () => {
     // WITH + NEAR flush-joined — the mixed capsule §3's capsule halo exists
-    // for, ~11 of 88 emphasized households in 2026.
+    // for, about one emphasized household in eight in 2026.
     const { container } = render(
       <ShareMarks
         party={party({
@@ -135,7 +135,7 @@ describe('ShareMarks — the emphasis halo, per card shape (§3)', () => {
     expect(clusterVehicle.className).toContain(SHARE_GLOW_CLASS)
   })
 
-  it('a NEAR-only cluster gets nothing — proximity is not sharing (147 households)', () => {
+  it('a NEAR-only cluster gets nothing — proximity is not sharing', () => {
     const { container } = render(
       <ShareMarks party={party({ share: { preference: 'no_share', proximity: ['near'] } })} />
     )

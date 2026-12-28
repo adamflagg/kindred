@@ -245,7 +245,7 @@ describe('LodgingBoard — the control becomes a write', () => {
   })
 
   it('waits on the card being written, and only that one', async () => {
-    // 81 cards share one mutation. A bare `isPending` would freeze the whole
+    // Every card shares one mutation. A bare `isPending` would freeze the whole
     // board while one cabin is being written into.
     pendingUnitId = 'u1'
     renderBoard()

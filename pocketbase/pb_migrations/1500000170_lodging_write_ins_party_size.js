@@ -44,7 +44,7 @@
  *
  * ── NO BACKFILL, DELIBERATELY ───────────────────────────────────────────────
  *
- * All 24 production rows stay null. Measured on the 2026 snapshot: the
+ * Every production row stays null. Measured on the 2026 snapshot: the
  * wholesale reading reproduces today's stats-bar figures exactly, so leaving
  * them null moves no number that is currently right, and moves the one that is
  * wrong (a combined container whose rooms are all written into). Writing a

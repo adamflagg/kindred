@@ -194,8 +194,8 @@ func (s *BunkAssignmentsSync) loadMappings() error {
 	// their contents every hour: a (bunkPlan, bunk) pair with ONE bunk_plans row
 	// behind it read as two candidates on run 2, resolveStaffSession called that
 	// ambiguous, the assignment was skipped without being tracked, and
-	// deleteOrphans deleted the row for being untracked. 262 rows for 70 active
-	// bunk staff, every hour, restored only by a container restart. The same
+	// deleteOrphans deleted the row for being untracked. It hit the active bunk
+	// staff's rows every hour, restored only by a container restart. The same
 	// accumulation silently disabled kindred#2259/#2264's bunk-specific
 	// narrowing on the camper path from run 2 onward.
 	//

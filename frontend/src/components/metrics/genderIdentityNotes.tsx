@@ -25,7 +25,7 @@ function Sup({ n }: { n: number }) {
   return <DefRef n={n} look="em80" />
 }
 
-/** "² 762 campers with no gender identity answer are counted by the Gender field." Nothing at 0. */
+/** "² 510 campers with no gender identity answer are counted by the Gender field." Nothing at 0. */
 export function GenderFallbackLine({
   n,
   count,
@@ -66,7 +66,7 @@ export function GenderFallbackLine({
   )
 }
 
-/** A comparison table's line: "² 762 in 2018 and 798 in 2017: campers … counted by the Gender field." */
+/** A comparison table's line: "² 510 in 2018 and 620 in 2017: campers … counted by the Gender field." */
 export function GenderFallbackPairLine({
   n,
   seasons,
@@ -90,7 +90,7 @@ export function GenderFallbackPairLine({
   )
 }
 
-/** Trends' line (#74 a): every season above 0, "2017: 798 of 1,139 · 2023: 1". */
+/** Trends' line (#74 a): every season above 0, "2017: 620 of 1,000 · 2023: 1". */
 export function GenderFallbackSeasonsLine({
   n,
   seasons,

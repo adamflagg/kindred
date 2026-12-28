@@ -9,8 +9,8 @@
  * Exactly the owner's "open to sharing" set, which is the spec's §1 shared
  * definition of an emphasized mark:
  *
- *   - the anchor when the radio says **yes** (61 households in 2026)
- *   - a cluster carrying **WITH-named** (55) or **similar-age** (8)
+ *   - the anchor when the radio says **yes**
+ *   - a cluster carrying **WITH-named** or **similar-age**
  *
  * That definition is shared with kindred#2480 (the unplaced-families picker's
  * share filter), whose body records the same three marks as a ruling. #2480 is
@@ -21,8 +21,8 @@
  * lands it should import them rather than restate them.
  *
  * NEAR is proximity, not sharing, and is never the REASON a card is
- * emphasized (158 households; 147 of them NEAR-only, which draw nothing at
- * all). `maybe`/`no`/`unanswered` anchors, the need glyphs and the Baby mark
+ * emphasized (nearly every household that asks for NEAR is NEAR-only, which draws
+ * nothing at all). `maybe`/`no`/`unanswered` anchors, the need glyphs and the Baby mark
  * are untouched.
  *
  * **Fills never change in any mode.** Emphasis is a halo plus motion layer
@@ -83,8 +83,8 @@ export const SHARE_EMPHASIS_CYCLE_SECONDS = 1.4
 /**
  * Seconds between successive marks, indexed over the EMPHASIZED MARKS in
  * document order — a deliberate deviation from the lab, which indexed over
- * all cards and left a 56-card board still animating at ~7.5s. ~13 marks on a
- * median weekend gives a 420ms cascade tail, so the whole burst is ~6.0s.
+ * all cards and left a full board still animating at ~7.5s. The marks on a
+ * median weekend give a 420ms cascade tail, so the whole burst is ~6.0s.
  *
  * If the cascade ever reads as too tight, RAISE THIS — do not re-index over
  * all cards. A two-second lead-in on a signal that lasts four cycles is
@@ -195,12 +195,12 @@ function run(): ShareEmphasisBurst | null {
      *
      * At the TWEEN level — `repeat` beside `stagger` rather than within it —
      * GSAP repeats the whole staggered SET as one unit. Measured on
-     * gsap@3.15.0 with the median weekend's 13 marks: the set is 1.82s (a 1.4s
+     * gsap@3.15.0 with a median weekend's marks: the set is 1.82s (a 1.4s
      * breathe plus the 0.42s cascade tail) and four of those is 7.28s, 21%
      * over the locked ~6.0s. Worse than the total, each mark then sits DEAD at
      * scale 1 for 420ms between cycles, so the breathe reads as four separate
      * blips; the stall is the cascade tail, so it grows with the board (0.63s
-     * on a 19-mark weekend).
+     * on a busier weekend).
      *
      * The advanced stagger object repeats each MARK instead — measured 6.02s,
      * breathing continuously, cascade intact.

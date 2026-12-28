@@ -217,7 +217,7 @@ export function HouseholdRosterRow({
             <span className="flex items-center gap-x-2">
               {/* kindred#2084: this used to be `party.display_name` -- CampMinder's
                   mailing_title salutation, which disagreed with the real
-                  attending-adult list on 26.7% of 2026's rostered households.
+                  attending-adult list on about a quarter of 2026's rostered households.
                   Reuses FamilyCard's own construction (`householdIdentity.ts`)
                   instead, so staff never learn two identities for one household.
                   Also the control's `aria-label` above, now that this text is a
@@ -264,7 +264,7 @@ export function HouseholdRosterRow({
               </span>
             )}
             {/* Members are reference detail, not scanning material — one wrapped
-                line rather than two stacked ones, so 62 rows stay a page. An
+                line rather than two stacked ones, so a full roster stays a page. An
                 adult weekend enrols the individual directly, so the party IS the
                 adult and `display_name` above already named them. */}
             <span

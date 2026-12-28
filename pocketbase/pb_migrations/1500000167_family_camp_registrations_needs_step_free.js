@@ -9,17 +9,17 @@
  * `has_ramp`, a THREE-VALUE select (`yes`/`no`/`partial`, blank = not assessed)
  * -- and nothing in the product ever read it. The demand side had never been
  * measured at all. Measured now on the production snapshot, 2026, at the
- * household grain and across BOTH narrative fields: of the 86 households
- * carrying any narrative, 14 describe a mobility or step-free need, against 6
- * naming cold storage. The mobility signal is more than TWICE the fridge signal
+ * household grain and across BOTH narrative fields: of the households carrying
+ * any narrative, about one in six describes a mobility or step-free need. The
+ * mobility signal is more than TWICE the fridge signal
  * that justified shipping a whole need dimension in 1500000164.
  *
- * Supply, over all 118 units: 104 blank, 4 `no`, 5 `partial`, 5 `yes` -- 14
- * staff assessments. Reading that select as a BOOL reports 0 of 118 and erases
+ * Supply: most units are blank, and the few staff assessments are spread over
+ * `no`, `partial` and `yes`. Reading that select as a BOOL reports 0 and erases
  * every one of them, which is how the column came to look empty.
  *
- * ⚠️ NOT GATED ON needs_accommodation. All 6 fridge households are
- * accommodation-gated; only 11 of the 14 mobility households are. The other 3
+ * ⚠️ NOT GATED ON needs_accommodation. All the fridge households are
+ * accommodation-gated; not all of the mobility households are. The others
  * narrate the need through the bathroom question and answer no gate at all, so
  * this flag joins the has-some-data guard in processRegistrations rather than
  * sitting behind the gate -- otherwise those rows are dropped before they are
@@ -38,7 +38,7 @@
  * negative returns the household to prose nobody parses.
  *
  * BACKFILL: none, deliberately, and there is nothing to recover. The narrative
- * columns this derives from carry text for 2026 ONLY (86 households; every
+ * columns this derives from carry text for 2026 ONLY (every
  * prior year is empty), so this is a 2026-forward signal with no history --
  * and a prior-year `false` is the absence of an input, never a measured "did
  * not ask". A migration could not compute it either: the input is a

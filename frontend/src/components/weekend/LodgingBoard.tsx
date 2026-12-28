@@ -19,7 +19,7 @@
  *
  * Layout is §3.7: one collapsible section per area, each a WRAPPING GRID of
  * slot cards. Not summer's columns — a summer bunk column is tall because it
- * holds 10–14 campers, and 82 rooms cannot be 82 columns. Unplaced families
+ * holds 10–14 campers, and a room per column cannot fit. Unplaced families
  * sit in the same floating corner queue summer uses for unassigned campers
  * (`FloatingUnplacedBadge`), not a permanent rail.
  *
@@ -142,7 +142,7 @@ const CLOSED_PARAM = 'closed'
  * and `useSyntheticListeners` hands EVERY draggable on the board a fresh
  * `listeners` object. That is a prop change on every family card and every
  * card's merge handle, which defeats their `memo` wholesale — measured at
- * pick-up: 133 of 133 family-card bodies re-rendered for no reason.
+ * pick-up: every family-card body re-rendered for no reason.
  */
 const MOUSE_ACTIVATION = { activationConstraint: { distance: 10 } }
 
@@ -864,8 +864,8 @@ export function LodgingBoard({
                         )}
                         {/* Area colour is a SECONDARY channel (§3.10), and this dot
                           is now its ONLY carrier on the board — the card's top
-                          edge lost it on 2026-08-21, taking 73 always-on marks
-                          down to 8. The heading below does the actual
+                          edge lost it on 2026-08-21, taking an always-on mark per
+                          card down to one per area. The heading below does the actual
                           grouping, so nothing depends on telling violet from
                           rose, which is exactly why the card could give it up.
                           The map still draws the hue per unit: it has no

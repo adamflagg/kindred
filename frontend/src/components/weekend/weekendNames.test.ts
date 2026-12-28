@@ -290,8 +290,8 @@ describe('weekendLabel', () => {
   it('gives every weekend of a legacy season a distinct label', () => {
     // The 2017-2019 catalogue, verbatim from the production snapshot. The
     // journey spans EVERY year a household has a trace, so these rows render
-    // on the same panel the 2026 ones do — 891 of 3,040 single-weekend
-    // household-years fall in a season named this way, and 5 of the 64
+    // on the same panel the 2026 ones do — almost a third of single-weekend
+    // household-years fall in a season named this way, and a few of the
     // multi-weekend ones would have printed the same label twice on one line
     // and offered two members-modal tabs a staff member could not tell apart.
     const labels = [

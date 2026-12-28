@@ -41,9 +41,9 @@ describe('groupCounts (#75 a)', () => {
 
 describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
   it('states the count, visible, with its note number', () => {
-    const { container } = render(<GenderFallbackLine n={2} count={762} />)
+    const { container } = render(<GenderFallbackLine n={2} count={510} />)
     expect(container.textContent).toBe(
-      '2 762 campers with no gender identity answer are counted by the Gender field.'
+      '2 510 campers with no gender identity answer are counted by the Gender field.'
     )
     expect(container.querySelector('sup')?.textContent).toBe('2')
   })
@@ -64,9 +64,9 @@ describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
   // PM-6 = A (owner, 2026-12-08): a short line on the card, the long text in the page-foot note it points to.
   it('reads short under a gender pie, the note number last', () => {
     const { container } = render(
-      <GenderFallbackLine n={2} count={762} season="2017 campers who returned" short />
+      <GenderFallbackLine n={2} count={510} season="2017 campers who returned" short />
     )
-    expect(container.textContent).toBe('762 campers counted by the Gender field.2')
+    expect(container.textContent).toBe('510 campers counted by the Gender field.2')
     expect(container.querySelector('sup')?.textContent).toBe('2')
     expect(render(<GenderFallbackLine n={3} count={1} short />).container.textContent).toBe(
       '1 camper counted by the Gender field.3'
@@ -89,13 +89,13 @@ describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
       <GenderFallbackPairLine
         n={2}
         seasons={[
-          { season: 2018, count: 762 },
-          { season: 2017, count: 798 },
+          { season: 2018, count: 510 },
+          { season: 2017, count: 620 },
         ]}
       />
     )
     expect(both.container.textContent).toBe(
-      '2 762 in 2018 and 798 in 2017: campers with no gender identity answer, counted by the Gender field.'
+      '2 510 in 2018 and 620 in 2017: campers with no gender identity answer, counted by the Gender field.'
     )
     both.unmount()
     const one = render(
@@ -120,14 +120,14 @@ describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
       <GenderFallbackSeasonsLine
         n={3}
         seasons={[
-          { season: 2017, count: 798, of: 1139 },
+          { season: 2017, count: 620, of: 1000 },
           { season: 2023, count: 1, of: 1200 },
-          { season: 2026, count: 0, of: 1134 },
+          { season: 2026, count: 0, of: 1100 },
         ]}
       />
     )
     expect(container.textContent).toBe(
-      '3 Campers with no gender identity answer, counted by the Gender field: 2017: 798 of 1,139 · 2023: 1.'
+      '3 Campers with no gender identity answer, counted by the Gender field: 2017: 620 of 1,000 · 2023: 1.'
     )
   })
 })
@@ -157,15 +157,15 @@ describe('the page-foot note', () => {
   it('defines Gender and states each season above 0', () => {
     expect(
       genderNote(4, [
-        { season: 2018, count: 762 },
-        { season: 2017, count: 798 },
+        { season: 2018, count: 510 },
+        { season: 2017, count: 620 },
       ])
     ).toEqual({
       n: 4,
       term: 'Gender',
       text:
-        'Gender: gender identity from CampMinder; a write-in counts as Self-described. 762 campers in 2018 and ' +
-        '798 in 2017 with no gender identity answer are counted by the Gender field (F as Girl/woman, M as Boy/man).',
+        'Gender: gender identity from CampMinder; a write-in counts as Self-described. 510 campers in 2018 and ' +
+        '620 in 2017 with no gender identity answer are counted by the Gender field (F as Girl/woman, M as Boy/man).',
     })
   })
 

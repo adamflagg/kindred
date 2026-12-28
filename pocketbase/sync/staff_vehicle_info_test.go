@@ -404,7 +404,7 @@ func TestLoadPersonCustomValuesCountsStaffGateDrops(t *testing.T) {
 
 // TestLoadPersonCustomValuesCountsStaffGateDropsByPersonNotByValue pins
 // kindred#2277. A person who has no staff row but answered MULTIPLE SVI-*
-// fields (2-10 fields per person in the production snapshot) must count as
+// fields (everyone in the production snapshot who answered any did) must count as
 // ONE dropped record on Stats.Skipped, not one per value -- Stats.Skipped is
 // a record count, and this gate drop is exactly one record this sync would
 // otherwise have written.

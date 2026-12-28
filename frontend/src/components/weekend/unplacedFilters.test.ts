@@ -75,7 +75,7 @@ describe('under_two — the computed flag, never has_infant', () => {
   })
 
   it('never keys on has_infant, which is dead on family weekends', () => {
-    // 0 of 3,923 production family_camp_registrations rows — its source field
+    // No production family_camp_registrations row sets it on a family weekend — its source field
     // is answered only on adult sessions. A filter keyed there matches nobody.
     expect(unplacedFilterGroup('under_two').matches(party({ flags: { has_infant: true } }))).toBe(
       false
@@ -125,7 +125,7 @@ describe('sharing — ONE calculation, shared with the emphasis treatment', () =
 
   it('excludes maybe_mutual and unknown by ruling, not by accident', () => {
     // "Maybe" means "only with a family I already know" — narrower than open.
-    // 97 households in 2026 answer maybe; folding them in would nearly double
+    // Many 2026 households answer maybe; folding them in would nearly double
     // the group and make it mean something else.
     expect(
       unplacedFilterGroup('sharing').matches(party({ share: { preference: 'maybe_mutual' } }))

@@ -27,7 +27,7 @@
  * `lodging_assignments` and `lodging_merges` were created carrying a `scenario`
  * relation, and the assignments table keys its live unique indexes on it. That
  * is an artifact rather than a design -- the original field list does not
- * contain it, and all 67 assignment rows have `scenario = ''` (verified before
+ * contain it, and every assignment row has `scenario = ''` (verified before
  * writing this). It is dropped here, in the same migration that introduces the
  * real one, so a later session does not find a third trap.
  *

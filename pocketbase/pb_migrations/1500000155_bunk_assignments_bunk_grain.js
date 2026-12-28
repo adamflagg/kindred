@@ -7,8 +7,8 @@
  * bunk assignment by intersecting a person's enrolled sessions with the
  * sessions a bunk plan covers -- it has no way to see WHICH bunk the
  * assignment names. When one bunk plan spans several sessions and a person
- * is enrolled in more than one of them (95 of 97 measured cases in the
- * production snapshot are Family Camp households booking two or more
+ * is enrolled in more than one of them (nearly every measured case in the
+ * production snapshot is a Family Camp household booking two or more
  * weekends under the same multi-session plan), every assignment that
  * person holds under that plan can resolve to the same session. The write
  * key -- `person:session:year` -- then collides across assignments that

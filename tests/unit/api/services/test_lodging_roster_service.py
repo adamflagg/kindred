@@ -88,19 +88,19 @@ def _unit(
     has_ac: bool = False,
     has_fridge: bool = False,
     # NARROWS `has_fridge` and can never contradict it (owner ruling,
-    # kindred#2224): a shared fridge IS a fridge. Zero of the 118 production
-    # units carry shared without the parent.
+    # kindred#2224): a shared fridge IS a fridge. No production
+    # unit carries shared without the parent.
     has_shared_fridge: bool = False,
     has_heat: bool = False,
     is_weatherized: bool = False,
     # THREE-VALUE select, not a bool (migration 1500000131): "yes" / "no" /
-    # "partial", and blank = NOT ASSESSED. A bool read of it reports 0 of 118
-    # and erases all 14 staff assessments, which is the trap kindred#2438
+    # "partial", and blank = NOT ASSESSED. A bool read of it reports 0
+    # and erases every staff assessment, which is the trap kindred#2438
     # exists to undo -- so the fixture default is the blank string, exactly as
-    # 104 of the 118 production rows are.
+    # most production rows are.
     has_ramp: str = "",
     # THE COLUMN THE STEP-FREE GRADE IS RESOLVED FROM since kindred#2327.
-    # `has_ramp` above is kept STORED as provenance for the 14 staff ramp
+    # `has_ramp` above is kept STORED as provenance for the staff ramp
     # assessments and is no longer graded from: `is_accessible` is a STRICT
     # SUBSET of `has_ramp = 'yes'`, so it can only ever narrow a ramp assessment
     # and never promise access one denies. Measurement:
@@ -305,7 +305,7 @@ def _repo(**overrides: Any) -> MagicMock:
         "fetch_family_camp_adults": {},
         "fetch_family_camp_registrations": {},
         # kindred#2330: the RAW per-field, per-child request answers, keyed by
-        # household PB id. Empty by default -- 112 of 382 rostered 2026
+        # household PB id. Empty by default -- almost a third of rostered 2026
         # households have no free-text signal at all, and that must be the
         # shape the panel sees.
         "fetch_request_text_values": {},
@@ -881,12 +881,10 @@ class TestFamilyCampParties:
 
         `family_camp_adults.name` is the column of record, but it is blank on a
         small tail of rows. Re-measured directly against production
-        2026-08-09: of the 382 rostered family households, 376 have at least
-        one non-blank `name` and 6 do not. This fallback rescues 5 of those 6
-        -- taking coverage to 381/382 -- and is the only thing that renders
-        any adult at all for them. (An earlier version of this docstring said
-        377 and 5; the number was never re-measured after the cohort was
-        corrected.) Deleting it in the name of "name is authoritative" would
+        2026-08-09: nearly every rostered family household has at least
+        one non-blank `name`, and a few do not. This fallback rescues nearly
+        all of those few -- and is the only thing that renders
+        any adult at all for them. Deleting it in the name of "name is authoritative" would
         blank real adults off the board.
         """
         repo = _repo(
@@ -979,7 +977,7 @@ class TestFamilyCampParties:
 
         `display_name` is `preferred_or_first + ' ' + last_name`, so splitting
         the trailing token back off it is the wrong surname for every child
-        whose `last_name` itself contains a space -- 32 of 2026's 680 distinct
+        whose `last_name` itself contains a space -- one in twenty or so of 2026's
         rostered children, measured against production 2026-08-09. The client
         cannot recover the surname from the string, so the surname travels as
         its own field.
@@ -998,7 +996,7 @@ class TestFamilyCampParties:
     @pytest.mark.asyncio
     async def test_a_child_with_no_last_name_on_file_sends_an_empty_surname(self) -> None:
         """Not the display name, and not a guess. No 2026 rostered child has a
-        blank `last_name` (0 of 680), but the schema default has to be the
+        blank `last_name`, but the schema default has to be the
         honest empty string so the client's "every child shares one surname"
         test cannot pass on a household it knows nothing about.
         """
@@ -1051,9 +1049,9 @@ class TestFamilyCampParties:
     async def test_a_household_with_no_prior_year_cabin_carries_an_empty_string(self) -> None:
         """The COMMON case, and it must render as nothing at all.
 
-        202 of 2026's 459 registered households have no 2025 cabin -- a
+        Almost half of 2026's registered households have no 2025 cabin -- a
         first-timer, a family who skipped a year, or anyone whose last visit
-        predates 2022 (`cabin_assignment` is blank on all 1,433 rows from
+        predates 2022 (`cabin_assignment` is blank on every row from
         2017-2021). None of those is "nobody assigned them", so the field
         stays empty and the card prints no placeholder.
         """
@@ -2605,7 +2603,7 @@ class TestAdultGuestNeedFlags:
     @pytest.mark.asyncio
     async def test_a_household_registration_does_not_light_a_guest(self) -> None:
         """Only about a third of adult-cohort households have a registration
-        row, 27% of a measured sample were false positives, and two guests of
+        row, more than a quarter of a measured sample were false positives, and two guests of
         one household would share one flag. The guest's household `hh_9`
         carries every need here; the guest answered none of them."""
         repo = _repo(
@@ -2723,7 +2721,7 @@ class TestFamilyLastYearCabinNeedsAttendance:
     """kindred#2767, folding in the FC5 staff report (owner ruling
     2026-09-23): the family card's last-year cabin needs ENROLLED attendance
     that year, as the journey has since kindred#2618. `cabin_assignment`
-    survives a cancellation; 18 of 240 households showed a 2025 cabin for a
+    survives a cancellation; some households showed a 2025 cabin for a
     year they did not attend."""
 
     @pytest.mark.asyncio
@@ -2947,8 +2945,8 @@ class TestUnitsAndCounts:
 
         `LodgingUnitForm` omits the key when the field is blank, so a cabin
         added through the admin UI without coordinates is how this arrives.
-        All 93 units today carry real coordinates, and all 21 that the 2026
-        rollout adds do too -- this is latent, not live.
+        Every unit today carries real coordinates, and every one the 2026
+        rollout adds does too -- this is latent, not live.
         """
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -3271,8 +3269,8 @@ class TestCountsFollowTheDrawLevel:
 
     `_is_planning_inventory` already states the invariant these pin: "If the
     two drift, the Housing tab and the stats bar describe different weekends
-    -- the board drawing 81 cards beside a bar reporting 102 units is exactly
-    the disagreement this shape exists to prevent." A combined container is
+    -- the board drawing one number of cards beside a bar reporting more units is
+    exactly the disagreement this shape exists to prevent." A combined container is
     ONE space a family can hold; its rooms are not separately lettable and
     never draw their own card.
 
@@ -3402,7 +3400,7 @@ class TestCountsFollowTheDrawLevel:
         was what disagreed.
 
         Latent, not live, when this changed: measured against the production
-        snapshot, 0 of 15 active containers had an unmeasured active leaf, so
+        snapshot, no active container had an unmeasured active leaf, so
         no reported number moved. It goes live the moment staff add a room with
         no bed count under a combined house.
         """
@@ -3471,8 +3469,8 @@ class TestCountsFollowTheDrawLevel:
         """The inverse of the case where a container's own figure already
         includes measured common-space furniture: none was ever recorded for
         this house, and that is a real zero, not a missing measurement
-        (kindred#2041) -- 14 of 15 production containers
-        are in exactly this state. The card drawn still totals what its
+        (kindred#2041) -- nearly every production container
+        is in exactly this state. The card drawn still totals what its
         rooms report: 0 + 2 + 2 = 4, and the total is KNOWN.
         """
         repo = _repo(
@@ -3682,10 +3680,10 @@ class TestSlotMergeTiers:
     async def test_staff_housing_leaves_the_planning_inventory_counts(self) -> None:
         """Staff housing was never inventory, so it is not "held back" either.
 
-        `units_total` reading 21 too high says staff took 21 cabins out of
+        `units_total` counting staff housing says staff took those cabins out of
         service this weekend. They were never in service -- they hold
         full-time staff who are not enrolled per session and never appear on
-        a roster. Same for `units_capacity_unknown`: not one of the 21 has a
+        a roster. Same for `units_capacity_unknown`: not one of them has a
         measured `sleeps` and none ever will, so counting them reads as a
         data-quality backlog somebody still owes.
         """
@@ -4758,7 +4756,7 @@ class TestMedicalFlagsAndNarrative:
 
     @pytest.mark.asyncio
     async def test_cpap_narrative_alone_does_not_imply_power(self) -> None:
-        """kindred#1875: 75 households answered a CPAP field to say their need
+        """kindred#1875: many households answered a CPAP field to say their need
         is a bathroom and explicitly *not* CPAP-related. Their narrative lands
         in cpap_info, so inferring needs_power from narrative presence -- which
         this service used to do -- gives them an outlet instead of a bathroom.
@@ -4868,8 +4866,8 @@ class TestMedicalFlagsAndNarrative:
     async def test_get_household_medical_reads_an_unanswered_gate_as_unknown(self) -> None:
         """The column's empty string is "never asked", never a denial.
 
-        In 2026, 224 of 900 households never answered the allergy gate and 430
-        answered it No; rendering the first as "no" would tell staff a family
+        In 2026 a quarter of the households never answered the allergy gate and
+        almost half answered it No; rendering the first as "no" would tell staff a family
         declined a question they were never shown.
         """
         repo = _repo(
@@ -4906,8 +4904,8 @@ class TestChildUnderTwoFlag:
     """The COMPUTED baby/toddler mark (staff ruling, 2026-08-21).
 
     `has_infant` beside it is form-declared (CampMinder Adult-Infant) and is
-    dead-by-construction on family weekends -- 0 across all 3,923 production
-    `family_camp_registrations` rows, because the source question is only
+    dead-by-construction on family weekends -- false on every production
+    `family_camp_registrations` row there, because the source question is only
     answered on adult sessions. So this flag is computed at roster build time
     from the children's real birthdates instead, against the session's start
     date.
@@ -5073,7 +5071,7 @@ class TestPartyChildIsUnderTwo:
     """
 
     def test_party_child_is_under_two_from_birthdate_not_age(self) -> None:
-        """`age` is CampMinder's yy.mm snapshot and marks 4 of 717 rostered
+        """`age` is CampMinder's yy.mm snapshot and marks a few rostered
         children who are not under two. The flag must read birthdate."""
         # 25 completed months at session start: age rounds to 2, birthdate says no.
         child = _rec(cm_id=1000001, first_name="Olivia", last_name="Chen", age=2.01, birthdate="2024-05-01")
@@ -5468,9 +5466,9 @@ class TestShareEligibility:
     the same one-writer rule that keeps `preference` from being recomputed.
 
     Measured on 2026 family-camp attendees, reading the gate instead of the
-    eligibility is wrong both ways: 3 households said no at registration then
-    named a partner (flagged though legitimate), and 51 said yes-or-maybe then
-    declined on the form (silent, and read as permissive).
+    eligibility is wrong both ways: a few households said no at registration then
+    named a partner (flagged though legitimate), and many more said yes-or-maybe
+    then declined on the form (silent, and read as permissive).
     """
 
     @pytest.mark.asyncio
@@ -5553,7 +5551,7 @@ class TestShareEligibility:
         """Adult weekends have no share question AT ALL, so nothing is claimed.
 
         The fields are partition ["Camper"] and no Adult-Share field exists;
-        28 of 29 adult-only households are blank on registration and none
+        nearly all adult-only households are blank on registration and none
         answered the form. A person-grain party therefore gets the default
         summary, and `unknown` is the honest value -- the board must not read
         a household's family-camp answers onto an adult attendee, since those
@@ -5579,7 +5577,7 @@ class TestPartySortName:
     There used to be a rung above it reading `family_camp_adults.last_name`.
     kindred#1945 retired it: that column is dead upstream. Its two CampMinder
     source fields (`Family Camp-P1/P2 Last Name`) have carried nothing since
-    2022, so the column holds 0 of 834 rows in 2026 and 2 rows a year in
+    2022, so the column holds nothing in 2026 and next to nothing in
     2023-2025. The rung could not fire, and the child rung it shadowed reads a
     column that is actually populated.
     """
@@ -5871,9 +5869,9 @@ class TestPartySizeIsABedCount:
 
     * ADULTS -- a `family_camp_adults` slot only counts when the load-bearing
       `name`/`first+last` coalesce yields a name that is not blank and not a
-      placeholder. Measured on 2026's 382 rostered households: 3 blank rows
-      and 2 placeholder rows (`NA`, `0`) were being counted as people, and
-      both placeholders were RENDERED on the family card -- staff were
+      placeholder. Measured on 2026's rostered households: a few blank rows
+      and placeholder rows (`NA`, `0`) were being counted as people, and
+      the placeholders were RENDERED on the family card -- staff were
       looking at an adult called "NA".
     * CHILDREN -- a child under 18 months at session start travels in a cot
       or shares with a parent, so consumes no bed (owner ruling). Derived
@@ -5881,7 +5879,7 @@ class TestPartySizeIsABedCount:
       `persons.age`.
 
     Because the chip is now beds rather than names, the card deliberately
-    shows one fewer than the people it prints for the 26 households with an
+    shows one fewer than the people it prints for a household with an
     infant. That two-numbers split is kindred#2152's, not this layer's: the
     payload keeps every adult row it always did, placeholders included, and
     only the COUNT changes here.
@@ -5949,7 +5947,7 @@ class TestPartySizeIsABedCount:
     @pytest.mark.asyncio
     async def test_the_coalesce_still_feeds_the_count(self) -> None:
         """A row blank in `name` but populated in first/last is a real adult
-        and a real bed -- 196 such rows across 2022-2026 (kindred#1945)."""
+        and a real bed -- there are such rows in 2022-2026 (kindred#1945)."""
         party = await self._party(
             fetch_attendees_for_session=[_child()],
             fetch_family_camp_adults={"hh_1": [_adult(1, "", "Olivia", "Johnson")]},
@@ -6196,12 +6194,12 @@ class TestUnitAcCoverage:
 
     `has_ac` was the one amenity on the card with no resolver at all: it sat
     in the schema between two fields that both have twins, and three surfaces
-    read it raw. Seven of the 15 production containers record `has_ac = 0`
+    read it raw. About half of the production containers record `has_ac = 0`
     with AC-bearing rooms, so merging a house hid an AC mark both its rooms
     carry and splitting brought it back.
 
-    Display-only -- AC has no demand glyph, ruled deliberately on 0 of 184
-    housing narratives mentioning it. This is about the amenity strip telling
+    Display-only -- AC has no demand glyph, ruled deliberately because no
+    housing narrative mentions it. This is about the amenity strip telling
     the truth, not about grading a need.
     """
 
@@ -6344,9 +6342,9 @@ class TestUnitHeatCoverage:
 class TestUnitWeatherizedCoverage:
     """kindred#2327 -- `LodgingUnitSummary.weatherized_coverage`, the sixth
     caller of `_resolve_amenity_coverage` and `is_weatherized`'s first
-    appearance in `api/` at all. Owner ruling 2026-08-17/18: 96 of 118
-    production units are weatherized, and the 22 that are not split 13
-    containers / 9 leaves with zero containers holding a single
+    appearance in `api/` at all. Owner ruling 2026-08-17/18: most
+    production units are weatherized, and the ones that are not are
+    containers and leaves, with zero containers holding a single
     non-weatherized leaf beneath them -- weatherized never splits inside a
     container, so `some` is reachable in principle through this same walk but
     does not occur on production data today.
@@ -6426,9 +6424,9 @@ class TestUnitBathroomResolution:
     answered from the row itself. It is the only one of the five that
     overwrites the registry column rather than writing a `*_coverage` grade
     beside it, because `bathroom` is a four-value enum every surface already
-    reads. All 15
-    production containers store `bathroom = "none"` -- a building is not a
-    room -- while 13 of them have at least one room that records one, so the
+    reads. Every
+    production container stores `bathroom = "none"` -- a building is not a
+    room -- while nearly all of them have at least one room that records one, so the
     unit card drew no bathroom on every whole-house card while both its
     leaves drew one the moment staff split it.
 
@@ -6447,7 +6445,7 @@ class TestUnitBathroomResolution:
         `_resolve_bathroom` has NEVER gated on `is_confirmed`, so an
         unconfirmed room's bathroom was already taken at face value while the
         same room's power, fridge, step-free and AC were discarded. The
-        divergence was invisible because production is 118/118 confirmed, and
+        divergence was invisible because every production unit is confirmed, and
         kindred#2500 (roll-forward creates units unconfirmed) is what fires
         it. This pins the resolution: the four agree with the fifth.
         """
@@ -6586,7 +6584,7 @@ class TestUnitBathroomResolution:
 
     @pytest.mark.asyncio
     async def test_it_resolves_through_an_intermediate_container(self) -> None:
-        """18 of 118 units are grandchildren, and some top-level containers
+        """Some units are grandchildren, and some top-level containers
         have no leaf children at all -- only container children. A one-level
         walk answers "none" here."""
         repo = _repo(
@@ -6671,7 +6669,7 @@ class TestUnitBathroomResolution:
 
         `_resolve_power_coverage` refuses to answer here and reports `unknown`,
         because a container's stored `has_power = 0` is not a claim anybody
-        made -- 13 of the 15 production containers carry it while their rooms
+        made -- nearly every production container carries it while its rooms
         are powered. `bathroom` is different, and the difference is the whole
         reason this resolver may fall back at all: a container's stored `none`
         IS a deliberate registry convention, entered because a building is not
@@ -6705,9 +6703,9 @@ class TestUnitPowerCoverage:
 
     A container's stored amenity flags describe the CONTAINER, not its rooms:
     the same shape as the settled "a container's `sleeps` is a delta" ruling,
-    on a different column. Twelve of the fourteen 2026 family-pool containers
+    on a different column. Most of the 2026 family-pool containers
     record `has_power = 0` while every leaf beneath them has power, so reading
-    the row marks twelve entirely-powered buildings unpowered.
+    the row marks entirely-powered buildings unpowered.
 
     Computed here rather than stored, because the admin panels write
     `lodging_units` straight to PocketBase from the browser
@@ -6866,7 +6864,7 @@ class TestUnitPowerCoverage:
         `_effective_sleeps` refuses to answer for a container once no active
         room is left to supply the answer -- "0 is not a delta over anything,
         it is the claim 'this house sleeps nobody'". A container's `has_power`
-        is the same kind of value: THIRTEEN of the fifteen 2026 containers
+        is the same kind of value: nearly all of the 2026 containers
         record `has_power = 0` while their rooms are powered, so falling back
         to the row here would take the one field this whole function exists to
         distrust and turn it into "nothing here has power" -- a hatch stating
@@ -6903,10 +6901,10 @@ class TestUnitFridgeCoverage:
     `power_coverage` and resolved by the same walk.
 
     The demand it answers was invisible: `needs_accommodation` is a GATE
-    question, and the substance landed in a free-text field nothing read. Six
-    of the 42 accommodation-gated 2026 households name a refrigerator, against
-    12 of 118 units carrying `has_fridge` -- and nothing connected them. 2026 is
-    only 16% placed, so 6 is the SHAPE of the demand, not a rate.
+    question, and the substance landed in a free-text field nothing read. A few
+    of the accommodation-gated 2026 households name a refrigerator, against
+    about one unit in ten carrying `has_fridge` -- and nothing connected them. Most
+    of 2026 is not placed yet, so that is the SHAPE of the demand, not a rate.
 
     A SHARED FRIDGE IS A FRIDGE (owner ruling, 2026-08-15): `has_shared_fridge`
     reads `fits`, never `partial`. It is defined in the registry as a NARROWING
@@ -7070,12 +7068,12 @@ class TestUnitStepFreeCoverage:
       not accessible. It grades `none`.
     * `unknown` is gone as an ASSESSMENT state. It survives only as the empty
       aggregation every other coverage already reports: a container with no
-      active room left has nothing to say. A blank `has_ramp` used to put 104
-      of 118 units there; `is_accessible` was answered for all 118 on the
+      active room left has nothing to say. A blank `has_ramp` used to put most
+      units there; `is_accessible` was answered for every unit on the
       confirm form, so nothing lands there for want of an assessment.
 
     `has_ramp` STAYS STORED and stays published -- the repo forbids a
-    destructive migration over real staff assessments, and the 14 of them are
+    destructive migration over real staff assessments, and they are
     the provenance staff reconcile the three divergent rows against.
     """
 
@@ -7124,7 +7122,7 @@ class TestUnitStepFreeCoverage:
     async def test_a_qualified_ramp_is_not_a_grade_of_its_own(self) -> None:
         """`partial` is gone. *"we can leave `partial` as a value, but does that
         mean it's not actually accessible to guests from all angles? Probably.
-        So yeah, it means no."* -- owner, 2026-08-27. Six units move here on the
+        So yeah, it means no."* -- owner, 2026-08-27. A few units move here on the
         production snapshot, every one of them toward the safe answer."""
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -7165,7 +7163,7 @@ class TestUnitStepFreeCoverage:
     @pytest.mark.asyncio
     async def test_a_blank_ramp_no_longer_hides_an_accessible_room(self) -> None:
         """The gain, and the reason this is a consolidation rather than a swap.
-        A blank `has_ramp` meant NOT ASSESSED and graded `unknown` on 104 of 118
+        A blank `has_ramp` meant NOT ASSESSED and graded `unknown` on most
         units, because there was no ramp control in the product to fill it in.
         `is_accessible` is `AMENITY_FLAGS` entry 6 on the confirm form, so it
         was genuinely answered for every unit."""
@@ -7380,14 +7378,14 @@ class TestAmenityRollDown:
 
     ⚠️ THIS REVERSES ONE HALF of kindred#1912's rule, and only one half. A
     container's FALSE is still discarded, because that is what was measured:
-    THIRTEEN of the fifteen 2026 containers record `has_power = 0` over
+    nearly all of the 2026 containers record `has_power = 0` over
     powered rooms. Its TRUE now answers, because a `1` is a claim somebody
     typed and there is no reading of it that means "no" -- the original
     measurement was about a container's FALSE value being wrong and never
     spoke to the opposite direction.
 
     THE BLAST RADIUS WAS MEASURED AT ZERO before this shipped: over
-    `pb_data/data-prod.db`, 0 of the 118 cards change any graded coverage.
+    `pb_data/data-prod.db`, none of the cards changes any graded coverage.
     The only two (ancestor true, descendant false) pairs in the entire
     registry are `has_tub` and `has_crib` on one house, and neither column
     has a coverage grain or a board consumer.
@@ -7535,7 +7533,7 @@ class TestAmenityRollDown:
         container itself asserts, something HAS answered, and discarding it
         for want of a room is the exact bug the ruling fixes.
 
-        0 production containers are in this state today (every one of the 15
+        No production container is in this state today (every one
         has at least one active leaf), so this pins the rule rather than a
         data case.
         """
@@ -7673,7 +7671,7 @@ class TestStepFreeRollsDownToo:
       accessibility on two multi-storey buildings at three container levels
       at once. Container-level accessibility is what was asked for.
     * BLAST RADIUS ZERO, measured on the 2026 snapshot: `is_accessible = 1`
-      on exactly two of the 118 rows, and both are LEAVES. No container
+      on very few rows, and all of them are LEAVES. No container
       carries it, so nothing moves today.
     * The direction of error is a staff data entry a staff member can undo by
       untickng the container, not a stored state anyone has to migrate.
@@ -7920,20 +7918,20 @@ class TestHouseholdJourney:
     main risk this view carries. Measured on the production snapshot
     2026-08-09:
 
-    1. 2022-2025 -- housing history exists. 423 households are placed in two
+    1. 2022-2025 -- housing history exists. Many households are placed in two
        or more of those four years; that is the population this pays off for.
-    2. 2017-2021 -- 1,433 family registrations and ZERO cabin assignments. A
+    2. 2017-2021 -- family registrations and ZERO cabin assignments. A
        year with attendance and no cabin is UNKNOWN HOUSING, not "attended,
        unplaced".
-    3. 2026 -- about 16% placed. A blank there is a genuine to-do, not a gap
+    3. 2026 -- mostly not placed yet. A blank there is a genuine to-do, not a gap
        in the record, and the two must not read alike.
-    4. 2020 -- 1,264 family attendee rows and not one with `status_id = 2`.
+    4. 2020 -- family attendee rows and not one with `status_id = 2`.
        Camp cancelled the season after families had already enrolled, so
        every row reads `Cancelled`.
     5. 2021 -- no family attendee rows AT ALL. Camp cancelled in advance and
        nobody ever enrolled: verified against the CampMinder API itself,
-       which returns 3,568 enrollment rows for 2021 and ZERO on all seven
-       family sessions. The 247 `family_camp_registrations` rows carry no
+       which returns enrollment rows for 2021 and ZERO on every one of its
+       family sessions. The `family_camp_registrations` rows carry no
        cabin and no enrollment behind them.
 
     ⇒ STATES 4 AND 5 NO LONGER RENDER AT ALL (kindred#2516). A year appears
@@ -8012,8 +8010,8 @@ class TestHouseholdJourney:
     async def test_a_year_with_adults_and_no_enrolled_attendee_does_not_render(self) -> None:
         """State 5, REVERSED by kindred#2516. `family_camp_adults` rows are
         registration-form answers, so they say a household FILLED THE FORM,
-        never that it turned up. 2021 is the vivid case: 647 adult rows across
-        351 households and not one enrolled attendee anywhere in the year,
+        never that it turned up. 2021 is the vivid case: it has adult rows for
+        hundreds of households and not one enrolled attendee anywhere in the year,
         because camp cancelled in advance.
 
         The read itself SURVIVES -- it is still the only source of a
@@ -8047,9 +8045,9 @@ class TestHouseholdJourney:
         row in any state -- and the cabin staff typed is its only trace.
         Somebody with a cabin slept here, so the year is real.
 
-        57 household-years on the production snapshot, 51 of them in 2022 --
-        the post-COVID restart, when paper registration was heaviest -- and
-        0 to 3 a year since.
+        A few dozen household-years on the production snapshot, nearly all in 2022
+        -- the post-COVID restart, when paper registration was heaviest -- and
+        next to none a year since.
         """
         repo = _journey_repo(
             fetch_household_family_attendees=[],
@@ -8106,8 +8104,8 @@ class TestHouseholdJourney:
     async def test_a_registration_with_no_cabin_and_no_child_does_not_render(self) -> None:
         """A registration row on its own is still just a form somebody filled
         in. Without a cabin there is no evidence anybody came, which is why
-        2020 and 2021 drop in full: `cabin_assignment` is blank on all 1,433
-        rows from 2017-2021.
+        2020 and 2021 drop in full: `cabin_assignment` is blank on every
+        row from 2017-2021.
         """
         repo = _journey_repo(
             fetch_household_family_attendees=[],
@@ -8182,9 +8180,8 @@ class TestHouseholdJourney:
         TWO enrolled family attendee rows in the same year -- both expanding
         to the same `persons` record, because `persons` is per-year rather
         than per-enrollment. Measured on the production snapshot 2026-08-09:
-        every year from 2017 on has some, 9 to 20 children a year, across 64
-        distinct (household, year) pairs. One household alone lists three
-        children in 2026 and five attendee rows for them.
+        every year from 2017 on has some children like that. One household can
+        list several children in a year and more attendee rows than children.
 
         Collecting per attendee row therefore prints the child twice, adds
         them twice to the modal's headcount, and renders two <li>s under one
@@ -8279,7 +8276,7 @@ class TestHouseholdJourney:
     async def test_children_carry_the_structured_surname_the_naming_rule_reads(self) -> None:
         """kindred#2180 put `last_name` on the wire because the family label
         is built from the children's deduplicated surnames, and splitting the
-        trailing token off `display_name` is the wrong surname for the 4.7% of
+        trailing token off `display_name` is the wrong surname for the few
         children whose own last_name contains a space. The journey's heading
         takes the UNION of these across years, so it needs the same column.
         """
@@ -8565,10 +8562,10 @@ class TestHouseholdJourneySessionGrain:
     weekends collapsed into one row that said neither which weekends those
     were nor who went to which.
 
-    Measured on the production snapshot: 64 of 5,438 journey household-years
-    (1.2%) are multi-weekend -- the denominator being every traced
+    Measured on the production snapshot: about one journey household-year in a
+    hundred is multi-weekend -- the denominator being every traced
     household-year, the union of the three reads `build_household_journey`
-    issues, over all years with `year > 0`. In 7 of those 64 the merged member
+    issues, over all years with `year > 0`. In some of those the merged member
     list overstates at least one weekend's party, because a child who did not
     attend every weekend appears as though they did. That is the half these
     per-child session ids exist to fix.
@@ -8578,7 +8575,7 @@ class TestHouseholdJourneySessionGrain:
     (`pocketbase/sync/lodging_session_attribution.go:327`). The read surface
     and the ingest must never disagree about which weekend a cabin belongs to,
     and repeating one cabin string against several weekends is the fan-out
-    that manufactured 12 of 17 false multi-family occupancies in the phase-C
+    that manufactured most of the false multi-family occupancies in the phase-C
     shareability analysis.
 
     Fictional data throughout.
@@ -9042,7 +9039,7 @@ class TestWriteInCovers:
         the two differ on `known`: a lone unsized own cover falls through to
         the wholesale branch and returns `known=False`, while an ancestor
         present short-circuits to `known=True`. Adding it would flip the
-        drag-time marks on for every one of the 24 production rows, buying
+        drag-time marks on for every one of the production rows, buying
         nothing, so the ancestor joins a SIZED own row only.
         """
         house = _summary("house", is_container=True, occupant_name="Liam Garcia")
@@ -9734,7 +9731,7 @@ class TestFamilyAvailabilityIsResolvedOverTheTree:
         occupancy, ask the role" -- and reports OPEN. `_build_units` used to
         read the row directly and close it.
 
-        Not live: 0 of 118 production units have a blank code and no write-in
+        Not live: no production unit has a blank code and no write-in
         points at one. It is reachable because the admin UI can create one and
         the schema does not forbid it, which is the same reason this file
         already carries two other blank-code tests.
@@ -10599,7 +10596,7 @@ class TestRequestProvenanceBlocks:
     """kindred#2330: which FORM said it, and which CHILD said it.
 
     `family_camp_registrations.request_text` joins its sources with `'; '` and
-    keeps no field boundary, and 10 of 422 non-blank 2026 values contain that
+    keeps no field boundary, and some non-blank 2026 values contain that
     separator themselves -- so both dimensions are destroyed there and neither
     is recoverable downstream. The blocks below are built from the raw values
     instead, and `request_text` is left exactly as it was for the roster table
@@ -10611,7 +10608,7 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_each_source_field_becomes_its_own_block(self) -> None:
-        """128 of the 270 rostered 2026 households with any request text carry
+        """About half of the rostered 2026 households with any request text carry
         it in two or more distinct source fields. That is the defect."""
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -10641,8 +10638,8 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_two_children_answering_one_field_are_sub_labelled_by_child(self) -> None:
-        """103 households have two or more children answering the same field,
-        and 83 of those 131 (household, field) groups hold DIVERGENT text --
+        """Many households have two or more children answering the same field,
+        and most of those (household, field) groups hold DIVERGENT text --
         `Share Bunk With` almost universally, because siblings name their own
         friends. Picking a winner would drop a real request."""
         repo = _repo(
@@ -10667,7 +10664,7 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_identical_text_from_two_children_collapses_to_one_entry_naming_both(self) -> None:
-        """48 of the 131 sibling groups are exact duplicates -- one parent's
+        """More than a third of the sibling groups are exact duplicates -- one parent's
         answer written onto every child's record. Rendering it twice is noise;
         dropping a contributor is a lie about who asked."""
         repo = _repo(
@@ -10690,8 +10687,8 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_the_two_bunking_note_fields_are_marked_staff_authored(self) -> None:
-        """All 34 `BunkingNotes` values end in an inline staff signature and
-        timestamp; 0 of the parent-authored fields' 548 values do. The panel
+        """Every `BunkingNotes` value ends in an inline staff signature and
+        timestamp; none of the parent-authored fields' values do. The panel
         renders these in grey so an internal note never reads as a family's
         own ask.
 
@@ -10721,7 +10718,7 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_a_household_with_no_request_values_carries_no_blocks(self) -> None:
-        """112 of 382 rostered 2026 households. No block, no placeholder --
+        """Almost a third of rostered 2026 households. No block, no placeholder --
         kindred#2255's ruling for this same modal."""
         repo = _repo(
             fetch_session=FAMILY_SESSION,
@@ -10747,7 +10744,7 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_the_excluded_sixth_field_never_reaches_the_panel(self) -> None:
-        """`Do Not Share Bunk With` (3 rostered households) was NOT named by
+        """`Do Not Share Bunk With` (very few rostered households) was NOT named by
         the 2026-08-17 ruling. The repository filter already excludes it; this
         pins that a row arriving anyway is dropped rather than rendered under
         a label nobody approved."""
@@ -10788,12 +10785,12 @@ class TestRequestProvenanceBlocks:
 
     @pytest.mark.asyncio
     async def test_a_csv_only_household_still_gets_its_blocks(self) -> None:
-        """32 rostered 2026 households carry request text ONLY in the bunking-CSV
+        """Some rostered 2026 households carry request text ONLY in the bunking-CSV
         lane, so `family_camp_registrations.request_text` is blank for them.
 
         Deriving anything from `request_text` alone was correct while that
         column WAS the text; now that blocks carry text the column never held,
-        those 32 households would render as if they had asked nothing at all
+        those households would render as if they had asked nothing at all
         if this surface only read the column.
         """
         repo = _repo(
@@ -10893,8 +10890,9 @@ class TestHousingRendersInTodaysLanguage:
     every surface. The alias's year window says which raw string was in use
     WHEN -- an input to finding the unit, never to naming it.
 
-    Measured on the production snapshot: 37 of 88 distinct raw strings resolve
-    to a different registry name, covering 716 of 1,861 rows (38.5%).
+    Measured on the production snapshot: well over a third of the distinct raw
+    strings resolve to a different registry name, and so do well over a third of
+    the rows.
     """
 
     @pytest.mark.asyncio
@@ -10959,7 +10957,7 @@ class TestHousingRendersInTodaysLanguage:
     async def test_the_journey_resolves_each_year_at_its_own_window(self) -> None:
         """An alias carrying `valid_to_year = 2024` is CORRECT for the years it
         covers. Evaluating every window at the registry's loaded year discards
-        it -- 1,792 of 1,861 rows instead of 1,841 on the snapshot -- and the
+        it -- a few percent of the rows on the snapshot -- and the
         row that ought to rename silently keeps its raw spelling.
         """
         repo = _journey_repo(

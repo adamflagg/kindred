@@ -255,8 +255,8 @@ describe('CabinWeekendModal', () => {
    * ⭐ THE COPY #2650 WITHHELD. That PR deliberately avoided
    * "confident"-adjacent language here, because the only signal behind the
    * best guess was `AttributeSession`'s `last_updated` heuristic — which the
-   * 2026 snapshot shows has no per-household resolution at all (136 cabin
-   * values, seven distinct `last_updated` days, 83% on two of them). §12.8
+   * 2026 snapshot shows has no per-household resolution at all (all the cabin
+   * values share a few distinct `last_updated` days, most on two). §12.8
    * supplies the real board comparison, so the explanation can now say what
    * the guess is actually made of.
    */

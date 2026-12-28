@@ -496,10 +496,10 @@ describe('VerticalStackedBarChart footer and hatch (#2898)', () => {
       <VerticalStackedBarChart
         data={sampleData}
         segments={segments}
-        footer={<p>762 campers counted by the Gender field.</p>}
+        footer={<p>510 campers counted by the Gender field.</p>}
       />
     )
-    expect(screen.getByText('762 campers counted by the Gender field.')).toBeInTheDocument()
+    expect(screen.getByText('510 campers counted by the Gender field.')).toBeInTheDocument()
   })
 
   it('hatches a segment marked hatch, in the bars and the legend', () => {

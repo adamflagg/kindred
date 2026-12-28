@@ -7,14 +7,14 @@
  *
  * THE RULE IS DIRECTION, NOT MAGNITUDE, and that is the whole design.
  *
- * "Flag wherever they differ" fires on 49 of the 92 derivable rows. Most of
+ * "Flag wherever they differ" fires on more than half of the derivable rows. Most of
  * that is not disagreement, because the two numbers answer different
  * questions: `sleeps` is seeded from OBSERVED peak occupancy across 2024-25
  * assignments, while derived capacity counts furniture. A 15-bed camper cabin
  * let to one family is observed at 5. So `sleeps` BELOW derived carries no
  * information — derived is an upper bound and being under it is the normal
  * case. Only the two states below are worth a human's attention, and they come
- * to 27 flags across 114 units.
+ * to about a quarter of the units.
  *
  * There is no threshold here on purpose. A tunable percentage would be a knob
  * nobody can set correctly, and the two real states are categorical.
@@ -59,7 +59,7 @@ export function capacityFlag({
 
   const derived = suggestedSleeps(beds)
   // 0 means UNKNOWN, exactly as it does for `sleeps` — never "sleeps nobody".
-  // Covers a null column (21 units nobody has surveyed), an empty list, and an
+  // Covers a null column (units nobody has surveyed), an empty list, and an
   // inventory whose every type is outside BED_TYPES, which suggestedSleeps
   // drops SILENTLY. All three are "nothing to derive from", and a badge on any
   // of them would assert a fact the data does not carry.

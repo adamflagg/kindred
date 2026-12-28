@@ -1000,8 +1000,8 @@ class TestClearScenarioIsProgramAware:
     def test_the_delete_target_fetch_pins_a_stable_sort(self) -> None:
         """`get_full_list` pages through LIMIT/OFFSET with no ORDER BY unless
         one is given, so a row past the first page can be skipped or
-        duplicated across requests. Summer alone holds 1,248 draft rows
-        across 8 scenarios -- not a hypothetical for a session-scoped read
+        duplicated across requests. Summer alone holds more than one page of draft
+        rows across its scenarios -- not a hypothetical for a session-scoped read
         here."""
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
         scenario = _rec(

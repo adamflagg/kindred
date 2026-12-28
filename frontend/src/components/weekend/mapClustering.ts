@@ -22,7 +22,7 @@
  * actually makes. The radius therefore only separates same-group marks in the
  * one case where the resolution falls back: a building nobody has positioned,
  * whose rooms keep their own scattered points. Unreachable on the 2026
- * registry (118 of 118 positioned) and kept because it is what makes the
+ * registry (every unit is positioned) and kept because it is what makes the
  * fallback safe rather than lucky.
  *
  * ⛔ The old header claimed `parent_unit` "is absent from the roster payload

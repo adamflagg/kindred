@@ -6,7 +6,7 @@
  * attendees with `session = "<id>" && year = <year> && status_id = 2`, sorted
  * by id -- twelve reads per load. The table carried only `(person)` and the
  * unique `(person_id, year, session)`, neither of which can seek on `session`,
- * so SQLite walked the whole table (36,839 rows on the production snapshot) in
+ * so SQLite walked the whole table (every attendee of every year) in
  * id order for every one of them: 25-37 ms of raw SQL each, under 0.5 ms with
  * this index. The summer board's `session.cm_id = N && year = Y` reads join
  * through the same column and benefit too.

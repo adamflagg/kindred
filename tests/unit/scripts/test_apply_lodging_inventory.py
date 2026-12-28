@@ -13,7 +13,7 @@ from scripts.dev.apply_lodging_inventory import INVENTORY_FIELDS, main, plan_upd
 def test_has_kitchenette_is_not_in_inventory_fields() -> None:
     """has_kitchenette was collapsed into has_kitchen and the column dropped.
 
-    All 4 production units with has_kitchenette=true already carry
+    The production units with has_kitchenette=true all already carry
     has_kitchen=true (kindred#2390), so the script no longer has anything to
     carry for a field the schema doesn't have.
     """

@@ -7,7 +7,7 @@
  * were tried failed on measured production data: "attendee rows exist but none
  * are enrolled" misses a weekend cancelled before anyone registered — which is
  * byte-identical to one that has not opened yet — and `is_active` is a
- * passthrough of CampMinder's own field measuring 25% precise for this. So the
+ * passthrough of CampMinder's own field that is mostly wrong for this. So the
  * flag is staff-owned, with no sync source, and nothing in the sync layer may
  * write or clear it (kindred#2092).
  *

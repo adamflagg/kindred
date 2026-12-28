@@ -194,8 +194,8 @@ describe('formatPersonsSyncMessage', () => {
 
 // kindred#2356: the toast's "N skipped" segment counted discarded custom-field
 // VALUES for camper_transportation and staff_applications, not skipped RECORDS
-// -- "274 created, 557 skipped" read as 557 skipped applications when it was
-// really 557 individual field answers discarded across the 274 rows that WERE
+// -- "10 created, 40 skipped" read as 40 skipped applications when it was
+// really 40 individual field answers discarded across the 10 rows that WERE
 // created. These tests drive the REAL production formatStatsText (exported
 // from useSyncCompletionToasts.ts), not a local reimplementation, so a
 // regression that re-merges the two counters fails here.

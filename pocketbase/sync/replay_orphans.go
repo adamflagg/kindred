@@ -26,7 +26,7 @@ import (
 // scoped family-camp variants), family_camp_derived's three sweeps (adults, registrations,
 // medical) and financial_aid_applications' sweep keep and count too. CampMinder no longer returns
 // some of an old season's answers, so a re-read swept those answer rows, and the derived rows
-// rebuilt from them went next: that is how five second-adult family_camp_adults rows for
+// rebuilt from them went next: that is how second-adult family_camp_adults rows for
 // 2017-2019 were lost on the 2026-10-16 replay. financial_aid_applications derives from the
 // stored FA- answers just as family_camp_derived derives from the stored Family Camp ones, so it
 // keeps with its input. A full replay and a named single job (?service=X&year=<closed>) both

@@ -181,8 +181,8 @@ export function weekendSlug(name: string): string {
  * Initials were tried and are measurably wrong: they give both "Spring Family
  * Camp" and "Summer Family Camp" the label `SFC`, and collapse "Fall Family
  * Camp I", "II" and "III" onto `FFCI` — so a 2018 journey row for a family
- * that went to Fall II read as Fall I. 891 of 3,040 single-weekend
- * household-years sit in one of those names, and 5 of the 64 multi-weekend
+ * that went to Fall II read as Fall I. Almost a third of single-weekend
+ * household-years sit in one of those names, and a few of the multi-weekend
  * ones printed one label twice on a line and offered two members-modal tabs
  * nobody could tell apart.
  *

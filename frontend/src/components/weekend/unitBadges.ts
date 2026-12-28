@@ -197,8 +197,8 @@ export function shareabilityBadge(unit: LodgingUnitRow): UnitBadge | null {
  *
  * It drew `One-family space`: a warning when a second party landed in a unit
  * classified `single_party`, read off `overlappingPartyKeys` so it asked about
- * a shared ROOM rather than a shared card. It NEVER FIRED — all 23
- * room-sharing cards in the registry are classified `shareable` — and staff
+ * a shared ROOM rather than a shared card. It NEVER FIRED — every
+ * room-sharing card in the registry is classified `shareable` — and staff
  * know which spaces hold one family.
  *
  * Deleted rather than kept unused, unlike `availabilityAction` below: that one

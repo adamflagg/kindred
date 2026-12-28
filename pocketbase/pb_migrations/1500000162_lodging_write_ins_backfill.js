@@ -28,9 +28,9 @@
  * mirrored the source schema deliberately so this step has no per-column
  * judgement to make.
  *
- * ⚠️ MEASURED, AND THE MEASUREMENT IS THE REASON THIS IS SAFE. All 21 rows in
- * `lodging_availability` in the production snapshot are `family_available = 0`
- * — every one an occupancy, none a role. So the split moves all 21 and leaves
+ * ⚠️ MEASURED, AND THE MEASUREMENT IS THE REASON THIS IS SAFE. Every row in
+ * `lodging_availability` in the production snapshot is `family_available = 0`
+ * — every one an occupancy, none a role. So the split moves them all and leaves
  * the table EMPTY. Stated plainly rather than described as a partition,
  * because pretending it splits a populated table two ways would misdescribe
  * what a reviewer will see afterwards: no ROLE row exists in production today,
@@ -63,7 +63,7 @@
  * of reporting itself as written by the migration.
  *
  * `family_available` is a PocketBase boolean, which SQLite stores as 0/1; the
- * production snapshot holds 0 on all 21 rows.
+ * production snapshot holds 0 on every row.
  *
  * ── DOWN ────────────────────────────────────────────────────────────────────
  *

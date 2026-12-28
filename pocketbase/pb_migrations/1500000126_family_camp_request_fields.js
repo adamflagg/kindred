@@ -16,7 +16,7 @@
  *
  * It also RENAMES shared_cabin_with -> shared_cabin_modes_raw. That column never
  * held "who they want to share with": it holds the pipe-delimited multi-select
- * from FAM CAMP-Shared Cabin, and in 2025 199 of its rows read "House my family
+ * from FAM CAMP-Shared Cabin, and in 2025 many of its rows read "House my family
  * NEAR a specific family..." while none contains a family name. Spec 1 records
  * these tables have zero read consumers, so the rename costs nothing and stops a
  * reader trusting the old name.
@@ -53,8 +53,8 @@ migrate((app) => {
   const regs = app.findCollectionByNameOrId("family_camp_registrations");
 
   // Rename in place. getByName keeps the field's ID, which is what makes
-  // PocketBase emit an ALTER TABLE ... RENAME COLUMN and preserve the 555 (2025)
-  // / 574 (2024) existing values. Removing and re-adding would drop them.
+  // PocketBase emit an ALTER TABLE ... RENAME COLUMN and preserve the existing
+  // values. Removing and re-adding would drop them.
   const modes = regs.fields.getByName("shared_cabin_with");
   if (modes) {
     modes.name = "shared_cabin_modes_raw";
@@ -68,7 +68,7 @@ migrate((app) => {
   }));
   // From "FAM CAMP-Shared Cabin", a pipe-delimited multi-select. NEAR and WITH
   // are different edge types (spec 4.3): proximity is satisfied by map distance,
-  // co-housing by sharing a slot. 24 households ask for both.
+  // co-housing by sharing a slot. Some households ask for both.
   addField(regs, new Field({ type: "bool", name: "wants_near", required: false, presentable: false }));
   addField(regs, new Field({ type: "bool", name: "wants_with", required: false, presentable: false }));
   // Deduped free text at HOUSEHOLD grain. 4000 because several fields concatenate.
@@ -90,8 +90,8 @@ migrate((app) => {
   }));
   addField(regs, new Field({ type: "bool", name: "needs_power", required: false, presentable: false }));
   // From "FAM CAMP-Opt Out VIP": "Yes, please register regardless of cabin type"
-  // (90) means the family will come anyway, so the need is a warning; "No, I am
-  // only able to attend with this accommodation in place" (39) makes it a
+  // means the family will come anyway, so the need is a warning; "No, I am
+  // only able to attend with this accommodation in place" makes it a
   // blocker. Unanswered stays false, i.e. the softer reading.
   addField(regs, new Field({
     type: "bool", name: "accommodation_is_mandatory", required: false, presentable: false

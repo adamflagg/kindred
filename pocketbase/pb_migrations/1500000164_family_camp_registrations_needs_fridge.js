@@ -10,11 +10,12 @@
  * match a family to a cabin on exactly two axes -- private bathroom and power
  * -- while the registry carried columns that answer several more.
  *
- * Measured on the production snapshot, 2026: 42 of 464 registration rows carry
- * `needs_accommodation`, and 6 of those households name a refrigerator in the
- * narrative, against 12 of 118 units carrying `has_fridge` (4 of which also
- * carry `has_shared_fridge`, and 0 carry shared without the parent). 2026 is
- * only 16% placed, so 6 is the SHAPE of the demand, not a rate.
+ * Measured on the production snapshot, 2026: about one registration row in ten
+ * carries `needs_accommodation`, and a few of those households name a
+ * refrigerator in the narrative, against about one unit in ten carrying
+ * `has_fridge` (some of which also carry `has_shared_fridge`, and none carry
+ * shared without the parent). Most of 2026 is not placed yet, so that is the
+ * SHAPE of the demand, not a rate.
  *
  * WHAT THIS COLUMN IS NOT: the narrative. It is a DERIVED BOOLEAN, and that is
  * the whole split migration 1500000126 drew -- family_camp_medical is

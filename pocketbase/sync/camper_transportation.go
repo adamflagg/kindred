@@ -515,7 +515,7 @@ func (s *CamperTransportationSync) loadPersonCustomValues(
 		s.Stats.SkippedValues += total
 
 		// One aggregated warning per run, not one per discarded value -- a
-		// historical backfill over 2017-2020 would otherwise log 1,628 lines.
+		// historical backfill over 2017-2020 would otherwise log one line for each.
 		// unexpected is the bucket that actually needs a human: a name not in
 		// retiredBusFieldReasons is either a new CampMinder "BUS-*" field with
 		// no routing case yet, or a retired field this list has not been told
@@ -613,9 +613,9 @@ func mapTransportFieldToRecord(rec *camperTransportationRecord, fieldName, value
 // retiredBusFieldReasons documents the eleven CampMinder "BUS-*" custom field
 // definitions that MapTransportationFieldToColumn deliberately has no case
 // for. They belonged to an airport/flight-transfer form retired after the
-// 2020 season: kindred#2272 measured 1,299 discarded source values (1,628
-// discard events once fanned out per multi-session camper) across 188
-// people, every one of them dated 2017-2020, and zero in every year since
+// 2020 season: kindred#2272 measured the discarded source values (and the
+// discard events once fanned out per multi-session camper), every one of
+// them dated 2017-2020, and zero in every year since
 // 2021 -- nothing has been lost since, and nothing is being lost today. A
 // name landing in this map is a closed question, not an oversight; do not
 // add a routing case for one without first checking whether CampMinder

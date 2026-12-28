@@ -386,8 +386,8 @@ describe('FamilyDetailsPanel — household identity', () => {
    *
    * That supersedes kindred#2084's choice ON THIS SURFACE ONLY, and it is not
    * a return of what #2084 deleted: the salutation was CampMinder's
-   * `mailing_title`, which disagreed with the real adult list on 26.7% of
-   * 2026's 382 rostered households. A surname derived from the children's own
+   * `mailing_title`, which disagreed with the real adult list on about a quarter
+   * of 2026's rostered households. A surname derived from the children's own
    * `persons.last_name` carries none of that. The other four surfaces still
    * use `partyIdentityLabel`.
    *

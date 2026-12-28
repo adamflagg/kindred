@@ -122,8 +122,8 @@ def test_infant_bed_exemption_is_eighteen_months_hardcoded() -> None:
     `persons.age`: that column is CampMinder's `yy.mm` as a REAL, where the
     fractional part never exceeds `.11`, so `age < 1.5` reads as "under 24
     months" and discounts every 19-23 month old the ruling says must keep a
-    bed. Measured on 2026's rostered cohort, the naive form discounts 44
-    children where the derived rule discounts 26.
+    bed. Measured on 2026's rostered cohort, the naive form discounts well
+    over half as many children again as the derived rule.
     """
     assert INFANT_BED_EXEMPT_MONTHS == 18
 

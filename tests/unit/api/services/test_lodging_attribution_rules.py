@@ -198,9 +198,9 @@ class TestShareable:
     shareable leaf AT ALL. It deferred capacity to `is_family_available`, whose
     own docstring says *"Placed families are NOT subtracted here"* -- so a
     shareable cabin whose beds were entirely taken by placed families read
-    `free`. Measured on the 2026 snapshot: 44 of 118 units are shareable and
-    **5 of the 10 open queue rows name one**, so half the live queue could
-    never be demoted on placement evidence.
+    `free`. Measured on the 2026 snapshot: more than a third of units are
+    shareable and **about half of the open queue rows name one**, so that half
+    of the live queue could never be demoted on placement evidence.
     """
 
     def test_a_placement_in_a_shareable_leaf_conflicts(self) -> None:

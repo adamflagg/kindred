@@ -198,7 +198,7 @@ class TestNarrowMedicalReads:
 class TestFamilyCampMedicalIsScopedToFamilyOrAdultAttendance:
     """kindred#2306. `processMedical` reads `Family Medical-*` /
     `Family Camp-Physician*` custom values, which summer households answer
-    too -- 310 of 886 2026 `family_camp_medical` rows belong to a household
+    too -- about a third of 2026 `family_camp_medical` rows belong to a household
     that never touched a family or adult session at all. Owner ruling
     2026-08-13 (campaign decision D3): filter at READ, leave `processMedical`
     and the write path untouched -- reversible, where narrowing the write
@@ -206,7 +206,7 @@ class TestFamilyCampMedicalIsScopedToFamilyOrAdultAttendance:
 
     "Touched" is ANY attendee row on a family/adult session that year,
     regardless of status -- deliberately NOT narrowed to
-    `ACTIVE_ENROLLED_FILTER`. The 71-of-886 households that registered but
+    `ACTIVE_ENROLLED_FILTER`. The households that registered but
     had nobody actively enrolled are kindred#2305's separate problem;
     narrowing to status_id = 2 here would silently do that fix too and
     conflate the two issues the campaign is keeping apart.
@@ -776,7 +776,7 @@ class TestWriteInReads:
     reads are that pair's half of the repository.
 
     BOTH HALVES ARE LIVE, AND NOTHING HERE IS DARK ANY MORE. PR 2 moved the
-    21 rows (1500000162) and switched `write_in_covers` and `set_availability`
+    write-in rows (1500000162) and switched `write_in_covers` and `set_availability`
     onto the live table; PR 3 gave the draft its readers, so `build_roster` and
     `build_summary` read it INSTEAD OF the live one whenever the request names
     a scenario, and both seed paths write it; PR 4 gave `set_availability` an
@@ -1105,7 +1105,7 @@ class TestFetchPriorHouseholdCmIds:
     async def test_counts_family_sessions_only(self, repo: LodgingRepository, pb: MagicMock) -> None:
         """kindred#2767, owner ruling 2026-09-23: ONE returning rule, by
         program family. A family household is Returning on a prior FAMILY
-        weekend, never on an adult one -- 10 of 2026's 394 family households
+        weekend, never on an adult one -- a few of 2026's family households
         were badged only by an adult weekend.
 
         RECORDED SPEC CHANGE: this test used to assert both weekend types. The
@@ -1208,7 +1208,7 @@ class TestFetchFamilyEnrolledHouseholdCmIds:
     """kindred#2767 (folding in the FC5 staff report): the family card's
     last-year cabin needs enrolled attendance that year behind it, as the
     journey has since kindred#2618. `cabin_assignment` survives a cancellation
-    -- staff typed it before, nothing clears it -- so 18 of the 240 2026
+    -- staff typed it before, nothing clears it -- so some of the 2026
     households whose card showed a 2025 cabin did not attend in 2025.
     """
 
@@ -1706,8 +1706,8 @@ class TestFetchCabinAssignmentsByHouseholdCmId:
     roster is not carrying. Joining a prior year's registrations onto the
     current year's household ids returns a plausible near-empty map rather
     than an error, so the board would quietly report a camp of first-timers.
-    Measured on the 2026 prod snapshot: bridging on `cm_id` finds 257 of 459
-    registered households with a 2025 cabin; joining on the PB id finds 0.
+    Measured on the 2026 prod snapshot: bridging on `cm_id` finds a 2025 cabin
+    for more than half of the registered households; joining on the PB id finds 0.
 
     Deliberately NOT restricted to "last year" here. kindred#2073 needs the
     identical read once per year of 2022-2025, so the YEAR is the parameter
@@ -1747,8 +1747,8 @@ class TestFetchCabinAssignmentsByHouseholdCmId:
 
     @pytest.mark.asyncio
     async def test_blank_and_whitespace_assignments_are_dropped(self, repo: LodgingRepository, pb: MagicMock) -> None:
-        """`cabin_assignment` is empty for every row 2017-2021 (0 of 1,433) and
-        for the 16% of a live year not yet placed. An entry here means "we know
+        """`cabin_assignment` is empty for every row 2017-2021 and
+        for the part of a live year not yet placed. An entry here means "we know
         where they were"; a blank one would render as an empty right-anchored
         gap on the card.
         """
@@ -1893,8 +1893,8 @@ class TestFetchHouseholdFamilyAttendees:
         assert 'session.session_type = "adult"' not in params["filter"]
         # ⚠️ NO status predicate, and this assertion is the point of the read.
         # A cancelled child leaves a row; a paper registration leaves none.
-        # Filtering here collapses the two and either strands 57 households
-        # that did attend or admits 101 that cancelled.
+        # Filtering here collapses the two and either strands the households
+        # that did attend or admits the ones that cancelled.
         assert "status_id" not in params["filter"]
         # No year predicate at all -- the sweep IS every year on file.
         assert "year =" not in params["filter"]
@@ -1930,7 +1930,7 @@ class TestFetchHouseholdFamilyAttendees:
         year -- one per member per season -- and PocketBase refuses a filter
         over `MaxFilterLength` (3,500 characters) or `DefaultFilterExprLimit`
         (200 expressions) with a 400. The largest household on the snapshot has
-        38 rows, about a third of the length limit; a household three times
+        rows for about a third of the length limit; a household three times
         that size must still open its journey, so the ids are read in chunks
         and the rows come back in the one order a single read would give."""
         person_ids = [f"p{n:014d}" for n in range(250)]
@@ -2078,8 +2078,8 @@ class TestFetchHouseholdRegistrationCabins:
     async def test_a_blank_cabin_is_kept_not_dropped(self, repo: LodgingRepository, pb: MagicMock) -> None:
         """The blank must survive the read. It is the caller that decides a
         blank rescues nothing -- dropping it here would make "registered with
-        no cabin" indistinguishable from "never registered", and 1,433 rows
-        from 2017-2021 are blank.
+        no cabin" indistinguishable from "never registered", and every row
+        from 2017-2021 is blank.
         """
         pb.collection.return_value.get_full_list.return_value = [self._registration(2021, "")]
 
@@ -2310,9 +2310,9 @@ class TestPageSize:
 
     The SDK's `get_full_list(batch: int = 100, ...)` defaults to 100 rows per
     HTTP request and recurses once per page. `fetch_prior_household_cm_ids`
-    pages every household from every prior year -- 20,256 rows on 2026 data --
-    which is 203 round trips and ~2.3s of the roster's ~3.1s, to produce one
-    boolean per party. At 1000 it is 21.
+    pages every household from every prior year, which at 100 a page is a few
+    hundred round trips and ~2.3s of the roster's ~3.1s, to produce one
+    boolean per party. At 1000 it is a tenth of that.
 
     Measured loopback against the dev DB; a round-trip-bound cost scales with
     per-hop RTT, so the production figure is likely worse rather than better.
@@ -2737,7 +2737,7 @@ class TestFetchRequestTextValues:
     here" still holds: nothing below normalises a gate, parses a mode or
     resolves a verdict. It reads the free text exactly as it was written, in
     the two lanes it was written in, because the household-grain
-    `request_text` column joins its sources with `'; '` and 10 of 422
+    `request_text` column joins its sources with `'; '` and some
     non-blank 2026 values contain that separator themselves.
     """
 
@@ -2780,7 +2780,7 @@ class TestFetchRequestTextValues:
     async def test_the_bunking_csv_lane_filters_on_the_three_column_slugs(
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
-        """32 rostered 2026 households have request text ONLY in this lane, so
+        """Some rostered 2026 households have request text ONLY in this lane, so
         it is invisible on every weekend surface until this read exists."""
         await repo.fetch_request_text_values(2026)
 
@@ -2815,7 +2815,7 @@ class TestFetchRequestTextValues:
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
         """The label is the CampMinder field name as it stands, including the
-        misnamed `COVID-19 Bunking Requests` that carries 205 households of
+        misnamed `COVID-19 Bunking Requests` that carries many households'
         general bunking requests (owner ruling 2026-08-17: original field
         names until staff can weigh in after it is live)."""
         person = _record(id="p_1", household="hh_1", first_name="Emma", last_name="Johnson", preferred_name="")
@@ -2907,8 +2907,8 @@ class TestFetchRequestTextValues:
     @pytest.mark.asyncio
     async def test_is_cached_by_year(self, repo: LodgingRepository, pb: MagicMock) -> None:
         """Year-scoped and sync-written, like the registrations read beside it
-        (kindred#1963). 422 family-camp value rows and 1,262 bunking-CSV rows
-        on 2026, re-read per weekend without this."""
+        (kindred#1963). Every family-camp value row and bunking-CSV row of the
+        year, re-read per weekend without this."""
         person = _record(id="p_1", household="hh_1", first_name="Emma", last_name="Johnson", preferred_name="")
         self._lanes(
             pb,
@@ -2961,7 +2961,7 @@ class TestRegistryNameReads:
     async def test_all_units_is_never_cached(self, repo: LodgingRepository, pb: MagicMock) -> None:
         """Same reason `fetch_units` is not: `lodging_units.name` is written
         straight to PocketBase from the admin panel, and this issue's own
-        evidence is that staff rename units in bursts -- fourteen of the 118 in
+        evidence is that staff rename units in bursts -- more than ten in
         under two minutes on 2026-08-15. A TTL here shows the old name on every
         surface at once.
         """

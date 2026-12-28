@@ -68,8 +68,8 @@ export interface SessionAttributionCandidate {
    * ⭐ THIS IS A BOARD COMPARISON NOW, not only a date. #2650 shipped this
    * field pointing at `AttributeSession`'s `last_updated` heuristic alone, and
    * deliberately hedged the copy around it because that signal has no
-   * per-household resolution: the 2026 snapshot's 136 cabin values carry seven
-   * distinct `last_updated` days, 83% of them on two, so the timestamp records
+   * per-household resolution: all the 2026 snapshot's cabin values share a few
+   * distinct `last_updated` days, most of them on two, so the timestamp records
    * when staff did a bulk pass over a whole weekend rather than when one
    * household's cabin was set. §12.8 supplies the signal that was missing —
    * whether the cabin is ALREADY OCCUPIED in each candidate weekend, read off

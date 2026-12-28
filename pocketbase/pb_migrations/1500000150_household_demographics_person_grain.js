@@ -7,15 +7,15 @@
  * summer-side columns were filled from the `HH-` custom fields that each CAMPER
  * in the household answered. `mapPersonFieldToRecord` folded them together
  * first-non-empty-wins, so a household where two campers answered the same
- * question differently kept one answer and discarded the rest: 7,781 answers
- * across ten years, 627 in 2026, in 7,593 household-year-column cells. The
+ * question differently kept one answer and discarded the rest: thousands of
+ * answers across ten years, hundreds in 2026 alone. The
  * survivor was not even chosen -- the loader paged with no ORDER BY, so it was
  * whichever row the SQLite planner's index yielded first.
  *
  * WHY THE GRAIN MOVES RATHER THAN A COLLAPSE RULE BEING PICKED. These values
- * are pipe-delimited multi-selects. Measured over all 7,593 colliding cells,
- * the newest answer contains every token its siblings carry in only 1,098
- * (14%); in the other 6,495 (86%) a newest-wins rule still loses tokens. A
+ * are pipe-delimited multi-selects. Measured over every colliding cell,
+ * the newest answer contains every token its siblings carry in only about one
+ * in seven; in all the others a newest-wins rule still loses tokens. A
  * union is not available either -- real data pairs "Prefer not to answer" with
  * a named affiliation for the same household, which cannot be merged into one
  * string that means anything. The answers are given per camper, so they are now
@@ -33,14 +33,14 @@
  * NO DATA MIGRATION, AND NONE IS NEEDED. Every row is recomputed from
  * person_custom_values on each sync run, and that source is intact -- it holds
  * the raw answers under UNIQUE(year, person, field_definition) with zero
- * duplicate key groups. The 17,646 existing rows arrive here with person_id 0,
+ * duplicate key groups. The existing rows arrive here with person_id 0,
  * which is exactly the household-level row's key, so nothing collides under the
  * new unique index. The first run after this migration rewrites them: the
  * household-level rows keep their _family columns and have their _summer
  * columns cleared, and the per-camper rows are created alongside. Rows for
  * households whose answers were all person-level are swept as orphans and
- * re-created at the right grain. Expected shape for 2026: 2,181 camper rows +
- * 29 household rows, against 1,612 today.
+ * re-created at the right grain. Expected shape for 2026: almost all camper rows
+ * and a few household rows, more in total than today.
  *
  * person_id 0 IS LOAD-BEARING. Household-level answers come from
  * household_custom_values, which is already one row per household per field.
@@ -57,7 +57,7 @@
  * what an expand-based read and the table exporter join through; it is a
  * handle, not the identity. Verified against the production snapshot: zero
  * persons rows carry cm_id <= 0, and grouping the source answers by person PB
- * id and by person CampMinder id both give 24,288 rows, so the two keys select
+ * id and by person CampMinder id both give the same row count, so the two keys select
  * the same grain.
  *
  * API RULES ARE DELIBERATELY UNCHANGED, and this is a decision rather than an

@@ -85,8 +85,8 @@ export function NeedMarks({
 
       {/* The child-under-two mark (staff ruling, 2026-08-21). COMPUTED
           server-side from the children's birthdates against the session
-          start — `has_infant` is form-declared and 0 across all 3,923
-          production family_camp_registrations rows on family weekends, so
+          start — `has_infant` is form-declared and false on every
+          production family_camp_registrations row on family weekends, so
           the column could never draw this. False means "nothing known",
           never "no baby": a missing birthdate or session date keeps the
           mark off, the opposite polarity from the bed discount's
@@ -221,7 +221,7 @@ export function HistoryMark({ party, size }: { party: RosterPartyRow; size: Mark
       // separating these two marks — and `forest-700` resolves to
       // `#003917` against a `--foreground` of `#0c3125`: a contrast of
       // **1.08 : 1** between the mark and the card's own text. Returning
-      // fires on 279 households of 402, so the common mark was the one
+      // fires on most households, so the common mark was the one
       // nobody could see, while First-time's amber sat at 2.82 : 1.
       // `green-700` is 2.87 : 1, is the review artifact's own `--ret`, and
       // is the ramp `AssignFamilyModal`'s `fits` verdict already uses — so
