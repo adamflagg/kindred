@@ -541,6 +541,8 @@ const LODGING_FIELD_WORDS: Readonly<Record<string, string>> = {
   alias_string: 'cabin string',
   default_combined: 'assigned as a whole building',
   has_ac: 'has A/C',
+  has_pack_play_space: 'pack-n-play space',
+  has_shared_fridge: 'fridge is shared',
   inventory_class: 'allocation',
   is_active: 'in use',
   is_confirmed: 'amenities confirmed',
@@ -632,7 +634,7 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
     const words = (side: Record<string, unknown>) => {
       const value = side[field]
       if (isSwitch && field === 'value') return switchWord(value)
-      const named = (one: unknown) => names[str(one)] ?? one
+      const named = (one: unknown) => (Object.hasOwn(names, str(one)) ? names[str(one)] : one)
       return formatValue(Array.isArray(value) ? value.map(named) : named(value))
     }
     return { field: fieldWords(entry, field), before: words(before), after: words(after) }

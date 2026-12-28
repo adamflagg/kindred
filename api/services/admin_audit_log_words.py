@@ -137,6 +137,8 @@ _LODGING_FIELD_WORDS = {
     "alias_string": "cabin string",
     "default_combined": "assigned as a whole building",
     "has_ac": "has A/C",
+    "has_pack_play_space": "pack-n-play space",
+    "has_shared_fridge": "fridge is shared",
     "inventory_class": "allocation",
     "is_active": "in use",
     "is_confirmed": "amenities confirmed",

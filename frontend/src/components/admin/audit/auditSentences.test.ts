@@ -875,6 +875,18 @@ describe('fieldChanges', () => {
     expect(fieldChanges(moved)).toEqual([{ field: 'parent unit', before: null, after: 'Ridge A' }])
   })
 
+  it('shows a word that every object has a property of', () => {
+    const note = entry({
+      collection: 'lodging_units',
+      fields: ['notes'],
+      before: { notes: 'constructor' },
+      after: { notes: 'toString' },
+    })
+    expect(fieldChanges(note)).toEqual([
+      { field: 'note', before: 'constructor', after: 'toString' },
+    ])
+  })
+
   it.each([
     [1, 0, 'on', 'off'],
     ['0', '1', 'off', 'on'],

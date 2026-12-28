@@ -50,7 +50,7 @@
     "export": "Export"
   },
   "field_words": {"base_name": "default name", "base_description": "default description"},
-  "lodging_field_words": {"notes": "note", "sort_order": "order", "member_units": "units", "alias_string": "cabin string", "inventory_class": "allocation", "shareability": "sharing", "is_active": "in use", "is_confirmed": "amenities confirmed", "is_container": "building with bedrooms", "default_combined": "assigned as a whole building", "has_ac": "has A/C"},
+  "lodging_field_words": {"notes": "note", "sort_order": "order", "member_units": "units", "alias_string": "cabin string", "inventory_class": "allocation", "shareability": "sharing", "is_active": "in use", "is_confirmed": "amenities confirmed", "is_container": "building with bedrooms", "default_combined": "assigned as a whole building", "has_ac": "has A/C", "has_shared_fridge": "fridge is shared", "has_pack_play_space": "pack-n-play space"},
   "base": {"created": "2026-09-25T16:20:07Z", "actor_kind": "user", "actor_id": "user00000000001", "actor_email": "pilar.birdsong@example.com", "actor_name": "Pilar Birdsong"},
   "lines": [
     {"name": "first sign-in", "row": {"type": "access", "action": "create", "collection": "users", "detail": {"via": "first_sign_in"}}, "sentence": "account created at first sign-in"},
