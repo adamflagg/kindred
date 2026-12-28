@@ -19,6 +19,7 @@ import type {
 } from '../../kit/charts/seasonChartTypes'
 import { CHART_FOREGROUND } from '../../kit/charts/chartLook'
 import { formatCount } from '../../utils/numberFormat'
+import { lengthNotRunLine } from '../../utils/samePointUnavailable'
 import { countOf, todayWeekNumber, vsPriorSamePoint } from './velocityCompare'
 import type { SeasonCount } from './velocityCompare'
 import { cancelledShade } from './velocityGenderSeries'
@@ -116,6 +117,20 @@ export function canCompare({ data, count, comparisonYear }: SeasonView): boolean
   if (comparisonYear === null) return false
   const then = data.prior_year_cancelled_to_date.find((c) => c.year === comparisonYear)
   return count !== 'cancelled' || then?.has_cancellation_data !== false
+}
+
+/**
+ * Why there is no difference to draw: the compared season has no figures, for it ran none of the picked length or has no
+ * records at all. Null when it has some.
+ */
+export function nothingToCompare(
+  { data, comparisonYear }: SeasonView,
+  duration: string | undefined
+): string | null {
+  const then = data.prior_years.find((py) => py.year === comparisonYear)
+  if (!then || then.weekly.length > 0) return null
+  const none = lengthNotRunLine(duration, { primary: then })
+  return `${none ?? `No historical data available for ${String(then.year)}`}.`
 }
 
 /** The lines (or columns) of a chart, this season's first: one a season, or one a gender for this season and one more. */

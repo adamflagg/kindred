@@ -58,6 +58,8 @@ const trendsVelocityTour: TourDefinition = {
     },
     {
       element: '[data-tour="velocity-chart"]',
+      // Only with a season to compare with
+      needs: '[data-tour="velocity-chart-gap"]',
       popover: {
         title: 'Ahead or behind',
         description:

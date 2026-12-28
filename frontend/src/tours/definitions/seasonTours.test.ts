@@ -50,6 +50,17 @@ describe('the tours of Velocity and Cancellations', () => {
     expect(clicked(prefix, title)).toEqual(switches)
   })
 
+  // With no season to compare with the page has no such view, and the step would stand over the running total
+  it.each<[Prefix, string]>([
+    ['velocity', 'Ahead or behind'],
+    ['cancel-velocity', 'More or fewer'],
+  ])('%s tells of "%s" only while the page has that view', (prefix, title) => {
+    const needs = TOURS[prefix].tour.steps.filter((s) => s.needs)
+    expect(needs.map((s) => [s.popover?.title, s.needs])).toEqual([
+      [title, `[data-tour="${prefix}-chart-gap"]`],
+    ])
+  })
+
   it.each(Object.keys(TOURS) as Prefix[])(
     '%s points only at parts the page still has',
     (prefix) => {

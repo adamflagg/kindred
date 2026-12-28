@@ -42,6 +42,8 @@ export interface TourStorageData {
 
 /** Extended step with optional onPopoverRender for custom rendering */
 export interface TourStep extends DriveStep {
+  /** What the step tells of, where the page does not always have it: without it the tour passes the step over. */
+  needs?: string
   popover?: DriveStep['popover'] & {
     onPopoverRender?: (popover: PopoverDOM, opts: { state: { activeIndex: number } }) => void
   }

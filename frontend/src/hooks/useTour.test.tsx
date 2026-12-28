@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 import { useTour } from './useTour'
 import * as tourRegistry from '../tours/tourRegistry'
 import * as tourStorage from '../tours/tourStorage'
-import type { TourDefinition, LayerDefinition } from '../tours/types'
+import type { TourDefinition, LayerDefinition, TourStep } from '../tours/types'
 
 vi.mock('../tours/tourStorage')
 vi.mock('../tours/tourRegistry')
@@ -15,11 +15,13 @@ const mockDrive = vi.fn()
 const mockDestroy = vi.fn()
 const mockMoveNext = vi.fn()
 const mockMovePrevious = vi.fn()
+const mockMoveTo = vi.fn()
 const mockDriverInstance = {
   drive: mockDrive,
   destroy: mockDestroy,
   moveNext: mockMoveNext,
   movePrevious: mockMovePrevious,
+  moveTo: mockMoveTo,
   isActive: vi.fn(() => false),
 }
 
@@ -537,5 +539,81 @@ describe('useTour', () => {
     expect(mockMoveNext).not.toHaveBeenCalled()
 
     vi.mocked(document.querySelector).mockRestore()
+  })
+
+  describe('a step that needs something the page does not always have', () => {
+    const tour: TourDefinition = {
+      id: 'debug',
+      version: 1,
+      layers: [],
+      steps: [
+        { element: '[data-tour="part"]', popover: { title: 'One', description: 'First' } },
+        {
+          element: '[data-tour="part"]',
+          needs: '[data-tour="switch"]',
+          popover: { title: 'Two', description: 'Only with the switch' },
+        },
+        { element: '[data-tour="part"]', popover: { title: 'Three', description: 'Last' } },
+      ],
+    }
+
+    /** Presses Next or Back on step `from` of a tour that is running. */
+    async function press(
+      button: 'onNextClick' | 'onPrevClick',
+      from: number,
+      { steps = tour.steps, meanwhile }: { steps?: TourStep[]; meanwhile?: () => void } = {}
+    ) {
+      vi.mocked(tourRegistry.loadTourDefinition).mockResolvedValue({ ...tour, steps })
+      const { driver } = await import('driver.js')
+      const { result } = renderHook(() => useTour())
+      await flushAndAdvance(1000)
+      act(() => result.current.replay())
+      await flushAndAdvance(1000)
+      const config = vi.mocked(driver).mock.calls.at(-1)![0]!
+      meanwhile?.()
+      act(() => {
+        config[button]!(undefined, steps[from] as never, {
+          config,
+          state: { activeIndex: from },
+          driver: mockDriverInstance as never,
+          index: from,
+        })
+      })
+      await flushAndAdvance(1000)
+    }
+
+    beforeEach(() => {
+      document.body.innerHTML = '<div data-tour="part"></div>'
+    })
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    it('is passed over by Next and by Back while the page has not got it', async () => {
+      await press('onNextClick', 0)
+      expect(mockMoveTo).toHaveBeenLastCalledWith(2)
+      await press('onPrevClick', 2)
+      expect(mockMoveTo).toHaveBeenLastCalledWith(0)
+      expect(mockMoveNext).not.toHaveBeenCalled()
+      expect(mockMovePrevious).not.toHaveBeenCalled()
+    })
+
+    it('is shown once the page has it, also when that came after the tour began', async () => {
+      await press('onNextClick', 0, {
+        meanwhile: () => {
+          document.body.innerHTML += '<button data-tour="switch"></button>'
+        },
+      })
+      expect(mockMoveNext).toHaveBeenCalledTimes(1)
+      await press('onPrevClick', 2)
+      expect(mockMovePrevious).toHaveBeenCalledTimes(1)
+      expect(mockMoveTo).not.toHaveBeenCalled()
+    })
+
+    it('ends the tour when only such a step is left', async () => {
+      await press('onNextClick', 0, { steps: tour.steps.slice(0, 2) })
+      expect(mockDestroy).toHaveBeenCalled()
+      expect(mockMoveTo).not.toHaveBeenCalled()
+    })
   })
 })

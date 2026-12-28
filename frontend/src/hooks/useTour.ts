@@ -61,6 +61,16 @@ function waitForSelector(
   })
 }
 
+/** The nearest step from `from`, going `by` one way, that has what it needs on the page. */
+function nextStep(steps: readonly TourStep[], from: number, by: 1 | -1): number {
+  let at = from + by
+  for (let needs = steps[at]?.needs; needs; needs = steps[at]?.needs) {
+    if (document.querySelector(needs) !== null) break
+    at += by
+  }
+  return at
+}
+
 export function useTour() {
   const { pathname } = useLocation()
   const [tourId, setTourId] = useState<TourId | null>(null)
@@ -155,7 +165,7 @@ export function useTour() {
       },
       onNextClick: (_el, _step, opts) => {
         const currentIdx = opts.state.activeIndex ?? 0
-        const nextIdx = currentIdx + 1
+        const nextIdx = nextStep(steps, currentIdx, 1)
         if (nextIdx >= steps.length) {
           opts.driver.destroy()
           return
@@ -165,20 +175,24 @@ export function useTour() {
         void waitForSelector(nextSelector, scheduleTimeout, abortController.signal).then(
           (ready) => {
             if (abortController.signal.aborted) return
-            if (ready) opts.driver.moveNext()
+            if (!ready) return
+            if (nextIdx === currentIdx + 1) opts.driver.moveNext()
+            else opts.driver.moveTo(nextIdx)
           }
         )
       },
       onPrevClick: (_el, _step, opts) => {
         const currentIdx = opts.state.activeIndex ?? 0
-        const prevIdx = currentIdx - 1
+        const prevIdx = nextStep(steps, currentIdx, -1)
         if (prevIdx < 0) return
         const prevSelector =
           typeof steps[prevIdx]?.element === 'string' ? steps[prevIdx].element : null
         void waitForSelector(prevSelector, scheduleTimeout, abortController.signal).then(
           (ready) => {
             if (abortController.signal.aborted) return
-            if (ready) opts.driver.movePrevious()
+            if (!ready) return
+            if (prevIdx === currentIdx - 1) opts.driver.movePrevious()
+            else opts.driver.moveTo(prevIdx)
           }
         )
       },

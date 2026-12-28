@@ -155,7 +155,7 @@ vi.mock('./phaseColors', () => ({
   >,
 }))
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import VelocityPage from './VelocityPage'
 
 const chart = () => screen.getByTestId('season-chart')
@@ -550,6 +550,93 @@ describe('VelocityPage: the seasons beside the chart', () => {
     openView(ENROLLED)
     expect(chart()).toHaveAttribute('data-kind', 'total')
     expect(controls().queryByRole('button', { name: 'Ahead or behind' })).toBeNull()
+  })
+
+  describe('"Ahead or behind" with nothing to compare with', () => {
+    const opened = (date: string) => ({ phase: 'open', date, label: 'Open', week_number: 2 })
+    function showNone(season: Partial<VelocityResponse['prior_years'][number]> = {}) {
+      const page = show({
+        phase_markers: [opened('2026-01-15')],
+        prior_year_phase_markers: { 2025: [opened('2025-01-10')] },
+        prior_years: [{ year: 2025, daily: [], weekly: [], ...season }],
+      })
+      openView('Ahead or behind')
+      return page
+    }
+    const card = () => document.querySelector<HTMLElement>('[data-tour="velocity-chart"]')!
+    const says = () => card().querySelector('[data-kit-state="empty"]')?.textContent
+
+    afterEach(() => {
+      mockSession.durationParam = undefined
+    })
+
+    it('says that the compared season ran none of the picked length, in place of an empty chart', () => {
+      mockSession.durationParam = '2-week'
+      showNone({ length_not_run: true })
+      expect(says()).toBe('No 2-week program in 2025.')
+      expect(screen.queryByTestId('season-chart')).toBeNull()
+      expect(card()).not.toHaveTextContent(/The line at 0|not like for like/)
+      expect(controls().queryByText('Drag across to zoom')).toBeNull()
+      // The other views have this season to draw
+      openView('Running total')
+      expect(chart()).toHaveAttribute('data-kind', 'total')
+      expect(says()).toBeUndefined()
+      expect(controls().getByText('Drag across to zoom')).toBeVisible()
+    })
+
+    it('says so in the same words when only a teen program ran that length', () => {
+      mockSession.durationParam = '2-week'
+      showNone({ length_not_run: true, length_teens_only: true })
+      expect(says()).toBe('No camp session of 2 weeks in 2025.')
+    })
+
+    it('says so when that season has no records at all', () => {
+      showNone()
+      expect(says()).toBe('No historical data available for 2025.')
+      expect(screen.queryByTestId('season-chart')).toBeNull()
+    })
+
+    it('shows no zoom over it, and has it again on the running total', () => {
+      mockSession.durationParam = '2-week'
+      showNone({ length_not_run: true })
+      openView('Running total')
+      fireEvent.click(within(chart()).getByRole('button', { name: 'drag 1 to 5' }))
+      openView('Ahead or behind')
+      expect(says()).toBe('No 2-week program in 2025.')
+      expect(controls().queryByRole('button', { name: 'Undo zoom' })).toBeNull()
+      expect(controls().queryByText(/Jan 2 to Jan 6/)).toBeNull()
+      openView('Running total')
+      expect(controls().getByRole('button', { name: 'Undo zoom' })).toBeVisible()
+    })
+
+    it('keeps the words of the length the answer is for while the next length loads', () => {
+      mockSession.durationParam = '2-week'
+      const { rerender } = showNone({ length_not_run: true })
+      const pick = (length: string | undefined, loading: boolean) => {
+        mockSession.durationParam = length
+        mockState.isPlaceholderData = loading
+        rerender(<VelocityPage />)
+      }
+      try {
+        pick('3-week', true)
+        expect(says()).toBe('No 2-week program in 2025.')
+        pick(undefined, true)
+        expect(says()).toBe('No 2-week program in 2025.')
+        pick('3-week', false)
+        expect(says()).toBe('No 3-week program in 2025.')
+      } finally {
+        mockState.isPlaceholderData = false
+      }
+    })
+
+    it('gives the tour no "Ahead or behind" to tell of', () => {
+      const stop = () => document.querySelector('[data-tour="velocity-chart-gap"]')
+      show()
+      expect(stop()).not.toBeNull()
+      cleanup()
+      showNone()
+      expect(stop()).toBeNull()
+    })
   })
 
   it('opens on the weeks so far; a drag says what it shows and is undone', () => {

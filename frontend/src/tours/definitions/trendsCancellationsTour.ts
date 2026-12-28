@@ -43,6 +43,8 @@ const trendsCancellationsTour: TourDefinition = {
     },
     {
       element: '[data-tour="cancel-velocity-chart"]',
+      // Only with a season to compare with
+      needs: '[data-tour="cancel-velocity-chart-gap"]',
       popover: {
         title: 'More or fewer',
         description:
