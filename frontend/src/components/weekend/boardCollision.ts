@@ -31,13 +31,17 @@
  * board calls that on drag start and end so one gesture can never inherit the
  * previous gesture's hold.
  *
+ * Neither algorithm sees a cabin through what covers it: the tab row, the queue, a side panel. That half is shared with
+ * the summer board (`../boardCovers`).
+ *
  * The two algorithms are injected so the policy is testable without building
  * dnd-kit's droppable registry and measured rects — the same reason
  * `ringPrecedence` and `needsFit` are pure modules rather than logic inside
  * the card.
  */
-import { pointerWithin, rectIntersection } from '@dnd-kit/core'
+import type { pointerWithin } from '@dnd-kit/core'
 
+import { pointerWithinVisible, rectIntersectionVisible } from '../boardCovers'
 import { UNPLACED_DROPPABLE_ID } from './dragPlacement'
 
 type CollisionArgs = Parameters<typeof pointerWithin>[0]
@@ -45,7 +49,8 @@ type Collisions = ReturnType<typeof pointerWithin>
 
 interface CollisionAlgorithms {
   pointerWithin: (args: CollisionArgs) => Collisions
-  rectIntersection: (args: CollisionArgs) => Collisions
+  /** `heldId`: the cabin to keep among the answers while the card is over it, covered there or not. */
+  rectIntersection: (args: CollisionArgs, heldId: string | null) => Collisions
 }
 
 export interface BoardCollisionDetection {
@@ -55,7 +60,10 @@ export interface BoardCollisionDetection {
 }
 
 export function createBoardCollisionDetection(
-  algorithms: CollisionAlgorithms = { pointerWithin, rectIntersection }
+  algorithms: CollisionAlgorithms = {
+    pointerWithin: pointerWithinVisible,
+    rectIntersection: rectIntersectionVisible,
+  }
 ): BoardCollisionDetection {
   let heldId: string | null = null
 
@@ -72,11 +80,9 @@ export function createBoardCollisionDetection(
       // floating droppable must join this exclusion — the rule is "hold
       // cabins", and this is the list of things that are not cabins.
       //
-      // `some`, not `[0]`: `pointerWithin` ranks by corner distance, so a
-      // card beneath the queue's large expanded panel can sort AHEAD of it
-      // while the pointer is inside the queue all the same. The release keys
-      // on the queue's presence among the hits, not on it winning first
-      // place.
+      // `some`, not `[0]`: `pointerWithin` ranks by corner distance, so the
+      // large expanded queue sorts behind any smaller card among the hits. The
+      // release keys on the queue's presence, not on it winning first place.
       const overQueue = pointerCollisions.some(
         (collision) => String(collision.id) === UNPLACED_DROPPABLE_ID
       )
@@ -84,7 +90,7 @@ export function createBoardCollisionDetection(
       return pointerCollisions
     }
 
-    const rectCollisions = algorithms.rectIntersection(args)
+    const rectCollisions = algorithms.rectIntersection(args, heldId)
     if (heldId === null) return rectCollisions
 
     // `find`, not a filter: dnd-kit reads the FIRST collision as `over`, so
