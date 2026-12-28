@@ -313,6 +313,20 @@ describe('clearCache', () => {
     signedOut.mockRestore()
     vi.mocked(goToLogin).mockClear()
   })
+
+  it('keeps a sign-in made since, when the refusal is of the one before it', async () => {
+    const token = vi.spyOn(pb.authStore, 'token', 'get').mockReturnValue('before')
+    const signedOut = vi.spyOn(pb.authStore, 'clear').mockImplementation(() => undefined)
+    vi.mocked(goToLogin).mockClear()
+    const cleared = clearCache()
+    token.mockReturnValue('signed-in-again')
+    answerServer({ ok: false, status: 401 })
+    expect(await cleared).toBe(false)
+    expect(signedOut).not.toHaveBeenCalled()
+    expect(goToLogin).not.toHaveBeenCalled()
+    signedOut.mockRestore()
+    token.mockRestore()
+  })
 })
 
 describe('a read that fails', () => {
@@ -368,5 +382,23 @@ describe('a mutation refused with 401', () => {
     expect(clear).toHaveBeenCalledTimes(1)
     expect(goToLogin).toHaveBeenCalledTimes(1)
     clear.mockRestore()
+  })
+
+  // Whoever sent the request (lib/pocketbase.ts, useApiWithAuth) has already cleared the token it
+  // was refused for, so one that is still there was signed in since, in another tab.
+  it('keeps a sign-in made since', async () => {
+    vi.mocked(goToLogin).mockClear()
+    const token = vi.spyOn(pb.authStore, 'token', 'get').mockReturnValue('signed-in-again')
+    const clear = vi.spyOn(pb.authStore, 'clear').mockImplementation(() => undefined)
+
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      mutationFn: () => Promise.reject(Object.assign(new Error('expired'), { status: 401 })),
+    })
+    await expect(mutation.execute(undefined)).rejects.toThrow('expired')
+
+    expect(clear).not.toHaveBeenCalled()
+    expect(goToLogin).not.toHaveBeenCalled()
+    clear.mockRestore()
+    token.mockRestore()
   })
 })

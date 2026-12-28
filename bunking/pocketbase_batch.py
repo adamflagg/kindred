@@ -292,8 +292,9 @@ def send_batch(
         return _send_once(pb, requests, content)
     except BatchError as refusal:
         # A dead superuser token is refused 401 (pocketbase/rbac/dead_token.go), or 403 as a guest's write to a
-        # superuser-only collection by a PocketBase without that check. A refused batch committed nothing, so a client that can sign in again (api's
-        # SuperuserPocketBase) does so and the batch is resent once. An unknown outcome is never resent.
+        # superuser-only collection by a PocketBase without that check. A refused batch committed nothing, so a
+        # client that can sign in again (api's SuperuserPocketBase) does so and the batch is resent once. An
+        # unknown outcome is never resent.
         reauthenticate = getattr(pb, "reauthenticate_if_stale", None)
         if (
             isinstance(refusal, BatchTransportError)

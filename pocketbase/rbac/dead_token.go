@@ -38,15 +38,15 @@ func deadTokenMiddleware() *hook.Handler[*core.RequestEvent] {
 			}
 			// loadAuthToken drops its error, and a database that could not answer
 			// says nothing about the token: ask again before signing anyone out.
-			record, err := e.App.FindAuthRecordByToken(token, core.TokenTypeAuth)
-			if err == nil {
-				e.Auth = record
-				return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+			owner, err := tokenOwner(e.App, token)
+			if err != nil {
+				return apis.NewApiError(http.StatusServiceUnavailable, "Could not check your sign-in. Please try again.", err)
 			}
-			if lookupErr := tokenOwnerLookupError(e.App, token); lookupErr != nil {
-				return apis.NewApiError(http.StatusServiceUnavailable, "Could not check your sign-in. Please try again.", lookupErr)
+			if owner == nil {
+				return e.UnauthorizedError("Your sign-in has ended. Please sign in again.", nil)
 			}
-			return e.UnauthorizedError("Your sign-in has ended. Please sign in again.", err)
+			e.Auth = owner
+			return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 		},
 	}
 }
@@ -85,18 +85,31 @@ func answersDeadTokens(path string) bool {
 		strings.HasPrefix(action, "confirm-")
 }
 
-// tokenOwnerLookupError is the database's error when it could not look the
-// token's owner up, and nil when it could: the token itself is then at fault
-// (malformed, out of date, signed with a replaced key, or its owner is gone).
-func tokenOwnerLookupError(app core.App, token string) error {
+// tokenOwner is who token signs in, and nil when it signs nobody in (malformed,
+// out of date, signed with a replaced key, not a sign-in, or its owner is gone).
+// The error is the database's, when it could not look the owner up.
+//
+// It makes FindAuthRecordByToken's checks, but that answers both cases with one
+// kind of error, and asking twice can catch the database down and then up.
+func tokenOwner(app core.App, token string) (*core.Record, error) {
 	claims, err := security.ParseUnverifiedJWT(token)
-	if err != nil {
-		return nil //nolint:nilerr // a token that does not parse, or is out of date, is dead
+	if err != nil || claims[core.TokenClaimType] != core.TokenTypeAuth {
+		return nil, nil //nolint:nilerr,nilnil // a token that does not parse, or is out of date, is dead
 	}
 	id, _ := claims[core.TokenClaimId].(string)
 	collectionID, _ := claims[core.TokenClaimCollectionId].(string)
-	if _, err := app.FindRecordById(collectionID, id); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err //nolint:wrapcheck // only logged, behind the 503
+	owner, err := app.FindRecordById(collectionID, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil //nolint:nilnil // nobody: see above
 	}
-	return nil
+	if err != nil {
+		return nil, err //nolint:wrapcheck // only logged, behind the 503
+	}
+	if !owner.Collection().IsAuth() {
+		return nil, nil //nolint:nilnil // nobody: see above
+	}
+	if _, err := security.ParseJWT(token, owner.TokenKey()+owner.Collection().AuthToken.Secret); err != nil {
+		return nil, nil //nolint:nilerr,nilnil // signed with a replaced key
+	}
+	return owner, nil
 }

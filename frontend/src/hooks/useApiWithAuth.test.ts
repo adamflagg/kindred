@@ -8,11 +8,11 @@ import { takeUnsavedChange } from '../utils/loginRedirect'
 
 // Mock pocketbase module
 const mockClear = vi.fn()
+const mockAuthStore = { token: 'test-token', clear: mockClear }
 vi.mock('../lib/pocketbase', () => ({
   pb: {
-    authStore: {
-      token: 'test-token',
-      clear: mockClear,
+    get authStore() {
+      return mockAuthStore
     },
   },
 }))
@@ -72,6 +72,24 @@ describe('fetchWithAuth 401 handling', () => {
     window.sessionStorage.clear()
     await call(status, method === undefined ? {} : { method })
     expect(takeUnsavedChange()).toBe(unsaved)
+  })
+
+  it('keeps a new sign-in when the answer refuses the one before it', async () => {
+    window.sessionStorage.clear()
+    globalThis.fetch = vi.fn(() => {
+      mockAuthStore.token = 'signed-in-again' // another tab, while this answer was on its way
+      return Promise.resolve(new Response('{}', { status: 401 }))
+    })
+    const { useApiWithAuth } = await import('./useApiWithAuth')
+    const { result } = renderHook(() => useApiWithAuth())
+
+    const response = await result.current.fetchWithAuth('/api/test', { method: 'PATCH' })
+    mockAuthStore.token = 'test-token'
+
+    expect(response.status).toBe(401)
+    expect(mockClear).not.toHaveBeenCalled()
+    expect(mockLocation.href).toBe('')
+    expect(takeUnsavedChange()).toBe(false)
   })
 
   it('does not redirect when already on the sign-in page', async () => {

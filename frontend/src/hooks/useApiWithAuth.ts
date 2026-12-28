@@ -19,8 +19,9 @@ export function useApiWithAuth() {
 
     // Add auth header if we have a token and auth is not skipped
     // Note: pb.authStore.token is read at call time, not dependency time
-    if (!skipAuth && pb.authStore.token) {
-      headers.set('Authorization', `Bearer ${pb.authStore.token}`)
+    const sentToken = pb.authStore.token
+    if (!skipAuth && sentToken) {
+      headers.set('Authorization', `Bearer ${sentToken}`)
     }
 
     // This tab's view-as persona; FastAPI honours it only for a real admin.
@@ -39,8 +40,9 @@ export function useApiWithAuth() {
 
     // Handle 401 globally: clear auth and redirect to login
     // This catches expired tokens on queries (not just mutations). Only 401: the API answers
-    // 503 when it could not check the token, and that session is still good.
-    if (response.status === 401) {
+    // 503 when it could not check the token, and that session is still good. A sign-in made since
+    // the request left (another tab) is not the one refused, and stays.
+    if (response.status === 401 && (!pb.authStore.token || pb.authStore.token === sentToken)) {
       noteUnsavedChange(fetchOptions.method)
       pb.authStore.clear()
       goToLogin()

@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -87,6 +88,17 @@ func TestDeadTokenIsRefused(t *testing.T) {
 		t.Fatalf("file token: %v", err)
 	}
 	revoked := revokedTokenFor(t, app, createUser(t, app, "revoked@example.com", true, nil))
+	signInFor := func(id, collectionID, key string) string {
+		signed, jwtErr := security.NewJWT(map[string]any{
+			core.TokenClaimType:         core.TokenTypeAuth,
+			core.TokenClaimId:           id,
+			core.TokenClaimCollectionId: collectionID,
+		}, key, time.Hour)
+		if jwtErr != nil {
+			t.Fatalf("made-up token: %v", jwtErr)
+		}
+		return signed
+	}
 
 	for name, token := range map[string]string{
 		"ran out":                       expired,
@@ -96,6 +108,9 @@ func TestDeadTokenIsRefused(t *testing.T) {
 		"revoked superuser":             revokedTokenFor(t, app, createSuperuser(t, app)),
 		"a file token, not a sign-in":   fileToken,
 		"not a PocketBase token at all": "nonsense",
+		"naming no collection we have":  signInFor(row.Id, "pbc_nowhere", "x"),
+		"naming a row that is no user":  signInFor(row.Id, row.Collection().Id, ""),
+		"naming nobody":                 signInFor("", "", "x"),
 	} {
 		if got := bootedRequest(mux, http.MethodGet, deadTokenUsersList, token, "", ""); got.Code != http.StatusUnauthorized {
 			t.Errorf("list with a token %s = %d, want 401 (body %s)", name, got.Code, got.Body)
@@ -196,5 +211,31 @@ func TestFailedLookupIsNotADeadToken(t *testing.T) {
 	got := bootedRequest(mux, http.MethodGet, deadTokenPublic, token, "", "")
 	if got.Code != http.StatusServiceUnavailable {
 		t.Errorf("list while the lookup fails = %d, want 503 (body %s)", got.Code, got.Body)
+	}
+}
+
+// blinkingApp cannot look a token up, though the token's owner can be read: a database that
+// failed PocketBase and the second try, and is back.
+type blinkingApp struct{ core.App }
+
+func (blinkingApp) FindAuthRecordByToken(string, ...string) (*core.Record, error) {
+	return nil, errors.New("database is locked")
+}
+
+// TestALiveTokenIsNeverADeadOne: what decides is the token itself, not how a lookup went.
+func TestALiveTokenIsNeverADeadOne(t *testing.T) {
+	app, _ := newDeadTokenApp(t)
+	user := createUser(t, app, "live@example.com", false, nil)
+	req := httptest.NewRequest(http.MethodGet, deadTokenUsersList, http.NoBody)
+	req.Header.Set("Authorization", authTokenFor(t, user))
+	e := &core.RequestEvent{App: blinkingApp{app}}
+	e.Request = req
+	e.Response = httptest.NewRecorder()
+
+	if err := deadTokenMiddleware().Func(e); err != nil {
+		t.Fatalf("a live token was refused: %v", err)
+	}
+	if e.Auth == nil || e.Auth.Id != user.Id {
+		t.Errorf("signed in as %v, want the token's owner", e.Auth)
 	}
 }

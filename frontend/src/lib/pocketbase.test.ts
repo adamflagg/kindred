@@ -193,10 +193,12 @@ describe('when the session has ended', () => {
     }
     pb.authStore.save(tokenExpiring(3600), null)
 
-    await expect(pb.collection('persons').getFullList()).rejects.toMatchObject({ status: 401 })
+    await expect(pb.collection('persons').update('row', {})).rejects.toMatchObject({ status: 401 })
 
     expect(pb.authStore.token).toBe(signedInAgain)
     expect(goToLogin).not.toHaveBeenCalled()
+    // The page is still open and shows the failed save itself: nothing to say at some later sign-in.
+    expect(takeUnsavedChange()).toBe(false)
   })
 
   // What the server answers a sign-in ended early (pocketbase/rbac/dead_token.go).

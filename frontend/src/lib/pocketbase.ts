@@ -175,9 +175,9 @@ pb.authStore.onChange((token) => {
 // Add afterSend hook to handle 401 responses globally (skip when auth is disabled)
 pb.afterSend = function (response: Response, data: unknown, options?: SendOptions) {
   if (!DISABLE_AUTH && response.status === 401) {
-    if (!isSignInUrl(response.url)) noteUnsavedChange(options?.method)
     const sentToken = options?.headers?.['Authorization'] ?? ''
     if (pb.authStore.token && pb.authStore.token !== sentToken) return data
+    if (!isSignInUrl(response.url)) noteUnsavedChange(options?.method)
     // Clear auth and redirect
     pb.authStore.clear()
     goToLogin()
