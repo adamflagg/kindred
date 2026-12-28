@@ -31,7 +31,7 @@ from api.services.financial_aid_to_place import SYNC_HISTORY, on_placed_money
 from api.services.financial_aid_to_place_service import ToPlaceService
 from api.services.financial_aid_today import _late_outside_grant, priced_on
 from bunking.financial_aid.decisions import DecisionEvent, lock_snapshot
-from bunking.financial_aid.decisions.rounds import PRICED_AS_OF
+from bunking.financial_aid.decisions.rounds import PRICED_AS_OF, decided_at
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     T0,
@@ -408,7 +408,7 @@ async def test_the_tick_itself_stays_dated_and_recorded_when_it_was_made() -> No
     state = (await decisions.season(YEAR)).rounds[EMMA][1]
     assert state.locked_at == store.events[-1].created
     assert state.posted_on == date(2027, 3, 9)
-    assert state.decided_at == as_of_instant(POSTED_ON)
+    assert decided_at(state) == as_of_instant(POSTED_ON)
 
 
 @pytest.mark.asyncio

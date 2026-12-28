@@ -15,6 +15,7 @@ from api.services import financial_aid_history_reads as history_module
 from api.services.financial_aid_history_reads import SeasonHistoryReads, fetch_decision_events
 from api.services.financial_aid_rules_service import PRICING_SECTIONS
 from bunking.financial_aid.decisions import fold_rounds
+from bunking.financial_aid.decisions.rounds import decided_at
 from tests.unit.api.services.decisions_fakes import approved
 from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
@@ -68,7 +69,7 @@ async def test_the_round_reads_know_the_day_a_late_tick_was_priced_on() -> None:
     pb.collection.return_value.get_full_list.side_effect = answered
     events = await fetch_decision_events(pb, 2027, ["reqemma00000001"])
     state = fold_rounds(events)["reqemma00000001"][1]
-    assert state.decided_at == datetime.fromisoformat(priced_as_of)
+    assert decided_at(state) == datetime.fromisoformat(priced_as_of)
     assert state.locked_at == datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
 
 

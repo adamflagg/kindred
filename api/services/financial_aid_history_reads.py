@@ -31,7 +31,7 @@ from bunking.financial_aid.decisions.rounds import PRICED_AS_OF
 from bunking.financial_aid.rules import AidRules
 
 _PB_ID: Final = re.compile(r"^[a-z0-9]{15}$")
-# The instant a round's lock was priced on is all the Round column folds (RoundState.decided_at), so only these two
+# The instant a round's lock was priced on is all the Round column folds (rounds.decided_at), so only these two
 # kinds, and of the snapshot JSON only that instant.
 _TICK_FIELDS: Final = f"id,request,round,event,created,amount,effective_on,snapshot.{PRICED_AS_OF}"
 

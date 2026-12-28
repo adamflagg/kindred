@@ -136,15 +136,6 @@ class RoundState:
     # post): CampMinder held the award lower by the amount the over-cost to-do named, so Posted follows it. 0 when none.
     lowered: Decimal = Decimal(0)
 
-    @property
-    def decided_at(self) -> datetime | None:
-        """The instant the lock was priced on, which decides the grants it counted: a withheld round's posting day
-        (its snapshot's PRICED_AS_OF), else when its tick was recorded. None while not posted."""
-        priced_as_of = (self.snapshot or {}).get(PRICED_AS_OF)
-        if self.locked_at is None or not priced_as_of:
-            return self.locked_at
-        return datetime.fromisoformat(str(priced_as_of))
-
 
 # The late-match fields as they stand when none is posted: a (re-)post, an unpost and a match_unpost all return here.
 _NO_LATE_MATCH: Final[dict[str, Any]] = {
@@ -154,6 +145,13 @@ _NO_LATE_MATCH: Final[dict[str, Any]] = {
     "late_match_lock_source": "",
     "late_match_locked_at": None,
 }
+
+
+def decided_at(state: RoundState) -> datetime | None:
+    """The instant the round's lock was priced on, which decides the grants it counted: a withheld round's posting day
+    (its snapshot's PRICED_AS_OF), else when its tick was recorded. None while not posted."""
+    priced_as_of = (state.snapshot or {}).get(PRICED_AS_OF)
+    return datetime.fromisoformat(priced_as_of) if priced_as_of else state.locked_at
 
 
 def _lock_match(snapshot: Mapping[str, Any] | None) -> Decimal:

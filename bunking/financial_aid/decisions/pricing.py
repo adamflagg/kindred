@@ -43,7 +43,7 @@ from bunking.financial_aid.calculator import (
     calculate,
 )
 from bunking.financial_aid.calculator.engine import NOT_RUNNING_MESSAGE, session_not_running
-from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, late_match_due
+from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, decided_at, late_match_due
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import AidRules, DecisionType
 
@@ -267,8 +267,8 @@ def request_inputs(item: RequestToPrice, rules: AidRules) -> RequestInputs:
             "discretionary_amount": discretionary,
             "grants_applicable": list(item.grants),
             "incentives": [],
-            "r1_decided_at": r1.decided_at if r1.posted else None,
-            "r2_decided_at": r2.decided_at if r2.posted else None,
+            "r1_decided_at": decided_at(r1) if r1.posted else None,
+            "r2_decided_at": decided_at(r2) if r2.posted else None,
             "r1_locked": locked(1),
             "r2_locked": locked(2),
             "r3_locked": locked(3),

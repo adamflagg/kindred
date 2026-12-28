@@ -336,7 +336,14 @@ from bunking.financial_aid.decisions import (
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
-from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, PRICED_AS_OF, REGULAR_OPEN, only_a_match
+from bunking.financial_aid.decisions.rounds import (
+    ADDED_AT_CAMPMINDER,
+    LOADED,
+    PRICED_AS_OF,
+    REGULAR_OPEN,
+    decided_at,
+    only_a_match,
+)
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO, dollars, dollars_apart
 from bunking.financial_aid.payer import PayerIndex
@@ -546,8 +553,8 @@ def _ohc_grant_in_lock(
                 and r1 is not None
                 and r1.posted
                 and r1.match_in_lock == 0
-                and r1.decided_at is not None
-                and row.recorded_at <= r1.decided_at
+                and (priced_at := decided_at(r1)) is not None
+                and row.recorded_at <= priced_at
             ):
                 out.add(share.request_id)
     return frozenset(out)
@@ -3699,7 +3706,7 @@ class FinancialAidDecisionsService:
         """A Posted tick's row (D51, D52): the decided amount it locks, the receipt as it was when posted,
         and the rules version that priced it. A person's tick and the ledger's (D78) write the same row.
         `priced_as_of`: the earlier instant whose price it locks (a withheld round's posting day), kept beside the
-        receipt so later reads know which grants that price had seen (RoundState.decided_at)."""
+        receipt so later reads know which grants that price had seen (rounds.decided_at)."""
         if season.rules is None:
             raise DecisionRefusedError(f"{season.year}'s pricing rules are not approved yet")
         version = season.rules.version

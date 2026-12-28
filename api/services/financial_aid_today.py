@@ -82,7 +82,7 @@ from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPla
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
-from bunking.financial_aid.decisions.rounds import DecisionEvent, RoundState
+from bunking.financial_aid.decisions.rounds import DecisionEvent, RoundState, decided_at
 from bunking.financial_aid.received import edit_predecessors, received_dates
 from bunking.financial_aid.rules.schema import AidRules
 from bunking.logging_config import get_logger
@@ -448,12 +448,12 @@ def _disagreements(row: GridRowOut) -> list[float]:
 
 
 def priced_on(rounds: Mapping[str, Mapping[int, RoundState]]) -> dict[tuple[str, int], date]:
-    """The posted rounds locked at an earlier day's price (`RoundState.decided_at`), and that day."""
+    """The posted rounds locked at an earlier day's price (rounds.decided_at), and that day."""
     return {
-        (request_id, n): state.decided_at.astimezone(CAMP_TZ).date()
+        (request_id, n): priced_at.astimezone(CAMP_TZ).date()
         for request_id, states in rounds.items()
         for n, state in states.items()
-        if state.decided_at is not None and state.decided_at != state.locked_at
+        if (priced_at := decided_at(state)) is not None and priced_at != state.locked_at
     }
 
 

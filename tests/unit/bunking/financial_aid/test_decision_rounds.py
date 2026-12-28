@@ -5,7 +5,13 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, RoundState, fold_rounds, needs_finance
-from bunking.financial_aid.decisions.rounds import late_match_due, offers_nothing, only_a_match
+from bunking.financial_aid.decisions.rounds import (
+    PRICED_AS_OF,
+    decided_at,
+    late_match_due,
+    offers_nothing,
+    only_a_match,
+)
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
 
 T0 = datetime(2031, 3, 1, 17, 0, tzinfo=UTC)
@@ -55,6 +61,23 @@ def test_a_post_locks_the_round_with_its_amount_version_and_snapshot() -> None:
     assert state.locked_amount == Decimal(3000)
     assert (state.locked_at, state.posted_on, state.rules_version) == (T0, date(2031, 3, 9), 2)
     assert state.snapshot == {"pool": "camp_pool"}
+
+
+def test_a_post_that_locked_an_earlier_days_price_was_decided_then() -> None:
+    """Bug 86: a grant known after that day was not in the price, whenever the tick was made."""
+    then = T0 - timedelta(days=2)
+    post = ev("post", amount=Decimal(3000), snapshot={"pool": "camp_pool", PRICED_AS_OF: then.isoformat()})
+    state = fold_rounds([post])["req-emma"][1]
+    assert (decided_at(state), state.locked_at) == (then, T0)
+    # Undone, there is no lock and no decision.
+    undone = fold_rounds([post, ev("unpost", hour=1)])["req-emma"][1]
+    assert decided_at(undone) is None
+
+
+def test_an_ordinary_post_was_decided_when_it_was_recorded() -> None:
+    for snapshot in (None, {"pool": "camp_pool"}):
+        state = fold_rounds([ev("post", amount=Decimal(3000), snapshot=snapshot)])["req-emma"][1]
+        assert decided_at(state) == T0
 
 
 def test_undoing_a_post_clears_the_lock_and_the_accepted_tick() -> None:
