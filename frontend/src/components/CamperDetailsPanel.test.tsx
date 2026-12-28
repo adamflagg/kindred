@@ -933,11 +933,16 @@ describe('CamperDetailsPanel', () => {
     }
 
     it.each([
-      ['slide-in, one session', false, [EMMA_ATTENDEE]],
-      ['slide-in, two sessions', false, [EMMA_ATTENDEE, SESSION_2_ATTENDEE]],
-      ['embedded, one session', true, [EMMA_ATTENDEE]],
-      ['embedded, a waitlisted session', true, [{ ...EMMA_ATTENDEE, status_id: 8 }]],
-    ])('%s', async (_name, embedded, attendees) => {
+      ['slide-in, one session', false, [EMMA_ATTENDEE], 0],
+      ['slide-in, two sessions', false, [EMMA_ATTENDEE, SESSION_2_ATTENDEE], 0],
+      ['embedded, one session', true, [EMMA_ATTENDEE], 0],
+      [
+        'embedded, a waitlisted session',
+        true,
+        [{ ...EMMA_ATTENDEE, status: 'waitlisted', status_id: 3 }],
+        1,
+      ],
+    ])('%s', async (_name, embedded, attendees, waitlistMarks) => {
       setupDeclinedRequestMocks()
       mockGetFullListAttendees.mockResolvedValue(attendees)
       mockGetFullListBunkAssignments.mockResolvedValue([])
@@ -947,6 +952,7 @@ describe('CamperDetailsPanel', () => {
 
       const strip = await screen.findByTestId('quick-stats-bar')
       await within(strip).findAllByText(/Session/)
+      expect(within(strip).queryAllByText('W')).toHaveLength(waitlistMarks)
       expect(strip.className).toBe(kit.strip)
       const row = strip.firstElementChild!
       expect(row.className).toBe(kit.row)
