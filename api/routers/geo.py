@@ -42,6 +42,7 @@ from ..schemas.geo import (
 )
 from ..services.geo_saved_names import SavedNameChangedError, SavedNameGoneError
 from ..services.geo_service import GeoService
+from ..services.other_answers import places_for
 from ..services.season_facts_repository import Editor
 
 router = APIRouter(prefix="/api/geo", tags=["geo"])
@@ -187,9 +188,9 @@ async def get_place_coords(
     """Name and spot of every place staff located by hand, and of each school whose name several towns have.
 
     Open to anyone signed in, like the Geographic page that draws them. The full rows
-    (`/overrides`) need metrics.geo.
+    (`/overrides`) need metrics.geo, and so does a synagogue's name that is a sentence about a family.
     """
-    return await _get_service().place_coords(year)
+    return await places_for(user, pb, year, await _get_service().place_coords(year))
 
 
 @router.post("/overrides", response_model=OverrideResponse, status_code=201)

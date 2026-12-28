@@ -218,13 +218,18 @@ def _group_enrolled_by_person(
 class DrilldownService:
     """Business logic for drilldown - fully testable with mocked repository."""
 
-    def __init__(self, repository: MetricsRepository) -> None:
+    def __init__(self, repository: MetricsRepository, *, synagogue_shown: Callable[[str], str] | None = None) -> None:
         """Initialize with repository for data access.
 
         Args:
             repository: MetricsRepository instance for data access.
+            synagogue_shown: What the reader's pages call a stored synagogue (``other_answers``), when not its own name:
+                "Other answers" then lists its campers, and a sentence somebody guessed lists nobody.
         """
         self.repo = repository
+        self._place_extractors = dict(_PLACE_EXTRACTORS)
+        if synagogue_shown is not None:
+            self._place_extractors["synagogue"] = lambda person: synagogue_shown(extract_synagogue(person))
 
     async def get_attendees_for_breakdown(
         self,
@@ -738,9 +743,9 @@ class DrilldownService:
                     if session_name == breakdown_value:
                         filtered.append(a)
 
-            elif breakdown_type in _PLACE_EXTRACTORS:
+            elif breakdown_type in self._place_extractors:
                 # The charts' own reading: the tidied name, else the one the family typed. No name lists nobody.
-                if person and breakdown_value and _PLACE_EXTRACTORS[breakdown_type](person) == breakdown_value:
+                if person and breakdown_value and self._place_extractors[breakdown_type](person) == breakdown_value:
                     filtered.append(a)
 
             elif breakdown_type in ("years_at_camp", "summer_years"):

@@ -1,0 +1,137 @@
+{
+  "words": [
+    { "answer": "We belong to Quillfeather Shul in Oakdale", "about_family": true },
+    { "answer": "Quillfeather Shul, my mother is a member", "about_family": true },
+    { "answer": "Quillfeather Shul on occasion", "about_family": true },
+    { "answer": "Quillfeather Shul on ocassion", "about_family": true },
+    { "answer": "none yet", "about_family": true },
+    { "answer": "JOINING QUILLFEATHER SHUL SOON", "about_family": true },
+    { "answer": "Pilar attends Quillfeather Shul", "about_family": true },
+    { "answer": "Pilar participates at Quillfeather Shul", "about_family": true },
+    { "answer": "Quillfeather Shul (her father's)", "about_family": true },
+    { "answer": "Not affiliated", "about_family": true },
+    { "answer": "Quillfeather Shul", "about_family": false },
+    { "answer": "Quillfeather Shul at the Oakdale Jewish Community Center, Oakdale", "about_family": false },
+    { "answer": "B'nai Quillfeather", "about_family": false },
+    { "answer": "Quillfeather Shul (Activeville)", "about_family": false },
+    { "answer": "Rejoinder Shul", "about_family": false },
+    { "answer": "No. Oakdale Shul", "about_family": false },
+    { "answer": "", "about_family": false }
+  ],
+  "settled": [
+    { "case": "nobody chose anything", "season": 2026, "rows": [], "settled": false },
+    {
+      "case": "approved",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "canonical_name": "ANSWER", "year": 2026 }],
+      "settled": true
+    },
+    {
+      "case": "approved in an earlier season",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "canonical_name": "ANSWER", "year": 2024 }],
+      "settled": true
+    },
+    {
+      "case": "a save counts for the season before its own",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "canonical_name": "ANSWER", "year": 2027 }],
+      "settled": true
+    },
+    {
+      "case": "and not for the one before that",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "canonical_name": "ANSWER", "year": 2028 }],
+      "settled": false
+    },
+    {
+      "case": "approved as a school",
+      "season": 2026,
+      "rows": [{ "category": "school", "override_type": "canonical", "canonical_name": "ANSWER", "year": 2026 }],
+      "settled": false
+    },
+    {
+      "case": "a group staff merged others into",
+      "season": 2026,
+      "rows": [
+        { "override_type": "merge", "canonical_name": "Quillfeather Shul", "merged_into": "ANSWER", "year": 2026 }
+      ],
+      "settled": true
+    },
+    {
+      "case": "the name staff gave one spelling",
+      "season": 2026,
+      "rows": [{ "override_type": "alias", "raw_value": "Quill Shul", "canonical_name": "ANSWER", "year": 2026 }],
+      "settled": true
+    },
+    {
+      "case": "the name staff gave a group",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "raw_value": "Quill Shul", "canonical_name": "ANSWER", "year": 2026 }],
+      "settled": true
+    },
+    {
+      "case": "a spot staff typed",
+      "season": 2026,
+      "rows": [{ "override_type": "canonical", "canonical_name": "ANSWER", "lat": 37.5, "lng": -122.5, "year": 2026 }],
+      "settled": true
+    },
+    {
+      "case": "a spot Auto-fill looked up chooses no name",
+      "season": 2026,
+      "rows": [
+        {
+          "override_type": "canonical",
+          "canonical_name": "ANSWER",
+          "lat": 37.5,
+          "lng": -122.5,
+          "nominatim_status": "resolved",
+          "year": 2026
+        }
+      ],
+      "settled": false
+    },
+    {
+      "case": "rejected",
+      "season": 2026,
+      "rows": [{ "override_type": "rejected", "canonical_name": "ANSWER", "year": 2026 }],
+      "settled": false
+    },
+    {
+      "case": "approved, then rejected",
+      "season": 2026,
+      "rows": [
+        { "override_type": "canonical", "canonical_name": "ANSWER", "year": 2026 },
+        { "override_type": "rejected", "canonical_name": "ANSWER", "year": 2026 }
+      ],
+      "settled": false
+    },
+    {
+      "case": "approved, then merged away",
+      "season": 2026,
+      "rows": [
+        { "override_type": "canonical", "canonical_name": "ANSWER", "year": 2026 },
+        { "override_type": "merge", "canonical_name": "ANSWER", "merged_into": "Quillfeather Shul", "year": 2026 }
+      ],
+      "settled": false
+    },
+    {
+      "case": "merged away, then approved",
+      "season": 2026,
+      "rows": [
+        { "override_type": "merge", "canonical_name": "ANSWER", "merged_into": "Quillfeather Shul", "year": 2026 },
+        { "override_type": "canonical", "canonical_name": "ANSWER", "year": 2026 }
+      ],
+      "settled": true
+    },
+    {
+      "case": "a later season's save beats one made after it for an earlier season",
+      "season": 2026,
+      "rows": [
+        { "override_type": "rejected", "canonical_name": "ANSWER", "year": 2026 },
+        { "override_type": "canonical", "canonical_name": "ANSWER", "year": 2025 }
+      ],
+      "settled": false
+    }
+  ]
+}

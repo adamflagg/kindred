@@ -12,12 +12,15 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from api.routers import metrics
 from api.schemas.metrics import DrilldownAttendee
 from api.services.drilldown_service import DrilldownService
 from api.services.metrics_cache import MetricsCache
 from api.services.registration_service import RegistrationService
+from bunking.auth_middleware import AuthUser, get_current_user
 from tests.unit.api import test_picked_session_last_year as picked
 from tests.unit.api.test_velocity_added_in import LAST_YEAR, SECOND
 from tests.unit.api.test_velocity_enrolled import AG, CAMP, S1, S2, SESSIONS, STARTS, Charges, _app, _on, _repo
@@ -192,3 +195,53 @@ class TestTheRoute:
         response = client.get(f"{url}&{extra}")
         assert response.status_code == 422, response.text[:200]
         assert "enrolled campers only" in response.text
+
+
+SENTENCES = ["We belong to Quillfeather Shul", "Pilar attends Quillfeather Shul"]
+
+
+def _with_sentences() -> Any:
+    repo = _served()
+    named: Callable[[int], dict[int, Any]] = repo.fetch_persons.side_effect
+
+    def persons(year: int) -> dict[int, Any]:
+        found = named(year)
+        for pid, sentence in zip((1, 8), SENTENCES, strict=True):
+            found[pid].normalized_congregation = sentence
+        return found
+
+    repo.fetch_persons.side_effect = persons
+    return repo
+
+
+@pytest.mark.asyncio
+class TestTheClickOnOtherAnswers:
+    """Ruling 219: without metrics.geo "Other answers" lists its campers, and a guessed sentence lists nobody."""
+
+    async def _ids(self, *permissions: str, place: str, status: str = "enrolled") -> set[int]:
+        user = AuthUser("reader", email="reader@example.com", display_name="R", groups=[], is_admin=False)
+        user.permissions = set(permissions)
+        app = FastAPI()
+        app.include_router(metrics.router)
+        app.dependency_overrides[get_current_user] = lambda: user
+        no_saves = MagicMock()
+        no_saves.collection.return_value.get_full_list.return_value = []
+        with (
+            patch("api.routers.metrics._create_repository", return_value=_with_sentences()),
+            patch("api.routers.metrics.pb", no_saves),
+        ):
+            params = {"year": 2026, "breakdown_type": "synagogue", "breakdown_value": place, "status_filter": status}
+            response = TestClient(app).get("/api/metrics/drilldown", params=params)
+        assert response.status_code == 200, response.text
+        assert not any(sentence in response.text for sentence in SENTENCES)
+        return {row["person_id"] for row in response.json()}
+
+    @pytest.mark.parametrize(("status", "camper"), [("enrolled", 1), ("waitlisted", 8)])
+    async def test_without_the_permission(self, status: str, camper: int) -> None:
+        assert await self._ids(place="Other answers", status=status) == {camper}
+        assert [await self._ids(place=sentence, status=status) for sentence in SENTENCES] == [set(), set()]
+
+    @pytest.mark.parametrize(("status", "lists"), [("enrolled", [{1}, set()]), ("waitlisted", [set(), {8}])])
+    async def test_with_it_each_sentence_lists_its_own_camper(self, status: str, lists: list[set[int]]) -> None:
+        assert await self._ids("metrics.geo", place="Other answers", status=status) == set()
+        assert [await self._ids("metrics.geo", place=s, status=status) for s in SENTENCES] == lists
