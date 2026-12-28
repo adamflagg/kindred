@@ -1,4 +1,3 @@
-import { formatDateLook } from '../kit/dateFormats'
 import { useMemo } from 'react'
 import type { VelocityResponse } from '../types/velocity'
 import { buildPriorSessionMap } from './mergePriorSummaries'
@@ -7,7 +6,6 @@ import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
 } from '../utils/sessionUtils'
-import { formatDateShort } from '../utils/chartFormatters'
 import { pickComparisonYear } from '../components/velocity/velocityCompare'
 import { velocityGenderSeries } from '../components/velocity/velocityGenderSeries'
 
@@ -18,6 +16,16 @@ export interface VelocityChartConfig {
 }
 
 type ChartRow = Record<string, string | number | boolean | null>
+
+/**
+ * By identity, a cancellation answer has no line for a group nobody of which cancelled that season: 0 on each day (or
+ * week) the season itself has a figure for, and unknown on the others.
+ */
+const noneCancelled = (
+  data: VelocityResponse,
+  group: ReadonlyMap<number, unknown> | undefined,
+  season: unknown
+): 0 | null => (data.gender_basis === 'identity' && !group?.size && season !== undefined ? 0 : null)
 
 export function useVelocityChartData(
   data: VelocityResponse | undefined,
@@ -80,23 +88,8 @@ export function useVelocityChartData(
 
     return sorted.map((wn) => {
       const current = currentMap.get(wn)
-      let weekLabel = current?.week_label ?? ''
-
-      // Fill label from prior year if current year doesn't have it
-      if (!weekLabel) {
-        for (const pm of priorMaps) {
-          const pd = pm.get(wn)
-          if (pd?.week_label) {
-            weekLabel = pd.week_label
-            break
-          }
-        }
-      }
-      if (!weekLabel) weekLabel = `Wk ${wn}`
-
       const row: ChartRow = {
         week_number: wn,
-        label: weekLabel,
         week_start: current?.week_start ?? '',
         delta: current?.delta ?? null,
         is_partial: current?.is_partial ?? false,
@@ -110,8 +103,9 @@ export function useVelocityChartData(
         row['weekly_enrolled'] = current?.weekly_enrolled ?? null
         row['weekly_cancelled'] = current?.weekly_cancelled ?? null
       } else {
-        // cancellation: enrolled field repurposed for cancelled count
+        // cancellation: enrolled field repurposed for cancelled count, a week's own in delta
         row['cancelled'] = current?.enrolled ?? null
+        row['newly_cancelled'] = current?.delta ?? null
       }
 
       // Prior year combined lines
@@ -125,6 +119,7 @@ export function useVelocityChartData(
           row[`weekly_cancelled_${py.year}`] = pyPoint?.weekly_cancelled ?? null
         } else {
           row[`cancelled_${py.year}`] = pyPoint?.enrolled ?? null
+          row[`newly_cancelled_${py.year}`] = pyPoint?.delta ?? null
         }
       })
 
@@ -149,10 +144,15 @@ export function useVelocityChartData(
             }
           } else {
             // cancellation: gender maps from enrolled value
-            row[`cancelled_${key}`] = point?.enrolled ?? null
-            for (const { year, map: prior } of priors) {
-              row[`cancelled_${key}_${year}`] = prior.get(wn)?.enrolled ?? null
-            }
+            const none = noneCancelled(data, map, current)
+            row[`cancelled_${key}`] = point?.enrolled ?? none
+            row[`newly_cancelled_${key}`] = point?.delta ?? none
+            data.prior_years.forEach(({ year }, i) => {
+              const prior = priors.find((p) => p.year === year)?.map
+              const noneThen = noneCancelled(data, prior, priorMaps[i]?.get(wn))
+              row[`cancelled_${key}_${year}`] = prior?.get(wn)?.enrolled ?? noneThen
+              row[`newly_cancelled_${key}_${year}`] = prior?.get(wn)?.delta ?? noneThen
+            })
           }
         }
       }
@@ -236,10 +236,13 @@ export function useVelocityChartData(
               row[`gross_enrolled_${key}_${year}`] = prior.get(dayOffset)?.gross_enrolled ?? null
             }
           } else {
-            row[`cancelled_${key}`] = point?.enrolled ?? null
-            for (const { year, map: prior } of priors) {
-              row[`cancelled_${key}_${year}`] = prior.get(dayOffset)?.enrolled ?? null
-            }
+            row[`cancelled_${key}`] = point?.enrolled ?? noneCancelled(data, map, current)
+            data.prior_years.forEach(({ year }, i) => {
+              const prior = priors.find((p) => p.year === year)?.map
+              row[`cancelled_${key}_${year}`] =
+                prior?.get(dayOffset)?.enrolled ??
+                noneCancelled(data, prior, priorMaps[i]?.get(dayOffset))
+            })
           }
         }
       }
@@ -265,17 +268,6 @@ export function useVelocityChartData(
     return sortSessionDataByCampThenQuest(withNames, dateLookup, typeLookup)
   }, [data?.by_session, sessions])
 
-  // Build week_number -> label lookup for XAxis tick formatting
-  const weekLabelMap = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const pt of weeklyChartData) {
-      const wn = pt['week_number'] as number
-      const label = pt['label'] as string
-      if (label) map.set(wn, label)
-    }
-    return map
-  }, [weeklyChartData])
-
   // Phase lines with week_number for X-axis positioning
   const phaseLines = useMemo(() => {
     if (!data?.phase_markers) return []
@@ -289,61 +281,6 @@ export function useVelocityChartData(
         }))
     )
   }, [data?.phase_markers])
-
-  // Phase day offsets for ReferenceArea bands on daily cumulative charts
-  const phaseDayOffsets = useMemo(() => {
-    if (!data?.phase_markers || !data.season_start) return []
-    const sp = data.season_start.split('-')
-    const seasonStartUtc = Date.UTC(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]))
-    return data.phase_markers.map((marker) => {
-      const mp = marker.date.split('-')
-      return {
-        phase: marker.phase,
-        label: marker.label,
-        dayOffset: Math.floor(
-          (Date.UTC(Number(mp[0]), Number(mp[1]) - 1, Number(mp[2])) - seasonStartUtc) / 86400000
-        ),
-      }
-    })
-  }, [data?.phase_markers, data?.season_start])
-
-  // Build day_offset -> date label formatter for daily x-axis tick formatting
-  const dailyTickFormatter = useMemo(() => {
-    if (!data?.season_start) return (_offset: number) => ''
-    const seasonStart = new Date(data.season_start + 'T00:00:00')
-    return (offset: number) => {
-      const d = new Date(seasonStart)
-      d.setDate(d.getDate() + offset)
-      return formatDateLook(d, 'usMonthDay')
-    }
-  }, [data?.season_start])
-
-  // Weekly milestone indices in dailyChartData for zoom dropdown (every 7th day)
-  const dailyZoomMilestones = useMemo(() => {
-    if (!dailyChartData.length) return []
-    const milestones: Array<{ index: number; label: string }> = []
-    dailyChartData.forEach((pt, i) => {
-      const offset = pt['day_offset'] as number
-      if (offset % 7 === 0) {
-        const weekNum = offset < 0 ? 0 : Math.floor(offset / 7) + 1
-        const dateStr = pt['date'] as string
-        const dateLabel = dateStr ? formatDateShort(dateStr) : ''
-        milestones.push({ index: i, label: `Wk ${weekNum}${dateLabel ? ` - ${dateLabel}` : ''}` })
-      }
-    })
-    // Always include the last point if not already a milestone
-    const lastIdx = dailyChartData.length - 1
-    const lastMilestone = milestones.at(-1)
-    if (lastMilestone?.index !== lastIdx) {
-      const lastPt = dailyChartData[lastIdx]
-      if (lastPt) {
-        const dateStr = lastPt['date'] as string
-        const dateLabel = dateStr ? formatDateShort(dateStr) : ''
-        milestones.push({ index: lastIdx, label: `Latest${dateLabel ? ` - ${dateLabel}` : ''}` })
-      }
-    }
-    return milestones
-  }, [dailyChartData])
 
   // Comparison year's session summaries, keyed by the current session they match
   // (`current_session_cm_id`, the server's lineage answer; never a name). Summaries are never added together.
@@ -363,11 +300,7 @@ export function useVelocityChartData(
     weeklyChartData,
     dailyChartData,
     sortedBySession,
-    weekLabelMap,
     phaseLines,
-    phaseDayOffsets,
-    dailyTickFormatter,
-    dailyZoomMilestones,
     priorSessionMap,
     priorWeekMap,
     comparisonYear,

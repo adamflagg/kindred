@@ -259,6 +259,22 @@ describe('SeasonTotalChart', () => {
     expect(words()).toEqual(expect.arrayContaining(['+3', '−3', '0']))
   })
 
+  it('turns the two colours round where up is bad', () => {
+    const rows = DAYS.map((row, i) => ({ ...row, gap: i < 20 ? 5 : -5 }))
+    const upAndDown = (gap: { color: string; upIsBad?: boolean }) => {
+      const { unmount } = render(
+        <SeasonTotalChart {...props} rows={rows} lines={[]} gap={gap} range={[-7, 34]} />
+      )
+      const bars = [...document.querySelectorAll('[data-gap-bar]')]
+      const inks = [bars[0], bars.at(-1)].map((bar) => bar?.getAttribute('fill'))
+      unmount()
+      return inks
+    }
+    const [up, down] = upAndDown({ color: 'blue' })
+    expect(up).not.toBe(down)
+    expect(upAndDown({ color: 'blue', upIsBad: true })).toEqual([down, up])
+  })
+
   it.each([60, -89])('"Ahead or behind" keeps its line at 0 when every day is from %i', (from) => {
     const rows = DAYS.map((row, i) => ({ ...row, gap: from + (i % 30) }))
     render(

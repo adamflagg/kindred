@@ -448,7 +448,14 @@ const dragArea = (drawn: ChartRange) => (
 
 const CHART_BOX = { userSelect: 'none', cursor: 'crosshair' } as const
 
-function GapBar({ x, width, y, height, payload }: BarShapeProps) {
+function GapBar({
+  x,
+  width,
+  y,
+  height,
+  payload,
+  upIsBad = false,
+}: BarShapeProps & { readonly upIsBad?: boolean }) {
   const row = payload as SeasonChartRow
   const gap = numberOf(row, 'gap')
   if (gap === null) return null
@@ -459,7 +466,7 @@ function GapBar({ x, width, y, height, payload }: BarShapeProps) {
       width={Math.max(width, 1)}
       y={Math.min(y, y + height)}
       height={Math.max(Math.abs(height), 1)}
-      fill={gap >= 0 ? SEASON_AHEAD : SEASON_BEHIND}
+      fill={gap >= 0 !== upIsBad ? SEASON_AHEAD : SEASON_BEHIND}
       opacity={0.85}
     />
   )
@@ -475,7 +482,7 @@ export interface SeasonTotalChartProps {
   readonly marks: readonly ChartMark[]
   readonly rings?: readonly ChartRing[]
   /** Draws bars from a line at 0, in the compared season's colour, in place of the seasons' lines. */
-  readonly gap?: { readonly color: string }
+  readonly gap?: { readonly color: string; readonly upIsBad?: boolean }
   /** Days drawn on a grey ground. */
   readonly shade?: readonly [number, number] | null
   /** The axis starts near the figures, not at 0: a zoom somebody made. */
@@ -572,7 +579,13 @@ export const SeasonTotalChart = memo(function SeasonTotalChart({
               ifOverflow="hidden"
             />
           )}
-          {gap && <Bar dataKey="gap" isAnimationActive={false} shape={GapBar} />}
+          {gap && (
+            <Bar
+              dataKey="gap"
+              isAnimationActive={false}
+              shape={(bar: BarShapeProps) => <GapBar {...bar} upIsBad={gap.upIsBad === true} />}
+            />
+          )}
           {gap && (
             <ReferenceLine y={0} ifOverflow="extendDomain" stroke={gap.color} strokeWidth={2} />
           )}

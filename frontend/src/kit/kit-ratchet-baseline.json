@@ -12,8 +12,7 @@
     "components/metrics/CompareYearSelector.tsx": 2,
     "components/metrics/SnapshotDateSelector.tsx": 1,
     "components/weekend/AssignFamilyModal.tsx": 2,
-    "components/weekend/WriteInCard.tsx": 1,
-    "pages/metrics/trends/CancellationVelocityPage.tsx": 4
+    "components/weekend/WriteInCard.tsx": 1
   },
   "listboxImport": {
     "components/AllCampersView.tsx": 1,
@@ -334,20 +333,19 @@
     "components/weekend/WeekendFriendGroups.tsx": 2,
     "components/weekend/WriteInCard.tsx": 1,
     "pages/camperships/AidReportsPage.tsx": 1,
-    "pages/metrics/trends/CancellationVelocityPage.tsx": 1,
     "pages/PermissionDeniedPage.tsx": 1,
     "pages/summer/SolverDebugPage/DrillDownDrawer.tsx": 1,
     "utils/highlightSourceText.tsx": 1
   },
   "provisional": {
     "kit/registry/charts.tsx#chart": 22,
-    "kit/registry/charts.tsx#legend": 19,
+    "kit/registry/charts.tsx#legend": 17,
     "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 44,
     "kit/registry/covered-sweep.tsx#cut": 2,
-    "kit/registry/covered-sweep.tsx#date": 12,
+    "kit/registry/covered-sweep.tsx#date": 11,
     "kit/registry/covered-sweep.tsx#note": 3,
     "kit/registry/covered-sweep.tsx#type": 14,
     "kit/registry/forms.tsx#checkbox": 24,
@@ -371,8 +369,7 @@
     "kit/registry/tabs.tsx#switch": 4,
     "kit/registry/tiles.tsx#card": 21,
     "kit/registry/tiles.tsx#chart-frame": 6,
-    "kit/registry/tiles.tsx#tile": 3,
-    "kit/registry/toolbars.tsx#toolbar": 61
+    "kit/registry/toolbars.tsx#toolbar": 55
   },
   "capturedFamilies": [
     "avatar",

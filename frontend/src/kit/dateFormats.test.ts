@@ -21,8 +21,6 @@ const LOOKS: Record<DateLook, Oracle> = {
   usMonthDayYearTime: (at, timeZone) =>
     at.toLocaleString('en-US', withZone({ year: 'numeric', ...MONTH_DAY_TIME }, timeZone)),
   usMonthDayTime: (at, timeZone) => at.toLocaleString('en-US', withZone(MONTH_DAY_TIME, timeZone)),
-  usMonthDay: (at, timeZone) =>
-    at.toLocaleDateString('en-US', withZone({ month: 'short', day: 'numeric' }, timeZone)),
   usWeekdayMonthDay: (at, timeZone) =>
     at.toLocaleDateString(
       'en-US',
@@ -71,7 +69,7 @@ const LOOKS: Record<DateLook, Oracle> = {
   fnsAgo: (at) => formatDistanceToNow(at, { addSuffix: true }),
 }
 
-const LOCAL_DAY_LOOKS: DateLook[] = ['usMonthDay', 'usWeekdayLongMonthDay']
+const LOCAL_DAY_LOOKS: DateLook[] = ['usWeekdayLongMonthDay']
 
 const INSTANTS = [
   new Date('2026-01-05T03:20:00Z'),

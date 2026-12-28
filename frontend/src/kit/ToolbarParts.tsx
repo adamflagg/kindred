@@ -18,9 +18,7 @@ export type ToolbarRowVariant =
   | 'bulkLock'
   | 'roster'
   | 'bulkFriend'
-  | 'velocityControls'
   | 'geoLayers'
-  | 'zoom'
   | 'drillDown'
   | 'auditCountLine'
   | 'users'
@@ -60,9 +58,7 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
     'container mx-auto px-4 py-3',
     'flex flex-wrap items-center justify-between gap-4',
   ],
-  velocityControls: ['flex flex-wrap items-start justify-between gap-4'],
   geoLayers: ['flex flex-wrap items-center gap-x-4 gap-y-2'],
-  zoom: ['mb-3 flex flex-wrap items-center gap-3 text-sm'],
   drillDown: ['border-border flex items-center gap-3 border-b px-6 py-3'],
   auditCountLine: ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm'],
   users: ['flex flex-wrap items-center gap-2.5'],
@@ -113,11 +109,7 @@ export type ToolbarTextVariant =
   | 'mutedSm'
   | 'dangerSm'
   | 'dangerLine'
-  | 'controlLabelXs'
   | 'countSm'
-  | 'groupHeading'
-  | 'hintXs'
-  | 'muted'
   | 'flabel'
   | 'auditHint'
   | 'intro'
@@ -125,7 +117,7 @@ export type ToolbarTextVariant =
   | 'selectedCountSemibold'
   | 'leadRest'
 
-type TextTag = 'span' | 'div' | 'p' | 'label' | 'h2' | 'h3'
+type TextTag = 'span' | 'div' | 'p' | 'h2' | 'h3'
 
 const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: string }> = {
   requestsTitle: {
@@ -151,11 +143,7 @@ const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: strin
   mutedSm: { tag: 'span', className: 'text-muted-foreground text-sm' },
   dangerSm: { tag: 'span', className: 'text-destructive text-sm' },
   dangerLine: { tag: 'div', className: 'text-destructive flex items-center gap-2 text-sm' },
-  controlLabelXs: { tag: 'label', className: 'text-muted-foreground text-xs font-medium' },
   countSm: { tag: 'span', className: 'text-muted-foreground text-sm tabular-nums' },
-  groupHeading: { tag: 'h3', className: 'text-foreground mb-2 text-sm font-medium' },
-  hintXs: { tag: 'p', className: 'text-muted-foreground mt-1 text-xs' },
-  muted: { tag: 'span', className: 'text-muted-foreground' },
   flabel: { tag: 'span', className: KIT_FLABEL },
   auditHint: { tag: 'p', className: 'text-muted-foreground px-0.5 text-xs' },
   intro: { tag: 'p', className: 'text-muted-foreground max-w-2xl text-sm' },
@@ -175,7 +163,7 @@ export function ToolbarText({
 }: {
   readonly variant: ToolbarTextVariant
   readonly children: ReactNode
-} & Omit<HTMLAttributes<HTMLElement>, 'className' | 'children'> & { readonly htmlFor?: string }) {
+} & Omit<HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
   const { tag, className } = TOOLBAR_TEXTS[variant]
   return createElement(tag, { ...rest, className }, children)
 }

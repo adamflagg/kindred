@@ -16,7 +16,6 @@ const CSV_LOOKS: Record<Exclude<CsvLook, 'kit'>, true> = {
 const DATE_LOOKS: Record<DateLook, true> = {
   usMonthDayYearTime: true,
   usMonthDayTime: true,
-  usMonthDay: true,
   usWeekdayMonthDay: true,
   usWeekdayYearMonthDay: true,
   usClockSeconds: true,

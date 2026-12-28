@@ -1,7 +1,8 @@
 /**
- * The top of Trends > Velocity (owner's pick A, 2026-12-26): what the page says first, one chart, and the seasons beside
- * it in a table that is the chart's key, its season picker, the figures and the hover card in one. Pointing at the chart
- * moves the table to that day; it rests on today, or on the season's last day. The view it reads is `seasonView.ts`.
+ * The top of Trends > Velocity and Trends > Cancellations (owner's pick A, 2026-12-26): what the page says first, one
+ * chart, and the seasons beside it in a table that is the chart's key, its season picker, the figures and the hover card
+ * in one. Pointing at the chart moves the table to that day; it rests on today, or on the season's last day. The view it
+ * reads is `seasonView.ts`; what differs on Cancellations is in `PAGE`.
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { ChartFrame } from '../../kit/ChartFrame'
@@ -21,6 +22,7 @@ import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import {
+  canCompare,
   differentCalendarsLine,
   gapDays,
   headline,
@@ -38,7 +40,7 @@ import {
 } from './seasonView'
 import type { SeasonRow, SeasonView } from './seasonView'
 import { useChartRange } from './useChartRange'
-import type { VelocityCount } from './velocityCompare'
+import type { SeasonCount, VelocityCount } from './velocityCompare'
 
 export type VelocityChart = 'total' | 'gap' | 'weekly'
 
@@ -47,11 +49,22 @@ const COUNTS = [
   { value: 'enrolled', label: 'Enrolled', tour: 'velocity-count-enrolled' },
 ] as const satisfies ReadonlyArray<{ value: VelocityCount; label: string; tour: string }>
 
-const CHARTS = [
-  { value: 'total', label: 'Running total', tour: 'velocity-chart-total' },
-  { value: 'gap', label: 'Ahead or behind', tour: 'velocity-chart-gap' },
-  { value: 'weekly', label: 'Week by week', tour: 'velocity-chart-weekly' },
-] as const satisfies ReadonlyArray<{ value: VelocityChart; label: string; tour: string }>
+/** The words and the colours of a page. `tour` starts the names of its tour stops. */
+const PAGE = {
+  velocity: {
+    tour: 'velocity',
+    gap: 'Ahead or behind',
+    up: (year: number) => `Up: ${String(year)} is ahead.`,
+    change: 'up-good',
+  },
+  cancellations: {
+    tour: 'cancel-velocity',
+    gap: 'More or fewer',
+    up: (year: number) => `Up: more have cancelled in ${String(year)}.`,
+    change: 'up-bad',
+  },
+} as const
+type Change = (typeof PAGE)[keyof typeof PAGE]['change']
 
 const MOST_SEASONS = 5
 const NO_LINES: readonly SeasonLine[] = []
@@ -67,7 +80,12 @@ export interface VelocitySeasonControls {
   setGenderBasis: (basis: GenderBasis) => void
 }
 
-function captionOf(count: VelocityCount, weekly: boolean): string {
+function captionOf(count: SeasonCount, weekly: boolean): string {
+  if (count === 'cancelled') {
+    return weekly
+      ? 'Camper-sessions cancelled in that week of each season'
+      : 'Camper-sessions cancelled by that day of each season'
+  }
   if (count === 'enrolled') {
     return weekly
       ? 'Camper-sessions enrolled and cancelled in that week of each season'
@@ -78,10 +96,10 @@ function captionOf(count: VelocityCount, weekly: boolean): string {
     : 'Campers who had applied by that day of each season. Cancelled is camper-sessions.'
 }
 
-function Change({ change }: { change: number | null | undefined }) {
+function ChangeText({ change, look }: { change: number | null | undefined; look: Change }) {
   if (change === undefined) return null
   return (
-    <span className={`font-semibold ${deltaInk(change ?? 0, 'up-good')}`}>
+    <span className={`font-semibold ${deltaInk(change ?? 0, look)}`}>
       {change === null ? '—' : formatSignedCount(change)}
     </span>
   )
@@ -96,28 +114,40 @@ export function VelocitySeasons({
   onCount,
   drawnKey,
   notes,
-  countNoteN,
+  headlineNotes,
   cancelledNoteN,
-  genderNoteN,
+  lead,
   genderNotes,
   addedIn,
 }: {
   view: SeasonView
   controls: VelocitySeasonControls
-  onCount: (count: VelocityCount) => void
+  /** Velocity's choice of what to count; a page with one count gives none. */
+  onCount?: (count: VelocityCount) => void
   /** Names what the chart draws: a zoom clears when it changes. */
   drawnKey: string
   notes: readonly DefinitionNote[]
-  countNoteN: number
-  cancelledNoteN: number
-  genderNoteN: number | undefined
+  /** The numbers of the notes the line on top points at. */
+  headlineNotes: readonly number[]
+  cancelledNoteN?: number
+  /** Under that line, over the chart. */
+  lead?: ReactNode
   genderNotes: ReactNode
-  /** One session picked: what last year's figures add in. */
+  /** Under the table: with one session picked, what last year's figures add in. */
   addedIn: ReactNode
 }) {
   const { data, count, comparisonYear, split } = view
   const [picked, setPicked] = useState<VelocityChart>('total')
-  const chart = picked === 'gap' && comparisonYear === null ? 'total' : picked
+  const page = PAGE[count === 'cancelled' ? 'cancellations' : 'velocity']
+  const compares = canCompare(view)
+  const charts = [
+    { value: 'total', label: 'Running total', tour: `${page.tour}-chart-total` },
+    ...(compares
+      ? [{ value: 'gap', label: page.gap, tour: `${page.tour}-chart-gap` } as const]
+      : []),
+    { value: 'weekly', label: 'Week by week', tour: `${page.tour}-chart-weekly` },
+  ] as const satisfies ReadonlyArray<{ value: VelocityChart; label: string; tour: string }>
+  const chart = picked === 'gap' && !compares ? 'total' : picked
   const weekly = chart === 'weekly'
   const [pointed, setPointed] = useState<number | null>(null)
   const onPoint = useCallback((at: number | null) => setPointed(at), [])
@@ -142,7 +172,13 @@ export function VelocitySeasons({
     return {
       lines: seasonLines(view, totalKeyOf(count)),
       rings: openingRings(view),
-      gap: comparisonYear === null ? null : { color: seasonColor(data.year - comparisonYear) },
+      gap:
+        comparisonYear === null
+          ? null
+          : {
+              color: seasonColor(data.year - comparisonYear),
+              upIsBad: count === 'cancelled',
+            },
       gapRows: gapDays(view),
       unlike: unlikeDays(view),
       now: of(newKey, true),
@@ -158,7 +194,7 @@ export function VelocitySeasons({
   // A day pointed at on the other chart is no week of this one: the charts say when the pointer leaves
   const at = pointed ?? rest
   const seasonRows = weekly ? weeklyRows(view, at) : runningRows(view, at)
-  const cancels = !weekly || count === 'enrolled'
+  const cancels = count === 'enrolled' || (count === 'applications' && !weekly)
   const running = weekly
     ? data.combined.weekly.find((w) => w.week_number === at && w.is_partial)
     : undefined
@@ -177,7 +213,7 @@ export function VelocitySeasons({
     strong: split ? row.color === null : row.now,
     cells: [
       formatCount(row.value),
-      ...(weekly ? [] : [<Change key="change" change={row.change} />]),
+      ...(weekly ? [] : [<ChangeText key="change" change={row.change} look={page.change} />]),
       ...(cancels ? [cell(row.cancelled)] : []),
       ...(weekly
         ? []
@@ -195,7 +231,7 @@ export function VelocitySeasons({
     .slice(0, MOST_SEASONS)
     .filter((year) => !controls.selectedPriorYears.includes(year))
   const oneMost = split && controls.selectedPriorYears.length > 0
-  const calendars = weekly ? null : differentCalendarsLine(view)
+  const calendars = weekly || !compares ? null : differentCalendarsLine(view)
   // The rings are on the running total
   const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"
@@ -203,12 +239,14 @@ export function VelocitySeasons({
 
   return (
     <div className="space-y-3">
-      <div className={KIT_TOOLBAR_PAGE} data-tour="velocity-controls" data-app-chrome>
-        <Segmented label="Count" value={count} options={COUNTS} onChange={onCount} />
+      <div className={KIT_TOOLBAR_PAGE} data-tour={`${page.tour}-controls`} data-app-chrome>
+        {onCount && count !== 'cancelled' && (
+          <Segmented label="Count" value={count} options={COUNTS} onChange={onCount} />
+        )}
         <Segmented
           label="Chart"
           value={chart}
-          options={comparisonYear === null ? CHARTS.filter((c) => c.value !== 'gap') : CHARTS}
+          options={charts}
           onChange={(value) => {
             setPicked(value)
             setPointed(null)
@@ -226,7 +264,7 @@ export function VelocitySeasons({
         {split && (
           <GenderBasisPicker value={controls.genderBasis} onChange={controls.setGenderBasis} />
         )}
-        <span className="ml-auto flex items-center gap-2" data-tour="velocity-range">
+        <span className="ml-auto flex items-center gap-2" data-tour={`${page.tour}-range`}>
           {range.own ? (
             <>
               <span className="text-foreground font-medium whitespace-nowrap">
@@ -252,15 +290,17 @@ export function VelocitySeasons({
       <ChartFrame
         body="block"
         head="headline"
-        tour="velocity-chart"
+        tour={`${page.tour}-chart`}
         title={
           <>
             {headline(view)}
-            <DefRef n={countNoteN} />
-            {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
+            {headlineNotes.map((n) => (
+              <DefRef key={n} n={n} />
+            ))}
           </>
         }
       >
+        {lead}
         <div className="grid grid-cols-1 gap-4 min-[1000px]:grid-cols-[minmax(0,1fr)_min-content]">
           <div className="min-w-0" key={data.year}>
             {weekly ? (
@@ -284,7 +324,7 @@ export function VelocitySeasons({
             ) : chart === 'gap' && drawn.gap ? (
               <>
                 <p className={`${KIT_SMALL} pl-11`}>
-                  {`The line at 0 is ${String(comparisonYear)} on the same registration day. Up: ${String(data.year)} is ahead.${drawn.unlike ? ' Grey: one season was open to all and the other not yet.' : ''}`}
+                  {`The line at 0 is ${String(comparisonYear)} on the same registration day. ${page.up(data.year)}${drawn.unlike ? ' Grey: one season was open to all and the other not yet.' : ''}`}
                 </p>
                 <SeasonTotalChart
                   rows={drawn.gapRows}
@@ -315,19 +355,19 @@ export function VelocitySeasons({
           </div>
           <div
             className="border-border pt-1 min-[1000px]:min-w-[350px] min-[1000px]:border-l min-[1000px]:pl-5"
-            data-tour="velocity-seasons"
+            data-tour={`${page.tour}-seasons`}
           >
             <SeasonTable
               title={title}
               caption={captionOf(count, weekly)}
               columns={[
-                weekly ? 'New' : 'That day',
+                weekly ? (count === 'cancelled' ? 'Cancelled' : 'New') : 'That day',
                 ...(weekly ? [] : [`${String(data.year)} vs it`]),
                 ...(cancels
                   ? [
                       <span key="cancelled">
                         Cancelled
-                        <DefRef n={cancelledNoteN} />
+                        {cancelledNoteN !== undefined && <DefRef n={cancelledNoteN} />}
                       </span>,
                     ]
                   : []),
@@ -355,9 +395,11 @@ export function VelocitySeasons({
           </div>
         </div>
         {genderNotes}
-        <div className="border-border mt-3 border-t">
-          <DefinitionNotes notes={notes} />
-        </div>
+        {notes.length > 0 && (
+          <div className="border-border mt-3 border-t">
+            <DefinitionNotes notes={notes} />
+          </div>
+        )}
       </ChartFrame>
     </div>
   )

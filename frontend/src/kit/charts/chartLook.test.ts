@@ -18,8 +18,6 @@ import {
   HEAT_TONE,
   HERO_KEY_TONE,
   KEY_ICON_TONE,
-  PRIOR_YEAR_FALLBACK,
-  PRIOR_YEAR_PALETTE,
   SESSION_PALETTE,
   SESSION_PALETTE_NONE,
   SPEND_OVER_STRIPES,
@@ -40,7 +38,6 @@ describe('chartLook', () => {
       orange: 'hsl(30, 80%, 50%)',
       teal: 'hsl(180, 60%, 45%)',
       red: 'hsl(0, 70%, 50%)',
-      redStrong: 'hsl(0, 75%, 50%)',
       mint: 'hsl(150, 60%, 45%)',
       mintSoft: 'hsl(150, 40%, 65%)',
       coral: 'hsl(0, 65%, 55%)',
@@ -51,7 +48,7 @@ describe('chartLook', () => {
       slate: 'hsl(200, 15%, 55%)',
       greyLight: 'hsl(0, 0%, 75%)',
     })
-    expect(Object.keys(CHART_HUE)).toHaveLength(19)
+    expect(Object.keys(CHART_HUE)).toHaveLength(18)
     expect(CHART_INK).toBe('hsl(var(--muted-foreground))')
     expect(CHART_PRIMARY).toBe('hsl(var(--primary))')
     expect(CHART_CARD).toBe('hsl(var(--card))')
@@ -81,14 +78,6 @@ describe('chartLook', () => {
       'hsl(280, 60%, 50%)',
       'hsl(350, 70%, 50%)',
     ])
-    expect(PRIOR_YEAR_PALETTE).toEqual([
-      'hsl(220, 60%, 65%)',
-      'hsl(280, 50%, 60%)',
-      'hsl(35, 70%, 55%)',
-      'hsl(340, 55%, 60%)',
-      'hsl(180, 50%, 45%)',
-    ])
-    expect(PRIOR_YEAR_FALLBACK).toBe('hsl(220, 60%, 65%)')
     expect(SESSION_PALETTE).toEqual([
       '#059669',
       '#2563eb',

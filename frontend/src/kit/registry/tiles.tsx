@@ -21,7 +21,6 @@ import type { KitEntry } from './types'
 // The figure tiles: provisional (C1) but for the standard tile and the loud card, settled in C2. Specimens pass no className and use fictional data.
 
 const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
-const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
 const SOLVER_WINDOW = 'frontend/src/components/SolverProgressModal.tsx'
@@ -368,7 +367,7 @@ export const entries: KitEntry[] = [
       'tile.metric',
       'metric',
       [METRICS, CANCEL],
-      ['tile.compact', 'card.fold-card'],
+      ['card.fold-card'],
       'the standard tile: 14px label (a small grey icon before it is optional), 24px figure, trend chip, › cue when it opens a list; C2 merged the boxed and icon-on-top tiles into it',
       () => (
         <StatTile
@@ -382,14 +381,6 @@ export const entries: KitEntry[] = [
     ),
     status: 'final',
   },
-  make(
-    'tile.compact',
-    'compact',
-    [CANCEL_VELOCITY],
-    ['tile.metric'],
-    'p-3, 12px label, 20px figure, ink from the page',
-    () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
-  ),
   // The figures of a board, beside its tabs: settled (owner, 2026-12-26), in place of the figure strip under them.
   {
     id: 'tile.tab-row',
@@ -469,24 +460,32 @@ export const entries: KitEntry[] = [
     note: 'a 16px figure over its 12px words, with its share small beside it',
     specimen: () => <StripFigure value="200/220" note="91%" label="Requests satisfied" />,
   },
-  make(
-    'tile.band',
-    '',
-    [SESSION_LIST, WEEKEND_LIST],
-    ['tile.band-money', 'page-head.page-head'],
-    'the Sessions and Weekends lists: a 20px figure, white or amber',
-    () => <BandFigure value={12} label="parties" />,
-    'BandFigure'
-  ),
-  make(
-    'tile.band-money',
-    'money',
-    [HOUSEHOLD_TOTALS],
-    ['tile.band'],
-    'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
-    () => <BandFigure variant="money" amount={1800} label="posted" />,
-    'BandFigure'
-  ),
+  {
+    ...make(
+      'tile.band',
+      '',
+      [SESSION_LIST, WEEKEND_LIST],
+      ['tile.band-money', 'page-head.page-head'],
+      'the Sessions and Weekends lists: a 20px figure, white or amber',
+      () => <BandFigure value={12} label="parties" />,
+      'BandFigure'
+    ),
+    // Settled as it looks (owner, 2026-12-26, #3695)
+    status: 'final',
+  },
+  {
+    ...make(
+      'tile.band-money',
+      'money',
+      [HOUSEHOLD_TOTALS],
+      ['tile.band'],
+      'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
+      () => <BandFigure variant="money" amount={1800} label="posted" />,
+      'BandFigure'
+    ),
+    // Settled as it looks (owner, 2026-12-26, #3695)
+    status: 'final',
+  },
   {
     id: 'hero.loud',
     family: 'hero',
@@ -533,7 +532,7 @@ export const entries: KitEntry[] = [
     export: 'ChartFrame',
     variant: 'tight',
     status: 'provisional',
-    origin: [CANCEL_VELOCITY, CSS_BARS],
+    origin: [CSS_BARS],
     nearest: ['chart-frame.stack'],
     note: 'h3 mb-2',
     specimen: () => (

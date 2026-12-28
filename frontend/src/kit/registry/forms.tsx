@@ -99,7 +99,7 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
     ],
     [
       'accentMd',
-      [`${C}velocity/VelocityControls.tsx`],
+      [`${C}velocity/VelocitySeasons.tsx`],
       ['checkbox.accent-sm', 'checkbox.process'],
       '16px rounded accent',
     ],

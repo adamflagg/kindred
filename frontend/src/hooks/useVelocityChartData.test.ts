@@ -141,10 +141,7 @@ describe('useVelocityChartData', () => {
       expect(result.current.weeklyChartData).toEqual([])
       expect(result.current.dailyChartData).toEqual([])
       expect(result.current.sortedBySession).toEqual([])
-      expect(result.current.weekLabelMap.size).toBe(0)
       expect(result.current.phaseLines).toEqual([])
-      expect(result.current.phaseDayOffsets).toEqual([])
-      expect(result.current.dailyZoomMilestones).toEqual([])
       expect(result.current.priorSessionMap.size).toBe(0)
       expect(result.current.priorWeekMap).toBeNull()
     })
@@ -165,7 +162,6 @@ describe('useVelocityChartData', () => {
       expect(row1['gross_enrolled']).toBe(110)
       expect(row1['weekly_new']).toBe(15)
       expect(row1['weekly_cancelled']).toBe(5)
-      expect(row1['label']).toBe('Jan 6–12')
     })
 
     it('does NOT build a "cancelled" field', () => {
@@ -204,6 +200,30 @@ describe('useVelocityChartData', () => {
       expect(row).not.toHaveProperty('gross_enrolled')
       expect(row).not.toHaveProperty('weekly_new')
       expect(row).not.toHaveProperty('weekly_cancelled')
+    })
+  })
+
+  it('cancellation metric: carries how many cancelled in each week, in all and by gender, each season', () => {
+    const girls = (year: number, delta: number) =>
+      makeVelocityCurve({ year, gender: 'F', weekly: [makeWeeklyPoint({ delta })] })
+    const data = makeResponse({
+      by_gender: [girls(2025, 4)],
+      prior_years: [{ year: 2024, daily: [], weekly: [makeWeeklyPoint({ delta: 8 })] }],
+      prior_year_by_gender: [girls(2024, 3)],
+    })
+    const config = { ...cancellationConfig, splitByGender: true }
+    const { result } = renderHook(() => useVelocityChartData(data, defaultSessions, config))
+    expect(result.current.weeklyChartData[0]).toMatchObject({
+      newly_cancelled: 10,
+      newly_cancelled_2024: 8,
+      newly_cancelled_girls: 4,
+      newly_cancelled_girls_2024: 3,
+    })
+    // Last season had no second week
+    expect(result.current.weeklyChartData[1]).toMatchObject({
+      newly_cancelled: 10,
+      newly_cancelled_2024: null,
+      newly_cancelled_girls: null,
     })
   })
 
@@ -333,16 +353,45 @@ describe('useVelocityChartData', () => {
     })
   })
 
-  // 7. weekLabelMap maps week numbers to labels
-  describe('weekLabelMap', () => {
-    it('maps week numbers to label strings from weeklyChartData', () => {
-      const data = makeResponse()
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
+  // The answer has a line only for an identity group somebody of which cancelled that season
+  describe('an identity group nobody of which cancelled in one of the seasons', () => {
+    const weekly = (...enrolled: number[]) =>
+      enrolled.map((n, i) => makeWeeklyPoint({ week_number: i + 1, enrolled: n, delta: n }))
+    const daily = (...enrolled: number[]) =>
+      enrolled.map((n, i) => makeDailyPoint({ day_offset: i, enrolled: n }))
+    const group = (year: number, gender: string) =>
+      makeVelocityCurve({ year, gender, weekly: weekly(3), daily: daily(3) })
+    const seasons = (over: Partial<VelocityResponse> = {}) =>
+      makeResponse({
+        gender_basis: 'identity',
+        daily: daily(3),
+        combined: makeVelocityCurve({ weekly: weekly(3), daily: daily(3) }),
+        prior_years: [{ year: 2024, daily: daily(3, 4), weekly: weekly(3, 4) }],
+        by_gender: [group(2025, 'Non-binary')],
+        prior_year_by_gender: [group(2024, 'Another identity')],
+        ...over,
+      })
+    const build = (data: VelocityResponse, config = cancellationConfig) =>
+      renderHook(() =>
+        useVelocityChartData(data, defaultSessions, { ...config, splitByGender: true })
+      ).result.current
 
-      expect(result.current.weekLabelMap.get(1)).toBe('Jan 6–12')
-      expect(result.current.weekLabelMap.get(2)).toBe('Jan 13–19')
+    it('is 0, as far as that season goes', () => {
+      const { dailyChartData, weeklyChartData } = build(seasons())
+      expect(dailyChartData.map((r) => r['cancelled_another_identity'])).toEqual([0, null])
+      expect(dailyChartData.map((r) => r['cancelled_non_binary_2024'])).toEqual([0, 0])
+      expect(weeklyChartData.map((r) => r['cancelled_another_identity'])).toEqual([0, null])
+      expect(weeklyChartData.map((r) => r['newly_cancelled_another_identity'])).toEqual([0, null])
+      expect(weeklyChartData.map((r) => r['newly_cancelled_non_binary_2024'])).toEqual([0, 0])
+    })
+
+    it('stays unknown in a season without records, and in an answer that is not split by identity', () => {
+      const none = build(seasons({ prior_years: [{ year: 2024, daily: [], weekly: [] }] }))
+      expect(none.dailyChartData[0]!['cancelled_non_binary_2024'] ?? null).toBeNull()
+      const unsplit = build(
+        seasons({ gender_basis: 'field', by_gender: [], prior_year_by_gender: [] })
+      )
+      expect(unsplit.dailyChartData[0]!['cancelled_boys']).toBeNull()
     })
   })
 
@@ -522,90 +571,6 @@ describe('useVelocityChartData', () => {
       // Camp sessions first, then quest
       expect(result.current.sortedBySession[0]?.session_name).toBe('Session 1')
       expect(result.current.sortedBySession[1]?.session_name).toBe('Quest 1')
-    })
-  })
-
-  // Additional: phaseDayOffsets
-  describe('phaseDayOffsets', () => {
-    it('converts phase marker dates to day offsets from season start', () => {
-      const data = makeResponse({
-        season_start: '2024-09-01',
-        phase_markers: [
-          { phase: 'priority', date: '2024-09-08', label: 'Priority', week_number: 2 },
-        ],
-      })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      expect(result.current.phaseDayOffsets).toHaveLength(1)
-      expect(result.current.phaseDayOffsets[0]).toEqual({
-        phase: 'priority',
-        label: 'Priority',
-        dayOffset: 7,
-      })
-    })
-  })
-
-  // Additional: dailyTickFormatter
-  describe('dailyTickFormatter', () => {
-    it('formats day offset to date label using season_start', () => {
-      const data = makeResponse({ season_start: '2024-09-01' })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      // Day 0 = Sep 1
-      const label = result.current.dailyTickFormatter(0)
-      expect(label).toBe('Sep 1')
-    })
-
-    it('returns empty string when season_start is missing', () => {
-      const data = makeResponse({ season_start: '' })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      expect(result.current.dailyTickFormatter(0)).toBe('')
-    })
-  })
-
-  // Additional: dailyZoomMilestones
-  describe('dailyZoomMilestones', () => {
-    it('builds milestone every 7 days', () => {
-      const daily = [
-        makeDailyPoint({ day_offset: 0, date: '2024-09-01' }),
-        makeDailyPoint({ day_offset: 7, date: '2024-09-08' }),
-        makeDailyPoint({ day_offset: 14, date: '2024-09-15' }),
-      ]
-      const data = makeResponse({ daily })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      // 3 milestones at offsets 0, 7, 14 — last is at index 2 which IS the last point
-      // so "Latest" is not added
-      expect(result.current.dailyZoomMilestones.length).toBeGreaterThanOrEqual(3)
-      expect(result.current.dailyZoomMilestones[0]?.label).toContain('Wk 1')
-    })
-
-    it('includes Latest milestone when last point is not at a 7-day boundary', () => {
-      const daily = [
-        makeDailyPoint({ day_offset: 0, date: '2024-09-01' }),
-        makeDailyPoint({ day_offset: 3, date: '2024-09-04' }),
-      ]
-      const data = makeResponse({ daily })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      const labels = result.current.dailyZoomMilestones.map((m) => m.label)
-      expect(labels.some((l) => l.startsWith('Latest'))).toBe(true)
     })
   })
 

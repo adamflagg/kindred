@@ -106,6 +106,15 @@ describe('DivergingBar', () => {
     expect(bar.className).toBe(`absolute top-1.5 h-2 right-1/2 rounded-l ${DIVERGING_TONE.bad}`)
   })
 
+  it.each([
+    [10, `left-1/2 rounded-r ${DIVERGING_TONE.bad}`],
+    [-10, `right-1/2 rounded-l ${DIVERGING_TONE.good}`],
+  ])('where up is bad, %i keeps its side and changes its tone', (value, look) => {
+    const { container } = render(<DivergingBar value={value} scale={20} show upIsBad />)
+    const bar = container.querySelector('[data-pace-bar]') as HTMLElement
+    expect(bar.className).toBe(`absolute top-1.5 h-2 ${look}`)
+  })
+
   it('show=false draws no bar', () => {
     const { container } = render(<DivergingBar value={10} scale={20} show={false} />)
     expect(container.querySelector('[data-pace-bar]')).toBeNull()

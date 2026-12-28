@@ -1,10 +1,4 @@
-import { formatShortDate } from '../kit/dates'
-import { formatDateLook } from '../kit/dateFormats'
 import { formatCount, formatPercent } from './numberFormat'
-
-/**
- * Shared constants and utilities used by both VelocityPage and CancellationVelocityPage.
- */
 
 /**
  * Format a Recharts <LabelList> value as a separated count.
@@ -22,22 +16,4 @@ export function formatLabelListValue(value: unknown): string {
 export function formatLabelListPercent(value: unknown): string {
   if (typeof value === 'number') return formatPercent(value)
   return String(value ?? '')
-}
-
-/** Format a date string (YYYY-MM-DD) to short display like "Jan 6". */
-export function formatDateShort(dateStr: string): string {
-  return formatShortDate(dateStr)
-}
-
-/** Compute the calendar date for a prior year at a given day offset from its season start. */
-export function priorYearDailyDateLabel(
-  seasonStarts: Record<number, string> | undefined,
-  year: number,
-  dayOffset: number
-): string | null {
-  const seasonStart = seasonStarts?.[year]
-  if (!seasonStart) return null
-  const d = new Date(seasonStart + 'T00:00:00')
-  d.setDate(d.getDate() + dayOffset)
-  return formatDateLook(d, 'usMonthDay')
 }

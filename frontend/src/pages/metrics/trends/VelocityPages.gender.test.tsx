@@ -8,7 +8,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReactNode } from 'react'
 
 import VelocityPage from './VelocityPage'
 import CancellationVelocityPage from './CancellationVelocityPage'
@@ -121,61 +120,7 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({ data: state.data, isLoading: false, error: null }),
 }))
-vi.mock('../../../hooks/useChartZoom', () => ({
-  useChartZoom: () => ({
-    zoomRange: null,
-    handleBrushChange: vi.fn(),
-    resetZoom: vi.fn(),
-    setZoomRange: vi.fn(),
-    isZoomedIn: false,
-  }),
-}))
-vi.mock('recharts', () => {
-  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>
-  return {
-    LineChart: Pass,
-    ResponsiveContainer: Pass,
-    Line: ({
-      dataKey,
-      name,
-      strokeDasharray,
-      stroke,
-    }: {
-      dataKey: string
-      name: string
-      strokeDasharray?: string
-      stroke?: string
-    }) => (
-      <div data-line={dataKey} data-dash={strokeDasharray ?? ''} data-stroke={stroke ?? ''}>
-        {name}
-      </div>
-    ),
-    XAxis: () => null,
-    YAxis: () => null,
-    CartesianGrid: () => null,
-    Tooltip: () => null,
-    Legend: () => null,
-    // The TODAY line carries its label; the live segment its two ends; a phase line neither
-    ReferenceLine: ({
-      label,
-      segment,
-      strokeDasharray,
-    }: {
-      label?: { value?: string }
-      segment?: unknown
-      strokeDasharray?: string
-    }) => (
-      <div
-        data-ref={label?.value ?? (segment ? 'live' : 'phase')}
-        data-dash={strokeDasharray ?? ''}
-      />
-    ),
-    ReferenceArea: () => null,
-    ReferenceDot: () => null,
-    Brush: () => null,
-  }
-})
-// Velocity's charts say what they are given: `SeasonCharts.test.tsx` draws them
+// The charts say what they are given: `SeasonCharts.test.tsx` draws them
 vi.mock('../../../kit/charts/SeasonCharts', () => {
   const Lines = ({ of = [] }: { of?: readonly SeasonLine[] | undefined }) =>
     of.map((line) => (
@@ -199,7 +144,6 @@ vi.mock('../../../kit/charts/SeasonCharts', () => {
   )
   return { SeasonTotalChart, SeasonWeekChart }
 })
-vi.mock('./PartialWeekDot', () => ({ default: () => null }))
 
 function lines(): string[] {
   return [...document.querySelectorAll('[data-line]')].map((el) => el.getAttribute('data-line')!)
@@ -295,66 +239,47 @@ describe.each([
   })
 })
 
-// PM-10 = B (owner, 2026-12-08): a dash means an earlier year. Every other line is solid: TODAY, the phase lines, this year's Cancelled, Another identity.
-// Velocity's own flags (TODAY, the openings) are drawn by `SeasonCharts`, whose test holds them to the same.
+// PM-10 = B (owner, 2026-12-08): a dash means an earlier year. Every other line is solid: this year's Cancelled, Another identity.
+// The flags (today, the openings) are drawn by `SeasonCharts`, whose test holds them to the same.
 describe.each([
-  ['Velocity', () => <VelocityPage />, true],
-  ['Cancellation Velocity', () => <CancellationVelocityPage />, false],
-] as const)('%s › what a dash means (PM-10 B)', (_page, Page, hasDelta) => {
-  const dash = (selector: string) =>
-    [...document.querySelectorAll(selector)].map((el) => [
-      el.getAttribute('data-line') ?? el.getAttribute('data-ref'),
-      el.getAttribute('data-dash'),
-    ])
-
+  ['Velocity', () => <VelocityPage />, 'weekly_cancelled_girl_woman'],
+  ['Cancellation Velocity', () => <CancellationVelocityPage />, 'newly_cancelled_girl_woman'],
+] as const)('%s › what a dash means (PM-10 B)', (page, Page, weekly) => {
   beforeEach(() => {
     state.splitByGender = true
     state.genderBasis = 'identity'
     state.priors = [2025]
-    state.data = {
-      ...withLastYear(),
-      phase_markers: [
-        { phase: 'priority', date: '2026-01-05', label: 'Priority Registration', week_number: 1 },
-      ],
-    }
+    state.data = withLastYear()
   })
   afterEach(() => {
     state.priors = []
   })
 
-  function expectOnlyEarlierYearsDashed(delta: boolean) {
-    const all = dash('[data-line], [data-ref]')
-    const thisSeason = all.filter(([key]) => key != null && !key.endsWith('_2025'))
-    const earlier = all.filter(([key]) => key?.endsWith('_2025') === true)
+  function expectOnlyEarlierYearsDashed() {
+    const all = [...document.querySelectorAll('[data-line]')].map((el) => ({
+      key: el.getAttribute('data-line') ?? '',
+      dash: el.getAttribute('data-dash'),
+    }))
+    const thisSeason = all.filter(({ key }) => !key.endsWith('_2025'))
+    const earlier = all.filter(({ key }) => key.endsWith('_2025'))
     expect(earlier.length).toBeGreaterThan(0)
-    expect(earlier.every(([, d]) => d !== '')).toBe(true)
-    if (!hasDelta) expect(thisSeason.map(([key]) => key)).toContain('TODAY')
-    expect(thisSeason.some(([key]) => key?.includes('another_identity'))).toBe(true)
-    if (delta) expect(thisSeason.map(([key]) => key)).toContain('weekly_cancelled_girl_woman')
-    expect(thisSeason.filter(([, d]) => d !== '')).toEqual([])
+    expect(earlier.filter(({ dash }) => dash === '')).toEqual([])
+    expect(thisSeason.some(({ key }) => key.includes('another_identity'))).toBe(true)
+    expect(thisSeason.filter(({ dash }) => dash !== '')).toEqual([])
   }
 
-  function expectPhaseLinesSolid() {
-    const phases = dash('[data-ref="phase"]')
-    expect(phases.length).toBeGreaterThan(0)
-    expect(phases.filter(([, d]) => d !== '')).toEqual([])
-  }
-
-  it('draws this season and TODAY solid, every earlier year dashed', () => {
+  it('draws this season solid, every earlier year dashed', () => {
     render(
       <MemoryRouter>
         <Page />
       </MemoryRouter>
     )
-    expectOnlyEarlierYearsDashed(false)
-    if (!hasDelta) {
-      // Cancellations falls back to the weekly chart (no daily points here), which draws the phase lines
-      expectPhaseLinesSolid()
-      return
-    }
-    fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
+    expectOnlyEarlierYearsDashed()
+    if (page === 'Velocity')
+      fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
     fireEvent.click(screen.getByRole('button', { name: 'Week by week' }))
-    expectOnlyEarlierYearsDashed(true)
+    expectOnlyEarlierYearsDashed()
+    expect(lines()).toContain(weekly)
   })
 })
 

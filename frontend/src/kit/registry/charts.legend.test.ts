@@ -51,21 +51,14 @@ describe('legend registry entries', () => {
     }
   })
 
-  it('lists the phase key in Cancellations, the one page left with it', () => {
-    const e = KIT_REGISTRY.find((x) => x.id === 'legend.key-row-phase')
-    expect(e?.origin).toContain('frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx')
-  })
-
   it('fills nearest on the legend entries the plan gives a neighbour', () => {
     const NEAR: Record<string, string[]> = {
       'legend.key-row-heat': ['legend.key-row-availability'],
       'legend.key-row-availability': ['legend.key-row-heat'],
-      'legend.key-row-phase': ['legend.chart'],
       'legend.key-row-pace': ['legend.hero-keys'],
       'legend.key-row-freshness': ['legend.key-row-heat'],
       'legend.swatch-heat': ['legend.swatch-box'],
       'legend.swatch-box': ['legend.swatch-heat'],
-      'legend.swatch-band': ['legend.chart'],
       'legend.swatch-dot': ['legend.swatch-pip'],
       'legend.swatch-pip': ['legend.swatch-dot'],
       'legend.swatch-key': ['legend.hero-keys'],

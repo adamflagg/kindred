@@ -40,7 +40,7 @@ export function ChartLegend({ items, className = '' }: ChartLegendProps) {
   )
 }
 
-export type KeyRowVariant = 'heat' | 'availability' | 'phase' | 'icons' | 'pace' | 'freshness'
+export type KeyRowVariant = 'heat' | 'availability' | 'icons' | 'pace' | 'freshness'
 
 export interface KeyItem {
   readonly key: string
@@ -68,12 +68,6 @@ const KEY_ROW: Record<
     item: 'flex items-center gap-1',
     rowTag: 'div',
     itemTag: 'span',
-  },
-  phase: {
-    row: 'mb-4 flex flex-wrap gap-4 text-xs',
-    item: 'flex items-center gap-1.5',
-    rowTag: 'div',
-    itemTag: 'div',
   },
   icons: {
     row: 'text-muted-foreground inline-flex items-center gap-4 text-[10px] sm:gap-6 sm:text-xs',
@@ -117,13 +111,7 @@ export function KeyRow({
         <ItemTag key={item.key} className={look.item}>
           {item.swatch}
           {variant === 'freshness' ? ' ' : null}
-          {variant === 'phase' ? (
-            <span className="text-muted-foreground">{item.label}</span>
-          ) : variant === 'icons' ? (
-            <span>{item.label}</span>
-          ) : (
-            item.label
-          )}
+          {variant === 'icons' ? <span>{item.label}</span> : item.label}
         </ItemTag>
       ))}
     </RowTag>
@@ -131,17 +119,15 @@ export function KeyRow({
   return variant === 'icons' ? <div className="flex justify-center px-4">{row}</div> : row
 }
 
-export type KeySwatchShape = 'heat' | 'box' | 'band' | 'dot' | 'pip' | 'key' | 'dash' | 'icon'
+export type KeySwatchShape = 'heat' | 'box' | 'dot' | 'pip' | 'key' | 'dash' | 'icon'
 
 export function KeySwatch({
   shape,
   tone,
-  color,
   icon: Icon,
 }: {
   readonly shape: KeySwatchShape
   readonly tone?: string
-  readonly color?: string
   readonly icon?: ComponentType<{ className?: string }>
 }) {
   switch (shape) {
@@ -149,13 +135,6 @@ export function KeySwatch({
       return <span className={`inline-block h-3 w-3 rounded ${tone}`} />
     case 'box':
       return <span className={`border-border/50 h-5 w-5 rounded border ${tone}`} />
-    case 'band':
-      return (
-        <span
-          className="inline-block h-3 w-5 rounded-sm"
-          style={{ backgroundColor: color, opacity: 0.25 }}
-        />
-      )
     case 'dot':
       return <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} />
     case 'pip':

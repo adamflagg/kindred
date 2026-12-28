@@ -3,7 +3,6 @@ import {
   pickComparisonYear,
   vsPriorSamePoint,
   todayWeekNumber,
-  buildLegendLabels,
   sessionPriorOf,
   priorSameWeek,
   priorWeeksToDate,
@@ -59,43 +58,6 @@ describe('todayWeekNumber', () => {
     expect(todayWeekNumber(6)).toBe(1)
     expect(todayWeekNumber(7)).toBe(2)
     expect(todayWeekNumber(80)).toBe(12)
-  })
-})
-
-describe('buildLegendLabels', () => {
-  it('labels the current line "at Wk N" while the season is live', () => {
-    const labels = buildLegendLabels({
-      currentYear: 2026,
-      currentValue: 1135,
-      currentWeekNumber: 12,
-      isLive: true,
-      priors: [{ year: 2025, final: 1190 }],
-    })
-    expect(labels['2026']).toBe('2026 (1,135 at Wk 12)')
-    expect(labels['2025']).toBe('2025 (1,190 final)')
-  })
-
-  it('labels the current line "final" once the season is over', () => {
-    const labels = buildLegendLabels({
-      currentYear: 2026,
-      currentValue: 1190,
-      currentWeekNumber: 30,
-      isLive: false,
-      priors: [],
-    })
-    expect(labels['2026']).toBe('2026 (1,190 final)')
-  })
-
-  it('leaves a line with no value as its bare year', () => {
-    const labels = buildLegendLabels({
-      currentYear: 2026,
-      currentValue: null,
-      currentWeekNumber: null,
-      isLive: true,
-      priors: [{ year: 2024, final: null }],
-    })
-    expect(labels['2026']).toBe('2026')
-    expect(labels['2024']).toBe('2024')
   })
 })
 

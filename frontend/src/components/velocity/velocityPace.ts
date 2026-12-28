@@ -10,10 +10,12 @@
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import type { NamedCount } from '../metrics/namedCount'
 import { countOf, priorSessionCount, sessionPriorOf } from './velocityCompare'
-import type { VelocityCount } from './velocityCompare'
+import type { SeasonCount } from './velocityCompare'
 
 /** Decision 19 / ruling #93: a session within this many campers of last year reads "level" and draws no bar. */
 export const PACE_LEVEL_CAMPERS = 2
+/** On Cancellations only the same number is level: a few of them are worth a colour. */
+export const levelWithin = (count: SeasonCount) => (count === 'cancelled' ? 0 : PACE_LEVEL_CAMPERS)
 
 /** The bar scale's floor, so a one-camper swing in a quiet season never fills a bar. */
 export const PACE_MIN_SCALE = 5
@@ -47,7 +49,7 @@ interface PaceInput {
   summaries: readonly PriorYearSessionSummary[]
   basis: PaceBasis
   /** The count the page is on. */
-  count: VelocityCount
+  count: SeasonCount
 }
 
 export function buildPaceModel({
@@ -96,7 +98,7 @@ export function buildPaceModel({
   const counts = { behind: 0, level: 0, ahead: 0, new: fresh }
   for (const row of rows) {
     row.change = row.now - row.prior
-    row.level = Math.abs(row.change) <= PACE_LEVEL_CAMPERS
+    row.level = Math.abs(row.change) <= levelWithin(count)
     if (row.level) counts.level += 1
     else if (row.change < 0) counts.behind += 1
     else counts.ahead += 1

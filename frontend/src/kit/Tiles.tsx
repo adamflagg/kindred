@@ -6,42 +6,32 @@ import { DefRef } from './DefinitionNotes'
 import { Money } from './MoneyText'
 
 /**
- * Figure tiles (C1 capture, provisional but for `metric`, the standard tile, and `LoudCard`): each look is a named variant of `StatTile`, copied
- * class for class from the call site that drew it. Logic (trend maths, number formatting,
- * words, thresholds) stays in the caller and arrives as props.
+ * Figure tiles, every look settled (#3695): `StatTile`, the standard tile; `BandFigure` on a band; `LoudCard`, Day 1's. Logic
+ * (trend maths, number formatting, words, thresholds) stays in the caller and arrives as props.
  */
 
 export type TileIcon = ComponentType<{ readonly className?: string }>
 export type TrendDirection = 'up' | 'down' | 'neutral'
 
-export type StatTileProps =
-  | {
-      readonly variant: 'metric'
-      /** Small and muted, before the label. */
-      readonly icon?: TileIcon
-      readonly label: string
-      readonly note?: number | undefined
-      readonly value: ReactNode
-      readonly trend?:
-        | { readonly direction: TrendDirection; readonly text: string; readonly ink: string }
-        | undefined
-      readonly badge?: ReactNode
-      readonly subtitle?: ReactNode
-      readonly detail?: ReactNode
-      readonly onOpen?: (() => void) | undefined
-      readonly className?: string | undefined
-    }
-  | {
-      readonly variant: 'compact'
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly valueInk?: string
-      readonly sub?: ReactNode
-    }
+export interface StatTileProps {
+  readonly variant: 'metric'
+  /** Small and muted, before the label. */
+  readonly icon?: TileIcon
+  readonly label: string
+  readonly note?: number | undefined
+  readonly value: ReactNode
+  readonly trend?:
+    { readonly direction: TrendDirection; readonly text: string; readonly ink: string } | undefined
+  readonly badge?: ReactNode
+  readonly subtitle?: ReactNode
+  readonly detail?: ReactNode
+  readonly onOpen?: (() => void) | undefined
+  readonly className?: string | undefined
+}
 
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
 
-function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
+export function StatTile(props: StatTileProps) {
   const {
     icon: Icon,
     label,
@@ -112,23 +102,6 @@ function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
       {detail && <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">{detail}</p>}
     </div>
   )
-}
-
-export function StatTile(props: StatTileProps) {
-  switch (props.variant) {
-    case 'metric':
-      return <MetricTile {...props} />
-    case 'compact': {
-      const { label, value, valueInk = 'text-foreground', sub } = props
-      return (
-        <div className="card-lodge p-3">
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
-          <p className={`text-xl font-bold ${valueInk}`}>{value}</p>
-          {sub !== undefined && <p className="text-muted-foreground text-xs">{sub}</p>}
-        </div>
-      )
-    }
-  }
 }
 
 /**
