@@ -12,8 +12,13 @@ const LONGEST_METHOD = 204
 /** The list's own width in a 1280px window: 1204px, less the 10px scrollbar it gets past about 22 rows. */
 const LIST_AT_1280 = 1194
 
+interface Track {
+  least: number
+  most: number
+}
+
 /** The column template of one breakpoint: the least and the most of each column. A share of the rest has no most. */
-function tracks(className: string, prefix: string): { least: number; most: number }[] {
+function tracks(className: string, prefix: string): Track[] {
   const template = className
     .split(' ')
     .find((c) => c.startsWith(`${prefix}grid-cols-[`))!
@@ -24,7 +29,7 @@ function tracks(className: string, prefix: string): { least: number; most: numbe
   })
 }
 
-const least = (columns: { least: number }[]) => columns.reduce((sum, c) => sum + c.least, 0)
+const least = (columns: Track[]) => columns.reduce((sum, c) => sum + c.least, 0)
 
 describe('PipelineBatchList columns', () => {
   it('has room for every method in full, and still for the names', () => {
