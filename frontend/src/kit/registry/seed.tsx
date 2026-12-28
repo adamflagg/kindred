@@ -1076,6 +1076,19 @@ export const entries: KitEntry[] = [
     <Cut text="Emma Johnson and Liam Garcia share a fictional, rather long sentence for the cut." />
   )),
   make(
+    'cut.cut-keep-last',
+    'cut',
+    'Cut',
+    'keepLast: a name in a series is cut before its last letter or number',
+    ['cut.cut'],
+    () => (
+      <div style={{ width: 150 }}>
+        <Cut text="Maple Downstairs A" keepLast />
+        <Cut text="Maple Downstairs B" keepLast />
+      </div>
+    )
+  ),
+  make(
     'table.sides-list',
     'table',
     'SidesList',

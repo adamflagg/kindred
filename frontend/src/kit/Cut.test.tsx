@@ -19,4 +19,34 @@ describe('Cut', () => {
     render(<Cut text="FC2" title="Family Camp 2" />)
     expect(screen.getByText('FC2')).toHaveAttribute('title', 'Family Camp 2')
   })
+
+  describe('keepLast: names that differ only in their last letter or number', () => {
+    const cutForm = (container: HTMLElement) => container.querySelector('[data-cut-head]')
+
+    it.each([
+      ['Maple Downstairs B', 'Maple Downstairs', '… B'],
+      ['Birch Hollow 12', 'Birch Hollow', '… 12'],
+      ['Willow É', 'Willow', '… É'],
+    ])('cuts %s before its last word', (text, head, tail) => {
+      const { container } = render(<Cut text={text} keepLast />)
+      expect(cutForm(container)).toHaveAttribute('data-cut-head', head)
+      expect(cutForm(container)).toHaveAttribute('data-cut-tail', tail)
+      // The cut form is drawn, not written: the name stands in the page once, whole.
+      expect(container).toHaveTextContent(new RegExp(`^${text}$`))
+      expect(container.firstElementChild).toHaveAttribute('title', text)
+    })
+
+    it.each(['Maple Upstairs', "Cook's Cottage", 'Willow (Creek)', 'Birch 5a', 'B', '12', ''])(
+      'cuts %s at its end, as without keepLast',
+      (text) => {
+        const plain = render(<Cut text={text} />).container.innerHTML
+        expect(render(<Cut text={text} keepLast />).container.innerHTML).toBe(plain)
+      }
+    )
+
+    it('changes nothing unless it is asked for', () => {
+      const { container } = render(<Cut text="Maple Downstairs B" />)
+      expect(cutForm(container)).toBeNull()
+    })
+  })
 })

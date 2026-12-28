@@ -12,6 +12,7 @@
  * and "sleeps 0" would be a lie about a cabin nobody has measured.
  */
 import { Chip } from '../../kit/Chip'
+import { Cut } from '../../kit/Cut'
 import {
   useDraggable,
   useDroppable,
@@ -1536,14 +1537,12 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             matched. `text-lg` is a utility and outranks the base rule's
             `text-2xl md:text-3xl`, so only the face and tracking carry over.
 
-            `min-w-0` is what lets `truncate` fire at all: a flex child's
+            `min-w-0` is what lets `Cut` cut at all: a flex child's
             default `min-width: auto` refuses to shrink below its content, and
             the title now has icons beside it competing for the row. The
-            native `title` tells apart two rooms that differ in the letter
-            the row cut off. */}
-        <h3 className={`min-w-0 truncate text-lg ${titleClassName}`} title={unit.name}>
-          {unit.name}
-        </h3>
+            native `title` gives the whole name. `keepLast` cuts before a last
+            letter or number, so two rooms of one house stay apart. */}
+        <Cut as="h3" text={unit.name} keepLast className={`min-w-0 text-lg ${titleClassName}`} />
         {/* The seven marks' own presence rules are computed above, beside
             `visibleAmenityMarks`/`overflowAmenityMarks` — see that block's
             comments for what each one means and why. This is only the

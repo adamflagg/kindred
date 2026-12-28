@@ -392,6 +392,22 @@ export const KIT_NOTES = 'text-muted-foreground text-[11.5px] leading-4'
 
 // ── Truncation (§13; .cf-cut) ──
 export const KIT_CUT = 'inline-block max-w-full truncate align-bottom'
+/**
+ * `Cut keepLast`: one line that shows the whole name when it fits, else the name cut before its last
+ * letter. The box wraps but is one line high. A name that fits stands on line 1 and leaves the drawn
+ * form no width; one that does not drops to line 2, out of sight, and the drawn form takes line 1.
+ */
+export const KIT_CUT_LAST =
+  'inline-flex h-[1lh] max-w-full flex-wrap content-start items-start truncate align-bottom'
+/**
+ * The cut form, "Maple Downst… A". It is drawn from data attributes, so the name stands in the page
+ * once, and its own width is 0, so it never widens the box. The "… A" comes first and the line runs
+ * right to left (each part still reads left to right), so as many letters as fit stand right against
+ * the "…". A plain ellipsis would leave the width of the letter it dropped, up to 17px, before the
+ * "A".
+ */
+export const KIT_CUT_LAST_DRAWN =
+  'h-full w-0 grow overflow-hidden text-left break-all whitespace-normal [direction:rtl] before:whitespace-nowrap before:content-[attr(data-cut-tail)] before:[direction:ltr] before:[unicode-bidi:isolate] after:content-[attr(data-cut-head)] after:[direction:ltr] after:[unicode-bidi:isolate]'
 
 // ── Scroll boxes (§23; .cf-card.is-bounded): a bounded card in the page flow, never sticky to the window ──
 export const KIT_BOUNDED =
