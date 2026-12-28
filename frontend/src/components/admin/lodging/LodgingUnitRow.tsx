@@ -70,8 +70,7 @@ export function LodgingUnitRow({
         isSelected
           ? 'bg-forest-50/70 dark:bg-forest-700/40'
           : isToMeasure
-            ? // The Permissions list's mark for the row a link opened it at, its bar outside the row to clear the checkbox.
-              'bg-primary/8 shadow-[-3px_0_0_hsl(var(--primary))]'
+            ? LOOK.unitRowOpenedAt
             : 'hover:bg-muted/30'
       }`}
       data-to-measure={isToMeasure ? '' : undefined}

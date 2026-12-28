@@ -322,6 +322,8 @@ const LODGING = {
   th: 'pb-2',
   row: 'border-border/50 border-b',
   unitRow: 'border-border/50 border-b transition-colors',
+  /** The row a link opened the list at: the Permissions list's mark, its bar outside the row to clear the checkbox. */
+  unitRowOpenedAt: 'bg-primary/8 shadow-[-3px_0_0_hsl(var(--primary))]',
   groupBody: 'border-border/50 border-b last:border-b-0',
   groupCell: 'p-0',
   td: 'py-1.5',
