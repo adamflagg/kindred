@@ -3,12 +3,12 @@
  * jsdom can't drag, so `DndContext` is a pass-through that hands over the board's own collision detection.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { LodgingUnitRow } from '../../types/lodging'
+import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -18,7 +18,8 @@ vi.mock('../../hooks/usePermissions', () => ({
     hasAnyPermission: () => true,
   }),
 }))
-vi.mock('../../hooks/useWeekendRoster', () => ({
+vi.mock('../../hooks/useWeekendRoster', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../hooks/useWeekendRoster')>()),
   useHouseholdMedical: () => ({ data: undefined, isLoading: false, error: null }),
   usePersonNeedNarrative: () => ({ data: undefined, isLoading: false, error: null }),
 }))
@@ -84,6 +85,21 @@ const cedar: LodgingUnitRow = {
   map_y: 0.5,
 }
 
+const johnson: RosterPartyRow = {
+  grain: 'household',
+  household_cm_id: 101,
+  display_name: 'Johnson',
+  sort_name: 'Johnson',
+  adults: [{ adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' }],
+  children: [{ person_cm_id: 9001, display_name: 'Noah Johnson', age: 8, grade: 3 }],
+  party_size: 3,
+  unit_code: 'cedar-1',
+  unit_name: 'Cedar 1',
+  is_merged_slot: false,
+  arrival_eta: '',
+  is_returning: false,
+}
+
 /** The ids a drop at the pointer reaches, with `top` drawn there over Cedar 1 and the list behind it. */
 function dropOn(top: string) {
   const nodes = {
@@ -106,26 +122,38 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'elementsFromPoint')
 })
 
+function renderBoard(parties: RosterPartyRow[] = []) {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={['/weekend/fc1/housing']}>
+        <nav>14 of 17 placed</nav>
+        <LodgingBoard
+          parties={parties}
+          units={[cedar]}
+          year={2026}
+          sessionCmId={1000001}
+          scenario="scn7x2k9qw3mnbv"
+          canManage={true}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+}
+
 describe('LodgingBoard: a drop on what covers a cabin', () => {
   it('reaches nothing through the tab row, the cabin where it is in view, and the list where it is on top', () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/weekend/fc1/housing']}>
-          <nav>14 of 17 placed</nav>
-          <LodgingBoard
-            parties={[]}
-            units={[cedar]}
-            year={2026}
-            sessionCmId={1000001}
-            scenario="scn7x2k9qw3mnbv"
-            canManage={true}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
+    renderBoard()
     expect(dropOn('nav')).toEqual([])
     expect(dropOn('[data-unit-code="cedar-1"]')).toEqual([CEDAR])
     expect(dropOn('[data-floating-badge]')).toEqual([UNPLACED_DROPPABLE_ID])
     expect(picture).toBe(DRAG_PICTURE)
+  })
+  it("reaches no cabin through a family's open side panel", () => {
+    renderBoard([johnson])
+    fireEvent.click(screen.getByRole('button', { name: /Johnson/ }))
+    expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+    expect(dropOn('[data-testid="family-details-panel"]')).toEqual([])
   })
 })

@@ -49,7 +49,8 @@ type Collisions = ReturnType<typeof pointerWithin>
 
 interface CollisionAlgorithms {
   pointerWithin: (args: CollisionArgs) => Collisions
-  rectIntersection: (args: CollisionArgs) => Collisions
+  /** `heldId`: the cabin to keep among the answers while the card is over it, covered there or not. */
+  rectIntersection: (args: CollisionArgs, heldId: string | null) => Collisions
 }
 
 export interface BoardCollisionDetection {
@@ -89,7 +90,7 @@ export function createBoardCollisionDetection(
       return pointerCollisions
     }
 
-    const rectCollisions = algorithms.rectIntersection(args)
+    const rectCollisions = algorithms.rectIntersection(args, heldId)
     if (heldId === null) return rectCollisions
 
     // `find`, not a filter: dnd-kit reads the FIRST collision as `over`, so

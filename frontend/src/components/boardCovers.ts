@@ -51,9 +51,13 @@ export function pointerWithinVisible(args: CollisionArgs): Collisions {
 
 /**
  * The droppables that the dragged card is over, for a pointer in the gap between two cabins. Nothing while the pointer
- * is on something that covers the board, and no droppable that is covered where the card is over it.
+ * is on something that covers the board, and no droppable that is covered where the card is over it, except `heldId`: the
+ * weekend cabin the pointer was just inside, so staff saw it there.
  */
-export function rectIntersectionVisible(args: CollisionArgs): Collisions {
+export function rectIntersectionVisible(
+  args: CollisionArgs,
+  heldId: string | null = null
+): Collisions {
   const {
     pointerCoordinates: pointer,
     collisionRect: card,
@@ -65,6 +69,7 @@ export function rectIntersectionVisible(args: CollisionArgs): Collisions {
   return rectIntersection({
     ...args,
     droppableContainers: droppableContainers.filter((d) => {
+      if (String(d.id) === heldId) return true
       const rect = droppableRects.get(d.id)
       if (rect === undefined) return false
       const left = Math.max(rect.left, card.left)

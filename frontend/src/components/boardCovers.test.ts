@@ -6,6 +6,7 @@ import type { pointerWithin } from '@dnd-kit/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DRAG_PICTURE, pointerWithinVisible, rectIntersectionVisible } from './boardCovers'
+import { createBoardCollisionDetection } from './weekend/boardCollision'
 
 type Args = Parameters<typeof pointerWithin>[0]
 
@@ -129,6 +130,20 @@ describe('a drop in the gap between cabins', () => {
     const willow = droppables[1]
     if (willow) willow.box = box(30, 127, 280, 300)
     expect(ids(rectIntersectionVisible(at(100, 124)))).toEqual(['willow'])
+  })
+
+  it('stays with the weekend cabin the pointer just left, though the list covers most of that cabin', () => {
+    // ASPEN is right of WILLOW after a 12px gap, and only its first 60px are left of the open list.
+    const aspen = box(322, 162, 280, 300)
+    droppable('aspen', draw('<div></div>', board, aspen), aspen)
+    const list = box(382, 170, 320, 600)
+    droppable('unassigned', draw('<div data-floating-badge></div>', board, list), list)
+    const detect = createBoardCollisionDetection()
+    expect(ids(detect(at(330, 250)))).toEqual(['aspen'])
+    // In the gap, the middle of what the card covers of ASPEN is under the list.
+    expect(ids(detect(at(316, 250)))).toEqual(['aspen'])
+    // On the tab row it still saves nothing.
+    expect(ids(detect(at(330, 110, box(310, 100, 200, 90))))).toEqual([])
   })
 })
 
