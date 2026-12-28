@@ -7,14 +7,26 @@ const FELIX = { first_name: 'Felix', last_name: 'McGyamfi', preferred_name: '"Li
 
 describe('distinctNickname', () => {
   it.each([
-    ['the last name again', 'Rook'],
-    ['the last name in other capitals', 'rook'],
-    ['the last name in quotes', '"Rook"'],
-    ['the last name in curly quotes', '“Rook”'],
+    ['the first name again', 'Bruno'],
+    ['the first name in other capitals', 'bruno'],
+    ['the first name in quotes', '“Bruno”'],
     ['the whole name again', 'Bruno Rook'],
-    ['the first name again', 'bruno'],
+    ['the whole name without its space', 'brunorook'],
   ])('leaves out %s', (_label, preferred) => {
     expect(distinctNickname('Bruno', preferred, 'Rook')).toBe('')
+  })
+
+  // Owner, 2026-12-28: "staff would not know to call him rook if he just appears as philip rook".
+  it.each([
+    ['as it is', 'Rook', 'Rook', 'Rook'],
+    ['in other capitals', 'rook', 'Rook', 'rook'],
+    ['in quotes', '"Rook"', 'Rook', 'Rook'],
+    ['in curly quotes', '“Rook”', 'Rook', 'Rook'],
+    ['with a space after it', 'Rook ', 'Rook', 'Rook'],
+    ['of more than one word', 'de la Rook', 'de la Rook', 'de la Rook'],
+    ['with the last name after it', 'Rook Rook', 'Rook', 'Rook'],
+  ])('keeps a nickname that is the last name, %s', (_label, preferred, last, shown) => {
+    expect(distinctNickname('Bruno', preferred, last)).toBe(shown)
   })
 
   it.each(['Bru Rook', '"Bru rook"', '“Bru” Rook'])(
@@ -34,7 +46,10 @@ describe('distinctNickname', () => {
 describe('nameWithNickname', () => {
   it('prints the names as they are stored, the nickname only when it adds one', () => {
     expect(nameWithNickname(FELIX)).toBe('Felix "Lix" McGyamfi')
-    expect(nameWithNickname({ ...FELIX, preferred_name: 'McGyamfi' })).toBe('Felix McGyamfi')
+    expect(nameWithNickname({ ...FELIX, preferred_name: 'felix' })).toBe('Felix McGyamfi')
+    expect(nameWithNickname({ ...FELIX, preferred_name: 'McGyamfi' })).toBe(
+      'Felix "McGyamfi" McGyamfi'
+    )
   })
 
   it('leaves no gap for a missing name', () => {

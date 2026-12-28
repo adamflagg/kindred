@@ -9,7 +9,10 @@ const withoutOuterQuotes = (name: string) =>
     .replace(/^["“”']+|["“”']+$/g, '')
     .trim()
 
-/** "Teddy Winterbourne" is "Teddy": every caller prints the last name itself. Whole words only, as the server does it. */
+/**
+ * "Teddy Winterbourne" is "Teddy": every caller prints the last name itself. Whole words only, as the server does it.
+ * A nickname that is nothing but the last name stays.
+ */
 function withoutLastName(nickname: string, last: string): string {
   const words = nickname.split(/\s+/)
   const lastWords = last.split(/\s+/).filter(Boolean)
@@ -20,8 +23,10 @@ function withoutLastName(nickname: string, last: string): string {
 
 /**
  * The nickname to print beside a name, without CampMinder's quotes round it, or '' when it is blank or only the first
- * name, the last name or both again in other capitals or spaces. The side panels (`PersonPanelName`), the camper
- * page's "Goes by" line and the camper lists all ask here, so they can't disagree about a person.
+ * name, or the whole name, again in other capitals or spaces. A nickname that is the last name is kept: staff would not
+ * know to call him Rook if the row just said Philip Rook (owner, 2026-12-28). The side panels
+ * (`PersonPanelName`), the camper page's "Goes by" line and the camper lists all ask here, so they can't disagree
+ * about a person.
  */
 export function distinctNickname(
   first: string | undefined,
@@ -31,7 +36,7 @@ export function distinctNickname(
   const nickname = withoutOuterQuotes(
     withoutLastName(withoutOuterQuotes(preferred ?? ''), last ?? '')
   )
-  const repeats = [first ?? '', last ?? '', `${first ?? ''}${last ?? ''}`]
+  const repeats = [first ?? '', `${first ?? ''}${last ?? ''}`]
   return repeats.some((name) => sameNameKey(name) === sameNameKey(nickname)) ? '' : nickname
 }
 

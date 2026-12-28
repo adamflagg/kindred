@@ -1,7 +1,7 @@
 /**
  * All Campers and a session's Campers tab find and print a camper by the same rules (release check, 2026-12-23):
- * a full name finds a camper who has a nickname, a name keeps its own capitals, and a nickname that only repeats a
- * name is left out. Fictional names only.
+ * a full name finds a camper who has a nickname, a name keeps its own capitals, and a nickname that only repeats the
+ * first name is left out. Fictional names only.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -81,14 +81,16 @@ const rows = () =>
     .map((link) => link.parentElement?.textContent.trim())
 
 const LISTS = [
-  ['All Campers', () => <AllCampersView />],
+  // All Campers prints a nickname after the whole name, the Campers tab between the names.
+  ['All Campers', 'Philip Rook "Rook"', () => <AllCampersView />],
   [
     'the Campers tab',
+    'Philip "Rook" Rook',
     (campers: Camper[]) => <CampersView sessionId="1" campers={campers} bunks={[]} />,
   ],
 ] as const
 
-describe.each(LISTS)('%s', (_name, list) => {
+describe.each(LISTS)('%s', (_name, philipCalledRook, list) => {
   const open = async (...campers: Camper[]) => {
     state.campers = campers
     render(list(campers), { wrapper: createWrapper() })
@@ -147,12 +149,18 @@ describe.each(LISTS)('%s', (_name, list) => {
     expect(rows()).toContain('Greta de la Rook')
   })
 
-  it.each([
-    ['first', 'philip'],
-    ['last', 'Rook'],
-  ])('leaves out a nickname that only repeats the %s name', async (_which, preferred) => {
-    await open(camper('Philip', 'Rook', preferred))
+  it('leaves out a nickname that only repeats the first name', async () => {
+    await open(camper('Philip', 'Rook', 'philip'))
     expect(rows()).toEqual(['Philip Rook'])
+  })
+
+  it('shows a nickname that is the last name, so staff know to use it', async () => {
+    await open(camper('Philip', 'Rook', 'Rook'))
+    expect(
+      rows()[0]
+        ?.replace(/\s*"Rook"\s*/, ' "Rook" ')
+        .trim()
+    ).toBe(philipCalledRook)
   })
 
   it('puts one pair of quote marks round a nickname that is stored with its own', async () => {

@@ -25,8 +25,8 @@ import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
 
 /**
- * `Samuel "Sam" Rivera`: the nickname in italics, only when it is more than the first or last name
- * again in other capitals or spaces.
+ * `Samuel "Sam" Rivera`: the nickname in italics, only when it is more than the first name again in
+ * other capitals or spaces.
  */
 export function PersonPanelName({
   first,

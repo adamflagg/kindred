@@ -1,4 +1,4 @@
-/** How a camper list prints a name: cut before the R of a returning camper, and no nickname that repeats a name. */
+/** How a camper list prints a name: cut before the R of a returning camper, and no nickname that repeats the first name. */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -76,7 +76,7 @@ it.each([
     'Teddy',
     'Teddy Winterbourne',
   ],
-  ['no nickname that is the last name again', 'Philip', 'Rook', 'Rook', 'Philip Rook'],
+  ['a nickname that is the last name, like any other', 'Philip', 'Rook', 'Rook', 'Rook Rook'],
   ['the first name with its own capitals', 'LeAnn', 'Rook', 'leann', 'LeAnn Rook'],
   ['no quotes round a nickname', 'Kenji', 'Ugarte', '"KJ"', 'KJ Ugarte'],
 ])('prints %s, in the list and in the file', (_label, first, last, preferred, shown) => {
