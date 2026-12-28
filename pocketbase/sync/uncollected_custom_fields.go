@@ -55,6 +55,11 @@ var uncollectedFieldCMIDs = map[int]bool{
 	166247: true, // "Gender-explain"
 	201143: true, // "Test-Camper Gender"
 	165528: true, // "FC-Race"
+
+	// The second adult's gender and pronouns, two questions new for 2027 (owner, 2026-12-27). The other
+	// "Adult #2" questions beside them, such as the name and the email, are still collected.
+	290162: true, // "Adult #2-Gender"
+	290163: true, // "Adult #2-Pronouns"
 }
 
 // uncollectedDefIDs returns the custom_field_defs ids behind uncollectedFieldCMIDs, from a value
