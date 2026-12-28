@@ -171,7 +171,7 @@ STABLE_SORT = "id"
 # the prior-household read off `households`, which had no enrollment
 # predicate at all) -- at the default batch of 100 that is still a
 # round-trip-bound read over thousands of rows to produce one boolean per
-# party. At 1000 it was 21 requests and ~1.0s against the smaller `households`
+# party. At 1000 it was ~1.0s against the smaller `households`
 # read this replaced (#1966); the `attendees` read is pricier per row (each
 # expands `person`), but the same round-trip-bound argument for PAGE_SIZE
 # applies to it unchanged.
@@ -198,8 +198,8 @@ HOUSEHOLD_PERSON_CHUNK = 100
 # exactly the columns its consumer reads and nothing else.
 #
 # Measured on the 2026-09-23 production snapshot: `fetch_prior_household_cm_ids`
-# expanded all 42 `persons` columns to read one, `household_id` -- 9.0 MB over
-# 7 requests, and 99% of a cold roster's wall time, most of it JSON decode and
+# expanded all 42 `persons` columns to read one, `household_id` -- 9.0 MB,
+# and 99% of a cold roster's wall time, most of it JSON decode and
 # SDK `Record` construction under the GIL. Projected, it is 0.28 MB.
 #
 # ⚠️ A column missing from one of these lists does not fail -- it comes back

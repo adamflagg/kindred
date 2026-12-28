@@ -84,7 +84,7 @@ func rosterWorkbook(sessionCMID int, spreadsheetID string) *WorkbookRecord {
 // SaveWorkbookRecord uses it as its existence check. Copying that for
 // fc_roster makes the SECOND weekend of a season match the FIRST weekend's row,
 // take the UPDATE branch, and silently overwrite its spreadsheet_id -- collapsing
-// all eight of 2026's enrolled weekends into one workbook. The unique index does
+// every enrolled weekend of the season into one workbook. The unique index does
 // NOT save you: the ORM check short-circuits ahead of it.
 func TestSaveWorkbookRecordKeepsRosterWorkbooksApartBySession(t *testing.T) {
 	t.Parallel()

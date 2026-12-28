@@ -161,8 +161,8 @@ func TestBaseDeleteOrphansInspectsEveryRecordWhileDeleting(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestPersonCustomFieldValuesDeleteOrphansSweepsPastTheTenThousandCap pins
-// kindred#2266. Production years hold 128,606-184,458 rows; the sweep asked for
-// 10,000 with no surrounding loop, so 94% of the year was unreachable and a
+// kindred#2266. A production year holds many times 10,000 rows; the sweep asked for
+// 10,000 with no surrounding loop, so most of the year was unreachable and a
 // value deleted in CampMinder was never removed.
 //
 // The fixture is 10,050 rows for one person: the first 10,000 are still

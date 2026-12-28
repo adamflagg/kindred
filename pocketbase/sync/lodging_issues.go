@@ -131,8 +131,8 @@ type pendingIssue struct {
 }
 
 // IssueRecorder accumulates work-queue items in memory and writes them once, so
-// a backfill that meets the same unmapped string 472 times produces one row with
-// occurrences=472 rather than 472 rows.
+// a backfill that meets the same unmapped string hundreds of times produces one
+// row carrying that count in occurrences, rather than hundreds of rows.
 type IssueRecorder struct {
 	app     core.App
 	year    int

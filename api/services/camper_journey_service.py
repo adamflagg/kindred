@@ -147,8 +147,8 @@ def person_journey_facts(rows: Sequence[Any], view_year: int) -> PersonJourneyFa
 
     `summers` is the most recent NON-ZERO `years_at_camp`: CampMinder fills it
     only in seasons someone is a camper, so an adult's current row reads 0
-    while their last camper year still holds the count (103 of 105 grown-up
-    campers). Like the weekend counts, it stops at `view_year` -- a later
+    while their last camper year still holds the count (true of nearly all
+    grown-up campers). Like the weekend counts, it stops at `view_year` -- a later
     season never leaks back.
 
     No fallback to the newest row when every row postdates `view_year` (CR #5,

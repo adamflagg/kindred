@@ -63,9 +63,9 @@ router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
 # Every `get_full_list` call below pages through LIMIT/OFFSET without an
 # ORDER BY unless one is given, and SQLite may then return a different row
 # order per request -- a row past the first page can be skipped or
-# duplicated across pages. Summer alone holds 1,248 draft rows across 8
-# scenarios (~156/scenario on average), well past the SDK's 100-row default
-# page size, so this is a live risk for a session-scoped read here, not a
+# duplicated across pages. An average summer scenario alone holds more draft
+# rows than one page (the SDK's default is 100), so this is a live risk for a
+# session-scoped read here, not a
 # hypothetical. Same defect class `lodging_repository.py`'s own
 # `STABLE_SORT` documents; the record id is stable and indexed.
 STABLE_SORT = "id"

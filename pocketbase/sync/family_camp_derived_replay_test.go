@@ -845,9 +845,9 @@ func TestFamilyCampSyncStopsSweepingWhenCancelledMidStep12(t *testing.T) {
 // P3 -- nameless-but-attributed family_camp_adults rows survive a sweep
 // (kindred#2335)
 //
-// A replay measured 188 family_camp_adults rows across 2017-2025 (plus 6 in
-// 2026) with name, first_name and last_name ALL empty -- the class kindred#2198
-// stopped ADMITTING -- but 137 of them carry a date_of_birth and 36 carry an
+// A replay found family_camp_adults rows across 2017-2026 with name, first_name
+// and last_name ALL empty -- the class kindred#2198 stopped ADMITTING -- but
+// most of them carry a date_of_birth and some carry an
 // email. These are real adults whose name answer never made it in, not the
 // wholly-empty rows #2198 targeted, and the owner ruled they must survive a
 // sweep until their names are rescued (separate, out-of-scope work).
@@ -985,7 +985,7 @@ func TestFamilyCampSweepProtectsNamelessButAttributedAdults(t *testing.T) {
 }
 
 // TestFamilyCampSweepLogsProtectedNamelessAdultsFor2018 pins the year that
-// carries half of #2335's measured population -- 89 of the 188 -- rather than
+// carries about half of #2335's measured population, rather than
 // only asserting an aggregate count, and pins that the protected count is
 // LOGGED per run rather than merely correct on disk (the issue's fix
 // direction: "count and log what was protected... so the population is
@@ -999,8 +999,8 @@ func TestFamilyCampSweepLogsProtectedNamelessAdultsFor2018(t *testing.T) {
 		protectedRows = 89
 		// 200 rather than a bare 90: the guard refuses a sweep whose computed
 		// set is below OrphanSweepRatioFloor of what is on disk, and 90 against
-		// 90+89 lands at 50.3% -- half a row above the floor. The real 2018
-		// replay sits at 965 computed against 1,054 existing (91.6%), so the
+		// 90+89 lands at 50.3% -- half a row above the floor. A real replay
+		// computes nearly every row already on disk, so the
 		// tight version was neither realistic nor stable against a floor
 		// change. 200 against 289 is 69.2%.
 		namedRows = 200

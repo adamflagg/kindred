@@ -6,7 +6,7 @@ import (
 )
 
 // TestAliasResolverUnboundedWindows: PocketBase stores an unset year bound as 0,
-// not NULL. 94 of the 100 seeded alias rows are unbounded, so a resolver that
+// not NULL. Nearly every seeded alias row is unbounded, so a resolver that
 // reads 0 as a real lower bound resolves almost nothing.
 //
 // The seeded cabin gets one lodging_units row per tested year -- the registry
@@ -339,8 +339,8 @@ func TestResolveIsUnresolvedWhenAMemberIsDangling(t *testing.T) {
 
 // TestAliasResolverDirectNameFallbackResolvesExactUnitName is kindred#2762
 // Part 1: a raw string that names a unit's OWN name/code, with no alias row
-// at all, must resolve. This is the gap 75 of 194 production aliases paper
-// over today by mapping a string to the identically-named unit -- coverage
+// at all, must resolve. This is the gap well over a third of the production
+// aliases paper over by mapping a string to the identically-named unit -- coverage
 // that depends on someone remembering to add one for every unit added later.
 func TestAliasResolverDirectNameFallbackResolvesExactUnitName(t *testing.T) {
 	t.Parallel()

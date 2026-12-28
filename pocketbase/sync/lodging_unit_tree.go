@@ -46,7 +46,7 @@ func HasParentCycle(tree map[string]UnitNode, unitID, proposedParentID string) b
 	return false
 }
 
-// BuildUnitTree loads every lodging_units row. The table is ~93 rows, so this
+// BuildUnitTree loads every lodging_units row. The table is small, so this
 // is one unfiltered read per caller rather than a cache to invalidate.
 func BuildUnitTree(app core.App) (map[string]UnitNode, error) {
 	records, err := app.FindAllRecords("lodging_units")

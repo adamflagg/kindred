@@ -333,8 +333,8 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 
 		// kindred#2484: socialize_with's source of truth is the CampMinder custom
 		// field (cm_id 85803) whenever there is no CSV column to compare it against --
-		// the coverage-increase population the issue's own numbers document (1,145
-		// custom-field persons vs 1,134 CSV, full overlap). A person absent from the
+		// the coverage-increase population the issue documents (the custom field covers
+		// everyone the CSV does, and a few more). A person absent from the
 		// map, or present with an empty value (field synced but genuinely blank),
 		// falls back to the CSV content unchanged, same as before.
 		//

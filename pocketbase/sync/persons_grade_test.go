@@ -105,8 +105,8 @@ func TestTransformPersonToPB_AbsentCampGradeFallsBackToSchoolGrade(t *testing.T)
 	}
 }
 
-// Adults come through with a null grade and an empty name (196 of 2026's
-// enrolled people), occasionally with the name "Unknown" (1). Both write grade
+// Adults come through with a null grade and an empty name, very
+// rarely with the name "Unknown". Both write grade
 // 0 and an empty grade_name -- explicitly, so a stale grade is overwritten.
 func TestTransformPersonToPB_NoGradeWritesZeroAndEmptyName(t *testing.T) {
 	t.Parallel()

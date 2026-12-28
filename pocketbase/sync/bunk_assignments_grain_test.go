@@ -257,7 +257,7 @@ func TestProcessAssignment_MultiSessionPlanDisambiguatedByBunk(t *testing.T) {
 // assignments no longer share a key even though they share a resolved
 // session, so the second write updates or creates a second record instead
 // of colliding with the first. This is the primary hazard population from
-// kindred#2259 (95 of 97 measured collisions): before the fix, this exact
+// kindred#2259 (nearly all of the measured collisions): before the fix, this exact
 // scenario silently dropped one of the two rows.
 func TestProcessAssignment_FamilyStylePlanPreservesBothRowsImprecisely(t *testing.T) {
 	t.Parallel()
@@ -555,7 +555,7 @@ func TestLoadMappings_KeepsEveryCandidateSessionForASharedBunk(t *testing.T) {
 // presented as two candidates, resolveStaffSession called it ambiguous, the
 // assignment was skipped without ever being tracked as processed, and
 // deleteOrphans read "untracked" as "CampMinder dropped it" and deleted the
-// row. In production that was 262 rows for 70 active bunk staff, deleted
+// row. In production that was the rows of the active bunk staff, deleted
 // every hour, restored only by a container restart.
 //
 // Why TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates does not
@@ -599,7 +599,7 @@ func TestBunkAssignment_StaffRowSurvivesASecondRunOnTheSameInstance(t *testing.T
 	// guard error rather than on a destroyed row, which pins the guard and not
 	// the tracking. (Its ratio arm is not what saves such a fixture: that one
 	// only applies from OrphanSweepMinRows = 20 rows up, and nothing here is
-	// near that.) Production had no such luck -- the 262 staff rows sat inside a
+	// near that.) Production had no such luck -- the staff rows sat inside a
 	// table whose camper rows still resolved and still tracked, so the computed
 	// set was never empty and the sweep ran. This fixture is that shape in
 	// miniature: 3 of 4 rows keep tracking, 1 does not.
@@ -893,7 +893,7 @@ func TestBunkAssignment_UnresolvedAssignmentIsCountedAndKeptFromTheSweep(t *test
 	// still go red -- on protectThenSweepOrphans returning an error -- which
 	// says nothing about whether tracking kept the row. Three resolving campers
 	// keep the computed set non-empty so the sweep genuinely runs, which is the
-	// shape production had: the 262 staff rows sat in a table whose camper rows
+	// shape production had: the staff rows sat in a table whose camper rows
 	// still resolved and still tracked. Sibling test
 	// TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates widens its
 	// fixture for the same reason.
@@ -1022,8 +1022,8 @@ func TestBunkAssignment_UnresolvedAssignmentIsCountedAndKeptFromTheSweep(t *test
 // (bunkPlan, bunk) group with a warning, without counting it and without
 // tracking a single key. Every assignment in that group was therefore absent
 // from ProcessedKeys, and deleteOrphans reads absence as "CampMinder no longer
-// returns this row" and deletes it -- exactly the path that deleted 262 staff
-// rows an hour.
+// returns this row" and deletes it -- exactly the path that deleted staff
+// rows every hour.
 //
 // The trigger is narrow, which is why it outlived kindred#2465's own two:
 // loadMappings gates both bunkPlanSessionsList and bunkPlanBunkToSession on

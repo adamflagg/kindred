@@ -491,7 +491,7 @@ func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 // With one candidate the answer is certain. With none there is nothing to
 // attribute to. With several, CampMinder's single per-year value cannot say
 // which weekend it describes, so this returns a SUGGESTION and no assignment:
-// spec 3.6 requires flagging those 6-10 households a year for manual entry, and
+// spec 3.6 requires flagging those few households a year for manual entry, and
 // a wrong cabin on the board is worse than a blank one.
 //
 // From 2026 the ingest answers most multi-weekend parties from captured value
@@ -535,7 +535,7 @@ func AttributeSession(candidates []SessionWindow, lastUpdated time.Time) Attribu
 // than on "history exists" is what keeps a prior season untouched when the
 // ingest is driven for it explicitly (?year=, a historical replay):
 // with no history the current value alone would still place its last weekend,
-// and 21 of 2025's household values were last edited in December.
+// and some of 2025's household values were last edited in December.
 const historyAttributionFirstSeason = 2026
 
 // valueWrite is one known write of a cabin value: the value, and when CampMinder

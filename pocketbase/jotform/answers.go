@@ -122,7 +122,7 @@ func (fm FieldMap) HasIdentity() bool {
 }
 
 // Identity is who a submission says it is. Emergency-contact fields are
-// deliberately absent: they must never drive a match (kindred#2759 -- 6 of 8
+// deliberately absent: they must never drive a match (kindred#2759 -- most
 // emergency-contact hits named a DIFFERENT guest).
 type Identity struct {
 	First, Last, Nametag, Email string

@@ -25,7 +25,7 @@ const msgOrphanLodgingProd = "stranded_assignment_cleanup: orphaned production l
 	"(party no longer enrolled) — not deleted (lodging_assignments_sync owns prod cleanup)"
 
 // orphanLogSampleSize caps how many record triplets either WARN line above prints. F8: prod
-// hit 262 orphaned production bunk_assignments in one run and the log dumped all 262 into a
+// hit a few hundred orphaned production bunk_assignments in one run and the log dumped them all into a
 // single ~30 KB line. The true count is always in the "count" field regardless; this only
 // bounds the sample, matching the precedent financial_transactions.go's logCrossSeason set for
 // an unbounded per-run list.

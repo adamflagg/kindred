@@ -331,15 +331,15 @@ class AttendeeRepository:
 
         EVERY eligible prior-year cabin of the requester is searched, not one.
         The method used to keep `assignments[0]` and take the bunk, the session
-        and therefore the whole peer pool from that single row; 66 of the 1,257
-        campers with a 2025 assignment held two or more, in different cabins
+        and therefore the whole peer pool from that single row; a small share of
+        the campers with a 2025 assignment held two or more, in different cabins
         every time, so a real cabin of friends was unreachable for all of them.
         `sort: "id"` (#2445) made that pick stable, not right — PocketBase
         record ids are random, so which of a camper's three or four cabins won
         was arbitrary.
 
         There is one peer query per `(bunk, session)` pair rather than one
-        overall. 94.7% of requesters have exactly one pair, so this is normally
+        overall. Nearly all requesters have exactly one pair, so this is normally
         the same single query it always was.
 
         Args:
@@ -407,7 +407,7 @@ class AttendeeRepository:
                 return {}
 
             # Collect every DISTINCT (bunk, session) pair the requester held.
-            # A bunk is a building: 42 of the 57 bunks carrying a 2025
+            # A bunk is a building: most of the bunks carrying a 2025
             # assignment served more than one session, so the pair — not the
             # bunk — is the set of children the requester actually lived with.
             cabins: dict[tuple[str, str], str] = {}

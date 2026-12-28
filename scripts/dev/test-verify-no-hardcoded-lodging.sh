@@ -833,7 +833,7 @@ echo
 echo "=== TEST 26: the distinctiveness filter excludes a bare single-token registry entry, even when it reads as an ordinary word (kindred#2551) ==="
 # The other half of Option B's acceptance criterion: a registry value with no
 # space and no hyphen is exactly the false-positive class this guard's own
-# header warns about (measured against the real registry: 38 of 366 distinct
+# header warns about (about a tenth of the real registry's distinct
 # terms), so it must never enter the pattern. Reuses the same fictional
 # registry as TEST 25 -- "lantern" there is a bare single-token unit code AND
 # name, deliberately chosen to also be ordinary English prose.
@@ -1015,8 +1015,8 @@ echo "=== TEST 30: a registry term ENDING in a non-word character must still be 
 # non-word transition, and after ')' the next character is either end-of-line
 # or punctuation/space -- never a word character. Every such needle sat in the
 # pattern and could never match, which is a silent-clean hole, not a loud one.
-# Measured on the real registry: ~30 of its 328 distinctive terms end in a
-# non-word character.
+# Measured on the real registry: about a tenth of its distinctive terms end in
+# a non-word character.
 #
 # The fix anchors each EDGE only when that edge's own character is a word
 # character -- it does NOT drop \b wholesale, which would re-open the

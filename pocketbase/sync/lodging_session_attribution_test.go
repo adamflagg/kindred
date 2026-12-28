@@ -167,7 +167,7 @@ func TestBuildSessionIndexFilteredToOnePartyMatchesTheFullIndex(t *testing.T) {
 	}
 }
 
-// TestAttributeSessionSingle: the 98% case.
+// TestAttributeSessionSingle: the usual case.
 func TestAttributeSessionSingle(t *testing.T) {
 	t.Parallel()
 	only := SessionWindow{ID: "s1", CMID: 9309514, Name: "Family Camp 1",
@@ -183,7 +183,7 @@ func TestAttributeSessionSingle(t *testing.T) {
 	}
 }
 
-// TestAttributeSessionNone: 53 cabin values in 2025 belong to households with no
+// TestAttributeSessionNone: some cabin values in 2025 belong to households with no
 // active family enrollment. They are queue items, not drops and not errors.
 func TestAttributeSessionNone(t *testing.T) {
 	t.Parallel()

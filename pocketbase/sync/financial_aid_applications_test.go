@@ -56,9 +56,8 @@ func TestFinancialAidApplicationsLoadFieldDefinitionsTrimsNames(t *testing.T) {
 // dropped on the floor: isFAFieldName only ever admitted "FA-" and a fixed CA-
 // allowlist, so loadFieldDefinitions never put a WW- field_definition ID into
 // the map, and loadPersonCustomValues' `if !ok { continue }` silently threw
-// every WW- answer away before mapFieldToApplication ever saw it. Measured
-// against the production snapshot: 63 WW-FA Amount answers in 2025, 24 in
-// 2026.
+// every WW- answer away before mapFieldToApplication ever saw it. Real WW-FA
+// Amount answers were lost that way in both 2025 and 2026.
 //
 // These four fields are structurally identical (interest / registration
 // request amount / donation amount / donation-other) to the CA- fields that

@@ -1,5 +1,5 @@
-"""The jump box's index (clean spec §3.5, D13, D27): every household with aid activity this season
-(~450), its campers, their parents' names and the aid-form requesters, read once and searched in memory in the browser, with
+"""The jump box's index (clean spec §3.5, D13, D27): every household with aid activity this season,
+its campers, their parents' names and the aid-form requesters, read once and searched in memory in the browser, with
 no server call per keystroke. financial_aid.view only: a summary-only user has no jump box (D65).
 
 Aid activity is any of: an aid application, a request, a payer share (the paying home finds the

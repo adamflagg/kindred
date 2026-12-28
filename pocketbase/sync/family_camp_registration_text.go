@@ -10,9 +10,9 @@ import (
 // Free-text collapse for family_camp_registrations (kindred#2274, kindred#2276).
 //
 // Six registration columns used to keep whichever household member's answer the
-// query returned first and silently drop the rest: 810 answers over the six,
-// measured against the production snapshot, 428 of them on Family Camp-Trans
-// ETA -- the live one, which staff read to plan arrivals.
+// query returned first and silently drop the rest. Over the six, about half of
+// the dropped answers were on Family Camp-Trans ETA -- the live one, which
+// staff read to plan arrivals.
 //
 // The rule here is the one already reviewed and shipped for household request
 // text in CollapseToHouseholdGrain (lodging_requests.go): dedup on normalised
@@ -45,9 +45,9 @@ const answerJoinSeparator = "; "
 // up only as a bumped error count. Joining is what makes this reachable at all:
 // no single stored answer exceeds its column today.
 //
-// Measured against the production snapshot, only one is close: dedup-joining
-// Family Camp-Trans ETA takes 3 household-years across 2017-2026 past 200 (max
-// 246). The other five have wide headroom (largest join: notes 1392 of 5000,
+// Measured over 2017-2026, only one is close: dedup-joining Family Camp-Trans ETA
+// takes a few household-years past 200 characters (the longest, 246). The other
+// five have headroom (largest join, in characters: notes 1392 of 5000,
 // modes 341 of 500, occasions 304 of 1000, goals 289 of 2000, share 267 of 500).
 const (
 	maxShareCabinPreferenceLen = 500
@@ -138,14 +138,14 @@ func joinAnswers(parts []string, limit int) (joined string, dropped int, truncat
 
 // occasionAnswers is ONE person's answer to the special-occasion pair: the
 // Yes/No gate (Family Camp-Special occasions) and the sentence explaining it
-// (Family Camp-describe special occasion, kindred#2276's one live gap -- 343
-// values, 69 since 2025, synced and read by nothing until now).
+// (Family Camp-describe special occasion, kindred#2276's one live gap --
+// synced, and read by nothing until then).
 //
 // They are grouped by person because docs/reference/family-camp-field-provenance.md
 // section 4 requires it: collapsing a gate and its explain independently lets the
 // two halves arrive from different children, so the explanation staff read need
 // not describe the need that raised the flag. Measured on the comparable pairs,
-// that splice happens to 5-38% of households a year.
+// that splice happens every year, in some years to over a third of the households.
 type occasionAnswers struct {
 	gate     answerSet
 	describe answerSet

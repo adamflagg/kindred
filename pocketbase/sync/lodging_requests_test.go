@@ -34,7 +34,7 @@ func TestNormalizeShareGate(t *testing.T) {
 		"":         "",
 		"  ":       "",
 		"Anything": "",
-		// The modes field's own "no requests" option -- 269 rows in 2025. It
+		// The modes field's own "no requests" option, a common answer. It
 		// starts with "No " and is NOT a gate answer: it says the household
 		// named no specific family, not that it refuses to share.
 		"No requests": "",
@@ -50,7 +50,7 @@ func TestNormalizeShareGate(t *testing.T) {
 // above, and the one that actually cost data: the modes field wins a timestamp
 // tie and is normally edited later than the registration gate, so a bare "No
 // requests" on it overwrote a genuine "Yes, I would like to share" with a hard
-// decline. 269 of 2025's rows carry that exact value.
+// decline. Many of 2025's rows carry that exact value.
 func TestCollapseNoRequestsDoesNotVetoTheGate(t *testing.T) {
 	t.Parallel()
 	const yesShare = "Yes, I would like to share a large camper cabin with a family that I " +
@@ -89,7 +89,7 @@ func TestCollapseNoRequestsDoesNotVetoTheGate(t *testing.T) {
 // TestCollapseSiblingDisagreementSurvivesANoRequestsSibling pins spec 4.2's
 // household-grain collapse against silently losing a real request. The Family
 // Camp information form is answered per child, and siblings sometimes
-// disagree -- 11 households in 2025, 5 in 2026. One child's genuine "Share a
+// disagree, as they did in both 2025 and 2026. One child's genuine "Share a
 // cabin WITH" request must survive a sibling's "No requests": ORing the modes
 // together, rather than last-wins or requiring agreement, is what makes most
 // observed "No requests + real request" combinations exist at all (design
@@ -416,8 +416,8 @@ func TestCollapseFormWinsOnTimestampTie(t *testing.T) {
 }
 
 // TestCollapseKeepsShareCommentsActive: spec 4.4 flags FAM CAMP-Share Comments
-// as the field auto-inferred retirement would have dropped -- 0 values in 2023,
-// 112 in 2024, 171 in 2025, 0 in 2026, and still live.
+// as the field auto-inferred retirement would have dropped -- no values in 2023,
+// many in 2024 and 2025, none in 2026, and still live.
 func TestCollapseKeepsShareCommentsActive(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2025, 4, 21, 0, 0, 0, 0, time.UTC)
@@ -456,10 +456,10 @@ func TestCollapseSeparatesHouseholds(t *testing.T) {
 // Both directions of override are load-bearing and both were wrong before this
 // existed. Measured on 2026 family-camp attendees:
 //
-//   - registration no_share + form WITH   -> shareable. 3 households the old
+//   - registration no_share + form WITH   -> shareable. A few households the old
 //     gate-only flag reported as a violation, each having named a partner.
-//   - registration yes_share + form NEAR  -> NOT shareable. 12 households the
-//     old flag was silent about, plus 39 more from maybe_mutual.
+//   - registration yes_share + form NEAR  -> NOT shareable. More households than
+//     that; the old flag was silent about them, and about still more from maybe_mutual.
 //
 // The second direction is the dangerous one: it reads as permissive, so the
 // board hands staff a clean card for a household that declined.
@@ -483,10 +483,10 @@ func TestDeriveShareEligibility(t *testing.T) {
 		{"form named, gate silent", "", true, true, false, shareEligibilityNamed, shareSourceForm},
 		{"form declined, gate silent", "", true, false, false, shareEligibilityDeclined, shareSourceForm},
 
-		// The 3 households: said no at registration, then named a partner.
+		// The first direction: said no at registration, then named a partner.
 		{"gate no_share overridden by form WITH", gateNoShare, true, true, false,
 			shareEligibilityNamed, shareSourceForm},
-		// The 12 households: said yes at registration, then declined on the form.
+		// The second: said yes at registration, then declined on the form.
 		{"gate yes_share overridden by form decline", gateYesShare, true, false, false,
 			shareEligibilityDeclined, shareSourceForm},
 
@@ -529,11 +529,11 @@ func TestDeriveShareEligibility(t *testing.T) {
 // TestDeriveShareEligibilityIgnoresNearOnly is the single biggest cohort and
 // the easiest to get wrong: NEAR is proximity, not sharing. Its option text is
 // "House my family NEAR a specific family" -- explicitly not in my cabin.
-// 298 households across 2025-2026 selected NEAR alone, and reading it as a
+// Many households across 2025-2026 selected NEAR alone, and reading it as a
 // share request would make the largest group on the board look shareable.
 //
 // NEAR is a SEPARATE AXIS, so it is expressible alongside a real share request
-// and must not suppress one either -- 29 households selected both.
+// and must not suppress one either -- some households selected both.
 func TestDeriveShareEligibilityIgnoresNearOnly(t *testing.T) {
 	t.Parallel()
 	// NEAR alone reaches this function as "form answered, wants_with false".
@@ -599,9 +599,9 @@ func TestCollapseCarriesShareEligibility(t *testing.T) {
 // A household with NO request-field values at all never gets a bucket in
 // CollapseToHouseholdGrain, so its derived fields stay at Go's zero value and
 // the column stores "" instead of "unknown" -- two spellings of one state.
-// Measured on 2026 after a real family_camp_derived run: 35 rows "" against 2
-// rows "unknown", so `WHERE share_eligibility = 'unknown'` would silently miss
-// 35 households. Every consumer already reads "" as unknown, which is exactly
+// Measured on 2026 after a real family_camp_derived run, nearly every such row
+// read "", so `WHERE share_eligibility = 'unknown'` would silently miss nearly
+// all of those households. Every consumer already reads "" as unknown, which is exactly
 // what makes this latent rather than visible -- the same shape as kindred#1921.
 func TestNormalizeShareEligibilityGivesUnknownOneSpelling(t *testing.T) {
 	t.Parallel()
@@ -632,8 +632,8 @@ func TestNormalizeShareEligibilityGivesUnknownOneSpelling(t *testing.T) {
 //
 // The request fields are person-partition, so siblings can disagree, and
 // winsGate resolves the gate by newest-wins with no fail-safe direction.
-// Measured on 2026: 30 households have disagreeing sibling gates, 6 have a
-// newest yes_share over a sibling no_share, and 4 of those have no form answer
+// Real 2026 households have disagreeing sibling gates; a few have a newest
+// yes_share over a sibling no_share, and most of those have no form answer
 // -- so they would fall back to `open`, off a recorded no_share.
 //
 // Same fail-safe shape accommodation_is_mandatory's blocker-wins OR uses: a decline

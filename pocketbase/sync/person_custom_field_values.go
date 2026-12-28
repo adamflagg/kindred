@@ -234,9 +234,9 @@ func (s *PersonCustomFieldValuesSync) preloadPersonMapping(year int) (map[int]st
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
-	// This lookup is year-scoped and the largest year on record holds 3,383
-	// persons, so the old cap had headroom -- but headroom is not a guarantee,
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
+	// This lookup is year-scoped and even the largest year on record is well under
+	// the old cap, so it had headroom -- but headroom is not a guarantee,
 	// and the failure mode is a narrowed sweep rather than an error.
 	persons, err := s.App.FindRecordsByFilter("persons", filter, "", 0, 0, nil)
 	if err != nil {
@@ -261,8 +261,8 @@ func (s *PersonCustomFieldValuesSync) preloadFieldDefMapping() (map[int]string, 
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
-	// custom_field_defs is NOT year-scoped: all 1,270 rows load every time. That
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
+	// custom_field_defs is NOT year-scoped: every row loads every time. That
 	// is the one here with no year to bound it, so it is the one that would
 	// creep up on the cap first.
 	fieldDefs, err := s.App.FindRecordsByFilter("custom_field_defs", "", "", 0, 0, nil)
@@ -307,8 +307,8 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 
 		// One weekend, not the season (kindred#2601). Refresh Housing is pressed while looking
 		// at ONE weekend, and the two custom-values jobs are ~96% of that chain's ~13.5 min --
-		// measured 782 persons / 448 households across the union against 175 for the largest
-		// single weekend, so scoping is a 4-5x saving on the press. "One weekend" includes
+		// and even the largest single weekend holds less than a quarter of the season's
+		// persons, so scoping is a 4-5x saving on the press. "One weekend" includes
 		// the Adult Reg guests paired with it: they are on that weekend's board.
 		//
 		// Reached ONLY through a request-scoped instance (RunSyncSequence). The
@@ -384,7 +384,7 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 	// Unlimited (0), not a 10,000 cap. PocketBase treats limit=0 as no limit
 	// (core/record_query.go applies Limit only when limit > 0), and a bare
 	// number there is a silent truncation cliff, not a page size: kindred#2266
-	// was exactly this literal on the orphan sweep, where it hid 94% of a year.
+	// was exactly this literal on the orphan sweep, where it hid most of a year.
 	// Feeds sweptOwners, which is what narrows the orphan sweep. A silent
 	// truncation here would shrink the sweep's computed set as well, so the
 	// two defects would compound rather than cancel.
@@ -672,8 +672,8 @@ func (s *PersonCustomFieldValuesSync) processPersonCustomFieldValue(
 //
 // This used to be a hand-rolled loop over a single FindRecordsByFilter capped at
 // 10,000 rows with no surrounding pagination (kindred#2266). 10,000 is a hard
-// cap, not a page size: production years hold 128,606-184,458 rows, so the sweep
-// inspected 5.4-7.8% of the year and a value deleted in CampMinder simply
+// cap, not a page size: a production year holds many times that, so the sweep
+// inspected only a small part of the year and a value deleted in CampMinder simply
 // survived, feeding every derived table that reads this one. Routing through the
 // shared guarded sweep replaces the cap with keyset pagination and picks up the
 // collapse guard, so there is one implementation instead of a local copy.
@@ -682,10 +682,10 @@ func (s *PersonCustomFieldValuesSync) processPersonCustomFieldValue(
 // during THIS run, and it is what makes the fix safe rather than catastrophic.
 // The sweep's filter is the whole year, but the computed set is only ever as
 // wide as the run: this service takes a ?session= filter (api.go), and a
-// session resolves to the persons enrolled in it -- in the current season the
-// largest single session covers about 11% of the people who hold custom values.
+// session resolves to the persons enrolled in it -- even the largest single
+// session covers only a small part of the people who hold custom values.
 // Uncapping the read without narrowing the judgement would have let one
-// session-scoped run delete the other ~89% of the year as orphans. A row is a
+// session-scoped run delete the rest of the year as orphans. A row is a
 // candidate only if this run actually fetched that person's values; anything else
 // is invisible to the sweep, exactly as it should be.
 func (s *PersonCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[string]bool) error {

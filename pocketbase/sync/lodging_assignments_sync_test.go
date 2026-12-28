@@ -12,7 +12,7 @@ import (
 
 const testLastUpdated = "2025-05-16T09:14:03.1234567+00:00"
 
-// seedOneWeekendHousehold builds the 98% case: household 9001 with two enrolled
+// seedOneWeekendHousehold builds the usual case: household 9001 with two enrolled
 // children at one family weekend, one cabin value, and two accompanying adults.
 func seedOneWeekendHousehold(t *testing.T, app core.App) (sessionID, unitID string) {
 	t.Helper()
@@ -264,7 +264,7 @@ func TestLodgingAssignmentsSyncRespectsStaffTouched(t *testing.T) {
 }
 
 // TestLodgingAssignmentsSyncQueuesUnresolvedAlias: an unknown cabin string has no alias row
-// -- one of four such strings in the real 2022/2023 data. It must become a work
+// -- the real 2022/2023 data holds a few such strings. It must become a work
 // queue item and must not be dropped, and must not stop the run.
 func TestLodgingAssignmentsSyncQueuesUnresolvedAlias(t *testing.T) {
 	t.Parallel()
@@ -311,7 +311,7 @@ func TestLodgingAssignmentsSyncQueuesUnresolvedAlias(t *testing.T) {
 	}
 }
 
-// TestLodgingAssignmentsSyncQueuesAmbiguousSession: 6-10 households a year
+// TestLodgingAssignmentsSyncQueuesAmbiguousSession: a few households a year
 // attend more than one weekend against one CampMinder value. Spec 3.6 says flag
 // them for manual entry.
 func TestLodgingAssignmentsSyncQueuesAmbiguousSession(t *testing.T) {

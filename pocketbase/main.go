@@ -279,7 +279,7 @@ func main() {
 	// identically empty registry. lodgingRegistrySeedBootDecision carries that
 	// decision and its tests. See issue #2141.
 	//
-	// Skip rather than guess. Seeding ~118 units into a guessed season is
+	// Skip rather than guess. Seeding every unit into a guessed season is
 	// strictly worse than seeding none: the first roll-forward would carry
 	// the phantom season forward as though it were real.
 	app.OnServe().BindFunc(lodgingRegistryOnServeHook)

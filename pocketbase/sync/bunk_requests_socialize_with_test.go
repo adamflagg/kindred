@@ -14,8 +14,8 @@
 // the already-live CSV value stays authoritative (still logged, so the two can be
 // diffed in production per the issue's own request); the custom field is only trusted
 // outright when there is no CSV value to compare it against -- the coverage-increase
-// population the issue's own numbers document (1,145 custom-field persons vs 1,134 CSV,
-// full overlap).
+// population the issue documents (the custom field covers everyone the CSV does, and a
+// few more).
 package sync
 
 import (
@@ -141,8 +141,8 @@ func TestProcessRow_SocializeWith_DisagreementKeepsCSV(t *testing.T) {
 }
 
 // TestProcessRow_SocializeWith_UsesCustomFieldWhenCSVAbsent covers the coverage-increase
-// population the issue's own numbers document (1,145 custom-field persons vs 1,134 CSV,
-// full overlap): a person with no CSV answer at all still gets one, sourced from the
+// population the issue documents (the custom field covers everyone the CSV does, and a
+// few more): a person with no CSV answer at all still gets one, sourced from the
 // custom field, because there is nothing to disagree with.
 func TestProcessRow_SocializeWith_UsesCustomFieldWhenCSVAbsent(t *testing.T) {
 	t.Parallel()

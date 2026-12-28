@@ -185,8 +185,8 @@ func TestUpsertFieldMappingStatusIsIdempotentAndNeverAutoDisables(t *testing.T) 
 // backfills 2024 and 2025 AFTER the current season has already synced, and the
 // sync is year-parameterised (`sync/run?year=2024`). Writing the backfill year's
 // counts over the current ones makes spec 4.4's passive warning describe the
-// wrong season -- "0 values in 2024" where staff expect "0 values in 2026, 171
-// in 2025". last_seen_* means MOST RECENT, so an older run must leave it alone.
+// wrong season -- 2024's count where staff expect 2026's beside 2025's.
+// last_seen_* means MOST RECENT, so an older run must leave it alone.
 func TestUpsertFieldMappingStatusDoesNotRegressOnOlderYearBackfill(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
