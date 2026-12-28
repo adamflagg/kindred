@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
@@ -94,7 +95,8 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		return nil
 	}
 
-	// Load all bunk plan IDs
+	// Load all bunk plan IDs, each once and lowest first. A plan has one bunk_plans row per
+	// bunk and session, and a number per row makes the request too long for CampMinder.
 	bunkPlanIDs := make([]int, 0)
 	bpFilter := fmt.Sprintf("year = %d", year)
 	if err := s.PaginateRecords("bunk_plans", bpFilter, func(record *core.Record) error {
@@ -105,6 +107,8 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("loading bunk plans: %w", err)
 	}
+	slices.Sort(bunkPlanIDs)
+	bunkPlanIDs = slices.Compact(bunkPlanIDs)
 
 	if len(bunkPlanIDs) == 0 {
 		slog.Info("No bunk plans found for current year")
