@@ -721,6 +721,8 @@ Analyze social dynamics within a specific bunk.
 
 With a main session's id it reads its all-gender sessions too (campers, requests and, with `cross_scope`, friends in other cabins), as `/api/satisfaction` does. The session graph above reads `session_cm_id` alone.
 
+Only enrolled campers are in it. Counselors placed in the bunk are left out, so a bunk with nobody but counselors answers like an empty one: no `nodes`, and 0 for every metric.
+
 #### Query Parameters
 - `session_cm_id` (required): Session ID
 - `year` (optional): Target year (defaults to the current calendar year)

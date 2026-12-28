@@ -14,6 +14,7 @@ Stage 3a: renamed from "isolated" to "unsatisfied" to align with codebase
 nomenclature (sidebar alerts, frontend display labels).
 """
 
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -21,6 +22,11 @@ import networkx as nx
 
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.social_graph_builder import SocialGraphBuilder
+
+
+def _enrolled(*person_cm_ids: int) -> list[SimpleNamespace]:
+    """Their attendees rows: a cabin's graph leaves out whoever is not enrolled."""
+    return [SimpleNamespace(person_id=cm_id) for cm_id in person_cm_ids]
 
 
 def _make_builder() -> SocialGraphBuilder:
@@ -343,6 +349,8 @@ def test_bunk_graph_includes_not_bunk_with_edges() -> None:
         f = (query_params or {}).get("filter", "")
         if "bunk.cm_id" in f or "bunk_assignments" in f:
             return [member_assignment]
+        if "person_id = 1" in f:
+            return _enrolled(1)
         if "request_type" in f:
             return []  # no requests; we only care that this fetch was issued
         if "cm_id = 1" in f and "request_type" not in f:
@@ -640,6 +648,8 @@ def test_build_bunk_graph_emits_satisfaction_fields() -> None:
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
             col.get_full_list.return_value = [request_ab]
         elif name == "persons":
@@ -717,6 +727,8 @@ def test_build_bunk_graph_reciprocal_pair_both_campers_satisfied() -> None:
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
             col.get_full_list.return_value = [request_ab, request_ba]
         elif name == "persons":
@@ -794,6 +806,8 @@ def test_build_bunk_graph_omits_sibling_edges() -> None:
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
             col.get_full_list.return_value = []
         elif name == "persons":
@@ -816,6 +830,7 @@ def test_build_bunk_graph_omits_sibling_edges() -> None:
     builder = SocialGraphBuilder(pb=pb)
     bunk_graph = builder.build_bunk_graph(year=year, bunk_cm_id=bunk_cm_id, session_cm_id=session_cm_id)
 
+    assert set(bunk_graph.nodes) == {person_a_id, person_b_id}
     sibling_edges = [(u, v) for u, v, d in bunk_graph.edges(data=True) if d.get("edge_type") == "sibling"]
     assert not sibling_edges, f"expected no sibling edges, got {sibling_edges}"
     assert bunk_graph.number_of_edges() == 0, (
@@ -843,6 +858,8 @@ def test_build_bunk_graph_sibling_request_carries_no_sibling_secondary() -> None
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
             col.get_full_list.return_value = [request_ab, request_ba]
         elif name == "persons":
@@ -865,6 +882,7 @@ def test_build_bunk_graph_sibling_request_carries_no_sibling_secondary() -> None
     builder = SocialGraphBuilder(pb=pb)
     bunk_graph = builder.build_bunk_graph(year=year, bunk_cm_id=bunk_cm_id, session_cm_id=session_cm_id)
 
+    assert set(bunk_graph.nodes) == {person_a_id, person_b_id}
     for u, v, d in bunk_graph.edges(data=True):
         assert d.get("edge_type") != "sibling", f"sibling edge {u}->{v} must not exist"
         assert d.get("secondary_type") != "sibling", (
@@ -950,6 +968,8 @@ def test_build_bunk_graph_includes_not_bunk_with_as_violation() -> None:
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
 
             def _capture_filter(*args: object, **kwargs: object) -> list[object]:
@@ -1031,6 +1051,8 @@ def test_build_bunk_graph_request_fetch_filters_by_session_id() -> None:
         f = (query_params or {}).get("filter", "")
         if "bunk.cm_id" in f or "bunk_assignments" in f:
             return [member_assignment]
+        if "person_id = 1" in f:
+            return _enrolled(1)
         if "request_type" in f:
             captured_filters.append(f)
             return []
@@ -1073,6 +1095,8 @@ def test_build_bunk_graph_reciprocal_with_opposite_request_types_preserves_both(
         col = MagicMock()
         if name == "bunk_assignments":
             col.get_full_list.return_value = [assign_a, assign_b]
+        elif name == "attendees":
+            col.get_full_list.return_value = _enrolled(person_a_id, person_b_id)
         elif name == "bunk_requests":
             col.get_full_list.return_value = [bw_request, nbw_request]
         elif name == "persons":

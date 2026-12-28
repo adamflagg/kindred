@@ -220,7 +220,7 @@ class SocialGraphBuilder:
             return BUNK_ASSIGNMENTS_DRAFT, f' && scenario = "{pb_escape(scenario_id)}"'
         return BUNK_ASSIGNMENTS, ""
 
-    def _enrolled_member_cm_ids(self, member_cm_ids: list[int], year: int) -> set[int] | None:
+    def _enrolled_member_cm_ids(self, member_cm_ids: list[int], year: int) -> set[int]:
         """cm_ids of the given members who are enrolled attendees (``status_id = 2``).
 
         Scoped to the member set so the query stays small regardless of session
@@ -229,9 +229,7 @@ class SocialGraphBuilder:
         member can also hold an enrolled Family Camp attendee row the same year,
         and a year-only check would let that non-bunking enrollment rescue them
         from staff exclusion (#1791). Scoping by *type* (not a single session id)
-        keeps AG cross-sub-session members. Returns ``None`` when none of them
-        resolves, signalling the caller to skip staff filtering rather than blank
-        the graph. A failed read raises.
+        keeps AG cross-sub-session members. A failed read raises.
         """
         unique = set(member_cm_ids)
         if not unique:
@@ -246,12 +244,7 @@ class SocialGraphBuilder:
                 "filter": f"({clauses}) && year = {year} && status_id = 2 && ({type_clause}) && {LIVE_FILTER}"
             },
         )
-        enrolled_ids = {int(pid) for a in attendees if (pid := getattr(a, "person_id", None)) is not None}
-        # An empty result means no enrolled attendee resolved for these members
-        # (e.g. attendee data not synced yet). Skip filtering rather than blank the
-        # graph. Real bunks always have enrolled campers, so staff still get
-        # excluded there.
-        return enrolled_ids or None
+        return {int(pid) for a in attendees if (pid := getattr(a, "person_id", None)) is not None}
 
     def _read_member_persons(self, member_cm_ids: list[int], year: int) -> dict[int, Any]:
         """The ``year`` person row of each member, in one read per 100 members.
@@ -414,12 +407,11 @@ class SocialGraphBuilder:
         # Exclude staff before building nodes: staff hold bunk_assignments but
         # aren't enrolled attendees, so they'd otherwise render as grade-null,
         # request-less isolated nodes and inflate the isolated count (#1747).
-        enrolled = self._enrolled_member_cm_ids(bunk_members, year)
-        if enrolled is not None:
-            bunk_members = filter_to_enrolled(bunk_members, enrolled)
+        # A cabin with only staff in it is an empty graph.
+        bunk_members = filter_to_enrolled(bunk_members, self._enrolled_member_cm_ids(bunk_members, year))
 
         if not bunk_members:
-            logger.warning(f"No members found for bunk {bunk_cm_id} in sessions {list(session_cm_ids)}")
+            logger.warning(f"No campers found for bunk {bunk_cm_id} in sessions {list(session_cm_ids)}")
             return bunk_graph
 
         # Read every member's person row and last year's history up front, in a
