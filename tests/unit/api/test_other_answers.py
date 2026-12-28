@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from api.routers import geo, metrics
 from api.schemas.geo import PlaceCoords
 from api.schemas.metrics import (
+    NewVsReturning,
     RegistrationMetricsResponse,
     RetentionBySynagogue,
     RetentionMetricsResponse,
@@ -24,6 +25,7 @@ from api.schemas.metrics import (
     SynagogueEnrollment,
     YearEnrollment,
 )
+from api.services.geo_service import GeoService
 from api.services.metrics_cache import MetricsCache
 from api.services.other_answers import settled_names
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -90,17 +92,32 @@ def _computes(monkeypatch: pytest.MonkeyPatch, service: str, method: str, result
 
 def _registration() -> RegistrationMetricsResponse:
     rows = [(NAMED, 3), (SENTENCE, 2), (APPROVED, 2), (SENTENCE_2, 1)]
-    return RegistrationMetricsResponse.model_construct(
+    return RegistrationMetricsResponse(
         year=2026,
         total_enrolled=16,
+        total_waitlisted=0,
+        total_cancelled=0,
+        by_gender=[],
+        by_grade=[],
+        by_session=[],
+        by_years_at_camp=[],
+        new_vs_returning=NewVsReturning(new_count=0, returning_count=0, new_percentage=0, returning_percentage=0),
         by_synagogue=[SynagogueBreakdown(synagogue=n, count=c, percentage=c / 16 * 100) for n, c in rows],
     )
 
 
 def _retention() -> RetentionMetricsResponse:
     rows = [(NAMED, 4, 3), (SENTENCE, 3, 0), (APPROVED, 2, 2), (SENTENCE_2, 1, 1)]
-    return RetentionMetricsResponse.model_construct(
+    return RetentionMetricsResponse(
         base_year=2026,
+        compare_year=2027,
+        base_year_total=10,
+        returned_count=6,
+        overall_retention_rate=0.6,
+        by_gender=[],
+        by_grade=[],
+        by_session=[],
+        by_years_at_camp=[],
         by_synagogue=[
             RetentionBySynagogue(synagogue=n, base_count=b, returned_count=r, retention_rate=r / b) for n, b, r in rows
         ],
@@ -109,11 +126,15 @@ def _retention() -> RetentionMetricsResponse:
 
 def _trends() -> RetentionTrendsResponse:
     def year(season: int, *rows: tuple[str, int]) -> YearEnrollment:
-        return YearEnrollment.model_construct(
-            year=season, total=9, by_synagogue=[SynagogueEnrollment(synagogue=n, count=c) for n, c in rows]
+        return YearEnrollment(
+            year=season,
+            total=9,
+            by_gender=[],
+            by_grade=[],
+            by_synagogue=[SynagogueEnrollment(synagogue=n, count=c) for n, c in rows],
         )
 
-    return RetentionTrendsResponse.model_construct(
+    return RetentionTrendsResponse(
         years=[],
         enrollment_by_year=[
             year(2023, (SENTENCE, 4), (NAMED, 2), (APPROVED, 1)),
@@ -134,7 +155,6 @@ PAGES: dict[str, tuple[str, str, Callable[[], object]]] = {
 
 
 @pytest.mark.asyncio
-@pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
 class TestThePages:
     async def test_geographic_without_the_permission(self, pages: Pages, monkeypatch: pytest.MonkeyPatch) -> None:
         _computes(monkeypatch, "RegistrationService", "calculate_registration", _registration())
@@ -201,7 +221,7 @@ class TestThePages:
             PlaceCoords(category=c, name=n, lat=1, lng=2)
             for c, n in [("congregation", SENTENCE), ("congregation", APPROVED), ("school", SENTENCE)]
         ]
-        monkeypatch.setattr(geo.GeoService, "place_coords", AsyncMock(return_value=spots))
+        monkeypatch.setattr(GeoService, "place_coords", AsyncMock(return_value=spots))
         path = "/api/geo/place-coords?year=2026"
         assert [(p["category"], p["name"]) for p in (await pages.get(path)).json()] == [
             ("congregation", APPROVED),

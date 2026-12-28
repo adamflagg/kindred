@@ -230,7 +230,12 @@ class TestTheClickOnOtherAnswers:
             patch("api.routers.metrics._create_repository", return_value=_with_sentences()),
             patch("api.routers.metrics.pb", no_saves),
         ):
-            params = {"year": 2026, "breakdown_type": "synagogue", "breakdown_value": place, "status_filter": status}
+            params: dict[str, str | int] = {
+                "year": 2026,
+                "breakdown_type": "synagogue",
+                "breakdown_value": place,
+                "status_filter": status,
+            }
             response = TestClient(app).get("/api/metrics/drilldown", params=params)
         assert response.status_code == 200, response.text
         assert not any(sentence in response.text for sentence in SENTENCES)
