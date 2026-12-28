@@ -710,8 +710,9 @@ function correctsMoney(row: ApiAidHistoryRow): boolean {
 /** The mock's words for a decision's `amount`: what the number is, by the row's action. */
 function amountLabel(row: ApiAidHistoryRow): string | null {
   if (row.entity !== 'aid_decisions') return null
-  // A late match's tick locks its own amount; a lowering records what the round is locked at now.
-  if (['post', 'match_post', 'lower'].includes(row.action)) return 'Locked amount'
+  // A lowering records what the round is locked at now; a late match's tick locks its own amount beside the round's.
+  if (row.action === 'post' || row.action === 'lower') return 'Locked amount'
+  if (row.action === 'match_post') return 'Locked match'
   if (row.action === 'match') return 'Match'
   const round = row.after?.['round'] ?? row.before?.['round']
   return row.action === 'ask' && typeof round === 'number' ? `Round ${String(round)} ask` : null

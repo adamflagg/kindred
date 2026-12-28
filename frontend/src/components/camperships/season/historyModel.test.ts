@@ -330,7 +330,7 @@ describe('who, what kind, and the action words', () => {
         })
       ).lines
     expect(fields('match', { amount: '400' })).toEqual(['Match: $400'])
-    expect(fields('match_post', { amount: '400' })).toEqual(['Locked amount: $400'])
+    expect(fields('match_post', { amount: '400' })).toEqual(['Locked match: $400'])
     expect(fields('lower', { amount: '900' })).toEqual(['Locked amount: $900'])
     expect(fields('award_type', { decision_type: 'full_cost' })).toEqual(['Award type: Full cost'])
   })
