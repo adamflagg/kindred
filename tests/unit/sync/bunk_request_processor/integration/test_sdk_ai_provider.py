@@ -1201,7 +1201,7 @@ class TestRefusedKeyStaysOutOfTheLog:
             body=None,
         )
         provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
-        provider._call_with_structured_output = AsyncMock(side_effect=error)
+        provider.client = MagicMock(**{"responses.parse": AsyncMock(side_effect=error)})
         return provider
 
     REFUSALS = pytest.mark.parametrize(
@@ -1244,7 +1244,7 @@ class TestRefusedKeyStaysOutOfTheLog:
     @pytest.mark.asyncio
     async def test_any_other_error_keeps_its_text_and_traceback(self, caplog):
         provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
-        provider._call_with_structured_output = AsyncMock(side_effect=ValueError("bad schema"))
+        provider.client = MagicMock(**{"responses.parse": AsyncMock(side_effect=ValueError("bad schema"))})
 
         result = await provider.parse_request("Olivia", self.CONTEXT)
 
