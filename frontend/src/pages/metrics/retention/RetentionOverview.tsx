@@ -183,6 +183,11 @@ export default function RetentionOverview() {
   })
   const unavailableText = retentionUnavailableText(prior, currentYear)
   const compare = basis ? retentionCompareView(basis, currentYear) : undefined
+  // What the picked session's group takes in from each season (none with no session picked)
+  const seasonsAdded = [
+    { year: priorYear, added: data.added_in ?? [] },
+    { year: priorYear - 1, added: compare ? (prior?.added_in ?? []) : [] },
+  ].filter((season) => pickedName !== null && season.added.length > 0)
   // The compare year's dates ('registration_dates_unreadable') are only read while the season is open, so
   // this year's cards still read live with nothing to compare with; the "by this day" line needs a real
   // comparison. This season's own dates (MG-8) can't say whether it is open: those cards read as final.
@@ -265,18 +270,13 @@ export default function RetentionOverview() {
       onRetry={failed.retry}
     >
       <div className="space-y-6">
-        {basis && <BasisSentence basis={basis} />}
-        {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
-        {/* Every figure here follows these sessions' campers too */}
-        {pickedName !== null && (
-          <AddedInSeasonsLine
-            name={pickedName}
-            year={currentYear}
-            seasons={[
-              { year: priorYear, added: data.added_in ?? [] },
-              { year: priorYear - 1, added: compare ? (prior?.added_in ?? []) : [] },
-            ]}
-          />
+        {(basis !== null || unavailableText !== null || seasonsAdded.length > 0) && (
+          <div className="space-y-1">
+            {basis && <BasisSentence basis={basis} />}
+            {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
+            {/* Every figure here follows these sessions' campers too */}
+            <AddedInSeasonsLine name={pickedName ?? ''} year={currentYear} seasons={seasonsAdded} />
+          </div>
         )}
 
         {/* Summary Cards */}
