@@ -52,7 +52,7 @@ function y(year: number, total: number): YearMetrics {
     has_cancellation_data: true,
   } as YearMetrics
 }
-const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
+const YEARS = [y(2023, 1600), y(2024, 1640), y(2025, 1680), y(2026, 1530)]
 
 describe.each(ZONES)('trends dates in %s', (zone, tag) => {
   useZone(zone)
@@ -68,7 +68,7 @@ describe.each(ZONES)('trends dates in %s', (zone, tag) => {
     const { container } = render(
       <YearByYearTable
         years={YEARS}
-        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf }}
+        live={{ year: 2026, priorYear: 2025, priorTotal: 1550, asOf }}
       />
     )
     expectFixture('date', `year-by-year-table-59-${asOf}-${tag}`, normalisedHtml(container))

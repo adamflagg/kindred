@@ -19,18 +19,18 @@ vi.mock('../../../hooks/useOverviewPairs', () => ({
 
 const mockData = {
   year: 2026,
-  total_enrolled: 1134,
-  total_waitlisted: 95,
-  total_cancelled: 1172,
+  total_enrolled: 1120,
+  total_waitlisted: 85,
+  total_cancelled: 1160,
   by_gender: [],
   by_grade: [],
   by_session: [],
   by_years_at_camp: [],
   new_vs_returning: {
-    new_count: 300,
-    returning_count: 834,
-    new_percentage: 26.5,
-    returning_percentage: 73.5,
+    new_count: 290,
+    returning_count: 830,
+    new_percentage: 25.9,
+    returning_percentage: 74.1,
   },
 }
 
@@ -78,8 +78,8 @@ describe('RegistrationOverview — Total Cancelled note and formatting (decision
 
   it('reads the cards with thousands separators', () => {
     render(<RegistrationOverview />)
-    expect(screen.getByText('1,134')).toBeInTheDocument()
-    expect(screen.getByText('1,172')).toBeInTheDocument()
+    expect(screen.getByText('1,120')).toBeInTheDocument()
+    expect(screen.getByText('1,160')).toBeInTheDocument()
   })
 })
 
@@ -97,7 +97,7 @@ describe('RegistrationOverview — busy cue and Try again (D-UNCOVERED)', () => 
     } as unknown as ReturnType<typeof useComparisonRegistrationData>)
     render(<RegistrationOverview />)
     expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
-    expect(screen.getByText('1,134').closest('[inert]')).not.toBeNull()
+    expect(screen.getByText('1,120').closest('[inert]')).not.toBeNull()
   })
 
   it('offers Try again on an error, which refetches', () => {
@@ -133,7 +133,7 @@ describe('RegistrationOverview — busy cue and Try again (D-UNCOVERED)', () => 
     } as unknown as ReturnType<typeof useComparisonRegistrationData>)
     render(<RegistrationOverview />)
     expect(screen.getByText('Loading 2024…')).toBeInTheDocument()
-    expect(screen.getAllByText('1,134')[0]?.closest('[inert]')).not.toBeNull()
+    expect(screen.getAllByText('1,120')[0]?.closest('[inert]')).not.toBeNull()
   })
 })
 
@@ -148,7 +148,7 @@ describe('RegistrationOverview — one numbered note list in page order (decisio
   it('lists Cancelled as 1, the age chart as 2 and the Summers at Camp average as 3 in one list', () => {
     const by_age = ['5-7', '8-10', '11-13', '14-16', '17+', 'none'].map((band) => ({
       band,
-      count: band === '8-10' ? 1134 : 0,
+      count: band === '8-10' ? 1120 : 0,
       percentage: band === '8-10' ? 100 : 0,
     }))
     vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
@@ -275,7 +275,7 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
       render(<RegistrationOverview />)
       expect(screen.queryByText(/Failed to load/)).toBeNull()
       expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
-      expect(screen.getByText('1,134')).toBeInTheDocument()
+      expect(screen.getByText('1,120')).toBeInTheDocument()
       screen.getByRole('button', { name: 'Try again' }).click()
       expect(refetch).toHaveBeenCalledTimes(1)
       expect(primaryRefetch).not.toHaveBeenCalled()
@@ -304,7 +304,7 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     } as unknown as ReturnType<typeof useSessionLineages>)
     render(<RegistrationOverview />)
     expect(screen.queryByText('Loading registration data...')).toBeNull()
-    expect(screen.getByText('1,134')).toBeInTheDocument()
+    expect(screen.getByText('1,120')).toBeInTheDocument()
     expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
   })
 
@@ -711,7 +711,7 @@ describe('RegistrationOverview: a refresh that fails after the page is up', () =
     render(<RegistrationOverview />)
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
     expect(screen.queryByText(/Failed to load/)).toBeNull()
-    expect(screen.getByText('1,134')).toBeInTheDocument()
+    expect(screen.getByText('1,120')).toBeInTheDocument()
     screen.getByRole('button', { name: 'Try again' }).click()
     expect(refetch).toHaveBeenCalledTimes(1)
   })
