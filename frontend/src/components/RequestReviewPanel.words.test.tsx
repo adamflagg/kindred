@@ -56,7 +56,7 @@ it.each([
 it('says what an approved request is safe from, and never that it is protected', () => {
   expect(document.body).not.toHaveTextContent(/protect/i)
   expect(screen.getByText('Approve (✓):').closest('li')).toHaveTextContent(
-    'Confirms the match. An upload or the nightly sync can still decline or replace it, when the ' +
-      'answer behind it changes or when either camper cancels or changes session'
+    'Confirms the match. An upload or the nightly sync can still decline or replace it, if the ' +
+      'answer changes or either camper cancels or switches session'
   )
 })

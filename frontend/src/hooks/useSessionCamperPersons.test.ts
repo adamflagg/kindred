@@ -74,6 +74,18 @@ describe('useSessionCamperPersons', () => {
     ])
   })
 
+  it('lists a camper who is in both once, in the session asked for', async () => {
+    const enrolled = (cm_id: number) => ({
+      expand: { person: { id: 'p3', cm_id: 1000003 }, session: { cm_id } },
+    })
+    mockGetFullList.mockResolvedValue([enrolled(1000009), enrolled(201)])
+    const { result } = renderHook(() => useSessionCamperPersons(201, 2026), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual([{ id: 'p3', cm_id: 1000003, session_cm_id: 201 }])
+  })
+
   it('skips retired attendee rows (NG-02): a retired camper is not offered as a request target', async () => {
     mockGetFullList.mockResolvedValue([])
     const { result } = renderHook(() => useSessionCamperPersons(201, 2025), {

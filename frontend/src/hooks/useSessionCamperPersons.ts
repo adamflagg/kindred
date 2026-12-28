@@ -42,19 +42,18 @@ export function useSessionCamperPersons(
         expand: 'person,session',
       })
 
-      return attendees.flatMap((attendee): SessionCamperPerson[] => {
-        const expanded = attendee.expand as ExpandedAttendee | undefined
-        const person = expanded?.person
-        if (!person) return []
-        const { cm_id, start_date } = expanded.session ?? {}
-        return [
-          {
-            ...person,
-            ...(start_date && { session_start_date: start_date }),
-            ...(cm_id && { session_cm_id: cm_id }),
-          },
-        ]
-      })
+      // Once each: a camper enrolled in both stands in the session asked for.
+      const campers = new Map<number, SessionCamperPerson>()
+      for (const attendee of attendees) {
+        const { person, session } = (attendee.expand ?? {}) as ExpandedAttendee
+        if (!person || (campers.has(person.cm_id) && session?.cm_id !== sessionId)) continue
+        campers.set(person.cm_id, {
+          ...person,
+          ...(session?.start_date && { session_start_date: session.start_date }),
+          ...(session?.cm_id && { session_cm_id: session.cm_id }),
+        })
+      }
+      return [...campers.values()]
     },
     ...(options?.enabled !== undefined && { enabled: options.enabled }),
   })

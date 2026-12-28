@@ -207,7 +207,7 @@ function RequestRowDesktop({
           </Chip>
         )}
       </div>
-      <div className={LOOK.cellPlain}>
+      <div className={LOOK.cellTarget}>
         <EditableRequestTarget
           requestType={request.request_type}
           currentPersonId={request.requestee_id}

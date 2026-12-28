@@ -1547,8 +1547,8 @@ export default function RequestReviewPanel({
                 <ul className="text-forest-700 dark:text-forest-300 ml-2 list-inside list-disc space-y-1">
                   <li>
                     <strong>Approve (✓):</strong> Confirms the match. An upload or the nightly sync
-                    can still decline or replace it, when the answer behind it changes or when
-                    either camper cancels or changes session
+                    can still decline or replace it, if the answer changes or either camper cancels
+                    or switches session
                   </li>
                   <li>
                     <strong>Reject (✗):</strong> Marks as invalid (wrong match, not attending, etc.)
@@ -1717,7 +1717,13 @@ export default function RequestReviewPanel({
           aria-labelledby="bulk-confirm-label"
         >
           {bulkConfirm.count > 0 && (
-            <p id="bulk-confirm-label" className="text-foreground mb-5 text-base font-medium">
+            <p
+              id="bulk-confirm-label"
+              className={clsx(
+                'text-foreground text-base font-medium',
+                bulkConfirm.unclear ? 'mb-2' : 'mb-5'
+              )}
+            >
               {bulkConfirm.action === 'approve'
                 ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
                 : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}

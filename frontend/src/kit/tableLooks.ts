@@ -279,6 +279,8 @@ const REQUEST_GRID = {
   cell: 'flex items-center justify-center gap-1 px-3 py-3',
   cellName: 'flex min-w-0 items-center gap-1.5 px-4 py-3',
   cellPlain: 'flex items-center px-4 py-3',
+  /** Who is asked for: the narrow right side leaves a name more room before it wraps. */
+  cellTarget: 'flex min-w-0 items-center py-3 pr-1 pl-4',
   cellMid: 'flex items-center justify-center px-4 py-3',
   cellStack: 'flex flex-col items-center justify-center gap-0.5 px-4 py-3',
   cellEnd: 'flex items-center justify-end px-4 py-3',
