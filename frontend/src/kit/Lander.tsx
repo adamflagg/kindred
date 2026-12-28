@@ -136,8 +136,8 @@ export type LanderFigureColumn =
   | 'needCabin'
 
 const FIGURE: Record<LanderFigureColumn, string> = {
-  campers: 'hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex',
-  cabins: 'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+  campers: 'hidden w-[240px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex',
+  cabins: 'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
   newRet:
     'text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex',
   pending: 'hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex',

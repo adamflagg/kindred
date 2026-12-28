@@ -88,7 +88,7 @@ function getRelationBadge(
 
 /**
  * Tiny boy/girl silhouettes — same SVGs the session-list page uses for the
- * sexDistribution counts (frontend/src/components/SessionList.tsx). Kept inline
+ * boys and girls counts (frontend/src/components/SessionList.tsx). Kept inline
  * so the visual stays in lockstep without an extra abstraction.
  */
 function GenderIcon({ gender }: { gender: string }) {

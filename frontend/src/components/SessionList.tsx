@@ -21,6 +21,7 @@ import { usePendingRequestCounts } from '../hooks/session/pendingRequests'
 import { Permission } from '../constants/permissions'
 import { filterToEnrolled } from '../utils/enrollment'
 import { queryKeys } from '../utils/queryKeys'
+import { camperArea, type CamperArea } from '../utils/camperArea'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { campToday, formatShortDate } from '../kit/dates'
 import { PageBand } from '../kit/PageBand'
@@ -57,7 +58,7 @@ interface SessionStatistics {
   assignedCampers: number
   unassignedCampers: number
   totalBunks: number
-  sexDistribution: { M: number; F: number }
+  areas: Record<CamperArea, number>
   ageGroups: { '7-9': number; '10-12': number; '13-15': number; '16+': number }
   newCampers: number
   returningCampers: number
@@ -228,6 +229,28 @@ function rowTileClass(status: SessionStatus, isEmbedded: boolean): string {
   return 'bg-forest-100 dark:bg-forest-800/60'
 }
 
+const inWords = new Intl.ListFormat('en-US', { type: 'conjunction' })
+
+const PERSON_BODY: Record<CamperArea, string> = {
+  boys: 'M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z',
+  girls: 'M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z',
+  'all-gender': 'M12 8c-3 0-5 1.5-5 3.2V16h2v6h6v-6h2v-4.8C17 9.5 15 8 12 8z',
+}
+
+function PersonIcon({ area, className }: { area: CamperArea; className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="12" cy="4" r="3" />
+      <path d={PERSON_BODY[area]} />
+    </svg>
+  )
+}
+
+/** The row's third figure, and its entry in the key. */
+const AllGenderIcon = ({ className = '' }: { className?: string }) => (
+  <PersonIcon area="all-gender" className={className} />
+)
+
 /**
  * Compact Session Row Component with hover expansion
  */
@@ -282,27 +305,35 @@ function SessionRow({
                   <span className="text-muted-foreground text-xs">placed</span>
                 </div>
                 <div className="flex items-center gap-1 text-xs">
-                  <svg
+                  <PersonIcon
+                    area="boys"
                     className="h-3.5 w-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <circle cx="12" cy="4" r="3" />
-                    <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
-                  </svg>
-                  <span className="text-muted-foreground tabular-nums">
-                    {stats.sexDistribution.M}
+                  />
+                  <span data-testid="session-boys" className="text-muted-foreground tabular-nums">
+                    {stats.areas.boys}
                   </span>
-                  <svg
+                  <PersonIcon
+                    area="girls"
                     className="ml-0.5 h-3.5 w-3.5 flex-shrink-0 text-pink-600 dark:text-pink-400"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <circle cx="12" cy="4" r="3" />
-                    <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
-                  </svg>
-                  <span className="text-muted-foreground tabular-nums">
-                    {stats.sexDistribution.F}
+                  />
+                  <span data-testid="session-girls" className="text-muted-foreground tabular-nums">
+                    {stats.areas.girls}
+                  </span>
+                  {/* Its width is kept on every row, so the boys and girls line up down the page. */}
+                  <span className="ml-0.5 flex w-[34px] flex-none items-center gap-1">
+                    {stats.hasAgSessions && (
+                      <>
+                        <AllGenderIcon
+                          className={`h-3.5 w-3.5 flex-shrink-0 ${KEY_ICON_TONE.purple}`}
+                        />
+                        <span
+                          data-testid="session-all-gender"
+                          className="text-muted-foreground tabular-nums"
+                        >
+                          {stats.areas['all-gender']}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
               </LanderFigure>
@@ -558,11 +589,18 @@ export default function SessionList() {
         // Cabins, not plans: one all-gender cabin can be planned under two of the session's all-gender sessions.
         const totalBunks = new Set(filteredBunkPlans.map((bp) => bp.bunk)).size
 
-        const sexDistribution = { M: 0, F: 0 }
+        // The board's own rule, so a row's figures are its board's.
+        const agSessionIds = new Set(agSessions.map((s) => s.id))
+        const inAgSession = new Set(
+          attendeeRows.filter((a) => agSessionIds.has(a.session)).map((a) => a.person || a.id)
+        )
+        const areas: Record<CamperArea, number> = { boys: 0, girls: 0, 'all-gender': 0 }
         attendees.forEach((attendee) => {
-          const sex = attendee.expand.person?.gender
-          if (sex === 'M') sexDistribution.M++
-          else if (sex === 'F') sexDistribution.F++
+          const area = camperArea(
+            attendee.expand.person?.gender,
+            inAgSession.has(attendee.person || attendee.id)
+          )
+          if (area) areas[area]++
         })
 
         const ageGroups = { '7-9': 0, '10-12': 0, '13-15': 0, '16+': 0 }
@@ -589,7 +627,7 @@ export default function SessionList() {
           assignedCampers,
           unassignedCampers,
           totalBunks,
-          sexDistribution,
+          areas,
           ageGroups,
           newCampers,
           returningCampers,
@@ -620,14 +658,26 @@ export default function SessionList() {
   // Group by status
   const groupedSessions = groupSessionsByStatus(sessionsWithStats)
 
-  // Aggregate stats
-  const totalCampers = sessionsWithStats.reduce(
-    (sum, s) => sum + (s.statistics?.totalCampers ?? 0),
-    0
-  )
-  const totalUnassigned = sessionsWithStats
-    .filter((s) => getSessionStatus(s) === 'upcoming')
-    .reduce((sum, s) => sum + (s.statistics?.unassignedCampers ?? 0), 0)
+  // A session whose figures failed: named on one line, and no total is shown that leaves its campers out.
+  const failed = sessionsWithStats.filter((_, i) => statisticsQueries[i]?.isLoadingError)
+  const refreshFailed = isRefetchError || statisticsQueries.some((q) => q.isRefetchError)
+  const retryFailed = () => {
+    if (isRefetchError) void refetch()
+    for (const query of statisticsQueries) if (query.isError) void query.refetch()
+  }
+
+  // Aggregate stats: the sum, or null while one of the sessions has no figures.
+  const sumOf = (
+    list: readonly SessionWithStats[],
+    figure: 'totalCampers' | 'unassignedCampers'
+  ): number | null =>
+    list.reduce<number | null>(
+      (sum, s) => (sum === null || !s.statistics ? null : sum + s.statistics[figure]),
+      0
+    )
+  const upcoming = sessionsWithStats.filter((s) => getSessionStatus(s) === 'upcoming')
+  const totalCampers = sumOf(sessionsWithStats, 'totalCampers')
+  const totalUnassigned = sumOf(upcoming, 'unassignedCampers')
 
   if (isLoading) {
     return <LoadingBlock>Loading sessions...</LoadingBlock>
@@ -662,7 +712,14 @@ export default function SessionList() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
+      {failed.length > 0 ? (
+        <FailedLine onRetry={retryFailed}>
+          Couldn&apos;t load the figures for{' '}
+          {inWords.format(failed.map((s) => getFormattedSessionName(s, allSessions)))}.
+        </FailedLine>
+      ) : (
+        refreshFailed && <FailedLine onRetry={retryFailed} />
+      )}
       {/* Forest Header */}
       <PageBand
         variant="lander"
@@ -672,16 +729,16 @@ export default function SessionList() {
         stats={
           <>
             <BandFigure
-              value={totalCampers}
+              value={totalCampers ?? '—'}
               label={
                 <>
                   <span className="hidden sm:inline">total </span>campers
                 </>
               }
             />
-            {totalUnassigned > 0 && (
+            {(upcoming.some((s) => failed.includes(s)) || (totalUnassigned ?? 0) > 0) && (
               <BandFigure
-                value={totalUnassigned}
+                value={totalUnassigned ?? '—'}
                 label={
                   <>
                     <span className="hidden sm:inline">need </span>bunking
@@ -767,6 +824,11 @@ export default function SessionList() {
             key: 'embedded',
             swatch: <KeySwatch shape="icon" icon={Clock} tone={KEY_ICON_TONE.amber} />,
             label: 'Embedded',
+          },
+          {
+            key: 'all-gender',
+            swatch: <KeySwatch shape="icon" icon={AllGenderIcon} tone={KEY_ICON_TONE.purple} />,
+            label: 'All-gender',
           },
         ]}
       />
