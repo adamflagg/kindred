@@ -31,11 +31,31 @@ export function goToLogin(): void {
 const UNSAVED_CHANGE_KEY = 'kindred.unsaved-change'
 
 /**
- * Remember, across the trip through /login, that the request the ended sign-in cut off was a
- * change and not a read, so LoginPage can say so. For this tab only.
+ * The API's POSTs that only check or preview: the server writes nothing for them, so losing one
+ * loses no change. Any other POST counts as a save. Name one here only when its route stores
+ * nothing at all: a debug parse and a solver run keep their answers, so they are not here.
  */
-export function noteUnsavedChange(method: string | undefined): void {
+export const CHECKS_SENT_AS_POST: readonly RegExp[] = [
+  /^\/api\/validate-bunking$/,
+  /^\/api\/solver\/pre-validate$/,
+  /^\/api\/debug\/parse-results-batch$/,
+  /^\/api\/debug\/parse-results-batch-dual$/,
+  /^\/api\/session-lineages\/plan$/,
+  /^\/api\/financial-aid\/requests\/[^/]+\/preview$/,
+  /^\/api\/financial-aid\/requests\/[^/]+\/award-type\/preview$/,
+  /^\/api\/financial-aid\/money\/[^/]+\/to-place\/[^/]+\/preview$/,
+  /^\/api\/financial-aid\/scenarios\/[^/]+\/evaluate$/,
+  /^\/api\/financial-aid\/scenarios\/[^/]+\/fit-to-budget$/,
+]
+
+/**
+ * Remember, across the trip through /login, that the request the ended sign-in cut off was a
+ * change and not a read or a check, so LoginPage can say so. For this tab only. Without its
+ * `url`, a POST counts as a change.
+ */
+export function noteUnsavedChange(method: string | undefined, url = ''): void {
   if (/^(get|head)$/i.test(method ?? 'GET')) return
+  if (/^post$/i.test(method ?? '') && CHECKS_SENT_AS_POST.some((check) => check.test(url))) return
   window.sessionStorage.setItem(UNSAVED_CHANGE_KEY, '1')
 }
 
