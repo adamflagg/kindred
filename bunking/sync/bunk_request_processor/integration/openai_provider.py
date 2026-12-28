@@ -64,6 +64,17 @@ def is_transient_error_string(error_str: str) -> bool:
     return any(pat in error_str.lower() for pat in TRANSIENT_ERROR_PATTERNS)
 
 
+# OpenAI's answer to a refused key can quote part of that key, so its text is never logged or passed on.
+KEY_REFUSED_ERRORS = (AuthenticationError, PermissionDeniedError)
+
+
+def _error_text(error: Exception) -> str:
+    """The error as it may be logged and kept: a refused key gives only the error's type."""
+    if isinstance(error, KEY_REFUSED_ERRORS):
+        return f"OpenAI refused the API key: {type(error).__name__}"
+    return str(error)
+
+
 logger = get_logger(__name__)
 
 
@@ -189,11 +200,13 @@ class OpenAIProvider(AIProvider):
             raise
 
         except Exception as e:
-            logger.error(f"V2 AI provider error: {e}\n{traceback.format_exc()}")
+            # A traceback ends with the error's own text, so a refused key gets none.
+            details = "" if isinstance(e, KEY_REFUSED_ERRORS) else f"\n{traceback.format_exc()}"
+            logger.error(f"V2 AI provider error: {_error_text(e)}{details}")
             return ParsedResponse(
                 requests=[],
                 confidence=0.0,
-                metadata={"error": str(e), "error_type": type(e).__name__},
+                metadata={"error": _error_text(e), "error_type": type(e).__name__},
             )
 
     async def batch_parse_requests(
@@ -564,11 +577,11 @@ class OpenAIProvider(AIProvider):
             raise
 
         except Exception as e:
-            logger.error(f"Disambiguation error: {e}")
+            logger.error(f"Disambiguation error: {_error_text(e)}")
             return ParsedResponse(
                 requests=[parsed_request],
                 confidence=0.0,
-                metadata={"phase": 3, "error": str(e)},
+                metadata={"phase": 3, "error": _error_text(e)},
             )
 
     def _format_candidates(self, candidates: list[dict[str, Any]]) -> str:
@@ -621,8 +634,7 @@ class OpenAIProvider(AIProvider):
             model = await self.client.models.retrieve(self.model)
         except NotFoundError:
             return ModelCheck(available=False, message=f"AI model {self.model} is not available from OpenAI")
-        except (AuthenticationError, PermissionDeniedError) as e:
-            # The error text can quote part of the key, so only its type travels into the run's error.
+        except KEY_REFUSED_ERRORS as e:
             return ModelCheck(
                 available=False, message=f"OpenAI refused the API key for model {self.model}: {type(e).__name__}"
             )

@@ -439,7 +439,7 @@ class TestModelPreflight:
     """The configured AI model is checked before a run, so a retired model cannot use up answers."""
 
     @staticmethod
-    async def _run(ai_provider, rows=None, needs_ai=True):
+    async def _run(ai_provider, rows=None, needs_ai=True, api_key="test-key-12345678"):
         """Run with a stand-in orchestrator that, like the real one, calls before_ai_parse only
         when some answer needs AI, and records whether its pipeline ran."""
         from bunking.sync.bunk_request_processor.process_requests import (
@@ -465,7 +465,7 @@ class TestModelPreflight:
         mock_orchestrator.process_requests = AsyncMock(side_effect=process)
         mock_orchestrator.pipeline_ran = pipeline_ran
         mock_orchestrator.close = AsyncMock()
-        mock_orchestrator.ai_config = {"api_key": "test-key-12345678", "provider": "openai", "model": "gpt-6-luna"}
+        mock_orchestrator.ai_config = {"api_key": api_key, "provider": "openai", "model": "gpt-6-luna"}
         mock_orchestrator.ai_provider = ai_provider
 
         with (
@@ -493,6 +493,24 @@ class TestModelPreflight:
         provider = Mock(spec=OpenAIProvider)
         provider.check_model = AsyncMock(return_value=check)
         return provider
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("api_key", "said"),
+        [("Zq7Xw2Kd9Rv4Tn6Bh3Mf", "set"), ("Zq7Xw2", "set"), ("", "not set"), (None, "not set")],
+        ids=["a key", "a short key", "an empty key", "no key"],
+    )
+    async def test_the_log_says_whether_a_key_is_set_and_shows_no_part_of_it(self, caplog, api_key, said):
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+
+        with caplog.at_level("DEBUG"):
+            await self._run(self._openai_provider(ModelCheck(available=True)), api_key=api_key)
+
+        [line] = [r.getMessage() for r in caplog.records if "AI config:" in r.getMessage()]
+        key = api_key or ""
+        parts = [key[i : i + 3] for i in range(len(key) - 2)]
+        assert [part for part in parts if part in caplog.text] == []
+        assert line.endswith(f"api_key={said}")
 
     @pytest.mark.asyncio
     async def test_unavailable_model_stops_the_run_before_any_answer_is_marked(self):

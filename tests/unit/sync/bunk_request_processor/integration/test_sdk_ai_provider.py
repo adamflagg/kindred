@@ -12,6 +12,7 @@ import pytest
 from openai import APIConnectionError, AuthenticationError, NotFoundError, PermissionDeniedError
 
 from bunking.sync.bunk_request_processor.core.models import (
+    ParsedRequest,
     RequestType,
 )
 from bunking.sync.bunk_request_processor.integration.ai_schemas import (
@@ -23,6 +24,7 @@ from bunking.sync.bunk_request_processor.integration.ai_schemas import (
 from bunking.sync.bunk_request_processor.integration.ai_service import (
     AIRequestContext,
 )
+from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
 
 
 class TestAISchemas:
@@ -1177,3 +1179,75 @@ class TestCheckModel:
 
         assert check.available is True
         assert "could not check" in check.warning
+
+
+class TestRefusedKeyStaysOutOfTheLog:
+    """OpenAI's answer to a refused key quotes the start and end of that key, so its text is never logged or kept."""
+
+    CONTEXT = AIRequestContext(
+        requester_name="Emma Johnson",
+        requester_cm_id=1000001,
+        session_cm_id=1000002,
+        year=2026,
+        additional_context={"csv_source_field": "bunk_with", "candidates": []},
+    )
+
+    @staticmethod
+    def _provider(error_type, status):
+        request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+        error = error_type(
+            "Incorrect API key provided: Zq7Xw2Kd********h3Mf",
+            response=httpx.Response(status, request=request),
+            body=None,
+        )
+        provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
+        provider._call_with_structured_output = AsyncMock(side_effect=error)
+        return provider
+
+    REFUSALS = pytest.mark.parametrize(
+        ("error_type", "status"), [(AuthenticationError, 401), (PermissionDeniedError, 403)]
+    )
+
+    @pytest.mark.asyncio
+    @REFUSALS
+    async def test_parsing(self, caplog, error_type, status):
+        with caplog.at_level("DEBUG"):
+            result = await self._provider(error_type, status).parse_request("Olivia", self.CONTEXT)
+
+        for text in (caplog.text, str(result.metadata)):
+            assert "Zq7" not in text
+            assert "3Mf" not in text
+            assert error_type.__name__ in text
+        assert result.metadata["error_type"] == error_type.__name__
+
+    @pytest.mark.asyncio
+    @REFUSALS
+    async def test_disambiguation(self, caplog, error_type, status):
+        parsed = ParsedRequest(
+            raw_text="Olivia",
+            request_type=RequestType.BUNK_WITH,
+            target_name="Olivia",
+            age_preference=None,
+            source_field="bunk_with",
+            confidence=0.9,
+            csv_position=1,
+            metadata={},
+        )
+        with caplog.at_level("DEBUG"):
+            result = await self._provider(error_type, status).disambiguate(parsed, self.CONTEXT)
+
+        for text in (caplog.text, str(result.metadata)):
+            assert "Zq7" not in text
+            assert "3Mf" not in text
+            assert error_type.__name__ in text
+
+    @pytest.mark.asyncio
+    async def test_any_other_error_keeps_its_text_and_traceback(self, caplog):
+        provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
+        provider._call_with_structured_output = AsyncMock(side_effect=ValueError("bad schema"))
+
+        result = await provider.parse_request("Olivia", self.CONTEXT)
+
+        assert result.metadata["error"] == "bad schema"
+        assert "bad schema" in caplog.text
+        assert "Traceback" in caplog.text
