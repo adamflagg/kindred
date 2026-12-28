@@ -192,7 +192,8 @@ export async function fetchSources(
 }
 
 /**
- * Name and spot of every place staff located by hand, this season or an earlier one.
+ * Name and spot of every place staff located by hand, this season or an earlier one,
+ * and of each school whose name several towns have: the one nearest its campers.
  */
 export async function fetchPlaceCoords(
   year: number,

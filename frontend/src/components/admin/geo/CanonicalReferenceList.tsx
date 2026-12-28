@@ -279,6 +279,7 @@ function CanonicalRow({
       {isExpanded && sourcesData?.sources && (
         <ExpandedSources
           entry={entry}
+          category={category}
           sourcesData={sourcesData}
           onReassignSource={onReassignSource}
           onApprove={onApprove}
@@ -295,8 +296,19 @@ function CanonicalRow({
 // ExpandedSources -- source variant list inside an expanded row
 // ---------------------------------------------------------------------------
 
+/**
+ * What a family typed is the name it stands under, so there is nothing to take out of it. A saved name
+ * ignores capitals. A city's name has its state, which families type in a box of its own.
+ */
+function isTheNameItself(typed: string, entry: CanonicalEntry, category: GeoCategory): boolean {
+  const name = entry.canonical_name.toLowerCase()
+  const spelling = typed.trim().toLowerCase()
+  return spelling === name || (category === 'city' && spelling === name.replace(/, [a-z]{2}$/, ''))
+}
+
 interface ExpandedSourcesProps {
   entry: CanonicalEntry
+  category: GeoCategory
   sourcesData: SourcesResponse
   onReassignSource: (originalValue: string) => void
   onApprove?: ((entry: CanonicalEntry) => void) | undefined
@@ -307,6 +319,7 @@ interface ExpandedSourcesProps {
 
 function ExpandedSources({
   entry,
+  category,
   sourcesData,
   onReassignSource,
   onApprove,
@@ -323,7 +336,7 @@ function ExpandedSources({
       </div>
       <div className="space-y-1">
         {sourcesData.sources.map((src) => {
-          const isFuzzy = src.confidence < 1.0
+          const canFix = src.confidence < 1 || !isTheNameItself(src.original_value, entry, category)
           return (
             <div
               key={src.original_value}
@@ -343,7 +356,7 @@ function ExpandedSources({
                     .join(' \u00b7 ')}
                 </span>
               )}
-              {isFuzzy && (
+              {canFix && (
                 <button
                   type="button"
                   className={`${KIT_LINK_SM} ml-1 inline-flex shrink-0 items-center gap-1`}

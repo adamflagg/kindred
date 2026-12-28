@@ -13,7 +13,7 @@ that school without a level. And some listed names are longer than what anybody 
 import json
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from functools import cache
 from importlib.resources import files
@@ -21,7 +21,7 @@ from statistics import median
 from typing import NamedTuple
 
 from bunking.geo_normalizer.known_schools import ALSO_CALLED, CALLED, EITHER_OF_TWO
-from bunking.geo_normalizer.names import is_same_name, is_same_school, is_same_word, split_school
+from bunking.geo_normalizer.names import is_other_level, is_same_name, is_same_word, split_school
 from bunking.geo_normalizer.normalizer import (
     _load_school_lookup,
     _load_school_words,
@@ -87,6 +87,10 @@ class SchoolMap:
             self._run_together["".join(words)].add(i)
             for word in words:
                 self._with_word[word].add(i)
+        self._called: dict[str, set[Place]] = defaultdict(set)
+        for place in self._places:
+            for name in {place.name, _first_name_first(place.name)}:
+                self._called[name].add(place)
         self._real_words = _load_school_words() | self._with_word.keys()
 
     def name_near(self, typed: str, name: str, town: str) -> str | None:
@@ -122,15 +126,52 @@ class SchoolMap:
             return None
         fit = fits[0]
         own_town = state == "CA" and self._places[fit].town.lower() == town_name.lower()
-        if any(i != fit and km <= (NEAR_KM if own_town else NEAR_ANOTHER_TOWN_KM) for i, km in away.items()):
+        short_name = self._is_short_for(fit, words)
+        if any(
+            i != fit
+            and km <= (NEAR_KM if own_town else NEAR_ANOTHER_TOWN_KM)
+            # "Lincoln High" is no reason to think of Oakland's Lincoln Elementary
+            and not (short_name and levels and self._parts[i][1] and levels.isdisjoint(self._parts[i][1]))
+            for i, km in away.items()
+        ):
             return None
 
         listed, listed_levels = self._places[fit].name, self._parts[fit][1]
-        if self._is_short_for(fit, words):
+        if short_name:
             return listed if self._is_short_for(fit, words, levels) else None
         if bool(levels) == bool(listed_levels):
             return None
         return _stored_name(listed, answer, listed_levels)
+
+    def has_several(self, name: str) -> bool:
+        """Schools in more than one spot are called `name`."""
+        return len({place.at for place in self._called.get(name, ())}) > 1
+
+    def nearest_place(self, name: str, towns: Iterable[str]) -> Place | None:
+        """Of several schools called `name`, the one that most of the campers from these towns ("City, ST") live nearest.
+
+        None when the name has one place, or no camper lives near one: there is nothing to choose, or to choose by.
+        """
+        if not self.has_several(name):
+            return None
+        places = self._called[name]
+        campers: dict[Place, int] = defaultdict(int)
+        away: dict[Place, float] = defaultdict(float)
+        for town, count in Counter(towns).items():
+            town_name, _, state = town.rpartition(", ")
+            centre = self.spot_of(town)
+            if state != "CA" or centre is None:  # the list is California's
+                continue
+            # A school in the campers' own town comes before one just over its border
+            elsewhere, _, nearest = min(
+                (place.town.lower() != town_name.lower(), _km(centre, place.at), place) for place in places
+            )
+            if elsewhere and self.km_from(town, nearest.at) > NEAR_ANOTHER_TOWN_KM:
+                continue  # theirs is one the list lacks, or they moved
+            campers[nearest] += count
+            for place in places:
+                away[place] += count * _km(centre, place.at)
+        return max(sorted(campers), key=lambda place: (campers[place], -away[place]), default=None)
 
     def spot_of(self, town: str) -> Coords | None:
         """The centre of "City, ST", or the middle of its listed schools when the towns lack it."""
@@ -160,7 +201,7 @@ class SchoolMap:
     def _is_called(self, i: int, words: list[str]) -> bool:
         """The same words in the same order: "Park Century" is not "Century Park"."""
         name = self._places[i].name
-        for spelling in (name, _LAST_NAME_FIRST.sub(r"\2 \1\3", name)):
+        for spelling in (name, _first_name_first(name)):
             listed = split_school(spelling)[0]
             if "".join(listed) == "".join(words):
                 return True
@@ -202,13 +243,19 @@ class SchoolMap:
         return spots
 
 
+def _first_name_first(name: str) -> str:
+    return _LAST_NAME_FIRST.sub(r"\2 \1\3", name)
+
+
 def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
     """The name the school's other spellings are stored under, so that this one lands on the same row."""
     lookup, _ = _load_school_lookup()
+    words = sorted(split_school(listed)[0])
     for level in sorted(levels):
         # What a family that did write the level gets
         stored = normalize_school_value(f"{answer} {level}")
-        if stored.lower() in lookup and is_same_school(stored, listed, _load_school_words()):
+        # Spelled another way it is a far school that reads like this one: Parkside, not Park Side
+        if stored.lower() in lookup and sorted(split_school(stored)[0]) == words and not is_other_level(stored, listed):
             return stored
     return normalize_school_value(listed)
 

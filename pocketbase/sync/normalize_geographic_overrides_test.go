@@ -34,7 +34,7 @@ type geoSeason struct {
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
-// typed value -> group name. A value not in it comes back as typed, and a US
+// typed value -> group name, "" for one that is no answer. A value not in it comes back as typed, and a US
 // city gets its state, as the real matcher does, unless its group name has one.
 func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	t.Helper()
@@ -64,6 +64,9 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 		for _, v := range req.Values {
 			name := v.Value
 			if group, ok := groups[v.Value]; ok {
+				if group == "" {
+					continue // it names no place, and the matcher leaves it out
+				}
 				name = group
 			}
 			if req.Category == categoryCity && !strings.Contains(name, ", ") {

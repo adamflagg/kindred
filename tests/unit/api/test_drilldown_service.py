@@ -784,6 +784,31 @@ class TestSchoolBreakdownNormalized:
         assert person_ids == expected_person_ids
 
     @pytest.mark.asyncio
+    async def test_a_no_answer_is_not_shown_as_a_camper_s_school(
+        self,
+        drilldown_service: DrilldownService,
+        mock_repository: Mock,
+        sample_sessions: dict[int, Mock],
+        persons_with_schools: dict[int, Mock],
+    ) -> None:
+        persons_with_schools[101].school = "n/a"
+        persons_with_schools[101].normalized_school = ""
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_persons.return_value = persons_with_schools
+        mock_repository.fetch_attendees.return_value = [
+            create_mock_attendee(person_id, sample_sessions[1001], 2026) for person_id in (101, 103)
+        ]
+
+        async def listed(breakdown_type: str, value: str) -> list[str | None]:
+            campers = await drilldown_service.get_attendees_for_breakdown(
+                year=2026, breakdown_type=breakdown_type, breakdown_value=value
+            )
+            return [camper.school for camper in campers]
+
+        assert await listed("session", "1001") == [None, "Mark Day School"]
+        assert await listed("school", "n/a") == []
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("normalized", "clicked", "expected"),
         [

@@ -14546,7 +14546,7 @@ export type PipelineTracesByCamperResponse = {
 /**
  * PlaceCoords
  *
- * A place staff located by hand: its name and its spot, and nothing about who saved it or why.
+ * Where the map draws a place: its name and its spot, and nothing about who saved it or why.
  */
 export type PlaceCoords = {
   /**

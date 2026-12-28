@@ -184,7 +184,7 @@ async def get_place_coords(
     year: int = Query(..., description="Season; spots saved in earlier seasons carry over", ge=2000, le=2100),
     user: AuthUser = Depends(get_current_user),
 ) -> list[PlaceCoords]:
-    """Name and spot of every place staff located by hand.
+    """Name and spot of every place staff located by hand, and of each school whose name several towns have.
 
     Open to anyone signed in, like the Geographic page that draws them. The full rows
     (`/overrides`) need metrics.geo.

@@ -58,7 +58,8 @@ type townQuestions struct {
 
 func (q *townQuestions) ask(answer, town string) {
 	entry, ok := q.stored[answer]
-	if !ok || town == "" || q.decided[strings.ToLower(answer)] || q.decided[strings.ToLower(entry.Canonical)] {
+	if !ok || entry.Canonical == "" || town == "" ||
+		q.decided[strings.ToLower(answer)] || q.decided[strings.ToLower(entry.Canonical)] {
 		return
 	}
 	q.asked[answerTownKey{answer, town}] = townAnswer{Value: answer, Name: entry.Canonical, Town: town}
