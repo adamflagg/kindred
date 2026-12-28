@@ -393,61 +393,6 @@ class DebugParseRepository:
             logger.warning(f"Failed to get production fallback: {e}")
             return None
 
-    def check_parse_status(self, original_request_id: str) -> tuple[bool, bool]:
-        """Check if parse results exist in debug and/or production.
-
-        Args:
-            original_request_id: ID of the original_bunk_requests record
-
-        Returns:
-            Tuple of (has_debug_result, has_production_result)
-        """
-        has_debug = False
-        has_production = False
-
-        try:
-            # Check debug_parse_results
-            debug_result = self.pb.collection(self.COLLECTION_NAME).get_list(
-                per_page=1,
-                query_params={
-                    "filter": f'original_request = "{pb_escape(original_request_id)}"',
-                },
-            )
-            has_debug = len(debug_result.items) > 0
-
-            # Check bunk_requests directly (production)
-            # Load original request to get requester cm_id and content
-            orig_result = self.pb.collection("original_bunk_requests").get_one(
-                original_request_id,
-                query_params={"expand": "requester"},
-            )
-
-            if orig_result:
-                requester = None
-                if hasattr(orig_result, "expand") and orig_result.expand:
-                    requester = orig_result.expand.get("requester")
-
-                if requester:
-                    requester_cm_id = getattr(requester, "cm_id", None)
-                    original_text = getattr(orig_result, "content", None)
-                    field_type = getattr(orig_result, "field", None)
-
-                    if requester_cm_id and original_text:
-                        # Normalize content to match bunk_requests.original_text
-                        text_to_match = _normalize_content_for_matching(original_text, field_type)
-
-                        filter_str = f'requester_id = {requester_cm_id} && original_text = "{pb_escape(text_to_match)}"'
-
-                        prod_result = self.pb.collection("bunk_requests").get_list(
-                            per_page=1, query_params={"filter": filter_str}
-                        )
-                        has_production = len(prod_result.items) > 0
-
-        except Exception as e:
-            logger.warning(f"Failed to check parse status: {e}")
-
-        return has_debug, has_production
-
     def check_parse_status_batch(self, original_request_ids: list[str]) -> dict[str, tuple[bool, bool]]:
         """Check parse status for multiple original requests in batch.
 

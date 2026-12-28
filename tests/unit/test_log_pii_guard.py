@@ -65,11 +65,6 @@ NAME_LIKE_VARIABLES = frozenset({"name", "target"})
 # (path, enclosing function, identifier) -> why that use is not a person.
 EXEMPT: dict[tuple[str, str, str], str] = {
     (
-        "bunking/sync/bunk_request_processor/integration/provider_factory.py",
-        "register_provider",
-        "name",
-    ): "an AI provider's registry key",
-    (
         "bunking/sync/bunk_request_processor/orchestrator/orchestrator.py",
         "_validate_target_names_in_source",
         "target",

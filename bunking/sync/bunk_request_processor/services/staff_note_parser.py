@@ -117,36 +117,3 @@ def parse_multi_staff_notes(note_text: str | None) -> list[dict[str, Any]]:
             parsed_notes.append({"content": entry, "staff": None, "timestamp": None})
 
     return parsed_notes
-
-
-def extract_content_and_staff_metadata(note_text: str | None) -> tuple[str, dict[str, Any] | None]:
-    """
-    High-level function to extract content and staff metadata from notes.
-
-    Parses multi-line notes, joins content, and extracts the most recent
-    staff attribution.
-
-    Args:
-        note_text: The note text to parse
-
-    Returns:
-        Tuple of (cleaned_content, staff_metadata)
-        - cleaned_content: Joined content from all note entries
-        - staff_metadata: Dict with 'staff_name', 'timestamp' from most recent entry
-    """
-    if not note_text:
-        return "", None
-
-    parsed_notes = parse_multi_staff_notes(note_text)
-
-    # Join all content
-    content = " | ".join(n["content"] for n in parsed_notes if n["content"])
-
-    # Extract staff metadata from most recent entry with staff attribution
-    staff_entries = [n for n in parsed_notes if n["staff"]]
-    staff_metadata = None
-    if staff_entries:
-        # Use the most recent staff entry (last in list)
-        staff_metadata = {"staff_name": staff_entries[-1]["staff"], "timestamp": staff_entries[-1]["timestamp"]}
-
-    return content, staff_metadata

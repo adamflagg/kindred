@@ -328,7 +328,7 @@ Unified processor for all 5 bunk request field types:
 | ------------------------ | -------------------------------------------------------------------- |
 | `orchestrator/`          | Main coordination logic, routes AI vs direct parse                   |
 | `services/`              | Phase 1 (AI Parse), Phase 2 (Local Match), Phase 3 (AI Disambiguate) |
-| `integration/`           | AI providers, original_requests_loader, adapters                     |
+| `integration/`           | AI providers, original_requests_loader                               |
 | `resolution/strategies/` | Exact, fuzzy, phonetic, school-based matching                        |
 | `data/repositories/`     | PocketBase data access layer                                         |
 | `validation/`            | Request validation rules                                             |
@@ -643,8 +643,8 @@ nightly sync stops deleting what CampMinder stops returning.
   and the Jotform admin tabs. A picker still keeps the selection being viewed (the board's session
   switcher, the Analytics session picker, the weekend switcher), or it would hold a value matching
   no option. A read of one record by id is never filtered, with one exception:
-  `PersonRepository`'s by-id lookups (`find_by_cm_id`, `bulk_find_by_cm_ids`) resolve a requester
-  or a named target for a match, so they never return a retired person. A list other screens
+  `PersonRepository`'s by-id lookup (`find_by_cm_id`) resolves a requester
+  or a named target for a match, so it never returns a retired person. A list other screens
   also look sessions up in stays whole and is filtered only where the options are drawn: the
   weekend list (a retired weekend still opens from its link and is marked on the lander), the
   sessions cache, Analytics' session groups, the solver session list and last year's sessions in

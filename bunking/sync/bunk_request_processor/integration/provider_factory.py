@@ -136,16 +136,6 @@ class MockProvider(AIProvider):
 class ProviderFactory:
     """Factory for creating AI providers"""
 
-    def __init__(self) -> None:
-        self.providers: dict[str, type[AIProvider]] = {
-            "mock": MockProvider,
-        }
-
-    def register_provider(self, name: str, provider_class: type[AIProvider]) -> None:
-        """Register a custom provider"""
-        self.providers[name] = provider_class
-        logger.info(f"Registered provider: {name}")
-
     def create(self, config: AIServiceConfig) -> AIProvider:
         """Create a provider instance.
 
@@ -193,10 +183,3 @@ class ProviderFactory:
         )
 
         return self.create(config)
-
-
-# Convenience function
-def create_provider(config: AIServiceConfig) -> AIProvider:
-    """Create a provider using the default factory"""
-    factory = ProviderFactory()
-    return factory.create(config)

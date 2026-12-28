@@ -653,7 +653,7 @@ class SocialGraph:
         """
         score = 0.0
 
-        # Mutual request bonus (hybrid: provided by caller from ReciprocalDetector or DB query)
+        # Mutual request bonus (hybrid: provided by caller, from the batch or a DB query)
         if has_mutual_request:
             score += config.get("mutual_request_bonus", 10)
 
@@ -736,7 +736,7 @@ class SocialGraph:
         3. Confidence >= min_confidence_for_auto_resolve (0.85)
 
         Architecture: Option 2 (Hybrid)
-        - mutual_request_cm_ids provided by caller (from ReciprocalDetector + DB query)
+        - mutual_request_cm_ids provided by caller (from the batch + DB query)
         - Graph stays pure (informational relationships only)
 
         PARITY FIX: Always returns ranked candidates so Phase 3 gets TOP 5 by

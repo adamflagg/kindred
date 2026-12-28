@@ -4,7 +4,7 @@ These tests define the expected behavior for smart resolution that
 can skip AI disambiguation when social signals are strong enough.
 
 Architecture Decision: Option 2 (Hybrid)
-- In-batch mutual detection via ReciprocalDetector
+- In-batch mutual requests passed in by the caller
 - DB query for cross-run mutual requests
 - Graph stays pure (informational relationships only)"""
 
@@ -15,7 +15,6 @@ import pytest
 
 from bunking.sync.bunk_request_processor.core.models import (
     Person,
-    RequestStatus,
     RequestType,
 )
 
@@ -522,87 +521,6 @@ class TestSmartResolveCandidates:
         assert result is not None
         auto_result, ranked_candidates = result
         assert auto_result is None
-
-
-class TestMutualRequestDetection:
-    """Tests for mutual request detection (hybrid approach).
-
-    Option 2 (Hybrid) architecture:
-    - In-batch mutual requests: detected by ReciprocalDetector
-    - Cross-run mutual requests: detected by DB query via bunk_requests table
-
-    This differs from monolith which includes request edges in the graph.
-    """
-
-    def test_check_reciprocal_for_pair_in_batch(self):
-        """ReciprocalDetector should detect mutual requests in current batch."""
-        from bunking.sync.bunk_request_processor.core.models import BunkRequest
-        from bunking.sync.bunk_request_processor.processing.reciprocal_detector import (
-            ReciprocalDetector,
-        )
-
-        detector = ReciprocalDetector()
-
-        # Create mutual requests: 100 wants 200, 200 wants 100
-        request_a = BunkRequest(
-            requester_cm_id=100,
-            requested_cm_id=200,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            year=2025,
-            is_first_requested=True,
-            confidence_score=0.9,
-            source_field="bunk_request_form",
-            csv_position=0,
-            status=RequestStatus.PENDING,
-            metadata={},
-        )
-        request_b = BunkRequest(
-            requester_cm_id=200,
-            requested_cm_id=100,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            year=2025,
-            is_first_requested=True,
-            confidence_score=0.9,
-            source_field="bunk_request_form",
-            csv_position=0,
-            status=RequestStatus.PENDING,
-            metadata={},
-        )
-
-        pairs = detector.detect_reciprocals([request_a, request_b])
-
-        assert len(pairs) == 1
-        assert pairs[0].is_mutual
-
-    def test_no_mutual_request_detection(self):
-        """Should not detect mutual request when only one-way."""
-        from bunking.sync.bunk_request_processor.core.models import BunkRequest
-        from bunking.sync.bunk_request_processor.processing.reciprocal_detector import (
-            ReciprocalDetector,
-        )
-
-        detector = ReciprocalDetector()
-
-        # Only 100 wants 200, not vice versa
-        request_a = BunkRequest(
-            requester_cm_id=100,
-            requested_cm_id=200,
-            request_type=RequestType.BUNK_WITH,
-            session_cm_id=1000002,
-            year=2025,
-            is_first_requested=True,
-            confidence_score=0.9,
-            source_field="bunk_request_form",
-            csv_position=0,
-            status=RequestStatus.PENDING,
-            metadata={},
-        )
-
-        pairs = detector.detect_reciprocals([request_a])
-
-        assert len(pairs) == 0
 
 
 class TestPhase2SmartResolutionIntegration:

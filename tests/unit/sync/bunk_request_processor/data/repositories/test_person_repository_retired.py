@@ -63,7 +63,6 @@ def repo(pb: MagicMock) -> PersonRepository:
         pytest.param(lambda r: r.find_by_normalized_name("olivia chen"), id="find_by_normalized_name_any_year"),
         pytest.param(lambda r: r.get_all_for_phonetic_matching(year=2026), id="phonetic_pool"),
         pytest.param(lambda r: r.get_all_for_phonetic_matching(), id="phonetic_pool_any_year"),
-        pytest.param(lambda r: list(r.bulk_find_by_cm_ids([1000004, 1000006]).values()), id="bulk_find_by_cm_ids"),
     ],
 )
 def test_a_name_search_offers_the_live_person_and_never_the_retired_copy(repo: PersonRepository, search: Any) -> None:
@@ -84,16 +83,8 @@ def test_a_live_person_is_still_found_by_their_campminder_id(repo: PersonReposit
     assert found.cm_id == 1000006
 
 
-def test_a_session_roster_offers_only_its_live_people(repo: PersonRepository, pb: MagicMock) -> None:
-    session = SimpleNamespace(cm_id=1000101)
-    attendees = [SimpleNamespace(person_id=p, expand={"session": session}) for p in (1000004, 1000006)]
-    pb.collection.return_value.get_full_list.return_value = attendees
-    assert [p.cm_id for p in repo.find_by_session(1000101, 2026)] == [1000006]
-
-
-# The same person across seasons: a retired 2025 row and a live 2026 row. The by-id fallbacks read every year and
-# keep only one row (find_by_cm_id) or a page the size of the id list (bulk, session), so the retired row must never
-# take the slot the live row needs. A PocketBase stand-in that honours the live clause, as PocketBase does.
+# The same person across seasons: a retired 2025 row and a live 2026 row. The by-id fallback reads every year and
+# keeps only one row (find_by_cm_id), so the retired row must never take the slot the live row needs. A PocketBase stand-in that honours the live clause, as PocketBase does.
 STALE_2025 = SimpleNamespace(**{**vars(_record(1000006, "Olivia", "Chen", RETIRED_ON)), "year": 2025})
 
 
@@ -103,21 +94,10 @@ def _honours_live_clause(per_page: int, query_params: dict[str, Any]) -> SimpleN
     return SimpleNamespace(items=items[:per_page], total_pages=1)
 
 
-@pytest.mark.parametrize(
-    "lookup",
-    [
-        pytest.param(lambda r: [r.find_by_cm_id(1000006)], id="find_by_cm_id"),
-        pytest.param(lambda r: list(r.bulk_find_by_cm_ids([1000006]).values()), id="bulk_find_by_cm_ids"),
-        pytest.param(lambda r: r.find_by_session(1000101, 2026), id="find_by_session"),
-    ],
-)
 def test_a_by_id_lookup_finds_the_live_row_when_an_older_season_row_is_retired(
-    repo: PersonRepository, pb: MagicMock, lookup: Any
+    repo: PersonRepository, pb: MagicMock
 ) -> None:
-    session = SimpleNamespace(cm_id=1000101)
-    pb.collection.return_value.get_full_list.return_value = [
-        SimpleNamespace(person_id=1000006, expand={"session": session})
-    ]
     pb.collection.return_value.get_list.side_effect = _honours_live_clause
-    found = lookup(repo)
-    assert [p.cm_id for p in found if p is not None] == [1000006]
+    found = repo.find_by_cm_id(1000006)
+    assert found is not None
+    assert found.cm_id == 1000006

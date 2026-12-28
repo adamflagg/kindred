@@ -154,9 +154,6 @@ class TestFullPipelineTracing:
         orch._prepare_for_conflict_detection = MagicMock(return_value=[])  # type: ignore[method-assign]
         orch._create_bunk_requests = AsyncMock(return_value=([], set()))  # type: ignore[method-assign]
 
-        # Mock cache monitor
-        orch.cache_monitor = None
-
         # Mock staff name detection
         orch.staff_name_detector = MagicMock()
         orch.staff_name_detector.build_global_set = MagicMock(return_value=set())

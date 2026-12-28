@@ -9,8 +9,8 @@ Owner ruling OD-08 = (a), "the mix" (2026-12-08):
 - MARKED where staff read what happened: detail pages, history, past-season lists ("Not in CM since
   <date>"), from the `retired_at` the API passes through as stored.
 - A lookup of one record by id stays unfiltered, so history still resolves. The one exception is bunk-request
-  matching's `PersonRepository.find_by_cm_id` / `bulk_find_by_cm_ids`: they resolve a requester or a named target to
-  match, a choice, so they never return a retired person.
+  matching's `PersonRepository.find_by_cm_id`: it resolves a requester or a named target to match, a choice, so it never
+  returns a retired person.
 """
 
 from __future__ import annotations

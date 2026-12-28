@@ -14,57 +14,8 @@ Example:
 import pytest
 
 from bunking.sync.bunk_request_processor.services.staff_note_parser import (
-    extract_content_and_staff_metadata,
     parse_multi_staff_notes,
 )
-
-
-class TestStaffMetadataExtraction:
-    """Test staff metadata extraction functions."""
-
-    def test_extract_single_staff_metadata(self):
-        """Single entry should extract staff_name and timestamp."""
-        note = "Do not bunk with Emma JORDAN RIVERS (May 30 2024 2:18PM)"
-
-        content, metadata = extract_content_and_staff_metadata(note)
-
-        assert content == "Do not bunk with Emma"
-        assert metadata is not None
-        assert metadata["staff_name"] == "Jordan Rivers"
-        assert metadata["timestamp"] == "May 30 2024 2:18PM"
-
-    def test_extract_multiple_staff_metadata_uses_most_recent(self):
-        """Multiple staff entries should return the most recent (last) staff."""
-        note = "First note STAFF ONE (Jan 1 2025 1:00PM)\nSecond note STAFF TWO (Jan 2 2025 2:00PM)"
-
-        content, metadata = extract_content_and_staff_metadata(note)
-
-        # Content should be joined
-        assert "First note" in content
-        assert "Second note" in content
-        # Staff should be from the most recent entry (last in list)
-        assert metadata is not None
-        assert metadata["staff_name"] == "Staff Two"
-        assert "Jan 2 2025" in metadata["timestamp"]
-
-    def test_extract_no_staff_metadata(self):
-        """Entry without staff signature returns None metadata."""
-        note = "Plain note without staff signature"
-
-        content, metadata = extract_content_and_staff_metadata(note)
-
-        assert content == note
-        assert metadata is None
-
-    def test_extract_empty_input(self):
-        """Empty input returns empty content and None metadata."""
-        content, metadata = extract_content_and_staff_metadata("")
-        assert content == ""
-        assert metadata is None
-
-        content, metadata = extract_content_and_staff_metadata(None)
-        assert content == ""
-        assert metadata is None
 
 
 class TestParseMultiStaffNotesMetadata:
