@@ -504,16 +504,20 @@ describe('RetentionOverview session charts with many sessions', () => {
   ])('gives each chart its own row with %i and %i sessions', (now, before) => {
     const grid = showWith(now, before)
     expect(grid).toHaveClass('grid')
-    expect(grid).not.toHaveClass('lg:grid-cols-2')
+    expect(grid?.className).not.toMatch(/:grid-cols-2/)
   })
 
   it('keeps the two side by side while every bar has room for its figures', () => {
-    expect(showWith(9, 9)).toHaveClass('grid', 'lg:grid-cols-2')
+    expect(showWith(9, 9)).toHaveClass('grid', 'xl:grid-cols-2')
+  })
+
+  it('puts them one under the other in a window narrower than 1280px, where 9 bars have no such room', () => {
+    expect(showWith(9, 9)?.className).not.toMatch(/(sm|md|lg):grid-cols-/)
   })
 })
 
 describe('RetentionOverview places well above or below the overall rate', () => {
-  it('tells each box the overall rate its places are measured against', () => {
+  beforeEach(() => {
     const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
     useRetentionMetricsMock.mockReturnValue({
       data: {
@@ -526,7 +530,21 @@ describe('RetentionOverview places well above or below the overall rate', () => 
       isLoading: false,
       error: null,
     })
+  })
+
+  it('tells each box the overall rate its places are measured against', () => {
     render(<RetentionOverview />)
     expect(screen.getAllByText('beside 0.4634')).toHaveLength(4)
+  })
+
+  // Beside its box, a chart of 15 places in a window under 1280px has columns narrower than the figures over its bars
+  it('puts each box under its chart until the window is 1280px wide', () => {
+    render(<RetentionOverview />)
+    for (const box of screen.getAllByText('beside 0.4634')) {
+      const row = box.parentElement
+      expect(row).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-3')
+      expect(row?.innerHTML).toMatch(/xl:col-span-[23]/)
+      expect(row?.outerHTML).not.toMatch(/(sm|md|lg):(grid-cols|col-span)-/)
+    }
   })
 })

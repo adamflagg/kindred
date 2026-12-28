@@ -61,3 +61,15 @@ describe('OutlierSection is a comparison with the overall rate, not a change', (
     expect(container.innerHTML).not.toMatch(/forest|green|emerald|red-/)
   })
 })
+
+describe('OutlierSection with a long name', () => {
+  it('runs the name onto a second line and never cuts it', () => {
+    const name = 'Congregation Beth Example of the Northern Hills and the Coast'
+    const long = [{ ...outliers[0], name }] as RetentionOutlier[]
+    render(<OutlierSection outliers={long} max={5} overallRate={0.4634} />)
+    const shown = screen.getByText(name)
+    expect(shown).not.toHaveClass('truncate')
+    // One long word breaks too, instead of pushing the chip out of the box
+    expect(shown).toHaveClass('min-w-0', 'break-words')
+  })
+})

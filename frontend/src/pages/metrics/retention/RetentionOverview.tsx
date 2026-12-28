@@ -71,7 +71,7 @@ import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 // shorter names on the axis; a session name the angled axis would still cut off
 // writes its tiny form (OD-51). City and region names are left as they are.
 
-/** A half row draws 9 columns of about 55px; a bar's figures ("+71.4 · 12") need about 50. */
+/** From 1280px, a half row draws 9 columns of about 53px; a bar's figures ("+71.4 · 12") need about 50. */
 const HALF_ROW_MAX_SESSIONS = 9
 
 export default function RetentionOverview() {
@@ -478,7 +478,7 @@ export default function RetentionOverview() {
           className={`grid grid-cols-1 gap-6 ${
             Math.max(sessionBars.length, priorSessionBars.length) > HALF_ROW_MAX_SESSIONS
               ? ''
-              : 'lg:grid-cols-2'
+              : 'xl:grid-cols-2'
           }`}
         >
           {sessionBars.length > 0 && (
@@ -531,10 +531,11 @@ export default function RetentionOverview() {
           )}
         </div>
 
-        {/* Row 5: City chart + outliers */}
+        {/* Row 5: City chart + outliers. In these rows the box goes beside its chart from 1280px only: in two thirds of a
+            narrower window, 15 columns are narrower than the figures over their bars */}
         {cityBars.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" data-tour="retention-geographic">
-            <div className={cityOutliers.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" data-tour="retention-geographic">
+            <div className={cityOutliers.length > 0 ? 'xl:col-span-2' : 'xl:col-span-3'}>
               <CssVerticalRetentionBarChart
                 data={cityBars}
                 title="Retention by City (Top 15)"
@@ -555,8 +556,8 @@ export default function RetentionOverview() {
 
         {/* Row 6: School chart + outliers */}
         {schoolBars.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className={schoolOutliers.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div className={schoolOutliers.length > 0 ? 'xl:col-span-2' : 'xl:col-span-3'}>
               <CssVerticalRetentionBarChart
                 data={schoolBars}
                 title="Retention by School (Top 15)"
@@ -578,8 +579,8 @@ export default function RetentionOverview() {
 
         {/* Row 7: Synagogue chart + outliers */}
         {synagogueBars.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className={synagogueOutliers.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div className={synagogueOutliers.length > 0 ? 'xl:col-span-2' : 'xl:col-span-3'}>
               <CssVerticalRetentionBarChart
                 data={synagogueBars}
                 title="Retention by Synagogue (Top 15)"
@@ -601,8 +602,8 @@ export default function RetentionOverview() {
 
         {/* Row 8: Region chart + outliers */}
         {regionBars.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className={regionOutliers.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div className={regionOutliers.length > 0 ? 'xl:col-span-2' : 'xl:col-span-3'}>
               <CssVerticalRetentionBarChart
                 data={regionBars}
                 title="Retention by Region"

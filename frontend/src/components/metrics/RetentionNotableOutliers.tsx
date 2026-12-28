@@ -36,7 +36,9 @@ export function OutlierSection({
           <li key={o.name} className="flex items-start justify-between gap-2 py-2">
             <div className="min-w-0">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-foreground truncate text-sm font-medium">{o.name}</span>
+                <span className="text-foreground min-w-0 text-sm font-medium break-words">
+                  {o.name}
+                </span>
                 <span className="text-muted-foreground text-sm">
                   {formatPercent(o.retentionRate * 100)}
                 </span>
