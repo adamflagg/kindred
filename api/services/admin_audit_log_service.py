@@ -11,7 +11,8 @@ Three things the screen needs that the table does not hold directly:
 * A session lineage edit holds its session's year and CampMinder id only, so
   each one on the page gets the session's name as its `target_label`. A goal, a
   grades line and a setting hold a code, so each gets the name of what it
-  stands for in `detail.called`.
+  stands for in `detail.called`. A lodging line's Before and After can hold
+  another record's id, so each gets its name in `detail.record_names`.
 * `q` finds the words on screen, which the table does not hold: the sentences are
   written from the fields. admin_audit_log_lines.py finds the lines, over the
   whole log, and this reads the page of them. Never the before/after values,
