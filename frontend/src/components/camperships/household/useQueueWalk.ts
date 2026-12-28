@@ -7,37 +7,55 @@ import { useAidToday } from '../../../hooks/camperships/useAidToday'
 import { aidHref, type AidView } from '../view/asOf'
 import { campToday } from '../../../kit/dates'
 import { isPageKey } from '../../../kit/keyboard'
+import { hasStatus } from '../../../services/camperships/aidApi'
 import { lensRows, resolveStrip, shownView } from '../requests/strip'
-import type { RequestView } from '../requests/views'
+import { useIdFilters } from '../requests/useIdFilters'
 import {
   gridFiltersFrom,
+  listName,
+  neighboursFrom,
   OLDEST_FIRST,
   todayOrder,
   walkPosition,
   walkStops,
+  type Neighbours,
   type WalkPosition,
   type WalkStop,
 } from './queueWalk'
+import { recallLatest, recallOrder, rememberOrder } from './walkMemory'
 
-export interface Neighbours {
-  readonly previous: WalkStop | null
-  readonly next: WalkStop | null
+/** A read the walk needs that failed before it ever landed: what the strip says of it, and Try again. */
+export interface WalkProblem {
+  /**
+   * `list`: there is no Next to offer. `stale`: the walk goes on in Today's order as this tab last saw it. `order`: it
+   * goes on in the list's own order.
+   */
+  readonly kind: 'list' | 'stale' | 'order'
+  readonly retry: () => void
 }
 
 export interface QueueWalk {
-  readonly view: RequestView
-  /** Null while the grid read (or, on a walk from Today, Today's) is loading or failed, or when the family is not among the view's stops. */
+  /** The list's name, as Back says it: the queue, or the short list the grid was narrowed to. */
+  readonly name: string
+  /** What the family has left when `absent`: the list by name, or "this list" where a short list narrows a queue the family may still be in. */
+  readonly leftName: string
+  /** Null while the grid read (or a short list's, or Today's order) is loading, when the list's read failed, or when the family is not among the view's stops. */
   readonly position: WalkPosition | null
   /** True only once the grid has loaded and the family is not in the view (I2): the strip says so. */
   readonly absent: boolean
   /**
-   * Where the family was, once it has left the view after a decision: its neighbours by household (the
-   * index it held when one has gone too), so the walk goes on (PR 7 I2). Null while it is in the view, and with no memory of it.
+   * Where the family was, once it has left the view after a decision: the nearest neighbours still in the list, so the
+   * walk goes on (PR 7 I2), a reload or the browser's Back included. Null while it is in the view, and with no memory of it.
    */
   readonly remembered: Neighbours | null
+  /** Null while every read the walk needs has landed, or is still out. */
+  readonly problem: WalkProblem | null
   readonly backHref: string
   readonly hrefOf: (stop: WalkStop) => string
 }
+
+/** A page that walks nothing reads no short list. */
+const NO_IDS = { op: null, report: null, today: null } as const
 
 /**
  * The queue walk (§3.5; D13, D14). Reached from a Requests view (`?from=<view>`), the household page
@@ -77,23 +95,55 @@ export function useQueueWalk(
   // The household page is live only (Decision 36), so the walk reads the live grid.
   const grid = useAidGrid({ enabled: walkView !== null, live: true })
   const oldestFirst = walkView !== null && params.get('walk') === OLDEST_FIRST.walk
-  const todayData = useAidToday({ enabled: oldestFirst }).data
+  const todayRead = useAidToday({ enabled: oldestFirst })
+  const todayData = todayRead.data
   const today = campToday()
-  // A walk from Today has no place to show until Today says the order.
-  const allRows = oldestFirst && todayData === undefined ? undefined : grid.data?.rows
+  // The grid's filters ride along on the link (M5): same rows, and Back lands on the same view.
+  const search = params.toString()
+  const {
+    filters: carried,
+    keep,
+    order,
+    named,
+  } = useMemo(() => gridFiltersFrom(new URLSearchParams(search)), [search])
+  const walking = walkView !== null
+  const idReads = useIdFilters(walking ? named : NO_IDS)
+  const filters = useMemo(() => ({ ...carried, ids: idReads.ids }), [carried, idReads.ids])
+  // The reads that say which families are in the list. A History operation that is gone (404) is an empty list, not a
+  // failed one, as the grid has it.
+  const listReads = [
+    ...(walking ? [grid] : []),
+    ...(walking && named.op !== null && !hasStatus(idReads.opRead.error, 404)
+      ? [idReads.opRead]
+      : []),
+    ...(walking && named.report !== null ? [idReads.reportRead] : []),
+    ...(walking && named.today !== null ? [idReads.todayRead] : []),
+  ].filter((read) => read.data === undefined)
+  // Today's order failed: the walk goes on in the order it last had, or the list's own, and the strip says so. By the
+  // count of failures, not `isError`: a read tried again after it failed is pending, and Next must not go meanwhile.
+  const orderFailed = oldestFirst && todayData === undefined && todayRead.errorUpdateCount > 0
+  // A walk from Today has no place to show until Today says the order, nor a short list until its requests are read.
+  const waiting = listReads.length > 0 || (oldestFirst && todayData === undefined && !orderFailed)
+  const allRows = waiting ? undefined : grid.data?.rows
   const rows = useMemo(
     () => (allRows ? lensRows(allRows, strip.lens) : undefined),
     [allRows, strip.lens]
   )
-  // The grid's filters ride along on the link (M5): same rows, and Back lands on the same view.
-  const search = params.toString()
-  const { filters, keep, order } = useMemo(
-    () => gridFiltersFrom(new URLSearchParams(search)),
-    [search]
-  )
   const slug = walkView === null ? null : (strip.stage?.slug ?? 'all')
-  // This household in this view: what the walk holds or remembers below belongs to it, and another starts afresh.
-  const memoryKey = `${String(householdCmId)}|${slug ?? ''}|${strip.lens}`
+  // The list being walked, and this household in it: what the walk holds or remembers below belongs to it.
+  const listKey = JSON.stringify([view.year, slug, strip.lens, keep, oldestFirst])
+  const memoryKey = `${String(householdCmId)}|${listKey}`
+  const recalled = useMemo(
+    () => (orderFailed ? recallLatest(listKey) : null),
+    [orderFailed, listKey]
+  )
+  const failedReads = listReads.filter((read) => read.isError)
+  const problem: WalkProblem | null =
+    failedReads.length > 0
+      ? { kind: 'list', retry: () => failedReads.forEach((read) => void read.refetch()) }
+      : orderFailed && rows !== undefined
+        ? { kind: recalled === null ? 'order' : 'stale', retry: () => void todayRead.refetch() }
+        : null
   // Today's order is held while the household is on the page. A household with two requests in the queue moves
   // back to its newer one once the oldest is dealt with, and following that would step past the families between.
   const liveOrder = oldestFirst && todayData ? todayOrder(todayData, walkView) : null
@@ -106,43 +156,40 @@ export function useQueueWalk(
   ) {
     setHeld({ key: memoryKey, order: liveOrder })
   }
-  const households = oldestFirst ? (heldOrder ?? liveOrder) : null
-  const stops = useMemo(
-    () => (rows && walkView ? walkStops(rows, walkView, today, filters, order, households) : []),
-    [rows, walkView, today, filters, order, households]
-  )
+  const households = oldestFirst ? (heldOrder ?? liveOrder ?? recalled) : null
+  const stops = useMemo(() => {
+    if (!rows || !walkView) return []
+    const ordered = walkStops(rows, walkView, today, filters, order, households)
+    if (households === null || households !== recalled) return ordered
+    // A remembered order doesn't know who joined the list since: they come after the ones it knows.
+    const joined = walkStops(rows, walkView, today, filters, order).filter(
+      (stop) => !households.includes(stop.householdCmId)
+    )
+    return [...ordered, ...joined]
+  }, [rows, walkView, today, filters, order, households, recalled])
   const position = useMemo(() => walkPosition(stops, householdCmId), [stops, householdCmId])
-  // The family's last index and neighbours (by household) while it was in the stops, for this
-  // household and view: a refetch that drops it keeps its neighbours (I2), and they follow their
-  // household, not a position another family's leaving would shift. A neighbour can leave while the
-  // family keeps its index, so the guard compares all.
-  const [last, setLast] = useState<{
-    key: string
-    index: number
-    prevId: number | null
-    nextId: number | null
-  } | null>(null)
-  const prevId = position?.previous?.householdCmId ?? null
-  const nextId = position?.next?.householdCmId ?? null
-  const remembersThis =
-    last?.key === memoryKey &&
-    last.index === position?.index &&
-    last.prevId === prevId &&
-    last.nextId === nextId
-  if (position !== null && !remembersThis) {
-    setLast({ key: memoryKey, index: position.index, prevId, nextId })
+  // The list's order while the family was last in it: a refetch that drops the family (it was dealt with) keeps its place
+  // (I2), by household, so other families leaving shifts nothing. The tab remembers it over a reload too (walkMemory).
+  const stopIds = position === null ? null : stops.map((stop) => stop.householdCmId).join(',')
+  const [last, setLast] = useState<{ key: string; ids: string } | null>(null)
+  if (stopIds !== null && (last?.key !== memoryKey || last.ids !== stopIds)) {
+    setLast({ key: memoryKey, ids: stopIds })
   }
+  // An order that only stands in for Today's is not the walk's to remember.
+  const standsIn = problem?.kind === 'order'
+  useEffect(() => {
+    if (stopIds !== null && !standsIn) {
+      rememberOrder(listKey, householdCmId, stopIds.split(',').map(Number))
+    }
+  }, [listKey, householdCmId, stopIds, standsIn])
   const remembered = useMemo<Neighbours | null>(() => {
-    if (position !== null || rows === undefined || last?.key !== memoryKey) {
-      return null
-    }
-    const byId = (id: number | null) =>
-      id === null ? undefined : stops.find((stop) => stop.householdCmId === id)
-    return {
-      previous: byId(last.prevId) ?? stops[last.index - 1] ?? null,
-      next: byId(last.nextId) ?? stops[last.index] ?? null,
-    }
-  }, [position, rows, stops, memoryKey, last])
+    if (position !== null || rows === undefined) return null
+    const kept =
+      last?.key === memoryKey
+        ? last.ids.split(',').map(Number)
+        : recallOrder(listKey, householdCmId)
+    return kept === null ? null : neighboursFrom(stops, kept, householdCmId)
+  }, [position, rows, stops, memoryKey, last, listKey, householdCmId])
   const hrefOf = useMemo(
     () => (stop: WalkStop) =>
       aidHref(
@@ -182,12 +229,16 @@ export function useQueueWalk(
 
   if (walkView === null) return null
   const here = position === null ? undefined : stops[position.index]
+  const name = listName(walkView, named)
+  const narrowed = named.op !== null || named.report !== null || named.today !== null
   return {
-    view: walkView,
+    name,
+    leftName: narrowed && walkView.key !== 'all' ? 'this list' : name,
     position,
     // Only a loaded read can say the family left the view: loading and failed claim nothing.
     absent: rows !== undefined && position === null,
     remembered,
+    problem,
     backHref: aidHref('/aid/requests', view, {
       // All has no `view` (T4); the lens is in `keep`.
       ...(strip.stage === null ? {} : { view: strip.stage.slug }),

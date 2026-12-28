@@ -647,7 +647,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
-  it('does not carry the operation filter to the household page: the walk ignores it', async () => {
+  it('carries the operation filter to the household page, whose Next stays on those requests', async () => {
     operation = {
       data: {
         ...DETAIL_POSTED,
@@ -657,12 +657,11 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       isLoading: false,
     }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}&live=1`)
-    // The walk's filters do not read op, so a household link that carried it would walk every request.
     await userEvent.click(screen.getByRole('link', { name: 'Emma Johnson' }))
     const where = screen.getByTestId('where')
     expect(where).toHaveTextContent('/aid/households/')
     expect(where).toHaveTextContent('live=1')
-    expect(where).not.toHaveTextContent('op=')
+    expect(where).toHaveTextContent('op=ooooooooooooooo')
   })
 
   describe("a Reports count's requests (slice 4 J; D20)", () => {
@@ -703,7 +702,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       expect(refetch).toHaveBeenCalledTimes(1)
     })
 
-    it('keeps the count on view links but off the household link, which the walk would ignore', async () => {
+    it('keeps the count on view links and on the household link, so Next stays on it', async () => {
       reportIdsRead = { data: ids([GRID_ROWS[0]!.request_id]), error: null }
       renderAt(COUNT)
       expect(viewLink('Needs an offer')).toHaveAttribute(
@@ -713,7 +712,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       await userEvent.click(screen.getByRole('link', { name: 'Emma Johnson' }))
       const where = screen.getByTestId('where')
       expect(where).toHaveTextContent('/aid/households/')
-      expect(where).not.toHaveTextContent('report=')
+      expect(where).toHaveTextContent('report=statistics')
     })
   })
 
@@ -814,7 +813,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       expect(shown()).toEqual([])
     })
 
-    it('keeps the line on view links, but off the household link, which the walk would ignore', async () => {
+    it('keeps the line on view links and on the household link, so Next stays on it', async () => {
       todayRead = { data: counted('Emma Johnson'), error: null }
       renderAt(LOWER)
       expect(viewLink('Needs an offer')).toHaveAttribute(
@@ -824,7 +823,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       await userEvent.click(screen.getByRole('link', { name: 'Emma Johnson' }))
       const where = screen.getByTestId('where')
       expect(where).toHaveTextContent('/aid/households/')
-      expect(where).not.toHaveTextContent('today=')
+      expect(where).toHaveTextContent('today=lower_award')
     })
 
     it('reads Today only for a link that names one of its lines', () => {

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { GRID_ROWS, gridRow, ROW_AVERY, roundOut } from '../requests/gridFixtures'
 import { NO_FILTERS, requestView } from '../requests/views'
-import { DEFAULT_ORDER, gridFiltersFrom, walkPosition, walkStops } from './queueWalk'
+import {
+  DEFAULT_ORDER,
+  gridFiltersFrom,
+  neighboursFrom,
+  walkPosition,
+  walkStops,
+} from './queueWalk'
 
 const TODAY = '2027-04-01'
 
@@ -182,5 +188,27 @@ describe('walkPosition', () => {
     })
     expect(walkPosition(stops, 1000001)?.previous).toBeNull()
     expect(walkPosition(stops, 1000099)).toBeNull()
+  })
+})
+
+describe('neighboursFrom (a family that has left the list)', () => {
+  const stopsOf = (...ids: number[]) =>
+    walkStops(GRID_ROWS, requestView('all'), TODAY).filter((s) => ids.includes(s.householdCmId))
+  const beside = (order: number[], at: number, ...left: number[]) => {
+    const { previous, next } = neighboursFrom(stopsOf(...left), order, at)
+    return [previous?.householdCmId ?? null, next?.householdCmId ?? null]
+  }
+
+  it('takes the nearest before and after that are still in the list', () => {
+    expect(beside([1000001, 1000003, 1000005, 1000007], 1000005, 1000001, 1000007)).toEqual([
+      1000001, 1000007,
+    ])
+  })
+
+  it('goes on to a family that joined once everyone after it is gone, and has no next at the very end', () => {
+    // Sam (7) was not in the list when Garcia (3) left it.
+    expect(beside([1000001, 1000003], 1000003, 1000001, 1000007)).toEqual([1000001, 1000007])
+    expect(beside([1000001, 1000003], 1000003, 1000001)).toEqual([1000001, null])
+    expect(beside([1000003], 1000003)).toEqual([null, null])
   })
 })
