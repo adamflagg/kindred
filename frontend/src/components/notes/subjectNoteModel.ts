@@ -13,7 +13,7 @@ export const PREVIEW_CHARS = 120
 /** subject_notes.body's cap. */
 export const NOTE_MAX = 2000
 
-/** Matches `ModeBadge.tsx`'s fallback for an unnamed scenario. */
+/** An unnamed scenario's name. */
 export const UNTITLED_SCENARIO = 'Untitled Scenario'
 
 /**

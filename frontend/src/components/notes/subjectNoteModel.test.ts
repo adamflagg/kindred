@@ -185,7 +185,7 @@ describe('editedLine', () => {
 })
 
 describe('displayScenarioName', () => {
-  it('falls back to "Untitled Scenario" for an empty name, matching ModeBadge', () => {
+  it('falls back to "Untitled Scenario" for an empty name', () => {
     expect(displayScenarioName('')).toBe('Untitled Scenario')
     expect(displayScenarioName('Draft A')).toBe('Draft A')
   })

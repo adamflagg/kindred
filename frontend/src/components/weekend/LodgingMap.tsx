@@ -19,7 +19,7 @@
  * with a source read, because none of it changed a rendered pixel.
  *
  * SCENARIO AWARENESS MIRRORS THE BOARD AND NOTHING MORE — currently none. The
- * header's `ModeBadge` says which plan is on screen, for this tab and every
+ * header's `ScenarioLine` says which plan is on screen, for this tab and every
  * other; a chip here as well was a second claim to keep true, and it stopped
  * being true the moment #1967 let staff select a draft. Nothing on this
  * surface earns a scenario id back while it stays a reference view: a map that
