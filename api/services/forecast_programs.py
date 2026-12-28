@@ -34,7 +34,9 @@ from api.services.applications import applied_on, is_applicant, synced_live
 from api.services.camp_calendar import REGISTRATION_TIERS, get_camp_today
 from api.services.day_enrolled import by_day_enrolled, enrolled_on
 from api.services.family_camp_people import SeasonFamilies, WeekendPeople, families_of, weekend_people
-from api.services.forecast_service import ReadDay, read_day
+from api.services.forecast_service import BAY_AREA_TYPES as _BAY_AREA
+from api.services.forecast_service import WEEKEND_TYPES as _WEEKEND
+from api.services.forecast_service import ReadDay, first_day, read_day
 from api.services.metrics_repository import FamilyRate
 from api.services.reconstruction import parse_date_only, people_once
 from api.services.same_point import read_same_day_point, registration_anchor
@@ -53,9 +55,6 @@ logger = get_logger(__name__)
 
 _ENROLLED: Final = 2
 _WAITLISTED: Final = 8
-# Each section's session types, in the order it lists them. An Adult Reg is counted on its weekend's row
-_WEEKEND: Final = ("family", "family_adult", "adult", "teen")
-_BAY_AREA: Final = ("bmitzvah", "hebrew")
 _FAMILY_CAMP: Final = frozenset({"family", "family_adult"})
 
 
@@ -67,13 +66,6 @@ def _names_of(person: Any) -> set[tuple[str, str]]:
     """The (first, last) names someone goes by."""
     first, preferred, last = (str(getattr(person, f"{part}_name", "") or "") for part in ("first", "preferred", "last"))
     return {(first, last), (preferred, last)}
-
-
-def _first_day(session: Any) -> date | None:
-    try:
-        return date.fromisoformat(str(getattr(session, "start_date", "") or "")[:10])
-    except ValueError:
-        return None
 
 
 def _iso(day: date | None) -> str | None:
@@ -174,7 +166,7 @@ class _Season:
         return weekend_people(
             enrolled,
             alone,
-            first_day=_first_day(self.sessions[program.sessions[0]]),
+            first_day=first_day(self.sessions[program.sessions[0]]),
             families=self.families,
             began={person for sid in program.alone for person in self.applicants.get(sid, ())},
             already_in=frozenset(already_in),
@@ -301,7 +293,7 @@ def _programs(sessions: Mapping[int, Any], lineages: SessionLineages | None, yea
     parts: dict[int, list[int]] = {}
     adult_regs: dict[int, list[int]] = {}
     classes: list[int] = []
-    for sid in sorted(sessions, key=lambda sid: (_first_day(sessions[sid]) or date.max, sid)):
+    for sid in sorted(sessions, key=lambda sid: (first_day(sessions[sid]) or date.max, sid)):
         kind, parent = sessions[sid].session_type, as_int(getattr(sessions[sid], "parent_id", None)) or 0
         if kind == "hebrew":
             classes.append(sid)
@@ -319,7 +311,7 @@ def _programs(sessions: Mapping[int, Any], lineages: SessionLineages | None, yea
 
     def by_page(program: _Program) -> tuple[Any, ...]:
         # The cohorts of a Bay Area program start within days of each other, so they go by name
-        dated = "" if program.kind == "bmitzvah" else str(_first_day(sessions[program.sessions[0]]) or date.max)
+        dated = "" if program.kind == "bmitzvah" else str(first_day(sessions[program.sessions[0]]) or date.max)
         return order[program.kind], dated, program.name
 
     found.sort(key=by_page)
@@ -609,7 +601,7 @@ class ForecastProgramsService:
         opened, own = _opening(season, [program])
         before, own_before = _opening(prior, same)
         on_its_own = own or own_before
-        starts = [day for sid in program.sessions if (day := _first_day(season.sessions[sid]))]
+        starts = [day for sid in program.sessions if (day := first_day(season.sessions[sid]))]
         if read.past is None and starts and read.as_of >= max(starts):
             return ReadDay(), before, on_its_own
         with_summer = read.summers_day(prior)

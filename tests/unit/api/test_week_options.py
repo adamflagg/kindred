@@ -7,6 +7,7 @@ week-relative offsets.
 """
 
 from datetime import date, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -27,6 +28,7 @@ def mock_repository():
     repo = AsyncMock()
     repo.fetch_registration_dates = AsyncMock(return_value={})
     repo.has_pre_anchor_enrollments = AsyncMock(return_value=False)
+    repo.fetch_attendees = AsyncMock(return_value=[])
     return repo
 
 
@@ -345,3 +347,124 @@ class TestWeekOptionsFinal:
         found = await self.options(service, mock_repository, date(2026, 12, 27))
 
         assert [(o.week_number, o.day_offset) for o in weekly(found)] == [(n, n * 7 - 1) for n in range(41, 0, -1)]
+
+
+def enrolled_in(session_type: str, start_date: str) -> SimpleNamespace:
+    """Someone with a place in a session of this type, starting then."""
+    session = SimpleNamespace(cm_id=9100001, session_type=session_type, start_date=start_date)
+    return SimpleNamespace(person_id=9200001, status_id=2, expand={"session": session})
+
+
+@pytest.mark.asyncio
+class TestWeeksToTheLastProgram:
+    """Question 260 (owner, 2026-12-27): the weeks go on to the start of the season's last program, then Final."""
+
+    ANCHOR = date(2025, 11, 12)
+    RETREAT = "2026-12-20 08:00:00.000Z"  # week 58, December 16 to 22
+
+    async def options(
+        self, service: ForecastService, repo: AsyncMock, today: date, *people: SimpleNamespace
+    ) -> list[WeekOption]:
+        repo.fetch_registration_dates.return_value = {"priority_reg_date": self.ANCHOR.isoformat()}
+        repo.fetch_attendees.return_value = list(people)
+        return await service.get_week_options(year=2026, today=today)
+
+    async def test_a_past_season_lists_every_week_to_the_one_its_last_program_starts_in(self, service, mock_repository):
+        found = await self.options(
+            service,
+            mock_repository,
+            date(2027, 2, 1),
+            enrolled_in("adult", "2026-10-15"),
+            enrolled_in("teen", self.RETREAT),
+            enrolled_in("main", "2026-06-14"),
+        )
+        assert [(o.week_number, o.day_offset) for o in weekly(found)] == [(n, n * 7 - 1) for n in range(58, 0, -1)]
+        assert weekly(found)[0].label == "Week 58 \u00b7 Dec 16\u201322"
+        assert found[-1].is_final
+
+    @pytest.mark.parametrize("kind", ["family", "family_adult", "adult", "teen", "bmitzvah", "hebrew"])
+    async def test_every_kind_of_program_forecast_shows_holds_the_weeks_open(self, service, mock_repository, kind):
+        found = await self.options(service, mock_repository, date(2027, 2, 1), enrolled_in(kind, self.RETREAT))
+        assert weekly(found)[0].week_number == 58
+
+    async def test_a_program_whose_start_cannot_be_read_does_not_take_the_menu_away(self, service, mock_repository):
+        found = await self.options(
+            service, mock_repository, date(2027, 2, 1), enrolled_in("adult", "soon"), enrolled_in("teen", self.RETREAT)
+        )
+        assert weekly(found)[0].week_number == 58
+
+    @pytest.mark.parametrize("kind", ["school", "other"])
+    async def test_a_kind_forecast_does_not_show_adds_no_week(self, service, mock_repository, kind):
+        found = await self.options(service, mock_repository, date(2027, 2, 1), enrolled_in(kind, self.RETREAT))
+        assert weekly(found)[0].week_number == 41
+
+    async def test_a_season_whose_last_program_starts_in_summer_keeps_its_41_weeks(self, service, mock_repository):
+        found = await self.options(
+            service, mock_repository, date(2027, 2, 1), enrolled_in("family", "2026-05-29"), enrolled_in("teen", "")
+        )
+        assert weekly(found)[0].week_number == 41
+
+    async def test_today_stays_through_the_last_week_and_final_comes_after(self, service, mock_repository):
+        retreat = enrolled_in("teen", self.RETREAT)
+        last = await self.options(service, mock_repository, date(2026, 12, 22), retreat)
+        after = await self.options(service, mock_repository, date(2026, 12, 23), retreat)
+
+        assert (last[0].is_today, last[0].week_number, any(o.is_final for o in last)) == (True, 58, False)
+        assert (any(o.is_today for o in after), after[-1].is_final) == (False, True)
+
+    async def test_the_weeks_that_were_there_read_as_they_did(self, service, mock_repository):
+        """The longer list only adds lines above week 41."""
+        before = await self.options(service, mock_repository, date(2027, 2, 1))
+        after = await self.options(service, mock_repository, date(2027, 2, 1), enrolled_in("teen", self.RETREAT))
+        assert after[:17] == [o for o in after if o.week_number > 41][:17]
+        assert after[17:-1] == before[:-1]
+
+
+@pytest.mark.asyncio
+class TestMenuHints:
+    """The openings the menu keeps in view, and the month each week is listed under."""
+
+    async def options(self, service: ForecastService, repo: AsyncMock, today: date) -> list[WeekOption]:
+        repo.fetch_registration_dates.return_value = {
+            "priority_reg_date": "2025-11-12",
+            "early_reg_date": "2025-12-03",
+            "open_reg_date": "2025-12-10",
+        }
+        repo.has_pre_anchor_enrollments.return_value = True
+        return await service.get_week_options(year=2026, today=today)
+
+    async def test_each_opening_is_on_the_week_it_falls_in(self, service, mock_repository):
+        found = await self.options(service, mock_repository, date(2027, 2, 1))
+        assert [(o.week_number, [(w.opening, w.label) for w in o.openings]) for o in found if o.openings] == [
+            (5, [("open", "Open Reg \u00b7 Dec 10")]),
+            (4, [("early", "Early Reg \u00b7 Dec 3")]),
+            (1, [("priority", "Priority Reg \u00b7 Nov 12")]),
+        ]
+
+    async def test_the_week_today_is_in_has_its_opening_too(self, service, mock_repository):
+        found = await self.options(service, mock_repository, date(2025, 12, 11))
+        assert found[0].is_today
+        assert [w.opening for w in found[0].openings] == ["open"]
+        # Its first day is read at the end of the day after, which is today
+        assert [o.opening for o in found if o.opening] == ["open", "early", "priority"]
+
+    async def test_two_openings_in_one_week_are_both_on_it(self, service, mock_repository):
+        mock_repository.fetch_registration_dates.return_value = {
+            "priority_reg_date": "2025-11-12",
+            "early_reg_date": "2025-11-17",
+            "open_reg_date": "2025-11-18",
+        }
+        found = await service.get_week_options(year=2026, today=date(2027, 2, 1))
+        assert [w.opening for o in found for w in o.openings] == ["open", "early", "priority"]
+
+    async def test_a_week_is_listed_under_the_month_it_starts_in(self, service, mock_repository):
+        found = await self.options(service, mock_repository, date(2027, 2, 1))
+        month = {o.week_number: o.month for o in weekly(found)}
+        assert (month[0], month[3], month[4], month[8]) == (
+            "November 2025",
+            "November 2025",
+            "December 2025",
+            "December 2025",
+        )
+        assert month[41] == "August 2026"
+        assert {o.month for o in found if o.opening or o.is_final} == {None}

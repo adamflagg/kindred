@@ -14,6 +14,11 @@ Opening = Literal["priority", "early", "open"]
 """A registration opening (``camp_calendar.REGISTRATION_TIERS``)."""
 
 
+class WeekOpening(BaseModel):
+    opening: Opening
+    label: str = Field(description="The opening and its date, e.g. 'Early Reg · Dec 3'")
+
+
 class WeekOption(BaseModel):
     week_number: int = Field(description="1-based week number from registration anchor")
     day_offset: int = Field(description="Days since registration anchor (canonical param for forecast)")
@@ -32,6 +37,13 @@ class WeekOption(BaseModel):
             "The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with "
             "neither `day_offset` nor `opening`"
         ),
+    )
+    openings: list[WeekOpening] = Field(
+        default_factory=list,
+        description="The openings that fall in this week, newest first: the menu keeps them in view while the weeks scroll",
+    )
+    month: str | None = Field(
+        None, description="The month a week starts in, e.g. 'December 2026': the heading it is listed under"
     )
 
 

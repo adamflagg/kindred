@@ -175,3 +175,30 @@ describe('Final', () => {
     expect(resolveWeekOffset(final.day_offset, past, 19)).toBe(makeOption(41).day_offset)
   })
 })
+
+describe('a season that has its own Today while a newer one signs up', () => {
+  const older = [makeOption(54, true), makeOption(53), makeOption(20), makeOption(3), makeOption(1)]
+
+  it("opens on the newest season's week, not on its own Today", () => {
+    expect(resolveWeekOffset(null, older, 3, true)).toBe(makeOption(3).day_offset)
+  })
+
+  it('stays as it is while the week of the newest season is not known, or there is none', () => {
+    expect(resolveWeekOffset(null, older, null, true)).toBeUndefined()
+  })
+
+  it('keeps Today when it is picked, and calls it by name', () => {
+    expect(resolveWeekOffset('today', older, 3, true)).toBeUndefined()
+    expect(resolveWeekOffset(makeOption(54).day_offset, older, 3, true)).toBe('today')
+    expect(resolveWeekOffset(makeOption(58).day_offset, older, 3, true)).toBe('today')
+    expect(resolveWeekOffset('final', older, 3, true)).toBe('today')
+  })
+
+  it('goes back to nothing picked in the newest season', () => {
+    expect(resolveWeekOffset('today', [makeOption(3, true), makeOption(2)], 3)).toBeNull()
+  })
+
+  it("goes to the newest season's week for an opening it never had", () => {
+    expect(resolveWeekOffset('early', older, 3, true)).toBe(makeOption(3).day_offset)
+  })
+})

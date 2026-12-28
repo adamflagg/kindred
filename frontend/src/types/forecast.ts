@@ -117,6 +117,12 @@ export type Opening = 'priority' | 'early' | 'open'
  */
 export type ForecastPoint = number | Opening | 'final' | null
 
+/**
+ * What the link holds: null is nothing picked. That is Today in the newest season, but an older one opens on the newest
+ * season's week, so one still running needs its own Today said by name.
+ */
+export type ForecastPick = ForecastPoint | 'today'
+
 /** Full forecast response with per-session data and grand total. */
 export interface ForecastResponse {
   year: number
@@ -158,4 +164,8 @@ export interface WeekOption {
   is_today: boolean
   opening?: Opening | null
   is_final?: boolean
+  /** The openings in this week, newest first; the label has the date ("Early Reg · Dec 3"). */
+  openings?: { opening: Opening; label: string }[]
+  /** The month a week starts in, which it is listed under. */
+  month?: string | null
 }

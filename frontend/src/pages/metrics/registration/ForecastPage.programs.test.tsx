@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApiForecastPrograms, ApiProgramForecast } from '../../../types/api-types'
 import type { ForecastResponse, SessionForecast } from '../../../types/forecast'
 import { sectionTotals } from '../../../test/forecastTotals'
+import { pickWeek } from '../../../test/forecastWeekMenu'
 
 const mockFetch = vi.fn()
 
@@ -613,10 +614,9 @@ describe('when they show', () => {
   })
 
   it('reads them at the week picked, like summer', async () => {
-    const user = userEvent.setup()
     show()
     await screen.findByText('Family Camp 1')
-    await user.selectOptions(screen.getByLabelText('Forecast week'), 'Week 7')
+    await pickWeek('Week 7')
     await waitFor(() =>
       expect(asked).toContain('/api/metrics/forecast/programs?year=2027&day_offset=45')
     )

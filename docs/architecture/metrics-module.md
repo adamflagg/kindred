@@ -107,8 +107,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
   `season_end`): the latest `start_date` among the sessions summer metrics count
   (`DISPLAY_SESSION_TYPES`, SCIT/TLI only inside the summer window, never Family Camp). A season with
   no readable session start dates falls back to `SEASON_WEEKS` weeks from the anchor, and logs it.
-  `SEASON_WEEKS` is otherwise only a chart extent (Velocity's x-axis, Forecast's week options, Today's
-  Pace curve).
+  `SEASON_WEEKS` is otherwise only a chart extent (Velocity's x-axis, Today's Pace curve) and the fewest
+  weeks Forecast's menu lists.
 - `same_day_point(repo, year, today)` — the same registration day with no season end: **Today**'s
   rule. Today never compares with last year's final; with no anchor on either season it has no
   comparison and says so (`prior_unavailable_reason`), never a substitute. Today's hero asks
@@ -145,12 +145,16 @@ the season, prior seasons are compared at their final. Two questions, one place 
   approved. Each season is read at the day after its own opening, never at a count of days since the anchor. The dropdown offers it once that day comes, among
   the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
   figure to compare.
-- **Forecast's Final** (ruling 227, owner, 2026-12-27): the last choice in the dropdown, offered once week 41 has passed and
-  Today is gone, because the fall weekends sign people up after it. It is the read with neither `day_offset` nor
-  `opening`, so it needs no parameter of its own and moves no week: who is enrolled now, beside last year's final for all
-  of summer and every program that has started. A past season still opens on the week today is in. The pick is in the
-  link (`week=35`, `week=early`, `week=final`; `useForecastPoint.ts`), so changing season keeps it; the page's own choice
-  is never written there.
+- **Forecast's weeks and Final** (ruling 227 and question 260, owner, 2026-12-27): the weeks go on to the one the season's
+  last weekend or Bay Area program starts in (`_last_listed_week` in `forecast_service.py`), week 41 at the least, because
+  the fall programs sign people up after summer. A program nobody is enrolled in holds no week open. Today stays until
+  that week is over; then the last choice is Final, the read with neither `day_offset` nor `opening`: who is enrolled
+  now, beside last year's final for all of summer and every program that has started. Pace and Velocity stay at week 41.
+- **Forecast's menu** (`SnapshotDateSelector`, the kit's `Picker` with `pinned`): the weeks scroll, under the month each
+  starts in, and the key dates stay in view below them: Today, each opening with its Day 1 and its week, and Final. An
+  opening's week is in both places. A season with a newer one opens on the week today is in there, even while its own
+  weeks still run, so its own Today is a pick (`week=today`). The pick is in the link (`week=35`, `week=early`,
+  `week=final`; `useForecastPoint.ts`), so changing season keeps it; the page's own choice is never written there.
 - **Forecast by session** pairs each session as Today does (owner, 2026-12-22): both pages read
   `api/services/season_pairing.py` (the lineage match with its all-gender cabins, plus the embedded sessions with no
   match this year that it contains). 2yr Prior reads the season before by the same rule, each season paired with this

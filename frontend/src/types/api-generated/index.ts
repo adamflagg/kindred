@@ -1962,6 +1962,7 @@ export type {
   WeekFeedOut,
   WeekFigureOut,
   WeeklyDataPoint,
+  WeekOpening,
   WeekOption,
   WeekPointOut,
   WithdrawGrantCommitmentApiFinancialAidGrantsYearCommitmentsCommitmentIdWithdrawPostData,

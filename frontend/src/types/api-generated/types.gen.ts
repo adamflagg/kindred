@@ -24633,6 +24633,22 @@ export type WeekFigureOut = {
 }
 
 /**
+ * WeekOpening
+ */
+export type WeekOpening = {
+  /**
+   * Opening
+   */
+  opening: 'priority' | 'early' | 'open'
+  /**
+   * Label
+   *
+   * The opening and its date, e.g. 'Early Reg · Dec 3'
+   */
+  label: string
+}
+
+/**
  * WeekOption
  */
 export type WeekOption = {
@@ -24672,6 +24688,18 @@ export type WeekOption = {
    * The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with neither `day_offset` nor `opening`
    */
   is_final?: boolean
+  /**
+   * Openings
+   *
+   * The openings that fall in this week, newest first: the menu keeps them in view while the weeks scroll
+   */
+  openings?: Array<WeekOpening>
+  /**
+   * Month
+   *
+   * The month a week starts in, e.g. 'December 2026': the heading it is listed under
+   */
+  month?: string | null
 }
 
 /**

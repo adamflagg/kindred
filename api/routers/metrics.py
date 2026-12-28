@@ -794,7 +794,7 @@ async def get_forecast_week_options(
     year: int = Query(..., description="Year to get week options for", ge=2000, le=2100),
     user: AuthUser = Depends(get_current_user),
 ) -> list[WeekOption]:
-    """Return week options from Week 0 (priority reg) through today."""
+    """Forecast's menu: every week from Week 0 to today, or to the season's last program and then Final."""
     repository = _create_repository()
     service = ForecastService(repository)
     return await compute_off_loop(repository, service.get_week_options(year))
