@@ -162,7 +162,7 @@ class SavedNameItem(BaseModel):
         "nothing there. Null when none does"
     )
     changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
-    unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
+    unchanged_seasons: list[int] = Field(description="Closed seasons it counts in, which no sync redoes")
     stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
     drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this choice made it")
     drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")

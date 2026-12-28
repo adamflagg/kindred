@@ -19482,7 +19482,7 @@ export type SavedNameItem = {
   /**
    * Unchanged Seasons
    *
-   * Closed seasons it was applied to, which no sync redoes
+   * Closed seasons it counts in, which no sync redoes
    */
   unchanged_seasons: Array<number>
   /**

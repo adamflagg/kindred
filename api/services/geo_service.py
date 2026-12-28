@@ -739,7 +739,8 @@ class GeoService:
         # `saves_for` puts the row that decides last, so last-seen type = the decision that counts.
         # After the loop, entries whose latest type is "rejected" or "merge" are
         # removed — a rejection means the grouping was wrong, a merge means the
-        # canonical was redirected into another entry.
+        # canonical was redirected into another entry. One that sign-ups still have stays:
+        # a save for next season moves nobody in a closed one until Normalize Geo is run for it.
         latest_override_type: dict[str, str] = {}
         for ov in overrides:
             latest_override_type[ov.canonical_name] = ov.override_type
@@ -758,7 +759,7 @@ class GeoService:
 
         # Remove entries whose latest override is a rejection or merge
         for name, otype in latest_override_type.items():
-            if otype in ("rejected", "merge"):
+            if otype in ("rejected", "merge") and name not in camper_counts:
                 all_canonicals.pop(name, None)
 
         # Filter by in_use_only (names on a sign-up this season)

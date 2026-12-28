@@ -266,6 +266,18 @@ class TestASaveCountsForTheSeasonBeforeToo:
         assert "year = 2026" in query
         assert "2025" not in query
 
+    @pytest.mark.parametrize("kind", ["merge", "rejected"])
+    async def test_a_closed_season_still_lists_a_name_its_campers_have(self, kind: str) -> None:
+        """Its sign-ups keep the old name until Normalize Geo is run for it, so off the list nobody could find them."""
+        pb = FakePB(
+            [override(kind, "The Oaks", merged_into="Oakwood Academy" if kind == "merge" else "")],
+            [mapping("oaks", "The Oaks", year=2025)],
+        )
+
+        found = await service(pb).search_canonicals("school", "Oaks", 2025)
+
+        assert [(entry.canonical_name, entry.camper_count) for entry in found.results] == [("The Oaks", 1)]
+
 
 class TestTheMapsOwnRead:
     async def test_a_spot_saved_last_season_is_on_this_seasons_map(self) -> None:

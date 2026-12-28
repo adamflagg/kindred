@@ -237,12 +237,13 @@ describe('undoing a rejection', () => {
         },
       ],
       also: [
-        'In 2024 and 2025 it stays off this page: they are closed.',
+        '2024 and 2025 are closed and keep the names they have.',
         'What families wrote stays as it is. The undo goes in the Audit Log.',
       ],
     })
     expect(undoWords(kept('rejection', { unchanged_seasons: [2025] })).also[0]).toBe(
-      'In 2025 it stays off this page: it is closed.'
+      // It may still be on that page: a rejection saved for 2026 reaches a closed 2025 only when Normalize Geo is run.
+      '2025 is closed and keeps the names it has.'
     )
   })
 

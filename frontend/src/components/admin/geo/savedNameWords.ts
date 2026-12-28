@@ -106,14 +106,7 @@ function rejectionWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'
           : `${named(name)} is back on this page, if campers still count as it.`,
       ],
     })),
-    also: [
-      ...(closed.length > 0
-        ? [
-            `In ${span(closed)} it stays off this page: ${closed.length === 1 ? 'it is' : 'they are'} closed.`,
-          ]
-        : []),
-      STAYS,
-    ],
+    also: [...closedLine(closed), STAYS],
   }
 }
 
