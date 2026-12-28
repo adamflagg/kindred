@@ -137,7 +137,7 @@ func TestAliasResolverRespectsRenameWindows(t *testing.T) {
 }
 
 // TestAliasResolverMergeDenotingAlias: 2+ members means the string denotes a
-// merge of that many rooms (spec 3.4). Six seeded aliases are of this shape.
+// merge of that many rooms (spec 3.4). Some seeded aliases are of this shape.
 func TestAliasResolverMergeDenotingAlias(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
@@ -391,7 +391,7 @@ func TestAliasResolverAliasBeatsDirectMatch(t *testing.T) {
 
 // TestAliasResolverContainerNameAliasStillResolvesToLeaves guards against a
 // regression the issue body calls out: the direct-name fallback must consider
-// leaf units only, so a container's own alias -- which two production rows
+// leaf units only, so a container's own alias -- which some production rows
 // rely on -- keeps expanding to its member rooms rather than being shadowed
 // by a (nonexistent, since containers are excluded) direct match on itself.
 func TestAliasResolverContainerNameAliasStillResolvesToLeaves(t *testing.T) {

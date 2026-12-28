@@ -996,13 +996,13 @@ func TestFamilyCampSweepProtectsNamelessButAttributedAdults(t *testing.T) {
 func TestFamilyCampSweepLogsProtectedNamelessAdultsFor2018(t *testing.T) {
 	const (
 		year          = 2018
-		protectedRows = 89
+		protectedRows = 80
 		// 200 rather than a bare 90: the guard refuses a sweep whose computed
 		// set is below OrphanSweepRatioFloor of what is on disk, and 90 against
-		// 90+89 lands at 50.3% -- half a row above the floor. A real replay
-		// computes nearly every row already on disk, so the
-		// tight version was neither realistic nor stable against a floor
-		// change. 200 against 289 is 69.2%.
+		// 90+80 lands at 52.9% -- barely above the floor. A real replay
+		// computes nearly every row already on disk, so the tight version was
+		// neither realistic nor stable against a floor change. 200 against 280
+		// is 71.4%.
 		namedRows = 200
 	)
 
@@ -1047,13 +1047,13 @@ func TestFamilyCampSweepLogsProtectedNamelessAdultsFor2018(t *testing.T) {
 		t.Errorf("deleted = %d, want 0 -- every unmatched 2018 row here is protected", deleted)
 	}
 	if got := countCollection(t, app, "family_camp_adults", year); got != namedRows+protectedRows {
-		t.Errorf("family_camp_adults 2018 holds %d rows, want %d -- all 89 protected rows "+
+		t.Errorf("family_camp_adults 2018 holds %d rows, want %d -- all 80 protected rows "+
 			"must survive", got, namedRows+protectedRows)
 	}
 
 	// Assert against the PROTECTION line specifically, not the whole buffer.
-	// A whole-buffer strings.Contains(logged, "count=89") passes on the
-	// "Deleted orphaned family_camp_adults records count=89" line a run with no
+	// A whole-buffer strings.Contains(logged, "count=80") passes on the
+	// "Deleted orphaned family_camp_adults records count=80" line a run with no
 	// protection at all emits -- i.e. it is satisfied by exactly the regression
 	// it is supposed to catch.
 	const protectedMsg = "Protected nameless-but-attributed family_camp_adults from sweep"
@@ -1067,8 +1067,8 @@ func TestFamilyCampSweepLogsProtectedNamelessAdultsFor2018(t *testing.T) {
 	if protectedLine == "" {
 		t.Fatalf("no %q log line at all:\n%s", protectedMsg, logs.String())
 	}
-	if !strings.Contains(protectedLine, "count=89") {
-		t.Errorf("protected count not logged (want count=89): %s", protectedLine)
+	if !strings.Contains(protectedLine, "count=80") {
+		t.Errorf("protected count not logged (want count=80): %s", protectedLine)
 	}
 	if !strings.Contains(protectedLine, "year=2018") {
 		t.Errorf("protected-row log line does not name the year: %s", protectedLine)

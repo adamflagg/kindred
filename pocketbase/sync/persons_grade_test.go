@@ -61,8 +61,8 @@ func TestTransformPersonToPB_GradeMapsEveryCampGradeID(t *testing.T) {
 	}
 }
 
-// Measured 2026-09-23: one enrolled 2026 child carries CampGradeID 0 (Pre-K)
-// beside SchoolGradeID 1 (K). The camp grade wins, as it does at every other id.
+// Seen in real data: an enrolled child can carry CampGradeID 0 (Pre-K) beside
+// SchoolGradeID 1 (K). The camp grade wins, as it does at every other id.
 func TestTransformPersonToPB_PreKDoesNotFallBackToSchoolGrade(t *testing.T) {
 	t.Parallel()
 	s := &PersonsSync{missingDataStats: make(map[string]int)}

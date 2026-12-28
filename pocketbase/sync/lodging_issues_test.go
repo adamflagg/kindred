@@ -39,7 +39,7 @@ func TestIssueKindsMatchTheMigration(t *testing.T) {
 // TestIssueRecorderCollapsesRepeats mirrors the real 2022 backfill: one cabin
 // string appeared on several different households and had no alias row. That is
 // ONE thing for staff to fix, so it must be one queue item with an occurrence
-// count -- not five rows to wade through.
+// count -- not one row per household to wade through.
 func TestIssueRecorderCollapsesRepeats(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)

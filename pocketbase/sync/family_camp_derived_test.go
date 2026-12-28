@@ -2116,7 +2116,7 @@ func TestProcessRegistrationsParsesGateAndModes(t *testing.T) {
 		t.Errorf("shareCabinGate = %q, want %q", regs[0].shareCabinGate, gateMaybeMutual)
 	}
 	if !regs[0].wantsNear || !regs[0].wantsWithNamed {
-		t.Errorf("wantsNear=%v wantsWithNamed=%v; 24 households ask for both",
+		t.Errorf("wantsNear=%v wantsWithNamed=%v; a household can ask for both",
 			regs[0].wantsNear, regs[0].wantsWithNamed)
 	}
 }
@@ -2202,7 +2202,7 @@ func TestProcessRegistrationsCPAPBathroomIsNotPower(t *testing.T) {
 		t.Fatalf("registrations = %d, want 1", len(regs))
 	}
 	if regs[0].needsPower {
-		t.Error(`"not CPAP related" must not set needsPower (75 records)`)
+		t.Error(`"not CPAP related" must not set needsPower`)
 	}
 	if !regs[0].needsPrivateBathroom {
 		t.Error("the bathroom-qualified CPAP answer is a needsPrivateBathroom signal")
@@ -2850,18 +2850,18 @@ func TestNormalizeDateOfBirthAcceptsEveryStoredFormat(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{name: "M/D/YYYY (10,418 of 13,823)", raw: "9/2/1979", want: want},
+		{name: "M/D/YYYY, the most common", raw: "9/2/1979", want: want},
 		{name: "MM/DD/YYYY zero padded", raw: "09/02/1979", want: want},
-		{name: "M/D/YY (2,042)", raw: "9/2/79", want: want},
-		{name: "M-D-YYYY (384)", raw: "9-2-1979", want: want},
+		{name: "M/D/YY", raw: "9/2/79", want: want},
+		{name: "M-D-YYYY", raw: "9-2-1979", want: want},
 		{name: "MM-DD-YYYY zero padded", raw: "09-02-1979", want: want},
-		{name: "M-D-YY (147)", raw: "9-2-79", want: want},
-		{name: "M.D.YYYY (45)", raw: "9.2.1979", want: want},
-		{name: "M.D.YY (49)", raw: "2.13.80", want: "1980-02-13"},
-		{name: "MMDDYYYY (369)", raw: "09021979", want: want},
+		{name: "M-D-YY", raw: "9-2-79", want: want},
+		{name: "M.D.YYYY", raw: "9.2.1979", want: want},
+		{name: "M.D.YY", raw: "2.13.80", want: "1980-02-13"},
+		{name: "MMDDYYYY", raw: "09021979", want: want},
 		{name: "MMDDYYYY without leading zero month", raw: "10221978", want: "1978-10-22"},
 		{name: "MMDDYY six digits", raw: "090279", want: want},
-		{name: "ISO already canonical (1)", raw: "1979-09-02", want: want},
+		{name: "ISO already canonical", raw: "1979-09-02", want: want},
 		{name: "ISO with single digit parts", raw: "1979-9-2", want: want},
 		{name: "long month name", raw: "October 28, 1981", want: "1981-10-28"},
 		{name: "abbreviated month name", raw: "Oct 6, 1981", want: "1981-10-06"},
@@ -4924,7 +4924,7 @@ func TestMentionsStepFreeVocabulary(t *testing.T) {
 //
 // The comment here used to justify it with the few 2026 mobility households that
 // are NOT accommodation-gated. That was true while the bathroom narrative also
-// raised the flag -- and those few were precisely the bathroom-only households.
+// raised the flag -- and those few narrated only through the bathroom field.
 // After the 2026-08-23 owner ruling narrowed the route to the accommodation
 // narrative alone, none is left: every remaining step-free household is
 // accommodation-gated.

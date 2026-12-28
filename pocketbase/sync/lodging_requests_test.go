@@ -599,10 +599,11 @@ func TestCollapseCarriesShareEligibility(t *testing.T) {
 // A household with NO request-field values at all never gets a bucket in
 // CollapseToHouseholdGrain, so its derived fields stay at Go's zero value and
 // the column stores "" instead of "unknown" -- two spellings of one state.
-// Measured on 2026 after a real family_camp_derived run, nearly every such row
-// read "", so `WHERE share_eligibility = 'unknown'` would silently miss nearly
-// all of those households. Every consumer already reads "" as unknown, which is exactly
-// what makes this latent rather than visible -- the same shape as kindred#1921.
+// Measured on 2026 after a real family_camp_derived run, nearly every household
+// with an unknown verdict was stored as "", so
+// `WHERE share_eligibility = 'unknown'` would silently miss nearly all of them.
+// Every consumer already reads "" as unknown, which is exactly what makes this
+// latent rather than visible -- the same shape as kindred#1921.
 func TestNormalizeShareEligibilityGivesUnknownOneSpelling(t *testing.T) {
 	t.Parallel()
 	eligibility, source := NormalizeShareEligibility("", "")

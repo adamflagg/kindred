@@ -479,8 +479,8 @@ func TestLodgingAssignmentsSyncPersonGrainManyPerSession(t *testing.T) {
 	}
 }
 
-// TestLodgingAssignmentsSyncPersonGrainNoEnrollment: 5 (2024) and 4 (2025)
-// Reportable Family Camp Cabin values belong to persons with no active
+// TestLodgingAssignmentsSyncPersonGrainNoEnrollment: a few Reportable
+// Family Camp Cabin values in 2024 and 2025 belong to persons with no active
 // enrollment. Queue them; never drop them.
 func TestLodgingAssignmentsSyncPersonGrainNoEnrollment(t *testing.T) {
 	t.Parallel()
@@ -794,7 +794,7 @@ func TestLodgingAssignmentsSyncPersonGrainMultiMemberAlias(t *testing.T) {
 // run: a Women's Weekend where staff have typed a mix of values -- two guests
 // sharing a room, a differently-cased alias, a two-room string, a string no
 // alias covers, a guest with no enrollment, and a guest at two adult programs
-// in a season before history attribution (the three 2025 people in that shape).
+// in a season before history attribution (a shape 2025 really holds).
 // Every value is accounted for as a person row or a queue row, no household row
 // appears, and a second run changes nothing.
 func TestLodgingAssignmentsSyncAdultWeekendRehearsal(t *testing.T) {

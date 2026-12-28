@@ -212,8 +212,8 @@ func TestGetWorkbookForSessionReturnsNilWhenAbsent(t *testing.T) {
 // split IS the privacy control (design §2). Listing a roster workbook's title
 // and a clickable link there would publish the existence, the weekend name and
 // the URL of a workbook full of family contact details to that wider audience.
-// Every roster row also renders as its year, so eight 2026 weekends would arrive
-// as eight rows all labeled 2026.
+// Every roster row also renders as its year, so every 2026 weekend would arrive
+// as one more row labeled 2026.
 func TestBuildIndexSheetDataOmitsRosterWorkbooks(t *testing.T) {
 	t.Parallel()
 	data := BuildIndexSheetData([]WorkbookRecord{

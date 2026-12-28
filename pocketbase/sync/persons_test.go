@@ -2182,7 +2182,7 @@ func TestStaffOnlyPersonSurvivesOrphanSweep(t *testing.T) {
 	if _, err := app.FindFirstRecordByFilter("persons", "cm_id = 2001"); err != nil {
 		t.Errorf("the staff-only person's row was swept as an orphan (%v) -- "+
 			"the run fetched them from CampMinder, so they are not missing from it. "+
-			"In production this is 26 staff a night, and it severs staff.person", err)
+			"In production this happens to staff every night, and it severs staff.person", err)
 	}
 
 	// The campers are untouched, so the assertion above is about the tracking and

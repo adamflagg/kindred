@@ -55,15 +55,15 @@ But an EARLIER DRAFT ANCHORED BOTH EDGES UNCONDITIONALLY, and claimed
 only where a word character meets a non-word one, so a trailing \b after a
 term whose LAST character is not a word character is UNSATISFIABLE: the next
 character is end-of-line, or punctuation, or a space -- never a word
-character, so the boundary can never exist. About 30 of the real registry's
-328 distinctive terms end in a non-word character (a closing parenthesis, most
+character, so the boundary can never exist. About a tenth of the real registry's
+distinctive terms end in a non-word character (a closing parenthesis, most
 often). Every one of those needles sat in the pattern looking like coverage
 and could never match anything: a silent-clean hole, which is the one
 direction this guard must never fail in.
 
 So each EDGE is anchored only when that edge's own character is a word
-character. Both edges anchored for the ~298 terms that begin and end in one;
-lead-only for the ~30 that do not. Zero dead needles, and the false-positive
+character. Both edges anchored for the terms that begin and end in one;
+lead-only for those that do not. Zero dead needles, and the false-positive
 class the leading anchor exists for is untouched -- the leading anchor is the
 half that was doing the work in "...Fridge bool" anyway.
 

@@ -33,7 +33,7 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 # kindred#2551: the guard now builds its needle list from the private
 # registry when one is readable, and this worktree's config/lodging_registry.json
 # is very likely a live symlink into kindred-local for local dev. Left alone,
-# EVERY test below would silently start running against the real ~366-term
+# EVERY test below would silently start running against the real
 # registry instead of the committed FALLBACK_NEEDLES sample the probes were
 # written against -- non-deterministic across registries, and coupling this
 # self-test suite to private data that CI contributors without the deploy key

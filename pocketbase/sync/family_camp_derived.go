@@ -1042,7 +1042,8 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // ruling 2026-08-19 -- see customValueEntry.personCMID), NOT the
 // person_custom_values record-id order loadPersonCustomValues' own paged
 // query happens to return. Siblings do disagree: measured over the rostered
-// 2026 households, more than a quarter of them have at least one such group.
+// 2026 households, more than a quarter of them have at least one (household,
+// field, adult) group whose siblings disagree.
 //
 // RESOLVED for email (owner ruling 2026-08-09, kindred#1945): when the
 // siblings' emails differ and are both non-empty, preferEmail breaks the tie
@@ -2193,7 +2194,7 @@ type cpapAnswer struct {
 //
 // The two needs are tested INDEPENDENTLY rather than as ordered branches. The
 // fourth option asks for both, and a switch returning on the first bathroom
-// match drops the outlet for all 20 of them -- leaving a CPAP machine without
+// match drops the outlet for everyone who chose it -- leaving a CPAP machine without
 // power, which is the harmful direction to get wrong. Matching on "outlet"
 // keeps the bathroom-only option out of the power bucket without needing an
 // ordering rule: that option mentions CPAP, inside "not CPAP related", but

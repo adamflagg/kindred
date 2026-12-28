@@ -500,7 +500,7 @@ func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 //
 // The suggestion is the earliest session starting on or after lastUpdated --
 // staff edit the value shortly before the weekend it applies to, which held for
-// all six ambiguous 2025 households. A value edited after every weekend has
+// every ambiguous 2025 household. A value edited after every weekend has
 // ended suggests the last one.
 func AttributeSession(candidates []SessionWindow, lastUpdated time.Time) Attribution {
 	switch len(candidates) {
