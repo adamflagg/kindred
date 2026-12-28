@@ -35,6 +35,7 @@ import { requestTypeLabel } from '../utils/requestTypeLabel'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
 import { useRepeatCheck } from '../hooks/useRepeatCheck'
+import { useStillShown } from '../hooks/useStillShown'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { CamperRequestSummary } from './CamperRequestSummary'
@@ -222,9 +223,10 @@ export default function RequestReviewPanel({
   } | null>(null)
   const [bulkConfirm, setBulkConfirm] = useState<{
     action: 'approve' | 'decline'
-    count: number
+    /** What it saves: the requests selected when it was asked. */
+    ids: string[]
     /** Age requests an Approve leaves out: they say neither older nor younger. */
-    unclear?: number
+    leftOut: string[]
   } | null>(null)
   const bulkConfirmRef = useRef<HTMLDivElement>(null)
   const bulkConfirmPreviousFocusRef = useRef<HTMLElement | null>(null)
@@ -305,7 +307,9 @@ export default function RequestReviewPanel({
     setSortOrder(DEFAULT_SORT_ORDER)
     setSelectedRequests(new Set())
     setExpandedRows(new Set())
+    setBulkConfirm(null)
   }
+  const stillThisSession = useStillShown(storageKey)
 
   // Persist filters to localStorage on changes. Sort state is intentionally
   // excluded so the grade-grouped default is restored on every page load.
@@ -817,19 +821,8 @@ export default function RequestReviewPanel({
       labelVerb: 'decline',
     })
 
-  // Selected age requests that say neither older nor younger: a bulk Approve can't ask, so it leaves them.
-  const unclearAges = useMemo(
-    () =>
-      new Set(
-        requests.filter((r) => selectedRequests.has(r.id) && needsAgeAnswer(r)).map((r) => r.id)
-      ),
-    [requests, selectedRequests]
-  )
-
   const handleBulkConfirm = useCallback(
-    (action: 'approve' | 'decline') => {
-      const leftOut = action === 'approve' ? unclearAges : new Set<string>()
-      const ids = Array.from(selectedRequests).filter((id) => !leftOut.has(id))
+    (action: 'approve' | 'decline', ids: string[], leftOut: string[]) => {
       if (ids.length === 0) return
       const priors = requests.filter((r: BunkRequestsResponse) => ids.includes(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
@@ -841,7 +834,7 @@ export default function RequestReviewPanel({
         { ids, updates },
         {
           onSuccess: ({ saved, failed }) => {
-            if (leftOut.size > 0) setSelectedRequests(new Set([...failed, ...leftOut]))
+            if (leftOut.length > 0) setSelectedRequests(new Set([...failed, ...leftOut]))
             // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
             const undo = priors.filter((r) => saved.includes(r.id))
             if (undo.length === 0) return
@@ -858,7 +851,7 @@ export default function RequestReviewPanel({
         }
       )
     },
-    [selectedRequests, unclearAges, requests, bulkUpdateMutation, undoStack, queryClient]
+    [requests, bulkUpdateMutation, undoStack, queryClient]
   )
 
   // Handlers
@@ -932,23 +925,43 @@ export default function RequestReviewPanel({
   const sortDirectionFor = (column: SortColumn): SortDirection | null =>
     sortBy === column ? (sortOrder === 'desc' ? 'descending' : 'ascending') : null
 
-  const handleBulkApprove = () => {
+  // A bulk Approve can't ask older or younger, so it leaves out each age request that says neither.
+  const handleBulkApprove = async () => {
     if (selectedRequests.size === 0) return
+    const ids = Array.from(selectedRequests)
+    const unclear = new Set(requests.filter(needsAgeAnswer).map((r) => r.id))
+    const listed = new Set(requests.map((r) => r.id))
+    // One ticked before a filter hid it is still selected, and only the server knows what it says.
+    if (ids.some((id) => !listed.has(id))) {
+      try {
+        const stored = await pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
+          filter:
+            liveRequestsFilter([sessionId, ...relatedSessionIds], year) +
+            ' && request_type = "age_preference" && age_preference_target != "older" && age_preference_target != "younger"',
+        })
+        stored.forEach((r) => unclear.add(r.id))
+      } catch (error) {
+        console.error('Failed to read the selected requests a filter hides', error)
+        toast.error("Couldn't check the requests your filters hide. Nothing was saved.")
+        return
+      }
+      if (!stillThisSession()) return
+    }
     setBulkConfirm({
       action: 'approve',
-      count: selectedRequests.size - unclearAges.size,
-      unclear: unclearAges.size,
+      ids: ids.filter((id) => !unclear.has(id)),
+      leftOut: ids.filter((id) => unclear.has(id)),
     })
   }
 
   const handleBulkReject = () => {
     if (selectedRequests.size === 0) return
-    setBulkConfirm({ action: 'decline', count: selectedRequests.size })
+    setBulkConfirm({ action: 'decline', ids: Array.from(selectedRequests), leftOut: [] })
   }
 
   // Checks for conflicts before saving an edit
   const { mutate: saveRequest } = updateRequestMutation
-  const repeat = useRepeatCheck(saveRequest)
+  const repeat = useRepeatCheck(saveRequest, storageKey)
   const { held: heldEdit, cancel: dropHeldEdit } = repeat
 
   // The ONE way the merge dialog is opened (kindred#2538 scan, finding 1).
@@ -1660,7 +1673,7 @@ export default function RequestReviewPanel({
         {/* Action buttons */}
         <div className="flex items-center gap-2">
           <button
-            onClick={handleBulkApprove}
+            onClick={() => void handleBulkApprove()}
             disabled={selectedRequests.size === 0}
             className={KIT_BTN}
           >
@@ -1716,38 +1729,38 @@ export default function RequestReviewPanel({
           aria-modal
           aria-labelledby="bulk-confirm-label"
         >
-          {bulkConfirm.count > 0 && (
+          {bulkConfirm.ids.length > 0 && (
             <p
               id="bulk-confirm-label"
               className={clsx(
                 'text-foreground text-base font-medium',
-                bulkConfirm.unclear ? 'mb-2' : 'mb-5'
+                bulkConfirm.leftOut.length > 0 ? 'mb-2' : 'mb-5'
               )}
             >
               {bulkConfirm.action === 'approve'
-                ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
-                : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
+                ? `Confirm approving ${bulkConfirm.ids.length} request${bulkConfirm.ids.length === 1 ? '' : 's'}?`
+                : `Confirm declining ${bulkConfirm.ids.length} request${bulkConfirm.ids.length === 1 ? '' : 's'}?`}
             </p>
           )}
-          {!!bulkConfirm.unclear && (
+          {bulkConfirm.leftOut.length > 0 && (
             <p
-              id={bulkConfirm.count > 0 ? undefined : 'bulk-confirm-label'}
+              id={bulkConfirm.ids.length > 0 ? undefined : 'bulk-confirm-label'}
               className="text-muted-foreground mb-5 text-sm"
             >
-              {bulkConfirm.unclear === 1
+              {bulkConfirm.leftOut.length === 1
                 ? "1 age request doesn't say older or younger, so it stays as it is. Approve it on its own row."
-                : `${bulkConfirm.unclear} age requests don't say older or younger, so they stay as they are. Approve each on its own row.`}
+                : `${bulkConfirm.leftOut.length} age requests don't say older or younger, so they stay as they are. Approve each on its own row.`}
             </p>
           )}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setBulkConfirm(null)} className={KIT_BTN2}>
-              {bulkConfirm.count > 0 ? 'Cancel' : 'Close'}
+              {bulkConfirm.ids.length > 0 ? 'Cancel' : 'Close'}
             </button>
-            {bulkConfirm.count > 0 && (
+            {bulkConfirm.ids.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
-                  handleBulkConfirm(bulkConfirm.action)
+                  handleBulkConfirm(bulkConfirm.action, bulkConfirm.ids, bulkConfirm.leftOut)
                   setBulkConfirm(null)
                 }}
                 className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}

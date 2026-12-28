@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils'
+import { toast } from '../kit/toast'
 
 import RequestReviewPanel from './RequestReviewPanel'
 
@@ -139,5 +140,67 @@ describe('Approve on several requests', () => {
     expect(box).not.toHaveTextContent('older or younger')
     fireEvent.click(within(box).getByRole('button', { name: 'Decline' }))
     await waitFor(() => expect(update).toHaveBeenCalledWith('unclear', expect.anything()))
+  })
+
+  describe('with one ticked before a filter hid it', () => {
+    let offline: boolean
+    beforeEach(() => {
+      offline = false
+      collection.mockImplementation((name: string) => ({
+        getFullList: async ({ filter }: { filter: string }) => {
+          if (name !== 'bunk_requests') return []
+          const unanswered = filter.includes('age_preference_target')
+          if (unanswered && offline) throw new Error('offline')
+          return stored
+            .filter((r) =>
+              unanswered
+                ? r['request_type'] === 'age_preference' && r['age_preference_target'] === ''
+                : !filter.includes("request_type = 'bunk_with'") ||
+                  r['request_type'] === 'bunk_with'
+            )
+            .map((r) => ({ ...r }))
+        },
+        update,
+      }))
+    })
+    const approveHidden = async () => {
+      open(
+        request('unclear'),
+        request('friend', { requester_id: 612, request_type: 'bunk_with', requestee_id: 613 })
+      )
+      await screen.findAllByTitle('Approve')
+      fireEvent.click(screen.getAllByRole('checkbox')[0]!)
+      const filter = screen
+        .getAllByRole('button', { name: /^bunk with$/i })
+        .find((b) => !b.closest('[data-request-row-id]'))
+      fireEvent.click(filter!)
+      await waitFor(() => expect(screen.getAllByTitle('Approve')).toHaveLength(1))
+      expect(screen.getByText('2 selected')).toBeInTheDocument()
+      const bar = screen.getByRole('toolbar', { name: /bulk actions/i })
+      fireEvent.click(within(bar).getByRole('button', { name: /approve/i }))
+    }
+
+    it('leaves it out as well, and says so', async () => {
+      await approveHidden()
+      const box = await screen.findByRole('dialog')
+      expect(box).toHaveTextContent('Confirm approving 1 request?')
+      expect(box).toHaveTextContent("1 age request doesn't say older or younger")
+      fireEvent.click(within(box).getByRole('button', { name: 'Approve' }))
+      expect(await screen.findByText('1 selected')).toBeInTheDocument()
+      expect(update.mock.calls.map(([id]) => id as string)).toEqual(['friend'])
+    })
+
+    it('approves nothing when it could not find out', async () => {
+      const error = vi.spyOn(toast, 'error')
+      offline = true
+      await approveHidden()
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith(
+          "Couldn't check the requests your filters hide. Nothing was saved."
+        )
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(update).not.toHaveBeenCalled()
+    })
   })
 })

@@ -1,6 +1,6 @@
 /** Create a request by hand: who can be found, whose session it is stored in, and what stops a double. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CreateRequestModal from './CreateRequestModal'
@@ -8,6 +8,8 @@ import CreateRequestModal from './CreateRequestModal'
 const db = vi.hoisted(() => ({
   attendees: [] as unknown[],
   repeats: [] as unknown[],
+  /** What the look for a repeat waits on. */
+  wait: undefined as Promise<void> | undefined,
   create: vi.fn(),
   asked: vi.fn(),
 }))
@@ -17,6 +19,7 @@ vi.mock('../lib/pocketbase', () => ({
       getFullList: async ({ filter }: { filter: string }) => {
         if (name === 'attendees') return db.attendees
         db.asked(filter)
+        await db.wait
         return db.repeats
       },
       create: db.create,
@@ -38,6 +41,19 @@ const allGender = (one: ReturnType<typeof camper>) => ({
   expand: { ...one.expand, session: { ...one.expand.session, cm_id: 1000003 } },
 })
 const onClose = vi.fn()
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const dialog = (isOpen: boolean, nonce: number) => (
+  <QueryClientProvider client={client}>
+    <CreateRequestModal
+      sessionId={1000001}
+      year={2026}
+      onClose={onClose}
+      isOpen={isOpen}
+      nonce={nonce}
+    />
+  </QueryClientProvider>
+)
+let show: (isOpen: boolean, nonce: number) => void
 
 beforeEach(() => {
   db.attendees = [
@@ -47,17 +63,14 @@ beforeEach(() => {
     allGender(camper(4, 'Avery', 'Stone')),
   ]
   db.repeats = []
+  db.wait = undefined
   db.create.mockReset().mockResolvedValue({})
   db.asked.mockReset()
   toasts.error.mockReset()
   onClose.mockReset()
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <CreateRequestModal sessionId={1000001} year={2026} onClose={onClose} />
-    </QueryClientProvider>
-  )
+  client.clear()
+  const { rerender } = render(dialog(true, 1))
+  show = (isOpen, nonce) => rerender(dialog(isOpen, nonce))
 })
 
 const FIELDS = { requester: 'Search for requester...', target: 'Search for target person...' }
@@ -148,5 +161,43 @@ describe('a camper asked for twice', () => {
         expect.stringMatching(/^Not saved: this camper already has the same request/)
       )
     )
+  })
+})
+
+describe('while it looks for a repeat', () => {
+  /** Presses Create for Olivia and Liam, and hands back the server's answer. */
+  const pressed = async () => {
+    let answer!: () => void
+    db.wait = new Promise((resolve) => (answer = resolve))
+    await pick('requester', 'Olivia Chen', 'Olivia')
+    await pick('target', 'Liam Garcia')
+    submit()
+    await waitFor(() => expect(db.asked).toHaveBeenCalledTimes(1))
+    return () => act(async () => answer())
+  }
+
+  it('saves the camper it looked for, not one picked since', async () => {
+    const answer = await pressed()
+    await pick('target', 'Avery Stone')
+    await answer()
+    await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
+    expect(db.create).toHaveBeenCalledWith(expect.objectContaining({ requestee_id: 2 }))
+  })
+
+  it('saves nothing once staff close the window', async () => {
+    const answer = await pressed()
+    show(false, 1)
+    await answer()
+    expect(db.create).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing in a window opened again since', async () => {
+    db.repeats = [{ id: 'b', request_type: 'bunk_with', status: 'resolved', source_field: 'x' }]
+    const answer = await pressed()
+    show(false, 1)
+    show(true, 2)
+    await answer()
+    expect(screen.queryByText('Conflict Detected')).toBeNull()
+    expect(toasts.error).not.toHaveBeenCalled()
   })
 })

@@ -223,7 +223,7 @@ export function AllCamperRequestsModal({
   }
 
   const { mutate: saveRequest } = updateRequestMutation
-  const repeat = useRepeatCheck(saveRequest)
+  const repeat = useRepeatCheck(saveRequest, `${isOpen}-${requesterCmId}-${year}`)
 
   // Staff-review exemption: this fetch intentionally does NOT filter
   // status = "resolved". The modal renders every request with

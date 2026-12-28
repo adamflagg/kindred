@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 import { toast } from '../kit/toast'
 import type { BunkRequestsResponse } from '../types/pocketbase-types'
 import { findRepeatedRequest } from '../utils/requestRepeats'
+import { useStillShown } from './useStillShown'
 
 type Updates = Partial<BunkRequestsResponse>
 
@@ -15,10 +16,20 @@ export interface HeldEdit {
 
 /**
  * Saves an edit of a request, unless its new camper or kind makes it the same as another of the camper's requests:
- * then it is held and nothing is saved.
+ * then it is held and nothing is saved. `scope` names whose requests are on screen: the question never outlives it.
  */
-export function useRepeatCheck(save: (edit: { id: string; updates: Updates }) => void) {
+export function useRepeatCheck(
+  save: (edit: { id: string; updates: Updates }) => void,
+  scope: string
+) {
   const [held, setHeld] = useState<HeldEdit | null>(null)
+  const stillShown = useStillShown(scope)
+
+  const [heldScope, setHeldScope] = useState(scope)
+  if (scope !== heldScope) {
+    setHeldScope(scope)
+    setHeld(null)
+  }
 
   const update = useCallback(
     async (request: BunkRequestsResponse, updates: Updates) => {
@@ -33,6 +44,11 @@ export function useRepeatCheck(save: (edit: { id: string; updates: Updates }) =>
             sessionId: request.session_id,
             year: request.year,
           })
+          if (existing && !stillShown()) {
+            // Staff moved on, so there is nobody to ask.
+            toast.error('Not saved: this camper already has the same request.')
+            return
+          }
           if (existing) {
             setHeld({ request, updates, existing })
             return
@@ -46,7 +62,7 @@ export function useRepeatCheck(save: (edit: { id: string; updates: Updates }) =>
       }
       save({ id: request.id, updates })
     },
-    [save]
+    [save, stillShown]
   )
 
   const cancel = useCallback(() => setHeld(null), [])
