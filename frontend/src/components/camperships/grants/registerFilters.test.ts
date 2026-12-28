@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   GRANTS,
+  LIAM_SOLE_CAMPER,
   NEVER_APPLIED_HOUSEHOLD,
   OLIVIA_AFTER_OFFER,
   RILEY_APPLIED_ELSEWHERE,
@@ -85,10 +86,11 @@ describe('the Register filters', () => {
     expect(filterRegister(rows, read('show=didnt-apply'), NEEDS)).toContain(NEVER_APPLIED_HOUSEHOLD)
   })
 
-  it('"Didn\'t apply" keeps counting a grant no request matches, though its row now says the family applied (243: no number moves)', () => {
+  it('"Didn\'t apply" leaves out a grant whose family applied for something else; it stays under All (question 268)', () => {
     const rows = [...GRANTS.grants, RILEY_APPLIED_ELSEWHERE]
-    expect(showCounts(rows, read(''), NEEDS)).toMatchObject({ 'didnt-apply': 2 })
-    expect(filterRegister(rows, read('show=didnt-apply'), NEEDS)).toContain(RILEY_APPLIED_ELSEWHERE)
+    expect(showCounts(rows, read(''), NEEDS)).toMatchObject({ all: 9, 'didnt-apply': 1 })
+    expect(filterRegister(rows, read('show=didnt-apply'), NEEDS)).toEqual([LIAM_SOLE_CAMPER])
+    expect(filterRegister(rows, read(''), NEEDS)).toContain(RILEY_APPLIED_ELSEWHERE)
   })
 
   it('"After the offer" shows the grants known after Round 1 posted (ruling G)', () => {
