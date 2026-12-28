@@ -571,7 +571,7 @@ def evaluate_solver_input(solver_input: DirectSolverInput, config: ConfigLoader 
     up), which it adds only when no placement within its rules exists.
     """
     config = config or ConfigLoader.get_instance()
-    # In the solver's order: of two cabins on one level, the list order says which is the edge.
+    # In the solver's order: of two cabins on one level, the list order says which is the edge for the grade ratio.
     solver_input = solver_input.model_copy(update={"bunks": sorted(solver_input.bunks, key=lambda b: b.name)})
     assignments = {a.person_cm_id: a.bunk_cm_id for a in solver_input.existing_assignments}
     impossible_ids = {item.request_id for item in validate_impossibility(solver_input, config).flat}
