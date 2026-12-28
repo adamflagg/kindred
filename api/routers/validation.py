@@ -308,8 +308,9 @@ async def validate_bunking(
                 )
                 assignments.append(assignment)
 
-        # CampMinder's cabin rows carry the counselors too. They are nobody's camper who left, so they go before the
-        # validator counts the assigned people it finds no enrollment for ("no longer enrolled").
+        # CampMinder's cabin rows carry the counselors too. They are nobody's camper who left, so the validator is told
+        # who they are and leaves them out of its "no longer enrolled" count.
+        staff_ids: set[str] = set()
         enrolled = set(person_cm_ids)
         if any(int(a.person_cm_id) not in enrolled for a in assignments):
             staff_data = await asyncio.to_thread(
@@ -317,8 +318,7 @@ async def validate_bunking(
                 batch=PB_PAGE_SIZE,
                 query_params={"filter": f"year = {ctx.year}", "fields": "id,person_id"},
             )
-            staff = {int(getattr(s, "person_id", 0)) for s in staff_data} - enrolled
-            assignments = [a for a in assignments if int(a.person_cm_id) not in staff]
+            staff_ids = {str(int(getattr(s, "person_id", 0))) for s in staff_data}
 
         logger.info(f"Validation: Found {len(assignments)} assignments")
         if request.scenario:
@@ -481,6 +481,7 @@ async def validate_bunking(
             impossible_request_ids=impossible_request_ids or None,
             impossible_mp_cohort=impossible_mp_cohort or None,
             prior_sessions=prior_sessions,
+            staff_ids=staff_ids,
         )
 
         return validation_result.model_dump()

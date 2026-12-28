@@ -59,6 +59,7 @@ class FakePB:
             ],
             "camp_sessions": [session],
             "staff": [SimpleNamespace(id=f"st{cm}", person_id=cm) for cm in staff],
+            "bunk_requests": [],
         }
 
     def collection(self, name: str) -> Any:
@@ -116,3 +117,26 @@ async def test_someone_enrolled_who_also_works_at_camp_keeps_their_place() -> No
 
     assert result["statistics"]["assigned_campers"] == 1
     assert result["statistics"]["unassigned_campers"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_keep_apart_from_a_counselor_is_still_checked() -> None:
+    """Only the "no longer enrolled" count leaves the counselors out: a request still finds the cabin they sleep in."""
+    pb = FakePB(in_cabin=[CAMPER, COUNSELOR], enrolled=[CAMPER], staff=[COUNSELOR])
+    pb.rows["bunk_requests"] = [
+        SimpleNamespace(
+            id="r1",
+            requester_id=CAMPER,
+            requestee_id=COUNSELOR,
+            request_type="not_bunk_with",
+            status="resolved",
+            session_id=SESSION,
+            year=YEAR,
+            source_field="bunk_request_form",
+        )
+    ]
+
+    result = await check_bunking(pb)
+
+    assert result["statistics"]["negative_request_violations"] == 1
+    assert no_longer_enrolled(result) == []

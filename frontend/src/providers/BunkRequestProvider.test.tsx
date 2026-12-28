@@ -1,8 +1,9 @@
 import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BunkRequestProvider } from './BunkRequestProvider'
 import { useBunkRequestContext } from '../hooks/useBunkRequests'
+import { queryKeys } from '../utils/queryKeys'
 import type { BoardBunkRequest, BunkRequestContextValue } from '../contexts/BunkRequestContext'
 
 // --- hoisted mutable state ---
@@ -158,5 +159,44 @@ describe('BunkRequestProvider read shape', () => {
       BoardBunkRequest[]
     >()
     expectTypeOf<keyof BoardBunkRequest>().toEqualTypeOf<'requester_id'>()
+  })
+})
+
+describe('BunkRequestProvider after a change on the board', () => {
+  it("says the server's answers are behind while they are read again, and when that read fails", async () => {
+    mockAuth.user = { id: '1' }
+    mockAuth.isLoading = false
+    const answers = () => new Response('{"campers":{}}')
+    fetchSpy.mockResolvedValueOnce(answers())
+
+    let context: BunkRequestContextValue | undefined
+    function Probe() {
+      context = useBunkRequestContext()
+      return null
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <BunkRequestProvider sessionCmId={5}>
+          <Probe />
+        </BunkRequestProvider>
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(context?.satisfactionBehind).toBe(false))
+
+    const readAgain = async (finish: (settle: PromiseWithResolvers<Response>) => void) => {
+      const next = Promise.withResolvers<Response>()
+      fetchSpy.mockReturnValueOnce(next.promise)
+      act(() => void qc.invalidateQueries({ queryKey: queryKeys.satisfactionPrefix() }))
+      await waitFor(() => expect(context?.satisfactionBehind).toBe(true))
+      await act(async () => finish(next))
+    }
+
+    await readAgain((next) => next.resolve(answers()))
+    await waitFor(() => expect(context?.satisfactionBehind).toBe(false))
+
+    await readAgain((next) => next.reject(new Error('server away')))
+    await waitFor(() => expect(context?.error?.message).toBe('server away'))
+    expect(context?.satisfactionBehind).toBe(true)
   })
 })

@@ -740,7 +740,7 @@ export default function CamperDetailsPanel({
   // CamperCard calls — so the orange-triangle trigger on the board and the
   // yellow row in this sidebar are computed by one shared code path. Do NOT
   // reintroduce a parallel calculation here.
-  const { getSatisfiedRequestInfo } = useBunkRequestContext()
+  const { getSatisfiedRequestInfo, satisfactionBehind } = useBunkRequestContext()
   const lockState = getCamperLockState(camper?.person_cm_id ?? 0)
   const lockGroup = getCamperLockGroup(camper?.person_cm_id ?? 0)
   const lockGroupSize = lockGroup ? getGroupMembers(lockGroup.id).length : 0
@@ -768,7 +768,8 @@ export default function CamperDetailsPanel({
   // Uses the TS predicate (evaluateRequest), guarded against drift from the
   // Python counterpart by the shared-fixture parity tests. A placed camper's row
   // takes the server's answer once it is in, so the pill, the alert above it and
-  // the board's red mark are one answer; the client's stands in until then.
+  // the board's red mark are one answer; the client's stands in until then, and
+  // again after a move, while the server's is still the old cabin's.
   //
   // We deliberately do NOT early-return when `assignedBunkCmId == null`. The
   // unassigned-requester case is handled inside `evaluateRequest` (returns
@@ -799,7 +800,10 @@ export default function CamperDetailsPanel({
       else satisfied = null // 'unknown' / 'checking'
       const served = pbLookup(req.id)
       const serverDiffers =
-        assignedBunkCmId != null && served.satisfied != null && served.satisfied !== satisfied
+        !satisfactionBehind &&
+        assignedBunkCmId != null &&
+        served.satisfied != null &&
+        served.satisfied !== satisfied
       adapted.set(req.id, serverDiffers ? served : { satisfied, detail: result.detail ?? null })
     }
     return (id: string) => adapted.get(id) ?? { satisfied: null, detail: null }
@@ -813,6 +817,7 @@ export default function CamperDetailsPanel({
     camper?.grade,
     getBunkForPerson,
     pbLookup,
+    satisfactionBehind,
   ])
 
   const getRequestSatisfaction = clientLookup ?? pbLookup

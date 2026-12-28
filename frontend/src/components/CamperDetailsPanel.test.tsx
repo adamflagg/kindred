@@ -129,6 +129,9 @@ let mockGetSatisfiedRequestInfo = vi.fn((personCmId: number): CamperSatisfaction
   },
 }))
 
+// True while the server's answers are being read again, e.g. after a move.
+let mockSatisfactionBehind = false
+
 // Mock useBunkRequestContext — CamperDetailsPanel uses getSatisfiedRequestInfo
 // from BunkRequestProvider to derive the unsatisfied-requests alert in parity
 // with CamperCard. Default to "no requests / nothing satisfied" so existing
@@ -142,6 +145,7 @@ vi.mock('../hooks', async () => {
       hasRequests: () => false,
       getRequestsForCamper: () => [],
       getSatisfiedRequestInfo: (personCmId: number) => mockGetSatisfiedRequestInfo(personCmId),
+      satisfactionBehind: mockSatisfactionBehind,
       isLoading: false,
       error: null,
     }),
@@ -274,6 +278,7 @@ describe('CamperDetailsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockLockGroupContext.isActionBarVisible = false
+    mockSatisfactionBehind = false
     // Reset getSatisfiedRequestInfo to the default no-op after each test
     mockGetSatisfiedRequestInfo = vi.fn((personCmId: number) => ({
       person_cm_id: personCmId,
@@ -2458,6 +2463,14 @@ describe('CamperDetailsPanel', () => {
         openFromBoard([])
 
         expect(await screen.findByText('Unmet')).toBeInTheDocument()
+      })
+
+      it('works it out from the board after a move, until the server has answered again', async () => {
+        mockSatisfactionBehind = true
+        openFromBoard([answer(true, 'Has older bunkmates (up to grade 7)')])
+
+        expect(await screen.findByText('Unmet')).toBeInTheDocument()
+        expect(screen.queryByText('Met')).toBeNull()
       })
 
       it('shows no pill for a camper the board has in no cabin', async () => {

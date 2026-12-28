@@ -49,8 +49,11 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
   const {
     data: satisfaction,
     isLoading: satisfactionLoading,
+    isFetching: satisfactionFetching,
     error: satisfactionError,
   } = useSessionSatisfaction(sessionCmId)
+
+  const satisfactionBehind = satisfactionFetching || satisfactionError !== null
 
   // Pre-compute request lookups for hasRequests / getRequestsForCamper
   const requestsByPerson = useMemo(() => {
@@ -83,6 +86,7 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
       hasRequests,
       getRequestsForCamper,
       getSatisfiedRequestInfo,
+      satisfactionBehind,
       isLoading: requestsLoading || satisfactionLoading,
       error: requestsError ?? satisfactionError,
     }),
@@ -91,6 +95,7 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
       hasRequests,
       getRequestsForCamper,
       getSatisfiedRequestInfo,
+      satisfactionBehind,
       requestsLoading,
       satisfactionLoading,
       requestsError,
