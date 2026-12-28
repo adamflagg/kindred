@@ -22,8 +22,8 @@ func TestManagementAllowlist(t *testing.T) {
 		"lodging_unit_aliases",
 		"lodging_units",
 	}
-	if got := ManagementAllowlist(); !slices.Equal(got, want) {
-		t.Fatalf("ManagementAllowlist() = %v, want %v", got, want)
+	if !slices.Equal(managementAllowlist, want) {
+		t.Fatalf("managementAllowlist = %v, want %v", managementAllowlist, want)
 	}
 }
 

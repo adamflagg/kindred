@@ -404,7 +404,7 @@ func TestHourlyRunCollidingWithAPriorSeasonRunIsRefusedNotMisfiled(t *testing.T)
 		done := make(chan error, 1)
 		staff := map[string]Service{"bunk_assignments": o.seasonInstance("bunk_assignments", 2026, false)}
 		go func() {
-			done <- o.runSyncSequence(ctx, []string{"bunk_assignments"}, staff, newBatch(triggerManual).forYear(2026))
+			done <- o.RunSyncSequence(ctx, []string{"bunk_assignments"}, staff, newBatch(triggerManual).forYear(2026))
 		}()
 		rec.waitUntilBlocked(t)
 
@@ -482,7 +482,7 @@ func TestEveryScheduledRunMovesThePrimaryClient(t *testing.T) {
 		"daily":         func(o *Orchestrator) error { return o.RunDailySync(context.Background()) },
 		"hourly":        func(o *Orchestrator) error { return o.RunHourlySync(context.Background()) },
 		"weekly":        func(o *Orchestrator) error { return o.RunWeeklySync(context.Background()) },
-		"custom_values": func(o *Orchestrator) error { return o.RunCustomValuesSync(context.Background()) },
+		"custom_values": func(o *Orchestrator) error { o.runCustomValuesPass(); return nil },
 	}
 	for name, run := range entries {
 		t.Run(name, func(t *testing.T) {
@@ -619,7 +619,7 @@ func TestWeeklyExportCoversBothSeasonsButCustomValuesStayPrimary(t *testing.T) {
 	runInBubble(t, func(t *testing.T) {
 		o, rec := newRecordingOrchestrator(t, nil, client)
 		_ = o.RunWeeklySync(context.Background())
-		_ = o.RunCustomValuesSync(context.Background())
+		o.runCustomValuesPass()
 		if !rec.Ran("multi_workbook_export", 2027) || !rec.Ran("multi_workbook_export", 2026) {
 			t.Errorf("the 2027 and 2026 workbooks must both stay current: %+v", rec.Runs())
 		}

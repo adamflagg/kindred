@@ -2,7 +2,6 @@ package sync
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -28,53 +27,6 @@ func TestSchedulerCreation(t *testing.T) {
 	}
 }
 
-// TestSchedulerTriggerSyncTypes tests that TriggerSync handles all expected types
-func TestSchedulerTriggerSyncTypes(t *testing.T) {
-	t.Parallel()
-	// Valid sync types that should be handled
-	validTypes := []string{
-		"refresh-bunking",
-		"daily",
-		"hourly",
-		"weekly",
-	}
-
-	for _, syncType := range validTypes {
-		t.Run(syncType, func(_ *testing.T) {
-			s := NewScheduler(nil)
-
-			// Register mock services for testing
-			mock := &MockService{name: "test"}
-			s.orchestrator.RegisterService("bunk_assignments", mock)
-			s.orchestrator.RegisterService("bunks", mock)
-			s.orchestrator.RegisterService("bunk_plans", mock)
-			// Weekly sync services (definition tables)
-			s.orchestrator.RegisterService("divisions", mock)
-			s.orchestrator.RegisterService("person_tag_defs", mock)
-			s.orchestrator.RegisterService("custom_field_defs", mock)
-
-			// TriggerSync should not return "unknown sync type" error for valid types
-			// (it may still fail due to missing services, but that's OK for this test)
-			// We're testing that the switch case exists
-		})
-	}
-}
-
-// TestSchedulerUnknownSyncType tests that unknown sync types return an error
-func TestSchedulerUnknownSyncType(t *testing.T) {
-	t.Parallel()
-	s := NewScheduler(nil)
-
-	err := s.TriggerSync(context.Background(), "invalid-type")
-	if err == nil {
-		t.Error("expected error for unknown sync type")
-	}
-
-	if !errors.Is(err, ErrUnknownSyncType) {
-		t.Errorf("expected ErrUnknownSyncType, got %v", err)
-	}
-}
-
 // TestIsWeeklySyncRunning tests weekly sync status check via scheduler
 func TestSchedulerIsWeeklySyncRunning(t *testing.T) {
 	t.Parallel()
@@ -82,34 +34,6 @@ func TestSchedulerIsWeeklySyncRunning(t *testing.T) {
 
 	if s.IsWeeklySyncRunning() {
 		t.Error("weekly sync should not be running initially")
-	}
-}
-
-// TestIsCustomValuesSyncRunning tests custom values sync status check via scheduler
-func TestSchedulerIsCustomValuesSyncRunning(t *testing.T) {
-	t.Parallel()
-	s := NewScheduler(nil)
-
-	if s.IsCustomValuesSyncRunning() {
-		t.Error("custom values sync should not be running initially")
-	}
-}
-
-// TestTriggerSyncCustomValues tests that TriggerSync handles custom-values type
-func TestSchedulerTriggerSyncCustomValues(t *testing.T) {
-	t.Parallel()
-	s := NewScheduler(nil)
-
-	// Register mock services for custom values sync
-	mock := &MockService{name: "test"}
-	s.orchestrator.RegisterService("person_custom_values", mock)
-	s.orchestrator.RegisterService("household_custom_values", mock)
-
-	// TriggerSync should handle custom-values type
-	err := s.TriggerSync(context.Background(), "custom-values")
-	// It should not return ErrUnknownSyncType
-	if err != nil && errors.Is(err, ErrUnknownSyncType) {
-		t.Error("TriggerSync should handle custom-values type")
 	}
 }
 
@@ -260,9 +184,10 @@ func TestRefreshBunkingRunsAllServices(t *testing.T) {
 			s.orchestrator.RegisterService(name, wrappedMock)
 		}
 
-		err := s.TriggerSync(context.Background(), "refresh-bunking")
+		err := s.orchestrator.RunSyncSequence(
+			context.Background(), GetRefreshBunkingJobs(), nil, newBatch(triggerManual))
 		if err != nil {
-			t.Fatalf("TriggerSync failed: %v", err)
+			t.Fatalf("RunSyncSequence failed: %v", err)
 		}
 
 		// Allow virtual time to advance past all 4 services × 10ms mock delays plus margin.
@@ -284,8 +209,8 @@ func TestRefreshBunkingRunsAllServices(t *testing.T) {
 	})
 }
 
-// TestRefreshBunkingRegistersRequiredServices verifies that TriggerSync for
-// refresh-bunking requires every bunking sync job to be registered
+// TestRefreshBunkingRegistersRequiredServices verifies that a Refresh
+// Bunking run requires every bunking sync job to be registered
 func TestRefreshBunkingRegistersRequiredServices(t *testing.T) {
 	t.Parallel()
 	s := NewScheduler(nil)
@@ -295,7 +220,8 @@ func TestRefreshBunkingRegistersRequiredServices(t *testing.T) {
 	mock := &MockService{name: "test"}
 	s.orchestrator.RegisterService("bunk_assignments", mock)
 
-	err := s.TriggerSync(context.Background(), "refresh-bunking")
+	err := s.orchestrator.RunSyncSequence(
+		context.Background(), GetRefreshBunkingJobs(), nil, newBatch(triggerManual))
 	// Should get an error about missing "bunks" service
 	if err == nil {
 		t.Error("expected error when bunks service is not registered")
@@ -406,7 +332,7 @@ func TestRefreshFamilyCampRunsAllServicesInOrder(t *testing.T) {
 			s.orchestrator.RegisterService(name, wrappedMock)
 		}
 
-		err := s.orchestrator.RunSyncSequence(context.Background(), GetRefreshFamilyCampJobs())
+		err := s.orchestrator.RunSyncSequence(context.Background(), GetRefreshFamilyCampJobs(), nil, newBatch(triggerManual))
 		if err != nil {
 			t.Fatalf("RunSyncSequence failed: %v", err)
 		}
@@ -451,7 +377,7 @@ func TestRefreshFamilyCampRequiresAllServicesRegistered(t *testing.T) {
 	mock := &MockService{name: "test"}
 	s.orchestrator.RegisterService("attendees", mock)
 
-	err := s.orchestrator.RunSyncSequence(context.Background(), GetRefreshFamilyCampJobs())
+	err := s.orchestrator.RunSyncSequence(context.Background(), GetRefreshFamilyCampJobs(), nil, newBatch(triggerManual))
 	if err == nil {
 		t.Error("expected error when persons/person_custom_values_family_camp/etc. are not registered")
 	}

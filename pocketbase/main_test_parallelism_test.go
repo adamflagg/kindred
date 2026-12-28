@@ -94,7 +94,6 @@ var serialGroups = []struct {
 			"TestACancelledQueueStopsWaitingForTheButtonsExport",
 			"TestStandaloneRunClearsTheFilter",
 			"TestStandaloneRunResetsYear",
-			"TestStandaloneRunFailsClosedOnUnresolvableSeason",
 		},
 	},
 	{

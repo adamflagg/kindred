@@ -871,24 +871,3 @@ func GetReadableGlobalExports() []ExportConfig {
 		},
 	}
 }
-
-// GetReadableYearExportSheetNames returns all sheet tab names for year exports
-// (no year placeholder resolution needed - names are static)
-func GetReadableYearExportSheetNames() []string {
-	configs := GetReadableYearExports()
-	names := make([]string, len(configs))
-	for i, config := range configs {
-		names[i] = config.SheetName
-	}
-	return names
-}
-
-// GetReadableGlobalExportSheetNames returns all sheet tab names for global exports
-func GetReadableGlobalExportSheetNames() []string {
-	configs := GetReadableGlobalExports()
-	names := make([]string, len(configs))
-	for i, config := range configs {
-		names[i] = config.SheetName
-	}
-	return names
-}

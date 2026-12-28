@@ -29,7 +29,8 @@ func allSeasonsPassRuns() []seasonRun {
 // TestAllSeasonsResyncHoldsTheQueuesUntilItEnds: a queue started while the pass is running does
 // not start a single job until the pass has finished, and the pass loses none of its own runs to
 // a refusal. Each starter is one that claims a queue flag: a staff full run of the primary, a
-// staff run of N-1, the nightly, the weekly globals and the custom-values queue.
+// staff run of N-1, the nightly and the weekly globals. Sunday's custom-values pass claims none
+// and never waits (holdRunSlot).
 func TestAllSeasonsResyncHoldsTheQueuesUntilItEnds(t *testing.T) {
 	starters := map[string]func(ctx context.Context, o *Orchestrator) error{
 		"staff full run": func(ctx context.Context, o *Orchestrator) error {
@@ -40,7 +41,6 @@ func TestAllSeasonsResyncHoldsTheQueuesUntilItEnds(t *testing.T) {
 		},
 		"nightly":        func(ctx context.Context, o *Orchestrator) error { return o.RunDailySync(ctx) },
 		"weekly globals": func(ctx context.Context, o *Orchestrator) error { return o.RunWeeklySync(ctx) },
-		"custom values":  func(ctx context.Context, o *Orchestrator) error { return o.RunCustomValuesSync(ctx) },
 	}
 	for name, start := range starters {
 		t.Run(name, func(t *testing.T) {

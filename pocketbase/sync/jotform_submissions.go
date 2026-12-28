@@ -53,8 +53,8 @@ var errFormRepointed = errors.New("the form link changed during the pull")
 
 // JotformSubmissionsSync pulls every ENABLED adult-weekend form for the season
 // (kindred#2759), stores every answered question generically, marks vanished
-// submissions DELETED, and auto-matches with jotform.Match against the
-// session's enrolled guests.
+// submissions DELETED, and auto-matches with jotform.MatchRegistration
+// against the session's guests.
 //
 // Each pull first reads the form's DEFINITION (title and questions) from
 // Jotform and resolves the field map itself (kindred#2828): staff roles are

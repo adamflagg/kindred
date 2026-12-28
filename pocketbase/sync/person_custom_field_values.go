@@ -312,7 +312,7 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 		// single weekend, so scoping is a 4-5x saving on the press. "One weekend" includes
 		// the Adult Reg guests paired with it: they are on that weekend's board.
 		//
-		// Reached ONLY through a request-scoped instance (RunSyncSequenceWithServices). The
+		// Reached ONLY through a request-scoped instance (RunSyncSequence). The
 		// registered singleton the 3am cron runs is constructed with Session=DefaultSession and
 		// is never written to, so the unattended pass still spans every weekend -- which is the
 		// half TestScopeFamilyCamp_NoSession* exists to keep true.

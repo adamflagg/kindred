@@ -6,8 +6,8 @@
  * ## Why this cannot be built on `_current_run`
  *
  * `GetCurrentRunProgress` (pocketbase/sync/orchestrator.go) switches on
- * `dailySyncRunning` / `historicalSyncRunning` / `weeklySyncRunning` /
- * `customValuesSyncRunning` and returns `""` in the default case.
+ * `dailySyncRunning` / `historicalSyncRunning` / `weeklySyncRunning` and
+ * returns `""` in the default case.
  * `RunSyncSequence` sets NONE of them — its own comment says "It carries no
  * run-type flag" — and both `handleRefreshBunking` and `handleRefreshFamilyCamp`
  * go through it. So `_current_run` is ABSENT for the whole of either refresh
@@ -220,9 +220,9 @@ function jobStatus(
 /**
  * True when the orchestrator is running one of its OWN sequences. Those run the
  * same services, so without this a 3 a.m. daily sync would render as an
- * operator's refresh. `_current_run` is present for exactly the four run types
- * `GetCurrentRunProgress` knows about, which is every one except
- * `RunSyncSequence`.
+ * operator's refresh. `_current_run` is present for exactly the three run types
+ * `GetCurrentRunProgress` knows about. `RunSyncSequence`, the hourly run and
+ * Sunday's custom-values pass never set it.
  */
 export function orchestratorRunInFlight(status: SyncStatusResponse | null | undefined): boolean {
   if (!status) return false

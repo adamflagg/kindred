@@ -220,7 +220,7 @@ func TestRateLimitedWriter_DelegatesAllMethods(t *testing.T) {
 	}
 
 	// SetTabColor
-	if err := writer.SetTabColor(ctx, "s1", "tab", TabColorGlobal); err != nil {
+	if err := writer.SetTabColor(ctx, "s1", "tab", TabColorIndex); err != nil {
 		t.Fatalf("SetTabColor: %v", err)
 	}
 	if mock.setColorCallCount.Load() != 1 {
@@ -604,7 +604,7 @@ func TestRateLimitedWriter_RetriesSetTabColorOn429(t *testing.T) {
 	mock.setColorErrFn = failNTimes(1)
 	writer := NewRateLimitedSheetsWriter(mock, testConfig())
 
-	err := writer.SetTabColor(context.Background(), "s1", "tab", TabColorGlobal)
+	err := writer.SetTabColor(context.Background(), "s1", "tab", TabColorIndex)
 	if err != nil {
 		t.Fatalf("SetTabColor should succeed after retry, got: %v", err)
 	}

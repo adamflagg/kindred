@@ -93,7 +93,7 @@ func assertNeverExported(t *testing.T, banned, bannedSheet string) {
 			}
 		}
 	}
-	for _, name := range GetReadableYearExportSheetNames() {
+	for _, name := range exportSheetNames(GetReadableYearExports()) {
 		if name == bannedSheet {
 			t.Errorf("year export sheet names still list %q", name)
 		}

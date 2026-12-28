@@ -87,11 +87,6 @@ var managementAllowlist = []string{
 	"lodging_units",
 }
 
-// ManagementAllowlist returns a copy of the Settings collections.
-func ManagementAllowlist() []string {
-	return slices.Clone(managementAllowlist)
-}
-
 // classify decides a record write's entry type, and false when it is not logged
 // (spec §4.2): the log itself, then the access set, then any superuser (PB
 // Admin, any collection), then the management allowlist. Everything else is

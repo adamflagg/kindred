@@ -3,8 +3,8 @@
  * (kindred#2478 §4.2c, kindred#2587).
  *
  * `_current_run` IS ABSENT for these runs — `GetCurrentRunProgress` switches on
- * dailySyncRunning / historicalSyncRunning / weeklySyncRunning /
- * customValuesSyncRunning and returns "" by default, and `RunSyncSequence` sets
+ * dailySyncRunning / historicalSyncRunning / weeklySyncRunning and returns ""
+ * by default, and `RunSyncSequence` sets
  * none of them ("It carries no run-type flag"). So the only signal is the JOB
  * STATUSES in GET /api/custom/sync/status, which is what PR #2591 made complete.
  */

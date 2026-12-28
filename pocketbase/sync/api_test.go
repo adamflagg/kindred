@@ -1717,7 +1717,7 @@ func TestPhaseJobsInOrder(t *testing.T) {
 
 // TestRunPhaseQueuedWhenIndividualJobRunning tests that run-phase should queue
 // when an individual job is running (not just daily/weekly/historical syncs).
-// This was a bug: handleRunPhase was missing IsAnyJobRunning() check.
+// This was a bug: handleRunPhase asked only about the queue flags.
 func TestRunPhaseQueuedWhenIndividualJobRunning(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -1725,7 +1725,6 @@ func TestRunPhaseQueuedWhenIndividualJobRunning(t *testing.T) {
 		dailyRunning       bool
 		weeklyRunning      bool
 		historicalRunning  bool
-		customValuesRun    bool
 		individualJobRun   string // Empty means no individual job running
 		expectedQueueCheck bool   // true = should queue, false = can start
 	}{
@@ -1759,7 +1758,6 @@ func TestRunPhaseQueuedWhenIndividualJobRunning(t *testing.T) {
 			o.dailySyncRunning = tt.dailyRunning
 			o.weeklySyncRunning = tt.weeklyRunning
 			o.historicalSyncRunning = tt.historicalRunning
-			o.customValuesSyncRunning = tt.customValuesRun
 
 			// Simulate individual job running
 			if tt.individualJobRun != "" {
@@ -1770,11 +1768,7 @@ func TestRunPhaseQueuedWhenIndividualJobRunning(t *testing.T) {
 			}
 			o.mu.Unlock()
 
-			// This is the fixed check that should be in handleRunPhase
-			// The bug was: missing IsAnyJobRunning()
-			shouldQueue := o.IsDailySyncRunning() || o.IsWeeklySyncRunning() ||
-				o.IsHistoricalSyncRunning() || o.IsCustomValuesSyncRunning() ||
-				o.IsAnyJobRunning()
+			shouldQueue := o.IsAnyQueueBusy()
 
 			if shouldQueue != tt.expectedQueueCheck {
 				t.Errorf("expected shouldQueue=%v, got %v", tt.expectedQueueCheck, shouldQueue)
@@ -2394,7 +2388,7 @@ func TestPhasesPayloadPublishesBothLists(t *testing.T) {
 // weekly unrestricted sweep -- or an operator's on-demand custom-values run -- as a writer of
 // the collections this chain is about to rewrite.
 //
-// That gap is not merely cosmetic. runSingleSyncInternal's own group-aware check (the deep
+// That gap is not merely cosmetic. startSingleSync's own group-aware check (the deep
 // enforcement added by kindred#2519) DOES block the bounded job, so the chain aborts mid-way:
 // the handler has already answered 200 "started", attendees and persons have already run, and
 // family_camp_derived and lodging_assignments -- the board's roster and its cabin mirror --

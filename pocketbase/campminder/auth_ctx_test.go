@@ -106,12 +106,12 @@ func TestAuthenticate_AbsurdHintIsClamped(t *testing.T) {
 	}
 }
 
-// parseRateLimitSeconds is shared by the auth and pre-built-URL loops; it must clamp too.
+// parseRateLimitSecondsFor is shared by the auth and pre-built-URL loops; it must clamp too.
 func TestParseRateLimitSeconds_ClampsAbsurdHint(t *testing.T) {
-	got := (&Client{}).parseRateLimitSeconds("Rate limit is exceeded. Try again in 999999 seconds.")
+	got := (&Client{}).parseRateLimitSecondsFor("Rate limit is exceeded. Try again in 999999 seconds.", nil)
 	want := int(rateLimitMaxHintedWait / time.Second)
 	if got != want {
-		t.Errorf("parseRateLimitSeconds = %d, want %d", got, want)
+		t.Errorf("parseRateLimitSecondsFor = %d, want %d", got, want)
 	}
 }
 

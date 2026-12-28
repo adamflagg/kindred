@@ -11,8 +11,8 @@ import (
 )
 
 // Guest is one registration of the form's session: an ENROLLED guest
-// (attendees.status_id = 2) for Match, or any other registration for
-// MatchRegistration's fallback pool.
+// (attendees.status_id = 2), or any other registration for MatchRegistration's
+// fallback pool.
 type Guest struct {
 	PersonCMID int
 	First      string
@@ -83,29 +83,12 @@ func intersects(a, b map[string]bool) bool {
 	return false
 }
 
-// Match decides whose submission this is. Tiers, in order -- the first tier
-// with ANY candidate decides:
-//  1. exact first + last;
-//  2. nametag or CampMinder preferred name, + last;
-//  3. two-part surname, ONE direction only: the submitted surname has 2+ words
-//     and strictly contains the CampMinder surname, the first/preferred name
-//     matches, and no other enrolled guest with that first name has the
-//     leftover word as a surname.
-//
-// At the deciding tier exactly one candidate matches; several are broken only
-// by the respondent email; otherwise the result is unmatched. Never emergency
-// contacts, never last name alone, never fuzzy (kindred#2759).
-func Match(id Identity, enrolled []Guest) Result {
-	result, _ := decide(id, enrolled)
-	return result
-}
-
-// MatchRegistration is Match against the weekend's ENROLLED guests first and,
-// only when no tier found any enrolled candidate at all, the same tiers
-// against its other registrations (`others`: cancelled, incomplete, applied
-// -- attendees.status_id != 2). The second result says the match is one of
-// those registrations. An enrolled ambiguity is left to staff rather than
-// resolved by a cancelled namesake.
+// MatchRegistration decides whose submission this is: decide's tiers against the
+// weekend's ENROLLED guests first and, only when no tier found any enrolled
+// candidate at all, the same tiers against its other registrations (`others`:
+// cancelled, incomplete, applied -- attendees.status_id != 2). The second result
+// says the match is one of those registrations. An enrolled ambiguity is left to
+// staff rather than resolved by a cancelled namesake.
 func MatchRegistration(id Identity, enrolled, others []Guest) (Result, bool) {
 	result, candidates := decide(id, enrolled)
 	if result.PersonCMID > 0 || candidates {
@@ -115,8 +98,20 @@ func MatchRegistration(id Identity, enrolled, others []Guest) (Result, bool) {
 	return result, result.PersonCMID > 0
 }
 
-// decide runs the tiers over one pool. The second result is whether any tier
-// had a candidate, which is how an ambiguity is told from no match at all.
+// decide runs the tiers over one pool, in order -- the first tier with ANY
+// candidate decides:
+//  1. exact first + last;
+//  2. nametag or CampMinder preferred name, + last;
+//  3. two-part surname, ONE direction only: the submitted surname has 2+ words
+//     and strictly contains the CampMinder surname, the first/preferred name
+//     matches, and no other enrolled guest with that first name has the
+//     leftover word as a surname.
+//
+// At the deciding tier exactly one candidate matches; several are broken only
+// by the respondent email; otherwise the result is unmatched. Never emergency
+// contacts, never last name alone, never fuzzy (kindred#2759). The second result
+// is whether any tier had a candidate, which is how an ambiguity is told from no
+// match at all.
 func decide(id Identity, enrolled []Guest) (Result, bool) {
 	first, last := Fold(id.First), Fold(id.Last)
 	if first == "" || last == "" {

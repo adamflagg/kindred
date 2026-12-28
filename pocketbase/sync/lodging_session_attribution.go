@@ -141,29 +141,6 @@ func LoadSessionWindows(app core.App, year int, sessionTypes []string) (map[stri
 // A real CampMinder id is never 0, so the sentinel cannot collide with one.
 const allParties = 0
 
-// BuildHouseholdSessionIndex maps household CampMinder id -> the distinct
-// sessions that household is actively enrolled in: its ENROLMENT reading (see
-// sessionIndexes), which counts an Adult Reg member's paired weekend too.
-//
-// Path: attendees (status_id = 2) -> persons -> camp_sessions. A person whose two household
-// pointers differ counts for both (lodging_two_households.go).
-// Two enrolled siblings at one weekend are ONE household-weekend, so the result
-// is deduplicated by session.
-func BuildHouseholdSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
-	idx, err := buildSessionIndexes(app, year, sessionTypes, true, allParties)
-	return idx.Enrolment, err
-}
-
-// BuildPersonSessionIndex maps person CampMinder id -> that person's actively
-// enrolled sessions (the ENROLMENT reading). Used for adult weekends, which
-// enroll real persons, and -- through buildSessionIndexes' Adult Reg pairing
-// (OD-52) -- for the Family Camp weekend an Adult Reg enrolment is paired
-// with, even though callers ask only for `adult` sessions.
-func BuildPersonSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
-	idx, err := buildSessionIndexes(app, year, sessionTypes, false, allParties)
-	return idx.Enrolment, err
-}
-
 // sessionIndexes is one grain's two readings of the same attendees.
 //
 // They differ only where an Adult Reg (`family_adult`) enrolment meets a
@@ -218,6 +195,9 @@ type sessionIndexes struct {
 // A household here is the one the board draws a card for, the persons.household
 // relation; see lodging_two_households.go for the people CampMinder lists in
 // another one.
+//
+// Two enrolled siblings at one weekend are ONE household-weekend, so each reading
+// is deduplicated by session.
 //
 // sessionTypes names the sessions a party is enrolled in DIRECTLY. It does not
 // bound the result: every Adult Reg enrolment also contributes its paired
@@ -454,8 +434,8 @@ func findAllRecords(app core.App, collection, filter string, params ...dbx.Param
 }
 
 // sessionIndexHasWindow reports whether windows -- one party's enrolled
-// sessions, as returned per-party by BuildHouseholdSessionIndex /
-// BuildPersonSessionIndex -- includes sessionCMID (a camp_sessions CampMinder
+// sessions, as returned per-party by
+// buildSessionIndexes -- includes sessionCMID (a camp_sessions CampMinder
 // id).
 //
 // Keyed on the CampMinder id, not the PB record id (kindred#2042). Its only
@@ -505,8 +485,8 @@ func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 
 // AttributeSession pins one cabin value to one weekend.
 //
-// candidates must be sorted by Start ascending (BuildHouseholdSessionIndex and
-// BuildPersonSessionIndex both guarantee that).
+// candidates must be sorted by Start ascending (buildSessionIndexes
+// guarantees that).
 //
 // With one candidate the answer is certain. With none there is nothing to
 // attribute to. With several, CampMinder's single per-year value cannot say

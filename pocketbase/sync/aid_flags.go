@@ -1,7 +1,6 @@
 package sync
 
 import (
-	"math"
 	"slices"
 	"sort"
 
@@ -50,11 +49,6 @@ type aidPostingDraft struct {
 	TransactionNote    string
 	Attribution        aidAttribution
 	Flags              []string
-}
-
-// aidCents is an amount in whole cents, rounded half away from zero.
-func aidCents(v float64) int64 {
-	return int64(math.Round(v * 100))
 }
 
 // computeAidFlags sets Flags on every draft. statuses is the attendee status

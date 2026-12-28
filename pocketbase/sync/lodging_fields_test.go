@@ -76,9 +76,9 @@ func TestLodgingRequestFieldNamesResolveThroughCMID(t *testing.T) {
 	untouched := addFieldDef(t, app, cmIDSharedRequest, "Shared-request")
 	addFieldDef(t, app, 999999, "SVI-Vehicle Make") // unrelated
 
-	got, err := LodgingRequestFieldNames(app)
+	got, err := NewFamilyCampDerivedSync(app).loadFieldDefinitions(t.Context())
 	if err != nil {
-		t.Fatalf("LodgingRequestFieldNames: %v", err)
+		t.Fatalf("loadFieldDefinitions: %v", err)
 	}
 
 	if got[renamed] != fieldShareCabinsRegistration {

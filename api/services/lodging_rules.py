@@ -1299,7 +1299,7 @@ def conflict_aware_suggestion(
 
     `ordered_session_cm_ids` must be sorted by weekend START DATE ASCENDING,
     which is the order `AttributeSession` requires of its own candidates and
-    which `BuildHouseholdSessionIndex` guarantees.
+    which `buildSessionIndexes` guarantees.
 
     THE DERIVATION, case by case. `AttributeSession` answers a 2+ candidate set
     with "the earliest candidate whose start is not before `lastUpdated`", and
