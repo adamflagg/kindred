@@ -65,6 +65,14 @@ func TestCustomValuesAreNeverExportedToSheets(t *testing.T) {
 	assertNeverExported(t, "household_custom_values", "Household Custom Values")
 }
 
+// TestHouseholdDemographicsAreNeverExportedToSheets: that tab held what families answered about
+// their home and background, and no page in Kindred shows those answers to anyone (owner ruling
+// 2026-12-26, kindred#2836). They stay stored in Kindred.
+func TestHouseholdDemographicsAreNeverExportedToSheets(t *testing.T) {
+	t.Parallel()
+	assertNeverExported(t, "household_demographics", "Household Demographics")
+}
+
 func assertNeverExported(t *testing.T, banned, bannedSheet string) {
 	t.Helper()
 	configs := append(GetReadableYearExports(), GetReadableGlobalExports()...)
@@ -98,6 +106,7 @@ func TestRetiredExportTabs(t *testing.T) {
 	t.Parallel()
 	want := []string{
 		"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+		"Household Demographics",
 	}
 	if len(retiredExportTabs) != len(want) {
 		t.Fatalf("retiredExportTabs = %v, want %v", retiredExportTabs, want)
@@ -115,19 +124,20 @@ func TestDeleteRetiredTabs_DeletesOnlyListedTabs(t *testing.T) {
 	w.ExistingTabs = map[string]bool{
 		"Financial Transactions": true, "FA Applications": true,
 		"Person Custom Values": true, "Household Custom Values": true, "Custom Field Definitions": true,
-		"Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
+		"Household Demographics": true, "Households": true, "Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
 	}
 	deleteRetiredTabs(context.Background(), w, "wb-1")
 	got := append([]string(nil), w.DeletedSheets...)
 	sort.Strings(got)
 	want := []string{
-		"FA Applications", "Financial Transactions", "Household Custom Values", "Person Custom Values",
+		"FA Applications", "Financial Transactions", "Household Custom Values", "Household Demographics",
+		"Person Custom Values",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("deleted %v, want exactly %v", got, want)
 	}
 	for _, keep := range []string{
-		"Attendees", "Custom Field Definitions", "Financial Categories", "FA Applications 2", "Sheet1",
+		"Attendees", "Custom Field Definitions", "Financial Categories", "FA Applications 2", "Households", "Sheet1",
 	} {
 		if !w.ExistingTabs[keep] {
 			t.Errorf("tab %q was removed; only the retired list may be", keep)
