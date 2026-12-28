@@ -10,6 +10,7 @@ from typing import get_args
 from bunking.financial_aid.reports.programs import (
     UNMATCHED_SESSION,
     ProgramsCount,
+    block_counts_in,
     one_row_sessions,
     program_members,
     programs,
@@ -241,3 +242,10 @@ def test_the_camps_match_alone_is_no_application_of_its_session_and_its_money_st
         for c in get_args(ProgramsCount)
     }
     assert {c: len(ids) for c, ids in counted.items()} == {"apps": 1, "asks": 1, "awarded": 2}
+
+
+def test_only_an_application_with_an_ask_is_among_the_asks() -> None:
+    """An application that names no amount is an app and no ask; the camp's match is neither, even with one stored."""
+    silent = req("reqemma00000001", rnd(1))
+    match = replace(req("reqliam00000001", rnd(1, ask="450", posted="450"), household=1000002), match_only=True)
+    assert [block_counts_in(r, 1) for r in (silent, match)] == [frozenset({"apps"}), frozenset({"awarded"})]

@@ -580,3 +580,10 @@ def test_the_camps_match_alone_is_no_application_and_its_money_stays_awarded() -
 def test_the_camps_match_alone_is_in_no_tiers_applications_beside_the_appeals() -> None:
     form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"), rnd(2, ask="500"))
     assert tier_appeals([form, _match_alone()], RULES, table="camp") == tier_appeals([form], RULES, table="camp")
+
+
+def test_the_tiers_beside_the_appeals_are_the_chosen_award_tables_alone() -> None:
+    camp = req("reqemma00000001", rnd(1, ask="4000"))
+    weekend = req("reqliam00000001", rnd(1, ask="900"), household=1000002, table="family", round2_table="family")
+    assert tier_appeals([camp, weekend], RULES, table="camp") == tier_appeals([camp], RULES, table="camp")
+    assert tier_appeals([camp, weekend], RULES, table=None)[-1].round1_apps == 2
