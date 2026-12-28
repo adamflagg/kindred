@@ -54,8 +54,8 @@ export function SnapshotDateSelector({ point, onPointChange, weekOptions }: Week
   return (
     <div className="flex items-center gap-1.5 text-sm">
       <Calendar className="text-muted-foreground h-3.5 w-3.5" />
-      {/* One width whatever is picked, so the row does not move */}
-      <div className="w-[220px]">
+      {/* One width whatever is picked, so the row does not move: wide enough for the longest label */}
+      <div className="w-[284px]">
         <Picker
           label="Forecast week"
           value={value}

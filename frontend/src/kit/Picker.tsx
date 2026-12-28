@@ -6,6 +6,7 @@ import { multiPickerWords, namesOf, type PickerOption, type PinnedRow } from './
 import {
   KIT_PICKER,
   KIT_PICKER_FIELD,
+  KIT_PICKER_FILL,
   KIT_PICKER_GROUP,
   KIT_PICKER_GROUP_HELD,
   KIT_PICKER_NOTE,
@@ -71,8 +72,8 @@ const BOX =
 const BOX_ON = 'bg-primary border-primary'
 
 function faceOf(size: PickerBase<string>['size'], fill: boolean | undefined): string {
-  const face = size === 'field' ? KIT_PICKER_FIELD : KIT_PICKER
-  return fill === true ? `${face} w-full min-w-0 justify-between` : face
+  if (fill !== true) return size === 'field' ? KIT_PICKER_FIELD : KIT_PICKER
+  return `${size === 'field' ? KIT_PICKER_FIELD : KIT_PICKER_FILL} w-full min-w-0 justify-between`
 }
 
 function wrapOf(fill: boolean | undefined, className: string | undefined): string {

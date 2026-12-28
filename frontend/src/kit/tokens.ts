@@ -200,6 +200,8 @@ export const KIT_ROW_RULE = 'border-border/60 border-b text-[13px] leading-5'
 
 // ── The white stylized picker (§3; .cf-picker, .cf-pop): Picker dresses a Headless UI Listbox in these ──
 export const KIT_PICKER = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} inline-flex max-w-[220px] cursor-pointer items-center gap-1.5 pr-2 pl-2.5 font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
+/** The same picker filling its box (`Picker`'s `fill`): the box is the only limit. */
+export const KIT_PICKER_FILL = KIT_PICKER.replace('max-w-[220px] ', '')
 /** The same picker inside an editor: 30px at 13.5px, no width cap. */
 export const KIT_PICKER_FIELD = `${FIELD_FACE} ${CTL_FOCUS} inline-flex cursor-pointer items-center gap-1.5 pr-2 pl-2.5 font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
 /** The popover: a white card list with the existing 200ms fade-and-drop (needs the Listbox `transition` prop). */

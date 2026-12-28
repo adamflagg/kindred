@@ -45,6 +45,15 @@ describe('SnapshotDateSelector', () => {
     expect(await pickedWeek()).toBe('Week 22 (Today)')
   })
 
+  // Owner 12-28: at 220px the box cut labels like "Week 1 · Nov 12–18 (Priority Reg)"
+  it('stands in a box wide enough for its longest label, which the button fills', async () => {
+    show(weekOptions)
+    const button = await weekMenu()
+    expect(button.parentElement?.parentElement).toHaveClass('w-[284px]')
+    expect(button).toHaveClass('w-full')
+    expect(button.className).not.toContain('max-w-')
+  })
+
   it('calls onPointChange with day_offset when week selected', async () => {
     const { onPointChange } = show(weekOptions)
     await pickWeek('Week 21 · Mar 2')

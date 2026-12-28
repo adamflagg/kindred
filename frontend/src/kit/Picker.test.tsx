@@ -93,6 +93,18 @@ describe('Picker (single)', () => {
     expect(screen.getByRole('button', { name: /Program/ }).parentElement).toHaveClass('inline-flex')
   })
 
+  // Owner 12-28 (Forecast's weeks): the toolbar's `fill` is as wide as its box; only the one sized to its words is capped
+  it('caps the toolbar picker at 220px, but not where it fills its box', () => {
+    const { rerender } = render(
+      <Picker label="Program" value="all" options={PROGRAMS} onChange={vi.fn()} />
+    )
+    expect(screen.getByRole('button', { name: /Program/ })).toHaveClass('max-w-[220px]')
+    rerender(<Picker label="Program" fill value="all" options={PROGRAMS} onChange={vi.fn()} />)
+    const button = screen.getByRole('button', { name: /Program/ })
+    expect(button).toHaveClass('h-[26px]', 'w-full')
+    expect(button.className).not.toContain('max-w-')
+  })
+
   it('can be switched off', () => {
     render(<Picker label="Program" disabled value="all" options={PROGRAMS} onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Program/ })).toBeDisabled()
