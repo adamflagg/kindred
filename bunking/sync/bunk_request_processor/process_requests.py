@@ -198,12 +198,11 @@ async def process_bunk_requests(
                 field_counts[key] = field_counts.get(key, 0) + 1
         logger.info(f"Field breakdown: {field_counts}")
 
-        # Diagnostic: Log AI config (without exposing full API key)
+        # Diagnostic: Log AI config. No part of the key goes in a log, only whether there is one.
         ai_config = orchestrator.ai_config
-        api_key = ai_config.get("api_key", "")
-        key_preview = f"{api_key[:8]}...{api_key[-4:]}" if api_key and len(api_key) > 12 else "(not set)"
+        key_state = "set" if ai_config.get("api_key") else "not set"
         logger.info(
-            f"AI config: provider={ai_config.get('provider')}, model={ai_config.get('model')}, api_key={key_preview}"
+            f"AI config: provider={ai_config.get('provider')}, model={ai_config.get('model')}, api_key={key_state}"
         )
 
         # The model is checked only when some answer needs AI: dropdown answers are mapped without it.
