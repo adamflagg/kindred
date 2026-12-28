@@ -103,10 +103,11 @@ func (r *Roster) PersonCount() int {
 // BuildFamilyCampRoster assembles one weekend's roster, ordered and rendered but
 // not yet written anywhere. It makes no Google calls.
 //
-// `on` is the instant ages are measured against. It is a parameter rather than
-// time.Now() because ages are computed AT EXPORT TIME (design §Age) and a
-// hard-coded clock is untestable -- the reference implementation measured ages
-// at session start, and only a caller-supplied instant can tell the two apart.
+// `on` is the export's instant, in camp time, and the one ages are measured
+// against (design §Age). It is a parameter rather than time.Now() because a
+// hard-coded clock is untestable. A past season's weekend is measured at its
+// first day instead (kindred#2819), as the Roster tab shows it
+// (`_shown_age` in api/services/lodging_roster_service.py).
 func BuildFamilyCampRoster(app core.App, year, sessionCMID int, on time.Time) (*Roster, error) {
 	session, err := findRosterSession(app, year, sessionCMID)
 	if err != nil {
@@ -144,17 +145,22 @@ func BuildFamilyCampRoster(app core.App, year, sessionCMID int, on time.Time) (*
 		return nil, err
 	}
 
+	// start_date and end_date are PocketBase DATE fields stored as
+	// "2026-08-20 07:00:00.000Z", a layout date_utils.go's parser does not
+	// carry, so GetDateTime is the only correct read.
+	start := session.GetDateTime("start_date").Time()
+	if year < on.Year() && !start.IsZero() {
+		on = start
+	}
+
 	return &Roster{
 		SessionID:   session.Id,
 		SessionCMID: sessionCMID,
 		SessionName: session.GetString("name"),
 		Year:        year,
-		// start_date and end_date are PocketBase DATE fields stored as
-		// "2026-08-20 07:00:00.000Z", a layout date_utils.go's parser does not
-		// carry, so GetDateTime is the only correct read.
-		Start:  session.GetDateTime("start_date").Time(),
-		End:    session.GetDateTime("end_date").Time(),
-		Blocks: buildRosterBlocks(ordered, on),
+		Start:       start,
+		End:         session.GetDateTime("end_date").Time(),
+		Blocks:      buildRosterBlocks(ordered, on),
 	}, nil
 }
 

@@ -26,9 +26,9 @@ The parts, each decided once:
     rule (`financial_aid_household_page._oldest_first`, which also orders a camper-less household's adults), and
     joins them with `family_label`;
   - the household journey: each shown year's children at that year's weekend (owner 2026-12-17, "a").
-* ORDER. Oldest first (`persons.age`; unknown sorts youngest), same-age people by CampMinder id, so the order never
-  depends on the order the rows arrived in. A child listed twice counts once. Adults use the same order, and adults
-  with neither an age nor an id (the family form's typed slots) keep slot order, because the sort is stable.
+* ORDER. Oldest first (the age each person carries; unknown sorts youngest), same-age people by CampMinder id, so the
+  order never depends on the order the rows arrived in. A child listed twice counts once. Adults use the same order,
+  and adults with neither an age nor an id (the family form's typed slots) keep slot order, because the sort is stable.
 * ACROSS YEARS. The household journey spans seasons by design, so it names each shown year on its own (that year's
   children, else that year's adults) and joins the years' surnames, in the years' order (newest first)
   (`family_surnames_across_years`).

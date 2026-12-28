@@ -150,7 +150,7 @@ export function isSingleParent(party: RosterPartyRow): boolean {
 }
 
 /**
- * A guest's own CampMinder age, or null for a household and for a guest with
+ * A guest's own age as the server sends it, or null for a household and for a guest with
  * none on file (kindred#2767). It is carried on the one adult row the server
  * builds for a person-grain party. `> 0` rather than `!= null`: the server
  * sends None for CampMinder's stored 0, and a 0 that slipped through must

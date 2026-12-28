@@ -103,6 +103,7 @@ from api.services.person_housing_rules import (
 )
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.location_label import person_location
+from bunking.camp_time import pacific_today
 from bunking.households.family_name import (
     family_label,
     family_surnames,
@@ -638,14 +639,22 @@ def _withhold_private_notes(roster: WeekendRosterResponse) -> None:
 
 
 def _person_display_name(person: Any) -> str:
-    preferred = _s(person, "preferred_name")
-    first = preferred or _s(person, "first_name")
-    last = _s(person, "last_name")
-    return f"{first} {last}".strip()
+    return f"{_person_first_name(person)} {_s(person, 'last_name')}".strip()
 
 
 def _person_first_name(person: Any) -> str:
-    return _s(person, "preferred_name") or _s(person, "first_name")
+    """The name in front of the last name: the nickname when there is one, else the first name.
+
+    Some families type the last name into the nickname too ("Teddy Winterbourne", or only "Winterbourne"). It is taken
+    off here, because every caller adds the last name itself; a nickname that was nothing else gives way to the first
+    name.
+    """
+    first = _s(person, "first_name")
+    preferred = _s(person, "preferred_name")
+    words, last = preferred.split(), _s(person, "last_name").casefold().split()
+    if last and [word.casefold() for word in words[-len(last) :]] == last:
+        return " ".join(words[: -len(last)]) or first
+    return preferred or first
 
 
 def _guest_identity(person: Any) -> GuestIdentity:
@@ -894,6 +903,26 @@ def _age_at(birthdate: date, as_of: date) -> float | None:
     return float(f"{years}.{months:02d}")
 
 
+def is_past_season(year: int) -> bool:
+    """Whether `year` is before the calendar year it is now on the West Coast: summer's line between a season that
+    shows today's age and one that shows the age people were (`frontend/src/utils/displayAge.ts`)."""
+    return year < pacific_today().year
+
+
+def _shown_age(person: Any, as_of: date | None) -> float | None:
+    """The age every weekend surface shows for a person, yy.mm; None when unknown.
+
+    `as_of` None is this season or a coming one: CampMinder's own `persons.age` (kindred#2088), where 0 means no
+    birthdate on file. A day is a past season, whose ages are worked out from the birthdate at that day (owner ruling
+    2026-12-26, kindred#2819): `persons.age` is the age at the row's last sync, which for a past weekend is far too
+    old. With no readable birthdate a past age is blank, never the stored one.
+    """
+    if as_of is None:
+        return _f(person, "age") or None
+    birthdate = _as_date(_s(person, "birthdate"))
+    return _age_at(birthdate, as_of) if birthdate is not None else None
+
+
 def _party_child(
     child: Any,
     *,
@@ -910,24 +939,14 @@ def _party_child(
     there would restate the page's own title once per camper.
 
     `as_of` is the ONE thing that lets this stay one mapping instead of
-    forking (kindred#2420). `_build_household_parties` (the current-season
-    roster) omits it and gets the same `persons.age` snapshot it always has
-    -- that surface's blast radius is deliberately untouched. Only
-    `build_household_journey` passes it, because only the journey renders a
-    PAST year, and `persons.age` is CampMinder's LIVE attribute: the sync
-    mirrors it on every touch, so a historical row without `as_of` would
-    show the child's age TODAY on every year of their history, which is
-    kindred#2420's bug verbatim.
+    forking (kindred#2420). `build_household_journey` passes it for every
+    year, and the roster passes its weekend's first day once the season is
+    past (kindred#2819); this season's roster and a coming one leave it out
+    and show CampMinder's own age. The rule itself is `_shown_age`.
     """
-    age = _f(child, "age") or None
-    if as_of is not None:
-        birthdate = _as_date(_s(child, "birthdate"))
-        # A missing/unparseable birthdate shows NO age for a historical row
-        # rather than falling back to the stale stored value -- that
-        # fallback is exactly the bug this branch exists to fix.
-        age = _age_at(birthdate, as_of) if birthdate is not None else None
     # The under-two reference date: the historical year's start on a journey
-    # row (`as_of`), this weekend's start on the roster (`session_start`).
+    # row (`as_of`), this weekend's start on the roster (`session_start`, the
+    # same day a past roster passes as `as_of`).
     # Same birthdate source and same threshold as `_has_child_under_two`, so
     # the per-child mark and the household flag cannot disagree.
     under_two_ref = as_of if as_of is not None else session_start
@@ -946,17 +965,15 @@ def _party_child(
         # for which that split is wrong.
         last_name=_s(child, "last_name"),
         # persons.age is CampMinder's yy.mm as a REAL (kindred#2088): 0.06 is a
-        # real 6-month-old, not a rounding artifact, so the current-season
-        # (`as_of=None`) path must read the raw float, not _i()'s truncated
-        # int. `or None` is still deliberate there -- age == 0.0 is the
-        # UNKNOWN-AGE population (no birthdate on file), not a newborn.
+        # real 6-month-old, not a rounding artifact, so `_shown_age` reads the
+        # raw float, not _i()'s truncated int.
         #
         # DO NOT threshold the infant discount on this field, here or
         # client-side (kindred#2046). yy.mm means months never exceed `.11`, so
         # `age < 1.5` is really "under 24 months" -- 44 children on 2026's
         # rostered cohort against the derived rule's 26. `_consumes_a_bed`
         # reads `birthdate` instead.
-        age=age,
+        age=_shown_age(child, as_of),
         is_under_two=is_under_two,
         grade=_i(child, "grade") or None,
         grade_name=_s(child, "grade_name") or None,
@@ -2927,6 +2944,7 @@ class LodgingRosterService:
                     if cover.write_in_key:
                         cover.bunking_request = write_in_requests.get(cover.write_in_key)
         parties = self._build_parties(
+            year=year,
             session_type=session_type,
             session_start=_as_date(_s(session, "start_date")),
             attendees=attendees_task.result(),
@@ -3219,6 +3237,7 @@ class LodgingRosterService:
                 is_adult=_s(session, "session_type") == ADULT_SESSION_TYPE,
             )
             parties = self._build_parties(
+                year=year,
                 session_type=_s(session, "session_type"),
                 # THIS weekend's start. The six year-scoped fetches above are
                 # shared across every weekend in the year; the as-of date is
@@ -3866,6 +3885,7 @@ class LodgingRosterService:
     def _build_parties(
         self,
         *,
+        year: int,
         session_type: str,
         session_start: date | None,
         attendees: list[Any],
@@ -3906,12 +3926,15 @@ class LodgingRosterService:
         bunking_requests: Mapping[int, BunkingRequestSummary] | None = None,
     ) -> list[RosterParty]:
         placement_by_household, placement_by_person = self._index_assignments(assignments)
+        # kindred#2819: a past season's weekend shows the ages of its first day.
+        ages_as_of = session_start if is_past_season(year) else None
 
         if session_type == ADULT_SESSION_TYPE:
             return self._build_person_parties(
                 attendees,
                 placement_by_person,
                 unit_index,
+                ages_as_of=ages_as_of,
                 prior_person_cm_ids=prior_person_cm_ids or set(),
                 last_year_cabins=last_year_cabins_by_person or {},
                 flags_by_person=flags_by_person or {},
@@ -3925,6 +3948,7 @@ class LodgingRosterService:
             # caller that quietly omitted it would stop discounting on every
             # weekend at once with nothing to notice.
             session_start=session_start,
+            ages_as_of=ages_as_of,
             households=households,
             prior_cm_ids=prior_cm_ids,
             last_year_cabins=last_year_cabins or {},
@@ -3996,6 +4020,7 @@ class LodgingRosterService:
         placement_by_person: dict[int, _Placement],
         bathroom_index: _BathroomIndex,
         *,
+        ages_as_of: date | None,
         prior_person_cm_ids: set[int],
         last_year_cabins: dict[int, str],
         flags_by_person: Mapping[int, AccessibilityFlagSummary],
@@ -4018,9 +4043,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
-                            # CampMinder's own yy.mm, never birthdate-derived
-                            # (kindred#2767). `or None`: a stored 0 is unknown.
-                            age=_f(person, "age") or None,
+                            age=_shown_age(person, ages_as_of),
                         )
                     ],
                     party_size=1,
@@ -4061,6 +4084,7 @@ class LodgingRosterService:
         *,
         attendees: list[Any],
         session_start: date | None,
+        ages_as_of: date | None,
         households: dict[str, Any],
         prior_cm_ids: set[int],
         last_year_cabins: dict[int, str],
@@ -4131,7 +4155,10 @@ class LodgingRosterService:
                 # frontend applies the same predicate at render time
                 # (`householdIdentity.isAttendingAdultName`).
                 adults=[_party_adult(adult) for adult in adults],
-                children=[_party_child(child, session_start=session_start) for child in children_oldest_first],
+                children=[
+                    _party_child(child, as_of=ages_as_of, session_start=session_start)
+                    for child in children_oldest_first
+                ],
                 party_size=beds,
                 unit_code=placement.unit_code,
                 unit_name=placement.unit_name,
@@ -4169,6 +4196,7 @@ class LodgingRosterService:
             self._fold_in_adult_reg(
                 party_by_household_pb_id,
                 adult_reg_attendees,
+                ages_as_of=ages_as_of,
                 weekend_person_cm_ids={
                     _i(person, "cm_id") or _i(attendee, "person_id")
                     for attendee in attendees
@@ -4192,6 +4220,7 @@ class LodgingRosterService:
         party_by_household_pb_id: dict[str, RosterParty],
         adult_reg_attendees: list[Any],
         *,
+        ages_as_of: date | None,
         weekend_person_cm_ids: set[int],
         households: dict[str, Any],
         prior_cm_ids: set[int],
@@ -4252,18 +4281,18 @@ class LodgingRosterService:
                 slot = slot_by_person.get(person_cm_id)
                 if slot is not None:
                     # Typed into a slot too: one adult, flagged, one bed. The
-                    # family form has no age, so the person's own is copied on.
+                    # family form has no age, so the person's own is put on.
                     slot.adult_reg = True
                     slot.person_cm_id = person_cm_id
                     slot.last_name = slot.last_name or _s(person, "last_name").strip()
-                    slot.age = _f(person, "age") or slot.age
+                    slot.age = _shown_age(person, ages_as_of)
                 else:
                     family_party.adults.append(
                         PartyAdult(
                             adult_number=max((a.adult_number for a in family_party.adults), default=0) + 1,
                             display_name=name,
                             last_name=_s(person, "last_name").strip(),
-                            age=_f(person, "age") or None,
+                            age=_shown_age(person, ages_as_of),
                             adult_reg=True,
                             person_cm_id=person_cm_id,
                         )
@@ -4303,7 +4332,7 @@ class LodgingRosterService:
                             adult_number=index,
                             display_name=_person_display_name(person),
                             last_name=_s(person, "last_name").strip(),
-                            age=_f(person, "age") or None,
+                            age=_shown_age(person, ages_as_of),
                             adult_reg=True,
                             person_cm_id=cm_id,
                         )
@@ -4355,7 +4384,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=1,
                             display_name=_person_display_name(person),
-                            age=_f(person, "age") or None,
+                            age=_shown_age(person, ages_as_of),
                             adult_reg=True,
                             person_cm_id=person_cm_id,
                         )
