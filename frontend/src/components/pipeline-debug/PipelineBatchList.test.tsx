@@ -601,10 +601,12 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const searchInput = screen.getByPlaceholderText(/search/i)
-      await user.type(searchInput, 'E')
+      await user.type(searchInput, 'J')
 
-      // Single char still filters; "E" matches "Emma" (requester) only ('E' is not in Olivia or Tamsin)
+      // The search reads both names, in either case: only Emma Johnson's row has a "j"
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
+      expect(screen.queryByText('Olivia Chen')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
   })
 
