@@ -48,7 +48,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * A new role's slug: from its name, set once and never changed, because migrations find a role by it.
- * It is on no screen, so a taken one gets a number instead of an error nobody could act on.
+ * No form shows it, so a taken one gets a number instead of an error nobody could act on.
  */
 function newSlug(name: string, roles: Array<{ slug: string }>): string {
   const taken = new Set(roles.map((r) => r.slug))

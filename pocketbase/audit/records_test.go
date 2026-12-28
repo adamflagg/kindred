@@ -302,8 +302,8 @@ func TestRecordWritesAreAudited(t *testing.T) {
 			TestAppFactory: func(t testing.TB) *tests.TestApp {
 				app := factory(t)
 				createUser(t, app, taylorID, "taylor.kim@example.com", "", false, nil)
-				avery := createUser(t, app, "", "avery.quinn@example.com", "Avery Quinn", false, nil)
-				for _, userID := range []string{samID, taylorID, avery.Id} {
+				pilar := createUser(t, app, "", "pilar.birdsong@example.com", "Pilar Birdsong", false, nil)
+				for _, userID := range []string{samID, taylorID, pilar.Id} {
 					saveRecord(t, app, "user_roles", "", map[string]any{"user": userID, "role": registrar})
 				}
 				return app
@@ -312,7 +312,7 @@ func TestRecordWritesAreAudited(t *testing.T) {
 			ExpectedStatus: 204,
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
 				row := onlyRow(t, app, audit.TypeRoles)
-				want := []any{"Avery Quinn", "Sam Patel", "taylor.kim@example.com"}
+				want := []any{"Pilar Birdsong", "Sam Patel", "taylor.kim@example.com"}
 				if detail := audittest.JSON(t, row, "detail"); !reflect.DeepEqual(detail["held_by"], want) {
 					t.Errorf("held_by = %v, want %v", detail["held_by"], want)
 				}
