@@ -64,4 +64,33 @@ describe('ParsedRequestsPanel', () => {
       ])
     ).toEqual(['Bunk With→ Liam Garcia', 'Bunk WithUnresolved'])
   })
+
+  it('shows the name the family typed when nobody was matched', () => {
+    const typed = { request_type: 'bunk_with', requested_person_name: 'Winnie O.' }
+    expect(
+      titles([
+        request({ ...typed, requestee_id: -3 }),
+        // Cleared by staff: no camper at all, so no matched one either.
+        request({ ...typed, id: 'r2', requestee_id: 0 }),
+      ])
+    ).toEqual(['Bunk With→ Winnie O.Unresolved', 'Bunk With→ Winnie O.Unresolved'])
+
+    fireEvent.click(screen.getAllByText('Bunk With')[0] as HTMLElement)
+    expect(screen.getByText('Requested Name').parentElement).toHaveTextContent(
+      'Winnie O. (needs resolution)'
+    )
+  })
+
+  it("keeps the matched camper's name over the one the family typed", () => {
+    expect(
+      titles([
+        request({
+          request_type: 'bunk_with',
+          requestee_id: 1000002,
+          requestedPersonName: 'Liam Garcia',
+          requested_person_name: 'Leeum',
+        }),
+      ])
+    ).toEqual(['Bunk With→ Liam Garcia'])
+  })
 })

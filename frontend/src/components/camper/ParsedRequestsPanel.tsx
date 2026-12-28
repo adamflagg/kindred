@@ -71,6 +71,10 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
   )
 }
 
+/** The matched camper, or the name the family typed when nobody was matched. */
+const nameAsked = (request: EnhancedBunkRequest) =>
+  [request.requestedPersonName, request.requested_person_name].find(Boolean)
+
 interface RequestCardProps {
   request: EnhancedBunkRequest
   isExpanded: boolean
@@ -111,7 +115,7 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
 
   const isAge = request.request_type === 'age_preference'
   const direction = request.age_preference_target
-  const target = isAge ? direction && `${direction} campers` : request.requestedPersonName
+  const target = isAge ? direction && `${direction} campers` : nameAsked(request)
 
   const typeIcon =
     request.request_type === 'bunk_with'
@@ -148,7 +152,7 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
             {isAge && !direction && (
               <span className="text-muted-foreground">Older or younger not chosen</span>
             )}
-            {(request.requestee_id ?? 0) < 0 && (
+            {!isAge && (request.requestee_id ?? 0) <= 0 && (
               <Chip shape="pill" tone="amber">
                 Unresolved
               </Chip>
@@ -282,7 +286,7 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
           label="Requested Name"
           warning={request.requestee_id != null && request.requestee_id < 0}
         >
-          {request.requestedPersonName ?? 'N/A'}
+          {nameAsked(request) ?? 'N/A'}
           {request.requestee_id != null && request.requestee_id < 0 ? ' (needs resolution)' : ''}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Session ID">

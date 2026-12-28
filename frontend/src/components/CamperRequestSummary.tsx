@@ -10,7 +10,9 @@ import { KIT_BTN2 } from '../kit/tokens'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { StateLine } from '../kit/States'
+import { FailedLine } from '../kit/QueryGuard'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { groupWishes } from '../utils/sameWish'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -20,10 +22,11 @@ interface CamperRequestSummaryProps {
 }
 
 /**
- * Renders the full set of bunk requests submitted by a given requester
- * (age preferences last), used in the expanded request row so reviewers
- * can see all asks from a single camper at a glance. The
- * `currentRequestId` row gets a "you are here" ring highlight.
+ * Renders everything a given requester asked for (age preferences last),
+ * used in the expanded request row so reviewers can see all asks from a
+ * single camper at a glance. A wish asked for on more than one form is one
+ * line; "Manage this camper's requests" lists every request. The line with
+ * `currentRequestId` in it gets a "you are here" ring highlight.
  */
 export function CamperRequestSummary({
   requesterCmId,
@@ -40,7 +43,9 @@ export function CamperRequestSummary({
   const {
     data: requests = [],
     isLoading: isLoadingRequests,
-    isError: isErrorRequests,
+    isLoadingError,
+    isRefetchError,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () => {
@@ -87,10 +92,12 @@ export function CamperRequestSummary({
   const personMap = useMemo(() => new Map(persons.map((p) => [p.cm_id, p])), [persons])
 
   const isLoading = isAuthLoading || isLoadingRequests || isLoadingPersons
-  const nonAgeRequests = requests.filter((r) => r.request_type !== 'age_preference')
+  const wishes = groupWishes(requests, currentRequestId)
+  const nonAgeWishes = wishes.filter((w) => w.request.request_type !== 'age_preference')
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
-  const agePreferenceRequests = requests.filter((r) => r.request_type === 'age_preference')
-  const isEmpty = !isLoading && !isErrorRequests && requests.length === 0
+  const ageWishes = wishes.filter((w) => w.request.request_type === 'age_preference')
+  const isEmpty = !isLoading && !isLoadingError && requests.length === 0
+  const refreshFailedLine = isRefetchError && <FailedLine onRetry={() => void refetch()} />
 
   // Modal is rendered outside the branched body so that a transient loading
   // state — e.g. when the user updates a request's target from inside the
@@ -118,7 +125,7 @@ export function CamperRequestSummary({
     )
   }
 
-  if (isErrorRequests) {
+  if (isLoadingError) {
     return (
       <>
         <StateLine tone="error" as="div" className="py-2">
@@ -132,6 +139,7 @@ export function CamperRequestSummary({
   if (isEmpty) {
     return (
       <>
+        {refreshFailedLine}
         <StateLine as="div" className="py-2">
           No other requests
         </StateLine>
@@ -163,7 +171,9 @@ export function CamperRequestSummary({
         </button>
       </div>
 
-      {nonAgeRequests.map((request) => {
+      {refreshFailedLine}
+
+      {nonAgeWishes.map(({ request, asked }) => {
         const targetPerson = request.requestee_id
           ? (personMap.get(request.requestee_id) ?? null)
           : null
@@ -172,6 +182,7 @@ export function CamperRequestSummary({
           <div key={request.id} data-testid={`request-row-${request.id}`}>
             <BunkRequestRow
               request={request}
+              asked={asked}
               targetPerson={targetPerson}
               isCurrent={isCurrent}
               badge={isCurrent ? currentBadge : undefined}
@@ -180,18 +191,19 @@ export function CamperRequestSummary({
         )
       })}
 
-      {agePreferenceRequests.map((request, index) => {
+      {ageWishes.map(({ request, asked }, index) => {
         const isCurrent = request.id === currentRequestId
         return (
           <div
             key={request.id}
             className={
-              index === 0 && nonAgeRequests.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''
+              index === 0 && nonAgeWishes.length > 0 ? 'border-border/50 mt-3 border-t pt-2' : ''
             }
             data-testid={`request-row-${request.id}`}
           >
             <BunkRequestRow
               request={request}
+              asked={asked}
               isCurrent={isCurrent}
               badge={isCurrent ? currentBadge : undefined}
             />

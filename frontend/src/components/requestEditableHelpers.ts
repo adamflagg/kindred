@@ -1,5 +1,12 @@
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
+/** Which way an age preference goes, as staff read it wherever a request is named. */
+export function ageWishText(target: string | undefined): string {
+  if (target === 'older') return 'Prefers older'
+  if (target === 'younger') return 'Prefers younger'
+  return 'Older or younger not chosen'
+}
+
 /** The camper or age preference a request asks for, as staff read it. Null when it names none. */
 export function requestTargetText(
   request: {
@@ -11,9 +18,7 @@ export function requestTargetText(
   personMap?: Map<number, PersonsResponse>
 ): string | null {
   if (request.requestType === 'age_preference') {
-    if (request.agePreferenceTarget === 'older') return 'Prefers older'
-    if (request.agePreferenceTarget === 'younger') return 'Prefers younger'
-    return null
+    return request.agePreferenceTarget ? ageWishText(request.agePreferenceTarget) : null
   }
   const id = request.requesteeId
   if (id && id > 0) {

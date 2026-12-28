@@ -150,6 +150,73 @@ describe('MergeRequestsModal', () => {
     })
   })
 
+  describe('a long note', () => {
+    it('scrolls between the title and the buttons, and an error stands by the buttons', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ detail: 'Merge refused' }),
+      })
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[
+            createMockRequest({ id: 'req_1', original_text: 'A very long note. '.repeat(200) }),
+            createMockRequest({ id: 'req_2' }),
+          ]}
+          onMergeComplete={() => {}}
+        />
+      )
+
+      const middle = screen.getByTestId('modal-body')
+      expect(middle).toContainElement(screen.getByText(/A very long note/))
+      expect(middle).toContainElement(screen.getByLabelText('Final request type'))
+      expect(middle).not.toContainElement(screen.getByRole('heading', { name: 'Merge Requests' }))
+      expect(middle).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+      const merge = screen.getByRole('button', { name: 'Merge Requests' })
+      expect(middle).not.toContainElement(merge)
+
+      fireEvent.click(merge)
+      expect(middle).not.toContainElement(await screen.findByText('Error: Merge refused'))
+    })
+  })
+
+  describe('age preferences', () => {
+    const age = (id: string, target: string) =>
+      createMockRequest({
+        id,
+        request_type: BunkRequestsRequestTypeOptions.age_preference,
+        requestee_id: 0,
+        requested_person_name: '',
+        age_preference_target: target,
+      })
+    const targets = (requests: BunkRequestsResponse[]) => {
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={requests}
+          onMergeComplete={() => {}}
+        />
+      )
+      return screen.getAllByText('Target:').map((label) => label.parentElement?.textContent)
+    }
+
+    it('says which one asks for older and which for younger', () => {
+      expect(targets([age('req_1', 'older'), age('req_2', 'younger')])).toEqual([
+        'Target: Prefers older',
+        'Target: Prefers younger',
+      ])
+    })
+
+    it('says so where nobody chose', () => {
+      expect(targets([age('req_1', 'older'), age('req_2', '')])).toEqual([
+        'Target: Prefers older',
+        'Target: Older or younger not chosen',
+      ])
+    })
+  })
+
   describe('target selection', () => {
     it('provides radio buttons to select which target to keep', () => {
       const requests = [createMockRequest({ id: 'req_1' }), createMockRequest({ id: 'req_2' })]

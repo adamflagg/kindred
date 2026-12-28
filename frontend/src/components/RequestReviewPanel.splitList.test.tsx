@@ -263,6 +263,20 @@ describe('a staff note that two other requests were merged into', () => {
     expect(remaining()).toBe('Remaining sources: Bunking Notes, Bunk Request Form')
   })
 
+  it('says which way each age preference in it goes', async () => {
+    const age = { request_type: 'age_preference', requested_person_name: '' }
+    stored = stored.map((r) => ({
+      ...r,
+      ...age,
+      age_preference_target: r.id === 'form' ? 'younger' : 'older',
+    }))
+    serve()
+    await openSplit()
+    await waitFor(() => expect(ticks()).toEqual({ form: true, note: true }))
+    expect(ownEntry()).toBe('Prefers older (Bunking Notes)Primary (cannot split)')
+    expect(box('form')).toHaveAccessibleName('Prefers younger (Bunk Request Form)')
+  })
+
   it("never shows another request's source as its own when its own could not be read", async () => {
     down.add('bunk_request_sources')
     serve()

@@ -269,6 +269,126 @@ describe('CamperRequestSummary', () => {
     expect(row).toHaveTextContent('Current request')
   })
 
+  describe('the same wish from more than one source', () => {
+    const wish = (id: string, over: Record<string, unknown>) =>
+      ({
+        id,
+        requester_id: 100,
+        requestee_id: 0,
+        request_type: 'bunk_with',
+        status: 'resolved',
+        requested_person_name: '',
+        year: 2025,
+        session_id: 1001,
+        is_reciprocal: false,
+        ...over,
+      }) as unknown as BunkRequestsResponse
+    const age = (id: string, target: string, over = {}) =>
+      wish(id, { request_type: 'age_preference', age_preference_target: target, ...over })
+    async function rows(requests: BunkRequestsResponse[], current = 'a') {
+      mockFetch(requests)
+      render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId={current} />)
+      return (await screen.findAllByTestId(/^request-row-/)).map((row) => row.textContent)
+    }
+
+    it('is one line, and the open request is the one marked', async () => {
+      expect(
+        await rows(
+          [
+            wish('x', { requestee_id: 201 }),
+            wish('y', { requestee_id: 201 }),
+            age('o1', 'older'),
+            age('o2', 'older'),
+            age('o3', 'older'),
+          ],
+          'o3'
+        )
+      ).toEqual(['Bunk with→Olivia Chen', 'Prefers bunking with older campersCurrent request'])
+    })
+
+    it('stays two lines where the wish differs', async () => {
+      expect(
+        await rows([
+          wish('a', { requestee_id: 201 }),
+          wish('b', { requestee_id: 201, request_type: 'not_bunk_with' }),
+          wish('c', { requestee_id: 202 }),
+          age('d', 'older'),
+          age('e', 'younger'),
+          age('f', ''),
+        ])
+      ).toHaveLength(6)
+    })
+
+    it('says what became of each when that differs', async () => {
+      expect(
+        await rows([
+          age('a', 'older'),
+          age('b', 'older', { status: 'pending' }),
+          age('c', 'older', { status: 'declined' }),
+          age('d', 'older', { status: 'declined' }),
+        ])
+      ).toEqual([
+        'Prefers bunking with older campers· 1 resolved, 1 pending, 2 declinedCurrent request',
+      ])
+    })
+
+    it('says it once when the same became of each', async () => {
+      expect(
+        await rows([
+          age('a', 'older', { status: 'pending' }),
+          age('b', 'older', { status: 'pending' }),
+        ])
+      ).toEqual(['Prefers bunking with older campers· PendingCurrent request'])
+    })
+
+    it('goes by the typed name for one nobody matched, and never joins two without a name', async () => {
+      expect(
+        await rows([
+          wish('a', { requestee_id: -7, requested_person_name: 'Winnie O.' }),
+          wish('b', { requestee_id: 0, requested_person_name: 'winnie o.' }),
+          wish('c', { requestee_id: -8, requested_person_name: 'Cormac' }),
+          wish('d', {}),
+          wish('e', {}),
+        ])
+      ).toHaveLength(4)
+    })
+
+    it('is mutual when one of them is', async () => {
+      const [line] = await rows([
+        wish('a', { requestee_id: 201 }),
+        wish('b', { requestee_id: 201, is_reciprocal: true }),
+      ])
+      expect(line).toContain('mutual')
+    })
+  })
+
+  it('keeps the list when a refresh fails, says so, and can try again', async () => {
+    mockFetch()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    rtlRender(
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />
+        </BrowserRouter>
+      </QueryClientProvider>
+    )
+    await screen.findByText('Olivia Chen')
+
+    mockGetFullList.mockRejectedValue(new Error('Network error'))
+    await act(() => queryClient.refetchQueries())
+    expect(
+      await screen.findByText(/The last refresh failed, so this may be out of date/)
+    ).toBeInTheDocument()
+    expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
+    expect(screen.queryByText('Failed to load requests')).not.toBeInTheDocument()
+
+    mockFetch()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.queryByText(/The last refresh failed/)).not.toBeInTheDocument()
+    })
+  })
+
   it('shows an error state when request fetch fails', async () => {
     mockGetFullList.mockRejectedValue(new Error('Network error'))
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)

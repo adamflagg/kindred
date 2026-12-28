@@ -226,6 +226,89 @@ describe('SplitRequestModal', () => {
     })
   })
 
+  describe('a long note', () => {
+    it('scrolls between the title and the buttons, and an error stands by the buttons', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ detail: 'Split refused' }),
+      })
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest()}
+          sourceLinks={[
+            {
+              original_request_id: 'orig_1',
+              source_field: 'bunking_notes',
+              original_content: 'A very long note. '.repeat(200),
+            },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const middle = screen.getByTestId('modal-body')
+      expect(middle).toContainElement(screen.getByText(/A very long note/))
+      expect(middle).not.toContainElement(screen.getByRole('heading', { name: 'Split Request' }))
+      expect(middle).not.toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+      const split = screen.getByRole('button', { name: 'Split Request' })
+      expect(middle).not.toContainElement(split)
+
+      fireEvent.click(split)
+      expect(middle).not.toContainElement(await screen.findByText('Error: Split refused'))
+    })
+  })
+
+  it('says older or younger for the request and for each one merged into it', () => {
+    const age = BunkRequestsRequestTypeOptions.age_preference
+    renderWithProviders(
+      <SplitRequestModal
+        isOpen={true}
+        onClose={() => {}}
+        request={createMergedMockRequest({
+          request_type: age,
+          requestee_id: 0,
+          requested_person_name: '',
+          age_preference_target: 'older',
+        })}
+        sourceLinks={[
+          {
+            original_request_id: 'req_merged',
+            source_field: 'socialize_with',
+            is_primary: true,
+            request_type: age,
+            age_preference_target: 'older',
+          },
+          {
+            original_request_id: 'orig_2',
+            source_field: 'bunking_notes',
+            request_type: age,
+            age_preference_target: 'younger',
+          },
+          {
+            original_request_id: 'orig_3',
+            source_field: 'internal_notes',
+            request_type: age,
+            age_preference_target: '',
+          },
+        ]}
+        onSplitComplete={() => {}}
+      />
+    )
+
+    expect(screen.getByText('Target:').parentElement).toHaveTextContent('Target: Prefers older')
+    expect(
+      screen
+        .getAllByRole('checkbox')
+        .map((box) => document.querySelector(`label[for="${box.id}"]`)?.textContent)
+    ).toEqual([
+      expect.stringMatching(/^Prefers older \(/),
+      'Prefers younger (Bunking Notes)',
+      expect.stringMatching(/^Older or younger not chosen \(/),
+    ])
+  })
+
   describe('source selection', () => {
     it('provides checkboxes to select sources to split off', () => {
       const sourceLinks: SourceLinkData[] = [

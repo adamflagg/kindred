@@ -1,7 +1,12 @@
 import EditableRequestType from './EditableRequestType'
 import EditableRequestTarget from './EditableRequestTarget'
 import { Chip } from '../kit/Chip'
-import { computeTypeUpdate, computeTargetUpdate, requestTargetText } from './requestEditableHelpers'
+import {
+  ageWishText,
+  computeTypeUpdate,
+  computeTargetUpdate,
+  requestTargetText,
+} from './requestEditableHelpers'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
@@ -33,6 +38,9 @@ function RequestText({
   return (
     <>
       <span>{requestTypeLabel(request.request_type)}</span>
+      {!target && request.request_type === 'age_preference' && (
+        <span className="text-muted-foreground">{ageWishText(request.age_preference_target)}</span>
+      )}
       {target && (
         <>
           <span className="text-muted-foreground">→</span>

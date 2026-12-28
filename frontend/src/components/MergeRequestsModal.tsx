@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitMerge, AlertCircle, User, HelpCircle } from 'lucide-react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { REQUEST_TYPE_OPTIONS, requestTypeLabel } from '../utils/requestTypeLabel'
-import { Modal } from '../kit/Modal'
+import { Modal, ModalBody } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
@@ -14,6 +14,7 @@ import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
 import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL } from '../kit/tokens'
+import { ageWishText } from './requestEditableHelpers'
 
 export interface MergeOffer {
   /** The request whose camper to keep. */
@@ -147,6 +148,10 @@ function MergeRequestsForm({
 
   // Helper to render target display
   const renderTarget = (request: BunkRequestsResponse) => {
+    if (request.request_type === 'age_preference') {
+      return <span className="font-medium">{ageWishText(request.age_preference_target)}</span>
+    }
+
     const requesteeId = request.requestee_id
     const requestedName = request.requested_person_name
 
@@ -248,15 +253,8 @@ function MergeRequestsForm({
 
   return (
     <>
-      <div className="space-y-6">
-        {/* Error display */}
-        {error && (
-          <div className="bg-destructive/10 border-destructive/20 text-destructive flex items-center gap-2 rounded-lg border p-3">
-            <AlertCircle className="h-4 w-4" />
-            <span className="text-sm">Error: {error}</span>
-          </div>
-        )}
-
+      {/* The negative margin puts the scroll bar at the window's edge. */}
+      <ModalBody className="-mx-6 space-y-6 px-6">
         {/* Side-by-side comparison */}
         <div>
           <h3 className="mb-3 text-sm font-medium">Select which request's target to keep:</h3>
@@ -375,31 +373,37 @@ function MergeRequestsForm({
               : `The merged request will be ${selectedStatus === 'resolved' ? 'approved' : selectedStatus}, as the request you selected is now.`}
           </p>
         )}
+      </ModalBody>
 
-        {/* Actions */}
-        <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button type="button" onClick={onClose} className={KIT_BTN2}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleMerge}
-            disabled={mergeMutation.isPending}
-            className={KIT_BTN}
-          >
-            {mergeMutation.isPending ? (
-              <>
-                <Spinner size="4" />
-                Merging...
-              </>
-            ) : (
-              <>
-                <GitMerge className="h-4 w-4" />
-                Merge Requests
-              </>
-            )}
-          </button>
+      {/* In view however long the notes are, and a refusal with them. */}
+      {error && (
+        <div className="bg-destructive/10 border-destructive/20 text-destructive mt-4 flex items-center gap-2 rounded-lg border p-3">
+          <AlertCircle className="h-4 w-4" />
+          <span className="text-sm">Error: {error}</span>
         </div>
+      )}
+      <div className="border-border mt-6 flex justify-end gap-3 border-t pt-4">
+        <button type="button" onClick={onClose} className={KIT_BTN2}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleMerge}
+          disabled={mergeMutation.isPending}
+          className={KIT_BTN}
+        >
+          {mergeMutation.isPending ? (
+            <>
+              <Spinner size="4" />
+              Merging...
+            </>
+          ) : (
+            <>
+              <GitMerge className="h-4 w-4" />
+              Merge Requests
+            </>
+          )}
+        </button>
       </div>
     </>
   )

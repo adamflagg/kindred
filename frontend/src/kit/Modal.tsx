@@ -203,6 +203,28 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
 // Fast Refresh.
 
 /**
+ * The part of a dialog that scrolls. `scrollable` wraps the whole body in one; a body that draws its own buttons,
+ * because they read its state, puts this around the rest so they stay in view.
+ */
+export function ModalBody({
+  className = '',
+  children,
+}: {
+  /** Placement only. */
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      data-testid="modal-body"
+      className={`max-h-[calc(90vh-200px)] overflow-y-auto ${className}`.trim()}
+    >
+      {children}
+    </div>
+  )
+}
+
+/**
  * Shared modal component for consistent modal styling across the app.
  *
  * Usage (simple):
@@ -564,13 +586,7 @@ export function Modal({
 
           {/* Content area - optionally scrollable. A failed refresh in here says so itself: the page's line is behind. */}
           <lineAboveContext.Provider value={null}>
-            {scrollable ? (
-              <div data-testid="modal-body" className="max-h-[calc(90vh-200px)] overflow-y-auto">
-                {children}
-              </div>
-            ) : (
-              children
-            )}
+            {scrollable ? <ModalBody>{children}</ModalBody> : children}
           </lineAboveContext.Provider>
 
           {/* Footer */}
