@@ -24722,7 +24722,7 @@ export type WeeklyDataPoint = {
   /**
    * Delta
    *
-   * weekly_enrolled - weekly_cancelled: the week's change in enrolled
+   * The week's change in enrolled: weekly_enrolled - weekly_cancelled, except for a camper who left a session and joined it again later, out in one week and back in another
    */
   delta: number
 }

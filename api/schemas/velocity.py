@@ -36,7 +36,12 @@ class WeeklyDataPoint(BaseModel):
     weekly_new: int = Field(0, description="Campers who first applied in this week")
     weekly_enrolled: int = Field(0, description="Camper-sessions enrolled in this week")
     weekly_cancelled: int = Field(0, description="Camper-sessions that left in this week")
-    delta: int = Field(description="weekly_enrolled - weekly_cancelled: the week's change in enrolled")
+    delta: int = Field(
+        description=(
+            "The week's change in enrolled: weekly_enrolled - weekly_cancelled, except for a camper who left a session "
+            "and joined it again later, out in one week and back in another"
+        )
+    )
 
 
 class VelocityCurve(BaseModel):
