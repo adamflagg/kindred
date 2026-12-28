@@ -25,7 +25,9 @@ const (
 	// limit of backfill: flag it, do not guess.
 	issueAmbiguousSession = "ambiguous_session"
 	// A cabin value whose household or person has no active enrollment in a
-	// family/adult session that year -- cancelled, waitlisted, or in progress.
+	// family/adult session that year -- waitlisted, in progress, or never
+	// registered. One whose registrations are all cancelled is ignored instead
+	// (cancelledParties).
 	issueNoSession = "no_session"
 	// Spec 4.4's passive warning: a mapped field saw zero values this year.
 	issueFieldZeroValues = "field_zero_values"
@@ -70,6 +72,31 @@ const cabinConflictLapsedNote = "Dismissed by staff; later closed by the sync wh
 // last closed by the sync rather than by a standing staff dismissal.
 func syncClosedCabinConflict(note string) bool {
 	return note == cabinConflictClearedNote || note == cabinConflictLapsedNote
+}
+
+// noSessionSettledNote and fieldAnsweredNote are the resolution_notes the sync
+// writes when it closes a no_session or field_zero_values row whose reason has
+// gone (kindred#2464). Like cabinConflictClearedNote, the exact text is how a
+// later run tells its own close from a tick by staff.
+const (
+	noSessionSettledNote = "Closed by the sync: no cabin value is waiting for a weekend here any more. " +
+		"The registration was cancelled, the cabin was removed in CampMinder, or it has a weekend now."
+	fieldAnsweredNote = "Closed by the sync: the question has answers this year."
+)
+
+// closedBySyncBefore reports whether a resolved row was last closed by the sync
+// because its problem went away, so the row opens again when the problem is
+// back. A tick by staff is a decision and stays.
+func closedBySyncBefore(kind, note string) bool {
+	switch kind {
+	case issueCabinConflict:
+		return syncClosedCabinConflict(note)
+	case issueNoSession:
+		return note == noSessionSettledNote
+	case issueFieldZeroValues:
+		return note == fieldAnsweredNote
+	}
+	return false
 }
 
 // Issue is one work-queue item. Zero-valued HouseholdCMID / PersonCMID mean "not
@@ -227,8 +254,8 @@ func (r *IssueRecorder) CountOf(kind string) int {
 
 // Flush upserts every accumulated item. occurrences is SET to what this run
 // observed rather than added to, so re-running the sync is idempotent.
-// is_resolved is written only on create -- once staff tick an item, a later sync
-// must not un-tick it.
+// is_resolved is written only on create, or to reopen a row the sync itself
+// closed -- once staff tick an item, a later sync must not un-tick it.
 func (r *IssueRecorder) Flush(now time.Time) (created, updated int, err error) {
 	col, err := r.app.FindCollectionByNameOrId("lodging_ingest_issues")
 	if err != nil {
@@ -256,14 +283,14 @@ func (r *IssueRecorder) Flush(now time.Time) (created, updated int, err error) {
 			rec.Set("first_seen", stamp)
 			rec.Set("is_resolved", false)
 		}
-		// A cabin_conflict the sync closed because it went away has come back:
-		// reopen it. So has one staff dismissed whose conflict since went away
-		// (cabinConflictLapsedNote), or one that now stands at a weekend the
-		// dismissal did not name. A standing dismissal of the same conflict is
-		// a human's decision, and a later sync must not un-tick it.
-		if !isNew && p.issue.Kind == issueCabinConflict && rec.GetBool("is_resolved") &&
-			(syncClosedCabinConflict(rec.GetString("resolution_note")) ||
-				gainsWeekend(rec, p.issue.CandidateCMIDs)) {
+		// A problem the sync closed because it went away has come back: reopen
+		// it. So has a cabin_conflict staff dismissed whose conflict since went
+		// away (cabinConflictLapsedNote), or one that now stands at a weekend the
+		// dismissal did not name. A standing dismissal is a human's decision,
+		// and a later sync must not un-tick it.
+		if !isNew && rec.GetBool("is_resolved") &&
+			(closedBySyncBefore(p.issue.Kind, rec.GetString("resolution_note")) ||
+				(p.issue.Kind == issueCabinConflict && gainsWeekend(rec, p.issue.CandidateCMIDs))) {
 			rec.Set("is_resolved", false)
 			rec.Set("resolution_note", "")
 		}
@@ -429,8 +456,7 @@ func (r *IssueRecorder) Answer(a SessionAnswer) {
 	r.answered[key] = &a
 }
 
-// QueueClosure is one ambiguous_session row an answer closes, or -- on a dry
-// run -- would close.
+// QueueClosure is one row the sync closes, or -- on a dry run -- would close.
 type QueueClosure struct {
 	ID            string
 	Kind          string
@@ -484,15 +510,19 @@ func (r *IssueRecorder) AnsweredRows() ([]QueueClosure, error) {
 // CloseAnswered closes every row AnsweredRows names: is_resolved = true, with a
 // resolution_note saying it was attributed from captured cabin history.
 //
-// The sync never closes a row it merely stops observing -- Flush only upserts
-// what the current run saw -- so without this the queue would keep listing a
-// party the board already shows placed. Call it AFTER Flush and only on a
-// committing run; Sync returns before it on a dry run.
+// Flush only upserts what the current run saw, so without this the queue would
+// keep listing a party the board already shows placed. Call it AFTER Flush and
+// only on a committing run; Sync returns before it on a dry run.
 func (r *IssueRecorder) CloseAnswered() (int, error) {
 	closures, err := r.AnsweredRows()
 	if err != nil {
 		return 0, err
 	}
+	return r.closeRows(closures)
+}
+
+// closeRows ticks each row with its note.
+func (r *IssueRecorder) closeRows(closures []QueueClosure) (int, error) {
 	closed := 0
 	for _, c := range closures {
 		row, findErr := r.app.FindRecordById("lodging_ingest_issues", c.ID)
@@ -530,35 +560,51 @@ func (r *IssueRecorder) ClearedConflictRows() ([]QueueClosure, error) {
 	}
 	out := make([]QueueClosure, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, QueueClosure{
-			ID: row.Id, Kind: issueCabinConflict,
-			HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
-			Note: cabinConflictClearedNote,
-		})
+		out = append(out, closureOf(row, cabinConflictClearedNote))
 	}
 	return out, nil
+}
+
+func closureOf(row *core.Record, note string) QueueClosure {
+	return QueueClosure{
+		ID: row.Id, Kind: row.GetString("kind"),
+		HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
+		Note: note,
+	}
 }
 
 // unobservedConflicts returns this year's cabin_conflict rows, open or
 // resolved as asked, that this run did not observe and did not hold.
 func (r *IssueRecorder) unobservedConflicts(resolved bool) ([]*core.Record, error) {
+	rows, err := r.unobserved(issueCabinConflict, resolved)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(rows, func(row *core.Record) bool {
+		return r.uncompared[row.GetInt("person_cm_id")]
+	}), nil
+}
+
+// unobserved returns this year's rows of one kind, open or resolved as asked,
+// that this run did not record.
+func (r *IssueRecorder) unobserved(kind string, resolved bool) ([]*core.Record, error) {
 	filter := "year = {:year} && kind = {:kind} && is_resolved = false"
 	if resolved {
 		filter = "year = {:year} && kind = {:kind} && is_resolved = true"
 	}
 	rows, err := r.app.FindRecordsByFilter("lodging_ingest_issues", filter, "id", 0, 0,
-		dbx.Params{"year": r.year, "kind": issueCabinConflict})
+		dbx.Params{"year": r.year, "kind": kind})
 	if err != nil {
-		return nil, fmt.Errorf("finding cabin conflicts: %w", err)
+		return nil, fmt.Errorf("finding %s rows: %w", kind, err)
 	}
 	out := rows[:0]
 	for _, row := range rows {
 		observed := Issue{
-			Kind: issueCabinConflict, RawValue: row.GetString("raw_value"),
+			Kind: kind, RawValue: row.GetString("raw_value"),
 			SourceField: row.GetString("source_field"), Year: row.GetInt("year"),
 			HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
 		}
-		if _, seen := r.pending[observed.dedupKey()]; seen || r.uncompared[observed.PersonCMID] {
+		if _, seen := r.pending[observed.dedupKey()]; seen {
 			continue
 		}
 		out = append(out, row)
@@ -577,18 +623,9 @@ func (r *IssueRecorder) CloseClearedConflicts() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	closed := 0
-	for _, c := range closures {
-		row, findErr := r.app.FindRecordById("lodging_ingest_issues", c.ID)
-		if findErr != nil {
-			return closed, fmt.Errorf("reloading issue %s to close it: %w", c.ID, findErr)
-		}
-		row.Set("is_resolved", true)
-		row.Set("resolution_note", c.Note)
-		if saveErr := r.app.SaveWithContext(closedBySyncContext(), row); saveErr != nil {
-			return closed, fmt.Errorf("closing issue %s: %w", c.ID, saveErr)
-		}
-		closed++
+	closed, err := r.closeRows(closures)
+	if err != nil {
+		return closed, err
 	}
 
 	dismissed, err := r.unobservedConflicts(true)
@@ -605,6 +642,53 @@ func (r *IssueRecorder) CloseClearedConflicts() (int, error) {
 		}
 	}
 	return closed, nil
+}
+
+// grainsRead says which grain's cabin values this run read, every one of them.
+// Only then does "not recorded" mean "gone" rather than "not read".
+type grainsRead struct{ households, persons bool }
+
+// SettledRows returns the open rows whose reason has gone, writing nothing
+// (kindred#2464): a no_session row this run did not record, if its grain was
+// read in full, and a field_zero_values row whose question has values now.
+// counts holds this run's values per source field, by CampMinder id.
+func (r *IssueRecorder) SettledRows(read grainsRead, counts map[int]int) ([]QueueClosure, error) {
+	var out []QueueClosure
+	rows, err := r.unobserved(issueNoSession, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		complete := read.persons
+		if row.GetInt("household_cm_id") > 0 {
+			complete = read.households
+		}
+		if complete {
+			out = append(out, closureOf(row, noSessionSettledNote))
+		}
+	}
+
+	if rows, err = r.unobserved(issueFieldZeroValues, false); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		// Positive evidence only: a question with no values this year or last
+		// records nothing either.
+		if f, ok := lodgingSourceFieldByName(row.GetString("source_field")); ok && counts[f.CMID] > 0 {
+			out = append(out, closureOf(row, fieldAnsweredNote))
+		}
+	}
+	return out, nil
+}
+
+// CloseSettled closes every row SettledRows names. Call it after Flush, on a
+// committing run.
+func (r *IssueRecorder) CloseSettled(read grainsRead, counts map[int]int) (int, error) {
+	closures, err := r.SettledRows(read, counts)
+	if err != nil {
+		return 0, err
+	}
+	return r.closeRows(closures)
 }
 
 // gainsWeekend reports whether candidates names a weekend the row's stored
@@ -628,8 +712,8 @@ func closedBySyncContext() context.Context {
 	return context.WithValue(context.Background(), closedBySyncKey{}, true)
 }
 
-// ClosedBySync reports whether a lodging_ingest_issues save came from
-// CloseAnswered rather than from a person ticking the row.
+// ClosedBySync reports whether a lodging_ingest_issues save came from the sync
+// closing the row (closeRows) rather than from a person ticking it.
 func ClosedBySync(ctx context.Context) bool {
 	if ctx == nil {
 		return false
