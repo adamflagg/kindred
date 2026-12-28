@@ -214,6 +214,7 @@ class TestSummerCreationIsUnchanged:
         plan = _rec(id="plan_1", cm_id=7, expand={"bunk": bunk, "session": session_rec})
         mock_pb.collection.return_value.get_full_list.side_effect = [
             [assignment],  # bunk_assignments
+            [_rec(person_id=5001)],  # attendees -- the camper is enrolled
             [plan],  # bunk_plans
         ]
 
@@ -285,6 +286,7 @@ class TestSummerCreationIsUnchanged:
         )
         mock_pb.collection.return_value.get_full_list.side_effect = [
             [assignment],  # bunk_assignments
+            [_rec(person_id=5001)],  # attendees -- the camper is enrolled
             [],  # bunk_plans prefetch -- misses this bunk entirely
         ]
 

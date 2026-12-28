@@ -17,6 +17,7 @@ from itertools import batched
 from typing import Any, Literal, NotRequired, TypedDict
 
 from api.constants.collections import (
+    ATTENDEES,
     BUNK_ASSIGNMENTS,
     BUNK_ASSIGNMENTS_DRAFT,
     BUNK_REQUESTS,
@@ -24,6 +25,7 @@ from api.constants.collections import (
 )
 from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
+from api.utils.enrolled import enrolled_person_cm_ids
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_bunk_from_expand, get_person_from_expand
 from bunking.logging_config import get_logger
@@ -306,8 +308,8 @@ def session_satisfaction(
 
     requests_filter = f"({session_id_filter}) && year = {year} && status = 'resolved' && {NOT_MERGED_AWAY_FILTER}"
 
-    # Task 36: fetch assignments + requests in parallel — they are independent queries.
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+    # Task 36: fetch assignments + requests + enrollment in parallel — they are independent queries.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
         # bunk_assignments has person/bunk as relation fields (PB record ids), not
         # flat person_cm_id/bunk_cm_id attributes. expand=person,bunk populates the
         # SDK's expand payload so cm_ids resolve via expand.person.cm_id /
@@ -322,6 +324,7 @@ def session_satisfaction(
             batch=PB_PAGE_SIZE,
             query_params={"filter": requests_filter, "fields": _REQUEST_FIELDS},
         )
+        enrolled_future = executor.submit(enrolled_person_cm_ids, pb_client, session_relation_filter, year)
         try:
             assignments = assignments_future.result(timeout=30.0)
         except Exception:
@@ -331,6 +334,11 @@ def session_satisfaction(
             raw_requests = requests_future.result(timeout=30.0)
         except Exception:
             logger.exception("failed to fetch %s", BUNK_REQUESTS)
+            raise
+        try:
+            enrolled = enrolled_future.result(timeout=30.0)
+        except Exception:
+            logger.exception("failed to fetch %s", ATTENDEES)
             raise
 
     # Build person_to_bunk from assignments, and take each person's grade from
@@ -412,7 +420,9 @@ def session_satisfaction(
 
     bunkmate_grades: dict[int, list[int]] = {}
     for pid, bid in person_to_bunk.items():
-        bunkmates = [other for other in bunk_to_persons[bid] if other != pid]
+        # Enrolled campers only: the cabin's counselors have rows here too, with grade 0, and would read as very
+        # young campers. Check Bunking compares the same people (`bunkmate_grades_canon` in bunking_validator.py).
+        bunkmates = [other for other in bunk_to_persons[bid] if other != pid and other in enrolled]
         bunkmate_grades[pid] = [person_grades[other] for other in bunkmates if other in person_grades]
         if len(bunkmates) > len(bunkmate_grades[pid]):
             logger.warning(
