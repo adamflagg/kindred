@@ -1,4 +1,5 @@
-"""A session picked on Overview, Geographic, Cancellations, Day 1 and Today reads the same sessions of last year (owner, 2026-12-22).
+"""A session picked on any Analytics page reads the same sessions of an earlier year (owner, 2026-12-22; Retention and
+Waitlist too, 2026-12-26).
 
 The page sends the pick with the season it was picked in (``picked_in``). In any other season the server reads the match
 by session lineage plus the embedded sessions added to it, each camper once (``season_pairing.pick_in_season``), so the
@@ -15,16 +16,21 @@ from api.schemas.day1 import Day1Response
 from api.schemas.metrics import (
     CancellationMetricsResponse,
     RegistrationMetricsResponse,
+    RetentionMetricsResponse,
     RetentionTrendsResponse,
+    WaitlistMetricsResponse,
     YearMetrics,
 )
 from api.services.cancellation_service import CancellationService
 from api.services.day1_service import Day1Service
+from api.services.drilldown_service import DrilldownService
 from api.services.historical_service import HistoricalService
 from api.services.registration_service import RegistrationService
+from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
+from api.services.waitlist_service import WaitlistService
 from tests.unit.api.test_velocity_added_in import (
     CABIN,
     CLOSING,
@@ -44,7 +50,14 @@ from tests.unit.api.test_velocity_added_in import (
 from tests.unit.api.test_velocity_enrolled import CAMP, STARTS, _app, _repo
 
 DAY = STARTS[2027] + timedelta(days=20)
-CANCELLED = 32
+CANCELLED, WAITLISTED = 32, 8
+# The season before last. Session 2: 3 + a cabin of 1; inside it, 2a (2 + a cabin of 1) and Starter Camp 2 (4); and one
+# camper in Session 2 and in 2a
+TWO_YEARS_BACK = (
+    *_campers((FIRST, 1), (SECOND, 3), (CABIN, 1), (INSIDE, 2), (INSIDE_CABIN, 1), (STARTER, 4), year=2025),
+    _app(900, 1, sid=SECOND, year=2025),
+    _app(900, 1, sid=INSIDE, year=2025),
+)
 
 
 def _served(last_year: list[Any], this_year: list[Any] | None = None, *, before: list[Any] | None = None) -> Any:
@@ -58,6 +71,8 @@ def _served(last_year: list[Any], this_year: list[Any] | None = None, *, before:
     repo = _repo(records, seasons=SEASONS, lineages=LINEAGES)
     repo.fetch_persons.side_effect = lambda year: {a.person_id: a.expand["person"] for a in records.get(year, [])}
     repo.fetch_status_history.return_value = []
+    repo.fetch_bunk_assignments.return_value = []
+    repo.fetch_drilldown_households.return_value = {}
     return repo
 
 
@@ -67,7 +82,12 @@ async def _registration(pick: int, last_year: list[Any] | None = None, **ask: An
     return await service.calculate_registration(2026, CAMP, session_cm_id=pick, **read)
 
 
-def _added(result: RegistrationMetricsResponse | CancellationMetricsResponse) -> list[tuple[str, int, bool]]:
+def _added(
+    result: RegistrationMetricsResponse
+    | CancellationMetricsResponse
+    | RetentionMetricsResponse
+    | WaitlistMetricsResponse,
+) -> list[tuple[str, int, bool]]:
     return [(p.name, p.prior, p.folded) for p in result.added_in]
 
 
@@ -191,13 +211,7 @@ class TestTrendsOverview:
         assert sum(g.count for g in last_year.by_gender) == final.total_enrolled
 
     async def test_a_season_two_years_back_adds_its_own_sessions(self) -> None:
-        before = [
-            *_campers((FIRST, 1), (SECOND, 3), (CABIN, 1), (INSIDE, 2), (INSIDE_CABIN, 1), (STARTER, 4), year=2025),
-            # One camper in Session 2 and in 2a
-            _app(900, 1, sid=SECOND, year=2025),
-            _app(900, 1, sid=INSIDE, year=2025),
-        ]
-        repo = _served(LAST_YEAR, before=before)
+        repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
         overview = await RegistrationService(repo).calculate_registration(
             2025, CAMP, session_cm_id=SECOND, picked_in=2027
         )
@@ -206,8 +220,8 @@ class TestTrendsOverview:
         assert (rows[0].year, rows[0].total_enrolled, charts.enrollment_by_year[0].total) == (2025, 12, 12)
         assert [(p.name, p.prior) for p in rows[0].added_in] == [("Session 2a", 4), ("Starter Camp 2", 4)]
         assert (rows[0].total_enrolled, rows[0].added_in) == (overview.total_enrolled, overview.added_in)
-        # The rate into 2026 still follows Session 2's own five
-        assert charts.years[0].base_count == 5
+        # The rate into 2026 follows the same campers
+        assert charts.years[0].base_count == 12
 
     async def test_it_names_what_was_added_in(self) -> None:
         added = (await self._rows(SECOND))[2026].added_in
@@ -225,11 +239,155 @@ class TestTrendsOverview:
         assert all(row.added_in == [] for row in (await self._rows(None)).values())
         assert all(row.added_in == [] for row in (await self._rows(None, duration="3-week")).values())
 
-    async def test_the_retention_rate_still_follows_the_sessions_own_campers(self) -> None:
-        """Session 2's own five and its two who also held 2a or came late, never the campers added in."""
-        [change] = (await self._charts(SECOND)).years
-        own = {a.person_id for a in LAST_YEAR if a.expand["session"].cm_id in (SECOND, CABIN)}
-        assert change.base_count == len(own)
+    @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
+    async def test_the_retention_rate_follows_the_campers_the_charts_count(self, pick: int) -> None:
+        """Session 2's own, and the campers added in: one group on the whole page (owner, 2026-12-26)."""
+        charts = await self._charts(pick)
+        assert charts.years[0].base_count == charts.enrollment_by_year[0].total
+
+    async def test_the_rate_is_retentions_for_the_same_two_seasons(self) -> None:
+        """Last year's rate too, at the same day: Retention asks for it with the season the session was picked in."""
+        repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
+        trends = (
+            await RetentionTrendsService(repo).calculate_retention_trends(
+                2027, 2, CAMP, SECOND, same_point=True, today=DAY
+            )
+        ).years
+        retention = RetentionService(repo)
+        now = await retention.calculate_retention(2026, 2027, CAMP, SECOND)
+        then = await retention.calculate_retention(
+            2025, 2026, CAMP, SECOND, picked_in=2027, same_point_of=2027, today=DAY
+        )
+        assert [(t.base_count, t.same_point_rate) for t in trends] == [
+            (then.base_year_total, then.overall_retention_rate),
+            (now.base_year_total, now.overall_retention_rate),
+        ]
+        assert (then.base_year_total, now.base_year_total) == (12, 16)
+
+
+@pytest.mark.asyncio
+class TestRetention:
+    """The campers a picked session's retention follows are the ones Overview counts for it in the season they left."""
+
+    async def _retention(self, pick: int | None, base: int = 2026, **ask: Any) -> RetentionMetricsResponse:
+        repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
+        return await RetentionService(repo).calculate_retention(base, base + 1, CAMP, pick, **ask)
+
+    @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
+    async def test_the_group_is_overviews_final(self, pick: int) -> None:
+        final = await _registration(pick, same_point_of=None)
+        page = await self._retention(pick)
+        assert page.base_year_total == final.total_enrolled
+        assert _added(page) == _added(final)
+
+    async def test_a_camper_of_a_session_added_in_counts_once_and_can_return(self) -> None:
+        two = await self._retention(SECOND)
+        # Camper numbers 4 to 14 are in this year's seasons; the late five are not
+        assert (two.base_year_total, two.returned_count) == (16, 11)
+        assert sum(g.base_count for g in two.by_gender) == 16
+        assert _added(two) == [("Session 2a", 6, True), ("Starter Camp 2", 5, True)]
+
+    async def test_last_years_sessions_and_the_flow_show_each_session_added_in(self) -> None:
+        two = await self._retention(SECOND)
+        assert [(b.prior_session, b.base_count) for b in two.by_prior_session] == [
+            ("Session 2", 7),
+            ("Session 2a", 6),
+            ("Starter Camp 2", 5),
+        ]
+        assert {f.source for f in two.session_flow} == {"Session 2", "Session 2a", "Starter Camp 2"}
+
+    async def test_the_year_before_is_read_for_the_season_the_session_was_picked_in(self) -> None:
+        """2026 still ran 2a, so a pick made in 2026 adds nothing; the same session picked in 2027 does."""
+        picked_now = await self._retention(SECOND, 2025, picked_in=2027)
+        assert (picked_now.base_year_total, _added(picked_now)) == (
+            12,
+            [("Session 2a", 4, True), ("Starter Camp 2", 4, True)],
+        )
+        picked_then = await self._retention(SECOND, 2025)
+        assert (picked_then.base_year_total, picked_then.added_in) == (5, [])
+
+    async def test_only_the_campers_followed_are_named(self) -> None:
+        """A 10th grader leaves the group, so the count beside an added session leaves them out too."""
+        repo = _served(LAST_YEAR)
+        persons = {a.person_id: a.expand["person"] for a in LAST_YEAR}
+        persons[9].grade = 10  # in Session 2a
+        try:
+            two = await RetentionService(repo).calculate_retention(2026, 2027, CAMP, SECOND)
+        finally:
+            del persons[9].grade
+        assert (two.base_year_total, two.aged_out_count) == (15, 1)
+        assert _added(two) == [("Session 2a", 5, True), ("Starter Camp 2", 5, True)]
+
+    async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
+        for ask in ({}, {"duration": "3-week"}, {"picked_in": 2027}):
+            assert (await self._retention(None, **ask)).added_in == []
+
+    async def test_every_list_opens_on_the_campers_of_its_card(self) -> None:
+        lists = DrilldownService(_served(LAST_YEAR))
+        two = await self._retention(SECOND)
+        for kind, count in (
+            ("retention_all", two.base_year_total),
+            ("retention_returned", two.returned_count),
+            ("retention_not_returned", two.base_year_total - two.returned_count),
+        ):
+            rows = await lists.get_attendees_for_breakdown(
+                2026, kind, "all", session_cm_id=SECOND, session_types=CAMP, compare_year=2027
+            )
+            assert len({row.person_id for row in rows}) == len(rows) == count
+
+
+def _waits(pid: int, sid: int, year: int = 2026) -> Any:
+    return _app(pid, 0, sid=sid, year=year, status_id=WAITLISTED)
+
+
+@pytest.mark.asyncio
+class TestWaitlist:
+    """The compare year's waitlist for a picked session, as Cancellations reads its cancellations."""
+
+    WAITING = (
+        _waits(1, SECOND),
+        _waits(2, CABIN),
+        _waits(3, INSIDE),
+        _waits(4, INSIDE_CABIN),
+        _waits(5, STARTER),
+        _waits(6, INSIDE),
+        _waits(6, STARTER),  # waited for both: one camper
+        _waits(7, INSIDE),
+        _app(7, 0, sid=SECOND, year=2026),  # has a spot in Session 2
+        _waits(8, THIRD),
+    )
+
+    async def _waitlist(self, pick: int | None, year: int = 2026, **ask: Any) -> WaitlistMetricsResponse:
+        repo = _served(list(self.WAITING), this_year=[_waits(1, SECOND, 2027), _waits(2, FIRST, 2027)])
+        got_in = _app(9, 0, 4, sid=STARTER, year=2026)
+        got_in.expand["session"] = SEASONS[2026][STARTER]
+        repo.fetch_status_history.side_effect = lambda y, old_status=None, new_statuses=None: (
+            [got_in] if y == 2026 and "enrolled" in (new_statuses or []) else []
+        )
+        return await WaitlistService(repo).calculate_waitlist(year, CAMP, pick, **ask)
+
+    async def test_the_embedded_sessions_are_added_in_and_each_camper_counts_once(self) -> None:
+        two = await self._waitlist(SECOND, picked_in=2027)
+        assert (two.total_waitlisted, two.waitlisted_has_enrollment, two.total_accepted) == (7, 1, 1)
+        assert sum(g.count for g in two.by_gender) == 7
+        assert _added(two) == [("Session 2a", 4, True), ("Starter Camp 2", 2, True)]
+
+    async def test_the_session_is_one_row(self) -> None:
+        """Never a "not offered" row beside it."""
+        [row] = (await self._waitlist(SECOND, picked_in=2027)).by_session
+        assert (row.session_cm_id, row.session_name) == (SECOND, "Session 2")
+        assert (row.waitlisted, row.has_enrollment, row.no_enrollment, row.accepted) == (7, 1, 6, 1)
+
+    async def test_its_own_season_and_a_whole_group_are_read_as_before(self) -> None:
+        own = await self._waitlist(SECOND)
+        assert (own.total_waitlisted, own.added_in) == (2, [])
+        assert await self._waitlist(SECOND, picked_in=2026) == own
+        whole = await self._waitlist(None, picked_in=2027)
+        assert (whole.total_waitlisted, whole.added_in) == (8, [])
+        assert {r.session_cm_id for r in whole.by_session} == {SECOND, INSIDE, STARTER, THIRD}
+
+    async def test_an_id_the_other_season_used_for_something_else_is_no_match(self) -> None:
+        assert (await self._waitlist(THIRD, picked_in=2027)).total_waitlisted == 0
 
 
 @pytest.mark.asyncio

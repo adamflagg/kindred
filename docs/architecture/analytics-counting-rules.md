@@ -89,13 +89,15 @@ cancellations, or that compares one season with another.
   its own match, as with nothing picked. By program length shows that length's row, against every session of it last year. The two
   differ on purpose, and each table says what it compares. Today's headline and Pace compare the whole length.
 
-Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Day 1, Velocity, Trends > Cancellations, and Trends >
-Overview, in every season it shows (`scope_across_seasons`). A page sends the pick with the season it was picked in (`picked_in`)
-and never maps it itself; the answer's `added_in` names what was added.
+Every Analytics page follows it (owner, 2026-12-26: Retention and Waitlist too, no exception): Today, Forecast, Overview, Geographic,
+Waitlist, Registration > Cancellations, Day 1, Velocity, Retention, Trends > Cancellations, and Trends > Overview, in every season it
+shows (`scope_across_seasons`), its retention rate included. A page sends the pick with the season it was picked in (`picked_in`) and
+never maps it itself; the answer's `added_in` names what was added.
 
-Reads the session its lineage names, with nothing added in: Waitlist and Retention (a pick is last year's group, the campers
-followed), so the retention rate on Trends > Overview too. The session's all-gender cabins count with it: they are part of
-the session, not added to it (`match_with_cabins`). An embedded session that ran inside its dates stays out.
+On Retention a pick is last year's group, the campers followed: the same campers Overview counts for it that year, so an added-in
+session's campers are followed too. "Retention by <last year> Session" and Session Flow show each added-in session on its own. The year
+before (last year's own rate) is read for the season on screen as well, so it is the rate Trends > Overview shows for those two years.
+A session's all-gender cabins are part of it, not added to it (`match_with_cabins`).
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
 charts, Forecast's length table, and the lists behind them. With All Summer picked the charts leave Quests and Teens out and say

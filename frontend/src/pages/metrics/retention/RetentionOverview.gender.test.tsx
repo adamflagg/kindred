@@ -57,9 +57,6 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   }),
 }))
 // Last year's comparison maps the picked session onto its own list; no QueryClient here (#3207 PR 11)
-vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number, options: unknown) => ({ options, ready: true }),
-}))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2018 }) }))
 vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: () => ({ setFilter: setFilterMock, drilldownModal: null }),

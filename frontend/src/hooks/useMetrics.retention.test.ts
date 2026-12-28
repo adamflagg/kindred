@@ -14,3 +14,17 @@ describe('queryKeys.retention includeTeenPipeline', () => {
     expect(on[on.length - 1]).toBe(true)
   })
 })
+
+describe("the season a picked session's comparison was picked in is its own cache entry", () => {
+  it('for retention', () => {
+    const key = (pickedIn?: number) =>
+      queryKeys.retention(2024, 2025, 'main', 1000002, undefined, false, 2026, pickedIn)
+    expect(key(2026)).not.toEqual(key())
+  })
+
+  it('for the waitlist', () => {
+    const key = (pickedIn?: number) =>
+      queryKeys.waitlist(2025, 'main', 1000002, undefined, 2026, pickedIn)
+    expect(key(2026)).not.toEqual(key())
+  })
+})

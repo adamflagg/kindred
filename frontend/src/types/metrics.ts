@@ -218,6 +218,8 @@ export interface SessionFlowItem {
 }
 
 export interface RetentionMetrics {
+  /** With a session picked: the embedded sessions added to its match, each with its own campers among those followed. */
+  added_in?: ApiTodayPriorPart[]
   /** How many of gender_fallback_count returned (#82's Read with care line). */
   gender_fallback_returned_count?: number
   /** Campers in the gender split with no identity answer, counted by the Gender field (ruling 58). */
@@ -547,6 +549,8 @@ export interface WaitlistSessionBreakdown {
 }
 
 export interface WaitlistMetrics {
+  /** A picked session's compare year (`picked_in`): the embedded sessions added to its match, each with its own figure. */
+  added_in?: ApiTodayPriorPart[]
   /** Campers in the gender split with no identity answer, counted by the Gender field (ruling 58). */
   gender_fallback_count?: number
   year: number

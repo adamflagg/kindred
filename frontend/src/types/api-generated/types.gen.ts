@@ -18216,6 +18216,12 @@ export type RetentionMetricsResponse = {
    * Same-point reads: the last day (YYYY-MM-DD) the compare year was read through
    */
   as_of_date?: string | null
+  /**
+   * Added In
+   *
+   * With a session picked: the embedded sessions of the base year added to its match, each with its own campers among those followed. The page's figures count each camper once across them
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**
@@ -18331,7 +18337,7 @@ export type RetentionTrendsResponse = {
   /**
    * Enrollment By Year
    *
-   * Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the embedded sessions /historical names in added_in, which the retention in `years` never counts
+   * Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the embedded sessions /historical names in added_in, as the retention in `years` does
    */
   enrollment_by_year?: Array<YearEnrollment>
 }
@@ -24309,6 +24315,12 @@ export type WaitlistMetricsResponse = {
    */
   offers_recorded?: boolean | null
   /**
+   * Added In
+   *
+   * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own waitlisted campers. The page's figures count each camper once across them
+   */
+  added_in?: Array<TodayPriorPart>
+  /**
    * Length Not Run
    *
    * A session length was asked for (duration) and this season ran no camp session of it, so its zeros are no answer: a page says there was no such program and shows no gain or loss against it. Today's rule (`compare_length`)
@@ -27190,6 +27202,12 @@ export type GetRetentionMetricsApiMetricsRetentionGetData = {
      * Read compare_year as a comparison for this season (decision 7): while that season is live, as it stood at the registration day it has reached (who was enrolled then); after it, as it stands now. The response's prior_basis says which
      */
     same_point_of?: number | null
+    /**
+     * Picked In
+     *
+     * The season session_cm_id was picked in (default compare_year). base_year's campers are those of the sessions it compares with there: its match by session lineage, plus the embedded sessions added to it, each camper once. added_in names what was added
+     */
+    picked_in?: number | null
   }
   url: '/api/metrics/retention'
 }
@@ -27373,7 +27391,7 @@ export type GetRetentionTrendsApiMetricsRetentionTrendsGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID, picked from the newest year's list. Each transition follows the matched session's own campers; enrollment_by_year also counts the embedded sessions added to it.
+     * Filter to specific session by CampMinder ID, picked from the newest year's list. Each season counts its match by session lineage, plus the embedded sessions added to it (/historical names them in added_in).
      */
     session_cm_id?: number | null
     /**
@@ -27446,6 +27464,12 @@ export type GetWaitlistMetricsApiMetricsWaitlistGetData = {
      * Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live, or its registration dates can't be read or are not set (MG-8), the response's prior_basis is 'unavailable'; after it, 'final'
      */
     same_point_of?: number | null
+    /**
+     * Picked In
+     *
+     * The season session_cm_id was picked in (default year). In another season this reads the sessions it compares with: its match by session lineage, plus the embedded sessions added to it, each camper once. added_in names what was added
+     */
+    picked_in?: number | null
   }
   url: '/api/metrics/waitlist'
 }

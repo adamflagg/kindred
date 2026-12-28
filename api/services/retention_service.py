@@ -33,7 +33,6 @@ from api.utils.session_metrics import (
     fetch_summer_windows,
     get_person_from_expand,
     get_session_from_expand,
-    match_with_cabins,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
 )
@@ -55,6 +54,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .same_point import read_live_same_point, registration_anchor
+from .season_pairing import pick_in_season
 from .session_lineage_loader import load_session_pick
 
 if TYPE_CHECKING:
@@ -94,6 +94,7 @@ class RetentionService:
         include_teen_pipeline: bool = False,
         same_point_of: int | None = None,
         today: date | None = None,
+        picked_in: int | None = None,
     ) -> RetentionMetricsResponse:
         """Calculate retention metrics comparing two years.
 
@@ -112,6 +113,9 @@ class RetentionService:
                 season has reached (who was enrolled then, as Overview counts it); after it, as
                 ``compare_year`` stands now. Every figure follows the one read.
             today: Override for the camp today (tests). Only a same-point read uses it.
+            picked_in: The season ``session_cm_id`` was picked in (default ``compare_year``). The base season reads the
+                sessions the pick compares with there (``pick_in_season``): its match, plus the embedded sessions added
+                to it. ``added_in`` names them.
 
         Returns:
             RetentionMetricsResponse with all breakdown metrics.
@@ -186,12 +190,17 @@ class RetentionService:
             cohort_ids_base if duration_session_ids_base is None else cohort_ids_base & duration_session_ids_base
         )
 
-        # A picked session is the compare year's (the picker lists it; a prior-season read maps the pick onto
-        # its own compare year first). Its session lineage finds it in last year: a renamed session under its
-        # old id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling). Its
-        # all-gender cabins are part of it; an embedded session that ran inside it is not (analytics-counting-rules.md).
-        pick = await load_session_pick(self.repo, compare_year, session_cm_id)
-        base_session_ids = None if pick is None else match_with_cabins(sessions_base_all, pick, base_year)
+        # A picked session is the group Overview counts for it in the base season, by the one rule every page reads
+        # (season_pairing.py): the session its lineage names, every part and all-gender cabin, plus the embedded
+        # sessions that ran inside it and that nothing in the pick's own season continues.
+        pick = await load_session_pick(self.repo, picked_in or compare_year, session_cm_id)
+        compared = None
+        if pick is not None:
+            picked_season = (
+                sessions_compare_all if pick.year == compare_year else await self.repo.fetch_sessions(pick.year, None)
+            )
+            compared = pick_in_season(pick, picked_season, sessions_base_all, base_year)
+        base_session_ids = None if compared is None else compared.ids
         picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
@@ -383,6 +392,12 @@ class RetentionService:
             prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
+            # Counted among the campers followed, as every figure on the page is
+            added_in=compared.named(
+                sessions_base_all, [a for a in attendees_base if getattr(a, "person_id", None) in person_ids_base]
+            )
+            if compared
+            else [],
         )
 
     async def _fetch_compare_at_cutoff(self, compare_year: int, cutoff: date) -> list[Any]:

@@ -133,6 +133,16 @@ async def get_retention_metrics(
             "it, as it stands now. The response's prior_basis says which"
         ),
     ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description=(
+            "The season session_cm_id was picked in (default compare_year). base_year's campers are those of the sessions it compares with there: "
+            "its match by session lineage, plus the embedded sessions added to it, each camper once. added_in names "
+            "what was added"
+        ),
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> RetentionMetricsResponse:
     """Get retention metrics comparing two years.
@@ -153,6 +163,7 @@ async def get_retention_metrics(
         "include_teen_pipeline": include_teen_pipeline,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
+        "picked_in": picked_in,
     }
     cached: RetentionMetricsResponse | None = metrics_cache.get("retention", **cache_params)
     if cached is not None:
@@ -172,6 +183,7 @@ async def get_retention_metrics(
             include_teen_pipeline=include_teen_pipeline,
             same_point_of=same_point_of,
             today=camp_today,
+            picked_in=picked_in,
         ),
     )
     metrics_cache.set("retention", result, **cache_params)
@@ -365,8 +377,8 @@ async def get_retention_trends(
     ),
     session_cm_id: int | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Each transition "
-        "follows the matched session's own campers; enrollment_by_year also counts the embedded sessions added to it.",
+        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Each season "
+        "counts its match by session lineage, plus the embedded sessions added to it (/historical names them in added_in).",
     ),
     duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     include_teen_pipeline: bool = Query(
@@ -447,6 +459,16 @@ async def get_waitlist_metrics(
         le=2100,
         description="Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live, or its registration dates can't be read or are not set (MG-8), the response's prior_basis is 'unavailable'; after it, 'final'",
     ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description=(
+            "The season session_cm_id was picked in (default year). In another season this reads the sessions it compares with: "
+            "its match by session lineage, plus the embedded sessions added to it, each camper once. added_in names "
+            "what was added"
+        ),
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> WaitlistMetricsResponse:
     """Get waitlist analysis metrics.
@@ -468,6 +490,7 @@ async def get_waitlist_metrics(
         "duration": duration,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
+        "picked_in": picked_in,
     }
     cached: WaitlistMetricsResponse | None = metrics_cache.get("waitlist", **cache_params)
     if cached is not None:
@@ -485,6 +508,7 @@ async def get_waitlist_metrics(
             duration=duration,
             same_point_of=same_point_of,
             today=camp_today,
+            picked_in=picked_in,
         ),
     )
     metrics_cache.set("waitlist", result, **cache_params)

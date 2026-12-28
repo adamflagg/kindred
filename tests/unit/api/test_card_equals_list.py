@@ -34,7 +34,7 @@ LAST, THIS = 2026, 2027
 CAMP = ["main", "embedded", "ag"]
 QUEST, TEENS = ["quest"], ["scit", "tli"]
 CANCELLED = ["cancelled", "withdrawn", "dismissed"]
-ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY = range(1, 12)
+ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY, STARTER = range(1, 13)
 IN_BOTH = 1  # this camper holds a spot in Session 2 and in its all-gender cabin, in both seasons
 
 
@@ -53,6 +53,8 @@ def _sessions(year: int) -> dict[int, Any]:
         (WINTER, "Winter City Trip", "scit", "02-14", "02-20", None),  # outside the summer: counted nowhere
         (FAMILY, "Family Weekend", "family", "08-28", "08-31", None),  # another program: counted nowhere
     ]
+    if year == LAST:  # inside Session 2, and not offered this year: added to it when Session 2 is picked
+        rows.append((STARTER, "Starter Camp", "embedded", "06-28", "07-03", None))
     return {
         _sid(year, n): create_mock_session(
             _sid(year, n),
@@ -119,7 +121,7 @@ def _season(year: int, rng: random.Random) -> tuple[list[Any], list[Any]]:
     """The season's records and the status changes behind them: most campers in one session, some in up to three."""
     records, changes = [], []
     for pid in range(1, 241):
-        picks = rng.sample(range(1, 12), rng.choice([0, 1, 1, 1, 2, 3]))
+        picks = rng.sample([n for n in range(1, 13) if _sid(year, n) in SESSIONS[year]], rng.choice([0, 1, 1, 1, 2, 3]))
         for n in [TWO, CABIN] if pid == IN_BOTH else picks:
             status = rng.choice(["enrolled", "enrolled", "enrolled", "waitlisted", *CANCELLED, "applied"])
             status = "enrolled" if pid == IN_BOTH else status
@@ -354,21 +356,29 @@ async def test_every_clickable_figure_is_the_length_of_its_list(repo: Any, page:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("pick", ["a session with an all-gender cabin", "an embedded session"])
-async def test_a_session_picked_on_retention_reads_as_its_own_bar(repo: Any, pick: str) -> None:
-    """The cards and "Retention by <last year> Session" count one group: last year's session and its all-gender cabins.
-
-    An embedded session that ran inside the picked one is another session, and stays out (analytics-counting-rules.md).
+@pytest.mark.parametrize(
+    ("pick", "bars", "group"),
+    [
+        ("a session with an all-gender cabin", {TWO, STARTER}, {TWO, CABIN, STARTER}),
+        ("an embedded session", {TASTE}, {TASTE}),
+    ],
+)
+async def test_a_session_picked_on_retention_reads_as_its_own_bars(
+    repo: Any, pick: str, bars: set[int], group: set[int]
+) -> None:
+    """The cards and "Retention by <last year> Session" count one group: last year's session, its all-gender cabins and
+    the embedded session that ran inside it and isn't offered this year. One that goes on this year stays its own.
     """
     page = await RetentionService(repo).calculate_retention(LAST, THIS, **PICKS[pick])
-    [bar] = page.by_prior_session
-    assert (page.base_year_total, page.returned_count) == (bar.base_count, bar.returned_count)
+    assert {b.session_cm_id for b in page.by_prior_session} == {_sid(LAST, n) for n in bars}
+    if len(page.by_prior_session) == 1:
+        [bar] = page.by_prior_session
+        assert (page.base_year_total, page.returned_count) == (bar.base_count, bar.returned_count)
 
-    group = {_sid(LAST, TWO), _sid(LAST, CABIN)} if "all-gender" in pick else {_sid(LAST, TASTE)}
     rows = await DrilldownService(repo).get_attendees_for_breakdown(
         LAST, "retention_all", "all", compare_year=THIS, **PICKS[pick]
     )
-    assert {s.session_cm_id for r in rows for s in r.sessions} == group
+    assert {s.session_cm_id for r in rows for s in r.sessions} == {_sid(LAST, n) for n in group}
 
 
 @pytest.mark.asyncio

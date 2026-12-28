@@ -48,8 +48,9 @@ import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNo
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
-import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
+import { usePickedName } from '../../../hooks/useAddedIn'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { formatSignedCount } from '../../../utils/numberFormat'
 import { RetentionChange } from '../../../components/metrics/RetentionChange'
 import {
@@ -116,19 +117,17 @@ export default function RetentionOverview() {
   const { data, isLoading, error, isPlaceholderData } = thisRead
 
   // #3207 PR 11 (decision 7): last year's retention, read at this season's registration day while
-  // it is live and final after. A picked session maps onto last year's list through the session
-  // lineage; the read is held (year 0) while the lineage map loads.
-  const { options: priorFilter, ready: priorReady } = useCompareYearFilter(
-    currentYear,
-    priorYear,
-    filterOptions
-  )
+  // it is live and final after. A picked session's id belongs to this season: the server finds the
+  // sessions of the season before last it compares with, by the rule every page reads.
   const priorRead = useRetentionMetrics(
-    priorReady ? priorYear - 1 : 0,
+    priorYear - 1,
     priorYear,
-    priorFilter,
+    filterOptions,
     effectiveTeenPipeline,
-    { samePointOf: currentYear }
+    {
+      samePointOf: currentYear,
+      ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
+    }
   )
   const { data: prior, isPlaceholderData: priorPlaceholder } = priorRead
 
@@ -144,6 +143,7 @@ export default function RetentionOverview() {
   // The session lineage map pairs each season's sessions with last year's. Retention always reads
   // against last year, so the page waits for the map rather than pair by name, unless last year was never read.
   const lineages = useSessionLineages()
+  const pickedName = usePickedName()
   const failed = failedReads({
     main: thisRead,
     compare: priorRead,
@@ -267,6 +267,17 @@ export default function RetentionOverview() {
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}
         {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
+        {/* Every figure here follows these sessions' campers too */}
+        {pickedName !== null && (
+          <AddedInSeasonsLine
+            name={pickedName}
+            year={currentYear}
+            seasons={[
+              { year: priorYear, added: data.added_in ?? [] },
+              { year: priorYear - 1, added: compare ? (prior?.added_in ?? []) : [] },
+            ]}
+          />
+        )}
 
         {/* Summary Cards */}
         <div

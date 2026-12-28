@@ -10,7 +10,6 @@
  */
 
 import { useWaitlistMetrics } from './useMetrics'
-import { useCompareYearFilter } from './useCompareYearFilter'
 import type { MetricsFilterOptions } from './useMetrics'
 
 export function useComparisonWaitlistData(
@@ -21,11 +20,10 @@ export function useComparisonWaitlistData(
   const primary = useWaitlistMetrics(primaryYear, options)
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
-  // The picked session's id belongs to the primary year; map it onto the compare year
-  // Held (year 0) while a picked session waits for the session lineage map
-  const { options: compareOptions, ready } = useCompareYearFilter(primaryYear, compareYear, options)
-  const comparison = useWaitlistMetrics(ready ? (compareYear ?? 0) : 0, {
-    ...compareOptions,
+  // The picked session's id belongs to the primary year: the server finds the compare year's sessions for it
+  const comparison = useWaitlistMetrics(compareYear ?? 0, {
+    ...options,
+    ...(options?.sessionCmId === undefined ? {} : { pickedIn: primaryYear }),
     samePointOf: primaryYear,
   })
 

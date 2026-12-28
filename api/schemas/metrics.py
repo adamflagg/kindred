@@ -411,6 +411,13 @@ class RetentionMetricsResponse(BaseModel):
         default=None,
         description="Same-point reads: the last day (YYYY-MM-DD) the compare year was read through",
     )
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description=(
+            "With a session picked: the embedded sessions of the base year added to its match, each with its own campers "
+            "among those followed. The page's figures count each camper once across them"
+        ),
+    )
 
 
 # ============================================================================
@@ -705,7 +712,7 @@ class RetentionTrendsResponse(BaseModel):
     enrollment_by_year: list[YearEnrollment] = Field(
         default_factory=list,
         description="Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the "
-        "embedded sessions /historical names in added_in, which the retention in `years` never counts",
+        "embedded sessions /historical names in added_in, as the retention in `years` does",
     )
 
 
@@ -786,6 +793,13 @@ class WaitlistMetricsResponse(BaseModel):
             "Set when same_point_of was asked: False when this year's status history starts after its registration "
             "did, so total_accepted and total_declined are 0 or part counts because the offers were not all "
             "recorded, and are no comparison"
+        ),
+    )
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description=(
+            "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "
+            "waitlisted campers. The page's figures count each camper once across them"
         ),
     )
     length_not_run: bool = Field(

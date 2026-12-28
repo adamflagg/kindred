@@ -15,6 +15,8 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useComparisonWaitlistData } from '../../../hooks/useComparisonWaitlistData'
+import { useAddedIn } from '../../../hooks/useAddedIn'
+import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { waitlistCompareView } from './waitlistCompare'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { WaitlistGenderChart } from '../../../components/metrics/WaitlistGenderChart'
@@ -197,6 +199,7 @@ export default function WaitlistAnalysis() {
   const isComparing = compareYear !== null
   const { offersComparable } = compareView
   const compData = compareView.comparable ? comparison?.data : undefined
+  const addedIn = useAddedIn(compData)
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
@@ -310,6 +313,9 @@ export default function WaitlistAnalysis() {
           <div className="space-y-6">
             {compareView.line && (
               <p className="text-muted-foreground text-sm">{compareView.line}</p>
+            )}
+            {compareYear !== null && (
+              <AddedInLine rows={addedIn} year={currentYear} priorYear={compareYear} className="" />
             )}
 
             {/* Summary Cards */}

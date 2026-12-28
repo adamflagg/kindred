@@ -74,17 +74,11 @@ vi.mock('../../../hooks/useMetrics', async (importOriginal) => {
   }
 })
 
-// Sessions pair across seasons through the lineage map (and the compare hook maps a picked
-// session through it)
+// Sessions pair across seasons through the lineage map
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { loadedLineages } = await import('../../../test/lineageFixtures')
   return { useSessionLineages: vi.fn(() => loadedLineages()) }
 })
-
-// The compare hook maps the picked session through each year's session list
-vi.mock('../../../hooks/useMetricsSessions', () => ({
-  useMetricsSessions: vi.fn(() => ({ data: [] })),
-}))
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: vi.fn(() => ({ currentYear: 2026 })),
@@ -537,7 +531,7 @@ describe('WaitlistAnalysis number format', () => {
 })
 
 describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)', () => {
-  const comparing = () =>
+  const comparing = (pick: object = {}) =>
     vi.mocked(useMetricsSession).mockReturnValue({
       selectedSessionCmId: null,
       selectedSession: undefined,
@@ -547,6 +541,7 @@ describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)
       isComparing: true,
       durationParam: undefined,
       filterOptions: {},
+      ...pick,
     } as unknown as ReturnType<typeof useMetricsSession>)
 
   it('drops every compare figure, column and delta and says why once', () => {
@@ -567,6 +562,40 @@ describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)
     expect(screen.queryByText(/vs 2025/)).toBeNull()
     expect(screen.queryByText(/2025/)).toBeNull()
   })
+
+  it.each([
+    ['final', 1],
+    ['unavailable', 0],
+  ])(
+    'names what was added in to a picked session only beside a comparison (%s)',
+    (basis, lines) => {
+      mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+        data: {
+          ...mockWaitlistData,
+          year,
+          ...(year === 2025
+            ? { prior_basis: basis, added_in: [{ name: 'Session 2a', prior: 4, folded: true }] }
+            : {}),
+        },
+        isLoading: false,
+        error: null,
+      }))
+      comparing({
+        selectedSessionCmId: 9100002,
+        sessions: [{ cm_id: 9100002, name: 'Session 2' }],
+        filterOptions: { sessionCmId: 9100002 },
+      })
+      renderWithClient()
+      const named = screen.queryAllByText(/^To compare fairly,/)
+      expect(named.map((el) => el.textContent)).toEqual(
+        lines === 0
+          ? []
+          : [
+              'To compare fairly, 2025’s Session 2 also counts Session 2a (4), which ran during the same dates and isn’t offered in 2026.',
+            ]
+      )
+    }
+  )
 
   it("says the season's dates could not be read, not that a waitlist can't be rebuilt (MG-8)", () => {
     mockUseWaitlistMetrics.mockImplementation((year: number) => ({
@@ -904,8 +933,11 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     renderWithClient()
     expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
     expect(screen.queryByText('Loading waitlist data...')).not.toBeInTheDocument()
-    // The picked session's compare read is held: nothing asks 2025 for an unmapped id
-    expect(mockUseWaitlistMetrics.mock.calls.some((c) => c[0] === 2025)).toBe(false)
+    // 2025 is never asked for the bare id: the pick goes with its own season, and the server finds the session
+    const asked = mockUseWaitlistMetrics.mock.calls.filter((c) => c[0] === 2025).map((c) => c[1])
+    expect(asked.length).toBeGreaterThan(0)
+    for (const options of asked)
+      expect(options).toMatchObject({ sessionCmId: 9100001, pickedIn: 2026 })
   })
 })
 
