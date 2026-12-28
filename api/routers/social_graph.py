@@ -34,7 +34,7 @@ from ..schemas import (
     SocialGraphResponse,
 )
 from ..services.camp_calendar import default_season_year
-from ..services.session_utils import get_related_session_ids
+from ..services.session_utils import read_related_session_ids
 from ..settings import get_settings
 
 logger = get_logger(__name__)
@@ -463,7 +463,7 @@ async def get_bunk_social_graph(
 
         # The board opens an all-gender cabin with the main session's id, so read
         # the sessions it shows together, as /api/satisfaction does for its dots.
-        related_session_cm_ids = await get_related_session_ids(session_cm_id, year, pb)
+        related_session_cm_ids = await read_related_session_ids(session_cm_id, year, pb)
 
         # Check cache first — scoped by scenario so production and scenario
         # graphs occupy distinct cache slots for the same bunk+session+year.

@@ -41,6 +41,7 @@ class FakeCamp:
     """Two main sessions with an all-gender session each, read through PocketBase's filters."""
 
     def __init__(self) -> None:
+        self.unreadable = ""  # a table whose reads fail, as in a PocketBase timeout
         self.tables: dict[str, list[dict[str, Any]]] = {
             "camp_sessions": [
                 {"cm_id": cm_id, "session_type": kind, "parent_id": parent, "year": YEAR, "name": name}
@@ -116,6 +117,8 @@ class FakeCamp:
 
     def collection(self, name: str) -> MagicMock:
         def read(*_: Any, query_params: dict[str, Any], **__: Any) -> list[SimpleNamespace]:
+            if name == self.unreadable:
+                raise TimeoutError(name)
             return [
                 SimpleNamespace(**{k: v for k, v in row.items() if "." not in k})
                 for row in self.tables[name]
@@ -298,3 +301,22 @@ def test_the_whole_session_graph_keeps_its_own_campers(camp: FakeCamp, client: T
     assert [n["id"] for n in _graph(client, cross_scope=True)["cross_scope_nodes"]] == [QUIANA]
     assert tab() == [QUIANA]
     assert [n["id"] for n in _graph(client, cross_scope=True)["cross_scope_nodes"]] == [QUIANA]
+
+
+@pytest.mark.parametrize("table", ["camp_sessions", "bunk_assignments", "bunk_requests"])
+def test_a_failed_read_is_an_error_not_an_empty_cabin_or_a_cabin_with_nobody_joined(
+    camp: FakeCamp, client: TestClient, table: str
+) -> None:
+    """The board shows its error and a retry. Nothing half-read is kept for the next one who opens the cabin."""
+    camp.place(PILAR, MAIN, AG_CABIN)
+    camp.place(TARIQ, ALL_GENDER, AG_CABIN)
+    camp.ask(TARIQ, PILAR, ALL_GENDER)
+
+    camp.unreadable = table
+    with pytest.raises(TimeoutError):
+        _graph(client)
+    camp.unreadable = ""
+
+    graph = _graph(client)
+    assert _campers(graph) == [PILAR, TARIQ]
+    assert _joined(graph) == [(TARIQ, PILAR, False)]

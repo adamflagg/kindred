@@ -395,24 +395,22 @@ class SocialGraphBuilder:
         )
 
         # Get all members of this bunk for these sessions (uses relations)
+        # A failed read raises, here and for the requests below: the board then offers a
+        # retry, where an empty cabin or one with nobody joined would be believed.
         bunk_members = []
-        try:
-            assignments = self.pb.collection(assignment_collection).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": primary_filter,
-                    "expand": "person,bunk,session",
-                },
-            )
-            # Extract person cm_ids from expanded relation
-            for a in assignments:
-                person_data = get_person_from_expand(a)
-                if person_data and hasattr(person_data, "cm_id"):
-                    bunk_members.append(person_data.cm_id)
-            logger.info(f"Found {len(bunk_members)} members in bunk {bunk_cm_id} for sessions {list(session_cm_ids)}")
-        except Exception as e:
-            logger.error(f"Error getting bunk members: {e}")
-            return bunk_graph
+        assignments = self.pb.collection(assignment_collection).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": primary_filter,
+                "expand": "person,bunk,session",
+            },
+        )
+        # Extract person cm_ids from expanded relation
+        for a in assignments:
+            person_data = get_person_from_expand(a)
+            if person_data and hasattr(person_data, "cm_id"):
+                bunk_members.append(person_data.cm_id)
+        logger.info(f"Found {len(bunk_members)} members in bunk {bunk_cm_id} for sessions {list(session_cm_ids)}")
 
         # Exclude staff before building nodes: staff hold bunk_assignments but
         # aren't enrolled attendees, so they'd otherwise render as grade-null,
@@ -463,24 +461,24 @@ class SocialGraphBuilder:
                 bunk_graph.add_node(person_cm_id, bunk_cm_id=bunk_cm_id)
 
         # Add ONLY request edges between bunk members
-        try:
-            # Get all requests for members of this bunk. Both bunk_with
-            # (parent) and not_bunk_with (staff) edges land here; not_bunk_with
-            # edges between bunkmates are violations and render red, and the
-            # bucketer inverts the satisfaction rule for them. age_preference
-            # rows have no paired requestee.
-            # session_id filter is required: a person in multiple sessions in
-            # the same year would otherwise leak rows from another board's
-            # sessions into this bunk's graph.
-            requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"year = {year} && {any_session('session_id', session_cm_ids)} && "
-                    f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                    f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
-                },
-            )
+        # Get all requests for members of this bunk. Both bunk_with
+        # (parent) and not_bunk_with (staff) edges land here; not_bunk_with
+        # edges between bunkmates are violations and render red, and the
+        # bucketer inverts the satisfaction rule for them. age_preference
+        # rows have no paired requestee.
+        # session_id filter is required: a person in multiple sessions in
+        # the same year would otherwise leak rows from another board's
+        # sessions into this bunk's graph.
+        requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": f"year = {year} && {any_session('session_id', session_cm_ids)} && "
+                f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
+                f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
+            },
+        )
 
+        try:
             logger.info(f"Processing {len(requests)} total resolved requests for year {year}")
 
             # Group by (pair, request_type) so opposite types don't collide.
