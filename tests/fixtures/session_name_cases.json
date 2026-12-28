@@ -1,80 +1,94 @@
 {
-  "about": "The tiny name of a session campers are placed in cabins for, as bunking/session_name.py and frontend/src/utils/sessionName.ts both print it.",
+  "about": "The short and tiny name the old rule gives a session with none of its own. frontend/src/utils/sessionNameRule.ts and bunking/session_name_rule.py both run these.",
   "cases": [
-    {
-      "name": "Session 2",
-      "session_type": "main",
-      "tiny": "S2"
-    },
-    {
-      "name": "Session 2 (Grades 4-6)",
-      "session_type": "main",
-      "tiny": "S2"
-    },
-    {
-      "name": "Session 2a",
-      "session_type": "embedded",
-      "tiny": "S2a"
-    },
-    {
-      "name": "Session 10",
-      "session_type": "main",
-      "tiny": "S10"
-    },
-    {
-      "name": "Taste of Camp",
-      "session_type": "main",
-      "tiny": "Taste"
-    },
-    {
-      "name": "Taste of Camp 1",
-      "session_type": "main",
-      "tiny": "Taste 1"
-    },
-    {
-      "name": "Taste of Camp 2",
-      "session_type": "embedded",
-      "tiny": "Taste 2"
-    },
-    {
-      "name": "Taste of Camp 2025",
-      "session_type": "main",
-      "tiny": "Taste"
-    },
-    {
-      "name": "All-Gender Cabin-Session 2 (7th & 8th grades)",
-      "session_type": "ag",
-      "tiny": "AG 2"
-    },
-    {
-      "name": "Session B (All-Gender Cabins)",
-      "session_type": "ag",
-      "tiny": "AG B"
-    },
-    {
-      "name": "AG Session 4",
-      "session_type": "ag",
-      "tiny": "AG 4"
-    },
-    {
-      "name": "A Taste of Camp (All-Gender Cabin)",
-      "session_type": "ag",
-      "tiny": "Taste"
-    },
-    {
-      "name": "Camp Week 4",
-      "session_type": "main",
-      "tiny": "4"
-    },
-    {
-      "name": "Special Event",
-      "session_type": "main",
-      "tiny": "Special"
-    },
-    {
-      "name": "",
-      "session_type": "main",
-      "tiny": ""
-    }
+    {"name": "Session 2", "session_type": "main", "short": "Session 2", "tiny": "S2"},
+    {"name": "Session 2 (Grades 4-6)", "session_type": "main", "short": "Session 2 (Grades 4-6)", "tiny": "S2"},
+    {"name": "Session 10", "session_type": "main", "short": "Session 10", "tiny": "S10"},
+    {"name": "Session B", "session_type": "main", "short": "Session B", "tiny": "Session"},
+    {"name": "Taste of Camp", "session_type": "main", "short": "Taste of Camp", "tiny": "Taste"},
+    {"name": "Taste of Camp 1", "session_type": "main", "short": "Taste of Camp 1", "tiny": "Taste 1"},
+    {"name": "Taste of Camp 2025", "session_type": "main", "short": "Taste of Camp 2025", "tiny": "Taste"},
+    {"name": "A Taste of Camp 2025", "session_type": "main", "short": "A Taste of Camp 2025", "tiny": "Taste"},
+    {"name": "Camp Week 4", "session_type": "main", "short": "Camp Week 4", "tiny": "4"},
+    {"name": "Special Event", "session_type": "main", "short": "Special Event", "tiny": "Special"},
+    {"name": "", "session_type": "main", "short": "", "tiny": ""},
+    {"name": "Session 2a", "session_type": "embedded", "short": "Session 2a", "tiny": "S2a"},
+    {"name": "Taste of Camp 2", "session_type": "embedded", "short": "Taste of Camp 2", "tiny": "Taste 2"},
+    {"name": "All-Gender Cabin-Session 2 (7th & 8th grades)", "session_type": "ag", "short": "AG 2 (7-8)", "tiny": "AG 2"},
+    {"name": "Session 4 (All-Gender Cabin)-6th & 7th grades", "session_type": "ag", "short": "AG 4 (6-7)", "tiny": "AG 4"},
+    {"name": "Session B (All-Gender Cabins)", "session_type": "ag", "short": "AG B", "tiny": "AG B"},
+    {"name": "All-Gender Cabin-Session 3 (Grades 6-8)", "session_type": "ag", "short": "AG 3", "tiny": "AG 3"},
+    {"name": "AG Session 4", "session_type": "ag", "short": "AG 4", "tiny": "AG 4"},
+    {"name": "A Taste of Camp (All-Gender Cabin)", "session_type": "ag", "short": "AG", "tiny": "Taste"},
+    {"name": "Session 2", "session_type": "ag", "short": "Session 2", "tiny": "AG 2"},
+    {"name": "Quest H20", "session_type": "quest", "short": "Quest H20", "tiny": "H20"},
+    {"name": "Surf `n` Turf Quest", "session_type": "quest", "short": "Surf n Turf Quest", "tiny": "Surf n Turf"},
+    {"name": "Rock and River Quest", "session_type": "quest", "short": "Rock and River Quest", "tiny": "Rock & River"},
+    {"name": "Sierra Slam Quest", "session_type": "quest", "short": "Sierra Slam Quest", "tiny": "Sierra Slam"},
+    {"name": "Sierra Slam Quest 2", "session_type": "quest", "short": "Sierra Slam Quest 2", "tiny": "Sierra Slam Quest 2"},
+    {"name": "Taste of Quest", "session_type": "quest", "short": "Taste of Quest", "tiny": "Taste Quest"},
+    {"name": "Northwest Canada Quest", "session_type": "quest", "short": "Northwest Canada Quest", "tiny": "NW Canada"},
+    {"name": "Women of the Wild Quest", "session_type": "quest", "short": "Women of the Wild Quest", "tiny": "WotW"},
+    {"name": "Quest Session 2: Backpacking the High Sierra", "session_type": "quest", "short": "Quest Session 2: Backpacking the High Sierra", "tiny": "Quest Session 2"},
+    {"name": "Counselor In-Training", "session_type": "scit", "short": "Counselor In-Training", "tiny": "CIT"},
+    {"name": "Specialist In-Training", "session_type": "scit", "short": "Specialist In-Training", "tiny": "SIT"},
+    {"name": "SCIT: Rising 12th", "session_type": "scit", "short": "SCIT: Rising 12th", "tiny": "SCIT: Rising 12th"},
+    {"name": "Teen Leadership Institute", "session_type": "tli", "short": "Teen Leadership Institute", "tiny": "TLI"},
+    {"name": "TLI: Camp to Portland", "session_type": "tli", "short": "TLI: Camp to Portland", "tiny": "TLI: Camp to Portland"},
+    {"name": "Teen Winter Retreat", "session_type": "teen", "short": "Teen Winter Retreat", "tiny": "TWR"},
+    {"name": "Teen Winter Retreat (December)", "session_type": "teen", "short": "Teen Winter Retreat (December)", "tiny": "TWR"},
+    {"name": "Oak Valley B*Mitzvah Program Year 1 - East Bay", "session_type": "bmitzvah", "short": "B*Mitzvah Y1 East Bay", "tiny": "BM1 EB"},
+    {"name": "Oak Valley B*Mitzvah Program Year 2 - San Francisco", "session_type": "bmitzvah", "short": "B*Mitzvah Y2 San Francisco", "tiny": "BM2 SF"},
+    {"name": "Oak Valley B*Mitzvah Program Year 3 - East Bay", "session_type": "bmitzvah", "short": "Oak Valley B*Mitzvah Program Year 3 - East Bay", "tiny": "Oak Valley B*Mitzvah Program Year 3 - East Bay"},
+    {"name": "B*Mitzvah Year 1", "session_type": "bmitzvah", "short": "B*Mitzvah Year 1", "tiny": "B*Mitzvah Year 1"},
+    {"name": "Hebrew 1 - Wednesdays at 4pm", "session_type": "hebrew", "short": "Hebrew 1 · Wed 4pm", "tiny": "Heb 1"},
+    {"name": "Hebrew 2 - Thursdays at 5:30pm", "session_type": "hebrew", "short": "Hebrew 2 · Thu 5:30pm", "tiny": "Heb 2"},
+    {"name": "Hebrew 1 – tuesday at 10:15 AM", "session_type": "hebrew", "short": "Hebrew 1 · Tue 10:15 AM", "tiny": "Heb 1"},
+    {"name": "Hebrew 3", "session_type": "hebrew", "short": "Hebrew 3", "tiny": "Heb 3"},
+    {"name": "Hebrew for Adults", "session_type": "hebrew", "short": "Hebrew for Adults", "tiny": "Hebrew for Adults"},
+    {"name": "Family School - East Bay cohort", "session_type": "school", "short": "Family School EB", "tiny": "TFS EB"},
+    {"name": "Family School (East Bay Younger Cohort)", "session_type": "school", "short": "Family School EB", "tiny": "TFS EB"},
+    {"name": "Family School - San Francisco cohort, East Bay welcome", "session_type": "school", "short": "Family School SF", "tiny": "TFS SF"},
+    {"name": "Family School", "session_type": "school", "short": "Family School", "tiny": "Family School"},
+    {"name": "Staff Kids at Camp", "session_type": "other", "short": "Staff Kids at Camp", "tiny": "Staff Kids"},
+    {"name": "Staff Kids", "session_type": "other", "short": "Staff Kids", "tiny": "Staff Kids"},
+    {"name": "Gold Rush", "session_type": "other", "short": "Gold Rush", "tiny": "Gold Rush"},
+    {"name": "Oak Valley Board", "session_type": "other", "short": "Oak Valley Board", "tiny": "Board"},
+    {"name": "Board Game Weekend", "session_type": "other", "short": "Board Game Weekend", "tiny": "Board Game Weekend"},
+    {"name": "Overseas Program: Leaders of Tomorrow", "session_type": "other", "short": "Overseas Program: Leaders of Tomorrow", "tiny": "Overseas Program"},
+    {"name": "Family Camp 1: Memorial Day Weekend", "session_type": "family", "short": "Family Camp 1", "tiny": "FC1"},
+    {"name": "Family Camp 10: Labor Day Weekend", "session_type": "family", "short": "Family Camp 10", "tiny": "FC10"},
+    {"name": "Family Camp 6", "session_type": "family", "short": "Family Camp 6", "tiny": "FC6"},
+    {"name": "2021 Family Camp 2", "session_type": "family", "short": "2021 Family Camp 2", "tiny": "FC2"},
+    {"name": "2021 Family Camp 1: Keshet LGBTQ Weekend", "session_type": "family", "short": "2021 Family Camp 1", "tiny": "FC1"},
+    {"name": "Spring Family Camp", "session_type": "family", "short": "Family Camp 1", "tiny": "FC1"},
+    {"name": "Keshet LGBTQ Family Camp", "session_type": "family", "short": "Family Camp 2", "tiny": "FC2"},
+    {"name": "Summer Family Camp", "session_type": "family", "short": "Family Camp 3", "tiny": "FC3"},
+    {"name": "Fall Family Camp I", "session_type": "family", "short": "Family Camp 4", "tiny": "FC4"},
+    {"name": "Fall Family Camp II", "session_type": "family", "short": "Family Camp 5", "tiny": "FC5"},
+    {"name": "Fall Family Camp III", "session_type": "family", "short": "Family Camp 6", "tiny": "FC6"},
+    {"name": "Winter Family Camp", "session_type": "family", "short": "Winter Family Camp", "tiny": "WFC"},
+    {"name": "JFAM Winter Family Camp", "session_type": "family", "short": "Winter Family Camp", "tiny": "WFC"},
+    {"name": "Ready, Set, Camp", "session_type": "family", "short": "Ready, Set, Camp", "tiny": "RSC"},
+    {"name": "Spring Family Retreat", "session_type": "family", "short": "Spring Family Retreat", "tiny": "Spring FR"},
+    {"name": "Grandparents Weekend", "session_type": "family", "short": "Grandparents Weekend", "tiny": "Grandparents Weekend"},
+    {"name": "JFAM 10", "session_type": "family", "short": "JFAM 10", "tiny": "J10"},
+    {"name": " Family Camp 3 : Sukkot ", "session_type": "family", "short": "Family Camp 3", "tiny": "FC3"},
+    {"name": ":  Sukkot", "session_type": "family", "short": ":  Sukkot", "tiny": ":  Sukkot"},
+    {"name": "Weekend 2026", "session_type": "family", "short": "Weekend 2026", "tiny": "W2026"},
+    {"name": "2026", "session_type": "family", "short": "2026", "tiny": "2026"},
+    {"name": "Família Camp ２", "session_type": "family", "short": "Família Camp ２", "tiny": "FC２"},
+    {"name": "Women's Weekend", "session_type": "adult", "short": "Women's Weekend", "tiny": "WW"},
+    {"name": "Women’s Weekend (3 nights)", "session_type": "adult", "short": "Women’s Weekend", "tiny": "WW"},
+    {"name": "Men's Weekend", "session_type": "adult", "short": "Men's Weekend", "tiny": "MW"},
+    {"name": "Divorce & Discovery: A Jewish Healing Retreat (full price)", "session_type": "adult", "short": "Divorce & Discovery", "tiny": "Divorce & Discovery"},
+    {"name": "Spring Service Weekend ($54 fee)", "session_type": "adult", "short": "Spring Service Weekend", "tiny": "Spring Service Weekend ($54 fee)"},
+    {"name": "Winter Service Weekend", "session_type": "adult", "short": "Winter Service Weekend", "tiny": "Winter Service Weekend"},
+    {"name": "Adult Reg: Family Camp 4 (Labor Day Weekend)", "session_type": "family_adult", "short": "Family Camp 4 Adults", "tiny": "FC4 Adults"},
+    {"name": "Adult Reg: Grandparents Weekend", "session_type": "family_adult", "short": "Grandparents Weekend Adults", "tiny": "Grandparents Weekend Adults"},
+    {"name": "adult reg:  Winter Family Camp", "session_type": "family_adult", "short": "Winter Family Camp Adults", "tiny": "WFC Adults"},
+    {"name": "Adult Reg: Family Camp 2: Sukkot", "session_type": "family_adult", "short": "Family Camp 2 Adults", "tiny": "FC2 Adults"},
+    {"name": "Mystery Program 7", "session_type": "unknown", "short": "Mystery Program 7", "tiny": "7"},
+    {"name": "Session 5", "session_type": "", "short": "Session 5", "tiny": "S5"}
   ]
 }

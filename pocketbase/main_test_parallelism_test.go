@@ -206,6 +206,7 @@ var serialGroups = []struct {
 			"TestPersonsSync_AnAnswerWithNobodyRetiresNoHousehold",
 			"TestPersonsSync_APartWithNobodyStoresAndRetiresNobody",
 			"TestPersonsSync_TheLastTwoPeopleOfALongListCanBeGone",
+			"TestTheSessionsSyncCarriesNamesAfterItWrote",
 			"TestAFailedLookupAndARefusedSweepAreBothNamed",
 			"TestADivisionThatLosesItsParentLosesItInKindredToo",
 			"TestADivisionThatMovesIsCountedOnce",

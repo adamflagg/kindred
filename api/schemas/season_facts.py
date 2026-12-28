@@ -53,3 +53,15 @@ class SeasonFactsOut(BaseModel):
 class AidDeadlineIn(BaseModel):
     # null clears the deadline (a missing row means no deadline).
     application_deadline: date | None
+
+
+class SessionNamesIn(BaseModel):
+    """One session's names as staff typed them; "" is blank. The service checks them."""
+
+    cm_id: int
+    short_name: str = Field(max_length=100)
+    tiny_name: str = Field(max_length=100)
+
+
+class SeasonSessionNamesIn(BaseModel):
+    names: list[SessionNamesIn]

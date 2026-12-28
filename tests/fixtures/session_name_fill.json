@@ -1,0 +1,54 @@
+{
+  "about": "Made-up seasons and the names the one-time fill stores for them (bunking/session_names.py); an empty name is left to the rule. The frontend checks that every page then reads as before.",
+  "seasons": {
+    "2021": [
+      {"cm_id": 9200101, "name": "Session A", "session_type": "main", "short": "Session A", "tiny": ""},
+      {"cm_id": 9200102, "name": "Session B", "session_type": "main", "short": "Session B", "tiny": ""},
+      {"cm_id": 9200103, "name": "Family Camp 1: Memorial Day Weekend", "session_type": "family", "signed_up": false, "short": "", "tiny": ""},
+      {"cm_id": 9200104, "name": "2021 Family Camp 1: Keshet LGBTQ Weekend", "session_type": "family", "short": "Family Camp 1", "tiny": "FC1"},
+      {"cm_id": 9200105, "name": "Family Camp 2: Keshet LGBTQ Weekend", "session_type": "family", "signed_up": false, "short": "", "tiny": ""},
+      {"cm_id": 9200106, "name": "2021 Family Camp 2", "session_type": "family", "short": "Family Camp 2", "tiny": "FC2"},
+      {"cm_id": 9200107, "name": "Family Camp 7: Sukkot", "session_type": "family", "signed_up": false, "short": "Family Camp 7", "tiny": "FC7"},
+      {"cm_id": 9200108, "name": "Overseas Program: Leaders of Tomorrow", "session_type": "other", "short": "", "tiny": ""}
+    ],
+    "2025": [
+      {"cm_id": 9200201, "name": "Session 2", "session_type": "main", "short": "Session 2", "tiny": "S2"},
+      {"cm_id": 9200202, "name": "Session 2a", "session_type": "embedded", "short": "Session 2a", "tiny": "S2a"},
+      {"cm_id": 9200203, "name": "All-Gender Cabin-Session 2 (7th - 9th grades)", "session_type": "ag", "short": "AG 2 (7-9)", "tiny": ""},
+      {"cm_id": 9200204, "name": "All-Gender Cabin-Session 2 (9th & 10th grades)", "session_type": "ag", "short": "AG 2 (9-10)", "tiny": ""},
+      {"cm_id": 9200205, "name": "All-Gender Cabin-Session 3 (9th & 10th grades)", "session_type": "ag", "short": "AG 3 (9-10)", "tiny": "AG 3"},
+      {"cm_id": 9200206, "name": "Teen Winter Retreat", "session_type": "teen", "short": "Teen Winter Retreat", "tiny": ""},
+      {"cm_id": 9200207, "name": "Teen Winter Retreat (December)", "session_type": "teen", "short": "", "tiny": ""},
+      {"cm_id": 9200208, "name": "Women's Weekend (3 nights)", "session_type": "adult", "short": "", "tiny": ""},
+      {"cm_id": 9200209, "name": "Women's Weekend (2 nights)", "session_type": "adult", "short": "", "tiny": ""},
+      {"cm_id": 9200210, "name": "Spring Service Weekend ($54 fee)", "session_type": "adult", "short": "", "tiny": ""},
+      {"cm_id": 9200211, "name": "Spring Service Weekend ($90 fee)", "session_type": "adult", "short": "", "tiny": ""},
+      {"cm_id": 9200212, "name": "Family School - East Bay cohort", "session_type": "school", "short": "", "tiny": ""},
+      {"cm_id": 9200213, "name": "Family School - East Bay Saturday cohort", "session_type": "school", "short": "", "tiny": ""}
+    ],
+    "2027": [
+      {"cm_id": 9200301, "name": "Taste of Camp", "session_type": "main", "short": "Taste of Camp", "tiny": "Taste"},
+      {"cm_id": 9200302, "name": "Session 2", "session_type": "main", "short": "Session 2", "tiny": "S2"},
+      {"cm_id": 9200303, "name": "Session 3", "session_type": "main", "short": "Session 3", "tiny": "S3"},
+      {"cm_id": 9200304, "name": "All-Gender Cabin-Session 2 (7th & 8th grades)", "session_type": "ag", "short": "AG 2 (7-8)", "tiny": ""},
+      {"cm_id": 9200305, "name": "All-Gender Cabin-Session 2 (5th & 6th grades)", "session_type": "ag", "signed_up": false, "short": "AG 2 (5-6)", "tiny": ""},
+      {"cm_id": 9200306, "name": "Quest H20", "session_type": "quest", "short": "Quest H20", "tiny": "H20"},
+      {"cm_id": 9200307, "name": "Surf `n` Turf Quest", "session_type": "quest", "short": "Surf n Turf Quest", "tiny": "Surf n Turf"},
+      {"cm_id": 9200308, "name": "Counselor In-Training", "session_type": "scit", "short": "Counselor In-Training", "tiny": "CIT"},
+      {"cm_id": 9200309, "name": "Teen Leadership Institute", "session_type": "tli", "short": "Teen Leadership Institute", "tiny": "TLI"},
+      {"cm_id": 9200310, "name": "Family Camp 1: Memorial Day Weekend", "session_type": "family", "short": "Family Camp 1", "tiny": "FC1"},
+      {"cm_id": 9200311, "name": "Adult Reg: Family Camp 1 (Memorial Day Weekend)", "session_type": "family_adult", "parent_id": 9200310},
+      {"cm_id": 9200312, "name": "Grandparents and Friends Weekend at Camp", "session_type": "family", "short": "", "tiny": ""},
+      {"cm_id": 9200313, "name": "Adult Reg: Grandparents and Friends Weekend at Camp", "session_type": "family_adult", "parent_id": 9200312},
+      {"cm_id": 9200314, "name": "Winter Family Camp", "session_type": "family", "short": "Winter Family Camp", "tiny": "WFC"},
+      {"cm_id": 9200315, "name": "Women's Weekend", "session_type": "adult", "short": "Women's Weekend", "tiny": "WW"},
+      {"cm_id": 9200316, "name": "Winter Service Weekend", "session_type": "adult", "short": "Winter Service Weekend", "tiny": ""},
+      {"cm_id": 9200317, "name": "Oak Valley B*Mitzvah Program Year 1 - East Bay", "session_type": "bmitzvah", "short": "B*Mitzvah Y1 East Bay", "tiny": "BM1 EB"},
+      {"cm_id": 9200318, "name": "Oak Valley B*Mitzvah Program Year 1 - San Francisco", "session_type": "bmitzvah", "short": "B*Mitzvah Y1 San Francisco", "tiny": "BM1 SF"},
+      {"cm_id": 9200319, "name": "Hebrew 1 - Wednesdays at 4pm", "session_type": "hebrew", "short": "Hebrew 1 · Wed 4pm", "tiny": ""},
+      {"cm_id": 9200320, "name": "Hebrew 1 - Mondays at 3:15pm", "session_type": "hebrew", "short": "Hebrew 1 · Mon 3:15pm", "tiny": ""},
+      {"cm_id": 9200321, "name": "Family School - East Bay cohort", "session_type": "school", "short": "Family School EB", "tiny": "TFS EB"},
+      {"cm_id": 9200322, "name": "Staff Kids at Camp", "session_type": "other", "short": "Staff Kids at Camp", "tiny": "Staff Kids"}
+    ]
+  }
+}

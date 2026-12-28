@@ -3023,7 +3023,9 @@ func (o *Orchestrator) servicesForYear(year int, debug bool) map[string]Service 
 
 	// Note: "persons" is a combined sync that populates persons and households
 	s.add("session_groups", NewSessionGroupsSync(o.app, yearClient))
-	s.add("sessions", NewSessionsSync(o.app, yearClient))
+	sessions := NewSessionsSync(o.app, yearClient)
+	sessions.CarryNames = CarrySessionNames
+	s.add("sessions", sessions)
 	s.add("attendees", NewAttendeesSync(o.app, yearClient))
 	s.add("persons", NewPersonsSync(o.app, yearClient))
 	s.add("bunks", NewBunksSync(o.app, yearClient))
@@ -3686,7 +3688,9 @@ func (o *Orchestrator) ClearSyncFlags() {
 func (o *Orchestrator) clientServices(client *campminder.Client) map[string]Service {
 	s := serviceSet{}
 	s.add("session_groups", NewSessionGroupsSync(o.app, client))
-	s.add("sessions", NewSessionsSync(o.app, client))
+	sessions := NewSessionsSync(o.app, client)
+	sessions.CarryNames = CarrySessionNames
+	s.add("sessions", sessions)
 	s.add("attendees", NewAttendeesSync(o.app, client))
 	s.add("person_tag_defs", NewPersonTagDefinitionsSync(o.app, client))
 	s.add("custom_field_defs", NewCustomFieldDefinitionsSync(o.app, client))
