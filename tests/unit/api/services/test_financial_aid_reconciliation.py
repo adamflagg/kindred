@@ -1002,10 +1002,14 @@ def test_a_reversal_still_tagged_with_the_closed_requests_program_reaches_it_too
         ({"reversed_at": None}, []),  # still live: CampMinder holds it, so it waits for a person
         ({"reversed_at": APR1, "family": "summer"}, []),  # another program's money
         ({"reversed_at": APR1}, [request("emma", person=1000011)]),  # a live request could own it
+        (  # so could a live one of the program Go tagged the line with
+            {"reversed_at": APR1, "family": "adult_weekend"},
+            [request("emma", person=1000011, session=1000301, family="adult_weekend")],
+        ),
         ({"reversed_at": APR1}, [request("liam", person=1000012, status="withdrawn")]),  # two closed ones could
         ({"reversed_at": APR1, "person": 1000099}, []),  # it names somebody else
     ],
-    ids=["live", "other-program", "a-live-request", "two-closed", "another-person"],
+    ids=["live", "other-program", "a-live-request", "a-live-one-of-its-program", "two-closed", "another-person"],
 )
 def test_a_household_line_that_could_be_anothers_is_never_guessed_onto_a_closed_request(
     line_fields: dict[str, Any], others: list[PlaceableRequest]
@@ -1013,6 +1017,47 @@ def test_a_household_line_that_could_be_anothers_is_never_guessed_onto_a_closed_
     held = frozenset({"olivia", "liam"})
     ledger = build_ledger([line(1, "350", **line_fields)], {}, [_withdrawn_guest(), *others], None, held)
     assert (ledger.by_request, ledger.by_closed_request) == ({}, {})
+
+
+def test_a_reversal_is_not_placed_while_campminder_still_holds_money_naming_nobody() -> None:
+    """Two awards on the household, one taken back: the other is still held, so the request's money did not all come
+    back. A clawback takes every posted round (D54), so nothing is taken from Posted: a person decides."""
+    held, rev = line(1, "350"), line(2, "200", reversed_at=APR1)
+    ledger = build_ledger([held, rev], {}, [_withdrawn_guest()], None, frozenset({"olivia"}))
+    assert (ledger.by_closed_request, ledger.unplaced_by_household) == ({}, {1000001: Decimal(350)})
+    posted = priced("olivia", 1000001, view(1, "posted", locked="350"), view(2, "posted", locked="200"))
+    lines = ledger.family_lines([1000001])
+    assert apply_clawback(posted, {}, ledger.closed_lines("olivia"), eligible=True, family_lines=lines) == (
+        posted,
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("other", "placements"),
+    [
+        (line(2, "200", household=1000002), {}),  # another household's
+        (line(2, "200", person=1000099), {}),  # it names somebody else
+        (line(2, "200"), {2: Placement(2, 1000099, 1000101, "summer")}),  # staff said whose it is
+        (line(2, "200", reversed_at=APR1), {}),  # taken back too
+    ],
+    ids=["another-household", "names-somebody", "placed-by-staff", "taken-back-too"],
+)
+def test_money_that_is_not_the_closed_requests_does_not_hold_its_reversal_back(
+    other: CampLine, placements: dict[int, Placement]
+) -> None:
+    rev = line(1, "350", reversed_at=APR1)
+    ledger = build_ledger([other, rev], placements, [_withdrawn_guest()], None, frozenset({"olivia"}))
+    assert rev in ledger.closed_lines("olivia")
+
+
+def test_on_a_day_before_the_second_reversal_the_first_is_not_placed_yet() -> None:
+    """A past date reads what CampMinder held then: on April 10 the second award was still there."""
+    first, second = line(1, "350", reversed_at=APR1), line(2, "200", reversed_at=datetime(2027, 4, 20, tzinfo=UTC))
+    held = frozenset({"olivia"})
+    then = build_ledger([first, second], {}, [_withdrawn_guest()], None, held, datetime(2027, 4, 10, tzinfo=UTC))
+    assert (then.by_closed_request, then.unplaced_by_household) == ({}, {1000001: Decimal(200)})
+    assert build_ledger([first, second], {}, [_withdrawn_guest()], None, held).closed_lines("olivia") == (first, second)
 
 
 def test_a_withdrawn_campers_live_line_does_not_tick_the_family_camp_round() -> None:

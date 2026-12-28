@@ -79,12 +79,12 @@ def counts_in(request: ReportRequest, rounds: tuple[int, ...], *, with_decided: 
 
       apps       every received request (D72; cancelled included, D131); a posted confirmed duplicate is not received,
                  and the camp's match alone is no application (owner 234)
-      cancelled  its standing is cancelled
+      cancelled  its standing is cancelled; not the camp's match alone, which is no applicant (owner 234)
       asks       it has an ask on the chip's round(s)
       awarded    awarded (Posted) money above $0 on those rounds (D80, D157); 0 on a request that isn't live (D129)
       decided    decided money not yet offered above $0, on the decided basis only (D130)"""
     found: set[StatisticsCount] = {"apps"} if is_application(request) else set()
-    if request.standing == "cancelled":
+    if request.standing == "cancelled" and not request.match_only:
         found.add("cancelled")
     if is_application(request) and request.asked(rounds) is not None:
         found.add("asks")

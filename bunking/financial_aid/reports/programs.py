@@ -12,9 +12,9 @@ the screen): the pool grouping and subtotals, the Round 3 columns and total awar
   a request         counts once, in its own session (a request is one camper × one session, or one household ×
                     one Family Camp session; a camper at two sessions is two requests), under that session's pool;
                     a request with no rules session counts in its home pool's "session not matched" row.
-  apps, requested   as Statistics (D72, owner 234): received requests, cancelled included, but not
-                    the camp's match alone; their asks capped as Statistics' round chips (owner A1/A2, 2026-10-09: at most the cost less the awards posted before the
-                    round), with the asks as keyed beside them for the CSV and Copy (A3).
+  apps, requested   as Statistics (D72, owner 234): received requests, cancelled included, but not the camp's
+                    match alone; their asks capped as Statistics' round chips (owner A1/A2, 2026-10-09: at most the
+                    cost less the awards posted before the round), with the asks as keyed beside them for the CSV and Copy (A3).
   awarded           as Statistics (D80, D129): Posted on live requests, net of clawback.
   average request   requested ÷ requests with an ask; average award: awarded ÷ requests with an award (D80, labelled,
                     O-930-16; the sheet divided by every app).

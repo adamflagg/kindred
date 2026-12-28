@@ -408,8 +408,9 @@ def _reversed_household_line(line: CampLine, by_household: Mapping[int, Sequence
     """The closed pass, for a reversed line on the household that names nobody: camp aid is often posted there, and
     nothing else ever places its reversal (a reversed line is not family-level money, so To place never shows it). It
     is the household's one closed request's, when that request is a person's and Go did not tag the line with another
-    program. None: not such a line, so the usual household rule decides."""
-    if line.person_cm_id > 0:
+    program. None: not such a line, so the usual household rule decides. `build_ledger` asks only where nothing else
+    could own the money: no live request in the household, and nothing live left on it that names nobody."""
+    if line.person_cm_id > 0 or not line.is_reversed:
         return None
     held = {r.id: r for r in by_household.get(line.household_cm_id, ())}
     if len(held) != 1:
@@ -473,12 +474,9 @@ def _place(
     ignore_program: bool = False,
 ) -> str | _Miss:
     """One line's request, or why none. `ignore_program` (the closed pass, on a reversed line) skips
-    Go's program: a reversal follows the person's closed request, however Go re-tagged it since. A reversed line that
-    names nobody follows the household's one closed request (`_reversed_household_line`)."""
+    Go's program: a reversal follows the person's closed request, however Go re-tagged it since."""
     if placement is not None:
         return _place_by_staff(line, placement, by_person, by_household, closed_by_person or {})
-    if ignore_program and (only_closed := _reversed_household_line(line, by_household)) is not None:
-        return only_closed
     if line.person_cm_id > 0:
         mine = by_person.get(line.person_cm_id, ())
         if not mine:
@@ -578,7 +576,9 @@ def build_ledger(
     request (withdrawn, duplicate, duplicate_pending) that holds posted money, named by
     `posted_request_ids`, by the same rules. Those lines go to `by_closed_request` only, so they
     can never tick a request, add to Needs an offer or change demand; they exist so CampMinder
-    reversing a withdrawn request's posted money can claw it back.
+    reversing a withdrawn request's posted money can claw it back. A reversed line that names nobody reaches one too,
+    where no live request and no live line of its household could make it another's (`_reversed_household_line`): a
+    clawback takes every posted round, so a household that still holds some of the money waits for a person.
 
     `at` is a past instant (3c-1's as-of reads): family-level money counts only where it was live then,
     posted by `at` and not yet reversed. The default is the live read.
@@ -596,7 +596,14 @@ def build_ledger(
     closed: dict[str, list[CampLine]] = defaultdict(list)
     unplaced: dict[int, Decimal] = defaultdict(Decimal)
     unplaced_lines: dict[int, list[CampLine]] = defaultdict(list)
-    for piece, placement in _pieces(lines, placements, splits or {}):
+    pieces = list(_pieces(lines, placements, splits or {}))
+    # Money CampMinder still holds on a household, naming nobody: it may be the closed request's as well.
+    unsettled = set(by_household) | {
+        piece.household_cm_id
+        for piece, placement in pieces
+        if placement is None and piece.person_cm_id <= 0 and piece.live(at)
+    }
+    for piece, placement in pieces:
         own_closed = piece.person_cm_id > 0 and bool(closed_person.get(piece.person_cm_id))
         outcome = _place(piece, placement, by_person, by_household, own_closed, closed_person)
         if isinstance(outcome, str):
@@ -605,11 +612,12 @@ def build_ledger(
         # The second pass runs on ABSENCE only: several live candidates are ambiguity, and stay at family level.
         # A reversed line ignores Go's program there: after a cancel Go re-tags it from what the person is
         # still enrolled in, and the reversal must still reach the closed request for its clawback (D54).
-        closed_outcome = (
-            _place(piece, placement, closed_person, closed_household, ignore_program=piece.is_reversed)
-            if outcome is _Miss.NONE
-            else outcome
-        )
+        closed_outcome: str | _Miss = outcome
+        if outcome is _Miss.NONE:
+            may_be_theirs = placement is None and piece.household_cm_id not in unsettled
+            closed_outcome = (_reversed_household_line(piece, closed_household) if may_be_theirs else None) or _place(
+                piece, placement, closed_person, closed_household, ignore_program=piece.is_reversed
+            )
         if isinstance(closed_outcome, str):
             closed[closed_outcome].append(piece)
         elif piece.live(at):

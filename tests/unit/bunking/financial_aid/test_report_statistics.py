@@ -577,6 +577,14 @@ def test_the_camps_match_alone_is_no_application_and_its_money_stays_awarded() -
     assert counts_in(_match_alone(), (1, 2, 3), with_decided=False) == frozenset({"awarded"})
 
 
+def test_a_cancelled_camper_who_only_had_the_camps_match_is_no_cancelled_applicant() -> None:
+    """The line under the table reads "Cancelled applicants, counted in Apps too": he is in neither."""
+    match = replace(_match_alone(), standing="cancelled", cancel_reason="Changed plans")
+    total = statistics([match], RULES, table="camp", round_=1).total
+    assert (total.apps, total.cancelled) == (0, 0)
+    assert counts_in(match, (1, 2, 3), with_decided=False) == frozenset()
+
+
 def test_the_camps_match_alone_is_in_no_tiers_applications_beside_the_appeals() -> None:
     form = req("reqemma00000001", rnd(1, ask="4000", posted="1500"), rnd(2, ask="500"))
     assert tier_appeals([form, _match_alone()], RULES, table="camp") == tier_appeals([form], RULES, table="camp")
