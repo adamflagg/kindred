@@ -88,13 +88,7 @@ func TestARefusedSweepFailsTheRun(t *testing.T) {
 		{
 			collection: "bunk_plans",
 			build: func(t *testing.T) (core.App, fakeCampMinder) {
-				app, err := testapp.NewTestApp()
-				if err != nil {
-					t.Fatalf("NewTestApp: %v", err)
-				}
-				t.Cleanup(app.Cleanup)
-				grain := declaredFullGrain(t, "bunk_plans", "bunk_plans")
-				setupBunkPlansReplayCollections(t, app, &grain)
+				app := newBunkPlansApp(t)
 				session := saveRecord(t, app, "camp_sessions", map[string]any{
 					"cm_id": 5602, "year": quietTestYear, "name": "Session 2", "session_type": sessionTypeMain,
 				})
@@ -110,9 +104,7 @@ func TestARefusedSweepFailsTheRun(t *testing.T) {
 					"ID": 8101, "Name": "Plan", "Code": "P", "IsActive": true, "BunkIDs": []int{7101}, "SessionIDs": []int{5602},
 				}}}
 			},
-			service: func(app core.App, t *testing.T) quietSync {
-				return NewBunkPlansSync(app, newTestCampMinderClient(t, quietTestYear))
-			},
+			service: newQuietBunkPlans,
 		},
 		{
 			collection: "person_custom_values",
@@ -174,6 +166,23 @@ func storedAttendees(t *testing.T, n int) core.App {
 
 func newQuietAttendees(app core.App, t *testing.T) quietSync {
 	return NewAttendeesSync(app, newTestCampMinderClient(t, quietTestYear))
+}
+
+// newBunkPlansApp is the bunks, sessions and bunk plans tables, all empty.
+func newBunkPlansApp(t *testing.T) core.App {
+	t.Helper()
+	app, err := testapp.NewTestApp()
+	if err != nil {
+		t.Fatalf("NewTestApp: %v", err)
+	}
+	t.Cleanup(app.Cleanup)
+	grain := declaredFullGrain(t, "bunk_plans", "bunk_plans")
+	setupBunkPlansReplayCollections(t, app, &grain)
+	return app
+}
+
+func newQuietBunkPlans(app core.App, t *testing.T) quietSync {
+	return NewBunkPlansSync(app, newTestCampMinderClient(t, quietTestYear))
 }
 
 // storedAnswers is newUncollectedFixture with n more answers stored for its first owner.

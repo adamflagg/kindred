@@ -81,12 +81,14 @@ if err := s.PopulateRelations(recordData, relations); err != nil {
 
 ### Required vs Optional Relations
 
-- `Required: true` -- If the CM ID can't be resolved to a PB ID, `PopulateRelations` returns an error. Use for mandatory foreign keys (e.g., every attendee must have a session).
-- `Required: false` -- If the CM ID can't be resolved, the field is silently skipped. Use for optional associations (e.g., a person record that hasn't been synced yet).
+- `Required: true` -- If Kindred has no row with the CM ID, `PopulateRelations` returns an error that wraps `errRelationNotFound`. Use for mandatory foreign keys (e.g., every attendee must have a session).
+- `Required: false` -- If Kindred has no row with the CM ID, the field is silently skipped. Use for optional associations (e.g., a person record that hasn't been synced yet).
+
+A lookup that **fails** is an error for both, and never wraps `errRelationNotFound`: it says nothing about whether the row exists. Don't write the row without the link. Count the error, go on with the other rows, and end `Sync` with `failedRunError`, which names the first lookup that failed (reset `failedLookup` beside `Stats` at the start of the run).
 
 ## LookupRelation Internals
 
-`LookupRelation(collection, cmID, fieldName)` queries PocketBase:
+`LookupRelation(collection, cmID)` returns `(pbID, found, err)`. It queries PocketBase:
 ```go
 filter := fmt.Sprintf("cm_id = %d", cmID)
 // For year-scoped collections, automatically adds:
@@ -119,7 +121,7 @@ s.TrackProcessedCompositeKey(key, year)
 When you have a PB ID and need the CM ID (uncommon, but needed for building composite keys from existing records):
 
 ```go
-cmID, found := s.LookupCMIDByPBID("persons", pbID)
+cmID, found, err := s.LookupCMIDByPBID("persons", pbID)
 ```
 
 For batch reverse lookups:

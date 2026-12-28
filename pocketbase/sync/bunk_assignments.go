@@ -65,6 +65,7 @@ func (s *BunkAssignmentsSync) SetDryRun(dryRun bool) {
 func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 	s.LogSyncStart("bunk assignments")
 	s.Stats = Stats{}        // Reset stats
+	s.failedLookup = nil     // Reset the failed lookup the run names
 	s.SyncSuccessful = false // Reset sync status
 	s.ClearProcessedKeys()   // Reset processed tracking
 
@@ -169,10 +170,6 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		// Don't fail the sync if checkpoint fails
 	}
 
-	if sweepErr != nil {
-		return sweepErr
-	}
-
 	// Use extra stats to show fetched count
 	// unresolved_session is named in the completion line, not left to the JSON
 	// alone: it is the counter an operator watches to know kindred#2465 has not
@@ -180,7 +177,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Bunk assignments", fmt.Sprintf("fetched=%d assignments, unresolved_session=%d",
 		totalAssignments, s.Stats.UnresolvedSession))
 
-	return nil
+	return s.failedRunError(sweepErr)
 }
 
 // loadMappings loads valid CampMinder IDs from PocketBase
@@ -855,19 +852,16 @@ func (s *BunkAssignmentsSync) processAssignment(
 	// run every hour. Session and bunk need no such split: they are validated
 	// against the very tables they resolve in.
 	//
-	// The lookup is done here rather than through LookupRelation because that helper
-	// returns (_, false) for a failed query as well as for an empty result. Only the
-	// empty result is a rejection; a failed read is infrastructure and stays an error.
-	personRows, err := s.App.FindRecordsByFilter(
-		"persons", fmt.Sprintf("cm_id = %d && year = %d", personCMID, year), "", 1, 0)
+	// Only a missing row is a rejection; a failed read is infrastructure and stays an error.
+	personPBID, found, err := s.LookupRelation("persons", personCMID)
 	if err != nil {
-		return fmt.Errorf("look up persons row for person cm_id %d in %d: %w", personCMID, year, err)
+		return err
 	}
-	if len(personRows) == 0 {
+	if !found {
 		return fmt.Errorf("%w: no persons row for person cm_id %d in %d (session %d, bunk %d)",
 			errRejectedRecord, personCMID, year, sessionCMID, bunkCMID)
 	}
-	recordData["person"] = personRows[0].Id
+	recordData["person"] = personPBID
 
 	relations := []RelationConfig{
 		{FieldName: "session", Collection: "camp_sessions", CMID: sessionCMID, Required: true},
@@ -880,7 +874,10 @@ func (s *BunkAssignmentsSync) processAssignment(
 
 	// Special handling for bunk_plan relation since it has non-unique CM IDs
 	if bunkPlanCMID > 0 {
-		bunkPlanPBID, found := s.LookupBunkPlan(bunkPlanCMID, bunkCMID, sessionCMID)
+		bunkPlanPBID, found, err := s.LookupBunkPlan(bunkPlanCMID, bunkCMID, sessionCMID)
+		if err != nil {
+			return err
+		}
 		if found {
 			recordData["bunk_plan"] = bunkPlanPBID
 		}

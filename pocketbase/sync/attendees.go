@@ -76,6 +76,7 @@ func (s *AttendeesSync) SetDryRun(dryRun bool) {
 func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncStart(serviceNameAttendees)
 	s.Stats = Stats{}                 // Reset stats
+	s.failedLookup = nil              // Reset the failed lookup the run names
 	s.SyncSuccessful = false          // Reset sync status
 	s.ClearProcessedKeys()            // Reset processed tracking
 	s.DuplicateSessionEnrollments = 0 // Reset kindred#2263 observation counter
@@ -178,7 +179,7 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Attendees",
 		fmt.Sprintf("duplicate_session_enrollments=%d", s.DuplicateSessionEnrollments))
 
-	return wrapOrphanSweepError(sweepErr)
+	return s.failedRunError(wrapOrphanSweepError(sweepErr))
 }
 
 // loadSessionIDs loads all session CampMinder IDs for validation
@@ -439,23 +440,32 @@ func (s *AttendeesSync) processEnrollment(
 		return fmt.Errorf("populating relations: %w", err)
 	}
 
-	// Detect status changes for history tracking
+	// The save changes existing, so its status is read first.
+	oldStatus := ""
 	if hasExisting {
-		oldStatus := existing.GetString("status")
-		if oldStatus != "" && oldStatus != status {
-			if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
-				slog.Warn("Failed to log status change",
-					"person", personCMID,
-					"session", sessionCMID,
-					"old_status", oldStatus,
-					"new_status", status,
-					"error", err)
-			}
-		}
+		oldStatus = existing.GetString("status")
 	}
 
 	// Use ProcessCompositeRecord utility with year field skipped for idempotency
-	return s.ProcessCompositeRecord(attendeesCollection, key, recordData, existingAttendees, []string{"year"})
+	if err := s.ProcessCompositeRecord(
+		attendeesCollection, key, recordData, existingAttendees, []string{"year"}); err != nil {
+		return err
+	}
+
+	// Detect status changes for history tracking, once they are stored: a change whose save failed is
+	// met again by the next run, and would be kept a second time.
+	if oldStatus != "" && oldStatus != status {
+		if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {
+			slog.Warn("Failed to log status change",
+				"person", personCMID,
+				"session", sessionCMID,
+				"old_status", oldStatus,
+				"new_status", status,
+				"error", err)
+		}
+	}
+
+	return nil
 }
 
 // logStatusChange creates a record in attendee_status_history when a status transition is detected.

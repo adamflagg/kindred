@@ -688,6 +688,12 @@ is failed all the same: the `persons` job's second read of the households, which
 written, and the genders behind `enrollment_snapshots`, whose totals are kept (counts by gender that an
 earlier run of the day stored stay too).
 
+`attendees`, `bunk_plans` and `bunk_assignments` also look up what each row links to while they write.
+A lookup that fails is not "Kindred has no such row": that one row is left as it was (a new one is not
+stored), the others are written, and the run ends as failed with the first such lookup named. A row that
+is truly missing goes on as before: a bunk plan is skipped, an enrollment is stored without its person,
+an assignment without its bunk plan.
+
 Three failures are only logged, and the job succeeds. When the `persons` job cannot read CampMinder's
 staff list, the campers are synced and nobody is swept. When the daily custom answers jobs cannot read
 the aid families, or the person job the people never fetched before, they go on without them, because
