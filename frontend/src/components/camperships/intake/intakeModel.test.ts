@@ -40,11 +40,13 @@ import {
   readSegment,
   defaultSegment,
   removeBlock,
+  round1Of,
   segmentCounts,
   cellName,
   sessionIndex,
   shortName,
   tinyName,
+  askFor,
   sessionOptions,
   startDraft,
   targetFromLine,
@@ -354,6 +356,46 @@ describe('Add a Request… (the editor)', () => {
       undefined
     )
     expect(startDraft(target)).toMatchObject({ session: WFC, ask: '' })
+  })
+
+  it('money CampMinder names no session for goes with any session picked, unless that one has its own', () => {
+    const line = aidOnNoRequestRead().lines[1]!
+    const target = targetFromLine(
+      {
+        ...line,
+        session_cm_id: 0,
+        amount: 812.5,
+        prefill: { ...line.prefill, session_cm_id: 0, ask: 812.5, round1_campminder: null },
+        gap_sessions: [
+          { session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null },
+          { session_cm_id: FC2, program_key: 'family_camp', campminder_amount: 458.25 },
+          { session_cm_id: S3, program_key: 'summer', campminder_amount: null },
+        ],
+      },
+      undefined
+    )
+    expect(startDraft(target)).toMatchObject({ session: WFC, ask: '812.5' })
+    expect(askFor(target, S3)).toBe(812.5)
+    expect(askFor(target, FC2)).toBe(458.25)
+    expect(askFor(target, WFC)).toBe(812.5)
+    expect(askSource(target, { ...startDraft(target), session: S3 })).toBe(
+      'CampMinder posted $812.50, naming no session'
+    )
+  })
+
+  it("a line's own amount comes back with its own session, when no gap carries it", () => {
+    const line = aidOnNoRequestRead().lines[1]!
+    const target = targetFromLine(
+      {
+        ...line,
+        gap_sessions: line.gap_sessions!.map((g) => ({ ...g, campminder_amount: null })),
+      },
+      undefined
+    )
+    expect(askFor(target, WFC)).toBeNull()
+    expect(askFor(target, line.prefill.session_cm_id)).toBe(line.prefill.ask)
+    // Round 1 is offered only on money the server put on the session.
+    expect(round1Of(target, startDraft(target))).toBeNull()
   })
 
   it('refuses as the kit does: one problem at a time', () => {

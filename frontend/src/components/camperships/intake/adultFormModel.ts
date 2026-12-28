@@ -717,7 +717,10 @@ export function preselected(candidates: readonly FormCandidateOut[]): number | n
 const requestOf = (r: LinkRequestOut, names: SessionIndex) =>
   r.session_cm_id === 0 ? 'request' : `${tinyName(r.session_cm_id, names)} request`
 const askWords = (ask: number | null | undefined, money: typeof formatMoney) =>
-  ask == null ? 'an unknown ask' : money(ask)
+  ask == null ? 'an unknown amount' : money(ask)
+/** The amounts a link shows, told apart: the request's ask before and after, and the form's. */
+const linkMoney = (r: FormResponseOut, has: LinkRequestOut) =>
+  moneyApart([has.ask, has.ask_after, r.ask])
 
 /**
  * What linking does to the request the person already has: the outcome and both amounts are the server's own
@@ -730,7 +733,7 @@ function secondFormEffect(
   names: SessionIndex
 ): FormEffect {
   const theirs = `${name}'s ${requestOf(has, names)}`
-  const money = moneyApart([has.ask, has.ask_after, r.ask])
+  const money = linkMoney(r, has)
   const now = askWords(has.ask, money)
   switch (has.if_linked) {
     case 'repriced':
@@ -746,7 +749,7 @@ function secondFormEffect(
       return {
         sym: 'hand',
         lead: `Keeps ${theirs} as decided, asking ${now}`,
-        then: `→ this form asks ${askWords(r.ask, money)}: flagged, not applied, until Mark Reviewed`,
+        then: `→ this form asks ${askWords(r.ask, money)}: flagged, not applied. Mark Reviewed keeps the request as it is`,
       }
     case 'unchanged':
       return { sym: 'info', lead: '', rest: `${theirs} doesn't change: it asks ${now}` }
@@ -760,8 +763,9 @@ function secondFormEffect(
 }
 
 /**
- * What linking does, one effect per line. Someone who already has a request for the weekend reads only what changes. The request's session is the server's own answer for this person
- * (`request_session_cm_ids`, the rule intake's rebuild uses), so the screen never promises one the rebuild won't make.
+ * What linking does, one effect per line. Someone who already has a request for the weekend reads only what changes.
+ * The request's session is the server's own answer for this person (`request_session_cm_ids`, the rule intake's
+ * rebuild uses), so the screen never promises one the rebuild won't make.
  */
 export function linkEffects(
   r: FormResponseOut,
@@ -882,6 +886,7 @@ export function linkEffects(
 
 /** What became of the request, as the effects said. */
 function linkedRequestWords(
+  r: FormResponseOut,
   requestSessions: readonly number[],
   has: LinkRequestOut | null,
   names: SessionIndex
@@ -890,7 +895,7 @@ function linkedRequestWords(
     const request = requestOf(has, names)
     switch (has.if_linked) {
       case 'repriced':
-        return `the ${request} now asks ${askWords(has.ask_after, formatMoney)}`
+        return `the ${request} ${has.ask === has.ask_after ? 'still' : 'now'} asks ${askWords(has.ask_after, linkMoney(r, has))}`
       case 'kept':
         return `the ${request} is kept as decided, and flagged`
       case 'unchanged':
@@ -912,7 +917,7 @@ export const linkedWords = (
   has: LinkRequestOut | null = null,
   names: SessionIndex = new Map()
 ): string =>
-  `✓ Linked “${typedName(r)}”'s response: ${linkedRequestWords(requestSessions, has, names)}`
+  `✓ Linked “${typedName(r)}”'s response: ${linkedRequestWords(r, requestSessions, has, names)}`
 
 // ── the grid: Form intake rows and the responses no person holds ───────────────────────────────
 

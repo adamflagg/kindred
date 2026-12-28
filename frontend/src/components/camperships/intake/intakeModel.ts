@@ -503,6 +503,9 @@ export interface AddTarget {
   readonly campminder: ReadonlyMap<number, number>
   /** The day CampMinder posted that money, by session (the checkbox's "(Mar 9)"). */
   readonly campminderOn: ReadonlyMap<number, string>
+  /** On a Season line: its posted amount and the session it names, 0 when CampMinder names none (then it goes with
+   * whichever session staff pick). Null on a Form intake row. */
+  readonly lineAid: { readonly session_cm_id: number; readonly amount: number } | null
   readonly startSession: number | null
   readonly startAsk: number | null
   /** B4: the kids' different amounts for the session at registration (a Family Camp family), highest first: Add a
@@ -532,19 +535,27 @@ function heldOf(row: FormIntakeRowOut): AddTarget['held'] {
   return out
 }
 
+/** A Season line's own amount, where it goes with this session: the one it names, or any when it names none. */
+function lineAidOn(target: Pick<AddTarget, 'lineAid'>, session: number): number | null {
+  const own = target.lineAid
+  return own !== null && (own.session_cm_id === 0 || own.session_cm_id === session)
+    ? own.amount
+    : null
+}
+
 /**
  * The ask Add a Request… fills in on a session: what the family entered at registration (it names no session), else
- * what CampMinder posted on this very session. Null, an empty box, where there is neither, or where the kids'
- * amounts differ and staff pick one.
+ * what CampMinder posted on this very session, or posted naming no session (lineAidOn). Null, an empty box, where there
+ * is neither, or where the kids' amounts differ and staff pick one.
  */
 export function askFor(
-  target: Pick<AddTarget, 'registration_ask' | 'campminder' | 'askChoicesBy'>,
+  target: Pick<AddTarget, 'registration_ask' | 'campminder' | 'askChoicesBy' | 'lineAid'>,
   session: number | null
 ): number | null {
   if (session !== null && (target.askChoicesBy.get(session)?.length ?? 0) >= 2) return null
   return (
     target.registration_ask?.amount ??
-    (session === null ? null : (target.campminder.get(session) ?? null))
+    (session === null ? null : (target.campminder.get(session) ?? lineAidOn(target, session)))
   )
 }
 
@@ -568,7 +579,7 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
       if (amounts.length >= 2) askChoicesBy.set(f.session_cm_id, amounts)
     }
   const askChoices = (startSession === null ? undefined : askChoicesBy.get(startSession)) ?? []
-  const from = { registration_ask: reg, campminder, askChoicesBy }
+  const from = { registration_ask: reg, campminder, askChoicesBy, lineAid: null }
   return {
     key: row.key,
     household_cm_id: row.household_cm_id,
@@ -585,6 +596,7 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
         .filter((a) => !a.on_request && a.posted_on)
         .map((a) => [a.session_cm_id, a.posted_on ?? ''] as const)
     ),
+    lineAid: null,
     startSession,
     startAsk: askFor(from, startSession),
     askChoices,
@@ -620,6 +632,7 @@ export function targetFromLine(
   const campminder = cmMap(gap)
   const registration_ask = base?.registration_ask ?? null
   const askChoicesBy: AddTarget['askChoicesBy'] = new Map()
+  const lineAid = { session_cm_id: suggested, amount: line.prefill.ask }
   const startSession =
     suggested > 0 && gap.some((g) => g.session_cm_id === suggested)
       ? suggested
@@ -638,11 +651,12 @@ export function targetFromLine(
     campminderOn: line.posted_on
       ? new Map([...(base?.campminderOn ?? []), [line.session_cm_id, line.posted_on]])
       : (base?.campminderOn ?? new Map()),
+    lineAid,
     startSession,
     // The line's own amount goes with the session it suggests (or with none, when CampMinder names none).
     startAsk:
       suggested > 0 && startSession !== suggested
-        ? askFor({ registration_ask, campminder, askChoicesBy }, startSession)
+        ? askFor({ registration_ask, campminder, askChoicesBy, lineAid }, startSession)
         : (registration_ask?.amount ?? line.prefill.ask),
     askChoices: [],
     askChoicesBy,
@@ -747,10 +761,12 @@ export function sessionOptions(target: AddTarget, names: SessionIndex): IntakeOp
 export function askSource(target: AddTarget, draft: AddDraft): string {
   const reg = target.registration_ask
   if (reg !== null) return `registration ask${reg.on ? `, ${formatShortDate(reg.on)}` : ''}`
-  const cm = draft.session === null ? undefined : target.campminder.get(draft.session)
-  return cm === undefined
-    ? 'no ask on file: type it'
-    : `CampMinder posted ${formatExactMoney(cm)} here`
+  const { session } = draft
+  if (session === null) return 'no ask on file: type it'
+  const here = target.campminder.get(session)
+  const cm = here ?? lineAidOn(target, session)
+  if (cm === null) return 'no ask on file: type it'
+  return `CampMinder posted ${formatExactMoney(cm)}${here === undefined && target.lineAid?.session_cm_id === 0 ? ', naming no session' : ' here'}`
 }
 
 export interface AddEffect {

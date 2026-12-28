@@ -804,7 +804,7 @@ describe('Link…', () => {
 
     it('an ask nobody could read is unknown, never $0', () => {
       expect(second(has('repriced', null, 600))[0]?.lead).toBe(
-        "Changes Dana Okafor's FC4 request from an unknown ask to $600"
+        "Changes Dana Okafor's FC4 request from an unknown amount to $600"
       )
     })
 
@@ -813,7 +813,7 @@ describe('Link…', () => {
         {
           sym: 'hand',
           lead: "Keeps Dana Okafor's FC4 request as decided, asking $800",
-          then: '→ this form asks $600: flagged, not applied, until Mark Reviewed',
+          then: '→ this form asks $600: flagged, not applied. Mark Reviewed keeps the request as it is',
         },
       ])
     })
@@ -845,6 +845,12 @@ describe('Link…', () => {
       const words = (r: LinkRequestOut) => linkedWords(DANA, [FC4], r, names)
       const linked = "✓ Linked “Dana Okafor”'s response: "
       expect(words(has('repriced', 800, 600))).toBe(`${linked}the FC4 request now asks $600`)
+      expect(words(has('repriced', 600.4, 600))).toBe(`${linked}the FC4 request now asks $600`)
+      expect(words(has('repriced', 600, 600.4))).toBe(`${linked}the FC4 request now asks $600.40`)
+      expect(words(has('repriced', 700, 700))).toBe(`${linked}the FC4 request still asks $700`)
+      expect(words(has('repriced', 800, null))).toBe(
+        `${linked}the FC4 request now asks an unknown amount`
+      )
       expect(words(has('kept'))).toBe(`${linked}the FC4 request is kept as decided, and flagged`)
       expect(words(has('unchanged'))).toBe(`${linked}the FC4 request doesn't change`)
       expect(words(has('second'))).toBe(

@@ -81,6 +81,7 @@ from api.services.financial_aid_intake_types import (
     PROGRAM_FAMILY_CAMP,
     RESOLUTION_UNMATCHED,
     STATUS_ACTIVE,
+    STATUS_DUPLICATE,
     STATUS_WITHDRAWN,
     AttendeeRow,
     FaRow,
@@ -589,7 +590,7 @@ def if_linked(
 
       - "repriced": no decision yet, and the response becomes the one that makes the request;
       - "kept": it is decided, so it stays as decided and is flagged as having a second response (GF-4);
-      - "unchanged": a newer form of theirs makes it;
+      - "unchanged": a newer form of theirs makes it, or the one it makes was closed as a duplicate of this one;
       - "second": the response chose another weekend but lands on the session a request of theirs holds, so there are
         two and intake makes one wait as a possible duplicate.
 
@@ -613,6 +614,10 @@ def if_linked(
         return None
     mine = next((r for r in theirs if (r.program_key, r.program_option_key) == key), None)
     if mine is not None:
+        if mine.status == STATUS_DUPLICATE:  # the response feeds a closed request: the one kept instead stays as it is
+            kept = next((r for r in theirs if r.id == mine.duplicate_of and r.status == STATUS_ACTIVE), None)
+            if kept is not None:
+                return kept, "unchanged"
         if mine.id in decided:
             flagged = any(f.detail.get("response_id") == row.response_id for f in spec.flags)
             return mine, "kept" if flagged else "unchanged"

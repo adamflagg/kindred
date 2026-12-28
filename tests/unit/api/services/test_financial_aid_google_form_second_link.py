@@ -7,6 +7,7 @@ Fictional data only (tests/CLAUDE.md)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -166,6 +167,29 @@ async def test_a_form_for_another_weekend_makes_a_second_request_on_the_one_she_
     waits = 650.0 if hers == ADULT_WEEKEND_A else 800.0
     stays = 800.0 if hers == ADULT_WEEKEND_A else 650.0
     assert _rachels(store) == sorted([(stays, "active"), (waits, "duplicate_pending")])
+
+
+@pytest.mark.asyncio
+async def test_a_request_closed_as_a_duplicate_is_not_the_one_it_reports() -> None:
+    # Hers for another weekend was closed as a duplicate of the one for the weekend she is in. A newer form for that
+    # other weekend feeds only the closed one: her live request stays as it was, and the read has to say so.
+    third = "resp-rachel-3"
+    store = _store(
+        form_response(HERS, ask=800.0, weekend=ADULT_WEEKEND_A),
+        form_response("resp-rachel-0", ask=500.0, weekend=ADULT_WEEKEND_B),
+        form_response(third, match_status="suggested", submitted=LATER, weekend=ADULT_WEEKEND_B, ask=650.0,
+                      candidates=MAYBE),
+    )  # fmt: skip
+    await _build(store)
+    live = next(r for r in store.requests.values() if r.person_cm_id == RACHEL and r.status == "active")
+    waits = next(r for r in store.requests.values() if r.person_cm_id == RACHEL and r.status == "duplicate_pending")
+    store.requests[waits.id] = replace(waits, status="duplicate", duplicate_of=live.id)
+    assert (await _offered(store, third)).request == LinkRequestOut(
+        session_cm_id=ADULT_WEEKEND_A, ask=800.0, ask_after=800.0, if_linked="unchanged"
+    )
+    await _link(store, third)
+    assert (store.requests[live.id].ask, store.requests[live.id].status) == (800.0, "active")
+    assert store.requests[waits.id].status == "duplicate"
 
 
 @pytest.mark.asyncio
