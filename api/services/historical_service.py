@@ -16,9 +16,11 @@ from api.schemas.metrics import (
     NewVsReturning,
     YearMetrics,
 )
-from api.services.session_lineage_loader import load_session_pick
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
+    SessionPick,
     filter_attendees_by_session,
+    lineage_row_map,
     newest_year_with_session,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -27,6 +29,7 @@ from bunking.logging_config import get_logger
 from .breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from .camp_calendar import default_season_year
 from .extractors import count_binary_fallbacks, extract_gender_identity, is_new_camper
+from .reconstruction import who_left
 from .season_pairing import scope_across_seasons
 
 if TYPE_CHECKING:
@@ -78,10 +81,11 @@ class HistoricalService:
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, the last of
         # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = dict(zip(years, all_sessions, strict=True))
+        lineages = await load_session_lineages(self.repo)
         pick = None
         if session_cm_id is not None:
             picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
-            pick = await load_session_pick(self.repo, picked_year or max(years), session_cm_id)
+            pick = SessionPick(year=picked_year or max(years), cm_id=session_cm_id, lineages=lineages)
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
         attendee_futures = [self.repo.fetch_attendees(y) for y in years]
@@ -108,11 +112,17 @@ class HistoricalService:
             # history only reaches back to 2026, so a history-based count read 0 for
             # every earlier season; the Cancellations tab keeps the history for "status
             # before cancelling" and Re-enrolled. Same scope and distinct-person grain
-            # as the enrolled denominator (#2434).
+            # as the enrolled denominator (#2434). A camper still enrolled on the same row only moved inside the session
+            # and is not cancelled (`who_left`).
             #
             # `cancelled` is None when the fetch failed: that year is flagged
             # unmeasured rather than shown as a confident zero (#2443).
-            filtered_cancelled = filter_attendees_by_session(cancelled or [], None, session_cm_ids=scope_ids)
+            row_of = lineage_row_map(
+                {sid: s for sid, s in sessions_by_year[year].items() if sid in scope_ids}, lineages, year
+            )
+            filtered_cancelled = filter_attendees_by_session(
+                who_left(cancelled or [], attendees, row_of), None, session_cm_ids=scope_ids
+            )
             cancelled_person_ids = {
                 pid for a in filtered_cancelled if (pid := getattr(a, "person_id", None)) is not None
             }

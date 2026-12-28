@@ -204,9 +204,12 @@ by-session bar's list is the whole row (every part, with the AG cabins).
 does not count as a cancel"). A person counts as cancelled on a row only when they
 hold no enrolled record on any of its sessions, and they leave it on their last
 cancellation there: someone who moves from the parent to a route, or from an AG
-cabin to its parent, and stays is not cancelled on that row. The page's Total
-Cancelled card still counts every cancelled person, as before; only the rows (and
-a bar's list) apply this. Velocity folds every season it reads the same way: each
+cabin to its parent, and stays is not cancelled on that row. Every "cancelled"
+figure of a page follows this, not only its rows (owner, 2026-12-28): all of
+Registration > Cancellations, Total Cancelled on Overview, Cancelled on Today,
+Cancelled and Cancel % on Trends > Overview, and the lists behind them, through
+`who_left` (`api/services/reconstruction.py`). Someone who also left another
+session counts, for that session. Velocity folds every season it reads the same way: each
 person is one stretch per row, from their earliest registration on any of its
 sessions to their last cancellation there, and only when they end with no enrolled
 record on it. So its session summaries (one per current row), current by-session

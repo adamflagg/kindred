@@ -80,7 +80,9 @@ describe('CancellationAnalysis — numbered notes (decisions 11, 46)', () => {
 
   it('lists both notes at the foot with the cancelled and swap definitions', () => {
     render(<CancellationAnalysis />)
-    expect(screen.getByText(/Cancelled, Withdrawn or Dismissed now/)).toBeInTheDocument()
+    expect(screen.getByText(/Cancelled, Withdrawn or Dismissed now/)).toHaveTextContent(
+      'A camper who only moved inside a session'
+    )
     expect(screen.getByText(/however long after cancelling they enrolled/)).toBeInTheDocument()
   })
 

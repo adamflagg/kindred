@@ -561,7 +561,9 @@ class YearMetrics(BaseModel):
     )
     new_vs_returning: NewVsReturning = Field(description="New vs returning breakdown")
     total_cancelled: int = Field(
-        default=0, description="Campers whose final status is cancelled this year (same count as Overview)"
+        default=0,
+        description="Campers whose final status is cancelled this year (same count as Overview). One still enrolled in "
+        "the same session, its all-gender cabin or another part of its program only moved, and is not counted",
     )
     cancellation_rate: float | None = Field(
         default=0.0,
@@ -574,7 +576,7 @@ class YearMetrics(BaseModel):
         default=True,
         description=(
             "Whether this year's cancellations were measured. total_cancelled counts campers "
-            "whose final status is cancelled (decision 10), which every season has, so this is "
+            "whose final status is cancelled and who left (decision 10), which every season has, so this is "
             "false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%."
         ),
     )

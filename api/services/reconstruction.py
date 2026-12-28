@@ -9,6 +9,7 @@ view) are counted in ``applications.py``.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
@@ -57,6 +58,19 @@ def row_key(record: Any, row_of: dict[int, int]) -> tuple[int, int] | None:
         return None
     sid = int(session.cm_id)
     return pid, row_of.get(sid, sid)
+
+
+def who_left(cancelled: Iterable[Any], enrolled: Iterable[Any], row_of: dict[int, int]) -> list[Any]:
+    """The ``cancelled`` records of campers who left: a camper with an ``enrolled`` record on the same row only moved
+    inside the session (owner, 2026-12-18 and 2026-12-28).
+
+    Every "cancelled" figure of Registration > Cancellations, Overview, Today and Trends > Overview, and the lists behind
+    them, counts these. ``row_of`` is ``lineage_row_map`` over the sessions the page counts; ``enrolled`` is who was
+    enrolled on the day the page reads, in any session. A camper who moved in one session and left another keeps the
+    second record, so they count, for that one.
+    """
+    held = {row_key(record, row_of) for record in enrolled} - {None}
+    return [record for record in cancelled if row_key(record, row_of) not in held]
 
 
 class _Stretch:

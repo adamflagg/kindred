@@ -36,6 +36,7 @@ QUEST, TEENS = ["quest"], ["scit", "tli"]
 CANCELLED = ["cancelled", "withdrawn", "dismissed"]
 ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY, STARTER = range(1, 13)
 IN_BOTH = 1  # this camper holds a spot in Session 2 and in its all-gender cabin, in both seasons
+MOVED = {2: (CABIN, TWO), 3: (NORTH, SOUTH)}  # camper: (left, now in). They only moved inside a session
 
 
 def _sessions(year: int) -> dict[int, Any]:
@@ -142,6 +143,25 @@ def _season(year: int, rng: random.Random) -> tuple[list[Any], list[Any]]:
                     SimpleNamespace(
                         person_id=pid, year=year, old_status=before, new_status=status, expand={"session": session}
                     )
+                )
+    records = [r for r in records if r.person_id not in MOVED]
+    changes = [c for c in changes if c.person_id not in MOVED]
+    for pid, places in MOVED.items():
+        for n, status in zip(places, ("cancelled", "enrolled"), strict=True):
+            expand = {"session": SESSIONS[year][_sid(year, n)]}
+            records.append(
+                SimpleNamespace(
+                    person_id=pid,
+                    year=year,
+                    status=status,
+                    effective_date=f"{year - 1}-11-15",
+                    enrollment_date=f"{year - 1}-12-01 20:00:00.000Z",
+                    expand=expand,
+                )
+            )
+            if status == "cancelled":
+                changes.append(
+                    SimpleNamespace(person_id=pid, year=year, old_status="enrolled", new_status=status, expand=expand)
                 )
     return records, changes
 
@@ -353,6 +373,32 @@ async def test_every_clickable_figure_is_the_length_of_its_list(repo: Any, page:
             parted.append((click.type, click.value, listed, shown))
     assert checked >= 5, "the made-up season must give this page figures to check"
     assert parted == [], "(click, value, list, figure)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("statuses", [CANCELLED, ["cancelled"]], ids=["cancellations", "overview"])
+@pytest.mark.parametrize("pick", PICKS)
+async def test_the_cancelled_list_holds_only_campers_who_left_a_session(
+    repo: Any, pick: str, statuses: list[str]
+) -> None:
+    """A camper who only moved inside a session (its all-gender cabin, its other half) is still that session's."""
+    whole = {_sid(THIS, CABIN): _sid(THIS, TWO), _sid(THIS, SOUTH): _sid(THIS, NORTH)}
+    held = {
+        (r.person_id, whole.get(sid, sid))
+        for r in await repo.fetch_attendees(THIS, "enrolled")
+        for sid in [r.expand["session"].cm_id]
+    }
+    rows = await DrilldownService(repo).get_attendees_for_breakdown(
+        THIS,
+        "cancellation_total",
+        "all",
+        status_filter=statuses,
+        all_parts="session_cm_id" in PICKS[pick],
+        **PICKS[pick],
+    )
+    left = {(r.person_id, whole.get(s.session_cm_id, s.session_cm_id)) for r in rows for s in r.sessions}
+    assert left
+    assert left & held == set()
 
 
 @pytest.mark.asyncio

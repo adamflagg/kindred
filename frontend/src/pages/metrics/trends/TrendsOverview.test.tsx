@@ -340,7 +340,9 @@ describe('TrendsOverview — numbered notes and number formatting (decisions 11,
     expect(cancelled?.querySelector('sup')?.textContent).toBe('2')
     expect(rate?.querySelector('sup')?.textContent).toBe('3')
     expect(table.querySelector('[title]')).toBeNull()
-    expect(screen.getByText(/whose status in CampMinder is Cancelled now/)).toBeInTheDocument()
+    expect(screen.getByText(/whose status in CampMinder is Cancelled now/)).toHaveTextContent(
+      'A camper who only moved inside a session'
+    )
     expect(screen.getByText(/cancelled ÷ \(enrolled \+ cancelled\)/)).toBeInTheDocument()
   })
 
