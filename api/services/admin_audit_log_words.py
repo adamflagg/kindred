@@ -58,6 +58,76 @@ _GEO_DID = {
     "rejection": "rejected",
 }
 _FEE_WORD = {"price": "fee", "family_rate_standard": "fee", "family_rate_infant": "infant fee"}
+# What one session's `config` row holds, by its category: a word for all of it, and one for each figure.
+_SESSION_FIGURES: dict[str, tuple[str, dict[str, str]]] = {
+    "budget": ("goal", {"participant_goal": "goal", "session_fee": "fee"}),
+    "session_availability": (
+        "grades and Max",
+        {"min_grade": "lowest grade", "max_grade": "highest grade", "capacity_override": "Max"},
+    ),
+}
+_GRADES = {"min_grade", "max_grade"}
+# The `config` rows that hold one value for the whole season, with the verb for a change of it.
+_SEASON_VALUE: dict[str, tuple[str, str]] = {
+    "priority_reg_date": ("priority registration date", "moved"),
+    "early_reg_date": ("early registration date", "moved"),
+    "open_reg_date": ("open registration date", "moved"),
+    "aid_application_deadline": ("aid deadline", "moved"),
+    "limited_threshold": ("“Limited at”", "changed"),
+}
+_SEASON_CODE = re.compile(r"(budget|session_availability|registration)\.(\d{4})\.(.+)")
+
+# The cards' names on Manage > Sync Operations (frontend/src/components/admin/syncTypes.ts).
+SYNC_PHASE: dict[str, str] = {
+    "source": "CampMinder",
+    "expensive": "Custom Values",
+    "transform": "Transform",
+    "process": "Process",
+    "export": "Export",
+}
+SYNC_NAME: dict[str, str] = {
+    "person_tag_defs": "Tag Definitions",
+    "custom_field_defs": "Field Definitions",
+    "staff_lookups": "Staff Lookups",
+    "financial_lookups": "Financial Lookups",
+    "divisions": "Divisions",
+    "session_groups": "Session Groups",
+    "sessions": "Sessions",
+    "attendees": "Attendees",
+    "persons": "Persons",
+    "bunks": "Bunks",
+    "bunk_plans": "Bunk Plans",
+    "bunk_assignments": "Assignments",
+    "staff": "Staff",
+    "financial_transactions": "Transactions",
+    "person_custom_values": "Person CV",
+    "household_custom_values": "Household CV",
+    "person_custom_values_family_camp": "Person CV (FC)",
+    "household_custom_values_family_camp": "Household CV (FC)",
+    "family_camp_derived": "Weekend Programs",
+    "lodging_assignments": "Lodging Assignments",
+    "staff_skills": "Staff Skills",
+    "financial_aid_applications": "FA Applications",
+    "aid_postings": "Aid Ledger",
+    "grant_placements": "Grant Placements",
+    "household_demographics": "Demographics",
+    "camper_transportation": "Transportation",
+    "camper_dietary": "Dietary",
+    "quest_registrations": "Quest Regs",
+    "staff_applications": "Staff Apps",
+    "staff_vehicle_info": "Staff Vehicles",
+    "normalize_geographic": "Normalize Geo",
+    "enrollment_snapshots": "Enrollment Snapshots",
+    "stranded_assignment_cleanup": "Stranded Assignment Cleanup",
+    "reconcile_request_lifecycle": "Reconcile Lifecycle",
+    "bunk_requests": "Intake Requests",
+    "jotform_submissions": "Jotform Submissions",
+    "aid_google_form_responses": "Adult Aid Form",
+    "process_requests": "Process Requests",
+    "multi_workbook_export": "Sheets Export",
+}
+# The two buttons that start several jobs at once, by the route each calls.
+_SYNC_BUTTON = {"refresh_bunking": "Refresh Bunking", "refresh_family_camp": "Refresh Housing"}
 
 
 def _said(value: Any) -> str:
@@ -65,8 +135,18 @@ def _said(value: Any) -> str:
     return str(value) if isinstance(value, (str, int, float)) and not isinstance(value, bool) else ""
 
 
-def _humanize(name: str) -> str:
-    return name.replace("-", " ").replace("_", " ")
+def _sync_name(job: str) -> str:
+    """A route spells a job's id with dashes."""
+    job_id = job.replace("-", "_")
+    return _SYNC_BUTTON.get(job_id) or SYNC_NAME.get(job_id) or job_id.replace("_", " ")
+
+
+def season_code(entry: AuditLogEntry) -> tuple[str, str, str] | None:
+    """A `config` row's code, "budget.2027.session_1000001", taken apart. None for a setting that is no season's."""
+    if entry.type != "settings" or entry.collection != "config":
+        return None
+    match = _SEASON_CODE.fullmatch(entry.target_label)
+    return (match[1], match[2], match[3]) if match else None
 
 
 def _access(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
@@ -134,11 +214,12 @@ def _view_as(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
 def _sync_run(detail: Mapping[str, Any]) -> str:
     route, service, year = (_said(detail.get(key)) for key in ("route", "service", "year"))
     if route == "run":
-        what = "a full sync" if service == "all" else f"the {_humanize(service)} sync"
+        what = "a full sync" if service == "all" else f"the {_sync_name(service)} sync"
     elif route == "run-phase":
-        what = f"the {_said(detail.get('phase'))} phase"
+        phase = _said(detail.get("phase"))
+        what = f"the {SYNC_PHASE.get(phase, phase)} phase"
     else:
-        what = f"the {_humanize(route)} sync"
+        what = f"the {_sync_name(route)} sync"
     custom = " (with custom values)" if detail.get("include_custom_values") is True else ""
     dry = " (dry run)" if detail.get("dry_run") is True else ""
     return f"ran {what}{f' for {year}' if year else ''}{custom}{dry}"
@@ -162,20 +243,43 @@ def _change_words(before: Any, after: Any, moved: str) -> tuple[str, str]:
 def _fee(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     before, after = entry.before or {}, entry.after or {}
     changes = [
-        (*_change_words(before.get(field), after.get(field), "changed"), word)
-        for field, word in _FEE_WORD.items()
-        if field in entry.fields
+        (word, before.get(field), after.get(field)) for field, word in _FEE_WORD.items() if field in entry.fields
     ]
-    first = changes[0][0] if changes else "changed"
+    return _session_fact(entry.target_label or entry.record_id, changes, _said(detail.get("year")))
+
+
+def _session_fact(session: str, changes: list[tuple[str, Any, Any]], year: str, all_of_it: str = "") -> str:
+    said = [(*_change_words(before, after, "changed"), word) for word, before, after in changes]
+    first = said[0][0] if said else "changed"
     what = " and ".join(
-        f"{word} {around}" if did == first else f"{did} its {word} {around}" for did, around, word in changes
+        f"{word} {around}" if did == first else f"{did} its {word} {around}" for did, around, word in said
     )
-    return f"{first} {entry.target_label or entry.record_id}'s {what} ({_said(detail.get('year'))})"
+    return f"{first} {session}'s {what or all_of_it} ({year})"
 
 
-def _deadline(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
-    did, around = _change_words((entry.before or {}).get("value"), (entry.after or {}).get("value"), "moved")
-    return f"{did} the {_said(detail.get('year'))} aid deadline {around}"
+def _config(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
+    """A season's value or one session's figures on Manage > Registration, else a setting of Summer > Setup."""
+    # What the code stands for: a session's name, or the setting's own (admin_audit_log_lines.py looks it up).
+    called = _said(detail.get("called"))
+    before, after = (entry.before or {}).get("value"), (entry.after or {}).get("value")
+    category, year, key = season_code(entry) or ("", "", "")
+    if key in _SEASON_VALUE:
+        what, moved = _SEASON_VALUE[key]
+        before, after = (None if value == "" else value for value in (before, after))
+        did, around = ("changed", "") if before == after else _change_words(before, after, moved)
+        return f"{did} the {year} {what} {around}"
+    if category in _SESSION_FIGURES:
+        all_of_it, figures = _SESSION_FIGURES[category]
+        held = [(word, _figure(before, field), _figure(after, field)) for field, word in figures.items()]
+        changes = [change for change in held if change[1] != change[2]]
+        return _session_fact(called or f"session {key.removeprefix('session_')}", changes, year, all_of_it)
+    return f"{_SETTING.get(entry.action, entry.action)} the setting {called or entry.target_label or entry.record_id}"
+
+
+def _figure(value: Any, field: str) -> Any:
+    """One figure of a session's row, None when blank. A grade of 0 is no grade."""
+    figure = value.get(field) if isinstance(value, dict) else None
+    return None if figure == 0 and field in _GRADES else figure
 
 
 def _geo(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
@@ -193,8 +297,6 @@ def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     match entry.action:
         case "session_fee":
             return _fee(entry, detail)
-        case "aid_deadline":
-            return _deadline(entry, detail)
         case "geo_save" | "geo_undo":
             return _geo(entry, detail)
         case "sync_run":
@@ -204,9 +306,9 @@ def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
         case "roll_forward":
             years = f"from {_said(detail.get('from_year'))} to {_said(detail.get('to_year'))}"
             return f"rolled the lodging registry forward {years} ({_said(detail.get('units_created')) or '0'} units)"
-    target = entry.target_label or entry.record_id
     if entry.collection == "config":
-        return f"{_SETTING.get(entry.action, entry.action)} the setting {target}"
+        return _config(entry, detail)
+    target = entry.target_label or entry.record_id
     if entry.collection == "lodging_session_status":
         return f"set the weekend status of {target}"
     noun = _LODGING_NOUN.get(entry.collection, entry.collection)

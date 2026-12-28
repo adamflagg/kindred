@@ -401,6 +401,24 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Starter Camp')).toBeInTheDocument()
   })
+
+  it('says when a later refresh fails, and keeps the card and what was typed', async () => {
+    const works = getFullList.getMockImplementation()
+    const user = userEvent.setup()
+    const { client } = renderSeasonSetup()
+    await user.type(await findBox('Starter Camp Goal'), '7')
+    const typed = box('Starter Camp Goal').value
+    const line = /The last refresh failed, so this may be out of date/
+    expect(screen.queryByText(line)).toBeNull()
+    getFullList.mockImplementation(() => Promise.reject(new Error('Network error')))
+    await client.invalidateQueries()
+    expect(await screen.findByText(line)).toBeInTheDocument()
+    expect(box('Starter Camp Goal')).toHaveValue(typed)
+    getFullList.mockImplementation(works as (...args: unknown[]) => unknown)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(line)).toBeNull())
+    expect(box('Starter Camp Goal')).toHaveValue(typed)
+  })
 })
 
 // Fees live on camp_sessions and save through the season-facts endpoint (#3048).

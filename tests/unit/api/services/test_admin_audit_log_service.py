@@ -165,6 +165,25 @@ async def test_a_page_without_lineage_edits_reads_no_sessions() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_role_line_comes_with_its_permissions_names() -> None:
+    """An admin's own name for a permission, else the code's; a code nobody knows stays out."""
+    role = _row(
+        type="roles",
+        collection="roles",
+        fields="permissions",
+        before={"permissions": ["financial_aid.view"]},
+        after={"permissions": ["financial_aid.view", "financial_aid.casework", "later.permission"]},
+    )
+    given = FakeSessions([SimpleNamespace(codename="financial_aid.view", name="Aid details")])
+    tables = {"admin_audit_log": FakeCollection([role, _row(target_label="beds")]), "permission_descriptions": given}
+    page = await AdminAuditLogService(SimpleNamespace(collection=tables.__getitem__)).list_page(
+        types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10
+    )
+    names = {"financial_aid.view": "Aid details", "financial_aid.casework": "Casework"}
+    assert [(item.detail or {}).get("permission_names") for item in page.items] == [names, None]
+
+
+@pytest.mark.asyncio
 async def test_a_stop_from_a_different_actor_does_not_end_the_start() -> None:
     """One admin must not be able to end another admin's preview on screen: a
     stop with the same session_id but a different actor_id leaves the start

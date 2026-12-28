@@ -51,4 +51,12 @@ describe('RangeField', () => {
     fireEvent.touchEnd(slider)
     expect(onCommit).toHaveBeenCalledTimes(2)
   })
+
+  it('commits when an arrow key is let go, and when the slider is left with the key still down', () => {
+    const { onCommit, slider } = setup()
+    fireEvent.keyUp(slider, { key: 'ArrowRight' })
+    expect(onCommit).toHaveBeenCalledTimes(1)
+    fireEvent.blur(slider)
+    expect(onCommit).toHaveBeenCalledTimes(2)
+  })
 })

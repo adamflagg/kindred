@@ -30,6 +30,7 @@ LOCKED_GROUP_MEMBERS = "locked_group_members"
 ENROLLMENT_SNAPSHOTS = "enrollment_snapshots"
 ATTENDEE_STATUS_HISTORY = "attendee_status_history"
 CONFIG = "config"
+PERMISSION_DESCRIPTIONS = "permission_descriptions"
 
 # Geo
 NORMALIZED_MAPPINGS = "normalized_mappings"

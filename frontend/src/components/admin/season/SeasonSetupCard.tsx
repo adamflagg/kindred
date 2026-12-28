@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { NumberBox } from '../../../kit/NumberBox'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { ErrorPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import toast from '../../../kit/toast'
 import {
@@ -59,7 +60,7 @@ function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
 
 export function SeasonSetupCard() {
   const { currentYear: year } = useCurrentYear()
-  const { loaded, error, retry, save } = useSeasonSetup(year)
+  const { loaded, error, refreshFailed, retry, save } = useSeasonSetup(year)
   const [editsByYear, setEditsByYear] = useState<Readonly<Record<number, SeasonEdits>>>({})
   const [busy, setBusy] = useState<'saving' | 'copying' | null>(null)
   const [copyYear, setCopyYear] = useState<number | null>(null)
@@ -145,121 +146,124 @@ export function SeasonSetupCard() {
   )
 
   return (
-    <section className={KIT_CARD}>
-      <div className="border-border mb-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b pb-2">
-        <h2 className={KIT_CARD_HEADING}>Season {year}</h2>
-        {PHASE_DATES.map((d) => dateBox(d.field, d.label, d.description))}
-        {dateBox(
-          'aid_deadline',
-          'Aid deadline',
-          locked ? 'Locked: Round 1 has posted' : AID_DEADLINE_TITLE,
-          locked
-        )}
-        <span
-          className="inline-flex items-center gap-2"
-          title="A session this full reads as limited on Analytics › Availability."
-        >
-          <span className={KIT_FGRID_LABEL}>Limited at</span>
-          <NumberBox
-            label="Limited at"
-            value={typeof limitedAt === 'number' ? limitedAt : null}
-            onChange={(value) => {
-              setEdits((held) => setSeasonValue(held, 'limited_threshold', value, stored))
-            }}
-            onBlur={() => {
-              if (limitedAt === null)
-                setEdits((held) => dropCells(held, held, ['limited_threshold']))
-            }}
-            className="w-[42px]"
-          />
-          <span className={KIT_FLABEL}>% full</span>
-        </span>
-        {lastYear.available && (
-          <button
-            type="button"
-            className={`${KIT_BTN2} ml-auto`}
-            disabled={lastYear.noSessions || busy !== null}
-            aria-expanded={copyOpen}
-            onClick={() => {
-              setCopyYear(copyOpen ? null : year)
-            }}
+    <>
+      {refreshFailed && <FailedLine onRetry={retry} />}
+      <section className={KIT_CARD}>
+        <div className="border-border mb-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b pb-2">
+          <h2 className={KIT_CARD_HEADING}>Season {year}</h2>
+          {PHASE_DATES.map((d) => dateBox(d.field, d.label, d.description))}
+          {dateBox(
+            'aid_deadline',
+            'Aid deadline',
+            locked ? 'Locked: Round 1 has posted' : AID_DEADLINE_TITLE,
+            locked
+          )}
+          <span
+            className="inline-flex items-center gap-2"
+            title="A session this full reads as limited on Analytics › Availability."
           >
-            Copy from {year - 1}…
-          </button>
-        )}
-      </div>
-
-      {lastYear.available && lastYear.noSessions && (
-        <StateLine className="mb-1.5">
-          No sessions found for {year}. Run a sync to import session data first.
-        </StateLine>
-      )}
-      {copyOpen && lastYear.available && (
-        <div className="mb-3">
-          <CopyPanel
-            year={year}
-            source={lastYear}
-            busy={busy !== null}
-            onCopy={(groups) => void handleCopy(groups)}
-            onCancel={() => {
-              setCopyYear(null)
-            }}
-          />
-        </div>
-      )}
-
-      {locked && (
-        <p className={`${KIT_SMALL} mb-1.5`}>
-          Round 1 has posted: the aid deadline and fees already set are read-only, and a session
-          with no fee yet can take its first. Dates, grades and goals still edit.
-        </p>
-      )}
-
-      <SessionColumns
-        rows={shown}
-        onChange={(rowKey, field, value) => {
-          setEdits((held) => applyEdit(rows, held, rowKey, field, value))
-        }}
-      />
-
-      {canSave && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={KIT_BTN}
-            disabled={busy !== null || problem !== null}
-            onClick={() => void handleSave()}
-          >
-            {busy === 'saving' ? 'Saving…' : 'Save'}
-          </button>
-          {changes > 0 && (
+            <span className={KIT_FGRID_LABEL}>Limited at</span>
+            <NumberBox
+              label="Limited at"
+              value={typeof limitedAt === 'number' ? limitedAt : null}
+              onChange={(value) => {
+                setEdits((held) => setSeasonValue(held, 'limited_threshold', value, stored))
+              }}
+              onBlur={() => {
+                if (limitedAt === null)
+                  setEdits((held) => dropCells(held, held, ['limited_threshold']))
+              }}
+              className="w-[42px]"
+            />
+            <span className={KIT_FLABEL}>% full</span>
+          </span>
+          {lastYear.available && (
             <button
               type="button"
-              className={KIT_BTN2}
-              disabled={busy !== null}
+              className={`${KIT_BTN2} ml-auto`}
+              disabled={lastYear.noSessions || busy !== null}
+              aria-expanded={copyOpen}
               onClick={() => {
-                setEdits(() => NO_EDITS)
+                setCopyYear(copyOpen ? null : year)
               }}
             >
-              Cancel
+              Copy from {year - 1}…
             </button>
           )}
-          {changes > 0 && (
-            <span className={KIT_AMBER_NOTE}>
-              {changes} {changes === 1 ? 'change' : 'changes'} not saved
-            </span>
-          )}
-          {problem === null ? (
-            <span className={KIT_SMALL}>
-              {changes > 0
-                ? 'One Save for the dates, grades, goals and fees.'
-                : 'Some fees above do not match. Save gives the sessions that share a fee the one shown.'}
-            </span>
-          ) : (
-            <span className="text-xs text-red-600 dark:text-red-400">{problem}</span>
-          )}
         </div>
-      )}
-    </section>
+
+        {lastYear.available && lastYear.noSessions && (
+          <StateLine className="mb-1.5">
+            No sessions found for {year}. Run a sync to import session data first.
+          </StateLine>
+        )}
+        {copyOpen && lastYear.available && (
+          <div className="mb-3">
+            <CopyPanel
+              year={year}
+              source={lastYear}
+              busy={busy !== null}
+              onCopy={(groups) => void handleCopy(groups)}
+              onCancel={() => {
+                setCopyYear(null)
+              }}
+            />
+          </div>
+        )}
+
+        {locked && (
+          <p className={`${KIT_SMALL} mb-1.5`}>
+            Round 1 has posted: the aid deadline and fees already set are read-only, and a session
+            with no fee yet can take its first. Dates, grades and goals still edit.
+          </p>
+        )}
+
+        <SessionColumns
+          rows={shown}
+          onChange={(rowKey, field, value) => {
+            setEdits((held) => applyEdit(rows, held, rowKey, field, value))
+          }}
+        />
+
+        {canSave && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={KIT_BTN}
+              disabled={busy !== null || problem !== null}
+              onClick={() => void handleSave()}
+            >
+              {busy === 'saving' ? 'Saving…' : 'Save'}
+            </button>
+            {changes > 0 && (
+              <button
+                type="button"
+                className={KIT_BTN2}
+                disabled={busy !== null}
+                onClick={() => {
+                  setEdits(() => NO_EDITS)
+                }}
+              >
+                Cancel
+              </button>
+            )}
+            {changes > 0 && (
+              <span className={KIT_AMBER_NOTE}>
+                {changes} {changes === 1 ? 'change' : 'changes'} not saved
+              </span>
+            )}
+            {problem === null ? (
+              <span className={KIT_SMALL}>
+                {changes > 0
+                  ? 'One Save for the dates, grades, goals and fees.'
+                  : 'Some fees above do not match. Save gives the sessions that share a fee the one shown.'}
+              </span>
+            ) : (
+              <span className="text-xs text-red-600 dark:text-red-400">{problem}</span>
+            )}
+          </div>
+        )}
+      </section>
+    </>
   )
 }
