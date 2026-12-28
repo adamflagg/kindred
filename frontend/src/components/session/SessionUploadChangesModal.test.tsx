@@ -168,7 +168,8 @@ describe('SessionUploadChangesModal', () => {
     expect(emma).toHaveTextContent('Bunk with Liam Garcia')
     expect(emma).toHaveTextContent('Keep apart from Noah Smith')
     expect(emma).toHaveTextContent('Prefers older campers')
-    expect(emma).toHaveTextContent('Prefers older or younger campers')
+    expect(emma).toHaveTextContent('Older or younger not chosen')
+    expect(emma).not.toHaveTextContent('Prefers older or younger')
   })
 
   it('says whether each request matched, and why one was not used', () => {
