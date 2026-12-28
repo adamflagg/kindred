@@ -362,60 +362,6 @@ class FuzzyMatchStrategy(BaseMatchStrategy):
                 },
             )
 
-    def _try_first_name_fuzzy(
-        self,
-        first_name: str,
-        requester_cm_id: int,
-        session_cm_id: int | None,
-        year: int | None,
-        candidates: list[Person] | None = None,
-        attendee_info: dict[int, dict[str, Any]] | None = None,
-    ) -> ResolutionResult:
-        """Try matching first name only with fuzzy matching."""
-        variations = find_nickname_variations(first_name)
-        all_candidates: list[Person] = []
-
-        for variant in [first_name, *list(variations)]:
-            if candidates:
-                matches = [c for c in candidates if c.first_name.lower() == variant.lower()]
-            else:
-                matches = self.person_repo.find_by_first_name(variant, year=year)
-
-            matches = self._filter_self_references(matches, requester_cm_id)
-            all_candidates.extend(m for m in matches if m not in all_candidates)
-
-        if not all_candidates:
-            return ResolutionResult(confidence=0.0, method=self.name)
-
-        if len(all_candidates) == 1:
-            confidence = self._calculate_confidence(
-                all_candidates[0], requester_cm_id, session_cm_id, year, attendee_info, is_normalized=True
-            )
-            return ResolutionResult(
-                person=all_candidates[0],
-                confidence=confidence,
-                method=self.name,
-                metadata={"sub_method": "first_name_only"},
-            )
-
-        # Try session disambiguation
-        result = self._disambiguate_with_session(all_candidates, requester_cm_id, session_cm_id, year, attendee_info)
-        if result.is_resolved:
-            return result
-
-        # Try relationship disambiguation
-        if self.relationship_analyzer and session_cm_id:
-            result = self._pick_best_by_relationships(all_candidates, requester_cm_id, session_cm_id)
-            if result.is_resolved:
-                return result
-
-        return ResolutionResult(
-            candidates=all_candidates,
-            confidence=0.4,
-            method=self.name,
-            metadata={"ambiguity_reason": "multiple_first_name_matches", "match_count": len(all_candidates)},
-        )
-
     def _try_parent_surname_match(
         self,
         first_name: str,

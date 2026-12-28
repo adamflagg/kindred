@@ -19,6 +19,7 @@ import { FigureCards } from '../../../kit/Cards'
 import { EmptyPanel } from '../../../kit/States'
 import { KIT_LINK } from '../../../kit/tokens'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
+import { AwardsNotRecorded, awardsNotRecordedWords } from '../shell/AwardsNotRecorded'
 import {
   budgetCsvName,
   needsOfferNotRebuilt,
@@ -67,13 +68,17 @@ export function RoundsBudgetCsv() {
   const scope = pool === null ? null : (budget.pools.find((p) => p.pool === pool)?.label ?? null)
   const download = () => {
     // The Reports CSVs' heading block (name; season and as-of), then the table, then the absolute Link line.
+    const unrecorded = awardsNotRecordedWords(budget)
     const heading = {
       title: scope === null ? 'Rounds & budget' : `Rounds & budget · ${scope}`,
       season: year,
       figuresOn: budget.as_of ?? (asOf.kind === 'past' ? asOf.date : campToday()),
       live: asOf.kind !== 'past',
       basis: null,
-      notes: needsOfferNotRebuilt(budget) ? [`Needs an offer requests: ${NOT_REBUILT_WORDS}`] : [],
+      notes: [
+        ...(unrecorded === null ? [] : [unrecorded]),
+        ...(needsOfferNotRebuilt(budget) ? [`Needs an offer requests: ${NOT_REBUILT_WORDS}`] : []),
+      ],
     }
     const [first = [], ...rest] = [
       ...headingLines(heading).map((line) => [line]),
@@ -213,6 +218,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         scope={pool === null ? null : scope.label}
         onClearScope={clearScope}
       />
+      <AwardsNotRecorded read={budget} view={view} />
       {plan !== null && (
         <div className="mb-2">
           <EditPlan

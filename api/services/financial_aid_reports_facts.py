@@ -23,6 +23,7 @@ Where each field comes from:
   rounds        each round that exists (Round 1 always): the priced view where there is one (a live request's
                 every round; a request that is not live keeps only its posted rounds), else the round's own state.
   ask           the view's (Round 1: the request's ask as corrected); else Round 1's corrected ask, or the state's.
+                None on a request that is only the camp's match (owner 234): nobody asked.
   locked        a posted round that counts toward the budget: the amount its lock stored.
   tier          a posted round's tier at its lock (its snapshot, D43), else the request's final tier (now, or as
                 priced on a past read); None when neither is known (a past read that 3c-2 can't price for the date,
@@ -229,6 +230,7 @@ def report_requests(
             # A cancelled request prices as not live (no result): its tier comes from pricing it live (tier only).
             tier_now = season.live_tiers.get(request_id)
         r1_ask = _r1_ask(request, corrections)
+        match_only = request_origin(request.program_option_key) == ORIGIN_MATCH
         rounds: list[RoundFacts] = []
         for n in REPORT_ROUNDS:
             view = priced.view(n) if priced is not None else None
@@ -236,6 +238,9 @@ def report_requests(
             if n > 1 and view is None and (state is None or not round_exists(state)):
                 continue
             rounds.append(_round(n, view, state, r1_ask=r1_ask, tier_now=tier_now, home_pool=home_pool))
+        if match_only:
+            # Intake stores the match as the request's ask, but nobody asked for anything (owner 234).
+            rounds = [replace(r, ask=None) for r in rounds]
         cancellation = season.cancellations.get(request_id)
         # Standing reads the lock before a past read blanks it: owner (a)'s withdrawn recipient is one whether or not
         # its money was since reversed, so a clawback the read can't replay never makes it "closed".
@@ -269,7 +274,7 @@ def report_requests(
                 grants=grants.get(request_id, ZERO),
                 counts_as_received=not is_duplicate,
                 cost=_cost(request_id, priced, season, document),
-                match_only=request_origin(request.program_option_key) == ORIGIN_MATCH,
+                match_only=match_only,
             )
         )
     return tuple(out)

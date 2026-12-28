@@ -264,17 +264,21 @@ export function LedgerTab({ view }: { view: AidView }) {
         programChoices={programChoices}
       />
       {/* The summary only goes by CampMinder's posting date; on the as-recorded axis the budget
-          would be read on a different basis, so the two figures can't be compared. */}
-      {data && budget.data && past?.axis !== 'recorded' && (
-        <TieOutLine
-          view={view}
-          verdict={tieOut(data, budget.data)}
-          // To place reads today only: on a past date its count and total are not that day's.
-          openCount={past === null ? (toPlace.data?.open_count ?? null) : null}
-          openTotal={past === null ? (toPlace.data?.open_total ?? null) : null}
-          mark={marks.tieOut}
-        />
-      )}
+          would be read on a different basis, so the two figures can't be compared. Nor can they where
+          no award was recorded by request (through 2025): Rounds & budget has no Posted to compare. */}
+      {data &&
+        budget.data?.awards_recorded !== false &&
+        budget.data &&
+        past?.axis !== 'recorded' && (
+          <TieOutLine
+            view={view}
+            verdict={tieOut(data, budget.data)}
+            // To place reads today only: on a past date its count and total are not that day's.
+            openCount={past === null ? (toPlace.data?.open_count ?? null) : null}
+            openTotal={past === null ? (toPlace.data?.open_total ?? null) : null}
+            mark={marks.tieOut}
+          />
+        )}
       <section className="space-y-2">
         {(!open || data === undefined) && <Toolbar left={heading} />}
         {open && (

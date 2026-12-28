@@ -59,6 +59,7 @@ from bunking.financial_aid.reports.facts import (
     capped_ask,
     in_round,
     in_table,
+    is_application,
     is_capped,
 )
 from bunking.financial_aid.rules import AidRules, round1_table, round2_table
@@ -76,15 +77,16 @@ def counts_in(request: ReportRequest, rounds: tuple[int, ...], *, with_decided: 
     """The Statistics counts a request in a row's population is in: the one definition the row's counts and the
     requests behind them share (slice 4 ask 1).
 
-      apps       every received request (D72; cancelled included, D131); a posted confirmed duplicate is not received
-      cancelled  its standing is cancelled
+      apps       every received request (D72; cancelled included, D131); a posted confirmed duplicate is not received,
+                 and the camp's match alone is no application (owner 234)
+      cancelled  its standing is cancelled; not the camp's match alone, which is no applicant (owner 234)
       asks       it has an ask on the chip's round(s)
       awarded    awarded (Posted) money above $0 on those rounds (D80, D157); 0 on a request that isn't live (D129)
       decided    decided money not yet offered above $0, on the decided basis only (D130)"""
-    found: set[StatisticsCount] = {"apps"} if request.counts_as_received else set()
-    if request.standing == "cancelled":
+    found: set[StatisticsCount] = {"apps"} if is_application(request) else set()
+    if request.standing == "cancelled" and not request.match_only:
         found.add("cancelled")
-    if request.counts_as_received and request.asked(rounds) is not None:
+    if is_application(request) and request.asked(rounds) is not None:
         found.add("asks")
     posted = request.awarded(rounds)
     if posted > 0:
@@ -279,7 +281,7 @@ def _row(
         # Owner A1/A2 (2026-10-09): every Asked figure is the capped ask (All rounds: Development's need; a round
         # chip: its ask, at most the cost less the awards posted before it), cancelled requests too (A4).
         ask = capped_ask(request, round_)  # bound every pass: the live branch below reads it too
-        if request.counts_as_received and ask is not None:
+        if is_application(request) and ask is not None:
             asked += ask
             asked_as_typed += request.asked(rounds) or ZERO  # A3: the CSV and Copy's "Asked (as typed)"
             capped += is_capped(request)  # the footnote's count, on the All-rounds basis whatever the chip (A1)
@@ -312,7 +314,7 @@ def _row(
         income_from=band[0] if band is not None else None,
         income_to=band[1] if band is not None else None,
         fee_pct=fee,
-        apps=sum(1 for r in requests if r.counts_as_received),
+        apps=sum(1 for r in requests if is_application(r)),
         cancelled=cancelled,
         asked=asked,
         asked_as_typed=asked_as_typed,
@@ -387,7 +389,7 @@ def recipients_cancelled(requests: Iterable[ReportRequest], round_: RoundChip = 
 
 
 def _tier_appeals_population(requests: Iterable[ReportRequest], table: str | None) -> list[ReportRequest]:
-    return [r for r in in_table(requests, table) if r.counts_as_received]  # a duplicate is no application
+    return [r for r in in_table(requests, table) if is_application(r)]
 
 
 def tier_appeals(

@@ -18,6 +18,7 @@ vi.mock('../../hooks/usePermissions', () => ({
 vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026, setCurrentYear: vi.fn(), isYearReady: true }),
 }))
+vi.mock('../../hooks/useUnresolvedNames', () => ({ useUnresolvedNames: () => ({ data: [] }) }))
 vi.mock('../../components/admin/lodging/LodgingUnitsPanel', () => ({
   LodgingUnitsPanel: () => <div>UNITS PANEL</div>,
 }))

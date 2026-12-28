@@ -39,10 +39,11 @@ def configured_internal_secret() -> str:
 
 
 # How long the admin token for the permissions lookup is trusted. A token dies
-# early when its superuser's tokenKey changes, and PocketBase then answers it as
-# a guest: the users lookup comes back 200 with no items, so the staff member
-# silently gets no permissions and nothing errors. A 401/403 is retried below,
-# but that silent case can only be bounded by not trusting the token for long.
+# early when its superuser's tokenKey changes. Our PocketBase then answers 401
+# (pocketbase/rbac/dead_token.go), which is retried below. One without that check
+# answers it as a guest: the users lookup comes back 200 with no items, so the
+# staff member silently gets no permissions and nothing errors. That case can
+# only be bounded by not trusting the token for long.
 #
 # Once this expires the token is renewed with `auth-refresh`, which PocketBase
 # refuses for a dead token exactly as it refuses a record read, so the bound

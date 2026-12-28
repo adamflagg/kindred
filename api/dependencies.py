@@ -67,10 +67,11 @@ pb: SuperuserPocketBase = SuperuserPocketBase(
     pb_url, credentials=_superuser_credentials, timeout=PB_REQUEST_TIMEOUT_SECONDS
 )
 
-# How often the global client's token is checked. PocketBase answers a dead
-# token as a guest's request -- 200 with no items on an auth-ruled list -- which
-# the retry above cannot see, so this probe is what bounds that silent window.
-# auth-refresh is cheap (no password hash) and renews a live token as it goes.
+# How often the global client's token is checked. Our PocketBase answers a dead
+# token 401 (pocketbase/rbac/dead_token.go), which the retry above handles; one
+# without that check answers a guest's 200 with no items, which the retry cannot
+# see, and this probe bounds that silent window. auth-refresh is cheap (no
+# password hash) and renews a live token as it goes.
 PB_AUTH_PROBE_INTERVAL_SECONDS: float = 60
 
 

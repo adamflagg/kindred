@@ -176,7 +176,8 @@ class ForecastService:
           the full week before it, below its own week (owner, 2026-12-22)
         - Weeks get tier suffixes (Priority Reg, Early Reg, Open Reg) based on reg dates
         - If today falls on an exact week boundary, no duplicate is created
-        - Past seasons (today > anchor + SEASON_WEEKS) cap at SEASON_WEEKS with no Today entry
+        - Past seasons (today > anchor + SEASON_WEEKS) cap at SEASON_WEEKS with no Today entry, and end with Final: the
+          read with no day, as the fall weekends sign people up after the last week (ruling 227, owner, 2026-12-27)
 
         Args:
             year: The camp year to look up registration dates for.
@@ -290,7 +291,18 @@ class ForecastService:
             )
 
         # Newest first. On a week's last day the week comes first: Day 1 is a day within it
-        return sorted(options, key=lambda o: (not o.is_today, -o.day_offset, o.opening is not None))
+        options.sort(key=lambda o: (not o.is_today, -o.day_offset, o.opening is not None))
+        if is_past_season:
+            options.append(
+                WeekOption(
+                    week_number=last_week,
+                    day_offset=(today - anchor).days,
+                    label="Final",
+                    is_today=False,
+                    is_final=True,
+                )
+            )
+        return options
 
     async def calculate_forecast(
         self,

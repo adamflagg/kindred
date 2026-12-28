@@ -356,6 +356,17 @@ describe('describeEntry', () => {
       },
       'reset the description of [financial_aid.view]',
     ],
+    [
+      'a permission renamed, by the names it had and got',
+      {
+        type: 'roles',
+        action: 'create',
+        collection: 'permission_descriptions',
+        target_label: 'financial_aid.view',
+        detail: { called: 'Family detail', name: 'renamed', renamed_to: 'Aid details' },
+      },
+      'renamed [Family detail] to [Aid details]',
+    ],
     // View as
     [
       'a whole preview',
@@ -617,6 +628,31 @@ describe('describeEntry', () => {
       })
     )
     expect(got).toMatch(/^previewed as \[Registrar\], from \d{1,2}:\d\d [AP]M \(no end recorded\)$/)
+  })
+})
+
+describe('a permission’s own name and words in Before and After', () => {
+  const row = (over: Partial<AuditEntry>) =>
+    fieldChanges(entry({ type: 'roles', collection: 'permission_descriptions', ...over }))
+
+  it('leads with what the admin wrote, and leaves out a part blank on both sides', () => {
+    expect(
+      row({
+        action: 'delete',
+        fields: ['base_description', 'base_name', 'codename', 'description', 'name'],
+        before: {
+          base_description: '',
+          base_name: 'Family detail',
+          codename: 'financial_aid.view',
+          description: '',
+          name: 'Aid details',
+        },
+      })
+    ).toEqual([
+      { field: 'name', before: 'Aid details', after: null },
+      { field: 'base_name', before: 'Family detail', after: null },
+      { field: 'codename', before: 'financial_aid.view', after: null },
+    ])
   })
 })
 

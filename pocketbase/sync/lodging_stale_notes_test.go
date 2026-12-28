@@ -448,3 +448,128 @@ func TestStaleNotes_AReplayIgnoresACancelledFamily(t *testing.T) {
 		}
 	})
 }
+
+// typedUnknown is a cabin name no unit and no alias has.
+const typedUnknown = "Somewhere Else"
+
+func (f *staleFixture) seedNameNote(t *testing.T, field string) string {
+	t.Helper()
+	return f.seedNote(t, issueUnresolvedAlias, typedUnknown, field, 0, 0)
+}
+
+// The Unresolved names list is a list of work: a name only cancelled people typed is none
+// (kindred#2762). It carries no family or person, so the list itself cannot leave them out.
+func TestStaleNotes_WhoseUnknownNamesAreListed(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		statuses []int
+		want     int
+	}{
+		{"cancelled", []int{testCancelled}, 0},
+		{"withdrawn", []int{testWithdrawn}, 0},
+		{"enrolled", []int{statusIDActiveEnrolled}, 1},
+		{"waitlisted", []int{testWaitlisted}, 1},
+		{"no registration at all", nil, 1},
+	} {
+		t.Run("family "+tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := seedStaleFamily(t, tc.statuses...)
+			setField(t, f.app, "household_custom_values", f.value, "value", typedUnknown)
+			runLodgingSync(t, f.app, 2026, false)
+			if got := len(issuesOfKind(t, f.app, issueUnresolvedAlias)); got != tc.want {
+				t.Errorf("unresolved_alias rows = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	t.Run("a cancelled guest", func(t *testing.T) {
+		t.Parallel()
+		f := seedStaleFamily(t, statusIDActiveEnrolled)
+		_, value := f.addStaleGuest(t, testCancelled)
+		setField(t, f.app, "person_custom_values", value, "value", typedUnknown)
+		runLodgingSync(t, f.app, 2026, false)
+		if got := len(issuesOfKind(t, f.app, issueUnresolvedAlias)); got != 0 {
+			t.Errorf("unresolved_alias rows = %d, want 0", got)
+		}
+	})
+	t.Run("a family that still comes typed it too", func(t *testing.T) {
+		t.Parallel()
+		f := seedStaleFamily(t, testCancelled)
+		setField(t, f.app, "household_custom_values", f.value, "value", typedUnknown)
+		other := addHousehold(t, f.app, 9699, 2026)
+		addFamilyOfFour(t, f.app, other, 9699, 5691, f.fc1)
+		addHouseholdValue(t, f.app, other, f.householdDef, typedUnknown, lflBeforeFC1, 2026)
+		runLodgingSync(t, f.app, 2026, false)
+		rows := issuesOfKind(t, f.app, issueUnresolvedAlias)
+		if len(rows) != 1 {
+			t.Fatalf("unresolved_alias rows = %d, want 1", len(rows))
+		}
+		if got := rows[0].GetInt("occurrences"); got != 1 {
+			t.Errorf("occurrences = %d, want 1: only the family that still comes", got)
+		}
+	})
+}
+
+func TestStaleNotes_AnUnknownNameNobodyWaitsForCloses(t *testing.T) {
+	t.Parallel()
+	seed := func(t *testing.T, status int) (f *staleFixture, note string) {
+		t.Helper()
+		f = seedStaleFamily(t, status)
+		setField(t, f.app, "household_custom_values", f.value, "value", typedUnknown)
+		note = f.seedNameNote(t, fieldNameFamilyCampCabin)
+		return f, note
+	}
+
+	t.Run("they cancelled, and it opens again when they book again", func(t *testing.T) {
+		t.Parallel()
+		f, note := seed(t, testCancelled)
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertClosedBySync(t, note)
+
+		addAttendee(t, f.app, f.child, f.fc1, staleChild, statusIDActiveEnrolled, 2026)
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertOpen(t, note, "the family is back and its cabin name is still unknown")
+	})
+	t.Run("the name was put right in CampMinder", func(t *testing.T) {
+		t.Parallel()
+		f, note := seed(t, statusIDActiveEnrolled)
+		setField(t, f.app, "household_custom_values", f.value, "value", histCabinA)
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertClosedBySync(t, note)
+	})
+	t.Run("one an enrolled family typed stays", func(t *testing.T) {
+		t.Parallel()
+		f, note := seed(t, statusIDActiveEnrolled)
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertOpen(t, note, "the family has no cabin")
+	})
+	t.Run("marked as not a cabin by staff stays as they left it", func(t *testing.T) {
+		t.Parallel()
+		f, note := seed(t, statusIDActiveEnrolled)
+		dismissIssue(t, f.app, note)
+		want := f.note(t, note).GetString("resolution_note")
+		runLodgingSync(t, f.app, 2026, false)
+		got := f.note(t, note)
+		if !got.GetBool("is_resolved") || got.GetString("resolution_note") != want {
+			t.Error("the run changed a note staff dismissed")
+		}
+	})
+	t.Run("the guests' names were not read", func(t *testing.T) {
+		t.Parallel()
+		f, family := seed(t, testCancelled)
+		guest := f.seedNameNote(t, fieldNameReportableFamilyCampCabin)
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertClosedBySync(t, family)
+		f.assertOpen(t, guest, "no guest has an answer, so nothing says it is gone")
+	})
+	t.Run("another season", func(t *testing.T) {
+		t.Parallel()
+		f, _ := seed(t, testCancelled)
+		other := seedIssue(t, f.app, map[string]any{
+			"kind": issueUnresolvedAlias, "raw_value": typedUnknown,
+			"source_field": fieldNameFamilyCampCabin, "year": 2025, "is_resolved": false,
+		})
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertOpen(t, other, "this run did not read that season")
+	})
+}

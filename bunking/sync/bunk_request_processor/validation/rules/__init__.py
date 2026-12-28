@@ -3,9 +3,7 @@
 Each rule implements a specific validation check."""
 
 from .self_reference import SelfReferenceRule
-from .session_compatibility import SessionCompatibilityRule
 
 __all__ = [
     "SelfReferenceRule",
-    "SessionCompatibilityRule",
 ]

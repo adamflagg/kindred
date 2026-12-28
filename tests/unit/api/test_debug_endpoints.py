@@ -1268,10 +1268,8 @@ class TestBatchParseStatusEndpoint:
 
         assert response.status_code == 200
 
-        # Verify batch method was called instead of individual calls
+        # Verify batch method was called once
         mock_deps["debug_repo"].check_parse_status_batch.assert_called_once()
-        # Verify individual check_parse_status was NOT called
-        mock_deps["debug_repo"].check_parse_status.assert_not_called()
 
         data = response.json()
         assert len(data["items"]) == 3

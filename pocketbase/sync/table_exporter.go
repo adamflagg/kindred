@@ -808,67 +808,9 @@ func GetReadableYearExports() []ExportConfig {
 		// Person and Household Custom Values are deliberately absent: they copied every custom
 		// answer, unfiltered, to the same wider audience (owner ruling 2026-12-23). Guarded by
 		// TestCustomValuesAreNeverExportedToSheets; deleteRetiredTabs removes the old tabs.
-		// Household Demographics - HH- fields from custom values, one row per
-		// (household, person, year). Person ID is not decoration: since
-		// kindred#2260 a household contributes one row per camper who answered,
-		// so a sheet without it reads as duplicated households. Person ID 0 is
-		// the household-level row carrying the _family columns.
-		//
-		// Person ID rather than the camper's name is a readability choice, not a
-		// privacy control, and an earlier version of this comment claimed
-		// otherwise. It argued that omitting the name kept the attribution
-		// behind "a gate that already exists" -- but the Persons sheet in THIS
-		// workbook maps the same "Person ID" header to first_name/last_name, so
-		// the two are one lookup apart for anyone already holding the file.
-		// There is no gate. Owner ruling 2026-08-13: the export's contents are
-		// not a concern here, because the staff who can pull this workbook can
-		// already read the same answers in CampMinder directly. Do not
-		// reintroduce a privacy rationale for this column without revisiting
-		// that ruling.
-		{
-			Collection: "household_demographics",
-			SheetName:  "Household Demographics",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "household", Header: "Household ID", Type: FieldTypeForeignKeyID, RelatedCol: "households"},
-				{
-					Field: "household", Header: "Household", Type: FieldTypeRelation,
-					RelatedCol: "households", RelatedField: "mailing_title",
-				},
-				{Field: "person_id", Header: "Person ID", Type: FieldTypeNumber},
-				{Field: "year", Header: "Year", Type: FieldTypeNumber},
-				// Family description
-				{Field: "family_description", Header: "Family Description", Type: FieldTypeText},
-				{Field: "family_description_other", Header: "Family Description Other", Type: FieldTypeText},
-				// Jewish identity
-				{Field: "jewish_affiliation", Header: "Jewish Affiliation", Type: FieldTypeText},
-				{Field: "jewish_affiliation_other", Header: "Jewish Affiliation Other", Type: FieldTypeText},
-				{Field: "jewish_identities", Header: "Jewish Identities", Type: FieldTypeText},
-				// Congregation - summer vs family camp
-				{Field: "congregation_summer", Header: "Congregation (Summer)", Type: FieldTypeText},
-				{Field: "congregation_family", Header: "Congregation (Family)", Type: FieldTypeText},
-				// JCC - summer vs family camp
-				{Field: "jcc_summer", Header: "JCC (Summer)", Type: FieldTypeText},
-				{Field: "jcc_family", Header: "JCC (Family)", Type: FieldTypeText},
-				// Demographics
-				{Field: "military_family", Header: "Military Family", Type: FieldTypeBool},
-				{Field: "parent_immigrant", Header: "Parent Immigrant", Type: FieldTypeBool},
-				{Field: "parent_immigrant_origin", Header: "Parent Origin Country", Type: FieldTypeText},
-				// Custody - summer vs family camp
-				{Field: "custody_summer", Header: "Custody (Summer)", Type: FieldTypeText},
-				{Field: "custody_family", Header: "Custody (Family)", Type: FieldTypeText},
-				{Field: "has_custody_considerations", Header: "Has Custody Considerations", Type: FieldTypeBool},
-				// Away during camp
-				{Field: "away_during_camp", Header: "Away During Camp", Type: FieldTypeBool},
-				{Field: "away_location", Header: "Away Location", Type: FieldTypeText},
-				{Field: "away_phone", Header: "Away Phone", Type: FieldTypeText},
-				{Field: "away_from_date", Header: "Away From Date", Type: FieldTypeText},
-				{Field: "away_return_date", Header: "Away Return Date", Type: FieldTypeText},
-				// Metadata
-				{Field: "form_filler", Header: "Form Filler", Type: FieldTypeText},
-				{Field: "board_member", Header: "Board Member", Type: FieldTypeBool},
-			},
-		},
+		// Household Demographics is absent too (owner ruling 2026-12-26): it held what families
+		// answered about their home and background, and no page in Kindred reads that table.
+		// Guarded by TestHouseholdDemographicsAreNeverExportedToSheets.
 	}
 }
 

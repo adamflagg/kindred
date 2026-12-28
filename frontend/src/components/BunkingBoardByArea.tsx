@@ -1,5 +1,5 @@
 import { useState, useTransition, useCallback, lazy, Suspense } from 'react'
-import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
+import type { DragEndEvent, DragStartEvent, pointerWithin } from '@dnd-kit/core'
 import {
   DndContext,
   DragOverlay,
@@ -7,12 +7,11 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
-  pointerWithin,
-  rectIntersection,
 } from '@dnd-kit/core'
 import { KIT_BTN2 } from '../kit/tokens'
 import { toast } from '../kit/toast'
 import type { Bunk, Camper, BunkWithCampers, DragItem } from '../types/app-types'
+import { DRAG_PICTURE, pointerWithinVisible, rectIntersectionVisible } from './boardCovers'
 import BunkCard from './BunkCard'
 import BunkSwapModal from './BunkSwapModal'
 import FloatingUnassignedBadge from './FloatingUnassignedBadge'
@@ -145,15 +144,16 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
   // Custom collision detection: pointer must be within a droppable
   // Falls back to rect intersection if pointer isn't directly over anything
   // This prevents "snapping" to the nearest valid bunk when dropping on invalid areas
+  // Neither sees a bunk through what covers it: the tab row, the list, a side panel (`boardCovers`)
   const customCollisionDetection = (args: Parameters<typeof pointerWithin>[0]) => {
     // First, try pointer-within (most precise - pointer must be inside droppable)
-    const pointerCollisions = pointerWithin(args)
+    const pointerCollisions = pointerWithinVisible(args)
     if (pointerCollisions.length > 0) {
       return pointerCollisions
     }
 
     // Fall back to rect intersection for edge cases
-    return rectIntersection(args)
+    return rectIntersectionVisible(args)
   }
 
   // Categorize bunks by area
@@ -690,7 +690,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
         </div>
 
         {/* Drag Overlay - Shows group members when dragging locked groups */}
-        <DragOverlay>
+        <DragOverlay className={DRAG_PICTURE}>
           {activeDragItem ? (
             <div className="relative">
               {/* Stacked cards for other group members (behind) */}

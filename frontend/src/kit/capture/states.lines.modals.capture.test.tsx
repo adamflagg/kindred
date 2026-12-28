@@ -15,6 +15,9 @@ const roles = vi.hoisted(
     query: { data: undefined, isLoading: true, error: null },
   })
 )
+vi.mock('../../hooks/usePermissionNames', () => ({
+  usePermissionNames: () => ({ data: undefined, isLoading: false }),
+}))
 vi.mock('../../hooks/useRoles', () => ({ useRoles: () => roles.query }))
 
 vi.mock('../../hooks/useApiWithAuth', () => ({

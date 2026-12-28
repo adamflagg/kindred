@@ -531,14 +531,3 @@ class Phase3DisambiguationService:
     def get_stats(self) -> dict[str, Any]:
         """Get disambiguation statistics"""
         return self._stats.copy()
-
-    def reset_stats(self) -> None:
-        """Reset statistics"""
-        self._stats = {
-            "total_processed": 0,
-            "successfully_disambiguated": 0,
-            "still_ambiguous": 0,
-            "failed": 0,
-            "no_match": 0,
-            "invalid_ai_output": 0,
-        }

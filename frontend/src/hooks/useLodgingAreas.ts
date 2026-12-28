@@ -27,6 +27,7 @@ export interface UseLodgingAreasResult {
   isSuccess: boolean
   isError: boolean
   error: Error | null
+  refetch: () => void
 }
 
 export function useLodgingAreas(): UseLodgingAreasResult {
@@ -50,5 +51,6 @@ export function useLodgingAreas(): UseLodgingAreasResult {
     isSuccess: query.isSuccess,
     isError: query.isError,
     error: query.error,
+    refetch: () => void query.refetch(),
   }
 }

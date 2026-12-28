@@ -29,7 +29,7 @@ from ..core.models import (
     RequestStatus,
     RequestType,
 )
-from ..data.cache import CacheManager, CacheMonitor
+from ..data.cache import CacheManager
 from ..data.cache.temporal_name_cache import TemporalNameCache
 from ..data.repositories.attendee_repository import AttendeeRepository
 from ..data.repositories.person_repository import PersonRepository
@@ -83,7 +83,6 @@ from ..shared.constants import (
     strip_na_prefix,
 )
 from ..shared.request_session import session_to_count_in
-from ..social.adapters import SocialGraphSignalsAdapter
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
 from ..validation.rules.self_reference import SelfReferenceRule
@@ -252,7 +251,6 @@ class RequestOrchestrator:
         # The same for every bunking session of the season, for a run of only some of them
         self._enrolled_sessions: dict[int, list[int]] = {}
         self._sessions_over: set[int] = set()
-        self._person_previous_year_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] previous year
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(self.pb)
@@ -674,22 +672,16 @@ class RequestOrchestrator:
             f"sessions {self.session_cm_ids} with AI provider {self.ai_config['provider']}"
         )
 
-        # Log cache configuration
-        if self.cache_monitor:
-            logger.info("Cache monitoring enabled")
-
     def _init_cache_system(self) -> None:
         """Initialize cache manager and temporal name cache.
 
         Cache configuration (`ai.cache.*`) was a phantom dict-key path in the
         AI config — it was never seeded as a PB row, so `CacheManager` always
-        ran with an empty config. Cache monitoring (`enable_monitoring`) was
-        likewise never reachable. Both lookups removed in the AI Config Phase 2
+        ran with an empty config. The lookup was removed in the AI Config Phase 2
         cleanup.
         """
 
         self.cache_manager = CacheManager({})
-        self.cache_monitor: CacheMonitor | None = None
 
         # Create temporal name cache for O(1) name lookups
         # Initialized lazily before Phase 2 resolution
@@ -740,9 +732,6 @@ class RequestOrchestrator:
           branch and always construct the filter. Pattern-matched from Cabin
           Capacity `mode`, Cabin Min Occupancy `enabled`, Grade Spread `mode`.
         """
-        # Social graph signals will be linked after social graph init
-        self.social_graph_signals: SocialGraphSignalsAdapter | None = None
-
         # Create native V2 conflict detector
         self.conflict_detector = ConflictDetector(
             config={},
@@ -770,14 +759,6 @@ class RequestOrchestrator:
         """
         # SocialGraph expects PocketBase - use the underlying client
         self.social_graph = SocialGraph(pb=self.pb, year=self.year, session_cm_ids=self.session_cm_ids)  # type: ignore[arg-type]
-
-        # Create adapter that wraps SocialGraph for social signal lookups
-        # Pass a getter so adapter always sees current _person_sessions
-        signals_adapter = SocialGraphSignalsAdapter(
-            self.social_graph, person_sessions_getter=lambda: self._person_sessions
-        )
-        # SocialGraphSignalsAdapter implements SocialGraphSignals interface via duck typing
-        self.social_graph_signals = signals_adapter
 
     def _init_resolution_pipeline(self) -> None:
         """Initialize resolution pipeline with strategies.
@@ -853,17 +834,9 @@ class RequestOrchestrator:
     def _load_person_sessions(self) -> None:
         """Load person_cm_id to session_cm_id mapping from attendees table.
 
-        Loads BOTH current year and previous year data:
-        - _person_sessions: current year sessions (for filtering/processing)
-        - _person_previous_year_sessions: previous year sessions (for disambiguation)
-
-        Session continuity is a strong signal - kids often return to the same session
-        year after year, and knowing prior session helps disambiguate names like
-        "Sarah from last year" to "Sarah who was in Session 2 last year".
-
         Raises:
             EnrollmentLoadError: If the sessions or attendees could not be read. A season with no
-                sessions or no enrollments is not a failure: both mappings stay empty.
+                sessions or no enrollments is not a failure: the mappings stay empty.
         """
         try:
             # Use DB-based session lookup for valid bunking sessions
@@ -878,7 +851,6 @@ class RequestOrchestrator:
             self._person_sessions = result["person_sessions"]
             self._enrolled_sessions = result["all_person_sessions"]
             self._sessions_over = result["sessions_over"]
-            self._person_previous_year_sessions = result["person_previous_year_sessions"]
             stats = result["stats"]
 
             # None of the requested sessions is a bunking session this season
@@ -892,13 +864,6 @@ class RequestOrchestrator:
                 f"{stats['total_enrollments']} current year enrollments "
                 f"(skipped {stats['filtered_count']} non-bunking)"
             )
-
-            if stats["prev_year_persons"] > 0:
-                logger.info(
-                    f"Loaded {stats['prev_year_persons']} persons with "
-                    f"{stats['prev_year_count']} previous year enrollments "
-                    f"(for session-based disambiguation)"
-                )
 
             if stats["multi_session_count"] > 0:
                 logger.info(
@@ -919,22 +884,6 @@ class RequestOrchestrator:
             self._enrolled_sessions.get(friend.cm_id, []),
             self._sessions_over,
         )
-
-    def get_previous_year_session(self, person_cm_id: int) -> int | None:
-        """Get the session a person attended in the previous year.
-
-        Used for session-based disambiguation when resolving names like
-        "Sarah from last year" - prioritizes Sarahs who were in the same
-        session as the requester last year.
-
-        Args:
-            person_cm_id: Person's CampMinder ID
-
-        Returns:
-            Session CM ID from previous year, or None if not found
-        """
-        sessions = self._person_previous_year_sessions.get(person_cm_id, [])
-        return sessions[0] if sessions else None
 
     async def process_requests(
         self,
@@ -1292,7 +1241,6 @@ class RequestOrchestrator:
                             all_candidates=candidates_trace,
                             pipeline_strategies_tried=list(rr_meta.get("pipeline_strategies_tried", [])),
                             staff_filtered=rr.method == "staff_filtered",
-                            hallucination_detected=bool(rr_meta.get("below_threshold")),
                             final_result=Phase2FinalResult(
                                 person_cm_id=rr.person.cm_id if rr.person else None,
                                 person_name=rr.person.full_name if rr.person else None,
@@ -1706,11 +1654,6 @@ class RequestOrchestrator:
             logger.info("=== Skipping Phase C target-reconcile (dry_run=True) ===")
         else:
             self._stats.update(reconcile_targets(self.pb, self.year))
-
-        # Log cache statistics if monitor is available
-        if self.cache_monitor:
-            self.cache_monitor.log_statistics()
-            self.cache_monitor.log_cache_recommendation()
 
         # Merge phase1_first_error into stats (kept separate for type safety)
         stats: dict[str, Any] = dict(self._stats)

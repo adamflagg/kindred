@@ -26,6 +26,15 @@ let mockRolesQuery: {
 vi.mock('../hooks/useRoles', () => ({
   useRoles: () => mockRolesQuery,
 }))
+// Not loaded unless a test says so: the menu then falls back to codes.
+let mockNames: { data: unknown; isLoading: boolean } = { data: undefined, isLoading: false }
+const namesAsked = vi.fn()
+vi.mock('../hooks/usePermissionNames', () => ({
+  usePermissionNames: (o: { enabled: boolean }) => {
+    namesAsked(o)
+    return mockNames
+  },
+}))
 
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { ViewAsSwitcher } from './ViewAsSwitcher'
@@ -35,6 +44,7 @@ const reload = vi.fn()
 
 beforeEach(() => {
   mockRolesQuery = { data: defaultRoles, isLoading: false, error: null }
+  mockNames = { data: undefined, isLoading: false }
   window.sessionStorage.clear()
   reload.mockClear()
   Object.defineProperty(window, 'location', {
@@ -172,6 +182,48 @@ describe('ViewAsSwitcher', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     openMenu()
     expect(screen.queryByLabelText('sheets.export')).toBeNull()
+  })
+
+  describe('permission names (#2955)', () => {
+    const perm = (codename: string, area: string, short: string) => ({ codename, area, short })
+    const NAMES = {
+      permissions: [
+        perm('metrics.geo', 'Analytics', 'Map data'),
+        perm('registration.manage', 'Manage tools', 'Registration settings'),
+        perm('sheets.export', 'Manage tools', 'Google Sheets export'),
+      ],
+    }
+
+    it('Custom and a role on hover name permissions as the Users page does', () => {
+      mockNames = { data: NAMES, isLoading: false }
+      renderAs({ isAdmin: true })
+      openMenu()
+      expect(screen.getByRole('button', { name: /^Registrar/ }).getAttribute('title')).toBe(
+        'Registration settings · Map data'
+      )
+      fireEvent.click(screen.getByRole('button', { name: /Custom/ }))
+      expect(screen.queryByLabelText('metrics.geo')).toBeNull()
+      fireEvent.click(screen.getByLabelText('Map data'))
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(readViewAs()).toMatchObject({ permissions: ['metrics.geo'] })
+    })
+
+    it('waits for the names instead of flashing codes', () => {
+      mockNames = { data: undefined, isLoading: true }
+      renderAs({ isAdmin: true })
+      openMenu()
+      expect(screen.getByRole('button', { name: /^Registrar/ }).getAttribute('title')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Custom/ }))
+      expect(screen.getByText('Loading permissions…')).toBeTruthy()
+      expect(screen.queryByLabelText('sheets.export')).toBeNull()
+    })
+
+    it('reads the names only once the menu is open', () => {
+      renderAs({ isAdmin: true })
+      expect(namesAsked).toHaveBeenLastCalledWith({ enabled: false })
+      openMenu()
+      expect(namesAsked).toHaveBeenLastCalledWith({ enabled: true })
+    })
   })
 
   it('picking No role stores an empty persona', () => {

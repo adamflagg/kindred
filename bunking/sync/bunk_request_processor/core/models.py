@@ -174,17 +174,6 @@ class Person:
         months = round((self.age - years) * 100)
         return years * 12 + months
 
-    def age_as_of(self, date: datetime) -> int:
-        """Calculate age as of a specific date"""
-        if not self.birth_date:
-            return 0
-
-        age = date.year - self.birth_date.year
-        # Adjust if birthday hasn't occurred yet this year
-        if (date.month, date.day) < (self.birth_date.month, self.birth_date.day):
-            age -= 1
-        return age
-
     @property
     def full_name(self) -> str:
         """Return first and last name"""
@@ -252,13 +241,7 @@ class Camper(Person):
 
     session: Session | None = None
     grade_completed: int | None = None  # Grade they just completed
-    campminder_age: Any | None = None  # CampMinderAge instance
     bunk: str | None = None
-
-    @property
-    def grade_entering(self) -> int | None:
-        """Grade they're entering (completed + 1)"""
-        return self.grade_completed + 1 if self.grade_completed is not None else None
 
 
 @dataclass
@@ -289,18 +272,6 @@ class ParsedRequest:
 
 
 @dataclass
-class ResolvedName:
-    """Result of name resolution attempt"""
-
-    original_name: str
-    matched_cm_id: int | None
-    matched_person: Person | None
-    confidence: float
-    resolution_method: str  # "exact", "fuzzy", "phonetic", etc.
-    alternate_matches: list[tuple[Person, float]]  # Other candidates with scores
-
-
-@dataclass
 class BunkRequest:
     """Final bunk request ready for persistence.
     This is what gets saved to the database.
@@ -317,15 +288,6 @@ class BunkRequest:
     year: int
     status: RequestStatus
     metadata: dict[str, Any]  # All tracking info
-
-    @property
-    def is_age_preference(self) -> bool:
-        """True iff this is an age-preference request (no target person).
-
-        Replaces the former stored `is_placeholder` flag, which was a redundant
-        boolean shadow of `request_type` — see #1245.
-        """
-        return self.request_type == RequestType.AGE_PREFERENCE
 
     # Promoted fields — written directly, not via metadata
     priority_keyword_detected: bool = False  # True only when raw_text had an explicit keyword (TG-3)
@@ -401,8 +363,3 @@ class ParseResult:
         if not self.parsed_requests:
             return None
         return self.parsed_requests[0]
-
-    @property
-    def request_count(self) -> int:
-        """Number of parsed requests"""
-        return len(self.parsed_requests)

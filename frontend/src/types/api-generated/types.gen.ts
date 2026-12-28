@@ -1976,6 +1976,10 @@ export type BudgetResponse = {
    */
   outside_grants_off_requests: number | null
   /**
+   * Awards Recorded
+   */
+  awards_recorded?: boolean
+  /**
    * As Of
    */
   as_of?: string | null
@@ -12417,23 +12421,23 @@ export type OutcomeRowOut = {
   /**
    * Accepted
    */
-  accepted: number
+  accepted: number | null
   /**
    * Accepted Amount
    */
-  accepted_amount: number
+  accepted_amount: number | null
   /**
    * Appealed
    */
-  appealed: number
+  appealed: number | null
   /**
    * Appealed Asked
    */
-  appealed_asked: number
+  appealed_asked: number | null
   /**
    * Waiting
    */
-  waiting: number
+  waiting: number | null
 }
 
 /**
@@ -15705,7 +15709,7 @@ export type ProgramRowOut = {
   /**
    * Total Awarded
    */
-  total_awarded: number
+  total_awarded: number | null
 }
 
 /**
@@ -15808,6 +15812,10 @@ export type ProgramsResponse = {
    * Requests Capped
    */
   requests_capped?: number
+  /**
+   * Awards Recorded
+   */
+  awards_recorded?: boolean
   request_set: RequestSetNote | null
   /**
    * Not Rebuilt
@@ -18807,27 +18815,27 @@ export type RoundBlockOut = {
   /**
    * Apps
    */
-  apps: number
+  apps: number | null
   /**
    * Requested
    */
-  requested: number
+  requested: number | null
   /**
    * Requested As Typed
    */
-  requested_as_typed?: number
+  requested_as_typed?: number | null
   /**
    * Asks
    */
-  asks: number
+  asks: number | null
   /**
    * Awarded
    */
-  awarded: number
+  awarded: number | null
   /**
    * Awarded Count
    */
-  awarded_count: number
+  awarded_count: number | null
   /**
    * Average Request
    */
@@ -21445,6 +21453,10 @@ export type StatisticsResponse = {
    * Outcomes
    */
   outcomes: Array<OutcomeRowOut>
+  /**
+   * Awards Recorded
+   */
+  awards_recorded?: boolean
   request_set: RequestSetNote | null
   /**
    * Not Rebuilt
@@ -21475,7 +21487,7 @@ export type StatisticsRowOut = {
   /**
    * Apps
    */
-  apps: number
+  apps: number | null
   /**
    * Cancelled
    */
@@ -21483,15 +21495,15 @@ export type StatisticsRowOut = {
   /**
    * Asked
    */
-  asked: number
+  asked: number | null
   /**
    * Asked As Typed
    */
-  asked_as_typed?: number
+  asked_as_typed?: number | null
   /**
    * Asks
    */
-  asks: number
+  asks: number | null
   /**
    * Average Ask
    */
@@ -21499,23 +21511,23 @@ export type StatisticsRowOut = {
   /**
    * Amount
    */
-  amount: number
+  amount: number | null
   /**
    * Decided
    */
-  decided: number
+  decided: number | null
   /**
    * Awarded
    */
-  awarded: number
+  awarded: number | null
   /**
    * Awarded Count
    */
-  awarded_count: number
+  awarded_count: number | null
   /**
    * Decided Count
    */
-  decided_count: number
+  decided_count: number | null
   /**
    * Average Award
    */
@@ -21523,7 +21535,7 @@ export type StatisticsRowOut = {
   /**
    * Live Asked
    */
-  live_asked: number
+  live_asked: number | null
   /**
    * Pct Of Ask
    */
@@ -22105,7 +22117,7 @@ export type TierAppealsRowOut = {
   /**
    * Appeals
    */
-  appeals: number
+  appeals: number | null
   /**
    * Round2 Max Pct
    */
@@ -22113,7 +22125,7 @@ export type TierAppealsRowOut = {
   /**
    * Round3 Awarded
    */
-  round3_awarded: number
+  round3_awarded: number | null
   /**
    * Appeal Rate
    */
@@ -24514,6 +24526,12 @@ export type WeekOption = {
    * Set on 'Priority Day 1' and the like: the forecast's `opening` param, sent instead of `day_offset`, since each earlier season is read at its own opening
    */
   opening?: 'priority' | 'early' | 'open' | null
+  /**
+   * Is Final
+   *
+   * The last choice, 'Final', in place of Today once the weeks have run out: who is enrolled now, asked for with neither `day_offset` nor `opening`
+   */
+  is_final?: boolean
 }
 
 /**

@@ -88,8 +88,9 @@ class PermissionInfo:
 
     `label` stands alone (drawers, chips); `short` is shown under its area
     heading, where the area already says "Camperships". Code, not data: these are
-    tied to routes and to what the code actually gates. Admins may override only
-    the description, in PocketBase (`permission_descriptions`).
+    tied to routes and to what the code actually gates. Admins may override the
+    description and `short`, in PocketBase (`permission_descriptions`); the browser
+    puts theirs in, and builds the longer form from it (`permissionNames.ts`).
     """
 
     label: str
@@ -177,5 +178,7 @@ ADMIN_ONLY_AREAS: tuple[str, ...] = (
     "Manage › Audit log",
     "Summer › Setup",
     "Summer › Debug",
+    "View as",
     "Role editing",
+    "Permission names and descriptions",
 )

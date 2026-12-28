@@ -2366,11 +2366,13 @@ export type PaymentMethodsRecord = {
 }
 
 export type PermissionDescriptionsRecord = {
-  base_description: string
+  base_description?: string
+  base_name?: string
   codename: string
   created: IsoAutoDateString
-  description: string
+  description?: string
   id: string
+  name?: string
   updated: IsoAutoDateString
 }
 

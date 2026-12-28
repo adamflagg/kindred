@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ViewAsPermissionPicker } from './ViewAsPermissionPicker'
 import { groupPermissions } from '../utils/permissionFamilies'
+import { permissionGroups } from '../utils/permissionNames'
 
 const ALL = [
   'bunking.manage',
@@ -33,7 +34,8 @@ describe('groupPermissions', () => {
 
 describe('ViewAsPermissionPicker', () => {
   const renderPicker = (selected: string[], onChange = vi.fn()) => {
-    render(<ViewAsPermissionPicker all={ALL} selected={selected} onChange={onChange} />)
+    const groups = permissionGroups(ALL, undefined)
+    render(<ViewAsPermissionPicker groups={groups} selected={selected} onChange={onChange} />)
     return onChange
   }
 
@@ -90,5 +92,28 @@ describe('ViewAsPermissionPicker', () => {
     const list = screen.getByTestId('view-as-permission-picker')
     expect(list.className).toContain('overflow-y-auto')
     expect(list.className).not.toContain('grid-cols-2')
+  })
+
+  it('shows names under their area, and ticks codes', () => {
+    const onChange = vi.fn()
+    const groups = [
+      { label: 'Summer and Weekend', permissions: [{ code: 'bunking.manage', name: 'Cabins' }] },
+      {
+        label: 'Camperships',
+        permissions: [
+          { code: 'financial_aid.view', name: 'Aid details' },
+          { code: 'financial_aid.casework', name: 'Casework' },
+        ],
+      },
+    ]
+    render(<ViewAsPermissionPicker groups={groups} selected={[]} onChange={onChange} />)
+    // Alone in its area, it is one row under its own name.
+    expect(screen.queryByLabelText('Summer and Weekend')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Cabins'))
+    expect(onChange).toHaveBeenLastCalledWith(['bunking.manage'])
+    fireEvent.click(screen.getByLabelText('Aid details'))
+    expect(onChange).toHaveBeenLastCalledWith(['financial_aid.view'])
+    fireEvent.click(screen.getByLabelText('Camperships'))
+    expect(onChange).toHaveBeenLastCalledWith(['financial_aid.casework', 'financial_aid.view'])
   })
 })

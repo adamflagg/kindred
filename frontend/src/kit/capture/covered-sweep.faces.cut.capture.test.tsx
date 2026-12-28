@@ -1,14 +1,10 @@
-// Capture proof for families `cut` and `type` (12b, commit A): the Requests grid session cell, the
-// Audit log's value wrap, clamp and mono notes, drawn from the UNMIGRATED code. Harnesses follow
-// RequestsGrid.test.tsx and AuditLogTab.test.tsx.
+// Capture proof for families `cut` and `type` (12b, commit A): the Audit log's value wrap, clamp and
+// mono notes, drawn from the UNMIGRATED code. The harness follows AuditLogTab.test.tsx.
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterAll, beforeAll, describe, it, vi } from 'vitest'
 
 import { AuditLogTab } from '../../components/admin/audit/AuditLogTab'
-import { GRID_ROWS } from '../../components/camperships/requests/gridFixtures'
-import { RequestsGrid } from '../../components/camperships/requests/RequestsGrid'
-import { filterRows, NO_FILTERS, requestView } from '../../components/camperships/requests/views'
 import type { AuditEntry, AuditPage } from '../../types/auditLog'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
@@ -51,36 +47,6 @@ describe('cut capture 12b and type capture 12b', () => {
   afterAll(() => {
     if (originalTz === undefined) delete process.env['TZ']
     else process.env['TZ'] = originalTz
-  })
-
-  it('cut: RequestsGrid.tsx:254 session cell', () => {
-    const view = requestView('all')
-    render(
-      <MemoryRouter>
-        <RequestsGrid
-          rows={filterRows(GRID_ROWS, view.key, NO_FILTERS)}
-          view={view}
-          showIds={false}
-          tickedSeason
-          today="2027-04-01"
-          csvFilename="camperships-requests-all-2027.csv"
-          highlighted={null}
-          onHighlight={vi.fn()}
-          links={{
-            href: (row) => `/aid/households/${String(row.household_cm_id)}`,
-            open: vi.fn(),
-            toPlace: (row) => `/aid/money/to-place?household=${String(row.household_cm_id)}`,
-          }}
-        />
-      </MemoryRouter>
-    )
-    expectFixture(
-      'cut',
-      'requests-grid-254',
-      snip(
-        Array.from(document.querySelectorAll('span.inline-block.max-w-full.truncate.align-bottom'))
-      )
-    )
   })
 
   it('cut and type: AuditLogTab.tsx:112,:117 value wrap and clamp, :155,:206,:247,:253 mono notes and blocks', () => {

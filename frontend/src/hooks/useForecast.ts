@@ -5,10 +5,14 @@ import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { ApiForecastPrograms } from '../types/api-types'
 import type { ForecastPoint, ForecastResponse } from '../types/forecast'
 
-/** How both reads ask for the picked point: a registration day, Day 1 of an opening, or now. */
+/** A picked point as both reads ask for it: a registration day, Day 1 of an opening, or neither for now, as Final is. */
+const asked = (point: ForecastPoint | undefined) =>
+  point == null || point === 'final' ? undefined : point
+
 function askAt(searchParams: URLSearchParams, point: ForecastPoint | undefined) {
-  if (point == null) return
-  searchParams.set(typeof point === 'string' ? 'opening' : 'day_offset', String(point))
+  const at = asked(point)
+  if (at === undefined) return
+  searchParams.set(typeof at === 'string' ? 'opening' : 'day_offset', String(at))
 }
 
 export function useForecast(
@@ -18,7 +22,7 @@ export function useForecast(
     sessionTypes?: string
     point?: ForecastPoint
     duration?: string | null | undefined
-    /** Hold the read: the picked opening is not known to be one of this season's yet. */
+    /** Hold the read: the picked opening or Final is not known to be one of this season's yet. */
     hold?: boolean
   }
 ) {
@@ -35,7 +39,7 @@ export function useForecast(
       year,
       params.sessionTypes,
       params.sessionCmId ?? undefined,
-      params.point ?? undefined,
+      asked(params.point),
       params.duration ?? undefined
     ),
     queryFn: async (): Promise<ForecastResponse> => {
@@ -62,7 +66,7 @@ export function useForecastPrograms(year: number, point: ForecastPoint, enabled:
   askAt(searchParams, point)
 
   return useQuery({
-    queryKey: queryKeys.forecastPrograms(year, point ?? undefined),
+    queryKey: queryKeys.forecastPrograms(year, asked(point)),
     queryFn: async (): Promise<ApiForecastPrograms> => {
       const response = await fetchWithAuth(`/api/metrics/forecast/programs?${searchParams}`)
       if (!response.ok) {

@@ -12,7 +12,11 @@ import {
   usePermissionDescriptions,
   useSaveDescription,
 } from '../../../hooks/usePermissionDescriptions'
-import type { ApiPermissionRegistry } from '../../../types/api-types'
+import {
+  nameProblem,
+  type NamedPermission,
+  type NamedPermissionRegistry,
+} from '../../../utils/permissionNames'
 import {
   canOpenUserDrawer,
   grantedVia,
@@ -28,12 +32,24 @@ import { UserDrawer } from './UserDrawer'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { KIT_FIELD_AREA } from '../../../kit/tokens'
+import { TEXT_LOOK } from '../../../kit/textLooks'
+import { KIT_FIELD, KIT_FIELD_AREA } from '../../../kit/tokens'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
 const LOOK = TABLE_LOOK.permissionsGrid
 
-type Entry = ApiPermissionRegistry['permissions'][number]
+type Entry = NamedPermission
+type Field = 'name' | 'description'
+
+/** What a refused save says about each field. */
+const WORDING_FIELDS = {
+  name: { label: 'Name', taken: 'another permission has this name' },
+  description: { label: 'Description' },
+  codename: {
+    label: 'Permission',
+    taken: 'another admin just changed this permission. Look at it again, then save',
+  },
+}
 
 const peopleLabel = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
 
@@ -58,18 +74,19 @@ function PermissionsBody({
   registry,
   url,
   reg,
-}: UsersPageProps & { reg: ApiPermissionRegistry }) {
+}: UsersPageProps & { reg: NamedPermissionRegistry }) {
   const { isAdmin, hasPermission } = usePermissions()
   const { user: currentUser } = useAuth()
   const overrides = usePermissionDescriptions()
   const save = useSaveDescription()
-  // A failed overrides query shows the defaults and offers no editing at all.
-  const canEdit = isAdmin && !overrides.isError
+  // An overrides query that failed, or is being asked again, shows the defaults and offers no editing at all.
+  const canEdit = isAdmin && !overrides.isError && overrides.data !== undefined
   const merged = mergeDescriptions(reg.permissions, overrides.data ?? [])
 
-  const [editing, setEditing] = useState<string | null>(null)
+  // One field of one permission at a time.
+  const [editing, setEditing] = useState<{ code: string; field: Field } | null>(null)
   const [draft, setDraft] = useState('')
-  const [rowError, setRowError] = useState<{ code: string; msg: string } | null>(null)
+  const [rowError, setRowError] = useState<{ code: string; field: Field; msg: string } | null>(null)
 
   // One "who holds it" card at a time, anchored to the count that opened it.
   const [holdersOf, setHoldersOf] = useState<{ code: string; anchor: HTMLElement } | null>(null)
@@ -101,38 +118,53 @@ function PermissionsBody({
     if (focus) focusRef.current?.scrollIntoView({ block: 'center' })
   }, [focus])
 
-  const startEdit = (m: MergedPermission<Entry>) => {
-    setEditing(m.entry.codename)
-    setDraft(m.description)
+  const startEdit = (m: MergedPermission<Entry>, field: Field) => {
+    setEditing({ code: m.entry.codename, field })
+    setDraft(field === 'name' ? m.entry.short : m.description)
     setRowError(null)
   }
-  const commit = (m: MergedPermission<Entry>) => {
-    const write = overrideWriteFor(m.entry, m.overrideId, draft)
-    if (write.kind === 'none') {
-      setEditing(null)
+  const cancel = () => {
+    setEditing(null)
+    setRowError(null)
+  }
+  const write = (
+    m: MergedPermission<Entry>,
+    field: Field,
+    text: string,
+    failed: (why: string) => string,
+    onSuccess?: () => void
+  ) => {
+    const change = overrideWriteFor(m, field, text)
+    setRowError(null)
+    if (change.kind === 'none') {
+      onSuccess?.()
       return
     }
-    setRowError(null)
-    save.mutate(write, {
-      onSuccess: () => setEditing(null),
+    save.mutate(change, {
+      ...(onSuccess && { onSuccess }),
       onError: (e: Error) =>
         setRowError({
           code: m.entry.codename,
-          msg: `Couldn't save: ${pbErrorText(e)}. Your wording is still here.`,
+          field,
+          msg: failed(pbErrorText(e, WORDING_FIELDS)),
         }),
     })
   }
-  const reset = (m: MergedPermission<Entry>) => {
-    if (!m.overrideId) return
-    setRowError(null)
-    save.mutate(
-      { kind: 'delete', id: m.overrideId },
-      {
-        onError: (e: Error) =>
-          setRowError({ code: m.entry.codename, msg: `Couldn't reset: ${pbErrorText(e)}.` }),
-      }
+  const commit = (m: MergedPermission<Entry>, field: Field) =>
+    write(
+      m,
+      field,
+      draft,
+      (why) => `Couldn't save: ${why}. Your wording is still here.`,
+      // Another edit may have been opened while this one was saving.
+      () =>
+        setEditing((open) =>
+          open?.code === m.entry.codename && open.field === field ? null : open
+        )
     )
-  }
+  // Another edit may be open, so a reset closes nothing.
+  const reset = (m: MergedPermission<Entry>, field: Field) =>
+    write(m, field, '', (why) => `Couldn't reset: ${why}.`)
 
   const areas = [...new Set([...reg.areas, ...reg.permissions.map((p) => p.area)])]
     .map((area) => ({ area, rows: merged.filter((m) => m.entry.area === area) }))
@@ -176,7 +208,13 @@ function PermissionsBody({
                 const focused = focus === code
                 const roles = grantedVia(code, data.roleLikes)
                 const holders = permissionHolders(code, data.users, data.held)
-                const isEditing = canEdit && editing === code
+                const isEditing = (field: Field) =>
+                  canEdit && editing?.code === code && editing.field === field
+                const errorOf = (field: Field) =>
+                  rowError?.code === code &&
+                  rowError.field === field && (
+                    <div className={`mt-1 text-xs ${TEXT_LOOK.warnText}`}>{rowError.msg}</div>
+                  )
                 return (
                   <div
                     key={code}
@@ -184,11 +222,47 @@ function PermissionsBody({
                     data-testid={`perm-${code}`}
                     className={`${GRID} ${LOOK.row} ${focused ? 'bg-primary/8 shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
                   >
-                    <div>
-                      <span className="text-sm font-semibold">{m.entry.short}</span>
+                    <div className="min-w-0">
+                      {isEditing('name') ? (
+                        <NameEditor
+                          value={draft}
+                          onChange={setDraft}
+                          problem={nameProblem(draft, code, reg.permissions)}
+                          pending={save.isPending}
+                          onSave={() => commit(m, 'name')}
+                          onCancel={cancel}
+                        />
+                      ) : (
+                        <div className="flex items-start gap-1.5">
+                          <span className="min-w-0 flex-1 text-sm font-semibold break-words">
+                            {m.entry.short}
+                          </span>
+                          {canEdit && (
+                            <EditGlyphs
+                              edit="Rename"
+                              reset={m.renamed ? 'Reset name to default' : null}
+                              pending={save.isPending}
+                              onEdit={() => startEdit(m, 'name')}
+                              onReset={() => reset(m, 'name')}
+                            />
+                          )}
+                        </div>
+                      )}
+                      {errorOf('name')}
                       <code className="text-muted-foreground block font-mono text-[11.5px]">
                         {code}
                       </code>
+                      {m.renamed && (
+                        // For everyone: the guide keeps the default names.
+                        <span className="text-muted-foreground block text-[11.5px]">
+                          Default name: {m.entry.default_short}
+                        </span>
+                      )}
+                      {canEdit && m.nameDefaultChanged && (
+                        <Chip shape="pill" tone="amber" className="mt-1">
+                          Default changed
+                        </Chip>
+                      )}
                       {m.entry.screens.length === 0 && (
                         <Chip shape="pill" tone="red" className="mt-1">
                           Not checked anywhere
@@ -196,7 +270,7 @@ function PermissionsBody({
                       )}
                     </div>
                     <div className="min-w-0">
-                      {isEditing ? (
+                      {isEditing('description') ? (
                         <div className="space-y-1.5">
                           <textarea
                             rows={3}
@@ -209,23 +283,16 @@ function PermissionsBody({
                               type="button"
                               className={KIT_BTN}
                               disabled={save.isPending}
-                              onClick={() => commit(m)}
+                              onClick={() => commit(m, 'description')}
                             >
                               <Check className="h-3.5 w-3.5" />
                               Save
                             </button>
-                            <button
-                              type="button"
-                              className={KIT_BTN2}
-                              onClick={() => {
-                                setEditing(null)
-                                setRowError(null)
-                              }}
-                            >
+                            <button type="button" className={KIT_BTN2} onClick={cancel}>
                               Cancel
                             </button>
                             <span className="text-muted-foreground text-[11.5px]">
-                              Shown to everyone on this tab and in the user drawer.
+                              Shown on this tab and in the role editor.
                             </span>
                           </div>
                         </div>
@@ -242,34 +309,18 @@ function PermissionsBody({
                               Default changed
                             </Chip>
                           )}
-                          {canEdit && m.overrideId && (
-                            <button
-                              type="button"
-                              aria-label="Reset to default"
-                              disabled={save.isPending}
-                              title="Reset to default"
-                              className={KIT_GLYPH_BTN}
-                              onClick={() => reset(m)}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </button>
-                          )}
                           {canEdit && (
-                            <button
-                              type="button"
-                              aria-label="Edit description"
-                              title="Edit description"
-                              className={KIT_GLYPH_BTN}
-                              onClick={() => startEdit(m)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
+                            <EditGlyphs
+                              edit="Edit description"
+                              reset={m.edited ? 'Reset to default' : null}
+                              pending={save.isPending}
+                              onEdit={() => startEdit(m, 'description')}
+                              onReset={() => reset(m, 'description')}
+                            />
                           )}
                         </div>
                       )}
-                      {rowError?.code === code && (
-                        <div className="mt-1 text-xs text-red-600">{rowError.msg}</div>
-                      )}
+                      {errorOf('description')}
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-dashed pt-1.5">
                         <span className="text-muted-foreground text-[10.5px] font-bold tracking-wider uppercase">
                           Find it in
@@ -354,5 +405,96 @@ function PermissionsBody({
         />
       )}
     </div>
+  )
+}
+
+/** The pencil, and before it the way back while an admin's own text stands. */
+function EditGlyphs({
+  edit,
+  reset,
+  pending,
+  onEdit,
+  onReset,
+}: {
+  edit: string
+  /** Its name, or null while the default shows. */
+  reset: string | null
+  pending: boolean
+  onEdit: () => void
+  onReset: () => void
+}) {
+  return (
+    <>
+      {reset && (
+        <button
+          type="button"
+          aria-label={reset}
+          disabled={pending}
+          title={reset}
+          className={KIT_GLYPH_BTN}
+          onClick={onReset}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={edit}
+        title={edit}
+        className={KIT_GLYPH_BTN}
+        onClick={onEdit}
+      >
+        <Pencil className="h-3.5 w-3.5" />
+      </button>
+    </>
+  )
+}
+
+/** The name, edited where it stands. Enter saves; a name it can't have says why and can't be saved. */
+function NameEditor({
+  value,
+  onChange,
+  problem,
+  pending,
+  onSave,
+  onCancel,
+}: {
+  value: string
+  onChange: (value: string) => void
+  problem: string | null
+  pending: boolean
+  onSave: () => void
+  onCancel: () => void
+}) {
+  const refused = pending || problem !== null
+  return (
+    <form
+      className="mb-1 space-y-1.5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!refused) onSave()
+      }}
+    >
+      <input
+        aria-label="Name"
+        autoFocus
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${KIT_FIELD} w-full`}
+      />
+      {problem && <div className={`text-xs ${TEXT_LOOK.warnText}`}>{problem}</div>}
+      <div className="flex items-center gap-2">
+        <button type="submit" className={KIT_BTN} disabled={refused}>
+          <Check className="h-3.5 w-3.5" />
+          Save
+        </button>
+        <button type="button" className={KIT_BTN2} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      <div className="text-muted-foreground text-[11.5px]">
+        Shown wherever this permission is listed. The guide keeps the default name.
+      </div>
+    </form>
   )
 }

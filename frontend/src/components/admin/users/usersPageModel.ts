@@ -6,6 +6,7 @@
  * user_roles row (prod has four) is never counted.
  */
 import { sortRows, type CellValue, type SortDir } from '../../../kit/table'
+import { tidyName } from '../../../utils/permissionNames'
 
 export type Bucket = 'admin' | 'exec' | 'other' | 'none'
 export const EXEC_SLUG = 'exec'
@@ -239,22 +240,28 @@ export function freshness(lastSeen: string, now: Date): Freshness {
   return ''
 }
 
-export interface RegistryEntry {
+interface RegistryEntry {
   codename: string
   description: string
+  default_short: string
 }
+/** One row per permission an admin changed. A blank name or description is not changed. */
 export interface OverrideRow {
   id: string
   codename: string
+  name: string
+  base_name: string
   description: string
   base_description: string
 }
 export interface MergedPermission<E extends RegistryEntry> {
   entry: E
   description: string
-  overrideId: string | null
+  override: OverrideRow | null
   edited: boolean
   defaultChanged: boolean
+  renamed: boolean
+  nameDefaultChanged: boolean
 }
 
 export function mergeDescriptions<E extends RegistryEntry>(
@@ -263,46 +270,46 @@ export function mergeDescriptions<E extends RegistryEntry>(
 ): Array<MergedPermission<E>> {
   const byCode = new Map(overrides.map((o) => [o.codename, o]))
   return entries.map((entry) => {
-    const o = byCode.get(entry.codename)
-    return o
-      ? {
-          entry,
-          description: o.description,
-          overrideId: o.id,
-          edited: true,
-          defaultChanged: o.base_description !== entry.description,
-        }
-      : {
-          entry,
-          description: entry.description,
-          overrideId: null,
-          edited: false,
-          defaultChanged: false,
-        }
+    const o = byCode.get(entry.codename) ?? null
+    const edited = Boolean(o?.description)
+    const renamed = Boolean(o?.name)
+    return {
+      entry,
+      description: o && edited ? o.description : entry.description,
+      override: o,
+      edited,
+      defaultChanged: edited && o?.base_description !== entry.description,
+      renamed,
+      nameDefaultChanged: renamed && o?.base_name !== entry.default_short,
+    }
   })
 }
 
+type OverrideValues = Partial<Omit<OverrideRow, 'id' | 'codename'>>
 export type OverrideWrite =
-  | { kind: 'create'; codename: string; description: string; base_description: string }
-  | { kind: 'update'; id: string; description: string; base_description: string }
-  | { kind: 'delete'; id: string }
+  | { kind: 'create'; codename: string; values: OverrideValues }
+  | { kind: 'update'; id: string; values: OverrideValues }
   | { kind: 'none' }
 
-/** Blank, or equal to the default, removes the override (Review Focus 2). */
+/**
+ * One edit of a permission's name or its description. Blank, or the default itself, goes back to the
+ * default (Review Focus 2). The other field is left alone. The row is never deleted: this list can be
+ * old, and another admin may have filled the other field since.
+ */
 export function overrideWriteFor(
-  entry: RegistryEntry,
-  existingId: string | null,
+  { entry, override }: Pick<MergedPermission<RegistryEntry>, 'entry' | 'override'>,
+  field: 'name' | 'description',
   text: string
 ): OverrideWrite {
-  const t = text.trim()
-  if (!t || t === entry.description)
-    return existingId ? { kind: 'delete', id: existingId } : { kind: 'none' }
-  return existingId
-    ? { kind: 'update', id: existingId, description: t, base_description: entry.description }
-    : {
-        kind: 'create',
-        codename: entry.codename,
-        description: t,
-        base_description: entry.description,
-      }
+  const base = field === 'name' ? entry.default_short : entry.description
+  const typed = field === 'name' ? tidyName(text) : text.trim()
+  const value = typed === base ? '' : typed
+  if (!value && !override?.[field]) return { kind: 'none' }
+  const values: OverrideValues = { [field]: value, [`base_${field}`]: value && base }
+  // The default name goes with every write but one that would clear the name's own "Default
+  // changed": the audit log names the permission by it, and only the page knows it.
+  if (field === 'name' || !override?.name) values.base_name = entry.default_short
+  return override
+    ? { kind: 'update', id: override.id, values }
+    : { kind: 'create', codename: entry.codename, values }
 }

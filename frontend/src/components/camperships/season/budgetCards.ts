@@ -222,7 +222,12 @@ function ledgerRow(
       ? null
       : {
           words:
-            unc == null ? (view.asOf.kind === 'past' ? '—' : '$0') : formatExactMoney(unc.amount),
+            unc == null
+              ? // Unknown on a past date, and where Posted itself is (a season never recorded by request)
+                view.asOf.kind === 'past' || cellValue(row, 'posted') === null
+                ? '—'
+                : '$0'
+              : formatExactMoney(unc.amount),
           href: opts.links ? confirmedHref(row, view) : null,
           ...(amber
             ? {

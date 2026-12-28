@@ -4,7 +4,6 @@ These tests define the correct behavior for our domain models
 based on the business rules documented in docs/bunk_request_business_rules.md"""
 
 import sys
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -17,33 +16,6 @@ sys.path.insert(0, str(project_root))
 
 class TestPerson:
     """Test the Person dataclass"""
-
-    def test_person_age_calculation(self):
-        """Test that Person can calculate age correctly"""
-        from bunking.sync.bunk_request_processor.core.models import Person
-
-        person = Person(cm_id=12345, first_name="John", last_name="Doe", birth_date=datetime(2010, 5, 15))
-
-        # Test age calculation
-        age = person.age_as_of(datetime(2024, 6, 1))
-        assert age == 14
-
-        # Test day before birthday
-        age = person.age_as_of(datetime(2024, 5, 14))
-        assert age == 13
-
-        # Test on birthday
-        age = person.age_as_of(datetime(2024, 5, 15))
-        assert age == 14
-
-    def test_person_age_calculation_no_birthdate(self):
-        """Test age calculation when birth_date is None"""
-        from bunking.sync.bunk_request_processor.core.models import Person
-
-        person = Person(cm_id=12345, first_name="John", last_name="Doe", birth_date=None)
-
-        age = person.age_as_of(datetime(2024, 6, 1))
-        assert age == 0
 
     def test_person_full_name(self):
         """Test full name formatting"""
@@ -290,7 +262,6 @@ class TestBunkRequest:
         assert request.is_first_requested
         assert request.year == 2025
         assert request.status == RequestStatus.RESOLVED
-        assert not request.is_age_preference
 
     def test_bunk_request_age_preference(self):
         """Test creating an age preference request (no requested_cm_id)"""
@@ -316,96 +287,6 @@ class TestBunkRequest:
 
         assert request.requested_cm_id is None
         assert request.request_type == RequestType.AGE_PREFERENCE
-
-    def test_bunk_request_is_age_preference_true_for_age_pref(self):
-        from bunking.sync.bunk_request_processor.core.models import (
-            BunkRequest,
-            RequestStatus,
-            RequestType,
-        )
-
-        request = BunkRequest(
-            requester_cm_id=12345,
-            requested_cm_id=None,
-            request_type=RequestType.AGE_PREFERENCE,
-            session_cm_id=1000002,
-            is_first_requested=False,
-            confidence_score=1.0,
-            source_field="ret_parent_socialize_with_best",
-            csv_position=0,
-            year=2025,
-            status=RequestStatus.RESOLVED,
-            metadata={"age_preference": "older"},
-        )
-        assert request.is_age_preference is True
-
-    def test_bunk_request_is_age_preference_false_for_person_requests(self):
-        from bunking.sync.bunk_request_processor.core.models import (
-            BunkRequest,
-            RequestStatus,
-            RequestType,
-        )
-
-        for rt in (RequestType.BUNK_WITH, RequestType.NOT_BUNK_WITH):
-            request = BunkRequest(
-                requester_cm_id=12345,
-                requested_cm_id=67890,
-                request_type=rt,
-                session_cm_id=1000002,
-                is_first_requested=False,
-                confidence_score=0.95,
-                source_field="bunk_request_form",
-                csv_position=0,
-                year=2025,
-                status=RequestStatus.RESOLVED,
-                metadata={},
-            )
-            assert request.is_age_preference is False
-
-
-class TestResolvedName:
-    """Test the ResolvedName dataclass"""
-
-    def test_resolved_name_successful(self):
-        """Test a successful name resolution"""
-        from bunking.sync.bunk_request_processor.core.models import Person, ResolvedName
-
-        matched_person = Person(cm_id=67890, first_name="Johnny", last_name="Smith")
-
-        alternate1 = Person(cm_id=11111, first_name="John", last_name="Smith")
-        alternate2 = Person(cm_id=22222, first_name="Jonathan", last_name="Smith")
-
-        resolved = ResolvedName(
-            original_name="Johnny Smith",
-            matched_cm_id=67890,
-            matched_person=matched_person,
-            confidence=0.95,
-            resolution_method="exact_match",
-            alternate_matches=[(alternate1, 0.80), (alternate2, 0.75)],
-        )
-
-        assert resolved.matched_cm_id == 67890
-        assert resolved.confidence == 0.95
-        assert resolved.resolution_method == "exact_match"
-        assert len(resolved.alternate_matches) == 2
-
-    def test_resolved_name_unresolved(self):
-        """Test an unresolved name"""
-        from bunking.sync.bunk_request_processor.core.models import ResolvedName
-
-        resolved = ResolvedName(
-            original_name="Unknown Person",
-            matched_cm_id=None,
-            matched_person=None,
-            confidence=0.0,
-            resolution_method="unresolved",
-            alternate_matches=[],
-        )
-
-        assert resolved.matched_cm_id is None
-        assert resolved.matched_person is None
-        assert resolved.confidence == 0.0
-        assert resolved.resolution_method == "unresolved"
 
 
 class TestSourceFromField:

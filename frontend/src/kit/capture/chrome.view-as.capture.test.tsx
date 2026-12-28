@@ -12,6 +12,9 @@ import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+vi.mock('../../hooks/usePermissionNames', () => ({
+  usePermissionNames: () => ({ data: undefined, isLoading: false }),
+}))
 vi.mock('../../hooks/useRoles', () => ({
   useRoles: () => ({
     data: [

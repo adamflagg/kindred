@@ -243,16 +243,6 @@ class CacheManager:
 
     # Convenience methods for common cache operations
 
-    def cache_parse_result(self, request_text: str, field_name: str, requester_cm_id: int, result: Any) -> None:
-        """Cache a parse result"""
-        key = f"parse:{requester_cm_id}:{field_name}:{hash(request_text)}"
-        self.set(key, result, "parse")
-
-    def get_cached_parse(self, request_text: str, field_name: str, requester_cm_id: int) -> Any | None:
-        """Get cached parse result"""
-        key = f"parse:{requester_cm_id}:{field_name}:{hash(request_text)}"
-        return self.get(key, "parse")
-
     def cache_resolution(self, name: str, requester_cm_id: int, session_cm_id: int, year: int, result: Any) -> None:
         """Cache a name resolution result"""
         key = f"res:{name.lower()}:{requester_cm_id}:{session_cm_id}:{year}"
@@ -262,13 +252,3 @@ class CacheManager:
         """Get cached resolution result"""
         key = f"res:{name.lower()}:{requester_cm_id}:{session_cm_id}:{year}"
         return self.get(key, "resolution")
-
-    def cache_person(self, person_cm_id: int, person_data: Any) -> None:
-        """Cache person data"""
-        key = f"person:{person_cm_id}"
-        self.set(key, person_data, "person")
-
-    def get_cached_person(self, person_cm_id: int) -> Any | None:
-        """Get cached person data"""
-        key = f"person:{person_cm_id}"
-        return self.get(key, "person")

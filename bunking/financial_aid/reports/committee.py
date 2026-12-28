@@ -40,7 +40,15 @@ from typing import Final, Literal
 
 from bunking.financial_aid.decisions import allocations
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import REPORT_ROUNDS, AsksBasis, ReportRequest, appeals, average, capped_ask
+from bunking.financial_aid.reports.facts import (
+    REPORT_ROUNDS,
+    AsksBasis,
+    ReportRequest,
+    appeals,
+    average,
+    capped_ask,
+    is_application,
+)
 from bunking.financial_aid.reports.history import LAST_REBUILT_SEASON, PHASES, ReportedFigure, ReportView
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.scenarios.committee import pct
@@ -436,7 +444,7 @@ def _counted(requests: Sequence[ReportRequest]) -> Counted:
 
 def native_applications(season: NativeSeason) -> list[ApplicationsRow]:
     pools: dict[str | None, list[ReportRequest]] = defaultdict(list)
-    applications = [r for r in season.requests if r.counts_as_received]  # a posted duplicate is no application
+    applications = [r for r in season.requests if is_application(r)]
     for request in applications:
         pools[request.pool].append(request)
     out: list[ApplicationsRow] = []
@@ -742,7 +750,7 @@ def typed_budget(year: int, typed: _Typed, stored: _Typed | None = None) -> list
 
 
 def native_appeals(season: NativeSeason) -> AppealsRow:
-    received = [r for r in season.requests if r.counts_as_received]
+    received = [r for r in season.requests if is_application(r)]
     applications = len(received)
     # Owner ruling (RULED 2026-10-02, appeals and cancellations): cancelled requests' Round 2/3 asks count, see `appeals`.
     appealed = len(appeals(received))

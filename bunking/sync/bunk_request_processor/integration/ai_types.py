@@ -6,20 +6,9 @@ Separated to avoid circular imports between ai_service, provider_factory, and pr
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import Any
 
 from ..core.models import ParsedRequest
-
-
-class ProviderType(Enum):
-    """Supported AI provider types.
-
-    Currently supports OpenAI (with SDK structured outputs) and Mock for testing.
-    """
-
-    OPENAI = "openai"
-    MOCK = "mock"  # For testing
 
 
 @dataclass

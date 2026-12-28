@@ -9,7 +9,13 @@ import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidBudget, ApiAidRulesDraft } from '../../../types/api-types'
-import { BUDGET, pastBudget, pastBudgetUnmasked, poolOverShare } from './budgetFixtures'
+import {
+  BUDGET,
+  pastBudget,
+  pastBudgetUnmasked,
+  poolOverShare,
+  unrecordedBudget,
+} from './budgetFixtures'
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import { rulesDraft } from './rules/rulesFixtures'
 import { SeasonChromeContext } from './seasonChrome'
@@ -1057,5 +1063,50 @@ describe('the shots against the mock (10-10)', () => {
       'Needs an offer:',
       'Pending approval:',
     ])
+  })
+})
+
+describe('a season whose awards were never recorded by request (owner 232)', () => {
+  beforeEach(() => {
+    year = 2025
+    read = { data: unrecordedBudget(), isLoading: false, error: null }
+  })
+  afterEach(() => {
+    year = 2027
+  })
+
+  it('draws a dash for every figure of what was given, never $0, and links Year over year', () => {
+    renderAt('/aid/season/rounds-budget?year=2025&open=lines:stands,lines:demand')
+    const foot = document.querySelector('[data-ledger="foot"]') as HTMLElement
+    expect([...foot.querySelectorAll('td')].slice(1).map((td) => td.textContent)).toEqual(
+      Array.from({ length: 6 }, () => '—')
+    )
+    const demand = screen.getByTestId('forward-demand')
+    expect(demand).not.toHaveTextContent('$')
+    expect(screen.queryByText(/\$0/)).toBeNull()
+    const line = screen.getByTestId('awards-not-recorded')
+    expect(within(line).getByRole('link', { name: 'Year over year ›' })).toHaveAttribute(
+      'href',
+      '/aid/reports/year-over-year?year=2025'
+    )
+  })
+
+  it('says so in the CSV too', async () => {
+    render(
+      <MemoryRouter>
+        <RoundsBudgetCsv />
+      </MemoryRouter>
+    )
+    download.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(download.mock.calls[0]?.[0]).toContain(
+      "Awards for 2025 weren't recorded request by request"
+    )
+  })
+
+  it('says nothing on a season with awards', () => {
+    read = { data: BUDGET, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget')
+    expect(screen.queryByTestId('awards-not-recorded')).toBeNull()
   })
 })

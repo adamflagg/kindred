@@ -271,24 +271,38 @@ export async function deleteLodgingAlias(id: string): Promise<void> {
 // ── Ingest work queue ─────────────────────────────────────────────────────────
 
 /**
- * The open unresolved-cabin-name queue.
+ * The open unresolved-cabin-name queue: the season asked for and the one before it.
  *
- * Filtered to `kind = "unresolved_alias"` because the other six kinds
- * (ambiguous sessions, unknown parties, write failures…) are not fixable by
- * mapping a name to a unit, and mixing them into this list would offer staff
- * an action that cannot resolve the row.
- */
-/**
- * Already wrong before this change: `lodging_ingest_issues` has carried a
- * required `year` since 1500000122 and this read never used it. With one
- * season loaded that was invisible; the moment lodging_units.year exists this
- * queue would show every season's unresolved cabin names in one list.
+ * Both, because a name typed last season leaves its guest without a cabin there, and in autumn
+ * the header already stands on the new season, where nobody would see it (owner ruling
+ * 2026-12-26, kindred#2762). With the header on the current season, those are the two seasons the
+ * nightly keeps up to date.
+ *
+ * Filtered to `kind = "unresolved_alias"` because the other kinds (ambiguous sessions, unknown
+ * parties, write failures…) are not fixable by mapping a name to a unit, and mixing them into
+ * this list would offer staff an action that cannot resolve the row. Names only cancelled people
+ * typed are left out by the sync itself: a row names no party.
  */
 export async function listUnresolvedAliasIssues(year: number): Promise<LodgingIngestIssueRecord[]> {
   return pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
-    filter: `year = ${year} && kind = "unresolved_alias" && is_resolved = false`,
-    sort: '-occurrences,raw_value',
+    filter: `(year = ${year} || year = ${year - 1}) && kind = "unresolved_alias" && is_resolved = false`,
+    sort: '-year,-occurrences,raw_value',
   })
+}
+
+/**
+ * Tick the other open rows of a name that one alias now answers: the same name in the other
+ * season, or typed in the other question. The server replays each tick and opens a row again when
+ * the alias does not resolve in its season. One that fails stays open for the nightly; the mapping
+ * the staffer asked for is saved by now and stands.
+ */
+async function resolveWithAlias(ids: readonly string[], aliasId: string): Promise<void> {
+  for (const id of ids) {
+    await pb
+      .collection(INGEST_ISSUES)
+      .update(id, { is_resolved: true, resolved_alias: aliasId })
+      .catch(() => undefined)
+  }
 }
 
 /**
@@ -313,7 +327,13 @@ export async function mapUnresolvedAlias(
   queueId: string,
   aliasString: string,
   unitIds: string[],
-  options: { validFromYear?: number; validToYear?: number; sourceField?: string } = {}
+  options: {
+    validFromYear?: number
+    validToYear?: number
+    sourceField?: string
+    /** Other open rows this alias answers too. */
+    alsoResolve?: readonly string[]
+  } = {}
 ): Promise<LodgingAliasRecord> {
   if (unitIds.length === 0) {
     throw new Error('Map the cabin name to at least one unit before saving.')
@@ -337,6 +357,7 @@ export async function mapUnresolvedAlias(
       .catch(() => undefined)
     throw error
   }
+  await resolveWithAlias(options.alsoResolve ?? [], alias.id)
   return alias
 }
 
@@ -352,7 +373,8 @@ export async function mapUnresolvedAlias(
 export async function extendAliasForIssue(
   queueId: string,
   alias: LodgingAliasRecord,
-  years: { from: number; to: number }
+  years: { from: number; to: number },
+  alsoResolve: readonly string[] = []
 ): Promise<void> {
   await pb.collection(ALIASES).update(alias.id, {
     valid_from_year: years.from,
@@ -373,6 +395,7 @@ export async function extendAliasForIssue(
       .catch(() => undefined)
     throw error
   }
+  await resolveWithAlias(alsoResolve, alias.id)
 }
 
 /**

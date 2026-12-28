@@ -22,7 +22,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useJotformForms, useJotformQueue } from '../../../hooks/useJotformAdmin'
 import { sessionName } from '../../../utils/sessionName'
 import { isFamilyAdultSessionType } from '../../../utils/sessionTypePredicates'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { JotformFormCard } from './JotformFormCard'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
@@ -40,23 +40,39 @@ const JotformQueue = lazy(() => import('./JotformQueue').then((m) => ({ default:
  * reviewed. Addressed by CampMinder id, which the weekend route resolves as
  * readily as a slug, so this tab needs no weekend list of its own.
  */
-function RequestsLink({ sessionCmId, needsAGuest }: { sessionCmId: number; needsAGuest: number }) {
+function RequestsLink({
+  sessionCmId,
+  queue,
+}: {
+  sessionCmId: number
+  queue: ReturnType<typeof useJotformQueue>
+}) {
   const { search } = useLocation()
-  const count =
-    needsAGuest === 0
-      ? 'No filings need a guest.'
-      : `${String(needsAGuest)} ${needsAGuest === 1 ? 'filing needs' : 'filings need'} a guest.`
   return (
-    <p data-testid="jotform-requests-link" className="text-muted-foreground text-sm">
-      {`${count} `}
-      <Link
-        to={keepSeason(`/weekend/${String(sessionCmId)}/requests`, search)}
-        className="text-primary font-semibold hover:underline"
-      >
-        Review filings on the weekend&apos;s Requests tab
-      </Link>
-    </p>
+    <div>
+      {queue.error && (
+        <FailedLine onRetry={() => void queue.refetch()}>
+          {queue.data ? undefined : 'The filings that need a guest could not be loaded.'}
+        </FailedLine>
+      )}
+      <p data-testid="jotform-requests-link" className="text-muted-foreground text-sm">
+        {/* No number until the list is here: "none" would be a guess. */}
+        {queue.data &&
+          `${needAGuest((queue.data.unmatched ?? []).filter((item) => item.session_cm_id === sessionCmId).length)} `}
+        <Link
+          to={keepSeason(`/weekend/${String(sessionCmId)}/requests`, search)}
+          className="text-primary font-semibold hover:underline"
+        >
+          Review filings on the weekend&apos;s Requests tab
+        </Link>
+      </p>
+    </div>
   )
+}
+
+function needAGuest(count: number): string {
+  if (count === 0) return 'No filings need a guest.'
+  return `${String(count)} ${count === 1 ? 'filing needs' : 'filings need'} a guest.`
 }
 
 export function JotformPanel() {
@@ -148,14 +164,7 @@ export function JotformPanel() {
                   />
                 </Suspense>
               ) : (
-                <RequestsLink
-                  sessionCmId={row.session_cm_id}
-                  needsAGuest={
-                    (queue.data?.unmatched ?? []).filter(
-                      (item) => item.session_cm_id === row.session_cm_id
-                    ).length
-                  }
-                />
+                <RequestsLink sessionCmId={row.session_cm_id} queue={queue} />
               )}
             </div>
           )

@@ -12,6 +12,7 @@ import NewScenarioModal from '../../components/NewScenarioModal'
 import OptimizeBunksButton from '../../components/OptimizeBunksButton'
 import SplitRequestModal from '../../components/SplitRequestModal'
 import { ViewAsPermissionPicker } from '../../components/ViewAsPermissionPicker'
+import { permissionGroups } from '../../utils/permissionNames'
 import { SolverFiltersBar } from '../../pages/summer/SolverDebugPage/SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solverColumns'
 import type { BunkWithCampers } from '../../types/app-types'
@@ -143,12 +144,10 @@ describe('checkbox capture: summer', () => {
   it('ViewAsPermissionPicker.some', () => {
     const { container } = render(
       <ViewAsPermissionPicker
-        all={[
-          'bunking.manage',
-          'financial_aid.casework',
-          'financial_aid.rules',
-          'financial_aid.view',
-        ]}
+        groups={permissionGroups(
+          ['bunking.manage', 'financial_aid.casework', 'financial_aid.rules', 'financial_aid.view'],
+          undefined
+        )}
         selected={['financial_aid.rules']}
         onChange={vi.fn()}
       />

@@ -97,10 +97,24 @@ def _access(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     return f"edited the account {target}"
 
 
+def _permission(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
+    """An admin's own name or words for a permission. A row from before names is always about the words."""
+    called = _said(detail.get("called")) or entry.target_label or entry.record_id
+    name, words = _said(detail.get("name")), _said(detail.get("description"))
+    if not name:
+        return f"{words or ('reset' if entry.action == 'delete' else 'reworded')} the description of {called}"
+    did = (
+        f"renamed {called} to {_said(detail.get('renamed_to'))}"
+        if name == "renamed"
+        else f"{name} the name of {called}"
+    )
+    return f"{did} and {words} its description" if words else did
+
+
 def _roles(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
-    target = entry.target_label or entry.record_id
     if entry.collection == "permission_descriptions":
-        return f"{'reset' if entry.action == 'delete' else 'reworded'} the description of {target}"
+        return _permission(entry, detail)
+    target = entry.target_label or entry.record_id
     # Only a deletion lists its holders, and only since the server began to.
     held_by = detail.get("held_by")
     held = f", held by {', '.join(_said(name) for name in held_by) or 'no one'}" if isinstance(held_by, list) else ""

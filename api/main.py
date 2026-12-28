@@ -280,7 +280,7 @@ def create_app() -> FastAPI:
     async def get_permission_registry(user: AuthUser = Depends(get_current_user)) -> PermissionRegistryResponse:
         """The permission registry the Users page explains RBAC from.
 
-        Code defaults only: admin wording overrides are a PocketBase collection
+        Code defaults only: admins' own names and wording are a PocketBase collection
         the browser merges. Any authenticated user can read this.
         """
         ordered = [code for area in PERMISSION_AREAS for code, info in PERMISSION_INFO.items() if info.area == area]

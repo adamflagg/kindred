@@ -193,7 +193,9 @@ def test_the_statistics_note_texts_are_the_approved_mocks() -> None:
     assert BY_KEY["apps"].text.startswith(
         "Apps: requests received (camper × session; household × session for Family Camp)"
     )
-    assert BY_KEY["apps"].text.endswith("Refused duplicates are left out.")
+    assert BY_KEY["apps"].text.endswith(
+        "Refused duplicates and the camp's match alone, with no aid form, are left out."  # owner 234
+    )
     assert BY_KEY["pct_of_ask"].text.startswith("% of ask: awarded $ ÷ the live requests' in-budget asks.")
     assert "Incl. grants adds outside grants and fully funded rounds to both sides" in BY_KEY["pct_of_ask"].text
     assert BY_KEY["decided_not_offered"].term == "Not yet offered"
@@ -203,7 +205,8 @@ def test_the_statistics_note_texts_are_the_approved_mocks() -> None:
 
 def test_the_year_over_year_note_texts_are_the_approved_mock() -> None:
     """Approved final mock reports-yoy.html: the six shortened notes, each opening with its term. Awarded also says
-    where the seasons through 2025 come from, and so does r (owner 2026-12-23: their awards show here)."""
+    where the seasons through 2025 come from, and so does r (owner 2026-12-23: their awards show here), and
+    Applications that the camp's match alone is none (owner 234, 2026-12-27)."""
     assert BY_KEY["finance_budget"].text == (
         "Budget: {camp}'s own Total FA budget, as finance and the board approved it. Only the total is hard; "
         "the pool split is finance's soft setting."
@@ -213,8 +216,8 @@ def test_the_year_over_year_note_texts_are_the_approved_mock() -> None:
         "camp's own aid only, never Total Awards Granted: outside grants are left out."
     )
     assert BY_KEY["committee_apps"].text == (
-        "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
-        "Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, as "
+        "Applications: camper × session (household × session for Family Camp), cancelled ones included, the camp's "
+        "match alone left out. Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, as "
         "Statistics does. An r season's asks are as typed."
     )
     assert BY_KEY["as_reported"].text == (

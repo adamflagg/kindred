@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import type { RecordModel } from 'pocketbase'
 import type { Role, UserRole } from '../../../types/rbac'
+import { withPermissionNames } from '../../../utils/permissionNames'
 import type { ApiPermissionRegistry } from '../../../types/api-types'
 import { rolesByUser } from './usersPageModel'
 import type { UsersPageProps } from './types'
@@ -171,7 +172,7 @@ export function makeProps(
       refetch: vi.fn(),
     },
     registry: {
-      data: REGISTRY,
+      data: withPermissionNames(REGISTRY, []),
       isLoading: false,
       error: null,
     } as unknown as UsersPageProps['registry'],

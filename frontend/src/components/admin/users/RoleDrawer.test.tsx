@@ -3,7 +3,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { makeProps } from './testFixtures'
+import { ClientResponseError } from 'pocketbase'
+import { makeProps, REGISTRY } from './testFixtures'
+import { withPermissionNames } from '../../../utils/permissionNames'
 import { KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { queryKeys } from '../../../utils/queryKeys'
 
@@ -190,6 +192,26 @@ describe('RoleDrawer', () => {
     expect(screen.getByText("Give and remove other staff's roles.")).toBeInTheDocument()
   })
 
+  it('names a permission as an admin named it: the list, the editor and who gains it', async () => {
+    renderRoleDrawer('r-fin', {
+      mutate: (p) => {
+        const names = [
+          { codename: 'financial_aid.view', name: 'Aid details' },
+          { codename: 'sheets.export', name: 'Spreadsheets' },
+        ]
+        p.registry = { ...p.registry, data: withPermissionNames(REGISTRY, names) }
+        p.data.roles.find((r) => r.id === 'r-fin')!.permissions = ['sheets.export']
+      },
+    })
+    expect(screen.getByTestId('role-drawer')).toHaveTextContent('Spreadsheets')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Aid details/ }))
+    const footer = screen.getByTestId('role-footer')
+    expect(footer).toHaveTextContent('+ Aid details')
+    expect(footer).toHaveTextContent('Camperships: aid details:')
+    expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/family detail/i)
+  })
+
   it('does not badge a system role in the title', () => {
     renderRoleDrawer('r-bunk')
     expect(screen.queryByText(/^System$/)).not.toBeInTheDocument()
@@ -298,6 +320,25 @@ describe('RoleDrawer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText(/Couldn't save: Server said no/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /Google Sheets export/ })).toBeChecked()
+  })
+
+  const refusedField = (field: string, code: string, message: string) =>
+    new ClientResponseError({
+      status: 400,
+      response: { message: 'Failed to update record.', data: { [field]: { code, message } } },
+    })
+
+  it.each([
+    ['name', 'validation_not_unique', 'Value must be unique.', 'another role has this name'],
+    ['name', 'validation_required', 'Cannot be blank.', 'the role needs a name'],
+    ['permissions', 'validation_required', 'Cannot be blank.', 'no permissions are chosen'],
+  ])('a save refused over its %s (%s) says so', async (field, code, message, says) => {
+    update.mockRejectedValue(refusedField(field, code, message))
+    renderRoleDrawer('r-exec')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Google Sheets export/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText(new RegExp(`Couldn't save: ${says}\\.`))).toBeInTheDocument()
   })
 
   it('keeps the delete box and says so when a delete fails', async () => {

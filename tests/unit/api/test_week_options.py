@@ -6,7 +6,7 @@ Used for rekeying the forecast page from calendar-date snapshots to
 week-relative offsets.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -16,8 +16,9 @@ from api.services.forecast_service import ForecastService
 
 
 def weekly(options: list[WeekOption]) -> list[WeekOption]:
-    """The weekly options and Today. Day 1 of each opening sits among them (test_forecast_enrolled_days.py)."""
-    return [o for o in options if o.opening is None]
+    """The weekly options and Today. Day 1 of each opening sits among them (test_forecast_enrolled_days.py), and Final
+    after them (TestWeekOptionsFinal)."""
+    return [o for o in options if o.opening is None and not o.is_final]
 
 
 @pytest.fixture
@@ -311,3 +312,36 @@ class TestWeekOptionsPastSeason:
 
         today_entries = [o for o in result if o.is_today]
         assert len(today_entries) == 1
+
+
+@pytest.mark.asyncio
+class TestWeekOptionsFinal:
+    """Ruling 227 (owner, 2026-12-27): one last choice, Final, for the sign-ups after the last week."""
+
+    ANCHOR = date(2025, 11, 12)
+    LAST_DAY = date(2026, 8, 25)  # the end of week 41
+
+    async def options(self, service: ForecastService, repo: AsyncMock, today: date) -> list[WeekOption]:
+        repo.fetch_registration_dates.return_value = {"priority_reg_date": self.ANCHOR.isoformat()}
+        return await service.get_week_options(year=2026, today=today)
+
+    async def test_it_is_the_last_choice_once_the_weeks_have_run_out(self, service, mock_repository):
+        mock_repository.has_pre_anchor_enrollments.return_value = True
+        found = await self.options(service, mock_repository, date(2026, 12, 27))
+
+        assert [o.label for o in found if o.is_final] == ["Final"]
+        assert found[-1].is_final
+        assert found[-2].week_number == 0
+        assert not found[-1].is_today
+
+    async def test_it_takes_over_the_day_after_today_goes(self, service, mock_repository):
+        last = await self.options(service, mock_repository, self.LAST_DAY)
+        after = await self.options(service, mock_repository, self.LAST_DAY + timedelta(days=1))
+
+        assert (last[0].is_today, any(o.is_final for o in last)) == (True, False)
+        assert (after[0].is_today, any(o.is_final for o in after)) == (False, True)
+
+    async def test_no_week_changes_with_it(self, service, mock_repository):
+        found = await self.options(service, mock_repository, date(2026, 12, 27))
+
+        assert [(o.week_number, o.day_offset) for o in weekly(found)] == [(n, n * 7 - 1) for n in range(41, 0, -1)]

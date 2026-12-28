@@ -2055,9 +2055,9 @@ class LodgingRepository:
 
         The YEAR filter is not optional. `lodging_ingest_issues` has carried a
         required `year` since 1500000122; without it this count absorbs every
-        season's unmapped cabin names, disagreeing with the year-scoped
-        Unresolved names queue underneath the same header. Same defect, same
-        fix, as `listUnresolvedAliasIssues` in `lodgingCrud.ts`.
+        season's unmapped cabin names. A weekend counts its own season only; the
+        Unresolved names tab in Setup also lists the season before
+        (`listUnresolvedAliasIssues` in `lodgingCrud.ts`, kindred#2762).
 
         Deliberately NOT cached, despite being year-scoped like the four in
         lodging_cache.py (kindred#1963). The ROW is ingest-written, but

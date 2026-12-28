@@ -39,22 +39,24 @@ export interface UseLodgingUnitsOptions {
    * that only needs it while its own editor is open (kindred#2154).
    */
   enabled?: boolean
+  /** Another season's units than the one picked in the header. */
+  year?: number
 }
 
 export function useLodgingUnits(options: UseLodgingUnitsOptions = {}): UseLodgingUnitsResult {
-  const { enabled = true } = options
-  const currentYear = useYear()
+  const pickedYear = useYear()
+  const { enabled = true, year = pickedYear } = options
 
   const query = useQuery({
-    queryKey: queryKeys.lodgingUnits(currentYear),
+    queryKey: queryKeys.lodgingUnits(year),
     ...userDataOptions,
-    queryFn: () => listLodgingUnits(currentYear),
+    queryFn: () => listLodgingUnits(year),
     // CurrentYearContext returns the literal 0 until the backend supplies the
     // configured year, and PocketBase answers `year = 0` with a successful
     // `200 []` rather than an error — without this gate a cold load renders a
     // false empty state. The caller-supplied `enabled` is ANDed on top, never
     // in place of it.
-    enabled: enabled && currentYear > 0,
+    enabled: enabled && year > 0,
   })
 
   return {

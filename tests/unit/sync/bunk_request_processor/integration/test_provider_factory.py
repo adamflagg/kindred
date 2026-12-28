@@ -15,15 +15,12 @@ project_root = test_dir.parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from bunking.sync.bunk_request_processor.integration.ai_service import (
-    AIProvider,
     AIRequestContext,
     AIServiceConfig,
-    ParsedResponse,
 )
 from bunking.sync.bunk_request_processor.integration.provider_factory import (
     MockProvider,
     ProviderFactory,
-    create_provider,
 )
 
 
@@ -34,7 +31,7 @@ class TestProviderFactory:
         """Test creating a mock provider"""
         config = AIServiceConfig(provider="mock", model="test-model")
 
-        provider = create_provider(config)
+        provider = ProviderFactory().create(config)
 
         assert isinstance(provider, MockProvider)
         assert provider.name == "mock"
@@ -45,7 +42,7 @@ class TestProviderFactory:
 
         config = AIServiceConfig(provider="openai", model="gpt-4o-mini", api_key="test-key")
 
-        provider = create_provider(config)
+        provider = ProviderFactory().create(config)
 
         assert isinstance(provider, OpenAIProvider)
 
@@ -54,21 +51,21 @@ class TestProviderFactory:
         config = AIServiceConfig(provider="anthropic", model="claude-3-sonnet", api_key="test-key")
 
         with pytest.raises(ValueError, match="Unsupported provider"):
-            create_provider(config)
+            ProviderFactory().create(config)
 
     def test_unsupported_provider_ollama(self):
         """Test that ollama is no longer supported"""
         config = AIServiceConfig(provider="ollama", model="llama2")
 
         with pytest.raises(ValueError, match="Unsupported provider"):
-            create_provider(config)
+            ProviderFactory().create(config)
 
     def test_invalid_provider_type(self):
         """Test error on invalid provider type"""
         config = AIServiceConfig(provider="invalid", model="test")
 
         with pytest.raises(ValueError, match="Unsupported provider"):
-            create_provider(config)
+            ProviderFactory().create(config)
 
     def test_missing_api_key(self):
         """Test OpenAIProvider factory raises error for missing API key"""
@@ -80,7 +77,7 @@ class TestProviderFactory:
         )
 
         with pytest.raises(ValueError, match="API key is required"):
-            create_provider(config)
+            ProviderFactory().create(config)
 
     def test_provider_from_environment(self):
         """Test loading provider config from environment"""
@@ -130,36 +127,6 @@ class TestProviderFactory:
         assert isinstance(provider, OpenAIProvider)
         assert provider.reasoning_summary is requested
 
-    def test_provider_factory_registry(self):
-        """Test provider factory registry"""
-        factory = ProviderFactory()
-
-        # Only mock is in the providers dict (openai/anthropic route to OpenAIProvider)
-        assert "mock" in factory.providers
-
-        # Register custom provider
-        class CustomProvider(AIProvider):
-            @property
-            def name(self) -> str:
-                return "custom"
-
-            async def parse_request(self, request_text: str, context: AIRequestContext) -> ParsedResponse:  # type: ignore[empty-body]
-                ...
-
-            async def disambiguate(self, parsed_request, context): ...
-
-            async def batch_parse_requests(self, requests):
-                pass
-
-            def get_token_usage(self):
-                pass
-
-            async def health_check(self):
-                pass
-
-        factory.register_provider("custom", CustomProvider)
-        assert "custom" in factory.providers
-
     def test_provider_config_validation(self):
         """Test provider-specific config validation"""
         # Test with mock provider - empty model should work
@@ -167,7 +134,7 @@ class TestProviderFactory:
             provider="mock",
             model="",
         )
-        provider = create_provider(config)
+        provider = ProviderFactory().create(config)
         assert isinstance(provider, MockProvider)
 
 

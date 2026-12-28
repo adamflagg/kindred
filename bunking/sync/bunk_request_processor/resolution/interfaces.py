@@ -50,26 +50,6 @@ class ResolutionResult:
         """Check if multiple candidates were found"""
         return len(self.candidates or []) > 1
 
-    @property
-    def needs_review(self) -> bool:
-        """Check if manual review is needed"""
-        metadata = self.metadata or {}
-        return (
-            self.is_ambiguous
-            or (self.is_resolved and self.confidence < 0.8)
-            or bool(metadata.get("below_threshold", False))
-        )
-
-    @property
-    def is_impossible(self) -> bool:
-        """Check if request is impossible to satisfy.
-
-        This means we found an exact match but the target person
-        is in a different session, so bunking together is impossible.
-        """
-        metadata = self.metadata or {}
-        return bool(metadata.get("impossible", False))
-
 
 class ResolutionStrategy(ABC):
     """Base class for name resolution strategies"""
