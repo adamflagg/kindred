@@ -1,6 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * Migration: roles.is_system is removed (kindred#2955)
+ * Migration: roles.is_system is removed (its last reader went in kindred#3922)
  * Dependencies: roles (1500000070)
  *
  * The mark only kept four roles from being deleted on the Users page. Every role is alike there now,
