@@ -56,6 +56,7 @@ from api.services.financial_aid_program_labels import ProgramLabelLoader
 from api.services.financial_aid_repository import FaRequestRow, FinancialAidRepository
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.errors import FinancialAidError
+from bunking.financial_aid.money import dollars
 from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
 from bunking.households.family_name import (
     household_display_name as household_display_name,  # the ONE chain (kindred#3007)
@@ -155,6 +156,13 @@ def aid_dollars(amount: Any) -> Decimal:
 
 def money(value: Decimal) -> float:
     return float(value.quantize(_CENT, rounding=ROUND_HALF_UP))
+
+
+def refused_line_name(family: str, amount: Decimal | None = None) -> str:
+    """How a refusal names a Money line: its family and its amount, as To place shows them. Never its CampMinder id,
+    which is nowhere on the page. "One line" for a line the ledger no longer holds, whose family nothing can say."""
+    who = family or "One line"
+    return who if amount is None else f"{who}, {dollars(amount)}"
 
 
 def _net_posted(rows: Iterable[Any]) -> Decimal:

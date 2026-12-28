@@ -1,7 +1,12 @@
 /** The Register's filters (§8.2; ruling G): chips, grantor and program, from and for the URL. */
 import { describe, expect, it } from 'vitest'
 
-import { GRANTS, NEVER_APPLIED_HOUSEHOLD, OLIVIA_AFTER_OFFER } from './grantsFixtures'
+import {
+  GRANTS,
+  NEVER_APPLIED_HOUSEHOLD,
+  OLIVIA_AFTER_OFFER,
+  RILEY_APPLIED_ELSEWHERE,
+} from './grantsFixtures'
 import {
   filterRegister,
   grantorChoices,
@@ -78,6 +83,12 @@ describe('the Register filters', () => {
     const rows = [...GRANTS.grants, NEVER_APPLIED_HOUSEHOLD]
     expect(showCounts(rows, read(''), NEEDS)).toMatchObject({ household: 2, 'didnt-apply': 2 })
     expect(filterRegister(rows, read('show=didnt-apply'), NEEDS)).toContain(NEVER_APPLIED_HOUSEHOLD)
+  })
+
+  it('"Didn\'t apply" keeps counting a grant no request matches, though its row now says the family applied (243: no number moves)', () => {
+    const rows = [...GRANTS.grants, RILEY_APPLIED_ELSEWHERE]
+    expect(showCounts(rows, read(''), NEEDS)).toMatchObject({ 'didnt-apply': 2 })
+    expect(filterRegister(rows, read('show=didnt-apply'), NEEDS)).toContain(RILEY_APPLIED_ELSEWHERE)
   })
 
   it('"After the offer" shows the grants known after Round 1 posted (ruling G)', () => {

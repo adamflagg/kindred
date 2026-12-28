@@ -14,6 +14,8 @@ import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
   basisWords,
+  APPLIED_ELSEWHERE,
+  appliedElsewhere,
   didntApply,
   funderLink,
   sessionWords,
@@ -36,6 +38,7 @@ function noShareWords(
   needsCamper: ReadonlySet<number>,
   view: AidView
 ): ReactNode {
+  if (appliedElsewhere(row)) return `${APPLIED_ELSEWHERE}.`
   if (didntApply(row, needsCamper)) {
     return 'The family has no aid request this season: the grant counts, and offsets nothing.'
   }

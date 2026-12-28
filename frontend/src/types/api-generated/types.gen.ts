@@ -7697,7 +7697,8 @@ export type GrantPlacementsRun = {
  * household's one camper the grant can pay for (D142), not placed by a person. counts = a live
  * grant with a confirmed camper (or a household target), or an open commitment whose camper
  * hasn't cancelled; whether it reduces an award is the rules' call (offset_programs, incentive
- * modes). requests = the aid requests it sits on; [] = didn't apply.
+ * modes). requests = the aid requests it sits on; [] on a row that counts = no
+ * request matches it, and `household_applied` says whether the family applied at all this season.
  */
 export type GrantRowOut = {
   /**
@@ -7796,6 +7797,10 @@ export type GrantRowOut = {
    * Requests
    */
   requests: Array<RequestShareOut>
+  /**
+   * Household Applied
+   */
+  household_applied?: boolean
   /**
    * Committed On
    */
@@ -8979,6 +8984,10 @@ export type HouseholdGrantRowOut = {
    * Requests
    */
   requests: Array<RequestShareOut>
+  /**
+   * Household Applied
+   */
+  household_applied?: boolean
   /**
    * Committed On
    */

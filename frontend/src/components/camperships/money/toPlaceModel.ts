@@ -810,10 +810,11 @@ export const grantLinesMatching = (
 export function leadWords(
   campCount: number,
   campTotal: number,
-  grants: ReadonlyArray<{ readonly amount: number }>
+  grants: ReadonlyArray<{ readonly amount: number }> | null
 ): { readonly head: string; readonly rest: string } {
-  const n = campCount + grants.length
   const camp = `${formatExactMoney(campTotal)} camp aid`
+  if (grants === null) return { head: '— lines open', rest: `${camp} · — outside grants` }
+  const n = campCount + grants.length
   if (grants.length === 0) return { head: `${plural(n, 'line', 'lines')} open`, rest: camp }
   const cents = grants.reduce((sum, g) => sum + toCents(g.amount), 0)
   return {
@@ -826,7 +827,7 @@ export function leadWords(
 export function openLineWords(
   campCount: number,
   campTotal: number,
-  grants: ReadonlyArray<{ readonly amount: number }>
+  grants: ReadonlyArray<{ readonly amount: number }> | null
 ): string {
   const { head, rest } = leadWords(campCount, campTotal, grants)
   return `${head} · ${rest}`
