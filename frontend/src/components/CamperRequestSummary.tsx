@@ -71,6 +71,7 @@ export function CamperRequestSummary({
   const {
     data: persons = [],
     isLoading: isLoadingPersons,
+    isFetched: namesTried,
     isLoadingError: namesFailed,
     isRefetchError: isNamesRefetchError,
     refetch: refetchNames,
@@ -97,7 +98,8 @@ export function CamperRequestSummary({
 
   const personMap = useMemo(() => new Map(persons.map((p) => [p.cm_id, p])), [persons])
 
-  const isLoading = isAuthLoading || isLoadingRequests || isLoadingPersons
+  // Only the first read of the names holds the list back: a retry after a failure keeps it.
+  const isLoading = isAuthLoading || isLoadingRequests || (isLoadingPersons && !namesTried)
   const wishes = groupWishes(requests, currentRequestId)
   const nonAgeWishes = wishes.filter((w) => w.request.request_type !== 'age_preference')
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").

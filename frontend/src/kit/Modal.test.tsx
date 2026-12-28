@@ -880,6 +880,20 @@ describe('Modal', () => {
       expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-132px)]')
       expect(body).not.toHaveClass('max-h-[calc(90vh-200px)]')
     })
+
+    it('gives that room to an error under a sections body, so a long one does not push the buttons out', () => {
+      render(
+        <Modal isOpen={true} onClose={() => {}} title="Long note">
+          <ModalBody look="sections" errorBelow>
+            <p>Content</p>
+          </ModalBody>
+        </Modal>
+      )
+
+      const body = screen.getByTestId('modal-body')
+      expect(body).toHaveClass('overflow-y-auto', 'max-h-[calc(90vh-200px)]')
+      expect(body).not.toHaveClass('max-h-[calc(90vh-132px)]')
+    })
   })
 
   describe('Escape ownership when a second `ui/Modal` opens on top (kindred#2205)', () => {

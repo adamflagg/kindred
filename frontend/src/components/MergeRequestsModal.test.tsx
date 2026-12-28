@@ -179,6 +179,7 @@ describe('MergeRequestsModal', () => {
 
       fireEvent.click(merge)
       expect(middle).not.toContainElement(await screen.findByText('Error: Merge refused'))
+      expect(middle).toHaveClass('max-h-[calc(90vh-200px)]')
     })
 
     it('scrolls in a small box of its own, and so does the note beside it', () => {

@@ -270,7 +270,7 @@ function SplitRequestForm({
 
   return (
     <>
-      <ModalBody look="sections">
+      <ModalBody look="sections" errorBelow={!!error}>
         {/* Current request info */}
         <div className="bg-muted/30 rounded-lg p-4">
           <h3 className="mb-2 text-sm font-medium">Current Request</h3>

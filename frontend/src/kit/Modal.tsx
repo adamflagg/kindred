@@ -208,11 +208,14 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
  */
 export function ModalBody({
   look = 'plain',
+  errorBelow = false,
   children,
 }: {
   /** `sections` spaces its sections and puts the scroll bar at the window's edge, over buttons the body draws itself.
-   * It may be taller than the plain one: a plain title and one row of buttons take 151px, and an error line 62 more. */
+   * It may be taller than the plain one: a plain title and one row of buttons take 151px. */
   look?: 'plain' | 'sections'
+  /** An error stands between a `sections` body and its buttons: the body gives up room, so a refusal of three lines fits. */
+  errorBelow?: boolean
   children: ReactNode
 }) {
   return (
@@ -220,7 +223,7 @@ export function ModalBody({
       data-testid="modal-body"
       className={
         look === 'sections'
-          ? '-mx-6 max-h-[calc(90vh-132px)] space-y-6 overflow-y-auto px-6 pb-6'
+          ? `-mx-6 ${errorBelow ? 'max-h-[calc(90vh-200px)]' : 'max-h-[calc(90vh-132px)]'} space-y-6 overflow-y-auto px-6 pb-6`
           : 'max-h-[calc(90vh-200px)] overflow-y-auto'
       }
     >

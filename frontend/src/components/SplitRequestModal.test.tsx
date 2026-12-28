@@ -258,6 +258,7 @@ describe('SplitRequestModal', () => {
 
       fireEvent.click(split)
       expect(middle).not.toContainElement(await screen.findByText('Error: Split refused'))
+      expect(middle).toHaveClass('max-h-[calc(90vh-200px)]')
     })
 
     it('scrolls in a small box of its own: the request, each source and its AI notes', () => {

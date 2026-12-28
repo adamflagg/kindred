@@ -81,6 +81,19 @@ describe('ParsedRequestsPanel', () => {
     names.forEach((name) => expect(name).toHaveTextContent('Winnie O. (needs resolution)'))
   })
 
+  it('does not pass the typed name off as a matched camper whose record is missing', () => {
+    expect(
+      titles([
+        request({
+          request_type: 'bunk_with',
+          requestee_id: 1000002,
+          requestedPersonName: null,
+          requested_person_name: 'Leeum',
+        }),
+      ])
+    ).toEqual(['Bunk With'])
+  })
+
   it("keeps the matched camper's name over the one the family typed", () => {
     expect(
       titles([

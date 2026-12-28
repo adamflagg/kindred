@@ -253,7 +253,7 @@ function MergeRequestsForm({
 
   return (
     <>
-      <ModalBody look="sections">
+      <ModalBody look="sections" errorBelow={!!error}>
         {/* Side-by-side comparison */}
         <div>
           <h3 className="mb-3 text-sm font-medium">Select which request's target to keep:</h3>

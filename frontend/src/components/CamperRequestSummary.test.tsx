@@ -427,6 +427,24 @@ describe('CamperRequestSummary', () => {
     })
   })
 
+  it("keeps the list while the campers' names are tried again", async () => {
+    let namesRead = 0
+    mockGetFullList.mockImplementation(({ filter }: { filter: string }) => {
+      if (filter.includes('requester_id')) return Promise.resolve(mockRequests)
+      namesRead += 1
+      return namesRead === 1 ? Promise.reject(new Error('Network error')) : new Promise(() => {})
+    })
+    render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)
+
+    await screen.findByText(/Couldn't load the campers' names/)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(namesRead).toBe(2))
+    await waitFor(() => {
+      expect(screen.queryByText(/Couldn't load the campers' names/)).not.toBeInTheDocument()
+    })
+    expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
+  })
+
   it('shows an error state when request fetch fails', async () => {
     mockGetFullList.mockRejectedValue(new Error('Network error'))
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)

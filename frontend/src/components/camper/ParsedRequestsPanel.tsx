@@ -71,13 +71,15 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
   )
 }
 
-/** The matched camper, or the name the family typed when nobody was matched. */
-const nameAsked = (request: EnhancedBunkRequest) =>
-  [request.requestedPersonName, request.requested_person_name].find(Boolean)
-
 /** A request for a camper that nobody was matched to, or whose camper staff cleared. */
 const isUnresolved = (request: EnhancedBunkRequest) =>
   request.request_type !== 'age_preference' && (request.requestee_id ?? 0) <= 0
+
+/** The matched camper, or the name the family typed when nobody was matched. */
+const nameAsked = (request: EnhancedBunkRequest) =>
+  [request.requestedPersonName, isUnresolved(request) ? request.requested_person_name : null].find(
+    Boolean
+  )
 
 interface RequestCardProps {
   request: EnhancedBunkRequest
