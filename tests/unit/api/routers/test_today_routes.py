@@ -102,8 +102,8 @@ def _repo() -> MagicMock:
             enrollment_date=at.astimezone(UTC).isoformat(),
         )
         for pid, first, last, at in (
-            (1000001, "Emma", "Johnson", datetime(2027, 2, 8, 15, tzinfo=CAMP_TZ)),
-            (1000003, "Olivia", "Chen", datetime(2027, 2, 9, 7, tzinfo=CAMP_TZ)),
+            (1000001, "Quiana", "Voss", datetime(2027, 2, 8, 15, tzinfo=CAMP_TZ)),
+            (1000003, "Bianca", "Quesada", datetime(2027, 2, 9, 7, tzinfo=CAMP_TZ)),
         )
     ]
     joined = MagicMock(
@@ -143,5 +143,5 @@ async def test_newly_enrolled_calls_the_calendar_day_today_at_any_hour(clock: st
     metrics_cache.invalidate_all()
 
     assert (card.since, card.today) == ("2027-02-03", "2027-02-09")
-    assert [(line.first_name, line.day == card.today) for line in card.lines] == [("Olivia", True), ("Emma", False)]
+    assert [(line.first_name, line.day == card.today) for line in card.lines] == [("Bianca", True), ("Quiana", False)]
     assert (card.enrollments, card.waitlist_joins) == (2, 1)
