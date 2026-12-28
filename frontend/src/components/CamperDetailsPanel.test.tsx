@@ -975,6 +975,8 @@ describe('CamperDetailsPanel', () => {
       const strip = await screen.findByTestId('quick-stats-bar')
       const trip = await within(strip).findByText(/Trip Name/)
       expect(trip.parentElement).toHaveTextContent(/^Session 902 · Trip Name$/)
+      // Inside the fact's own text, so a word space goes before the dot and not the icon's gap.
+      expect(trip.parentElement?.tagName).toBe('SPAN')
     })
   })
 
