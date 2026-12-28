@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -14,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/plugins/jsvm"
 	"github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
@@ -47,21 +47,7 @@ func newAppMigratedBefore(t *testing.T, file string) *tests.TestApp {
 			t.Fatal(writeErr)
 		}
 	}
-	app, err := tests.NewTestApp(t.TempDir())
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
-	t.Cleanup(app.Cleanup)
-	saved := core.AppMigrations
-	core.AppMigrations = core.MigrationsList{}
-	defer func() { core.AppMigrations = saved }()
-	if err := jsvm.Register(app, jsvm.Config{MigrationsDir: dir, HooksDir: t.TempDir()}); err != nil {
-		t.Fatalf("register jsvm migrations: %v", err)
-	}
-	if err := app.RunAppMigrations(); err != nil {
-		t.Fatalf("apply the migrations before %s: %v", file, err)
-	}
-	return app
+	return newTestAppMigratedFrom(t, dir)
 }
 
 // storedTables is every row of every table but one.
@@ -172,7 +158,7 @@ func (a answersFromCampMinder) RoundTrip(r *http.Request) (*http.Response, error
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("a made-up answer: %w", err)
 	}
 	return &http.Response{
 		StatusCode: http.StatusOK, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(string(raw))),

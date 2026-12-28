@@ -122,6 +122,12 @@ var nonPersonalCollections = map[string]string{
 // TestMain, before any test can swap it).
 func newMigratedTestApp(t *testing.T) *tests.TestApp {
 	t.Helper()
+	return newTestAppMigratedFrom(t, "pb_migrations")
+}
+
+// newTestAppMigratedFrom is newMigratedTestApp over another directory of migrations.
+func newTestAppMigratedFrom(t *testing.T, dir string) *tests.TestApp {
+	t.Helper()
 	app, err := tests.NewTestApp(t.TempDir())
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
@@ -134,14 +140,14 @@ func newMigratedTestApp(t *testing.T) *tests.TestApp {
 
 	// HooksDir points at an EMPTY temp dir, so nothing in pb_hooks is loaded:
 	// this harness asserts what the schema says, not what pb_hooks add on top.
-	if err := jsvm.Register(app, jsvm.Config{MigrationsDir: "pb_migrations", HooksDir: t.TempDir()}); err != nil {
+	if err := jsvm.Register(app, jsvm.Config{MigrationsDir: dir, HooksDir: t.TempDir()}); err != nil {
 		t.Fatalf("register jsvm migrations: %v", err)
 	}
 	if n := len(core.AppMigrations.Items()); n == 0 {
-		t.Fatal("jsvm registered no migrations from pb_migrations -- wrong working directory?")
+		t.Fatalf("jsvm registered no migrations from %s -- wrong working directory?", dir)
 	}
 	if err := app.RunAppMigrations(); err != nil {
-		t.Fatalf("apply pb_migrations: %v", err)
+		t.Fatalf("apply %s: %v", dir, err)
 	}
 	return app
 }

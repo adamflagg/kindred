@@ -9,10 +9,10 @@
   ],
   "row_counts": {
     "_authOrigins": 0,
-    "_collections": 116,
+    "_collections": 115,
     "_externalAuths": 0,
     "_mfas": 0,
-    "_migrations": 245,
+    "_migrations": 246,
     "_otps": 0,
     "_params": 1,
     "_superusers": 0,
@@ -77,7 +77,6 @@
     "financial_transactions": 0,
     "geo_overrides": 0,
     "household_custom_values": 0,
-    "household_demographics": 0,
     "households": 439,
     "jotform_answers": 0,
     "jotform_forms": 0,
@@ -128,6 +127,6 @@
     "user_roles": 0,
     "users": 0
   },
-  "logical_dump_sha256": "2fd800739e1ced5b0e35a9431bfd5a7585cbe2feaf7fdf35f691c649ed98d4de",
-  "artifact_bytes": 197878
+  "logical_dump_sha256": "3407911193167e2e0a4f63bf1086fb69ef6788e1a68e7e48444cd676e53706fa",
+  "artifact_bytes": 197000
 }
