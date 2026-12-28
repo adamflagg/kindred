@@ -392,9 +392,15 @@ class RetentionService:
             prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
-            # Counted among the campers followed, as every figure on the page is
+            # Counted among the campers followed and the sessions in scope, as every figure on the page is
             added_in=compared.named(
-                sessions_base_all, [a for a in attendees_base if getattr(a, "person_id", None) in person_ids_base]
+                sessions_base_all,
+                [
+                    a
+                    for a in attendees_base
+                    if getattr(a, "person_id", None) in person_ids_base
+                    and getattr(get_session_from_expand(a), "cm_id", None) in picked_ids_base
+                ],
             )
             if compared
             else [],

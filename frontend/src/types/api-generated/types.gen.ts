@@ -24317,7 +24317,7 @@ export type WaitlistMetricsResponse = {
   /**
    * Added In
    *
-   * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own waitlisted campers. The page's figures count each camper once across them
+   * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own campers: waitlisted, plus accepted and declined unless offers_recorded is false. The page's figures count each camper once across them
    */
   added_in?: Array<TodayPriorPart>
   /**

@@ -7,7 +7,7 @@ pages can't disagree about what "Session 2 last year" is, and each names what wa
 """
 
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -31,6 +31,7 @@ from api.services.retention_trends_service import RetentionTrendsService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
+from api.utils.session_metrics import session_length
 from tests.unit.api.test_velocity_added_in import (
     CABIN,
     CLOSING,
@@ -318,6 +319,13 @@ class TestRetention:
         assert (two.base_year_total, two.aged_out_count) == (15, 1)
         assert _added(two) == [("Session 2a", 5, True), ("Starter Camp 2", 5, True)]
 
+    async def test_a_length_that_leaves_a_session_out_does_not_name_it(self) -> None:
+        """Only a hand-made link carries both picks. Two campers of Session 2 were in 2a or Starter Camp 2 as well."""
+        length = session_length(SEASONS[2026][SECOND])
+        page = await self._retention(SECOND, duration=length)
+        assert page.base_year_total == 7
+        assert _added(page) == []
+
     async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
         for ask in ({}, {"duration": "3-week"}, {"picked_in": 2027}):
             assert (await self._retention(None, **ask)).added_in == []
@@ -356,21 +364,43 @@ class TestWaitlist:
         _app(7, 0, sid=SECOND, year=2026),  # has a spot in Session 2
         _waits(8, THIRD),
     )
+    recorded_from = "2025-01-01 00:00:00.000Z"
 
-    async def _waitlist(self, pick: int | None, year: int = 2026, **ask: Any) -> WaitlistMetricsResponse:
-        repo = _served(list(self.WAITING), this_year=[_waits(1, SECOND, 2027), _waits(2, FIRST, 2027)])
-        got_in = _app(9, 0, 4, sid=STARTER, year=2026)
-        got_in.expand["session"] = SEASONS[2026][STARTER]
+    async def _waitlist(
+        self, pick: int | None, year: int = 2026, *, waiting: tuple[Any, ...] = WAITING, **ask: Any
+    ) -> WaitlistMetricsResponse:
+        repo = _served(list(waiting), this_year=[_waits(1, SECOND, 2027), _waits(2, FIRST, 2027)])
+        got_in, gone = _app(9, 0, 4, sid=STARTER, year=2026), _app(5, 0, 6, sid=STARTER, year=2026)
+        for record in (got_in, gone):
+            record.expand["session"] = SEASONS[2026][STARTER]
+        # Camper 9 was let in twice; camper 5 said no, and waits again
         repo.fetch_status_history.side_effect = lambda y, old_status=None, new_statuses=None: (
-            [got_in] if y == 2026 and "enrolled" in (new_statuses or []) else []
+            [] if y != 2026 else [got_in, got_in] if "enrolled" in (new_statuses or []) else [gone]
         )
+        repo.fetch_status_history_start.return_value = self.recorded_from
         return await WaitlistService(repo).calculate_waitlist(year, CAMP, pick, **ask)
 
     async def test_the_embedded_sessions_are_added_in_and_each_camper_counts_once(self) -> None:
         two = await self._waitlist(SECOND, picked_in=2027)
         assert (two.total_waitlisted, two.waitlisted_has_enrollment, two.total_accepted) == (7, 1, 1)
         assert sum(g.count for g in two.by_gender) == 7
-        assert _added(two) == [("Session 2a", 4, True), ("Starter Camp 2", 2, True)]
+        # Starter Camp 2: two who wait, and the one who was let in
+        assert _added(two) == [("Session 2a", 4, True), ("Starter Camp 2", 3, True)]
+
+    async def test_a_session_nobody_waits_for_any_more_is_still_named(self) -> None:
+        """Accepted and Declined count its campers, so the page says it was added in."""
+        two = await self._waitlist(SECOND, picked_in=2027, waiting=(_waits(1, SECOND),))
+        assert (two.total_waitlisted, two.total_accepted, two.total_declined) == (1, 1, 1)
+        assert _added(two) == [("Starter Camp 2", 2, True)]
+
+    async def test_offers_the_page_does_not_compare_are_not_in_the_named_count(self) -> None:
+        """A season whose status history starts late shows no Accepted or Declined, so only those who wait count."""
+        season_over: dict[str, Any] = {"picked_in": 2027, "same_point_of": 2027, "today": date(2027, 9, 30)}
+        with_offers = await self._waitlist(SECOND, **season_over)
+        assert (with_offers.offers_recorded, _added(with_offers)[1]) == (True, ("Starter Camp 2", 3, True))
+        self.recorded_from = "2026-06-01 00:00:00.000Z"
+        without = await self._waitlist(SECOND, **season_over)
+        assert (without.offers_recorded, _added(without)[1]) == (False, ("Starter Camp 2", 2, True))
 
     async def test_the_session_is_one_row(self) -> None:
         """Never a "not offered" row beside it."""

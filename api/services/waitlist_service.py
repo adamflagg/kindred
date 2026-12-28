@@ -250,12 +250,19 @@ class WaitlistService:
             for att in waitlisted_attendees + enrolled_attendees + cancelled_attendees
             if getattr(att, "person_id", None) is not None
         }
-        acceptance_duration = self._compute_waitlist_duration(
-            self._filter_to_sessions(accepted_history, valid_session_ids), record_of
-        )
-        decline_duration = self._compute_waitlist_duration(
-            self._filter_to_sessions(declined_history, valid_session_ids), record_of
-        )
+        accepted_in_scope = self._filter_to_sessions(accepted_history, valid_session_ids)
+        declined_in_scope = self._filter_to_sessions(declined_history, valid_session_ids)
+        acceptance_duration = self._compute_waitlist_duration(accepted_in_scope, record_of)
+        decline_duration = self._compute_waitlist_duration(declined_in_scope, record_of)
+
+        # Everyone the page counts in a session added in, once: who still waits, and who was let in or is gone since,
+        # unless that season's offers are no comparison (the page then shows neither)
+        offers = [] if offers_recorded is False else accepted_in_scope + declined_in_scope
+        counted = {
+            (int(record.person_id), int(get_session_from_expand(record).cm_id)): record
+            for record in waitlisted_attendees + offers
+            if getattr(record, "person_id", None)
+        }.values()
 
         # --- Build per-session breakdown ---
         by_session: list[WaitlistSessionBreakdown] = []
@@ -324,7 +331,7 @@ class WaitlistService:
             length_not_run=length_not_run,
             length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
             offers_recorded=offers_recorded,
-            added_in=compared.named(year_sessions, waitlisted_attendees) if compared else [],
+            added_in=compared.named(year_sessions, counted) if compared else [],
         )
 
     async def _offers_recorded(self, year: int) -> bool:
