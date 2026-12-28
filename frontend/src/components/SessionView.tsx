@@ -362,8 +362,8 @@ export default function SessionView() {
   // next full solve. Toggling overflow at lockedCount=0 still sticks.
 
   // #1310 — feed in-session campers into RequestReviewPanel as the seed for
-  // its personMap. The panel only needs cm_id + first/last name + grade for
-  // display, but the prop is typed as PersonsResponse[] (full PB shape) for
+  // its personMap. The panel only needs cm_id + names + grade for display and
+  // search, but the prop is typed as PersonsResponse[] (full PB shape) for
   // homogeneity with the fetched persons. The cast bypasses the fact that
   // many PersonsResponse fields are unused by request rows.
   const requestSeedPersons = useMemo(
@@ -372,6 +372,7 @@ export default function SessionView() {
         cm_id: c.person_cm_id,
         first_name: c.first_name ?? '',
         last_name: c.last_name ?? '',
+        preferred_name: c.preferred_name ?? '',
         grade: c.grade,
         year: currentYear,
       })) as unknown as PersonsResponse[],

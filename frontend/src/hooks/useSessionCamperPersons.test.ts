@@ -51,6 +51,29 @@ describe('useSessionCamperPersons', () => {
     ])
   })
 
+  it("reads the session's all-gender campers with its own, and says whose session each is", async () => {
+    mockGetFullList.mockResolvedValue([
+      {
+        id: 'a2',
+        expand: {
+          person: { id: 'p2', cm_id: 1000002, first_name: 'Riley', last_name: 'Sam' },
+          session: { id: 's2', cm_id: 1000003, start_date: '2026-07-06 07:00:00.000Z' },
+        },
+      },
+    ])
+    const { result } = renderHook(() => useSessionCamperPersons(201, 2026), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const call = mockGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(call?.filter).toContain(
+      '(session.cm_id = 201 || (session.parent_id = 201 && session.session_type = "ag")) && year = 2026'
+    )
+    expect(result.current.data).toEqual([
+      expect.objectContaining({ cm_id: 1000002, session_cm_id: 1000003 }),
+    ])
+  })
+
   it('skips retired attendee rows (NG-02): a retired camper is not offered as a request target', async () => {
     mockGetFullList.mockResolvedValue([])
     const { result } = renderHook(() => useSessionCamperPersons(201, 2025), {

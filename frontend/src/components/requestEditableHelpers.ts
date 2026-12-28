@@ -23,6 +23,32 @@ export function requestTargetText(
   return request.requestedPersonName ? `${request.requestedPersonName} (unresolved)` : null
 }
 
+/**
+ * In an all-gender cabin, seen from the session it belongs to. Nobody in another cabin can bunk with them, so a list
+ * to pick from says so.
+ */
+export function inAllGenderCabin(person: { session_cm_id?: number }, sessionId: number): boolean {
+  return person.session_cm_id !== undefined && person.session_cm_id !== sessionId
+}
+
+export type AgeAnswer = 'older' | 'younger'
+
+/** An age request that says neither older nor younger: nothing can meet it until staff pick one. */
+export function needsAgeAnswer(
+  request: Pick<BunkRequestsResponse, 'request_type' | 'age_preference_target'>
+): boolean {
+  return (
+    request.request_type === 'age_preference' &&
+    request.age_preference_target !== 'older' &&
+    request.age_preference_target !== 'younger'
+  )
+}
+
+/** What Approve saves; with the answer, when it had to be asked for. */
+export function computeApproval(age?: AgeAnswer): Partial<BunkRequestsResponse> {
+  return { status: 'resolved', ...(age && { age_preference_target: age }) }
+}
+
 export function computeTypeUpdate(
   newType: BunkRequestsResponse['request_type']
 ): Partial<BunkRequestsResponse> {

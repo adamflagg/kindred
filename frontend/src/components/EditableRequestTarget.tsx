@@ -7,9 +7,10 @@ import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { matchesPersonName, nameWithNickname } from '../utils/nickname'
 import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH, KIT_GLYPH_BTN } from '../kit/tokens'
 import { StateLine } from '../kit/States'
-import { requestTargetText } from './requestEditableHelpers'
+import { inAllGenderCabin, requestTargetText } from './requestEditableHelpers'
 
 interface EditableRequestTargetProps {
   requestType: string
@@ -25,6 +26,8 @@ interface EditableRequestTargetProps {
   requestedPersonName?: string
   onViewCamper?: ((personCmId: number) => void) | undefined
   personMap?: Map<number, PersonsResponse> | undefined
+  /** Written after the name, so it wraps with it. */
+  grade?: number | undefined
   sessionName?: string | undefined // Session display name for the "Looking in session X for:" banner
 }
 
@@ -41,19 +44,7 @@ interface Camper {
   session_cm_id: number
   /** The session's start — a prior year's age is read at it (utils/displayAge.ts). */
   session_start_date?: string
-}
-
-// Helper function to format camper name
-function formatCamperName(camper: Camper): string {
-  const firstName = camper.first_name
-  const preferredName = camper.preferred_name?.replace(/^["']|["']$/g, '')
-  const lastName = camper.last_name
-
-  if (preferredName && preferredName !== firstName) {
-    return `${firstName} "${preferredName}" ${lastName}`
-  }
-
-  return `${firstName} ${lastName}`
+  all_gender: boolean
 }
 
 export default function EditableRequestTarget({
@@ -70,6 +61,7 @@ export default function EditableRequestTarget({
   onViewCamper,
   personMap,
   sessionName,
+  grade,
 }: EditableRequestTargetProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -151,6 +143,7 @@ export default function EditableRequestTarget({
         grade: person.grade ?? 0,
         gender: person.gender || '',
         session_cm_id: sessionId,
+        all_gender: inAllGenderCabin(person, sessionId),
         ...(person.session_start_date && { session_start_date: person.session_start_date }),
       })),
     [camperPersons, sessionId]
@@ -166,18 +159,14 @@ export default function EditableRequestTarget({
     let filtered = allCampers.filter((camper) => camper.campminder_person_id !== requesterCmId)
 
     if (searchQuery) {
-      const query = searchQuery.toLowerCase()
-      filtered = filtered.filter((camper) => {
-        const fullName = formatCamperName(camper).toLowerCase()
-        return fullName.includes(query)
-      })
+      filtered = filtered.filter((camper) => matchesPersonName(camper, searchQuery))
     }
 
     // Sort by name
     return filtered
       .sort((a, b) => {
-        const nameA = formatCamperName(a)
-        const nameB = formatCamperName(b)
+        const nameA = nameWithNickname(a)
+        const nameB = nameWithNickname(b)
         return nameA.localeCompare(nameB)
       })
       .slice(0, 10) // Limit to 10 results for performance
@@ -282,7 +271,17 @@ export default function EditableRequestTarget({
           <ChevronDown className="h-3 w-3 flex-shrink-0" />
         )}
         <User className="h-3 w-3 flex-shrink-0" />
-        <span className="max-w-[200px] truncate">{targetText ?? 'Select person'}</span>
+        <span className="min-w-0 text-left [overflow-wrap:anywhere]">
+          {targetText ?? 'Select person'}
+          {grade !== undefined && grade > 0 && (
+            <>
+              {' '}
+              <span className="text-muted-foreground text-xs whitespace-nowrap">
+                ({formatGradeOrdinal(grade)})
+              </span>
+            </>
+          )}
+        </span>
       </button>
       {/* View target camper in modal */}
       {canLinkToTarget && onViewCamper && currentPersonId && (
@@ -373,7 +372,7 @@ export default function EditableRequestTarget({
                       currentPersonId === camper.campminder_person_id && 'bg-muted'
                     )}
                   >
-                    <div className="font-medium">{formatCamperName(camper)}</div>
+                    <div className="font-medium">{nameWithNickname(camper)}</div>
                     <div className="text-muted-foreground text-xs">
                       {ageText(
                         camper,
@@ -382,6 +381,7 @@ export default function EditableRequestTarget({
                         (age) => `Age ${displayCampMinderAge(age)}`
                       )}
                       {camper.grade > 0 && ` • ${formatGradeOrdinal(camper.grade)}`}
+                      {camper.all_gender && ' • All-gender'}
                     </div>
                   </button>
                 ))}

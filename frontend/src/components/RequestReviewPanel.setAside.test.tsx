@@ -86,7 +86,7 @@ const clickUndo = async () =>
 describe('a request set aside because its camper changed session', () => {
   beforeEach(() => {
     window.localStorage.setItem(
-      'kindred-requests-filters-1001',
+      'kindred-requests-filters-1001-2025',
       JSON.stringify({ filters: { requestTypes: [], statuses: ['declined'], searchQuery: '' } })
     )
   })
@@ -100,7 +100,7 @@ describe('a request set aside because its camper changed session', () => {
 
   it('leaves alone a live request that only got the note from one merged into it', async () => {
     window.localStorage.setItem(
-      'kindred-requests-filters-1001',
+      'kindred-requests-filters-1001-2025',
       JSON.stringify({ filters: { requestTypes: [], statuses: [], searchQuery: '' } })
     )
     const live = { ...setAside, id: 'live', status: 'resolved', disposition_reason: '' }

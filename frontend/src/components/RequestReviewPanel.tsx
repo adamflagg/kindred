@@ -30,16 +30,20 @@ import { useUndoStack } from '../hooks/useUndoStack'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
 import { dispositionTone, formatDispositionReason } from '../utils/dispositionColors'
+import { matchesPersonName } from '../utils/nickname'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
+import { useRepeatCheck } from '../hooks/useRepeatCheck'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { CamperRequestSummary } from './CamperRequestSummary'
 import MergeRequestsModal, { type MergeOffer } from './MergeRequestsModal'
 import SplitRequestModal from './SplitRequestModal'
+import { computeApproval, needsAgeAnswer, type AgeAnswer } from './requestEditableHelpers'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
-import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
+import { RepeatedRequestDialog } from './RepeatedRequestDialog'
+import { saveRefusedWords } from '../utils/requestRepeats'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
@@ -62,6 +66,20 @@ interface FilterState {
   requestTypes: string[]
   statuses: string[]
   searchQuery: string
+}
+
+const DEFAULT_FILTERS: FilterState = { requestTypes: [], statuses: ['pending'], searchQuery: '' }
+
+/** The filters staff last used here, or the ones the list opens with. */
+function storedFilters(storageKey: string): FilterState {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as {
+      filters?: Partial<FilterState>
+    } | null
+    return { ...DEFAULT_FILTERS, ...parsed?.filters }
+  } catch {
+    return DEFAULT_FILTERS // unreadable: as if nothing was kept
+  }
 }
 
 import {
@@ -104,17 +122,20 @@ function sessionMoveNote(request: BunkRequestsResponse): unknown {
  * Puts a request back to how it was before staff approved or rejected it. `staff_touched` marks the
  * undo as a staff edit too (Issue #1458).
  */
-async function undoStatus(before: BunkRequestsResponse): Promise<void> {
+async function undoStatus(before: BunkRequestsResponse, ageAsked = false): Promise<void> {
   const requests = pb.collection('bunk_requests')
   const note = sessionMoveNote(before)
+  // The older or younger picked at Approve goes with the approval.
+  const age = ageAsked ? { age_preference_target: before.age_preference_target } : {}
   if (!note) {
-    await requests.update(before.id, { status: before.status, staff_touched: true })
+    await requests.update(before.id, { status: before.status, ...age, staff_touched: true })
     return
   }
   // The job's again, as the job left it: staff_touched would stop it from coming back.
   const now = await requests.getOne<BunkRequestsResponse>(before.id)
   await requests.update(before.id, {
     status: before.status,
+    ...age,
     disposition_reason: before.disposition_reason,
     staff_touched: before.staff_touched,
     metadata: { ...(now.metadata as Record<string, unknown> | null), [SESSION_MOVE_KEY]: note },
@@ -153,16 +174,8 @@ export default function RequestReviewPanel({
   const queryClient = useQueryClient()
   const { user, isLoading: isAuthLoading } = useAuth()
   const undoStack = useUndoStack()
-  // Task 7: Default filter/sort constants and localStorage persistence
-  const storageKey = `kindred-requests-filters-${sessionId}`
-  const defaultFilters: FilterState = useMemo(
-    () => ({
-      requestTypes: [],
-      statuses: ['pending'],
-      searchQuery: '',
-    }),
-    []
-  )
+  // By season too: CampMinder uses a session's number again every season.
+  const storageKey = `kindred-requests-filters-${sessionId}-${year}`
   // Sort is not persisted across refreshes — staff asked (April 2026) for
   // the grade-grouped view to return on page load even if they clicked a
   // column header during the session.
@@ -210,6 +223,8 @@ export default function RequestReviewPanel({
   const [bulkConfirm, setBulkConfirm] = useState<{
     action: 'approve' | 'decline'
     count: number
+    /** Age requests an Approve leaves out: they say neither older nor younger. */
+    unclear?: number
   } | null>(null)
   const bulkConfirmRef = useRef<HTMLDivElement>(null)
   const bulkConfirmPreviousFocusRef = useRef<HTMLElement | null>(null)
@@ -275,25 +290,22 @@ export default function RequestReviewPanel({
   // whatever it was last filtered to, so it holds the requests the number counted.
   const [searchParams, setSearchParams] = useSearchParams()
   const openOnPending = searchParams.get('status') === 'pending'
-  const [filters, setFilters] = useState<FilterState>(() => {
-    if (openOnPending) return defaultFilters
-    try {
-      const stored = localStorage.getItem(storageKey)
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (parsed?.filters) {
-          return {
-            requestTypes: parsed.filters.requestTypes ?? defaultFilters.requestTypes,
-            statuses: parsed.filters.statuses ?? defaultFilters.statuses,
-            searchQuery: parsed.filters.searchQuery ?? defaultFilters.searchQuery,
-          }
-        }
-      }
-    } catch {
-      // Ignore parse errors, fall through to defaults
-    }
-    return defaultFilters
-  })
+  const [filters, setFilters] = useState<FilterState>(() =>
+    openOnPending ? DEFAULT_FILTERS : storedFilters(storageKey)
+  )
+
+  // The tab stays mounted (Activity) while the session or season under it changes. A render-time correction, not
+  // an effect: the save below would otherwise write the last session's filters under this one's key first. Sort is
+  // always reset to the grade-grouped default; it is not persisted per the staff-feedback feature.
+  const [filtersKey, setFiltersKey] = useState(storageKey)
+  if (storageKey !== filtersKey) {
+    setFiltersKey(storageKey)
+    setFilters(storedFilters(storageKey))
+    setSortBy(DEFAULT_SORT_BY)
+    setSortOrder(DEFAULT_SORT_ORDER)
+    setSelectedRequests(new Set())
+    setExpandedRows(new Set())
+  }
 
   // Persist filters to localStorage on changes. Sort state is intentionally
   // excluded so the grade-grouped default is restored on every page load.
@@ -326,43 +338,6 @@ export default function RequestReviewPanel({
       { replace: true }
     )
   }, [openOnPending, setSearchParams])
-
-  // Rehydrate filters/sort when sessionId changes (component stays mounted via Activity)
-  const isInitialMount = useRef(true)
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false
-      return
-    }
-    // Session changed — reload filters from localStorage or reset to
-    // defaults. Sort is always reset to the grade-grouped default; it is
-    // not persisted per the staff-feedback feature.
-    try {
-      const stored = localStorage.getItem(storageKey)
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (parsed?.filters) {
-          setFilters({
-            requestTypes: parsed.filters.requestTypes ?? defaultFilters.requestTypes,
-            statuses: parsed.filters.statuses ?? defaultFilters.statuses,
-            searchQuery: parsed.filters.searchQuery ?? defaultFilters.searchQuery,
-          })
-        } else {
-          setFilters(defaultFilters)
-        }
-      } else {
-        setFilters(defaultFilters)
-      }
-    } catch {
-      setFilters(defaultFilters)
-    }
-    setSortBy(DEFAULT_SORT_BY)
-    setSortOrder(DEFAULT_SORT_ORDER)
-    // Clear selection state from previous session
-    setSelectedRequests(new Set())
-    setExpandedRows(new Set())
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey])
 
   // Query key only includes server-side filters (sent to PocketBase).
   // Client-side filters (search) are applied in filteredRequests memo.
@@ -633,18 +608,8 @@ export default function RequestReviewPanel({
 
     // Search filtering using already-fetched personMap
     if (filters.searchQuery && personMap.size > 0) {
-      const searchLower = filters.searchQuery.toLowerCase()
-      filtered = filtered.filter((r) => {
-        const requester = personMap.get(r.requester_id)
-        const requested = r.requestee_id ? personMap.get(r.requestee_id) : null
-        const requesterName = requester
-          ? `${requester.first_name || ''} ${requester.last_name || ''}`.toLowerCase()
-          : ''
-        const requestedName = requested
-          ? `${requested.first_name || ''} ${requested.last_name || ''}`.toLowerCase()
-          : ''
-        return requesterName.includes(searchLower) || requestedName.includes(searchLower)
-      })
+      const found = (cmId: number) => matchesPersonName(personMap.get(cmId), filters.searchQuery)
+      filtered = filtered.filter((r) => found(r.requester_id) || found(r.requestee_id))
     }
 
     return sortRequests(filtered, personMap, sortBy, sortOrder)
@@ -710,15 +675,6 @@ export default function RequestReviewPanel({
     return false
   }, [])
 
-  // Optimistic validation for conflict detection
-  const { validateChange, clearConflicts } = useOptimisticValidation(requests)
-  const [conflictingRequest, setConflictingRequest] = useState<BunkRequestsResponse | null>(null)
-  const [pendingUpdate, setPendingUpdate] = useState<{
-    id: string
-    updates: Partial<BunkRequestsResponse>
-    request: BunkRequestsResponse
-  } | null>(null)
-
   // Simple scroll container ref
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
@@ -752,8 +708,8 @@ export default function RequestReviewPanel({
         toast.success('Request updated')
       }
     },
-    onError: () => {
-      toast.error('Failed to update request')
+    onError: (error) => {
+      toast.error(saveRefusedWords(error, 'Failed to update request'))
     },
   })
 
@@ -833,7 +789,7 @@ export default function RequestReviewPanel({
               id,
               label: `Reverted ${labelVerb} of ${requesterName}`,
               inverse: async () => {
-                await undoStatus(req)
+                await undoStatus(req, updates.age_preference_target !== undefined)
                 invalidateRequestQueries(queryClient)
               },
             })
@@ -844,10 +800,10 @@ export default function RequestReviewPanel({
     [requests, requesterNameOf, undoStack, updateRequestMutation, queryClient]
   )
 
-  const handleApprove = (id: string) =>
+  const handleApprove = (id: string, age?: AgeAnswer) =>
     handleAction({
       id,
-      updates: { status: 'resolved' },
+      updates: computeApproval(age),
       labelVerb: 'approval',
     })
 
@@ -861,11 +817,21 @@ export default function RequestReviewPanel({
       labelVerb: 'decline',
     })
 
+  // Selected age requests that say neither older nor younger: a bulk Approve can't ask, so it leaves them.
+  const unclearAges = useMemo(
+    () =>
+      new Set(
+        requests.filter((r) => selectedRequests.has(r.id) && needsAgeAnswer(r)).map((r) => r.id)
+      ),
+    [requests, selectedRequests]
+  )
+
   const handleBulkConfirm = useCallback(
     (action: 'approve' | 'decline') => {
-      const ids = Array.from(selectedRequests)
+      const leftOut = action === 'approve' ? unclearAges : new Set<string>()
+      const ids = Array.from(selectedRequests).filter((id) => !leftOut.has(id))
       if (ids.length === 0) return
-      const priors = requests.filter((r: BunkRequestsResponse) => selectedRequests.has(r.id))
+      const priors = requests.filter((r: BunkRequestsResponse) => ids.includes(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
       // is intentionally left blank (see DECLINED_REASONS in dispositionColors.ts, #1368).
       const updates: Partial<BunkRequestsResponse> =
@@ -874,7 +840,8 @@ export default function RequestReviewPanel({
       bulkUpdateMutation.mutate(
         { ids, updates },
         {
-          onSuccess: ({ saved }) => {
+          onSuccess: ({ saved, failed }) => {
+            if (leftOut.size > 0) setSelectedRequests(new Set([...failed, ...leftOut]))
             // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
             const undo = priors.filter((r) => saved.includes(r.id))
             if (undo.length === 0) return
@@ -891,7 +858,7 @@ export default function RequestReviewPanel({
         }
       )
     },
-    [selectedRequests, requests, bulkUpdateMutation, undoStack, queryClient]
+    [selectedRequests, unclearAges, requests, bulkUpdateMutation, undoStack, queryClient]
   )
 
   // Handlers
@@ -967,7 +934,11 @@ export default function RequestReviewPanel({
 
   const handleBulkApprove = () => {
     if (selectedRequests.size === 0) return
-    setBulkConfirm({ action: 'approve', count: selectedRequests.size })
+    setBulkConfirm({
+      action: 'approve',
+      count: selectedRequests.size - unclearAges.size,
+      unclear: unclearAges.size,
+    })
   }
 
   const handleBulkReject = () => {
@@ -975,47 +946,10 @@ export default function RequestReviewPanel({
     setBulkConfirm({ action: 'decline', count: selectedRequests.size })
   }
 
-  // Validated update handler - checks for conflicts before applying
-  const handleValidatedUpdate = useCallback(
-    (request: BunkRequestsResponse, updates: Partial<BunkRequestsResponse>) => {
-      // Only validate if changing target or type (potential conflict fields)
-      if (updates.requestee_id !== undefined || updates.request_type !== undefined) {
-        const newRequesteeId =
-          updates.requestee_id !== undefined ? updates.requestee_id : request.requestee_id
-        const newType = updates.request_type ?? request.request_type
-
-        const conflict = validateChange({
-          requestId: request.id,
-          requesterId: request.requester_id,
-          newRequesteeId,
-          newType,
-          sessionId: request.session_id,
-        })[0]
-        if (conflict) {
-          setConflictingRequest(conflict.conflictingRequest)
-          setPendingUpdate({ id: request.id, updates, request })
-          return // Don't proceed with update, show conflict dialog instead
-        }
-      }
-
-      // No conflict, proceed with update
-      updateRequestMutation.mutate({ id: request.id, updates })
-    },
-    [validateChange, updateRequestMutation]
-  )
-
-  // Handle conflict resolution - proceed with update despite conflict
-  const handleProceedDespiteConflict = useCallback(() => {
-    if (pendingUpdate) {
-      updateRequestMutation.mutate({
-        id: pendingUpdate.id,
-        updates: pendingUpdate.updates,
-      })
-      clearConflicts()
-      setPendingUpdate(null)
-      setConflictingRequest(null)
-    }
-  }, [pendingUpdate, updateRequestMutation, clearConflicts])
+  // Checks for conflicts before saving an edit
+  const { mutate: saveRequest } = updateRequestMutation
+  const repeat = useRepeatCheck(saveRequest)
+  const { held: heldEdit, cancel: dropHeldEdit } = repeat
 
   // The ONE way the merge dialog is opened (kindred#2538 scan, finding 1).
   //
@@ -1027,56 +961,37 @@ export default function RequestReviewPanel({
   // `sortedRequests`), so under a confidence/status/request sort the two
   // disagreed about which request survives a merge by default.
   //
-  // Source from `requests`, order by `sortedRequests`: filtering the sorted
-  // list directly would let an active search hide a legitimate member and open
-  // a one-item dialog.
+  // Handed the requests themselves, only ordered by `sortedRequests`: looking
+  // them up in the list would let a search or a filter hide a legitimate
+  // member and open a one-item dialog.
   const openMergeFor = useCallback(
-    (ids: Set<string>, offer?: MergeOffer) => {
-      mergeDialog.open({
-        requests: orderByTablePosition(
-          requests.filter((r) => ids.has(r.id)),
-          sortedRequests
-        ),
-        offer,
-      })
+    (pair: BunkRequestsResponse[], offer?: MergeOffer) => {
+      mergeDialog.open({ requests: orderByTablePosition(pair, sortedRequests), offer })
     },
-    [requests, sortedRequests, mergeDialog]
+    [sortedRequests, mergeDialog]
   )
 
   // Handle conflict resolution - merge instead
   const handleMergeConflict = useCallback(() => {
-    if (pendingUpdate && conflictingRequest) {
+    if (heldEdit) {
       // Open merge modal with the two conflicting requests
-      const selectedIds = new Set([pendingUpdate.id, conflictingRequest.id])
-      setSelectedRequests(selectedIds)
-      // `selectedIds` is passed explicitly rather than read back off
-      // `mergeEligibility` (kindred#2538): that is a useMemo over
-      // `selectedRequests`, which the line above has only just QUEUED, so
-      // reading it in this same handler would snapshot the PREVIOUS selection.
-      // The conditional mount this replaced was immune because it mounted a
-      // render later, after the memo had recomputed.
+      // Only rows in the list are selected: the bar's Approve and Reject must not reach one a filter hides.
+      const { request, updates, existing } = heldEdit
+      const pair = [request, existing]
+      const listed = new Set(requests.map((r) => r.id))
+      setSelectedRequests(new Set(pair.map((r) => r.id).filter((id) => listed.has(id))))
       // The edit was never saved, so the window is told what it asked for: the camper just picked is on the
       // other request; a type just picked goes on the edited one. The merge keeps that one's status, so a declined
       // one gives way to the other: it names the same camper, and a live request must not end up hidden behind it.
-      const { id, updates, request } = pendingUpdate
       const keepEdited = updates.requestee_id === undefined && request.status !== 'declined'
-      openMergeFor(selectedIds, {
-        targetId: keepEdited ? id : conflictingRequest.id,
+      openMergeFor(pair, {
+        targetId: keepEdited ? request.id : existing.id,
         type: updates.request_type ?? request.request_type,
         approve: updates.status === 'resolved', // what a camper pick would have saved
       })
-      clearConflicts()
-      setPendingUpdate(null)
-      setConflictingRequest(null)
+      dropHeldEdit()
     }
-  }, [pendingUpdate, conflictingRequest, clearConflicts, openMergeFor])
-
-  // Cancel conflict resolution
-  const handleCancelConflict = useCallback(() => {
-    clearConflicts()
-    setPendingUpdate(null)
-    setConflictingRequest(null)
-  }, [clearConflicts])
+  }, [heldEdit, requests, dropHeldEdit, openMergeFor])
 
   const requestTypes = ['bunk_with', 'not_bunk_with', 'age_preference']
 
@@ -1385,7 +1300,7 @@ export default function RequestReviewPanel({
                           hasMultipleSources={rowHasMultipleSources}
                           onToggleSelection={toggleRequestSelection}
                           onSelectCamper={handleSelectCamperId}
-                          onValidatedUpdate={handleValidatedUpdate}
+                          onValidatedUpdate={repeat.update}
                           onSplit={handleSplitRow}
                           onConfirmAction={openConfirmPopover}
                           onExpandRow={() => toggleRowExpansion(request.id, request)}
@@ -1631,13 +1546,12 @@ export default function RequestReviewPanel({
                 <p className="mb-1 font-medium">Action Meanings:</p>
                 <ul className="text-forest-700 dark:text-forest-300 ml-2 list-inside list-disc space-y-1">
                   <li>
-                    <strong>Approve (✓):</strong> Confirms match, auto-protects from sync
+                    <strong>Approve (✓):</strong> Confirms the match. An upload or the nightly sync
+                    can still decline or replace it, when the answer behind it changes or when
+                    either camper cancels or changes session
                   </li>
                   <li>
                     <strong>Reject (✗):</strong> Marks as invalid (wrong match, not attending, etc.)
-                  </li>
-                  <li>
-                    <strong>Protected (🛡️):</strong> Preserves manual approvals across syncs
                   </li>
                 </ul>
               </div>
@@ -1714,38 +1628,14 @@ export default function RequestReviewPanel({
         )}
 
         {/* Conflict Resolution Dialog */}
-        {conflictingRequest && pendingUpdate && (
-          <DialogFrame variant="conflict">
-            <div className="mb-4 flex items-center gap-3">
-              <AlertCircle className="h-6 w-6 text-amber-500" />
-              <h3 className="text-lg font-semibold">Conflict Detected</h3>
-            </div>
-            <p className="text-muted-foreground mb-4 text-sm">
-              This change would create a duplicate request. A request for the same person already
-              exists:
-            </p>
-            <div className="bg-muted mb-4 rounded-lg p-3">
-              <div className="text-sm">
-                <span className="font-medium">Type:</span>{' '}
-                {conflictingRequest.request_type.replace('_', ' ')}
-              </div>
-              <div className="text-sm">
-                <span className="font-medium">Source:</span> {conflictingRequest.source_field}
-              </div>
-            </div>
-            <div className="flex justify-end gap-3">
-              <button onClick={handleCancelConflict} className={KIT_BTN2}>
-                Cancel
-              </button>
-              <button onClick={handleMergeConflict} className={KIT_BTN}>
-                <GitMerge className="h-4 w-4" />
-                Merge Requests
-              </button>
-              <button onClick={handleProceedDespiteConflict} className={KIT_BTN2}>
-                Create Anyway
-              </button>
-            </div>
-          </DialogFrame>
+        {heldEdit && (
+          <RepeatedRequestDialog
+            existing={heldEdit.existing}
+            sourceField={heldEdit.request.source_field}
+            onCancel={dropHeldEdit}
+            onMerge={handleMergeConflict}
+            onProceed={repeat.proceed}
+          />
         )}
       </Card>
 
@@ -1779,7 +1669,7 @@ export default function RequestReviewPanel({
           </button>
           {mergeEligibility.canMerge && (
             <button
-              onClick={() => openMergeFor(selectedRequests)}
+              onClick={() => openMergeFor(requests.filter((r) => selectedRequests.has(r.id)))}
               className={KIT_BTN}
               title="Merge these two requests into one"
             >
@@ -1802,11 +1692,12 @@ export default function RequestReviewPanel({
         isOpen={!!confirmPopover}
         anchorRect={confirmPopover?.anchorRect ?? { top: 0, left: 0, width: 0, height: 0 }}
         action={confirmPopover?.action ?? 'approve'}
-        onConfirm={() => {
+        asksAge={requests.some((r) => r.id === confirmPopover?.requestId && needsAgeAnswer(r))}
+        onConfirm={(age) => {
           if (!confirmPopover) return
           const { action, requestId } = confirmPopover
           if (action === 'approve') {
-            handleApprove(requestId)
+            handleApprove(requestId, age)
           } else {
             handleReject(requestId)
           }
@@ -1825,25 +1716,39 @@ export default function RequestReviewPanel({
           aria-modal
           aria-labelledby="bulk-confirm-label"
         >
-          <p id="bulk-confirm-label" className="text-foreground mb-5 text-base font-medium">
-            {bulkConfirm.action === 'approve'
-              ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
-              : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
-          </p>
+          {bulkConfirm.count > 0 && (
+            <p id="bulk-confirm-label" className="text-foreground mb-5 text-base font-medium">
+              {bulkConfirm.action === 'approve'
+                ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
+                : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
+            </p>
+          )}
+          {!!bulkConfirm.unclear && (
+            <p
+              id={bulkConfirm.count > 0 ? undefined : 'bulk-confirm-label'}
+              className="text-muted-foreground mb-5 text-sm"
+            >
+              {bulkConfirm.unclear === 1
+                ? "1 age request doesn't say older or younger, so it stays as it is. Approve it on its own row."
+                : `${bulkConfirm.unclear} age requests don't say older or younger, so they stay as they are. Approve each on its own row.`}
+            </p>
+          )}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setBulkConfirm(null)} className={KIT_BTN2}>
-              Cancel
+              {bulkConfirm.count > 0 ? 'Cancel' : 'Close'}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                handleBulkConfirm(bulkConfirm.action)
-                setBulkConfirm(null)
-              }}
-              className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
-            >
-              {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
-            </button>
+            {bulkConfirm.count > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleBulkConfirm(bulkConfirm.action)
+                  setBulkConfirm(null)
+                }}
+                className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
+              >
+                {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
+              </button>
+            )}
           </div>
         </DialogFrame>
       )}

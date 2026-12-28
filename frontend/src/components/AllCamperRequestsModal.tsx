@@ -4,10 +4,13 @@ import { toast } from '../kit/toast'
 import { CheckCircle, XCircle } from 'lucide-react'
 import Modal from '../kit/Modal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
+import { RepeatedRequestDialog } from './RepeatedRequestDialog'
 import { RequestEditableHeader } from './RequestEditableHeader'
+import { computeApproval, needsAgeAnswer } from './requestEditableHelpers'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
+import { useRepeatCheck } from '../hooks/useRepeatCheck'
 import { Permission } from '../constants/permissions'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { formatSourceField } from '../utils/formatSourceField'
@@ -22,6 +25,7 @@ import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { saveRefusedWords } from '../utils/requestRepeats'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -56,7 +60,8 @@ function RequestCard({
   isCurrent?: boolean
   onAction?:
     ((action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void) | undefined
-  onUpdate?: ((requestId: string, updates: Partial<BunkRequestsResponse>) => void) | undefined
+  onUpdate?:
+    ((request: BunkRequestsResponse, updates: Partial<BunkRequestsResponse>) => void) | undefined
   personMap?: Map<number, PersonsResponse>
 }) {
   // The server leaves these fields out for anyone without bunking.manage; for staff with it they are
@@ -75,7 +80,7 @@ function RequestCard({
           request={request}
           year={request.year}
           {...(personMap ? { personMap } : {})}
-          onUpdate={onUpdate && ((updates) => onUpdate(request.id, updates))}
+          onUpdate={onUpdate && ((updates) => onUpdate(request, updates))}
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
@@ -208,8 +213,8 @@ export function AllCamperRequestsModal({
       toast.success('Request updated')
       setConfirmPopover(null)
     },
-    onError: () => {
-      toast.error('Failed to update request')
+    onError: (error) => {
+      toast.error(saveRefusedWords(error, 'Failed to update request'))
     },
   })
 
@@ -217,9 +222,8 @@ export function AllCamperRequestsModal({
     setConfirmPopover({ action, anchorRect, requestId })
   }
 
-  function handleRequestUpdate(requestId: string, updates: Partial<BunkRequestsResponse>) {
-    updateRequestMutation.mutate({ id: requestId, updates })
-  }
+  const { mutate: saveRequest } = updateRequestMutation
+  const repeat = useRepeatCheck(saveRequest)
 
   // Staff-review exemption: this fetch intentionally does NOT filter
   // status = "resolved". The modal renders every request with
@@ -368,7 +372,7 @@ export function AllCamperRequestsModal({
                 request={req}
                 isCurrent={req.id === currentRequestId}
                 onAction={canManage ? handleAction : undefined}
-                onUpdate={canManage ? handleRequestUpdate : undefined}
+                onUpdate={canManage ? repeat.update : undefined}
                 personMap={personMap}
               />
             ))}
@@ -385,27 +389,34 @@ export function AllCamperRequestsModal({
                 request={req}
                 isCurrent={req.id === currentRequestId}
                 onAction={canManage ? handleAction : undefined}
-                onUpdate={canManage ? handleRequestUpdate : undefined}
+                onUpdate={canManage ? repeat.update : undefined}
                 personMap={personMap}
               />
             ))}
           </div>
         )}
       </div>
+      {repeat.held && (
+        <RepeatedRequestDialog
+          existing={repeat.held.existing}
+          sourceField={repeat.held.request.source_field}
+          onCancel={repeat.cancel}
+          onProceed={repeat.proceed}
+        />
+      )}
       {confirmPopover && (
         <ConfirmActionPopover
           isOpen
           anchorRect={confirmPopover.anchorRect}
           action={confirmPopover.action}
-          onConfirm={() => {
+          asksAge={requests.some((r) => r.id === confirmPopover.requestId && needsAgeAnswer(r))}
+          onConfirm={(age) => {
             // Manual decline writes `status: 'declined'` only — `disposition_reason`
             // is intentionally left blank (see DECLINED_REASONS in dispositionColors.ts, #1368).
             updateRequestMutation.mutate({
               id: confirmPopover.requestId,
               updates:
-                confirmPopover.action === 'approve'
-                  ? { status: 'resolved' }
-                  : { status: 'declined' },
+                confirmPopover.action === 'approve' ? computeApproval(age) : { status: 'declined' },
             })
           }}
           onCancel={handleConfirmCancel}

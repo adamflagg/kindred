@@ -186,16 +186,19 @@ function RequestRowDesktop({
       <div className={LOOK.cellName}>
         <button
           onClick={handleSelectRequester}
-          className={BUTTON_LOOK.nameLinkCut}
+          className={BUTTON_LOOK.nameLinkWrap}
           title="View camper details"
         >
           {requester
             ? `${requester.first_name || ''} ${requester.last_name || ''}`
             : `Person ${request.requester_id}`}
           {requester?.grade != null && requester.grade > 0 && (
-            <span className="text-muted-foreground ml-1 text-xs font-normal">
-              ({formatGradeOrdinal(requester.grade)})
-            </span>
+            <>
+              {' '}
+              <span className="text-muted-foreground text-xs font-normal whitespace-nowrap">
+                ({formatGradeOrdinal(requester.grade)})
+              </span>
+            </>
           )}
         </button>
         {request.is_reciprocal && (
@@ -219,12 +222,8 @@ function RequestRowDesktop({
           onViewCamper={handleViewCamper}
           personMap={personMap}
           sessionName={sessionName}
+          grade={requestee?.grade}
         />
-        {requestee?.grade != null && requestee.grade > 0 && (
-          <span className="text-muted-foreground ml-1 text-xs">
-            ({formatGradeOrdinal(requestee.grade)})
-          </span>
-        )}
       </div>
       <div className={LOOK.cellPlain}>
         <EditableRequestType value={request.request_type} onChange={handleTypeChange} />

@@ -9,18 +9,24 @@ import { queryKeys } from '../utils/queryKeys'
 
 interface ExpandedAttendee {
   person?: PersonsResponse
-  session?: Pick<CampSessionsResponse, 'start_date'>
+  session?: Pick<CampSessionsResponse, 'cm_id' | 'start_date'>
 }
 
 /**
  * An enrolled person, plus the start date of the session they were fetched
  * for — the picker reads a prior year's age at it (owner ruling 2026-09-24,
- * see utils/displayAge.ts). Still assignable to `PersonsResponse`.
+ * see utils/displayAge.ts) — and that session's own CampMinder id, which is
+ * an all-gender session's for its campers. Still assignable to `PersonsResponse`.
  */
-export type SessionCamperPerson = PersonsResponse & { session_start_date?: string }
+export type SessionCamperPerson = PersonsResponse & {
+  session_start_date?: string
+  session_cm_id?: number
+}
 
 /**
- * Fetches enrolled camper persons for a given session and year.
+ * Fetches enrolled camper persons for a given session and year, those in its
+ * all-gender cabins too: CampMinder keeps them in a session of their own under
+ * this one, and the Requests tab lists their requests with it.
  * Returns SessionCamperPerson[] — the canonical shape for this queryKey.
  */
 export function useSessionCamperPersons(
@@ -32,7 +38,7 @@ export function useSessionCamperPersons(
     queryKey: queryKeys.sessionCampers(sessionId, year),
     queryFn: async () => {
       const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: `session.cm_id = ${sessionId} && year = ${year} && status = "enrolled" && retired_at = ""`,
+        filter: `(session.cm_id = ${sessionId} || (session.parent_id = ${sessionId} && session.session_type = "ag")) && year = ${year} && status = "enrolled" && retired_at = ""`,
         expand: 'person,session',
       })
 
@@ -40,8 +46,14 @@ export function useSessionCamperPersons(
         const expanded = attendee.expand as ExpandedAttendee | undefined
         const person = expanded?.person
         if (!person) return []
-        const start = expanded.session?.start_date
-        return [start ? { ...person, session_start_date: start } : person]
+        const { cm_id, start_date } = expanded.session ?? {}
+        return [
+          {
+            ...person,
+            ...(start_date && { session_start_date: start_date }),
+            ...(cm_id && { session_cm_id: cm_id }),
+          },
+        ]
       })
     },
     ...(options?.enabled !== undefined && { enabled: options.enabled }),

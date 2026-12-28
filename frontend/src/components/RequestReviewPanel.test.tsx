@@ -1211,8 +1211,9 @@ describe('RequestReviewPanel', () => {
 
       it('should use session-specific localStorage key', () => {
         const sessionId = 1001
-        const storageKey = `kindred-requests-filters-${sessionId}`
-        expect(storageKey).toBe('kindred-requests-filters-1001')
+        const year = 2025
+        const storageKey = `kindred-requests-filters-${sessionId}-${year}`
+        expect(storageKey).toBe('kindred-requests-filters-1001-2025')
       })
 
       it('should persist filters and sort config to localStorage', () => {
@@ -1762,7 +1763,7 @@ describe('RequestReviewPanel', () => {
       // Persist filter state so the panel renders all three statuses,
       // keeping the row visible across pending → declined → pending.
       window.localStorage.setItem(
-        'kindred-requests-filters-1001',
+        'kindred-requests-filters-1001-2025',
         JSON.stringify({
           filters: {
             requestTypes: [],
@@ -1873,7 +1874,7 @@ describe('RequestReviewPanel', () => {
      */
     it('bulk decline pushes one undo entry that restores all selected records', async () => {
       window.localStorage.setItem(
-        'kindred-requests-filters-1001',
+        'kindred-requests-filters-1001-2025',
         JSON.stringify({
           filters: {
             requestTypes: [],
@@ -2024,7 +2025,7 @@ describe('RequestReviewPanel', () => {
      */
     it('bulk approve skips rows already in target status (no PATCH, no staff_touched)', async () => {
       window.localStorage.setItem(
-        'kindred-requests-filters-1001',
+        'kindred-requests-filters-1001-2025',
         JSON.stringify({
           filters: {
             requestTypes: [],
@@ -2159,7 +2160,7 @@ describe('RequestReviewPanel', () => {
         const toastError = vi.spyOn(toast, 'error')
         const toastSuccess = vi.spyOn(toast, 'success')
         window.localStorage.setItem(
-          'kindred-requests-filters-1001',
+          'kindred-requests-filters-1001-2025',
           JSON.stringify({
             filters: {
               requestTypes: [],
@@ -2507,7 +2508,7 @@ describe('RequestReviewPanel', () => {
 describe('RequestReviewPanel — bulk-confirm overlay token (kindred#2237)', () => {
   async function openBulkConfirmDialog() {
     window.localStorage.setItem(
-      'kindred-requests-filters-1001',
+      'kindred-requests-filters-1001-2025',
       JSON.stringify({
         filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
         sort: { sortBy: 'requester', sortOrder: 'asc' },
