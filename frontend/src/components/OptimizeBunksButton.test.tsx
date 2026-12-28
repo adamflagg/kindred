@@ -84,4 +84,13 @@ describe('OptimizeBunksButton — partial re-solve controls (Stream C)', () => {
     await userEvent.click(arrow)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
+
+  it('closes the time menu when Optimize is pressed, so it does not lie over the progress window', async () => {
+    const props = makeProps({})
+    render(<OptimizeBunksButton {...props} />)
+    await userEvent.click(screen.getByLabelText('Select optimization level'))
+    await userEvent.click(screen.getByRole('button', { name: /optimize bunks/i }))
+    expect(props.onRunSolver).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
 })

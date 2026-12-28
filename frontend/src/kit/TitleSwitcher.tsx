@@ -65,10 +65,10 @@ export function TitleSwitcher({
             </>
           )}
         </ListboxButton>
-        {/* The list opens inside the page's heading, so it takes its own letters back. */}
+        {/* The list opens inside the page's heading, so it takes its own letters back, with the body's spacing. */}
         <ListboxOptions
           transition
-          className={`listbox-options w-auto font-sans font-normal ${optionsClassName}`}
+          className={`listbox-options w-auto font-sans [font-feature-settings:normal] font-normal tracking-[-0.011rem] ${optionsClassName}`}
         >
           {options.map((option) => (
             <ListboxOption

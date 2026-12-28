@@ -90,7 +90,8 @@ describe("the Visual Guide shows the board's and the graph's own colors", () => 
   it('shows a locked cabin, and the live badge with the word it has on the page', async () => {
     await openLegend()
     expect(row('Locked Cabin').querySelector('.ring-amber-400\\/70')).not.toBeNull()
-    expect(within(row('Production Mode')).getByText('CM')).toBeInTheDocument()
+    // The green heading says "CampMinder" since 2026-12-28; its CM badge is gone.
+    expect(within(row('Production Mode')).getByText('CampMinder')).toBeInTheDocument()
     expect(screen.queryByText('Live')).toBeNull()
   })
 })

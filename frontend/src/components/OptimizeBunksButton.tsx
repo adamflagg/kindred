@@ -238,6 +238,7 @@ export default function OptimizeBunksButton({
   // Handle main button click
   const handleMainClick = () => {
     if (isDisabled) return
+    setIsOpen(false)
     onRunSolver(selectedLevel.timeLimit, respectLocks)
   }
 

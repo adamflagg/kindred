@@ -56,6 +56,17 @@ describe('TitleSwitcher', () => {
     expect(screen.getByRole('button', { name: /Loading weekends…/ })).toBeInTheDocument()
   })
 
+  it("lets nothing of the heading's letters into the list", async () => {
+    renderSwitcher()
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    expect(await screen.findByRole('listbox')).toHaveClass(
+      'font-sans',
+      'font-normal',
+      'tracking-[-0.011rem]',
+      '[font-feature-settings:normal]'
+    )
+  })
+
   it('carries the caller class onto the dropdown', async () => {
     // The two headers size their dropdowns differently — a weekend name is
     // longer than a session name. Passing the literal keeps Tailwind able to
