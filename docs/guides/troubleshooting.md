@@ -2,11 +2,11 @@
 
 Common issues and solutions for Kindred.
 
-> **Partly obsolete (checked 2026-10-15).** Several sections predate the Go sync layer and the
-> uv toolchain, and name scripts and paths that no longer exist: `scripts/check/*`, `scripts/fix*`,
-> `scripts/diagnostic_tool_v2.py`, `scripts/restore_from_scenario.py`, `scripts/backup.sh` and
-> `logs/*.log`. CampMinder sync runs in PocketBase (`pocketbase/sync/`), triggered from
-> Manage › Sync or `/api/custom/sync/*`, and logs to the container's stdout. The sections below that still name those files are kept as history.
+The addresses below are the development ones (a worktree has its own ports, in its `.env`). In
+production `docker-compose.yml` publishes no port on the host: use the site's own address instead.
+`$TOKEN` is an administrator's user token, and a PocketBase superuser's is refused: sign in to the
+app as an administrator and copy `token` from the `pocketbase_auth` entry in the browser's local
+storage.
 
 ## Quick Fixes
 
@@ -16,20 +16,20 @@ Common issues and solutions for Kindred.
 ```bash
 # Check what's using the port
 lsof -i :8090  # PocketBase
-lsof -i :8000  # Solver
+lsof -i :8000  # API (solver)
 lsof -i :3000  # Frontend
+lsof -i :8080  # Caddy
 
-# Kill the process
-kill -9 [PID]
-
-# Or change the port in configuration
+# Stop the process
+kill [PID]
 ```
+`./scripts/start_dev.sh` frees its own four ports before it starts. To use others, set
+`POCKETBASE_PORT`, `FASTAPI_PORT`, `VITE_PORT` and `CADDY_PORT` in `.env`.
 
 #### Permission Denied
 ```bash
 # Make scripts executable
 chmod +x scripts/*.sh
-chmod +x scripts/start_dev.sh
 
 # Fix PocketBase permissions
 chmod +x pocketbase/pocketbase
@@ -43,19 +43,21 @@ uv sync
 
 ### Sync Issues
 
+CampMinder sync runs in PocketBase (`pocketbase/sync/`). Start it from **Manage › Sync** or with the
+commands below.
+
 #### Authentication Failed
 ```bash
-# Check .env file exists and has credentials
-grep CAMPMINDER .env
+# List the CampMinder settings that have a value in .env, without printing the values
+grep -oE '^CAMPMINDER_[A-Z_]+=.' .env | cut -d= -f1
 
-# Test the Go sync's CampMinder connection (an administrator's user token)
+# Test the Go sync's CampMinder connection
 curl "http://localhost:8090/api/custom/sync/test-connection" -H "Authorization: $TOKEN"
 ```
 
 #### Rate Limit Exceeded
-- Wait 60 seconds before retrying
-- Check if multiple sync processes are running
-- Use state files to resume: `ls state/`
+- The sync waits and tries again by itself, up to 10 times for one request
+- If it still fails, check whether another copy of Kindred is syncing with the same API key
 
 #### No Data Synced
 ```bash
@@ -66,23 +68,21 @@ grep CAMPMINDER_SEASON_ID .env
 curl -s "http://localhost:8090/api/custom/sync/status" -H "Authorization: $TOKEN" \
   | jq '{_configured_year, _synced_years, _season_source}'
 
-# Run with verbose output: set LOG_LEVEL=DEBUG for PocketBase, then trigger the sync
+# Run with verbose output: set LOG_LEVEL=DEBUG in .env, restart ./scripts/start_dev.sh, then trigger the sync
 curl -X POST "http://localhost:8090/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 ```
+`docker-compose.yml` passes `LOG_LEVEL` to the API container only, so this does not change PocketBase
+in Docker.
 
 ### Database Issues
 
 #### Database is Locked
 ```bash
-# Force WAL checkpoint
-uv run python scripts/db/force_wal_checkpoint.py
+# Check which processes have the database open
+lsof pocketbase/pb_data/data.db
 
-# Check for other processes
-fuser pocketbase/pb_data/data.db
-
-# Restart PocketBase
-pkill pocketbase
-cd pocketbase && ./pocketbase serve
+# Restart the development services, PocketBase included
+./scripts/start_dev.sh
 ```
 
 #### Migration Failed
@@ -90,25 +90,12 @@ cd pocketbase && ./pocketbase serve
 # Check migration files
 ls pocketbase/pb_migrations/
 
-# Run migrations manually
+# Run migrations by hand (PocketBase also applies them each time it starts); errors print here
 cd pocketbase
-./pocketbase migrate
-
-# Check logs for errors
-tail -f pocketbase/pb_data/logs.db
+./pocketbase migrate up
 ```
-
-#### Data Integrity Errors
-```bash
-# Validate year data
-uv run python scripts/check/validate_year_integrity.py
-
-# Check for orphaned records
-uv run python scripts/diagnostic_tool_v2.py
-
-# Rebuild relationships if needed
-uv run python scripts/fix/fix_orphaned_assignments.py
-```
+How to write a migration, and how to recover after renumbering one:
+[PocketBase Migrations](../reference/pocketbase-migrations.md).
 
 ### Frontend Issues
 
@@ -118,41 +105,37 @@ uv run python scripts/fix/fix_orphaned_assignments.py
 
 # Clear and rebuild
 cd frontend
-rm -rf node_modules dist .vite
+rm -rf node_modules dist
 npm install
 npm run dev
-
-# Check environment variables
-cat .env
 ```
 
 #### Can't Connect to Backend
 - Verify PocketBase is running: `curl http://localhost:8090/api/health`
-- Check CORS settings in PocketBase admin
-- Ensure frontend proxy is configured correctly
+- Verify the API is running: `curl http://localhost:8000/health`
+- Verify Caddy is running: the Vite dev server sends every `/api` request to it (port `CADDY_PORT`,
+  8080 by default)
+- For a CORS error, check `POCKETBASE_ALLOWED_ORIGINS` and the other origin settings in the
+  [Configuration Reference](../reference/configuration.md)
 
 #### Drag and Drop Not Working
-- Clear browser cache
+- Choose a scenario: the board is read-only while it shows production
+- Check that the user has the `bunking.manage` permission
+- Read the message the board shows: it refuses a cabin that is at its maximum or for another gender
 - Check browser console for errors
-- Verify user has proper permissions
-- Ensure assignments aren't locked
 
 ### Solver Issues
 
 #### Solver Timeout
-```bash
-# Increase time limit in API call
-{
-  "session_id": "123",
-  "time_limit": 300  # 5 minutes
-}
-```
+A run stops at its time limit. The level chosen beside the board's run button sets it, from 30 seconds
+(Quick Check) to 5 minutes (Deep Think). A direct call to `POST /api/solver/run` takes `time_limit` in
+seconds, from 1 to 600; without it the limit is 60. See the [Solver API](../api/solver-api.md).
 
 #### No Feasible Solution
 - Check constraint violations
 - Verify bunk capacities
 - Ensure enough bunks for campers
-- Review locked assignments
+- Review locked cabins
 
 #### Solver Won't Start
 ```bash
@@ -162,8 +145,8 @@ uv run python -c "from ortools.sat.python import cp_model"
 # Reinstall dependencies (includes OR-Tools)
 uv sync
 
-# Check solver logs
-tail -f logs/solver.log
+# Check the API's log (start_dev.sh writes it)
+tail -f solver_service.log
 ```
 
 ## Common Error Messages
@@ -180,7 +163,7 @@ tail -f logs/solver.log
 **Fix**:
 ```bash
 cd pocketbase
-./pocketbase migrate
+./pocketbase migrate up
 ```
 
 ### "Maximum call stack size exceeded"
@@ -194,13 +177,9 @@ cd pocketbase
 
 ### Slow Sync Operations
 ```bash
-# Check API response times
-time curl -X GET "https://api.campminder.com/seasons"
-
-# Reduce batch size
-# Edit sync script to use smaller batches
-
-# Run syncs individually instead of all at once
+# Run one sync instead of all of them, for example:
+curl -X POST "http://localhost:8090/api/custom/sync/sessions" -H "Authorization: $TOKEN"
+curl -X POST "http://localhost:8090/api/custom/sync/attendees" -H "Authorization: $TOKEN"
 ```
 
 ### Frontend Lag
@@ -214,54 +193,54 @@ time curl -X GET "https://api.campminder.com/seasons"
 
 ### Database Queries Slow
 ```bash
-# Check indexes
-uv run python scripts/check/check_db_indexes.py
-
-# Vacuum database
-sqlite3 pocketbase/pb_data/data.db "VACUUM;"
+# Check a table's indexes
+sqlite3 pocketbase/pb_data/data.db ".indexes persons"
 
 # Check query plans
-sqlite3 pocketbase/pb_data/data.db "EXPLAIN QUERY PLAN SELECT ..."
+sqlite3 pocketbase/pb_data/data.db "EXPLAIN QUERY PLAN SELECT * FROM persons WHERE year = 2026;"
+
+# Vacuum database (stop PocketBase first)
+sqlite3 pocketbase/pb_data/data.db "VACUUM;"
 ```
 
 ## Data Recovery
 
 ### Restore from Backup
-```bash
-# Stop services
-docker compose down
+In the PocketBase admin (`/_/`), open **Settings › Backups** and choose **Restore** on the backup.
+PocketBase replaces its data with the backup's and restarts. To make a backup, see
+[Backup PocketBase Data](./docker-deployment.md#backup-pocketbase-data).
 
-# Restore database
-cp -r backups/latest/pb_data/* pocketbase/pb_data/
+If PocketBase doesn't start, unpack the zip by hand. In development, with the services stopped:
+
+```bash
+# Keep the current data aside: old data.db-wal and data.db-shm files must not stay beside the restored data.db
+mv pocketbase/pb_data pocketbase/pb_data_old
+unzip [BACKUP].zip -d pocketbase/pb_data
 
 # Restart services
-docker compose up -d
+./scripts/start_dev.sh
 ```
 
 ### Recover Lost Assignments
-```bash
-# Check audit log
-sqlite3 pocketbase/pb_data/data.db \
-  "SELECT * FROM _bunk_assignments_history ORDER BY created DESC LIMIT 100;"
+Production cabin assignments come from CampMinder, so a sync brings them back:
 
-# Restore from scenario
-uv run python scripts/restore_from_scenario.py --scenario-id [ID]
+```bash
+curl -X POST "http://localhost:8090/api/custom/sync/bunk-assignments" -H "Authorization: $TOKEN"
 ```
+
+A scenario's assignments exist only in Kindred, and no history of them is kept: restore a backup.
 
 ## Debugging Techniques
 
 ### Enable Debug Logging
 ```bash
-# Standard debugging (AI prompts, resolution details)
-export LOG_LEVEL=DEBUG
+# API and PocketBase: set LOG_LEVEL=DEBUG in .env (TRACE, very verbose, is for the API only), then restart
+./scripts/start_dev.sh
 
-# Very verbose debugging (API params, SDK internals). --dry-run writes nothing, but still calls the
-# paid AI for every unprocessed answer; add --test-limit N to read only a few
-export LOG_LEVEL=TRACE
+# Bunk request processing, run directly: it takes --debug or --trace, not LOG_LEVEL. --dry-run writes
+# nothing, but still calls the paid AI for every unprocessed answer; --test-limit N reads only a few
 uv run python -m bunking.sync.bunk_request_processor.process_requests \
-    --year 2025 --session all --dry-run
-
-# Frontend
+    --year 2026 --session all --dry-run --test-limit 5 --trace
 ```
 
 ### Inspect Network Traffic
@@ -269,8 +248,7 @@ uv run python -m bunking.sync.bunk_request_processor.process_requests \
 # Use browser DevTools Network tab
 
 # Or use curl for API testing
-curl -X GET http://localhost:8090/api/collections/persons/records \
-  -H "Authorization: Bearer YOUR_TOKEN"
+curl "http://localhost:8090/api/collections/persons/records?perPage=1" -H "Authorization: $TOKEN"
 ```
 
 ### Database Inspection
@@ -281,7 +259,7 @@ sqlite3 pocketbase/pb_data/data.db
 # Useful queries
 .tables
 .schema persons
-SELECT COUNT(*) FROM persons WHERE year = 2025;
+SELECT COUNT(*) FROM persons WHERE year = 2026;
 SELECT * FROM persons LIMIT 10;
 ```
 
@@ -290,13 +268,12 @@ SELECT * FROM persons LIMIT 10;
 # All processes
 ps aux | grep -E "pocketbase|python|node"
 
-# Docker containers
+# Docker containers (compose names its services pocketbase, api, caddy and init)
 docker ps
-docker compose logs kindred-api --tail=50
+docker compose logs api --tail=50
 
 # System resources
 top
-htop
 df -h
 ```
 
@@ -316,128 +293,22 @@ df -h
 - Relevant log files
 
 ### Log Locations
-- Sync logs: `logs/sync.log`
-- Solver logs: `logs/solver.log`
+- PocketBase and sync logs: the terminal running `start_dev.sh`, or `docker compose logs pocketbase`
+- API logs: `solver_service.log` in development, or `docker compose logs api`
+- Solver runs: JSON files in `logs/solver/` (`/app/logs/solver/` in the API container)
+- PocketBase request logs: **Logs** in the PocketBase admin (`/_/`)
 - Frontend logs: Browser console
-- PocketBase logs: `pocketbase/pb_data/logs.db`
-- Docker logs: `docker compose logs [service]`
-
-## Enhanced Request System Issues
-
-### Request Review Issues
-
-#### Confidence Filter Not Working
-**Solution**: The filter shows "Maximum Confidence to Show" - higher values show more requests
-
-#### Request Types Not Matching
-**Old values**: 'positive', 'negative'
-**New values**: 'bunk_with', 'not_bunk_with'
-
-**Fix existing data**:
-```bash
-uv run python scripts/fix_request_type_enum.py
-```
-
-#### All Confidence Scores Show 0
-**Cause**: Unresolved names have 0 confidence
-**Solution**: Review and manually match names in RequestReviewPanel
-
-### Visual Indicator Issues
-
-#### Red Ring Persists After Assignment
-**Cause**: Cache not invalidated
-**Solution**: Wait 30 seconds for cache to expire or refresh the page
-
-#### No Campers Show Red Ring
-**Check if requests exist**:
-```bash
-uv run python -c "
-import os
-from pocketbase import PocketBase
-pb = PocketBase('http://127.0.0.1:8090')
-pb.admins.auth_with_password(
-    os.getenv('POCKETBASE_ADMIN_EMAIL', 'admin@camp.local'),
-    os.getenv('POCKETBASE_ADMIN_PASSWORD', 'campbunking123')
-)
-requests = pb.collection('bunk_requests').get_full_list(
-    query_params={'filter': 'year=2025', 'perPage': 5}
-)
-print(f'Total requests: {len(requests)}')
-"
-```
-
-### Scenario Creation Error
-**Error**: "Failed to create scenario: 500 Internal Server Error"
-**Cause**: Field name mismatch between frontend and backend
-
-**Solution**: Update to latest code version where SavedScenario model uses 'created_at'/'updated_at'
-
-### Authentication Issues During Long Sessions
-
-#### 403 Errors After Extended Use
-**Cause**: Admin token expired
-**Solution**: The withAuth wrapper automatically re-authenticates. If persistent:
-```bash
-# Restart services (`docker compose up -d` after any .env change: `restart` does not re-read .env)
-docker compose restart
-# or
-./scripts/start_dev.sh
-```
-
-### Friend Group Detection Issues
-
-#### Groups Not Being Created
-**Check sync output for**:
-- "Friend groups detected: X"
-- "Friend groups created: Y"
-
-**Common causes**:
-1. Requests not properly linked (check is_reciprocal flag)
-2. Completeness threshold too high
-3. Manual review items created instead of groups
-
-#### Group Completeness Always 0%
-**Cause**: Members not assigned to same bunk
-**Solution**: Run solver after friend groups are created
-
-### Database Migration Issues
-
-#### Enum Values Not Updating
-**Symptom**: Migration shows as applied but enum values unchanged
-**Solution**: Use direct SQLite update:
-```bash
-uv run python scripts/fix_request_type_enum.py
-```
-
-#### Migration Syntax Errors
-**Error**: "db.getCollection is not a function" or "Dao is not defined"
-**Solution**: 
-- For PocketBase v0.22.x and below: Use Dao pattern
-- For PocketBase v0.23.0+: Use app parameter directly:
-```javascript
-// PocketBase v0.23.0+ syntax
-migrate((app) => {
-  const collection = app.findCollectionByNameOrId("collection_name")
-  // make changes
-  return app.save(collection)
-})
-```
 
 ## Preventive Measures
 
 ### Regular Maintenance
 ```bash
-# Weekly
-uv run python scripts/check/validate_year_integrity.py
-uv run python scripts/db/force_wal_checkpoint.py
-
-# Monthly
+# Monthly (stop PocketBase before the vacuum)
 sqlite3 pocketbase/pb_data/data.db "VACUUM;"
 docker system prune -a
-
-# Before major changes
-./scripts/backup.sh
 ```
+Before major changes, make a backup:
+[Backup PocketBase Data](./docker-deployment.md#backup-pocketbase-data).
 
 ### Monitoring
 - Set up alerts for sync failures
@@ -446,7 +317,7 @@ docker system prune -a
 - Review error logs regularly
 
 ### Best Practices
-- Always use venv for Python
+- Run Python through `uv run`
 - Commit changes frequently
 - Run tests before deploying
 - Keep backups current

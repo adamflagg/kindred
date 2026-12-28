@@ -82,7 +82,6 @@ config/aid_sources.local.json
 config/sheets_sharing.local.json
 
 # Test and docs
-scripts/test/
 docs/
 *.md
 !README.md
