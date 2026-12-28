@@ -10,9 +10,14 @@ vi.mock('../lib/pocketbase', () => ({
 }))
 
 const person = (cm_id: number, first_name: string) =>
-  ({ cm_id, first_name, last_name: 'Garcia-Montgomery', grade: 8 }) as unknown as PersonsResponse
-const requester = person(1, 'Alexandrina')
-const requestee = person(2, 'Bartholomew')
+  ({
+    cm_id,
+    first_name,
+    last_name: 'Featherstonehaugh-Wickersham',
+    grade: 8,
+  }) as unknown as PersonsResponse
+const requester = person(1, 'Maximiliana')
+const requestee = person(2, 'Quentin')
 
 it('wraps both names, each with its grade in the same run of text', () => {
   render(
@@ -43,7 +48,10 @@ it('wraps both names, each with its grade in the same run of text', () => {
       onExpandRow={vi.fn()}
     />
   )
-  for (const name of ['Alexandrina Garcia-Montgomery', 'Bartholomew Garcia-Montgomery']) {
+  for (const name of [
+    'Maximiliana Featherstonehaugh-Wickersham',
+    'Quentin Featherstonehaugh-Wickersham',
+  ]) {
     const button = screen.getByRole('button', { name: `${name} (8th)` })
     for (const el of [button, ...button.querySelectorAll('span')]) {
       expect(el.className).not.toMatch(/truncate|max-w-\[/)

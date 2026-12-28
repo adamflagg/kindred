@@ -572,23 +572,23 @@ describe('AllCamperRequestsModal asks before a save that would not do what staff
     )
   })
 
-  const pickLiam = async () => {
+  const pickVikram = async () => {
     const other = { ...asked, id: 'req2', status: 'resolved', source_field: 'bunking_notes' }
     bunkRequestsFixture = [{ ...asked, requestee_id: 1000003 }, other]
     const people = [
-      { id: 'p2', cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 },
-      { id: 'p3', cm_id: 1000003, first_name: 'Olivia', last_name: 'Chen', year: 2026 },
+      { id: 'p2', cm_id: 1000002, first_name: 'Vikram', last_name: 'Igwe', year: 2026 },
+      { id: 'p3', cm_id: 1000003, first_name: 'Theodore', last_name: 'Winterbourne', year: 2026 },
     ]
     personsFixture = people
     attendeesFixture = people.map((person) => ({ id: `a-${person.id}`, expand: { person } }))
     renderModal()
-    fireEvent.click(await screen.findByRole('button', { name: 'Olivia Chen' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Theodore Winterbourne' }))
     // The choice in the list carries his age line; the other card's own name does not.
-    fireEvent.click(await screen.findByRole('button', { name: /^Liam Garcia ?No birthdate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Vikram Igwe ?No birthdate/ }))
   }
 
   it('asks when a pick repeats another of the requests, and saves nothing yet', async () => {
-    await pickLiam()
+    await pickVikram()
     expect(await screen.findByText('Conflict Detected')).toBeInTheDocument()
     expect(updateMock).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -597,7 +597,7 @@ describe('AllCamperRequestsModal asks before a save that would not do what staff
   })
 
   it('saves it when staff say so', async () => {
-    await pickLiam()
+    await pickVikram()
     fireEvent.click(await screen.findByRole('button', { name: 'Create Anyway' }))
     await waitFor(() =>
       expect(updateMock).toHaveBeenCalledWith(

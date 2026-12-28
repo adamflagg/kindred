@@ -56,7 +56,7 @@ describe('useSessionCamperPersons', () => {
       {
         id: 'a2',
         expand: {
-          person: { id: 'p2', cm_id: 1000002, first_name: 'Riley', last_name: 'Sam' },
+          person: { id: 'p2', cm_id: 1000002, first_name: 'Shiloh', last_name: 'Achterberg' },
           session: { id: 's2', cm_id: 1000003, start_date: '2026-07-06 07:00:00.000Z' },
         },
       },

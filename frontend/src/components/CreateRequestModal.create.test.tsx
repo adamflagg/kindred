@@ -57,10 +57,10 @@ let show: (isOpen: boolean, nonce: number) => void
 
 beforeEach(() => {
   db.attendees = [
-    camper(1, 'Olivia', 'Chen', { preferred_name: '"Liv"' }),
-    camper(2, 'Liam', 'Garcia'),
-    allGender(camper(3, 'Riley', 'Sam')),
-    allGender(camper(4, 'Avery', 'Stone')),
+    camper(1, 'Theodore', 'Winterbourne', { preferred_name: '"Teddy"' }),
+    camper(2, 'Vikram', 'Igwe'),
+    allGender(camper(3, 'Shiloh', 'Achterberg')),
+    allGender(camper(4, 'Marlowe', 'Vukovic')),
   ]
   db.repeats = []
   db.wait = undefined
@@ -87,21 +87,28 @@ const submit = () =>
   )
 
 describe('the searches', () => {
-  it.each(['Olivia Chen', 'liv chen'])('find a camper with a nickname by "%s"', async (typed) => {
-    await type('requester', typed)
-    expect(screen.getByRole('button', { name: 'Olivia "Liv" Chen' })).toBeInTheDocument()
-  })
+  it.each(['Theodore Winterbourne', 'teddy winterbourne'])(
+    'find a camper with a nickname by "%s"',
+    async (typed) => {
+      await type('requester', typed)
+      expect(
+        screen.getByRole('button', { name: 'Theodore "Teddy" Winterbourne' })
+      ).toBeInTheDocument()
+    }
+  )
 
   it('say which camper is in an all-gender cabin', async () => {
-    await type('target', 'riley sam')
-    expect(screen.getByRole('button', { name: 'Riley Sam • All-gender' })).toBeInTheDocument()
+    await type('target', 'shiloh achterberg')
+    expect(
+      screen.getByRole('button', { name: 'Shiloh Achterberg • All-gender' })
+    ).toBeInTheDocument()
   })
 })
 
 describe('what is saved', () => {
   it("goes in the requester's own session, which for an all-gender camper is not the page's", async () => {
-    await pick('requester', 'Riley Sam')
-    await pick('target', 'Avery Stone')
+    await pick('requester', 'Shiloh Achterberg')
+    await pick('target', 'Marlowe Vukovic')
     submit()
     await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
     expect(db.create).toHaveBeenCalledWith(
@@ -119,8 +126,8 @@ describe('what is saved', () => {
 describe('a camper asked for twice', () => {
   const repeat = async (source_field: string) => {
     db.repeats = [{ id: 'b', request_type: 'bunk_with', status: 'resolved', source_field }]
-    await pick('requester', 'Olivia Chen', 'Olivia')
-    await pick('target', 'Liam Garcia')
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
     submit()
     const box = (await screen.findByText('Conflict Detected')).closest('[data-kit-dialog]')
     return within(box as HTMLElement)
@@ -133,7 +140,7 @@ describe('a camper asked for twice', () => {
     fireEvent.click(box.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText('Conflict Detected')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByText('Selected: Liam Garcia')).toBeInTheDocument()
+    expect(screen.getByText('Selected: Vikram Igwe')).toBeInTheDocument()
   })
 
   it('is saved when staff say so', async () => {
@@ -153,8 +160,8 @@ describe('a camper asked for twice', () => {
       message: 'Failed to create record.',
       response: { data: { requester_id: { code: 'validation_not_unique' } } },
     })
-    await pick('requester', 'Olivia Chen', 'Olivia')
-    await pick('target', 'Liam Garcia')
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
     submit()
     await waitFor(() =>
       expect(toasts.error).toHaveBeenCalledWith(
@@ -165,12 +172,12 @@ describe('a camper asked for twice', () => {
 })
 
 describe('while it looks for a repeat', () => {
-  /** Presses Create for Olivia and Liam, and hands back the server's answer. */
+  /** Presses Create for Theodore and Vikram, and hands back the server's answer. */
   const pressed = async () => {
     let answer!: () => void
     db.wait = new Promise((resolve) => (answer = resolve))
-    await pick('requester', 'Olivia Chen', 'Olivia')
-    await pick('target', 'Liam Garcia')
+    await pick('requester', 'Theodore Winterbourne', 'Theodore')
+    await pick('target', 'Vikram Igwe')
     submit()
     await waitFor(() => expect(db.asked).toHaveBeenCalledTimes(1))
     return () => act(async () => answer())
@@ -178,7 +185,7 @@ describe('while it looks for a repeat', () => {
 
   it('saves the camper it looked for, not one picked since', async () => {
     const answer = await pressed()
-    await pick('target', 'Avery Stone')
+    await pick('target', 'Marlowe Vukovic')
     await answer()
     await waitFor(() => expect(db.create).toHaveBeenCalledTimes(1))
     expect(db.create).toHaveBeenCalledWith(expect.objectContaining({ requestee_id: 2 }))

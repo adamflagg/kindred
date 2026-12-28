@@ -160,11 +160,17 @@ it('asks for the session graph when the board opens, so the first cabin graph is
 // The Requests tab's search reads these before it has fetched anybody itself, so a nickname has to be in them.
 it("hands the Requests tab its campers' nicknames with their names", () => {
   board.campers = [
-    { person_cm_id: 7, first_name: 'Olivia', last_name: 'Chen', preferred_name: 'Liv', grade: 6 },
+    {
+      person_cm_id: 7,
+      first_name: 'Theodore',
+      last_name: 'Winterbourne',
+      preferred_name: 'Teddy',
+      grade: 6,
+    },
   ]
   renderAt('/summer/session/1/requests?year=2026')
   board.campers = []
   expect(board.seeds).toEqual([
-    expect.objectContaining({ cm_id: 7, first_name: 'Olivia', preferred_name: 'Liv' }),
+    expect.objectContaining({ cm_id: 7, first_name: 'Theodore', preferred_name: 'Teddy' }),
   ])
 })

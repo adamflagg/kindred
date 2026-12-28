@@ -20,7 +20,7 @@ function pending() {
   let answer!: (found: BunkRequestsResponse | undefined) => void
   find.mockReturnValue(new Promise((resolve) => (answer = resolve)))
   const view = renderHook(({ scope }) => useRepeatCheck(save, scope), {
-    initialProps: { scope: 'Olivia' },
+    initialProps: { scope: 'Theodore' },
   })
   void act(() => void view.result.current.update(request, updates))
   return { ...view, answer: (found?: BunkRequestsResponse) => act(async () => answer(found)) }
@@ -41,7 +41,7 @@ describe('useRepeatCheck', () => {
 
   it("never asks over the next camper, but says the last one's edit was not saved", async () => {
     const { result, rerender, answer } = pending()
-    rerender({ scope: 'Liam' })
+    rerender({ scope: 'Vikram' })
     await answer(existing)
     expect(result.current.held).toBeNull()
     expect(save).not.toHaveBeenCalled()
@@ -59,7 +59,7 @@ describe('useRepeatCheck', () => {
 
   it('still saves an edit that repeats nothing after staff moved on', async () => {
     const { rerender, answer } = pending()
-    rerender({ scope: 'Liam' })
+    rerender({ scope: 'Vikram' })
     await answer()
     await waitFor(() => expect(save).toHaveBeenCalledWith({ id: 'a', updates }))
     expect(toasts.error).not.toHaveBeenCalled()
@@ -68,9 +68,9 @@ describe('useRepeatCheck', () => {
   it('drops the question when staff move on without an answer', async () => {
     const { result, rerender, answer } = pending()
     await answer(existing)
-    rerender({ scope: 'Liam' })
+    rerender({ scope: 'Vikram' })
     expect(result.current.held).toBeNull()
-    rerender({ scope: 'Olivia' })
+    rerender({ scope: 'Theodore' })
     expect(result.current.held).toBeNull()
   })
 })

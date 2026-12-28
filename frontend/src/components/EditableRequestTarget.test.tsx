@@ -126,9 +126,9 @@ describe('EditableRequestTarget', () => {
     })
     const open = (typed: string) => {
       camperPersons.list = [
-        person(1, 'Olivia', 'Chen', { preferred_name: '"Liv"' }),
-        person(2, 'Liam', 'Garcia', { preferred_name: 'liam' }),
-        person(3, 'Riley', 'Sam', { session_cm_id: 1000003 }),
+        person(1, 'Theodore', 'Winterbourne', { preferred_name: '"Teddy"' }),
+        person(2, 'Vikram', 'Igwe', { preferred_name: 'vikram' }),
+        person(3, 'Shiloh', 'Achterberg', { session_cm_id: 1000003 }),
       ]
       render(<EditableRequestTarget {...defaultProps} />)
       fireEvent.click(screen.getByRole('button'))
@@ -137,21 +137,26 @@ describe('EditableRequestTarget', () => {
       })
     }
 
-    it.each(['Olivia Chen', 'liv chen', 'chen'])('finds one with a nickname by "%s"', (typed) => {
-      open(typed)
-      expect(screen.getByText('Olivia "Liv" Chen')).toBeInTheDocument()
-      expect(screen.queryByText('Liam Garcia')).not.toBeInTheDocument()
-    })
+    it.each(['Theodore Winterbourne', 'teddy winterbourne', 'winterbourne'])(
+      'finds one with a nickname by "%s"',
+      (typed) => {
+        open(typed)
+        expect(screen.getByText('Theodore "Teddy" Winterbourne')).toBeInTheDocument()
+        expect(screen.queryByText('Vikram Igwe')).not.toBeInTheDocument()
+      }
+    )
 
     it('leaves out a nickname that only repeats the first name', () => {
-      open('garcia')
-      expect(screen.getByText('Liam Garcia')).toBeInTheDocument()
+      open('igwe')
+      expect(screen.getByText('Vikram Igwe')).toBeInTheDocument()
     })
 
     it('says which camper is in an all-gender cabin, and nothing of the others', () => {
       open('')
-      expect(screen.getByText('Riley Sam').nextElementSibling).toHaveTextContent(/ • All-gender$/)
-      expect(screen.getByText('Liam Garcia').nextElementSibling).not.toHaveTextContent('All-gender')
+      expect(screen.getByText('Shiloh Achterberg').nextElementSibling).toHaveTextContent(
+        / • All-gender$/
+      )
+      expect(screen.getByText('Vikram Igwe').nextElementSibling).not.toHaveTextContent('All-gender')
     })
   })
 })

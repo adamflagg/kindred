@@ -11,9 +11,9 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 
 const PEOPLE = [
-  { cm_id: 1, first_name: 'Olivia', preferred_name: '"Liv"', last_name: 'Chen' },
-  { cm_id: 2, first_name: 'Liam', preferred_name: '', last_name: 'Garcia' },
-  { cm_id: 3, first_name: 'Riley', preferred_name: '', last_name: 'Sam' },
+  { cm_id: 1, first_name: 'Theodore', preferred_name: '"Teddy"', last_name: 'Winterbourne' },
+  { cm_id: 2, first_name: 'Vikram', preferred_name: '', last_name: 'Igwe' },
+  { cm_id: 3, first_name: 'Shiloh', preferred_name: '', last_name: 'Achterberg' },
 ]
 const REQUESTS = [
   { id: 'a', requester_id: 1, requestee_id: 2 },
@@ -37,18 +37,20 @@ beforeEach(() => {
 })
 
 it.each([
-  ['Olivia Chen', ['Olivia Chen']],
-  ['liv chen', ['Olivia Chen']],
-  ['chen olivia', ['Olivia Chen']],
-  ['garcia', ['Olivia Chen', 'Riley Sam']],
+  ['Theodore Winterbourne', ['Theodore Winterbourne']],
+  ['teddy winterbourne', ['Theodore Winterbourne']],
+  ['winterbourne theodore', ['Theodore Winterbourne']],
+  ['igwe', ['Theodore Winterbourne', 'Shiloh Achterberg']],
   // One person's name, not a first name here and a last name there.
-  ['riley garcia', []],
+  ['shiloh igwe', []],
 ])('finds a request by "%s"', async (typed, requesters) => {
-  await screen.findByText('Olivia Chen')
+  await screen.findByText('Theodore Winterbourne')
   fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: typed } })
   await waitFor(() =>
     expect(
-      ['Olivia Chen', 'Riley Sam'].filter((name) => screen.queryByRole('button', { name }))
+      ['Theodore Winterbourne', 'Shiloh Achterberg'].filter((name) =>
+        screen.queryByRole('button', { name })
+      )
     ).toEqual(requesters)
   )
 })

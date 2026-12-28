@@ -22,7 +22,7 @@ interface NamedPerson {
   preferred_name?: string
 }
 
-/** A person by name in a list to pick from: `Olivia "Liv" Chen`, the nickname only when it adds one. */
+/** A person by name in a list to pick from: `Theodore "Teddy" Winterbourne`, the nickname only when it adds one. */
 export function nameWithNickname({ first_name, last_name, preferred_name }: NamedPerson): string {
   const nickname = distinctNickname(first_name, preferred_name)
   return nickname ? `${first_name} "${nickname}" ${last_name}` : `${first_name} ${last_name}`
