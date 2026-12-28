@@ -153,6 +153,17 @@ def family_label(surnames: Iterable[str], *, wrapper: bool) -> str:
     return f"The {joined} Family" if wrapper else joined
 
 
+def nickname_without_last_name(nickname: str, last_name: str) -> str:
+    """A nickname, less the last name some families type into it too ("Teddy Winterbourne" is "Teddy").
+
+    Every caller writes the last name itself, so left in it would be printed twice. "" when the nickname was nothing
+    else. Only whole words count: "Brook" stays "Brook" for a Rook."""
+    words, last = nickname.split(), last_name.casefold().split()
+    if last and [word.casefold() for word in words[-len(last) :]] == last:
+        return " ".join(words[: -len(last)])
+    return nickname
+
+
 def household_display_name(household: Any | None, cm_id: int) -> str:
     """The household's own name, CampMinder's: its mailing title, else its greeting, else "Household {cm_id}"."""
     if household is not None:

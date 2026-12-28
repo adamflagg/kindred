@@ -109,6 +109,7 @@ from bunking.households.family_name import (
     family_surnames,
     family_surnames_across_years,
     household_display_name,
+    nickname_without_last_name,
 )
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages
@@ -645,16 +646,13 @@ def _person_display_name(person: Any) -> str:
 def _person_first_name(person: Any) -> str:
     """The name in front of the last name: the nickname when there is one, else the first name.
 
-    Some families type the last name into the nickname too ("Teddy Winterbourne", or only "Winterbourne"). It is taken
-    off here, because every caller adds the last name itself; a nickname that was nothing else gives way to the first
-    name.
+    A nickname that was only the last name again gives way to the first name (`nickname_without_last_name`).
     """
-    first = _s(person, "first_name")
-    preferred = _s(person, "preferred_name")
-    words, last = preferred.split(), _s(person, "last_name").casefold().split()
-    if last and [word.casefold() for word in words[-len(last) :]] == last:
-        return " ".join(words[: -len(last)]) or first
-    return preferred or first
+    return _nickname(person) or _s(person, "first_name")
+
+
+def _nickname(person: Any) -> str:
+    return nickname_without_last_name(_s(person, "preferred_name"), _s(person, "last_name"))
 
 
 def _guest_identity(person: Any) -> GuestIdentity:
@@ -666,7 +664,7 @@ def _guest_identity(person: Any) -> GuestIdentity:
     return GuestIdentity(
         first_name=_s(person, "first_name").strip(),
         last_name=_s(person, "last_name").strip(),
-        preferred_name=_s(person, "preferred_name").strip(),
+        preferred_name=_nickname(person).strip(),
         gender=_s(person, "gender").strip(),
         pronouns=answer("gender_pronoun"),
         gender_identity=answer("gender_identity"),

@@ -37,6 +37,7 @@ from api.services.jotform_bunking import (
     request_changed,
     resolve_change,
 )
+from bunking.households.family_name import nickname_without_last_name
 from bunking.sync.bunk_request_processor.shared.nickname_groups import names_match_via_nicknames
 
 # Mirrored by Go's `jotform.Roles` (pocketbase/jotform/mapping.go), which resolves them.
@@ -127,7 +128,7 @@ class QueueGuest:
 
     @property
     def display_name(self) -> str:
-        return f"{self.preferred or self.first} {self.last}".strip()
+        return f"{nickname_without_last_name(self.preferred, self.last) or self.first} {self.last}".strip()
 
     @property
     def firsts(self) -> set[str]:
