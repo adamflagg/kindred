@@ -21,7 +21,7 @@ from api.schemas.admin_audit_log import AuditLogEntry
 from api.services.admin_audit_log_words import plain, screen_words, season_code, typed_words
 from api.services.pb_read import pb_read
 from api.utils.session_metrics import TEEN_DISPLAY_NAMES
-from bunking.rbac.permissions import PERMISSION_INFO
+from bunking.rbac.permissions import PERMISSION_INFO, PermissionInfo
 
 SIGN_IN = "sign_in"
 VIEW_AS_START = "view_as_start"
@@ -91,8 +91,9 @@ def _is_setting(item: AuditLogEntry) -> bool:
 def _session_of(item: AuditLogEntry) -> tuple[int, int] | None:
     """The (year, cm_id) of the session a lineage edit, a goal or a grades line is about."""
     if code := season_code(item):
-        cm_id = code[2].removeprefix("session_")
-        return (int(code[1]), int(cm_id)) if code[0] != "registration" and cm_id.isdecimal() else None
+        category, season, key = code
+        number = key.removeprefix("session_")
+        return (int(season), int(number)) if category != "registration" and number.isdecimal() else None
     if item.action != SESSION_LINEAGE:
         return None
     subject = (item.detail or {}).get("subject")
@@ -147,9 +148,18 @@ def read_names(pb: Any, items: Iterable[AuditLogEntry]) -> Names:
         rows = pb.collection(PERMISSION_DESCRIPTIONS).get_full_list(
             batch=READ_SIZE, query_params={"filter": 'name != ""', "fields": "codename,name"}
         )
-        permissions = {code: info.short for code, info in PERMISSION_INFO.items()}
-        permissions |= {row.codename: row.name for row in rows}
+        given = {row.codename: row.name for row in rows}
+        permissions = {code: _standing_alone(info, given.get(code)) for code, info in PERMISSION_INFO.items()}
     return Names(sessions, settings, permissions)
+
+
+def _standing_alone(info: PermissionInfo, given: str | None) -> str:
+    """A permission's name away from its area's heading, as `withPermissionNames` (permissionNames.ts) writes it."""
+    if not given:
+        return info.label
+    if info.label == info.short:
+        return given
+    return f"{info.area}: {given if given[:2].isupper() else given[0].lower() + given[1:]}"
 
 
 def named(item: AuditLogEntry, names: Names) -> AuditLogEntry:

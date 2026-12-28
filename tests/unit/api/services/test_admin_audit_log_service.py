@@ -166,7 +166,8 @@ async def test_a_page_without_lineage_edits_reads_no_sessions() -> None:
 
 @pytest.mark.asyncio
 async def test_a_role_line_comes_with_its_permissions_names() -> None:
-    """An admin's own name for a permission, else the code's; a code nobody knows stays out."""
+    """An admin's own name for a permission, else the code's, each with its area as on the Users page; a code nobody
+    knows stays out."""
     role = _row(
         type="roles",
         collection="roles",
@@ -179,7 +180,7 @@ async def test_a_role_line_comes_with_its_permissions_names() -> None:
     page = await AdminAuditLogService(SimpleNamespace(collection=tables.__getitem__)).list_page(
         types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10
     )
-    names = {"financial_aid.view": "Aid details", "financial_aid.casework": "Casework"}
+    names = {"financial_aid.view": "Camperships: aid details", "financial_aid.casework": "Camperships: casework"}
     assert [(item.detail or {}).get("permission_names") for item in page.items] == [names, None]
 
 
