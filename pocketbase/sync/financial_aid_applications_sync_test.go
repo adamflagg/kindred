@@ -3,6 +3,9 @@ package sync
 import (
 	"context"
 	"fmt"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -42,7 +45,7 @@ func buildFAApplicationsTestAppSchema(t *testing.T, app core.App) {
 
 	pcv := core.NewBaseCollection("person_custom_values")
 	for _, n := range []string{"person", "field_definition", "value", "last_updated"} {
-		pcv.Fields.Add(&core.TextField{Name: n})
+		pcv.Fields.Add(&core.TextField{Name: n, Max: 100000}) // the answer column's own limit
 	}
 	pcv.Fields.Add(&core.NumberField{Name: "year"})
 	mustSave(t, app, pcv)
@@ -57,7 +60,7 @@ func buildFAApplicationsTestAppSchema(t *testing.T, app core.App) {
 		case bool:
 			fa.Fields.Add(&core.BoolField{Name: name})
 		case string:
-			fa.Fields.Add(&core.TextField{Name: name})
+			fa.Fields.Add(&core.TextField{Name: name, Max: faTextMax[name]}) // pinned by TestFATextLimitsAreTheMigrations
 		default:
 			fa.Fields.Add(&core.NumberField{Name: name})
 		}
@@ -251,6 +254,65 @@ func TestFASync_SweepsAnApplicationWhoseAnswersAreGone(t *testing.T) {
 		t.Error("the application whose answers are gone was not swept")
 	}
 	faRow(t, app, kept)
+}
+
+// PocketBase refuses the whole row for one answer over its column's limit, so the camper would
+// have no request, or an old one that never changes again. The answer is cut to fit instead, and a
+// second run of the same answer still changes nothing.
+func TestFASync_ALongAnswerIsCutAndTheRowKept(t *testing.T) {
+	t.Parallel()
+	app := newFAApplicationsTestApp(t)
+	circumstances := faAddDef(t, app, 5, "FA-Special Financial Circumsta", true)
+	income := faAddDef(t, app, 2, "FA-Total Gross Pre-Tax Income", true)
+	limit := faTextMax["special_circumstances"]
+	p := faAddPerson(t, app, 9200101)
+	// Two bytes a letter: the limit counts letters.
+	faAddValue(t, app, p, circumstances, strings.Repeat("\u00e9", limit)+"the rest", faSeasonalAt)
+	faAddValue(t, app, p, income, "$60,000", faSeasonalAt)
+
+	s := faRun(t, app)
+	if s.Stats.Errors != 0 || s.Stats.Created != 1 {
+		t.Fatalf("stats = %+v, want one row created and no error", s.Stats)
+	}
+	rec := faRow(t, app, p)
+	if got := rec.GetString("special_circumstances"); got != strings.Repeat("\u00e9", limit) {
+		t.Errorf("stored %d letters, want the first %d", len([]rune(got)), limit)
+	}
+	if got := rec.GetFloat("total_gross_income"); got != 60000 {
+		t.Errorf("total_gross_income = %v, want 60000", got)
+	}
+	if s = faRun(t, app); s.Stats.Updated != 0 {
+		t.Errorf("the same long answer again updated %d rows, want 0", s.Stats.Updated)
+	}
+}
+
+// Every text column the job writes has its limit in faTextMax, and it is the database's own.
+func TestFATextLimitsAreTheMigrations(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../pb_migrations/1500000036_financial_aid_applications.js")
+	if err != nil {
+		t.Fatalf("read the migration: %v", err)
+	}
+	migrated := map[string]int{}
+	for _, m := range regexp.MustCompile(
+		`type: "text",\s+name: "(\w+)",[^}]*?max: (\d+)`).FindAllStringSubmatch(string(raw), -1) {
+		limit, convErr := strconv.Atoi(m[2])
+		if convErr != nil {
+			t.Fatalf("%s: %v", m[1], convErr)
+		}
+		migrated[m[1]] = limit
+	}
+	for column, value := range (&faApplicationData{}).toRecordData(faTestYear) {
+		if _, isText := value.(string); !isText || column == "carryover_last_updated" || column == "reported_income_fields" {
+			continue // the last two are JSON columns
+		}
+		if column == "person" || column == "household" {
+			continue // relations
+		}
+		if migrated[column] == 0 || faTextMax[column] != migrated[column] {
+			t.Errorf("%s: limit %d, the migration says %d", column, faTextMax[column], migrated[column])
+		}
+	}
 }
 
 // A sweep covers only its own season.

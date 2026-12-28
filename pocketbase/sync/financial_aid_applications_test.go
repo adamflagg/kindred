@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/camp/kindred/pocketbase/aidform"
 )
 
 // TestFinancialAidApplicationsLoadFieldDefinitionsTrimsNames is a regression
@@ -1228,6 +1230,41 @@ func TestFAOutOfRangeCountsReadAsUnknown(t *testing.T) {
 			if data["num_children"] != float64(tt.wantChildren) || data["num_programs"] != float64(tt.wantPrograms) {
 				t.Errorf("row data children=%v programs=%v, want %d/%d",
 					data["num_children"], data["num_programs"], tt.wantChildren, tt.wantPrograms)
+			}
+		})
+	}
+}
+
+// The children count is typed freely. It reads as the adult aid form's does (aidform.ParseCount),
+// and what neither reads is unknown, said in the log without the words a family typed.
+func TestFAChildrenTypedAsWords(t *testing.T) {
+	t.Parallel()
+	s := &FinancialAidApplicationsSync{}
+	for typed, want := range map[string]struct {
+		children int
+		note     string
+	}{
+		"two":                   {2, ""},
+		" Three ":               {3, ""},
+		"1 child":               {1, ""},
+		"3 dependents":          {3, ""},
+		"none":                  {0, ""},
+		"0":                     {0, ""},
+		"$0":                    {0, ""},
+		"3.5":                   {3, ""}, // as before
+		"":                      {0, ""},
+		"3 (one is in college)": {0, aidform.NoteNotNumber},
+		"12 Fictional Street":   {0, aidform.NoteNotNumber},
+		"seventy":               {0, aidform.NoteNotNumber},
+		"70":                    {0, aidform.NoteCountOutOfRange + ": 70"},
+	} {
+		t.Run(typed, func(t *testing.T) {
+			t.Parallel()
+			app := &faApplicationData{}
+			s.mapFieldToApplication(app, "FA-Number of Children in Fam", typed)
+			if app.numChildren != want.children || app.countNotes["num_children"] != want.note {
+				t.Errorf("%q = %d, note %q; want %d, note %q",
+					typed, app.numChildren, app.countNotes["num_children"], want.children, want.note)
 			}
 		})
 	}

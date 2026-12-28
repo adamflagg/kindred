@@ -211,10 +211,9 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		s.cabinClears.noteAnswer(personPBId, askedAt, len(s.ProcessedKeys)-answeredBefore, storedAnswers[personPBId])
 	}
 
-	// Delete orphans (values no longer present in API response)
-	if err := s.deleteOrphans(year, sweptOwners); err != nil {
-		slog.Error("Error deleting orphan custom field values", "error", err)
-	}
+	// Delete orphans (values no longer present in API response). A refused sweep fails the run,
+	// below: the rows above are written.
+	sweepErr := s.deleteOrphans(year, sweptOwners)
 
 	if s.createOnly {
 		logClosedSeasonUpdatesLeft(jobName, year, s.Stats.WouldUpdate)
@@ -226,7 +225,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 	}
 
 	s.LogSyncComplete(jobName)
-	return nil
+	return wrapOrphanSweepError(sweepErr)
 }
 
 // preloadPersonMapping loads CM ID -> PB ID mapping for persons in the given year

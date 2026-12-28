@@ -139,6 +139,7 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 		filter, // Use the same year filter
 	); err != nil {
 		slog.Error("Error deleting orphans", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint

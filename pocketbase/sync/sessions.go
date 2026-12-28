@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -151,12 +152,16 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		}
 
 		// Store session info for later refinement
-		allSessionInfos = append(allSessionInfos, sessionInfo{
+		info := sessionInfo{
 			cmID:      cmID,
 			name:      sessionName,
 			startDate: startDate,
 			endDate:   endDate,
-		})
+		}
+		if stored := existingRecords[CompositeKey(cmID, year)]; stored != nil {
+			info.storedParent = stored.GetInt("parent_id")
+		}
+		allSessionInfos = append(allSessionInfos, info)
 
 		// Store group ID for later use
 		if groupIDFloat, ok := sessionData["GroupID"].(float64); ok && groupIDFloat > 0 {
@@ -259,6 +264,11 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		if keepClosedSeasonSessionName(closed, existingRecords[CompositeKey(key, rowYear)], pbData) {
 			namesKept++
 		}
+		// Nor does it lose a parent it stored: CampMinder answers an old season with today's
+		// sessions, and those may no longer pair the way that season's did.
+		if closed && pbData["parent_id"] == 0 {
+			delete(pbData, "parent_id")
+		}
 
 		if err := s.ProcessSimpleRecord("camp_sessions", key, pbData, existingRecords, sessionCompareFields); err != nil {
 			if errors.Is(err, errRejectedRecord) {
@@ -279,6 +289,7 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 	// deleted; in a closed one an unreferenced session is retired and a referenced one kept.
 	if err := s.sweepSeasonOrphans(year, filter); err != nil {
 		slog.Error("Error sweeping orphaned sessions", "error", err)
+		s.Stats.Errors++
 	}
 
 	// Force WAL checkpoint
@@ -366,10 +377,8 @@ func (s *SessionsSync) transformSessionToPBWithParent(
 		}
 	}
 
-	// Only set parent_id if we found a valid parent
-	if parentID > 0 {
-		pbData["parent_id"] = parentID
-	}
+	// 0 is no parent. Always sent, so a session that lost its parent loses the stored link too.
+	pbData["parent_id"] = parentID
 
 	// Extract new fields from CampMinder (all optional, pass through as-is)
 	pbData["description"] = data["Description"]
@@ -581,8 +590,10 @@ func isAdultRegName(sessionName string) bool {
 //
 // The name comes first on purpose. CampMinder's 2027 setup gives one Adult Reg
 // session the following weekend's dates, so dates alone would attach it to the
-// wrong weekend. A session no rule pairs keeps no parent and is logged, because a
-// wrong parent is worse than none.
+// wrong weekend. A session no rule pairs gets no parent and is logged, because a
+// wrong parent is worse than none. One exception: where a rule found several weekends
+// and the stored parent is one of them, the stored parent stays. Copying a weekend in
+// CampMinder does not unpair its Adult Reg session.
 func pairFamilyAdultParents(infos []sessionInfo, types map[int]string) map[int]int {
 	var weekends []sessionInfo
 	for _, info := range infos {
@@ -591,17 +602,13 @@ func pairFamilyAdultParents(infos []sessionInfo, types map[int]string) map[int]i
 		}
 	}
 
-	// onlyMatch returns the single weekend satisfying match, or 0.
-	onlyMatch := func(match func(sessionInfo) bool) int {
-		found := 0
+	// matches returns the weekends satisfying match.
+	matches := func(match func(sessionInfo) bool) []int {
+		var found []int
 		for _, weekend := range weekends {
-			if !match(weekend) {
-				continue
+			if match(weekend) {
+				found = append(found, weekend.cmID)
 			}
-			if found != 0 {
-				return 0
-			}
-			found = weekend.cmID
 		}
 		return found
 	}
@@ -614,7 +621,17 @@ func pairFamilyAdultParents(infos []sessionInfo, types map[int]string) map[int]i
 		// The weekend's name as the Adult Reg session spells it, prefix removed.
 		rest := strings.TrimSpace(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(info.name)), adultRegPrefix))
 
-		parent := 0
+		parent, stillFits := 0, false
+		// onlyMatch returns the single weekend satisfying match, or 0, and notes a stored parent
+		// among several.
+		onlyMatch := func(match func(sessionInfo) bool) int {
+			found := matches(match)
+			if len(found) == 1 {
+				return found[0]
+			}
+			stillFits = stillFits || slices.Contains(found, info.storedParent)
+			return 0
+		}
 		if m := familyCampNumberPattern.FindStringSubmatch(rest); m != nil {
 			parent = onlyMatch(func(w sessionInfo) bool {
 				wm := familyCampNumberPattern.FindStringSubmatch(strings.ToLower(w.name))
@@ -632,6 +649,11 @@ func pairFamilyAdultParents(infos []sessionInfo, types map[int]string) map[int]i
 			})
 		}
 
+		if parent == 0 && stillFits {
+			slog.Warn("Adult Reg session fits several Family Camp weekends; keeping the stored one",
+				"cm_id", info.cmID, "parent_id", info.storedParent)
+			parent = info.storedParent
+		}
 		if parent == 0 {
 			slog.Warn("Adult Reg session has no unique Family Camp weekend to pair with; leaving parent_id empty",
 				"cm_id", info.cmID)
@@ -762,6 +784,8 @@ type sessionInfo struct {
 	name      string
 	startDate string
 	endDate   string
+	// storedParent is the parent_id Kindred holds for the session, 0 for none.
+	storedParent int
 }
 
 // classifySessionType determines a session's type, preferring group-based classification
