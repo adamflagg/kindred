@@ -164,6 +164,7 @@ describe('the Session column with a mark in it', () => {
     renderGrid([aidRow()])
     expect(sessionWidth()).toBe('136px')
   })
+
   it('wraps a long name with no mark: two retreats of one season both show theirs whole', () => {
     const names = ['Teen Winter Retreat', 'Teen Winter Retreat (December)'] as const
     renderGrid(

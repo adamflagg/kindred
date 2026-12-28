@@ -128,7 +128,7 @@ describe('REQUEST_VIEWS (§6.2)', () => {
     })
   })
 
-  // ux3 requests-11 (owner): Session fits what is drawn; 136 stays as the cap, a longer name cuts with its title.
+  // ux3 requests-11 (owner): Session fits what is drawn; 136 stays as the cap, a longer name wraps.
   it('fits Session to its names, up to the mock’s 136', () => {
     expect(GRID_COLUMNS.session.fitContent).toEqual({ pad: 18, min: 76, max: 136 })
   })
