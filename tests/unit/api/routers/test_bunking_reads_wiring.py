@@ -77,34 +77,29 @@ async def test_check_bunking_reads_last_years_bunks_of_its_assigned_campers() ->
     assert prior_year == YEAR - 1
 
 
+SOLVER_READS = (["attendee"], ["bunk"], ["request"], ["assignment"], ["bunk plan"])
+
+
 @pytest.mark.asyncio
-async def test_the_score_reads_the_person_rows_of_its_assigned_campers() -> None:
+@pytest.mark.parametrize("scenario_id", [None, "scen00000000001"])
+async def test_the_score_is_worked_out_on_what_the_solver_is_given(scenario_id: str | None) -> None:
+    """The solver's own reads, last year's cabins included: a read of its own let the score drift from the solver."""
     pb = FakePB()
-    persons = AsyncMock(return_value=[])
-    breakdown = SimpleNamespace(
-        total_score=0,
-        request_satisfaction_score=0,
-        penalty_score=0,
-        total_requests=0,
-        satisfied_requests=0,
-        satisfaction_rate=0.0,
-        field_breakdown={},
-        penalties={},
-        age_grade_flow_score=0,
-        grade_flow_details={},
-    )
+    session_data = AsyncMock(return_value=SOLVER_READS)
+    history = AsyncMock(return_value=["last year"])
+    prepare = MagicMock(return_value="solver input")
+    evaluate = MagicMock()
 
     with (
         patch("api.routers.scenarios.pb", pb),
-        patch("api.routers.scenarios.build_session_context", AsyncMock(return_value=_ctx())),
-        patch("api.routers.scenarios.fetch_score_persons", persons),
-        patch("api.routers.scenarios.evaluate_objective", MagicMock(return_value=breakdown)),
+        patch("api.routers.scenarios.fetch_session_data_v2", session_data),
+        patch("api.routers.scenarios.fetch_historical_bunking", history),
+        patch("api.routers.scenarios.prepare_direct_solver_input", prepare),
+        patch("api.routers.scenarios.evaluate_solver_input", evaluate),
     ):
-        await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=None, user=MagicMock())
+        await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=scenario_id, user=MagicMock())
 
-    persons.assert_awaited_once()
-    assert persons.await_args is not None
-    client, year, person_cm_ids = persons.await_args.args
-    assert client is pb
-    assert year == YEAR
-    assert set(person_cm_ids) == {1000001, 1000002}
+    session_data.assert_awaited_once_with(SESSION, YEAR, pb, scenario=scenario_id)
+    history.assert_awaited_once_with(SESSION, YEAR, pb)
+    prepare.assert_called_once_with(*SOLVER_READS, year=YEAR, historical_bunking=["last year"])
+    evaluate.assert_called_once_with("solver input")
