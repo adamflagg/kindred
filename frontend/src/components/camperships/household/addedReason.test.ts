@@ -34,6 +34,9 @@ describe('addedReasonWords: why a request was added, without the loader’s note
       'Called in before the form opened',
       'Family asked by phone, see sheet row 12',
       'CampMinder posted a match before a request existed',
+      'Parent called to confirm the amount; Weekend request; registration ask (sheet row 12)',
+      'Family called. Weekend request; ask = sheet row 12 col G',
+      'Second call: B*Mitzvah Y2 request (sheet row 12); placeholder ask: none; awaiting registrar',
       '',
     ])
       expect(addedReasonWords(typed)).toBe(typed)

@@ -335,10 +335,11 @@ describe('what changed, and what is not known', () => {
     expect(only(season(2026, [EMMA, LIAM], more(BOTH, 0))).notes).toEqual([])
   })
 
-  it('says so when CampMinder holds camp aid and no round is posted', () => {
+  // The rounds here are also empty when an outside funder pays the round, or the request it is on was cancelled.
+  it('says the camp aid is on no round here when the rounds are empty, not that none is posted', () => {
     const none = { ...EMMA, rounds: [null, null, null], camp_beyond_rounds: 1500 }
     expect(only(season(2027, [none], none, { so_far: true })).notes).toEqual([
-      'CampMinder holds $1,500 of camp aid, and no round is posted.',
+      'CampMinder holds $1,500 of camp aid that is on no round here.',
     ])
   })
 

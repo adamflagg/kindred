@@ -191,7 +191,10 @@ function campersBehind(
   return campers.length > 1 && cents === toCents(total ?? 0) ? theirs : []
 }
 
-/** Why the total is more than its rounds: CampMinder's own figure always counts. */
+/**
+ * Why the total is more than its rounds: CampMinder's own figure always counts. Empty rounds don't mean none is posted:
+ * one an outside funder pays, or one on a cancelled request, is not among them.
+ */
 function beyondNote(
   totals: ApiAidPastFigures,
   campers: readonly ApiAidPastCamper[] = []
@@ -205,7 +208,7 @@ function beyondNote(
   return [
     totals.rounds?.some((round) => round !== null) === true
       ? `CampMinder holds ${amount} more camp aid${who} than the rounds add up to.`
-      : `CampMinder holds ${amount} of camp aid${who}, and no round is posted.`,
+      : `CampMinder holds ${amount} of camp aid${who} that is on no round here.`,
   ]
 }
 

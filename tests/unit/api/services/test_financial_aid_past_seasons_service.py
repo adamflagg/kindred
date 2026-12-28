@@ -518,6 +518,16 @@ async def test_a_session_that_ends_the_day_it_starts_has_no_nights() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_session_that_was_one_day_before_has_no_length_to_name() -> None:
+    """It had no nights then, so the note never says "up from 0"."""
+    days = [session(2024, 700020, "Trial Day", "main", 0), session(2025, 700020, "Trial Day", "main", 3)]
+    rows = FamilyRows([*here(2024, session_cm_id=700020), *here(2025, session_cm_id=700020)])
+    reads = FakeReads([posting(2024, 900), posting(2025, 900)], PILAR_ALWAYS, rows, sessions_=[*SESSIONS, *days])
+    (now,) = season_of(await read(reads), 2025).campers[0].sessions
+    assert (now.nights, now.nights_before) == (3, None)
+
+
+@pytest.mark.asyncio
 async def test_an_all_gender_cabin_is_its_sessions_own_length_story() -> None:
     rows = FamilyRows([*here(2026), *here(2027, session_cm_id=AG2)])
     got = await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), AIDED_2027)

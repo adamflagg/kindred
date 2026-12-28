@@ -325,7 +325,7 @@ class _Sessions:
             if int(s.year) == before and int(s.cm_id) in there
         ]
         change = SessionLineages.length_change([s for s in [self.get(year, cm_id)] if s is not None], then)
-        return change[1] if change is not None else None
+        return (change[1] or None) if change is not None else None
 
 
 @dataclass(frozen=True)
