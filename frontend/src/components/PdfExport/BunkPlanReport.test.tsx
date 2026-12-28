@@ -196,7 +196,7 @@ describe('BunkPlanReport (PDF)', () => {
           year={2026}
           plannerName="Staff Member"
           statistics={makeStats({
-            request_score: score as 'scored',
+            request_score: score,
             material_parent_requests: of,
             satisfied_material_parent_requests: 0,
             material_parent_request_satisfaction_rate: 0,
