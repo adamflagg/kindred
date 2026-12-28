@@ -28,8 +28,8 @@ class TestLastNameJwScore:
     def test_exact_match_returns_one(self):
         assert _last_name_jw_score("Papadakis", "Papadakis") == 1.0
 
-    def test_suffix_match_returns_one(self):
-        # "Escamilla" is a suffix word of "Escamilla Rook"
+    def test_prefix_match_returns_one(self):
+        # "Escamilla" is the first word of "Escamilla Rook"
         assert _last_name_jw_score("Escamilla", "Escamilla Rook") == 1.0
 
     def test_similar_names_above_floor(self):
@@ -82,12 +82,14 @@ class TestFullNameCases:
         assert result is None
 
     def test_second_ai_pick_wins_when_first_has_wrong_last_name(self):
-        """Rosamund Thistlewood-Igwe: Penhallow-Igwe (JW fail) rejected, Thistlewood-Igwe wins."""
+        """Rosamund Thistlewood-Igwe: Arakawa-Igwe (JW fail) rejected, Thistlewood-Igwe wins."""
         persons = [
-            _make_person(10, "Rosamund", "Penhallow-Igwe"),
+            _make_person(10, "Rosamund", "Arakawa-Igwe"),
             _make_person(11, "Rosamund", "Thistlewood-Igwe"),
         ]
-        # AI ranked Penhallow-Igwe first, Thistlewood-Igwe second
+        # The first pick must fail the floor, or this only tests the combined score
+        assert _last_name_jw_score("Thistlewood-Igwe", "Arakawa-Igwe") < JW_LAST_NAME_FLOOR
+        # AI ranked Arakawa-Igwe first, Thistlewood-Igwe second
         ai_ranked = [(10, 0.80), (11, 0.70)]
         result = rerank_disambiguation_candidates(ai_ranked, "Rosamund Thistlewood-Igwe", persons)
         assert result is not None
@@ -95,7 +97,7 @@ class TestFullNameCases:
         assert result.person.last_name == "Thistlewood-Igwe"
 
     def test_partial_compound_name_passes(self):
-        """Xiomara Escamilla → Escamilla Rook: suffix match, JW = 1.0."""
+        """Xiomara Escamilla → Escamilla Rook: prefix match, JW = 1.0."""
         persons = [_make_person(20, "Xiomara", "Escamilla Rook")]
         ai_ranked = [(20, 0.75)]
         result = rerank_disambiguation_candidates(ai_ranked, "Xiomara Escamilla", persons)
