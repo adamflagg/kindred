@@ -246,6 +246,14 @@ def create_mock_status_history(
     return record
 
 
+def wire_day_applied(repo: Any) -> None:
+    """What the day applied is read from (``applications.py``), with nothing on file: each record's own date stands."""
+    repo.fetch_registration_dates = AsyncMock(return_value={})
+    repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
+    repo.fetch_first_charges = AsyncMock(return_value={})
+    repo.fetch_application_times = AsyncMock(return_value={})
+
+
 def wire_session_lineages(
     repo: Any,
     sessions_by_year: dict[int, dict[int, Any]],

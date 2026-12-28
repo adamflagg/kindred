@@ -131,6 +131,7 @@ def _repo(history_start: str | None = None) -> AsyncMock:
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_attendees_with_dates.side_effect = with_dates
     repo.fetch_first_charges.return_value = {}
+    repo.fetch_application_times.return_value = {}
     repo.fetch_registration_dates.side_effect = fetch_dates
     repo.fetch_status_history.side_effect = fetch_history
     repo.fetch_status_history_start.return_value = history_start
@@ -383,6 +384,7 @@ def _program_repo(attendees: list[_Att]) -> AsyncMock:
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_attendees_with_dates.side_effect = with_dates
     repo.fetch_first_charges.return_value = {}
+    repo.fetch_application_times.return_value = {}
     repo.fetch_status_history.side_effect = fetch_history
     wire_session_lineages(
         repo,

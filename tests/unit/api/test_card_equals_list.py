@@ -28,7 +28,7 @@ from api.services.retention_service import RetentionService
 from api.services.session_availability_service import SessionAvailabilityService
 from api.services.waitlist_service import WaitlistService
 from bunking.session_lineage import LineageRow
-from tests.unit.api.conftest import create_mock_session, wire_session_lineages
+from tests.unit.api.conftest import create_mock_session, wire_day_applied, wire_session_lineages
 
 LAST, THIS = 2026, 2027
 CAMP = ["main", "embedded", "ag"]
@@ -175,6 +175,7 @@ def repo() -> Any:
         ]
 
     fake = AsyncMock()
+    wire_day_applied(fake)
     fake.fetch_attendees.side_effect = attendees
     fake.fetch_attendees_with_persons.side_effect = with_persons
     fake.fetch_availability_config.return_value = []

@@ -43,6 +43,9 @@ cancellations, or that compares one season with another.
   twice. Today's headline, Overview, Geographic, Retention and Trends > Overview count each camper once. So pages agree session by
   session, and their totals can differ. Pace's last point is Session fill's total, and so is Forecast's By session total.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
+- **A camper who leaves a session and joins it again later does not count for the days between** (owner, 2026-12-26), as when they
+  leave its all-gender cabin in March and join its other cabins in April. Nor are they a cancellation: they moved inside the session.
+  A program that ran in parts is the exception: its row counts the camper throughout.
 - **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
   people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
   (`api/services/family_camp_people.py`). When siblings' forms give different numbers, only the forms of children on that
@@ -124,7 +127,7 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 
 | Page | Follows the rule? |
 |---|---|
-| Registration > Cancellations, Trends > Cancellations | Yes, by cancel date, on the same registration day |
+| Registration > Cancellations, Trends > Cancellations | Yes, by cancel date, on the same registration day. The days to cancellation and the registration month run from the day applied, by `api/services/applications.py` (owner, 2026-12-26: 2020 and 2021 too) |
 | Day 1 | Yes: applied, by `api/services/applications.py` |
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |

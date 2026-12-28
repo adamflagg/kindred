@@ -18,7 +18,8 @@ export interface WeeklyDataPoint {
   week_label: string
   week_number: number
   enrolled: number
-  /** The week's change in enrolled: `weekly_enrolled` less `weekly_cancelled`. */
+  /** The week's change in enrolled: `weekly_enrolled` less `weekly_cancelled`, except for a camper who left a session
+   * and joined it again later, out in one week and back in another. */
   delta: number
   gross_enrolled: number
   /** Campers who first applied in the week. */
