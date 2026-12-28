@@ -28,6 +28,7 @@ vi.mock('../../contexts/ProgramContext', () => ({
   useProgram: () => ({ currentProgram: program, setProgram: vi.fn(), clearProgram: vi.fn() }),
 }))
 const STATUS = {
+  _configured_year: 2026,
   _bunk_requests_uploads: {
     2026: { uploaded_at: '2026-07-04T23:30:00Z', filename: 'requests.csv' },
   },

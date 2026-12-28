@@ -154,3 +154,13 @@ describe('the popout windows wait for the season', () => {
     )
   })
 })
+
+/** /summer/debug and its old address open a tab in the season the address names, as /manage and /summer/setup do. */
+describe('the Debug redirects keep the season', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+
+  it.each(['pipeline', 'parse-analysis'])('to %s', (tab) => {
+    expect(appSource).toContain(`<SeasonRedirect to="/summer/debug/${tab}" />`)
+    expect(appSource).not.toContain(`<Navigate to="/summer/debug/${tab}"`)
+  })
+})

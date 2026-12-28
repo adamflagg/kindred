@@ -72,11 +72,10 @@ import { FeedbackModal } from '../components/FeedbackModal'
 import { ViewAsSwitcher } from '../components/ViewAsSwitcher'
 import { useCanViewAs } from '../hooks/useCanViewAs'
 import type { SeasonUpload } from '../hooks/useSyncStatusAPI'
-import { buildSyncTooltip } from '../utils/syncTooltip'
 import { AidFreshness } from '../components/camperships/shell/AidFreshness'
+import { SummerFreshness } from '../components/SummerFreshness'
 import { AnalyticsFreshness } from '../components/metrics/AnalyticsFreshness'
 import { FreshnessChip } from '../kit/FreshnessChip'
-import { freshnessRun } from '../utils/syncFreshness'
 import { AidSecondaryBarRight } from '../components/camperships/shell/AidSecondaryBarRight'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
@@ -84,7 +83,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
  * The weekend surface's freshness pair — kindred#2570 (`Bunk notes uploaded`)
  * and kindred#2478 §4 (`Housing synced` to its left).
  *
- * A four-for-four mirror of summer's pair in `AppLayout` below: Housing first,
+ * A four-for-four mirror of summer's pair (`SummerFreshness`): Housing first,
  * request text second, each verb naming its own noun. Both are `FreshnessChip`,
  * the grammar every secondary bar shares: `text-xs`/`gap-3`, compact age inline
  * with the absolute time in the tooltip (#1706). GREY ALWAYS — no
@@ -156,9 +155,8 @@ function WeekendFreshness({
         report a job that RAN as data that ARRIVED. Render the upload branch or
         nothing.
 
-        Summer's block below now follows the SAME rule (owner ruling
-        2026-08-28); it used to carry the fallback, and the reasoning that
-        removed it is written out at that site.
+        Summer's pair follows the SAME rule (owner ruling 2026-08-28);
+        `SummerFreshness` writes out why.
       */}
       {upload !== undefined && (
         <FreshnessChip
@@ -198,9 +196,6 @@ export const AppLayout = () => {
   const canSeeSync = hasPermission(Permission.BUNKING_MANAGE)
   const { data: syncStatus } = useSyncStatusAPI({ enabled: canSeeSync })
   useRefreshWhenRequestsRead(syncStatus?.process_requests)
-  // The run "Assignments synced" dates by. A dry run dates nothing: freshnessRun answers it with
-  // the job's last real run, or nothing, and the line's time and hover then name that one run.
-  const assignmentsRun = freshnessRun(syncStatus?.bunk_assignments)
   // The viewed season's own upload: a season that never had one says nothing, whatever another had.
   const requestsUpload = syncStatus?._bunk_requests_uploads?.[currentYear]
   const { tourId, replay } = useTour()
@@ -467,7 +462,10 @@ export const AppLayout = () => {
                     </NavLinkItem>
                   )}
                 {activeProgram === 'summer' && isAdmin && (
-                  <NavLinkItem to="/summer/debug" active={isActiveRoute('/debug')}>
+                  <NavLinkItem
+                    to={keepSeason('/summer/debug', location.search)}
+                    active={isActiveRoute('/debug')}
+                  >
                     Debug
                   </NavLinkItem>
                 )}
@@ -541,7 +539,7 @@ export const AppLayout = () => {
                       </Link>
                       {canAccessManage && (
                         <Link
-                          to="/manage"
+                          to={keepSeason('/manage', location.search)}
                           onClick={() => setIsUserMenuOpen(false)}
                           className={menuItemClass(
                             'account',
@@ -637,16 +635,13 @@ export const AppLayout = () => {
             </SubBarField>
             {/*
                 WEEKEND'S FRESHNESS STACK — kindred#2570 + kindred#2478 §4.
-                The four-for-four mirror of summer's pair below: Housing first,
+                The four-for-four mirror of summer's pair: Housing first,
                 request text second, each verb naming its own noun. Grey always,
                 same `text-xs`/`gap-3`/`whitespace-nowrap` grammar, same
                 relative-inline-with-absolute-in-tooltip rule from #1706 — these
                 are conditions, not events, so no amber threshold and no dot.
 
-                Gated on `canSeeSync` EXPLICITLY, unlike summer's block, which
-                leans on `useSyncStatusAPI` returning undefined while disabled.
-                Same outcome; stating the permission where the markup is read is
-                the small divergence worth having.
+                Gated on `canSeeSync` here, as summer's pair is.
               */}
             {activeProgram === 'weekend' && canSeeSync && syncStatus && (
               <WeekendFreshness upload={requestsUpload} session={weekendSession} />
@@ -654,76 +649,9 @@ export const AppLayout = () => {
             {activeProgram === 'aid' && <AidFreshness />}
             {/* "Enrollments synced 7h ago": the viewed season's attendees run (PR 4, pick 3A). */}
             {activeProgram === 'analytics' && <AnalyticsFreshness />}
-            {/*
-                SUMMER'S PAIR. `Assignments synced` reads `bunk_assignments`
-                and NOT the last job of GetRefreshBunkingJobs, even though that
-                group's terminator (`stranded_assignment_cleanup`) would be the
-                tidier "the whole chain finished" marker. They are not on the
-                same cadence: `hourlySyncJob = "bunk_assignments"`, so the
-                cleanup only runs in the daily sweep and in Refresh Bunking.
-                Measured on a dev snapshot, `bunk_assignments` had succeeded at
-                07:00 that morning while `stranded_assignment_cleanup` was from
-                10:14 the previous day — reading the terminator would have
-                reported a day stale. Each line names its own noun and reads the
-                job that writes that noun.
-
-                `bunk_requests.end_time` is DELIBERATELY ABSENT from this gate —
-                see the request-text span below.
-              */}
-            {activeProgram === 'summer' &&
-              syncStatus &&
-              (assignmentsRun?.end_time ?? requestsUpload) && (
-                <SubBarGroup variant="freshness">
-                  {assignmentsRun?.end_time && (
-                    <FreshnessChip
-                      noun="Assignments"
-                      verb="synced"
-                      at={assignmentsRun.end_time}
-                      title={buildSyncTooltip('bunk assignments', assignmentsRun)}
-                    />
-                  )}
-                  {/*
-                      ⛔ NO FALLBACK TO `bunk_requests.end_time`, ON EITHER
-                      SURFACE. This span used to fall back to "Requests synced
-                      {N} ago" off the sync job's completion, and that reported
-                      a JOB THAT RAN as TEXT THAT ARRIVED. Request text reaches
-                      Kindred only by CSV upload (`csvFieldMap`,
-                      pocketbase/sync/bunk_requests.go); the job re-processes
-                      the same file on the daily cron and reports success every
-                      time. Measured on a dev snapshot: the last three runs were
-                      `created=0 updated=0 skipped=2354`, so the line read
-                      "Requests synced 1 day ago" while the newest text was
-                      eight days old. That is precisely the lie kindred#2481 and
-                      kindred#2570 were filed about, told by the indicator meant
-                      to reveal it.
-
-                      Rejected alternative: read the last run that actually
-                      changed rows (`created_count + updated_count > 0`). It is
-                      a proxy that is wrong in both directions — re-uploading an
-                      unchanged CSV changes no rows though text did arrive, and
-                      a processor fix changes rows though none did.
-                      `uploaded_at` is the direct signal, and it is a file in
-                      DataDir rather than orchestrator memory, so it already
-                      survives a restart and needs no fallback of its own.
-
-                      Render the upload branch or NOTHING.
-                    */}
-                  {requestsUpload && (
-                    <FreshnessChip
-                      noun="Requests"
-                      verb="uploaded"
-                      at={requestsUpload.uploaded_at}
-                      title={`Uploaded ${formatDateLook(
-                        new Date(requestsUpload.uploaded_at),
-                        'usMonthDayTime'
-                      )} • ${requestsUpload.filename} • ${buildSyncTooltip(
-                        'bunk requests',
-                        syncStatus.bunk_requests ?? { status: 'idle' }
-                      )}`}
-                    />
-                  )}
-                </SubBarGroup>
-              )}
+            {activeProgram === 'summer' && canSeeSync && syncStatus && (
+              <SummerFreshness year={currentYear} upload={requestsUpload} />
+            )}
           </>
         }
         right={

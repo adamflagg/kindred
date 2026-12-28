@@ -7,6 +7,7 @@ import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
 import { MANAGE_TABS, canSeeTab, type ManageTabConfig } from '../config/manageTabs'
 import { KIT_BTN } from '../kit/tokens'
+import { keepSeason } from '../utils/programUrls'
 
 function ManageLayoutInner() {
   const location = useLocation()
@@ -39,7 +40,13 @@ function ManageLayoutInner() {
           {visibleTabs.map((tab) => {
             const Icon = tab.icon
             return (
-              <PageTab key={tab.id} look="pill" to={tab.path} active={isTabActive(tab)} icon={Icon}>
+              <PageTab
+                key={tab.id}
+                look="pill"
+                to={keepSeason(tab.path, location.search)}
+                active={isTabActive(tab)}
+                icon={Icon}
+              >
                 {tab.label}
               </PageTab>
             )

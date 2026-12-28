@@ -331,6 +331,7 @@ export function ParseAnalysisTab() {
             <ParseAnalysisDetail
               camperName={selectedCamper?.requester_name ?? null}
               camperCmId={selectedCamper?.requester_cm_id ?? null}
+              year={currentYear}
               fields={selectedCamperFields}
               parseResults={parseResults}
               isLoading={isLoadingDetail}

@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { GeoManagementPage } from '../GeoManagementPage'
 import { useGeoGaps, useGeoPagePrefetch } from '../../../../hooks/useGeoData'
 
@@ -82,6 +82,32 @@ function renderPage(initialPath = '/manage/geo/cities') {
 }
 
 describe('GeoManagementPage', () => {
+  // Opened from a link that names a season: its three tabs, and the step from /manage/geo to Cities, stay in it.
+  it.each(['/manage/geo?year=2025', '/manage/geo/schools?year=2025'])(
+    'keeps the season of the address: %s',
+    (address) => {
+      const At = () => {
+        const { pathname, search } = useLocation()
+        return <output>{pathname + search}</output>
+      }
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[address]}>
+            <GeoManagementPage />
+            <At />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+      expect(screen.getByRole('status')).toHaveTextContent(address.replace(/geo\?/, 'geo/cities?'))
+      const tabs = within(screen.getByTestId('category-tabs')).getAllByRole('link')
+      expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
+        '/manage/geo/cities?year=2025',
+        '/manage/geo/schools?year=2025',
+        '/manage/geo/congregations?year=2025',
+      ])
+    }
+  )
+
   it('renders horizontal tab bar with three category tabs', () => {
     renderPage()
     const tabBar = screen.getByTestId('category-tabs')
