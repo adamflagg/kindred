@@ -10,6 +10,8 @@ filter, so staff rendered as grade-null, request-less isolated nodes. The pure
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
 from bunking.graph.social_graph_builder import SocialGraphBuilder, filter_to_enrolled
 
 
@@ -127,17 +129,14 @@ def _pb_with_attendees(attendees: object) -> MagicMock:
     return pb
 
 
-def test_build_bunk_graph_fails_open_when_attendee_lookup_raises() -> None:
-    """If the ATTENDEES query errors, filtering is skipped rather than blanking
-    the graph — the fail-open path documented on ``_enrolled_member_cm_ids``.
-    Both members (including the staff row) survive as nodes."""
+def test_build_bunk_graph_raises_when_attendee_lookup_raises() -> None:
+    """Without the ATTENDEES read nobody knows who is staff. A graph that draws a
+    counselor as a camper with no connections would be believed, so the read's own
+    error goes up and the board offers a retry."""
     pb = _pb_with_attendees(RuntimeError("attendees collection unavailable"))
 
-    graph = SocialGraphBuilder(pb=pb).build_bunk_graph(year=2026, bunk_cm_id=555, session_cm_id=999)
-
-    assert 1001 in graph.nodes
-    assert 9001 in graph.nodes  # staff not excluded: enrollment could not be resolved
-    assert graph.number_of_nodes() == 2
+    with pytest.raises(RuntimeError, match="attendees collection unavailable"):
+        SocialGraphBuilder(pb=pb).build_bunk_graph(year=2026, bunk_cm_id=555, session_cm_id=999)
 
 
 def test_build_bunk_graph_excludes_staff_enrolled_only_in_non_bunking_session() -> None:

@@ -10,7 +10,7 @@ import { KIT_BTN2 } from '../kit/tokens'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { StateLine } from '../kit/States'
-import { FailedLine } from '../kit/QueryGuard'
+import { Busy, FailedLine } from '../kit/QueryGuard'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 import { groupWishes } from '../utils/sameWish'
 
@@ -69,10 +69,9 @@ export function CamperRequestSummary({
   }, [requests])
 
   const {
-    data: persons = [],
+    data: persons,
     isLoading: isLoadingPersons,
     isFetched: namesTried,
-    isLoadingError: namesFailed,
     isRefetchError: isNamesRefetchError,
     refetch: refetchNames,
   } = useQuery({
@@ -96,9 +95,11 @@ export function CamperRequestSummary({
     staleTime: 30000,
   })
 
-  const personMap = useMemo(() => new Map(persons.map((p) => [p.cm_id, p])), [persons])
+  const personMap = useMemo(() => new Map((persons ?? []).map((p) => [p.cm_id, p])), [persons])
 
   // Only the first read of the names holds the list back: a retry after a failure keeps it.
+  // The line that says so stays until they are read, because a camper without a name reads "Unknown".
+  const namesFailed = namesTried && persons === undefined
   const isLoading = isAuthLoading || isLoadingRequests || (isLoadingPersons && !namesTried)
   const wishes = groupWishes(requests, currentRequestId)
   const nonAgeWishes = wishes.filter((w) => w.request.request_type !== 'age_preference')
@@ -109,10 +110,18 @@ export function CamperRequestSummary({
     void refetch()
     void refetchNames()
   }
-  const failedLine = namesFailed ? (
-    <FailedLine onRetry={tryAgain}>Couldn&apos;t load the campers&apos; names.</FailedLine>
-  ) : (
-    (isRefetchError || isNamesRefetchError) && <FailedLine onRetry={tryAgain} />
+  // The line alone, by `Busy`: under the Requests page's own "The last refresh failed" it adds its Try again to
+  // that one and draws no second. The names' own words always show.
+  const failedLine = (
+    <Busy
+      busy={false}
+      what={undefined}
+      refreshFailed={namesFailed || isRefetchError || isNamesRefetchError}
+      failedWords={namesFailed ? "Couldn't load the campers' names." : undefined}
+      onRetry={tryAgain}
+    >
+      {null}
+    </Busy>
   )
 
   // Modal is rendered outside the branched body so that a transient loading
@@ -144,9 +153,9 @@ export function CamperRequestSummary({
   if (isLoadingError) {
     return (
       <>
-        <StateLine tone="error" as="div" className="py-2">
-          Failed to load requests
-        </StateLine>
+        <FailedLine className="py-2" onRetry={() => void refetch()}>
+          Failed to load requests.
+        </FailedLine>
         {modalNode}
       </>
     )

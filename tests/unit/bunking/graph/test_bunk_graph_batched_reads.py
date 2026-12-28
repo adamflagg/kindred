@@ -8,6 +8,8 @@ several eligible rows, and a camper with no eligible row gets no history.
 
 from typing import Any
 
+import pytest
+
 from bunking.graph.social_graph_builder import SocialGraphBuilder
 from tests.unit.bunking.graph.bunk_graph_fake_pb import (
     BUNK_CM_ID,
@@ -79,6 +81,22 @@ def test_a_camper_with_no_person_row_gets_a_minimal_node() -> None:
     assert graph.nodes[1001]["name"] == "Emma Example"
     assert "name" not in graph.nodes[1002]
     assert graph.nodes[1002]["bunk_cm_id"] == BUNK_CM_ID
+
+
+def test_a_failed_read_of_the_members_raises() -> None:
+    """A member without a row is one camper; a failed read is the whole cabin without names and grades."""
+    pb = make_pb([1001, 1002], [])
+    real_collection = pb.collection.side_effect
+
+    def collection(name: str) -> Any:
+        col = real_collection(name)
+        if name == "persons":
+            col.get_full_list.side_effect = RuntimeError("PocketBase unavailable")
+        return col
+
+    pb.collection.side_effect = collection
+    with pytest.raises(RuntimeError, match="PocketBase unavailable"):
+        _build(pb)
 
 
 def test_a_failed_history_read_still_builds_the_graph_and_warns() -> None:

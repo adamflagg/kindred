@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { queryKeys } from '../utils/queryKeys'
 import RequestReviewPanel from './RequestReviewPanel'
 
 const reads = vi.hoisted(() => ({
@@ -109,6 +110,39 @@ describe('RequestReviewPanel when the list cannot be read', () => {
     reads.requests.mockResolvedValue([REQUEST])
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+  })
+
+  it("says it once when an open camper's list could not be refreshed either, and tries both again", async () => {
+    renderPanel()
+    await screen.findByText('1 total')
+    fireEvent.click(screen.getByTestId('request-row-expand-button'))
+    await screen.findByText('Requests from this camper')
+
+    reads.requests.mockImplementation(failing)
+    await act(() => client.invalidateQueries())
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.camperRequestSummary(42, 2026))?.status).toBe('error')
+    )
+    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
+
+    const asked = reads.requests.mock.calls.length
+    reads.requests.mockResolvedValue([REQUEST])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+    expect(reads.requests).toHaveBeenCalledTimes(asked + 2)
+  })
+
+  it("keeps the line of an open camper's list when only that list could not be refreshed", async () => {
+    renderPanel()
+    await screen.findByText('1 total')
+    fireEvent.click(screen.getByTestId('request-row-expand-button'))
+    await screen.findByText('Requests from this camper')
+
+    reads.requests.mockImplementation(failing)
+    await act(() =>
+      client.invalidateQueries({ queryKey: queryKeys.camperRequestSummary(42, 2026) })
+    )
+    expect(await screen.findAllByText(/The last refresh failed/)).toHaveLength(1)
   })
 
   it("says a merged request's sources could not be read, not that there are none", async () => {
