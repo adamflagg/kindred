@@ -237,6 +237,13 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 			slog.Warn("lodging_assignments_sync: skipping -- no lodging registry has ever been loaded for this season",
 				"year", year)
 		}
+		// The name list above may have changed, and the run's own checkpoint is
+		// past this return.
+		if !s.DryRun {
+			if cpErr := s.forceWALCheckpoint(); cpErr != nil {
+				slog.Warn("WAL checkpoint failed", "error", cpErr)
+			}
+		}
 		s.SyncSuccessful = true
 		return nil
 	}

@@ -72,8 +72,9 @@ func nameMeaningsHandler(
 	}
 }
 
-// begunSeason reads ?year= and refuses a season that has not begun: a season
-// that has a list is refreshed from then on, so a typo would keep one alive.
+// begunSeason reads ?year= and refuses a season the sync does not cover or that
+// has not begun: a season that has a list is refreshed from then on, so a typo
+// would keep one alive.
 func begunSeason(re *core.RequestEvent) (int, error) {
 	year, err := seasonYear(re, "year")
 	if err != nil {
@@ -83,8 +84,11 @@ func begunSeason(re *core.RequestEvent) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("the current season is unknown: %w", err)
 	}
-	if !sync.ValidSyncYear(year) || year > primary {
-		return 0, fmt.Errorf("year must be a season up to %d", primary)
+	if !sync.ValidSyncYear(year) {
+		return 0, fmt.Errorf("%d is not a season the sync covers", year)
+	}
+	if year > primary {
+		return 0, fmt.Errorf("%d has not begun: the current season is %d", year, primary)
 	}
 	return year, nil
 }

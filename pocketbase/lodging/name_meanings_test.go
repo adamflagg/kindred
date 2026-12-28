@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -325,7 +326,7 @@ func TestNameMeaningsRoutesPreviewAndFillAPastSeason(t *testing.T) {
 	want("preview again", call(http.MethodGet, previewPath+"2022"), 0, 2)
 }
 
-// Only bunking.manage may ask, and only for a season that has begun: a mistyped 2099 would start a
+// Only bunking.manage may ask, and only for a season that has begun: a mistyped 2049 would start a
 // list that every save then keeps up to date.
 func TestNameMeaningsRoutesRefuseOthersAndOtherYears(t *testing.T) {
 	t.Parallel()
@@ -338,18 +339,19 @@ func TestNameMeaningsRoutesRefuseOthersAndOtherYears(t *testing.T) {
 	for _, tc := range []struct {
 		name, token, year string
 		want              int
+		says              string
 	}{
-		{"nobody signed in", "", "2022", http.StatusUnauthorized},
-		{"without the permission", other, "2022", http.StatusForbidden},
-		{"no year", manager, "", http.StatusBadRequest},
-		{"before the first season", manager, "2016", http.StatusBadRequest},
-		{"a season that has not begun", manager, "2099", http.StatusBadRequest},
+		{"nobody signed in", "", "2022", http.StatusUnauthorized, ""},
+		{"without the permission", other, "2022", http.StatusForbidden, ""},
+		{"no year", manager, "", http.StatusBadRequest, "year must be a year"},
+		{"before the first season", manager, "2016", http.StatusBadRequest, "2016 is not a season the sync covers"},
+		{"a season that has not begun", manager, "2049", http.StatusBadRequest, "2049 has not begun"},
 	} {
-		if got := callNameMeanings(t, app, http.MethodGet, previewPath+tc.year, tc.token).Code; got != tc.want {
-			t.Errorf("GET, %s = %d, want %d", tc.name, got, tc.want)
-		}
-		if got := callNameMeanings(t, app, http.MethodPost, fillPath+tc.year, tc.token).Code; got != tc.want {
-			t.Errorf("POST, %s = %d, want %d", tc.name, got, tc.want)
+		for method, path := range map[string]string{http.MethodGet: previewPath, http.MethodPost: fillPath} {
+			got := callNameMeanings(t, app, method, path+tc.year, tc.token)
+			if got.Code != tc.want || !strings.Contains(got.Body.String(), tc.says) {
+				t.Errorf("%s, %s = %d %s, want %d %q", method, tc.name, got.Code, got.Body, tc.want, tc.says)
+			}
 		}
 	}
 	wantNames(t, app, "after the refusals", nil)

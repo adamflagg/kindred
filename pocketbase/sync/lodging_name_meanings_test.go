@@ -1,7 +1,10 @@
 package sync
 
 import (
+	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -392,6 +395,24 @@ func TestLodgingAssignmentsSyncWritesTheNameList(t *testing.T) {
 	}
 	if !reflect.DeepEqual(s.Stats, Stats{}) {
 		t.Errorf("Stats = %+v, want zeros: lines are not placements", s.Stats)
+	}
+}
+
+// A season without cabins of its own returns before the run's last checkpoint, so its list needs
+// one: the lines must be in the database file, not only in the write-ahead log.
+func TestLodgingAssignmentsSyncCheckpointsTheListOfASeasonWithoutCabins(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	// The key is lower case and the cabin's name is not, so only a stored line holds these bytes.
+	addNamedUnit(t, app, "c-1", "CHECKPOINTED FERN", 2026)
+
+	syncMeanings(t, app, 2027, false)
+	onDisk, err := os.ReadFile(filepath.Join(app.DataDir(), "data.db"))
+	if err != nil {
+		t.Fatalf("read the database file: %v", err)
+	}
+	if !bytes.Contains(onDisk, []byte("checkpointed fern")) {
+		t.Error("the 2027 list is only in the write-ahead log")
 	}
 }
 
