@@ -237,6 +237,8 @@ describe('Check Bunking, its words and counts in light mode', () => {
 describe('Check Bunking, the top of the window', () => {
   const quiet = {
     ...stats,
+    assigned_campers: 50,
+    unassigned_campers: 0,
     mp_campers_entirely_impossible: [],
     negative_request_violations_detail: [],
     priority_unsuccessfuls: [],
@@ -292,6 +294,32 @@ describe('Check Bunking, the top of the window', () => {
       'lucide-circle-check'
     )
   })
+
+  // The owner, Dec 27: "green only when every camper has a cabin and at least 70% of requests are met."
+  const without = (campers: number) => ({
+    ...quiet,
+    assigned_campers: 50 - campers,
+    unassigned_campers: campers,
+  })
+  it.each([
+    ['everyone placed, 70% met', 'Looks good', 'forest', 'circle-check', 0, 0.7],
+    ['everyone placed, 69% met', 'Needs Attention', 'amber', 'circle-alert', 0, 0.69],
+    ['everyone placed, 50% met', 'Needs Attention', 'amber', 'circle-alert', 0, 0.5],
+    ['everyone placed, 49% met', 'Needs Work', 'red', 'triangle-alert', 0, 0.49],
+    ['one without a cabin, 90% met', 'Needs Attention', 'amber', 'circle-alert', 1, 0.9],
+    ['9 without a cabin, 30% met', 'Needs Work', 'red', 'triangle-alert', 9, 0.3],
+  ])(
+    'with one cabin to review, %s: "%s" on %s, and still the count',
+    (_, title, colour, icon, campers, rate) => {
+      const top = head(rate, amber, without(campers))
+      expect(within(top).getByRole('heading', { name: title })).toBeInTheDocument()
+      expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+      expect(within(top).getByTestId('dialog-head-icon').querySelector('svg')).toHaveClass(
+        `lucide-${icon}`
+      )
+      expect(top).toHaveTextContent('1 cabin to review')
+    }
+  )
 
   it('keeps every word in it, and the button that opens its own window', () => {
     at.pathname = '/summer/session/2/bunks'

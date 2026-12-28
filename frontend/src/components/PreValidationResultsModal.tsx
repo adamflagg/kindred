@@ -355,7 +355,6 @@ export default function PreValidationResultsModal({
   const toReview = errors.length + warnings.length + impossibility_report.total_impossible
   const headerContent = (
     <DialogHead
-      look="fade"
       titleId={titleId}
       title={showSuccess ? 'Ready to Run!' : 'Heads Up'}
       icon={showSuccess ? CheckCircle2 : AlertTriangle}

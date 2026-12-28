@@ -60,6 +60,14 @@ describe('SessionPicker', () => {
     expect(screen.queryByText('Current link')).toBeNull()
   })
 
+  it('only lets you pick, so its top is blue, with a link for its mark', () => {
+    setup()
+    expect(screen.getByTestId('dialog-head')).toHaveClass('from-sky-500/15')
+    const mark = screen.getByTestId('dialog-head-icon')
+    expect(mark).toHaveClass('bg-sky-500')
+    expect(mark.querySelector('svg')).toHaveClass('lucide-link-2')
+  })
+
   it('puts the cursor in the search field', async () => {
     setup()
     await waitFor(() => expect(box()).toHaveFocus())

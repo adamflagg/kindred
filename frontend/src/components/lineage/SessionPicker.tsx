@@ -2,7 +2,7 @@
  * Picks the session another one continues: "Pick a match" and "Change link" both open it. Mount it while it is wanted.
  * It holds ids, never sessions or row numbers, so a refetch under it cannot make Enter link something else.
  */
-import { Sparkle } from 'lucide-react'
+import { Link2, Sparkle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { DialogHead } from '../../kit/DialogHead'
 import { MatchHead, MatchRow, MatchSearch } from '../../kit/MatchList'
@@ -107,7 +107,7 @@ function Picker({
       ariaLabelledBy={titleId}
       initialFocusRef={input}
       header={
-        <DialogHead titleId={titleId} title={`Link ${session.name}`}>
+        <DialogHead titleId={titleId} title={`Link ${session.name}`} icon={Link2} tone="note">
           {`${about}. Choose the ${before} session it continues.`}
         </DialogHead>
       }

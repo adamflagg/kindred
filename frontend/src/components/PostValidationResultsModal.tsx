@@ -906,8 +906,11 @@ export function PostCheckContents({
     ].filter(Boolean) as string[]
     const sublabel = totalActionable === 0 ? 'Nothing to review' : sublabelParts.join(' · ')
 
-    // Headline label and icon driven by red-severity action count, then total actionable,
-    // then satisfaction tier (only reached when nothing to review at all).
+    // Counts campers. `errorCount` counts problem lines: one line says how many have no cabin, and a full cabin is one too.
+    const everyonePlaced = statistics.unassigned_campers === 0
+
+    // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),
+    // whether or not an amber family or cabin is left to look at. Else amber or red by how many are met.
     if (redTotal > 0) {
       return {
         label: 'Needs attention',
@@ -916,7 +919,7 @@ export function PostCheckContents({
         tone: 'stop' as const,
       }
     }
-    if (totalActionable > 0) {
+    if (totalActionable > 0 && satisfactionRate >= 0.7 && everyonePlaced) {
       return {
         label: 'Looks good',
         sublabel,
@@ -924,8 +927,7 @@ export function PostCheckContents({
         tone: 'ok' as const,
       }
     }
-    // Nothing actionable — use satisfaction tier to set the tone (ring already shows %).
-    if (satisfactionRate >= PARENT_SATISFACTION_TARGET && errorCount === 0) {
+    if (satisfactionRate >= PARENT_SATISFACTION_TARGET && everyonePlaced) {
       return {
         label: 'Excellent!',
         sublabel: 'Bunking looks great',
@@ -933,7 +935,7 @@ export function PostCheckContents({
         tone: 'ok' as const,
       }
     }
-    if (satisfactionRate >= 0.7 && errorCount === 0) {
+    if (satisfactionRate >= 0.7 && everyonePlaced) {
       return {
         label: 'Looking Good',
         sublabel: `${Math.round(satisfactionRate * 100)}% requests satisfied`,
@@ -941,7 +943,6 @@ export function PostCheckContents({
         tone: 'ok' as const,
       }
     }
-    // Low satisfaction but nothing actionable surfaced — show "no issues" message.
     return {
       label: satisfactionRate >= 0.5 ? 'Needs Attention' : 'Needs Work',
       sublabel,
@@ -960,7 +961,6 @@ export function PostCheckContents({
       >
         {/* Header — status icon + label (shrink-0 so it never scrolls away) */}
         <DialogHead
-          look="fade"
           titleId={titleId}
           title={status.label}
           icon={status.icon}

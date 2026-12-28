@@ -55,7 +55,6 @@ export default function SolverDiagnosticsModal({
 
   const header = (
     <DialogHead
-      look="fade"
       titleId={titleId}
       title="Solver could not find a solution"
       icon={AlertTriangle}

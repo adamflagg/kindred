@@ -40,7 +40,7 @@ export function UndoSavedNameDialog({ item, onClose }: UndoSavedNameDialogProps)
       ariaLabelledBy={titleId}
       initialFocusRef={undoRef}
       header={
-        <DialogHead titleId={titleId} title={words.title} icon={Undo2}>
+        <DialogHead titleId={titleId} title={words.title} icon={Undo2} tone="note">
           {words.what}
         </DialogHead>
       }
