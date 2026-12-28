@@ -895,7 +895,7 @@ describe('a season whose awards were never recorded by request (owner 232)', () 
     expect(within(appeals).queryByText('0')).toBeNull()
     expect(screen.queryByText(/Cancelled applicants, counted in Apps too/)).toBeNull()
     expect(screen.getByTestId('awards-not-recorded')).toHaveTextContent(
-      "Applications and awards for 2023 weren't recorded request by request, so they show as — here. Year over year › has the season's totals."
+      "Applications and awards for 2023 weren't recorded request by request, so they show as — here. Year over year › has the season's award totals."
     )
     await userEvent.click(screen.getAllByRole('button', { name: 'Download CSV' })[0] as HTMLElement)
     expect(downloadCsv.mock.calls.at(-1)?.[0]).toContain(

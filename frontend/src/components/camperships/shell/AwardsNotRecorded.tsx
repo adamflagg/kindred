@@ -39,7 +39,8 @@ export function AwardsNotRecorded({
       <Link to={aidHref('/aid/reports/year-over-year', view)} className={KIT_LINK}>
         Year over year ›
       </Link>{' '}
-      has the season&apos;s totals.
+      {/* it holds no applications of a season without requests */}
+      {noRequests ? "has the season's award totals." : "has the season's totals."}
     </StateLine>
   )
 }
