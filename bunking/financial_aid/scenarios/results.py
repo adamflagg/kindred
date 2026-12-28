@@ -395,7 +395,8 @@ def scenario_results(
             at_minimum += 1
     for p in every:
         tier = p.result.final_tier if p.live and p.result is not None else None
-        cost = session_cost(p, document)
+        # Read only for a request with a tier, whose result holds its cost: the document can't change it.
+        cost = session_cost(p, document)  # pragma: no mutate  # as above
         view = p.view(1)
         amount = committed_money(p, view) if view is not None else ZERO
         in_row = view is not None and counted(view) is not None
@@ -439,8 +440,6 @@ def scenario_results(
         by_table=table_rows(tables),
         round2_by_tier=round2_rows(appeals),
         round2_not_in_tiers=round2_not_in_tiers,
-        round2_allocated=None,
-        round2_remaining=None,
         committee_rows=True,
         asks_at_cost=True,
     )

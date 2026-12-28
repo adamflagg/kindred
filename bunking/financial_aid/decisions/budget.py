@@ -430,7 +430,8 @@ def committed_money(request: PricedRequest, view: RoundView) -> Decimal:
     tallies: _Tallies = defaultdict(_Tally)
     _tally_round(tallies, NO_POOL, request, view)
     measures = ("posted", "needs_offer", "pending_approval")
-    return sum((_tally_of(tallies, NO_POOL, view.round, measure).amount for measure in measures), ZERO)
+    amounts = [_tally_of(tallies, NO_POOL, view.round, measure).amount for measure in measures]
+    return sum(amounts, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
 
 
 def appeal_ask_at_cost(request: PricedRequest, cost: Decimal | None) -> Decimal | None:

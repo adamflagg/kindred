@@ -642,6 +642,32 @@ def test_a_match_below_the_line_is_in_no_tier_and_not_in_round1() -> None:
     assert [(t.requests, t.round1, t.held) for t in results.by_tier] == [(0, Decimal(0), 1)]
 
 
+def test_every_match_outside_a_counted_round_adds_up_to_the_cent() -> None:
+    def match(priced: PricedRequest, amount: str, **fields: Any) -> PricedRequest:
+        return _with_round1(priced, match_posted=Decimal(amount), **fields)
+
+    def withdrawn(request_id: str, household: int, amount: str) -> PricedRequest:
+        priced = _priced(request_id, household, 60000, live=False, rounds={1: _posted("0")})
+        return match(priced, amount, status="not_decided", locked=None)
+
+    held = [match(_held_by_a_check("req-h", 1000005), "0.50"), match(_held_by_a_check("req-i", 1000006), "300")]
+    # Neither held nor counted, but its tier is known: its match still sits in that tier.
+    undecided = match(_priced("req-u", 1000007, 60000), "0.25", status="not_decided", decided=None)
+    results = _results([*held, undecided, withdrawn("req-w", 1000008, "40"), withdrawn("req-x", 1000009, "60")])
+    assert results.round1 == Decimal("400.75")
+    assert [(t.requests, t.round1, t.no_ask_round1, t.held) for t in results.by_tier] == [
+        (0, Decimal("300.75"), Decimal("300.75"), 2)
+    ]
+    assert results.not_in_tiers == Decimal(100)
+    assert _adds_up(results)
+
+
+def test_a_round1_posted_at_nothing_is_still_a_request_in_its_tier() -> None:
+    """Regression guard: a request counted at $0 stays in its row, with its ask."""
+    results = _results([_priced("req-a", 1000001, 60000, rounds={1: _posted("0")})])
+    assert [(t.requests, t.round1, t.asked) for t in results.by_tier] == [(1, Decimal(0), Decimal(4000))]
+
+
 def test_a_clawed_back_round_counts_no_match() -> None:
     gone = _with_round1(
         _priced("req-a", 1000001, 60000, rounds={1: _posted("2000")}), late_match_due=Decimal(500), clawed_back=True

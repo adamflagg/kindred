@@ -447,6 +447,15 @@ def test_last_seasons_asks_count_at_most_the_cost_as_the_option_columns_do() -> 
     assert [(t.asked, t.priced_asked) for t in posted.round2_by_tier] == [(Decimal(1000), Decimal(1000))]
 
 
+def test_last_seasons_ask_is_capped_when_its_award_cannot_be_worked_out_today() -> None:
+    """The lock names the tier; the family's income is gone since, so the cost comes from the season's own rules."""
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2)}}
+    no_income = app(prior_year_gross=None, current_year_gross=None)
+    priced = _priced("req-a", 1000001, 60000, application=no_income, rounds=rounds["req-a"], r1_ask=Decimal(9000))
+    assert priced.result is not None and priced.result.cost is None
+    assert [t.asked for t in posted_season([priced], rounds, RULES).by_tier] == [Decimal(4000)]
+
+
 def test_last_season_with_no_cost_known_keeps_its_asks_as_typed() -> None:
     rounds = {"req-a": {1: _lock(1, "3000", tier=2)}}
     unpriced = replace(
