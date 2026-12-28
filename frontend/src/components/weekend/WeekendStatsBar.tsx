@@ -31,7 +31,8 @@ import { useMemo, type ReactNode } from 'react'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { TabRowFigure, TabRowFigures, TabRowTodo } from '../../kit/TabRowFigures'
+import { WEEKEND_SETUP_PATH, setupUnitsPath } from '../../config/weekendSetup'
+import { TabRowFigure, TabRowFigures, TabRowNoteLink, TabRowTodo } from '../../kit/TabRowFigures'
 import { Tooltip } from '../../kit/Tooltip'
 import { ADULT_SHARED_CABIN_GUESTS, adultLodgingTally } from './adultCapacity'
 
@@ -47,6 +48,13 @@ export interface WeekendStatsBarProps {
    * `countUnmeasuredSpaces`.
    */
   spacesUnmeasured: number
+  /** The codes of the cabins behind that count, for the link to Setup (`cabinsWithoutSleeps`). */
+  unmeasuredCabins?: string[]
+  /**
+   * How a path in Setup is written from this page (it keeps the season). Given only to staff who may open Setup: each
+   * note is then a link to the place where it is fixed (owner, 2026-12-26). Without it the notes are plain words.
+   */
+  setupLink?: ((path: string) => string) | undefined
   /**
    * The cabin-weekend attribution chip (kindred#2648 UI half), among the figures: it is a figure, not an action (Q1,
    * decided 2026-08-31). Compare and Push write-ins are actions, and sit in the page header as summer's do.
@@ -66,6 +74,7 @@ export interface WeekendStatsBarProps {
 
 const NO_PARTIES: RosterPartyRow[] = []
 const NO_UNITS: LodgingUnitRow[] = []
+const NO_CABINS: string[] = []
 const NOTHING = () => {}
 
 /** How the spaces compare with the families, in words. */
@@ -78,6 +87,8 @@ export function WeekendStatsBar({
   counts,
   spotsNeeded,
   spacesUnmeasured,
+  unmeasuredCabins = NO_CABINS,
+  setupLink,
   attributionChip,
   sessionType = '',
   parties = NO_PARTIES,
@@ -98,31 +109,40 @@ export function WeekendStatsBar({
   const spots = counts.spots_family_available ?? 0
 
   // Registry state, not an alarm: a note true of every cabin describes the registry rather than warning about it.
-  const notes: string[] = []
+  const notes: Array<{ words: string; fixedIn: string }> = []
   if (adult === null && spacesUnmeasured > 0)
-    notes.push(`${String(spacesUnmeasured)} space${spacesUnmeasured === 1 ? '' : 's'} not measured`)
+    notes.push({
+      words: `${String(spacesUnmeasured)} space${spacesUnmeasured === 1 ? '' : 's'} not measured`,
+      fixedIn: setupUnitsPath(unmeasuredCabins),
+    })
   const unconfirmed = counts.units_unconfirmed ?? 0
   if (unconfirmed > 0) {
-    notes.push(
-      unconfirmed >= unitsTotal && unitsTotal > 0
-        ? 'No cabin amenities confirmed yet'
-        : `${String(unconfirmed)} of ${String(unitsTotal)} cabins ${unconfirmed === 1 ? 'has' : 'have'} unconfirmed amenities`
-    )
+    notes.push({
+      words:
+        unconfirmed >= unitsTotal && unitsTotal > 0
+          ? 'No cabin amenities confirmed yet'
+          : `${String(unconfirmed)} of ${String(unitsTotal)} cabins ${unconfirmed === 1 ? 'has' : 'have'} unconfirmed amenities`,
+      fixedIn: setupUnitsPath([]),
+    })
   }
   const unresolvedAliases = counts.unresolved_aliases ?? 0
   if (unresolvedAliases > 0)
-    notes.push(
-      unresolvedAliases === 1
-        ? '1 cabin name needs mapping'
-        : `${String(unresolvedAliases)} cabin names need mapping`
-    )
+    notes.push({
+      words:
+        unresolvedAliases === 1
+          ? '1 cabin name needs mapping'
+          : `${String(unresolvedAliases)} cabin names need mapping`,
+      fixedIn: `${WEEKEND_SETUP_PATH}/unresolved`,
+    })
   const missingAllocation = counts.units_missing_allocation ?? 0
   if (missingAllocation > 0)
-    notes.push(
-      missingAllocation === 1
-        ? '1 cabin has no allocation default'
-        : `${String(missingAllocation)} cabins have no allocation default`
-    )
+    notes.push({
+      words:
+        missingAllocation === 1
+          ? '1 cabin has no allocation default'
+          : `${String(missingAllocation)} cabins have no allocation default`,
+      fixedIn: setupUnitsPath([]),
+    })
 
   return (
     <TabRowFigures>
@@ -174,7 +194,17 @@ export function WeekendStatsBar({
         onClick={onShowUnplaced}
       />
       {attributionChip}
-      {notes.length > 0 && <TabRowFigure small>{notes.join(', ')}</TabRowFigure>}
+      {notes.length > 0 && (
+        <TabRowFigure small>
+          {setupLink === undefined
+            ? notes.map((note) => note.words).join(', ')
+            : notes.map((note) => (
+                <TabRowNoteLink key={note.words} to={setupLink(note.fixedIn)}>
+                  {note.words}
+                </TabRowNoteLink>
+              ))}
+        </TabRowFigure>
+      )}
     </TabRowFigures>
   )
 }

@@ -29,11 +29,15 @@ import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.lodging
 
+const NO_CABINS: string[] = []
+
 export interface UnitAreaGroupProps {
   group: AreaGroup
   sort: UnitSort
   isCollapsed: boolean
   selected: Set<string>
+  /** See `LodgingUnitsPanel`. */
+  cabinsToMeasure?: string[]
   onToggleCollapse: (areaId: string, unitIds: string[]) => void
   onToggleSelect: (unitId: string) => void
   onEdit: (unit: LodgingUnitRecord) => void
@@ -46,6 +50,7 @@ export function UnitAreaGroup({
   sort,
   isCollapsed,
   selected,
+  cabinsToMeasure = NO_CABINS,
   onToggleCollapse,
   onToggleSelect,
   onEdit,
@@ -89,6 +94,8 @@ export function UnitAreaGroup({
             unit={unit}
             depth={depth}
             isSelected={selected.has(unit.id)}
+            // 0 is "no number yet": once it has one the mark has done its work.
+            isToMeasure={cabinsToMeasure.includes(unit.code) && !(unit.sleeps > 0)}
             onToggleSelect={() => {
               onToggleSelect(unit.id)
             }}

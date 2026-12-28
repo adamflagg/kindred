@@ -24,7 +24,7 @@ import { CabinWeekendsQueue } from './CabinWeekendsQueue'
 import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
-import { WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
+import { WEEKEND_SETUP_PATH, cabinsToMeasure } from '../../../config/weekendSetup'
 import { PageBand } from '../../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { keepSeason } from '../../../utils/programUrls'
@@ -98,7 +98,7 @@ export function WeekendSetupPage() {
         })}
       </nav>
 
-      {active === 'units' && <LodgingUnitsPanel />}
+      {active === 'units' && <LodgingUnitsPanel cabinsToMeasure={cabinsToMeasure(search)} />}
       {active === 'aliases' && <LodgingAliasesPanel />}
       {active === 'unresolved' && <UnresolvedAliasQueue />}
       {active === 'attribution' && <CabinWeekendsQueue />}

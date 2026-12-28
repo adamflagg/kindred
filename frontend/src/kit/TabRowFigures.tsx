@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { KIT_SMALL } from './tokens'
 
 /**
@@ -31,6 +32,29 @@ export function TabRowFigure({
     <span className="[&_b]:text-foreground whitespace-nowrap tabular-nums [&_b]:font-semibold">
       {children}
     </span>
+  )
+}
+
+/**
+ * One note that opens the place where it is put right (owner, 2026-12-26), inside a
+ * `TabRowFigure small`, which gives it its size and its grey. Only for staff who may open that place; the others read
+ * the notes as plain words.
+ */
+export function TabRowNoteLink({
+  to,
+  children,
+}: {
+  readonly to: string
+  readonly children: ReactNode
+}) {
+  return (
+    <Link
+      to={to}
+      className="hover:text-foreground ml-3 inline-flex items-center gap-1 font-semibold whitespace-nowrap first:ml-0"
+    >
+      <span className="underline">{children}</span>
+      <ArrowRight className="h-3 w-3" />
+    </Link>
   )
 }
 

@@ -41,6 +41,8 @@ export interface LodgingUnitRowProps {
   /** How deep `flattenUnitTree` placed this row under its parent. 0 = a root row, no indent. */
   depth: number
   isSelected: boolean
+  /** A weekend's "not measured" note opened the list for this cabin. */
+  isToMeasure?: boolean
   onToggleSelect: () => void
   onEdit: () => void
   onConfirm: () => void
@@ -51,6 +53,7 @@ export function LodgingUnitRow({
   unit,
   depth,
   isSelected,
+  isToMeasure = false,
   onToggleSelect,
   onEdit,
   onConfirm,
@@ -64,8 +67,14 @@ export function LodgingUnitRow({
       className={`${LOOK.unitRow} ${
         // forest-700, not forest-950: the scale stops at 900, so a `forest-950`
         // class generates nothing and the row keeps its light tint in the dark.
-        isSelected ? 'bg-forest-50/70 dark:bg-forest-700/40' : 'hover:bg-muted/30'
+        isSelected
+          ? 'bg-forest-50/70 dark:bg-forest-700/40'
+          : isToMeasure
+            ? // The Permissions list's mark for the row a link opened it at.
+              'bg-primary/8 shadow-[inset_3px_0_0_hsl(var(--primary))]'
+            : 'hover:bg-muted/30'
       }`}
+      data-to-measure={isToMeasure ? '' : undefined}
     >
       <td className={LOOK.tdCheck}>
         <Checkbox

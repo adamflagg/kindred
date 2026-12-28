@@ -14,7 +14,11 @@ import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../../../config/weeken
 import { Permission } from '../../../constants/permissions'
 import { WeekendSetupPage } from './WeekendSetupPage'
 
-vi.mock('./LodgingUnitsPanel', () => ({ LodgingUnitsPanel: () => <div>UNITS PANEL</div> }))
+vi.mock('./LodgingUnitsPanel', () => ({
+  LodgingUnitsPanel: ({ cabinsToMeasure }: { cabinsToMeasure: string[] }) => (
+    <div data-cabins={cabinsToMeasure.join()}>UNITS PANEL</div>
+  ),
+}))
 vi.mock('./LodgingAliasesPanel', () => ({ LodgingAliasesPanel: () => <div>ALIASES PANEL</div> }))
 vi.mock('./UnresolvedAliasQueue', () => ({ UnresolvedAliasQueue: () => <div>QUEUE PANEL</div> }))
 vi.mock('./CabinConflictQueue', () => ({
@@ -63,6 +67,15 @@ describe('WeekendSetupPage', () => {
   it('defaults to the units section', () => {
     renderAt('/weekend/setup')
     expect(screen.getByText('UNITS PANEL')).toBeInTheDocument()
+  })
+
+  it('hands Units the cabins its address names, and the tabs drop them', () => {
+    renderAt('/weekend/setup/units?cabin=maple-front&cabin=maple-back&year=2027')
+    expect(screen.getByText('UNITS PANEL')).toHaveAttribute('data-cabins', 'maple-front,maple-back')
+    expect(screen.getByRole('link', { name: 'Unresolved names' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/unresolved?year=2027'
+    )
   })
 
   it('renders the aliases section', () => {
