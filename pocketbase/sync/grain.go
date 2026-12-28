@@ -406,6 +406,12 @@ var serviceGrainDeclarations = []ServiceGrain{
 			NoGrain: "per-source-field observation snapshot written once a run by " +
 				"UpsertFieldMappingStatus (lodging_fields.go); never swept",
 		},
+		{
+			Collection: "lodging_name_meanings",
+			NoGrain: "worked out from the cabins and aliases, not from CampMinder: " +
+				"RefreshNameMeanings (lodging_name_meanings.go) compares a season's lines and " +
+				"deletes what the rule no longer says, all in one transaction",
+		},
 	}},
 
 	{Service: "staff_skills", Writes: []CollectionGrain{{

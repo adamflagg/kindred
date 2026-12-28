@@ -131,6 +131,24 @@ Two paths exist for a season that already has rows:
   ("Getting the inventory onto rows that already exist", below) still apply;
   it is the deliberate file-to-database path this loader is not.
 
+## Which cabin a typed name means
+
+Staff type cabin names in CampMinder. `lodging_name_meanings` says, for each season, which cabin each
+known name means: every alias that covers the season, and every cabin name and code. A name nobody
+knows has no line. The rule is `AliasResolver.answer` (`pocketbase/sync/lodging_alias_resolver.go`):
+an alias first, then the cabin's own name or code; a whole building only to show, never to place;
+two answers are never picked from.
+
+- **It keeps itself up to date.** The `lodging_assignments` job checks the synced seasons and every
+  season that has a list. Saving, changing or deleting a cabin or an alias does the same at once. A
+  roll-forward and the first load of the registry do it once at the end.
+- **An older season starts only by hand.** `GET /api/custom/lodging/name-meanings/preview?year=`
+  shows what would change; `POST /api/custom/lodging/name-meanings?year=` writes it. Both need
+  `bunking.manage`.
+- **A season without cabins of its own** uses the next later season that has some, else the newest
+  earlier one.
+- No page reads the list yet (kindred#2762).
+
 ## Path resolution
 
 First match wins:

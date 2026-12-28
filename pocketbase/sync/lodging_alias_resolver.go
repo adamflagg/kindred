@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -58,98 +59,94 @@ type directKey struct {
 	year int
 }
 
-// AliasResolver resolves raw cabin strings through lodging_unit_aliases,
-// honoring each row's year window. Built once per sync run and read many times.
+// unitRow is one lodging_units record, flattened.
+type unitRow struct {
+	ID          string
+	Code        string
+	Name        string
+	Year        int
+	ParentID    string
+	IsContainer bool
+}
+
+// AliasResolver answers which cabin a typed name means, honoring each alias's
+// year window. Built once per sync run and read many times. It is the only
+// place that holds the rule: Resolve places parties by it, and the season
+// lists the pages read (lodging_name_meanings.go) are written from it.
 type AliasResolver struct {
 	byString     map[string][]aliasRow
-	unitCode     map[string]string
+	units        map[string]unitRow
 	idByCodeYear map[codeYear]string
-	// directByKey backs the direct-name fallback (kindred#2762 Part 1): a
-	// raw string that already names a LEAF unit's own `name` or `code`, in
-	// the requested year, with no alias covering it. The empty string is a
-	// sentinel for "two units share this key in this year" -- ambiguous,
-	// never picked arbitrarily, mirroring Python's `None` deferral
-	// (api/services/lodging_rules.py HousingNameResolver). Real PocketBase
-	// ids are never empty, so "" cannot collide with a real match.
-	directByKey map[directKey]string
+	// directByKey backs the direct-name fallback (kindred#2762 Part 1): every
+	// unit of a year whose own `name` or `code` is the key, each unit once.
+	// Buildings are in it too. One never wins the fallback, but it has to be
+	// seen: a cabin sharing its exact name with a building is two answers.
+	directByKey map[directKey][]string
 }
 
 // NewAliasResolver loads the unit and alias tables into memory. Build one per
 // sync run: the tables are small and Resolve is
 // called once per observed cabin value.
 func NewAliasResolver(app core.App) (*AliasResolver, error) {
-	r := &AliasResolver{
-		byString: make(map[string][]aliasRow),
-		unitCode: make(map[string]string),
-	}
-
-	units, err := app.FindRecordsByFilter("lodging_units", "", "", 0, 0)
+	unitRecords, err := app.FindRecordsByFilter("lodging_units", "", "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("loading lodging_units: %w", err)
 	}
-	r.idByCodeYear = make(map[codeYear]string)
-	r.directByKey = make(map[directKey]string)
-	for _, u := range units {
-		code := u.GetString("code")
-		year := u.GetInt("year")
-		r.unitCode[u.Id] = code
-		r.idByCodeYear[codeYear{code: code, year: year}] = u.Id
-
-		// Direct-name fallback candidates: LEAF units only (kindred#2762).
-		// A string naming a container with no alias stays unresolved and
-		// goes to the work queue, as it does today -- placing a party on a
-		// whole building should always take a deliberate alias. A container
-		// must never WIN the fallback, but it still has to occupy the
-		// ambiguity index: `continue`-ing past it entirely (as this used to)
-		// made it invisible to the collision check, so an unrelated leaf
-		// sharing the container's exact name/code won uncontested instead of
-		// the string staying unresolved -- diverging from Python's
-		// HousingNameResolver, which direct-matches containers as ordinary
-		// candidates and so correctly marks a shared name ambiguous.
-		isContainer := u.GetBool("is_container")
-		for _, candidate := range [2]string{u.GetString("name"), code} {
-			key := AliasLookupKey(candidate)
-			if key == "" {
-				continue
-			}
-			dk := directKey{key: key, year: year}
-			if isContainer {
-				// Sticky-ambiguous unconditionally: a container's mere
-				// presence on this key must poison it, regardless of
-				// whether a leaf has claimed it already or claims it later.
-				r.directByKey[dk] = ""
-				continue
-			}
-			if existing, ok := r.directByKey[dk]; ok {
-				if existing != u.Id {
-					// Two units answer to this key in this year -- sticky
-					// ambiguity, same as Python's `None`: once two units
-					// have claimed a key, a third candidate must never
-					// un-ambiguous it back to a single winner.
-					r.directByKey[dk] = ""
-				}
-			} else {
-				r.directByKey[dk] = u.Id
-			}
-		}
+	units := make([]unitRow, 0, len(unitRecords))
+	for _, u := range unitRecords {
+		units = append(units, unitRow{
+			ID:          u.Id,
+			Code:        u.GetString("code"),
+			Name:        u.GetString("name"),
+			Year:        u.GetInt("year"),
+			ParentID:    u.GetString("parent_unit"),
+			IsContainer: u.GetBool("is_container"),
+		})
 	}
 
-	aliases, err := app.FindRecordsByFilter("lodging_unit_aliases", "", "", 0, 0)
+	aliasRecords, err := app.FindRecordsByFilter("lodging_unit_aliases", "", "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("loading lodging_unit_aliases: %w", err)
 	}
-	for _, a := range aliases {
-		row := aliasRow{
+	aliases := make([]aliasRow, 0, len(aliasRecords))
+	for _, a := range aliasRecords {
+		aliases = append(aliases, aliasRow{
 			ID:            a.Id,
 			AliasString:   a.GetString("alias_string"),
 			MemberUnitIDs: a.GetStringSlice("member_units"),
 			ValidFromYear: a.GetInt("valid_from_year"),
 			ValidToYear:   a.GetInt("valid_to_year"),
-		}
-		key := AliasLookupKey(row.AliasString)
-		r.byString[key] = append(r.byString[key], row)
+		})
 	}
-	return r, nil
+	return newAliasResolver(units, aliases), nil
+}
+
+// newAliasResolver indexes the two tables' rows. It reads no database.
+func newAliasResolver(units []unitRow, aliases []aliasRow) *AliasResolver {
+	r := &AliasResolver{
+		byString:     make(map[string][]aliasRow),
+		units:        make(map[string]unitRow, len(units)),
+		idByCodeYear: make(map[codeYear]string, len(units)),
+		directByKey:  make(map[directKey][]string),
+	}
+	for _, u := range units {
+		r.units[u.ID] = u
+		r.idByCodeYear[codeYear{code: u.Code, year: u.Year}] = u.ID
+		for _, candidate := range [2]string{u.Name, u.Code} {
+			key := AliasLookupKey(candidate)
+			dk := directKey{key: key, year: u.Year}
+			// A unit whose name is its own code is still one answer.
+			if key == "" || slices.Contains(r.directByKey[dk], u.ID) {
+				continue
+			}
+			r.directByKey[dk] = append(r.directByKey[dk], u.ID)
+		}
+	}
+	for _, a := range aliases {
+		key := AliasLookupKey(a.AliasString)
+		r.byString[key] = append(r.byString[key], a)
+	}
+	return r
 }
 
 // HasUnitsForYear reports whether the registry holds at least one
@@ -187,72 +184,152 @@ func AliasLookupKey(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
 }
 
-// Resolve maps a raw cabin string onto units for a given year.
-func (r *AliasResolver) Resolve(raw string, year int) AliasResolution {
-	out := AliasResolution{Raw: raw}
+// The three kinds of answer a known name has, as lodging_name_meanings.kind
+// stores them (1500000298).
+const (
+	// nameMeansUnits: one cabin, or every unit an alias names. The only kind a
+	// party is ever placed by.
+	nameMeansUnits = "units"
+	// nameMeansBuilding: a whole building typed by its own name, with no alias.
+	// Enough to show, never to place: putting a party on a whole building
+	// always takes a deliberate alias.
+	nameMeansBuilding = "building"
+	// nameIsAmbiguous: two answers, and nobody picks one.
+	nameIsAmbiguous = "ambiguous"
+)
 
+// nameAnswer is what one typed name means. The zero value is a name nobody knows.
+type nameAnswer struct {
+	kind    string
+	unitIDs []string
+	// buildingID is the house whose own name or code was typed, when an alias
+	// maps that name to rooms of it.
+	buildingID string
+	// aliasClash: ambiguous because two aliases cover the year.
+	aliasClash bool
+	// brokenAlias: exactly one alias covers the name, and it cannot be carried
+	// into the cabins used.
+	brokenAlias bool
+}
+
+// answer is the rule, in one place: an alias first, then a unit's own name or
+// code. It takes two years because a season without cabins of its own borrows
+// another's: typedYear judges the alias's window, cabinsYear says whose units,
+// names and codes count.
+func (r *AliasResolver) answer(key string, typedYear, cabinsYear int) nameAnswer {
 	var matches []aliasRow
-	for _, row := range r.byString[AliasLookupKey(raw)] {
-		if row.covers(year) {
+	for _, row := range r.byString[key] {
+		if row.covers(typedYear) {
 			matches = append(matches, row)
 		}
 	}
+	direct := r.directByKey[directKey{key: key, year: cabinsYear}]
 
 	switch len(matches) {
 	case 0:
 		// No alias covers this string -- aliases win when they exist
-		// (kindred#2762 Part 1), so only here does the direct-name fallback
-		// get a say. A single leaf unit's own name/code resolves without an
-		// alias row; a name two units share, or one that names no unit,
-		// falls through unresolved -- never picked arbitrarily.
-		id, ok := r.directByKey[directKey{key: AliasLookupKey(raw), year: year}]
-		if !ok || id == "" {
-			return out
+		// (kindred#2762 Part 1), so only here does a unit's own name get a say.
+		switch {
+		case len(direct) == 0:
+			return nameAnswer{}
+		case len(direct) > 1:
+			return nameAnswer{kind: nameIsAmbiguous}
+		case r.units[direct[0]].IsContainer:
+			return nameAnswer{kind: nameMeansBuilding, unitIDs: direct}
+		default:
+			return nameAnswer{kind: nameMeansUnits, unitIDs: direct}
 		}
-		out.UnitIDs = []string{id}
-		out.UnitCodes = []string{r.unitCode[id]}
-		out.Resolved = true
-		return out
 	case 1:
-		// An alias stores whichever season's record ids existed when it was
-		// written, and it is never re-pointed: `valid_from_year` records what a
-		// building was CALLED from a given year, which is a rename history, not
-		// a per-year copy. So translate stored id -> code -> the requested
-		// year's id. `code` is the cross-year identity thread.
-		stored := matches[0].MemberUnitIDs
-		ids := make([]string, 0, len(stored))
-		codes := make([]string, 0, len(stored))
-		for _, id := range stored {
-			// ALL OR NOTHING, on both doors. A stored id with no code at all
-			// (the unit row is gone) and a code with no row THIS season are the
-			// same failure: a member that cannot be carried into the requested
-			// year. Skipping either one and returning the members that do exist
-			// would silently shrink a family's rooms, which is worse than
-			// saying the name does not resolve.
-			code := r.unitCode[id]
-			if code == "" {
-				return out
-			}
-			target, ok := r.idByCodeYear[codeYear{code: code, year: year}]
-			if !ok {
-				return out
-			}
-			ids = append(ids, target)
-			codes = append(codes, code)
+		ids, ok := r.carryMembers(matches[0].MemberUnitIDs, cabinsYear)
+		if !ok {
+			// Never falls through to the unit's own name: the alias says the
+			// name means something else, and what that is can't be told.
+			return nameAnswer{brokenAlias: true}
 		}
-		out.UnitIDs = ids
-		out.UnitCodes = codes
-		out.Resolved = len(out.UnitIDs) > 0
+		out := nameAnswer{kind: nameMeansUnits, unitIDs: ids}
+		if len(direct) == 1 && r.units[direct[0]].IsContainer && r.allInside(ids, direct[0]) {
+			out.buildingID = direct[0]
+		}
 		return out
 	default:
 		// Two rows whose windows both contain this year. The seed contains no
 		// such pair, but the Plan 3 admin UI can create one: the unique index is
 		// on (alias_string, valid_from_year), not on alias_string alone. Picking
 		// one arbitrarily would place households in a cabin nobody chose.
-		out.Ambiguous = true
-		return out
+		return nameAnswer{kind: nameIsAmbiguous, aliasClash: true}
 	}
 }
 
+// carryMembers translates an alias's stored unit ids into cabinsYear's, in the
+// alias's order.
+//
+// An alias stores whichever season's record ids existed when it was written,
+// and it is never re-pointed: `valid_from_year` records what a building was
+// CALLED from a given year, which is a rename history, not a per-year copy. So
+// translate stored id -> code -> the requested year's id. `code` is the
+// cross-year identity thread.
+//
+// ALL OR NOTHING, on both doors. A stored id with no code at all (the unit row
+// is gone) and a code with no row THIS season are the same failure: a member
+// that cannot be carried into the requested year. Skipping either one and
+// returning the members that do exist would silently shrink a family's rooms,
+// which is worse than saying the name does not resolve.
+func (r *AliasResolver) carryMembers(stored []string, cabinsYear int) ([]string, bool) {
+	ids := make([]string, 0, len(stored))
+	for _, id := range stored {
+		code := r.units[id].Code
+		if code == "" {
+			return nil, false
+		}
+		target, ok := r.idByCodeYear[codeYear{code: code, year: cabinsYear}]
+		if !ok {
+			return nil, false
+		}
+		ids = append(ids, target)
+	}
+	return ids, len(ids) > 0
+}
+
+// allInside reports whether every unit hangs somewhere below house. The visited
+// set only bounds the walk against a parent loop already in the data.
+func (r *AliasResolver) allInside(ids []string, house string) bool {
+	for _, id := range ids {
+		visited := map[string]bool{}
+		cur := r.units[id].ParentID
+		for cur != "" && cur != house && !visited[cur] {
+			visited[cur] = true
+			cur = r.units[cur].ParentID
+		}
+		if cur != house {
+			return false
+		}
+	}
+	return true
+}
+
+// Resolve maps a raw cabin string onto units for a given year. A whole
+// building without an alias and a name two units share both stay unresolved
+// and go to the work queue.
+func (r *AliasResolver) Resolve(raw string, year int) AliasResolution {
+	out := AliasResolution{Raw: raw}
+	got := r.answer(AliasLookupKey(raw), year, year)
+	out.Ambiguous = got.aliasClash
+	if got.kind == nameMeansUnits {
+		out.UnitIDs = slices.Clone(got.unitIDs)
+		out.UnitCodes = r.codes(got.unitIDs)
+		out.Resolved = true
+	}
+	return out
+}
+
+// codes is the units' stable codes, in order.
+func (r *AliasResolver) codes(unitIDs []string) []string {
+	out := make([]string, 0, len(unitIDs))
+	for _, id := range unitIDs {
+		out = append(out, r.units[id].Code)
+	}
+	return out
+}
+
 // UnitCode returns a unit's stable code, or "" if the id is unknown.
-func (r *AliasResolver) UnitCode(unitID string) string { return r.unitCode[unitID] }
+func (r *AliasResolver) UnitCode(unitID string) string { return r.units[unitID].Code }

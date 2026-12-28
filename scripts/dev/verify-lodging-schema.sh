@@ -57,7 +57,7 @@ js_migs="$PB_HARNESS_JS_MIGRATION_COUNT"
 fail=0
 note() { echo "FAIL: $*" >&2; fail=1; }
 
-for c in lodging_areas lodging_units lodging_unit_aliases \
+for c in lodging_areas lodging_units lodging_unit_aliases lodging_name_meanings \
          lodging_availability lodging_assignments lodging_assignment_history; do
   n=$(sqlite3 "$DB" "SELECT COUNT(*) FROM _collections WHERE name = '$c'")
   [[ "$n" -eq 1 ]] || note "collection $c missing"
@@ -555,6 +555,19 @@ for c in lodging_availability lodging_write_ins lodging_write_ins_draft; do
       || note "$c.$r is '$got', want the canonical bunking.manage rule"
   done
 done
+
+# Which cabin a typed name means (1500000298): only the server reads or writes
+# it, so every rule is NULL. rule_of cannot say so: it prints '' for NULL and for
+# '', and '' is PUBLIC.
+for r in listRule viewRule createRule updateRule deleteRule; do
+  n=$(sqlite3 "$DB" "SELECT COUNT(*) FROM _collections WHERE name = 'lodging_name_meanings' AND $r IS NULL")
+  [[ "$n" -eq 1 ]] || note "lodging_name_meanings.$r is not null; only the server may use this table"
+done
+v=$(field_prop lodging_name_meanings lookup_key max || true)
+[[ "$v" == "$(field_prop lodging_unit_aliases alias_string max || true)" ]] \
+  || note "lodging_name_meanings.lookup_key max is '$v', want lodging_unit_aliases.alias_string's"
+key_cols=$(sqlite3 "$DB" "SELECT group_concat(name) FROM (SELECT name FROM pragma_index_info('idx_lodging_name_meanings_year_key') ORDER BY seqno)")
+[[ "$key_cols" == "year,lookup_key" ]] || note "idx_lodging_name_meanings_year_key covers '$key_cols', want year,lookup_key"
 
 # ---------------------------------------------------------------------------
 # lodging_session_status (1500000142) -- the staff-owned cancelled flag.

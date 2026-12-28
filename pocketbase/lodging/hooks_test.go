@@ -154,6 +154,9 @@ func setupCollections(t *testing.T, app core.App) {
 	if err := app.Save(aliases); err != nil {
 		t.Fatalf("save lodging_unit_aliases: %v", err)
 	}
+	if err := app.Save(nameMeaningsCollection()); err != nil {
+		t.Fatalf("save lodging_name_meanings: %v", err)
+	}
 	// Distinct name rather than reusing `err`: a second `:=` on it would keep
 	// the outer binding live past the `if err := app.Save(...)` blocks above
 	// and turn each of them into a govet shadow report.

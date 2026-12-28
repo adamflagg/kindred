@@ -115,6 +115,8 @@ func setupRegistryCollections(t *testing.T, app core.App) {
 	aliases.Fields.Add(&core.NumberField{Name: "valid_to_year", OnlyInt: true})
 	aliases.AddIndex("idx_lodging_alias_string_from", true, "alias_string, valid_from_year", "")
 	saveRegistryCollection(t, app, aliases)
+
+	saveRegistryCollection(t, app, nameMeaningsCollection())
 }
 
 func saveRegistryCollection(t *testing.T, app core.App, col *core.Collection) {

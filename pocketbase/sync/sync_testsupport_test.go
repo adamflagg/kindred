@@ -174,6 +174,21 @@ func buildSyncTestAppSchema(t *testing.T, app core.App) {
 	aliases.Fields.Add(&core.TextField{Name: "source_field"})
 	saveCollection(t, app, aliases)
 
+	// 1500000298: the list of which typed name means which cabin, one line per season and name.
+	meanings := core.NewBaseCollection("lodging_name_meanings")
+	meanings.Fields.Add(&core.NumberField{
+		Name: "year", Required: true, OnlyInt: true,
+		Min: types.Pointer(2010.0), Max: types.Pointer(2100.0),
+	})
+	meanings.Fields.Add(&core.TextField{Name: "lookup_key", Required: true, Max: 300})
+	meanings.Fields.Add(&core.SelectField{
+		Name: "kind", Required: true, MaxSelect: 1, Values: []string{"units", "building", "ambiguous"},
+	})
+	meanings.Fields.Add(&core.JSONField{Name: "unit_codes"})
+	meanings.Fields.Add(&core.TextField{Name: "building_code", Max: 100})
+	meanings.AddIndex("idx_lodging_name_meanings_year_key", true, "year, lookup_key", "")
+	saveCollection(t, app, meanings)
+
 	assignments := core.NewBaseCollection("lodging_assignments")
 	// Required, mirroring production. cascadeDelete=false only blocks deleting
 	// the parent session while the relation is REQUIRED (migration 1500000124),
