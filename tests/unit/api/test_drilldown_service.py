@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.drilldown_service import DrilldownService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import (
     create_mock_attendee as create_mock_attendee_with_person,
 )
@@ -1451,10 +1452,7 @@ class TestWaitlistDrilldowns:
 
         # Filter to Session 1 only
         result = await drilldown_service.get_attendees_for_breakdown(
-            year=2026,
-            breakdown_type="waitlist_no_enrollment",
-            breakdown_value="true",
-            session_cm_id=1001,
+            year=2026, breakdown_type="waitlist_no_enrollment", breakdown_value="true", picked=Picked(1001)
         )
 
         # Only Emma (waitlisted in Session 1)
@@ -1952,10 +1950,7 @@ class TestWaitlistDrilldownFullSessionsList:
 
         # Drilldown on waitlist_no_enrollment filtered to Session 1
         result = await drilldown_service.get_attendees_for_breakdown(
-            year=2026,
-            breakdown_type="waitlist_no_enrollment",
-            breakdown_value="true",
-            session_cm_id=1001,
+            year=2026, breakdown_type="waitlist_no_enrollment", breakdown_value="true", picked=Picked(1001)
         )
 
         assert len(result) == 1
@@ -2032,11 +2027,7 @@ class TestWaitlistPersonBreakdowns:
 
         # Grade drilldown for grade=5, filtered to Session 1, waitlisted status
         result = await drilldown_service.get_attendees_for_breakdown(
-            year=2026,
-            breakdown_type="grade",
-            breakdown_value="5",
-            session_cm_id=1001,
-            status_filter=["waitlisted"],
+            year=2026, breakdown_type="grade", breakdown_value="5", picked=Picked(1001), status_filter=["waitlisted"]
         )
 
         # Emma should appear (she's grade 5 and waitlisted in S1)

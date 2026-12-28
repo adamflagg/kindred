@@ -400,7 +400,7 @@ describe('CamperRequestSummary', () => {
       await screen.findByText(/The last refresh failed, so this may be out of date/)
     ).toBeInTheDocument()
     expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
-    expect(screen.queryByText('Failed to load requests')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load requests/)).not.toBeInTheDocument()
 
     mockFetch()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -427,30 +427,42 @@ describe('CamperRequestSummary', () => {
     })
   })
 
-  it("keeps the list while the campers' names are tried again", async () => {
+  it("keeps the list, and the line above it, until the campers' names are read", async () => {
+    // A camper without a name reads "Unknown" until then, so the line that says why stays.
     let namesRead = 0
+    let answer = (_: unknown[]) => {}
     mockGetFullList.mockImplementation(({ filter }: { filter: string }) => {
       if (filter.includes('requester_id')) return Promise.resolve(mockRequests)
       namesRead += 1
-      return namesRead === 1 ? Promise.reject(new Error('Network error')) : new Promise(() => {})
+      return namesRead === 1
+        ? Promise.reject(new Error('Network error'))
+        : new Promise((resolve) => (answer = resolve))
     })
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)
 
     await screen.findByText(/Couldn't load the campers' names/)
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(namesRead).toBe(2))
+    // Past the notice React Query gives when the new read starts.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByText(/Couldn't load the campers' names/)).toBeInTheDocument()
+    expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
+
+    await act(async () => answer(mockPersons))
     await waitFor(() => {
       expect(screen.queryByText(/Couldn't load the campers' names/)).not.toBeInTheDocument()
     })
-    expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
   })
 
-  it('shows an error state when request fetch fails', async () => {
+  it('says so when the requests could not be read, and can try again', async () => {
     mockGetFullList.mockRejectedValue(new Error('Network error'))
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)
-    await waitFor(() => {
-      expect(screen.getByText(/Failed to load requests/)).toBeInTheDocument()
-    })
+    expect(await screen.findByText(/Failed to load requests/)).toBeInTheDocument()
+
+    mockFetch()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Olivia Chen')).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load requests/)).not.toBeInTheDocument()
   })
 
   it('renders the "Requests from this camper" heading', async () => {
@@ -475,7 +487,7 @@ describe('CamperRequestSummary', () => {
       request_type: 'bunk_with',
       status: 'declined',
       priority: 1,
-      requested_person_name: 'Erez Example',
+      requested_person_name: 'Jasper Delacroix',
       disposition_reason: 'session_mismatch',
       year: 2025,
       session_id: 1001,
@@ -485,7 +497,7 @@ describe('CamperRequestSummary', () => {
     } as unknown as BunkRequestsResponse
     mockFetch(
       [declinedRequest],
-      [{ id: 'p-cy', cm_id: 301, first_name: 'Erez', last_name: 'Example', year: 2025 }]
+      [{ id: 'p-cy', cm_id: 301, first_name: 'Jasper', last_name: 'Delacroix', year: 2025 }]
     )
     render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req-declined" />)
     // The disposition reason ("Different sessions") should render, read
@@ -494,7 +506,7 @@ describe('CamperRequestSummary', () => {
       expect(screen.getByText(/Different sessions/)).toBeInTheDocument()
     })
     // Target name is rendered as a clickable link (not an unresolved span).
-    const link = screen.getByRole('link', { name: /Erez Example/ })
+    const link = screen.getByRole('link', { name: /Jasper Delacroix/ })
     expect(link.getAttribute('href')).toBe('/camper/301')
   })
 

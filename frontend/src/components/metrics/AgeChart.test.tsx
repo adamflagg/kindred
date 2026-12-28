@@ -11,22 +11,22 @@ import { transformAgeData } from '../../utils/metricsTransforms'
 import type { AgeBandBreakdown } from '../../types/metrics'
 
 const BY_AGE: AgeBandBreakdown[] = [
-  { band: '5-7', count: 22, percentage: 1.7 },
-  { band: '8-10', count: 401, percentage: 31.1 },
-  { band: '11-13', count: 545, percentage: 42.2 },
-  { band: '14-16', count: 259, percentage: 20.1 },
-  { band: '17+', count: 64, percentage: 5.0 },
+  { band: '5-7', count: 30, percentage: 2.4 },
+  { band: '8-10', count: 380, percentage: 30.4 },
+  { band: '11-13', count: 490, percentage: 39.2 },
+  { band: '14-16', count: 280, percentage: 22.4 },
+  { band: '17+', count: 70, percentage: 5.6 },
   { band: 'none', count: 0, percentage: 0 },
 ]
 
 describe('transformAgeData', () => {
   it('labels the six bands in order with en dashes, None last, and keeps the band key as the id', () => {
     expect(transformAgeData(BY_AGE)).toEqual([
-      { name: '5–7', value: 22, percentage: 1.7, id: '5-7' },
-      { name: '8–10', value: 401, percentage: 31.1, id: '8-10' },
-      { name: '11–13', value: 545, percentage: 42.2, id: '11-13' },
-      { name: '14–16', value: 259, percentage: 20.1, id: '14-16' },
-      { name: '17+', value: 64, percentage: 5.0, id: '17+' },
+      { name: '5–7', value: 30, percentage: 2.4, id: '5-7' },
+      { name: '8–10', value: 380, percentage: 30.4, id: '8-10' },
+      { name: '11–13', value: 490, percentage: 39.2, id: '11-13' },
+      { name: '14–16', value: 280, percentage: 22.4, id: '14-16' },
+      { name: '17+', value: 70, percentage: 5.6, id: '17+' },
       { name: 'None', value: 0, percentage: 0, id: 'none' },
     ])
   })
@@ -44,7 +44,7 @@ describe('AgeChart', () => {
     for (const label of ['5–7', '8–10', '11–13', '14–16', '17+', 'None']) {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
-    for (const count of ['22', '401', '545', '259', '64']) {
+    for (const count of ['30', '380', '490', '280', '70']) {
       expect(screen.getByText(count)).toBeInTheDocument()
     }
     // None's 0 sits beside the y-axis's own 0.
@@ -54,7 +54,7 @@ describe('AgeChart', () => {
   it('says how many campers it counts, each once, marked with the age note and no hover', () => {
     const { container } = render(<AgeChart data={BY_AGE} note={2} />)
     const line = screen.getByText(/campers, each counted once\./)
-    expect(line.textContent).toBe('1,291 campers, each counted once.2')
+    expect(line.textContent).toBe('1,250 campers, each counted once.2')
     const sup = line.querySelector('sup')
     expect(sup?.textContent).toBe('2')
     expect(sup?.hasAttribute('title')).toBe(false)
@@ -65,7 +65,7 @@ describe('AgeChart', () => {
     const onBarClick = vi.fn()
     render(<AgeChart data={BY_AGE} onBarClick={onBarClick} />)
     // The x-axis label sits outside the column button, so click the column by its count.
-    fireEvent.click(screen.getByText('401').closest('button')!)
+    fireEvent.click(screen.getByText('380').closest('button')!)
     expect(onBarClick).toHaveBeenCalledWith({ type: 'age_band', value: '8-10', label: 'Ages 8–10' })
   })
 

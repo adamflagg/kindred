@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api.services.session_availability_service import SessionAvailabilityService
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
-from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
+from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.logging_config import get_logger
 
@@ -35,7 +35,7 @@ async def get_session_availability(
     Returns per-session, per-gender enrollment counts, capacity,
     and availability status (open/limited/waitlist).
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
@@ -45,7 +45,6 @@ async def get_session_availability(
         service.calculate_availability(
             year=year,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
         ),
     )

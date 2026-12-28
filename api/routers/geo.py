@@ -20,7 +20,7 @@ from starlette.responses import Response
 from api.constants.geo import GeoCategory
 from api.utils.pb_error import pb_error_to_http
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
-from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
+from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
@@ -105,11 +105,11 @@ async def get_gaps(
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> GapsResponse:
     """Get three-tier gap classification for normalized values missing coordinates."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)
-    return await service.get_gaps(category, year, active_only, types_list, session_cm_id, duration=duration)
+    return await service.get_gaps(category, year, active_only, types_list, picked)
 
 
 # ============================================================================
@@ -130,7 +130,7 @@ async def search_canonicals(
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> CanonicalSearchResponse:
     """Search canonical entries by name, city, or state."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)
@@ -141,8 +141,7 @@ async def search_canonicals(
         in_use_only=in_use,
         active_only=active_only,
         session_types=types_list,
-        session_cm_id=session_cm_id,
-        duration=duration,
+        picked=picked,
     )
 
 
@@ -163,7 +162,7 @@ async def get_sources(
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> SourcesResponse:
     """Get raw value variants that map to a canonical name."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     service = _get_service()
     types_list = parse_summer_session_types(session_types)
@@ -173,8 +172,7 @@ async def get_sources(
         year,
         active_only,
         types_list,
-        session_cm_id,
-        duration=duration,
+        picked,
     )
 
 

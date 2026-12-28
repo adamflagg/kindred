@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.forecast_service import ForecastService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session
 
 
@@ -150,7 +151,7 @@ async def test_teens_only_scope_fetches_window(service, repo):
 @pytest.mark.asyncio
 async def test_no_teen_rows_for_single_session_drilldown(service, repo):
     _wire(service.repository, _summer_sessions(), _enrolled(), {})
-    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"], session_cm_id=1001)
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"], picked=Picked(1001))
     assert all(s.session_type not in ("scit", "tli") for s in result.sessions)
 
 

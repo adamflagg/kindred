@@ -64,7 +64,7 @@ export function HeroHeader({
   // computes this per enrolled camper).
   const isSingleQuest = isQuestSessionType(camper.expand?.session?.session_type)
   const gradeLabel = formatGradeName(camper.grade_name, 'long')
-  const nickname = distinctNickname(camper.first_name, camper.preferred_name)
+  const nickname = distinctNickname(camper.first_name, camper.preferred_name, camper.last_name)
   return (
     <RecordHero
       back={{ to: keepSeason('/campers', search), label: 'Back to All Campers' }}

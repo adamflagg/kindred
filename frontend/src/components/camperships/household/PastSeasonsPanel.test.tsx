@@ -154,7 +154,7 @@ describe('PastSeasonsPanel', () => {
       '—',
       '—',
     ])
-    const kid = rowOf(/Tamsin.*Taste of Camp/)
+    const kid = rowOf(/Tamsin.*Starter Camp/)
     expect(cells(kid).slice(4)).toEqual(['not recorded by camper', '$0', '—', '', '—', '—', '—'])
     await userEvent.click(screen.getByRole('button', { name: /^Show 2023/ }))
     expect(cells(rowOf(/^2023/)).slice(3, 6)).toEqual(['none', 'no aid', '$0'])

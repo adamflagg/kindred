@@ -29,6 +29,7 @@ from api.utils.session_metrics import (
     BUNK_SESSION_TYPES,
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
+    Picked,
     compute_first_summer_years,
     fetch_summer_windows,
     get_person_from_expand,
@@ -55,7 +56,7 @@ from .extractors import (
 )
 from .same_point import read_live_same_point, registration_anchor
 from .season_pairing import pick_in_season
-from .session_lineage_loader import load_session_pick
+from .session_lineage_loader import load_lineages_if_picked
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -63,12 +64,10 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-def _compare_types(
-    session_types: list[str] | None, duration: str | None, session_cm_id: int | None
-) -> list[str] | None:
+def _compare_types(session_types: list[str] | None, picked: Picked) -> list[str] | None:
     """The types of this year's sessions "Retention by <this year> Session" lists. With a length picked its group is
     camp only, but the teen programs it can go on to are listed as they were before a length stopped counting teens."""
-    if session_types is None or not duration or session_cm_id is not None:
+    if session_types is None or not picked.duration or picked.session_cm_id is not None:
         return session_types
     return [*session_types, *(t for t in SUMMER_TEEN_TYPES if t not in session_types)]
 
@@ -89,12 +88,11 @@ class RetentionService:
         base_year: int,
         compare_year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         include_teen_pipeline: bool = False,
         same_point_of: int | None = None,
         today: date | None = None,
-        picked_in: int | None = None,
+        with_season_live: bool = False,
     ) -> RetentionMetricsResponse:
         """Calculate retention metrics comparing two years.
 
@@ -102,20 +100,20 @@ class RetentionService:
             base_year: The base year (e.g., 2025).
             compare_year: The comparison year (e.g., 2026).
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week"). Narrows the BASE
-                season only; so does a picked session. A camper returned when they are in any summer
-                program this year.
+            picked: The session or session length picked. It narrows the BASE season only: a camper returned when they
+                are in any summer program this year. A session is ``compare_year``'s unless ``picked_in`` says another
+                season; the base season reads the sessions it compares with there (``pick_in_season``): its match, plus
+                the embedded sessions added to it. ``added_in`` names them.
             include_teen_pipeline: credit grade-10 campers who continue into a summer
                 teen program (the main->teen bridge).
             same_point_of: Read ``compare_year`` as a comparison for this season (decision 7,
                 #3207 PR 11): while that season is live, as it stood at the registration day that
                 season has reached (who was enrolled then, as Overview counts it); after it, as
                 ``compare_year`` stands now. Every figure follows the one read.
-            today: Override for the camp today (tests). Only a same-point read uses it.
-            picked_in: The season ``session_cm_id`` was picked in (default ``compare_year``). The base season reads the
-                sessions the pick compares with there (``pick_in_season``): its match, plus the embedded sessions added
-                to it. ``added_in`` names them.
+            today: Override for the camp today (tests).
+            with_season_live: Also say whether ``compare_year`` is still registering (``season_live``), so the page
+                can write "so far" without last year's read. Not with ``same_point_of``: a comparison read is about
+                another season.
 
         Returns:
             RetentionMetricsResponse with all breakdown metrics.
@@ -126,6 +124,10 @@ class RetentionService:
         ) = None
         day_offset: int | None = None
         cutoff: date | None = None
+        season_live: bool | None = None
+        if with_season_live and same_point_of is None:
+            season = await read_live_same_point(self.repo, compare_year, today)
+            season_live = None if season.unavailable is not None else not season.over
         if same_point_of is not None:
             prior_basis = "final"
             live = await read_live_same_point(self.repo, same_point_of, today)
@@ -163,7 +165,7 @@ class RetentionService:
             self.repo.fetch_persons(base_year),
             self.repo.fetch_bunk_assignments(base_year),
             self.repo.fetch_sessions(base_year, None),
-            self.repo.fetch_sessions(compare_year, _compare_types(session_types, duration, session_cm_id)),
+            self.repo.fetch_sessions(compare_year, _compare_types(session_types, picked)),
             self.repo.fetch_sessions(compare_year, None),
         )
         attendees_base = cast(list[Any], _results[0])
@@ -185,7 +187,9 @@ class RetentionService:
         # The view, the session length and a picked session choose LAST year's group only. A camper of that
         # group has RETURNED when they are in any summer program this year (camp, quest or teen, with the
         # summer-window gate), whatever is picked (owner, 2026-12-22).
-        duration_session_ids_base = resolve_duration_sessions(sessions_base_all, duration) if duration else None
+        duration_session_ids_base = (
+            resolve_duration_sessions(sessions_base_all, picked.duration) if picked.duration else None
+        )
         filtered_ids_base = (
             cohort_ids_base if duration_session_ids_base is None else cohort_ids_base & duration_session_ids_base
         )
@@ -193,7 +197,7 @@ class RetentionService:
         # A picked session is the group Overview counts for it in the base season, by the one rule every page reads
         # (season_pairing.py): the session its lineage names, every part and all-gender cabin, plus the embedded
         # sessions that ran inside it and that nothing in the pick's own season continues.
-        pick = await load_session_pick(self.repo, picked_in or compare_year, session_cm_id)
+        pick = picked.made_in(compare_year).session(await load_lineages_if_picked(self.repo, picked))
         compared = None
         if pick is not None:
             picked_season = (
@@ -371,6 +375,7 @@ class RetentionService:
             base_year=base_year,
             compare_year=compare_year,
             base_year_total=base_total,
+            base_season_total=len(person_ids_base_unfiltered),
             returned_count=returned_count,
             overall_retention_rate=overall_rate,
             by_gender=by_gender,
@@ -388,6 +393,7 @@ class RetentionService:
             by_prior_session=by_prior_session,
             session_flow=session_flow,
             aged_out_count=aged_out_count,
+            season_live=season_live,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,

@@ -15,6 +15,10 @@ describe('PersonPanelName', () => {
     expect(text('Margaret', '"Maggie"')).toBe('Margaret "Maggie" Umber')
   })
 
+  it('puts one there that is the last name too', () => {
+    expect(text('Margaret', 'Umber')).toBe('Margaret "Umber" Umber')
+  })
+
   it.each([
     ['the same word', 'Maggie', 'Maggie'],
     ['other capitals', 'Maggie', 'maggie'],

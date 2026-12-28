@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.cancellation_service import CancellationService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import (
     create_mock_attendee,
@@ -747,7 +748,7 @@ class TestSessionResolverScope:
         _cancelled_repo(mock_repository, all_sessions, cancelled)
         mock_repository.fetch_persons.return_value = sample_persons
 
-        result = await cancellation_service.calculate_cancellations(year=2026, session_cm_id=1001)
+        result = await cancellation_service.calculate_cancellations(year=2026, picked=Picked(1001))
 
         assert result.total_cancelled == 2
         assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(1001, 2)]
@@ -775,7 +776,7 @@ class TestSessionResolverScope:
         mock_repository.fetch_persons.return_value = sample_persons
 
         result = await cancellation_service.calculate_cancellations(
-            year=2026, session_types=["tli"], session_cm_id=9100011
+            year=2026, session_types=["tli"], picked=Picked(9100011)
         )
 
         assert result.total_cancelled == 2

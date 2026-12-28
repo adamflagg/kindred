@@ -26,7 +26,7 @@ const final = retentionCompareView(finalBasis, 2026)
 
 describe('retentionCompareView', () => {
   // PM-9 = A: no chart names last year as a series any more, so the view carries only last year's words
-  // (the tooltip's "+6.1 pts vs 2025 at this registration day").
+  // (the tooltip's "+6.3 pts vs 2025 at this registration day").
   it("names last year's basis while live and after", () => {
     expect(live).toMatchObject({
       live: true,
@@ -40,7 +40,7 @@ describe('retentionCompareView', () => {
 
 describe('RetentionChange', () => {
   it('reads a change in points with its arrow, in the delta ink', () => {
-    render(<RetentionChange rate={0.672} priorRate={0.65} baseCount={612} />)
+    render(<RetentionChange rate={0.64} priorRate={0.618} baseCount={500} />)
     const cell = screen.getByText('▲ +2.2 pts')
     expect(cell.className).toMatch(/text-forest-700/)
   })
@@ -53,29 +53,29 @@ describe('RetentionChange', () => {
   })
 
   it('a fall reads red with the true minus', () => {
-    render(<RetentionChange rate={0.584} priorRate={0.602} baseCount={166} />)
+    render(<RetentionChange rate={0.53} priorRate={0.548} baseCount={150} />)
     expect(screen.getByText('▼ −1.8 pts').className).toMatch(/text-red-700/)
   })
 
   it('shows a small row muted, never hidden (#91)', () => {
-    render(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} />)
-    const cell = screen.getByText('+6.1 pts')
+    render(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} />)
+    const cell = screen.getByText('+6.3 pts')
     expect(cell.className).toMatch(/text-muted-foreground/)
     expect(screen.queryByText(/too few/)).not.toBeInTheDocument()
   })
 
   it('adds the count only where the row shows its base nowhere', () => {
-    render(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} showCount />)
-    expect(screen.getByText('+6.1 pts · 18 campers')).toBeInTheDocument()
+    render(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} showCount />)
+    expect(screen.getByText('+6.3 pts · 16 campers')).toBeInTheDocument()
   })
 
   it('drops the unit on a narrow chart face', () => {
     const { rerender } = render(
-      <RetentionChange rate={0.672} priorRate={0.65} baseCount={612} compact />
+      <RetentionChange rate={0.64} priorRate={0.618} baseCount={500} compact />
     )
     expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
-    rerender(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} compact showCount />)
-    expect(screen.getByText('+6.1 · 18')).toBeInTheDocument()
+    rerender(<RetentionChange rate={0.563} priorRate={0.5} baseCount={16} compact showCount />)
+    expect(screen.getByText('+6.3 · 16')).toBeInTheDocument()
   })
 
   it('reads a dash for a row last year did not have', () => {
@@ -86,9 +86,9 @@ describe('RetentionChange', () => {
 
 describe('describeRowChange (the tooltip words)', () => {
   it('says what the change is against', () => {
-    expect(describeRowChange(0.556, 0.495, live)).toBe('+6.1 pts vs 2025 at this registration day')
-    expect(describeRowChange(0.556, 0.495, final)).toBe('+6.1 pts vs 2025 final')
-    expect(describeRowChange(0.556, null, final)).toBe('2025 had no such row')
+    expect(describeRowChange(0.563, 0.5, live)).toBe('+6.3 pts vs 2025 at this registration day')
+    expect(describeRowChange(0.563, 0.5, final)).toBe('+6.3 pts vs 2025 final')
+    expect(describeRowChange(0.563, null, final)).toBe('2025 had no such row')
   })
 })
 

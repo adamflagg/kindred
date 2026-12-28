@@ -15,6 +15,7 @@ import pytest
 from api.schemas.metrics import DrilldownAttendee
 from api.services.cancellation_service import CANCELLED_STATUSES, CancellationService
 from api.services.drilldown_service import DrilldownService
+from api.utils.session_metrics import Picked
 from tests.unit.api.test_velocity_enrolled import AG, CAMP, S1, S2, SESSIONS, _app, _on, _repo
 
 CANCELLED, WITHDRAWN = 32, 256
@@ -109,10 +110,10 @@ def _served() -> AsyncMock:
 
 
 async def _list(
-    year: int, breakdown: str, value: str = "true", statuses: list[str] = CANCELLED_STATUSES, **pick: Any
+    year: int, breakdown: str, value: str = "true", statuses: list[str] = CANCELLED_STATUSES, picked: Picked = Picked()
 ) -> list[DrilldownAttendee]:
     return await DrilldownService(_served()).get_attendees_for_breakdown(
-        year, breakdown, value, session_types=CAMP, status_filter=statuses, **pick
+        year, breakdown, value, session_types=CAMP, status_filter=statuses, picked=picked
     )
 
 
@@ -152,12 +153,12 @@ class TestEveryListOfThePage:
         assert _days(await _list(year, breakdown, value)) == expected
 
     @pytest.mark.parametrize("year", [OLDER, LIVE])
-    @pytest.mark.parametrize("pick", [{}, {"session_cm_id": S1}, {"session_cm_id": S2}])
+    @pytest.mark.parametrize("picked", [Picked(), Picked(S1), Picked(S2)])
     async def test_the_campers_add_up_to_the_card_and_to_its_registration_months(
-        self, year: int, pick: dict[str, Any]
+        self, year: int, picked: Picked
     ) -> None:
-        page = await CancellationService(_served()).calculate_cancellations(year, CAMP, **pick)
-        rows = await _list(year, "cancellation_total", "all", **pick)
+        page = await CancellationService(_served()).calculate_cancellations(year, CAMP, picked)
+        rows = await _list(year, "cancellation_total", "all", picked=picked)
         assert len(rows) == page.total_cancelled > 0
         months = Counter(date.fromisoformat(str(r.effective_date)).strftime("%b %Y") for r in rows)
         assert months == {m.month: m.count for m in page.by_registration_month}

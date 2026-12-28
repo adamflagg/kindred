@@ -27,15 +27,21 @@ export function readFailure({
  */
 export function failedReads({
   main,
+  beside = [],
   compare,
   compareName,
+  without = 'nothing is compared',
   pairing = [],
 }: {
   main: Read
+  /** What else of the season on screen the page draws: Trends' retention. */
+  beside?: readonly Read[]
   /** The other year's figures; null when nothing is compared. `isFetched`: asked at least once, answered or not. */
   compare: (Read & { isFetched?: boolean }) | null
   /** What the line calls them: "2025". */
   compareName: string | number | null
+  /** What the page then lacks, where it isn't every comparison. */
+  without?: string
   /** What a comparison needs beside its figures: the session lineage map, both seasons' session lists. */
   pairing?: readonly Read[]
 }): {
@@ -50,7 +56,7 @@ export function failedReads({
   askingAgain: boolean
   retry: () => void
 } {
-  const failed = [main, compare, ...pairing].filter((read) => read?.error)
+  const failed = [main, ...beside, compare, ...pairing].filter((read) => read?.error)
   const stale = failed.find((read) => read?.data !== undefined)
   const compareUnread =
     compare !== null &&
@@ -59,12 +65,12 @@ export function failedReads({
   const askingAgain = compareUnread && compare.error === null
   const unread =
     compareUnread && !askingAgain
-      ? `Couldn't load ${String(compareName)}, so nothing is compared.`
+      ? `Couldn't load ${String(compareName)}, so ${without}.`
       : undefined
   return {
     error: main.error ?? (compareUnread ? compare.error : null) ?? stale?.error ?? null,
     words:
-      unread && main.error
+      unread && [main, ...beside].some((read) => read.error)
         ? `${unread} The last refresh failed, so this may be out of date.`
         : unread,
     compareUnread,

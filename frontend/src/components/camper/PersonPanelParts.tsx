@@ -25,8 +25,8 @@ import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
 
 /**
- * `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name in more than
- * capitals and spaces.
+ * `Samuel "Sam" Rivera`: the nickname in italics, only when it is more than the first name again in
+ * other capitals or spaces.
  */
 export function PersonPanelName({
   first,
@@ -37,7 +37,7 @@ export function PersonPanelName({
   preferred: string | undefined
   last: string | undefined
 }) {
-  const nickname = distinctNickname(first, preferred)
+  const nickname = distinctNickname(first, preferred, last)
   return (
     <>
       {first}

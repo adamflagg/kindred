@@ -93,7 +93,7 @@ describe('BunkPlanReport (PDF)', () => {
             {
               requester_cm_id: '1005',
               target_cm_id: '1006',
-              requester_name: 'Sophia Martinez',
+              requester_name: 'Tamsin Kobayashi',
               target_name: 'Mia Wilson',
               raw_text: 'Mia is our top priority',
             },
@@ -371,7 +371,7 @@ describe('BunkPlanReport (PDF) — Families to contact page', () => {
             {
               requester_cm_id: '3',
               target_cm_id: '4',
-              requester_name: 'Sophia Martinez',
+              requester_name: 'Tamsin Kobayashi',
               target_name: 'Mia Wilson',
               raw_text: 'top priority',
               session_cm_id: '1000001',
@@ -405,9 +405,9 @@ describe('BunkPlanReport (PDF) — Families to contact page', () => {
     // Section title visible (uppercase form likely "FAMILIES TO CONTACT" with letter-spacing)
     expect(stripSpaces(text)).toMatch(/FAMILIESTOCONTACT/)
     expect(text).toMatch(/Emma Johnson/)
-    expect(text).toMatch(/Sophia Martinez/)
-    // Grade-first order: Emma (5) < Sophia (7)
-    expect(text.indexOf('Emma Johnson')).toBeLessThan(text.indexOf('Sophia Martinez'))
+    expect(text).toMatch(/Tamsin Kobayashi/)
+    // Grade-first order: Emma (5) < Tamsin (7)
+    expect(text.indexOf('Emma Johnson')).toBeLessThan(text.indexOf('Tamsin Kobayashi'))
     expect(text).not.toMatch(/Riley Sam|Samuel Johnson/)
     expect(text).toContain(KEEP_APART_LINE)
   }, 30000)

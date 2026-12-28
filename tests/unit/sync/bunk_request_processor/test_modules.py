@@ -4,9 +4,16 @@
 Tests each phase independently with configurable limits to identify failures.
 
 Usage:
-    uv run python scripts/test/bunk_request_processor/test_modules.py --limit 5
-    uv run python scripts/test/bunk_request_processor/test_modules.py --phase 1 --limit 10
-    uv run python scripts/test/bunk_request_processor/test_modules.py --all --limit 3"""
+    uv run --env-file .env python tests/unit/sync/bunk_request_processor/test_modules.py --limit 5
+    uv run --env-file .env python tests/unit/sync/bunk_request_processor/test_modules.py --phase 1 --limit 10
+    uv run --env-file .env python tests/unit/sync/bunk_request_processor/test_modules.py --phase all --limit 3
+
+Reads the PocketBase on port 8090. Phases 1, 2 and full call the paid AI; full also deletes the loaded
+campers' existing requests for the fields it reads and saves new ones. Without --phase it runs them all.
+
+--session 1 to 4 stand for the made-up session IDs in session_map. Put a real CampMinder ID there first (never
+commit it): with no such session, every phase after load skips all its rows and still reports PASS.
+"""
 
 import argparse
 import asyncio
@@ -19,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 # Add project root to path
-project_root = Path(__file__).resolve().parent.parent.parent.parent
+project_root = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(project_root))
 
 

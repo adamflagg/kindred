@@ -24,11 +24,11 @@ describe('ComparisonSummaryTable numbers', () => {
         title="Gender"
         primaryYear={2026}
         compareYear={2025}
-        primaryData={[{ name: 'Girls', value: 1293 }]}
+        primaryData={[{ name: 'Girls', value: 1350 }]}
         compareData={[{ name: 'Girls', value: 1200 }]}
       />
     )
-    expect(rowCells('Girls')).toEqual(['Girls', '1,293', '1,200', '+93(+7.8%)'])
+    expect(rowCells('Girls')).toEqual(['Girls', '1,350', '1,200', '+150(+12.5%)'])
   })
 
   it('writes a fall with the true minus on the count and the percentage', () => {
@@ -86,14 +86,14 @@ describe('SessionBunkHeatmap numbers', () => {
           {
             session: 'Session 1',
             bunk: 'B-1',
-            base_count: 1293,
-            returned_count: 878,
-            retention_rate: 0.679,
+            base_count: 1350,
+            returned_count: 787,
+            retention_rate: 0.583,
           },
         ]}
       />
     )
-    expect(screen.getByText('67.9%')).toBeInTheDocument()
+    expect(screen.getByText('58.3%')).toBeInTheDocument()
   })
 })
 
@@ -102,11 +102,11 @@ describe('BunkCellTooltip numbers', () => {
     render(
       <BunkCellTooltip
         bunkName="B-1"
-        retention={{ returnedCount: 878, baseCount: 1293, rate: 0.679 }}
+        retention={{ returnedCount: 787, baseCount: 1350, rate: 0.583 }}
         isVisible
         position={{ x: 10, y: 10 }}
       />
     )
-    expect(screen.getByText('878 of 1,293 returned (67.9%)')).toBeInTheDocument()
+    expect(screen.getByText('787 of 1,350 returned (58.3%)')).toBeInTheDocument()
   })
 })

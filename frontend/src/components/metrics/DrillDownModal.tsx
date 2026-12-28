@@ -25,11 +25,13 @@ import {
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
 import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
+import { distinctNickname, withoutQuotes } from '../../utils/nickname'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
 import { Chip } from '../../kit/Chip'
 import { CsvButton } from '../../kit/CsvButton'
+import { Cut } from '../../kit/Cut'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
@@ -50,6 +52,12 @@ import { DialogFrame } from '../../kit/DialogFrame'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.drillDown
+const NOBODY: DrilldownAttendee[] = []
+
+/** The name as the list and its file print it: the nickname in place of the first name, when it says something new. */
+function shownName(a: DrilldownAttendee): string {
+  return `${distinctNickname(a.first_name, a.preferred_name, a.last_name) || a.first_name} ${a.last_name}`
+}
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
@@ -285,13 +293,7 @@ export function DrillDownModal({
   }
   const formatRegistered = (a: DrilldownAttendee) => formatRegisteredBeside(a, showEnrolledOn)
 
-  const {
-    data: attendees = [],
-    isLoading,
-    error,
-    refetch,
-    isRefetchError,
-  } = useDrilldownAttendees({
+  const { data, isLoading, error, refetch, isRefetchError } = useDrilldownAttendees({
     year,
     filter,
     sessionCmId,
@@ -301,6 +303,7 @@ export function DrillDownModal({
     allParts,
     otherSeason,
   })
+  const attendees = data ?? NOBODY
 
   // Handle escape key to close modal.
   //
@@ -350,7 +353,7 @@ export function DrillDownModal({
             getSessionDisplay(a),
             isDefaultLayout ? null : getEnrolledDisplay(a),
           ],
-          searchTerm
+          withoutQuotes(searchTerm)
         )
       ),
     [rows, searchTerm, isDefaultLayout]
@@ -474,11 +477,10 @@ export function DrillDownModal({
   )
 
   const downloadCsv = () => {
-    const name = (a: DrilldownAttendee) => `${a.preferred_name ?? a.first_name} ${a.last_name}`
     // Zip and Caregivers are CSV-only (decisions 13, 44); Age is the server's season-year rule.
     const lead: CsvColumn[] = [
       ['CampMinder ID', (a) => a.person_id],
-      ['Name', name],
+      ['Name', shownName],
       ['Grade', (a) => a.grade ?? ''],
       // #80: identity as the list shows it, and the binary Gender field beside it.
       ['Gender identity', (a) => (a.gender ? genderDisplayName(a.gender) : '')],
@@ -588,6 +590,10 @@ export function DrillDownModal({
     })
   }
   const noun = mode === 'enrollments' ? 'enrollment' : 'camper'
+  const titleNoun = mode === 'enrollments' ? 'Enrollment' : 'Camper'
+  const plural = sortedAttendees.length === 1 ? '' : 's'
+  // No number until the list is read, never 0: "Campers in Oakdale, CA"
+  const counted = data !== undefined
   const shownCampers = new Set(sortedAttendees.map((a) => a.person_id)).size
   const showSchool = !isWaitlistDrilldown && !isRetentionDrilldown && !isCancellationSpecial
   // Name, Grade, Gender, City, the session column and Years, plus each layout's own columns.
@@ -604,21 +610,24 @@ export function DrillDownModal({
     <tr key={`${attendee.person_id}-${attendee.session_cm_id}-${index}`} className={LOOK.row}>
       <td
         className={`${LOOK.tdText} max-w-[180px] truncate font-medium`}
-        title={`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
+        title={shownName(attendee)}
       >
-        <Link
-          to={keepSeason(`/camper/${attendee.person_id}`, camperSeason)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-forest-700 dark:hover:text-forest-400 transition-colors"
-        >
-          {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
-        </Link>
-        {attendee.is_returning && (
-          <Chip shape="pill" tone="ok" className="ml-1.5">
-            R
-          </Chip>
-        )}
+        {/* A long name gives way, never the R */}
+        <div className="flex items-center">
+          <Link
+            to={keepSeason(`/camper/${attendee.person_id}`, camperSeason)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-forest-700 dark:hover:text-forest-400 min-w-0 transition-colors"
+          >
+            <Cut text={shownName(attendee)} title={null} />
+          </Link>
+          {attendee.is_returning && (
+            <Chip shape="pill" tone="ok" className="ml-1.5">
+              R
+            </Chip>
+          )}
+        </div>
       </td>
       <td className={LOOK.tdMid}>{attendee.grade ?? '—'}</td>
       <td className={LOOK.tdMid}>
@@ -698,8 +707,10 @@ export function DrillDownModal({
         <div>
           <h2 className="text-foreground text-lg font-semibold">
             {filter.titleFormat === 'adjective'
-              ? `${formatCount(sortedAttendees.length)} ${filter.label} ${noun === 'camper' ? 'Camper' : 'Enrollment'}${sortedAttendees.length !== 1 ? 's' : ''}`
-              : `${formatCount(sortedAttendees.length)} ${noun}${sortedAttendees.length !== 1 ? 's' : ''} in ${filter.label}`}
+              ? `${counted ? `${formatCount(sortedAttendees.length)} ` : ''}${filter.label} ${titleNoun}${plural}`
+              : counted
+                ? `${formatCount(sortedAttendees.length)} ${noun}${plural} in ${filter.label}`
+                : `${titleNoun}s in ${filter.label}`}
           </h2>
           <p className="text-muted-foreground text-sm">
             {isRetentionDrilldown
@@ -708,12 +719,13 @@ export function DrillDownModal({
                 ? `${year} as it stood on ${formatDay(otherSeason.asOf)}`
                 : `${year} enrollment data`}
             {countedTogether && ` · ${countedTogether}`}
-            {mode === 'enrollments' &&
+            {counted &&
+              mode === 'enrollments' &&
               ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}
             {grouped &&
               groups.length > 0 &&
               ` · ${formatCount(groups.length)} household${groups.length !== 1 ? 's' : ''}`}
-            {searchTerm && ` (filtered from ${formatCount(rows.length)})`}
+            {counted && searchTerm && ` (filtered from ${formatCount(rows.length)})`}
           </p>
         </div>
         <div className="flex items-center gap-3">

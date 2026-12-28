@@ -9,10 +9,10 @@
   ],
   "row_counts": {
     "_authOrigins": 0,
-    "_collections": 115,
+    "_collections": 116,
     "_externalAuths": 0,
     "_mfas": 0,
-    "_migrations": 244,
+    "_migrations": 245,
     "_otps": 0,
     "_params": 1,
     "_superusers": 0,
@@ -93,6 +93,7 @@
     "lodging_friend_group_members": 0,
     "lodging_friend_groups": 0,
     "lodging_ingest_issues": 0,
+    "lodging_name_meanings": 0,
     "lodging_session_status": 0,
     "lodging_slot_merges": 0,
     "lodging_unit_aliases": 0,
@@ -127,6 +128,6 @@
     "user_roles": 0,
     "users": 0
   },
-  "logical_dump_sha256": "817adf2d6496d11cadf4045ddd61737d98c063ad02c1b985f52afba965dfeea2",
-  "artifact_bytes": 197356
+  "logical_dump_sha256": "2fd800739e1ced5b0e35a9431bfd5a7585cbe2feaf7fdf35f691c649ed98d4de",
+  "artifact_bytes": 197878
 }

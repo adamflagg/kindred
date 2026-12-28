@@ -14,8 +14,10 @@ A split (several sessions this year continue one) compares as one program on one
 last season with them, Forecast the last two. Velocity and Trends > Cancellations read their session rows from the same
 pairing.
 
-A session picked on a page reads the same sessions of an earlier season, as one count: ``pick_in_season``, or
-``picked_sessions_in`` for the ids alone.
+What a page has picked is one value (``Picked``), and the sessions it counts are worked out here alone. A picked session
+reads the same sessions of an earlier season, as one count (``pick_in_season``). ``scope_across_seasons`` gives any
+season's sessions by the pick's lineage. The pages that list the picked session itself read ``picked_in_its_season`` for
+its own season (``read_picked_sessions`` is Overview's, Geo's and their lists' reading, for any season).
 
 With a session length instead (``compare_length``, and Forecast's length table), every session of that length counts
 under its own length, whatever its lineage: nothing is matched and nothing is added to another session.
@@ -30,10 +32,12 @@ from typing import Any, Literal
 
 from api.schemas.today import TodayLengthComparison, TodayPriorPart
 from api.services.reconstruction import get_enrollment_date, people_once
+from api.services.session_lineage_loader import load_lineages_if_picked
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
+    Picked,
     SessionPick,
     get_person_from_expand,
     get_session_from_expand,
@@ -526,12 +530,12 @@ def pair_season(
 
 @dataclass(frozen=True)
 class PickedSessions:
-    """The sessions of another season that a picked session compares with."""
+    """The sessions a picked session counts in a season: in its own, itself; in another, what it compares with there."""
 
     ids: set[int]
     """All of them, each with its all-gender cabins. Empty when that season did not run it."""
     added_in: tuple[int, ...] = ()
-    """The embedded sessions added to its match."""
+    """The embedded sessions added to its match in another season; none in its own."""
     row_of: dict[int, int] = field(default_factory=dict)
     """Each session added in, and its cabins → the matched session it is added to."""
 
@@ -562,30 +566,73 @@ def pick_in_season(
     return PickedSessions(with_ag(other_season, [*matched, *added_in]), tuple(added_in), row_of)
 
 
-def picked_sessions_in(
-    pick: SessionPick, picked_season: Mapping[int, Any], other_season: Mapping[int, Any], other_year: int
-) -> set[int]:
-    """The ids alone of ``pick_in_season``."""
-    return pick_in_season(pick, picked_season, other_season, other_year).ids
-
-
 def scope_across_seasons(
     sessions_by_year: Mapping[int, Mapping[int, Any]],
     year: int,
     session_types: Sequence[str] | None,
-    pick: SessionPick | None,
-    duration: str | None = None,
+    picked: Picked,
+    lineages: SessionLineages | None,
 ) -> tuple[set[int], PickedSessions | None]:
-    """The sessions one of several seasons counts (Trends > Overview, Waitlist), and what a pick compares with there.
+    """The sessions ``year`` counts for ``picked``, and what a session picked in another season compares with there.
 
-    The season the pick was made in reads the session itself. Any other reads ``pick_in_season``: what Registration >
-    Overview reads for that season. ``sessions_by_year`` holds whole seasons, the pick's own included.
+    The season the pick was made in (``year`` when it does not say) reads the session by its lineage: every part of its
+    program, and nothing for a session no lineage reaches. Any other reads ``pick_in_season``: what Registration >
+    Overview reads for that season. ``sessions_by_year`` holds whole seasons, the pick's own included. ``lineages`` is
+    needed only with a session picked.
     """
     sessions = sessions_by_year[year]
+    picked = picked.made_in(year)
+    pick = picked.session(lineages)
     if pick is None or pick.year == year or pick.year not in sessions_by_year:
-        return resolve_scope_ids(sessions, session_types, pick, duration, year=year), None
+        return resolve_scope_ids(sessions, session_types, pick, picked.duration, year=year), None
     compared = pick_in_season(pick, sessions_by_year[pick.year], sessions, year)
-    return resolve_scope_ids(sessions, session_types, None, duration, year=year) & compared.ids, compared
+    return resolve_scope_ids(sessions, session_types, None, picked.duration, year=year) & compared.ids, compared
+
+
+def picked_in_its_season(
+    season: Mapping[int, Any],
+    year: int,
+    session_types: Sequence[str] | None,
+    picked: Picked,
+    lineages: SessionLineages | None = None,
+) -> set[int] | None:
+    """The picked session itself in its own season (``year``), with its all-gender cabins; None when none is picked.
+
+    With ``lineages``, every other part of its program too. For the pages that list the session: unlike
+    ``scope_across_seasons``, one that no lineage reaches (a duplicate row) still counts its own campers.
+    """
+    if picked.session_cm_id is None:
+        return None
+    ids = with_ag(season, [picked.session_cm_id])
+    if lineages is not None:
+        ids |= scope_across_seasons({year: season}, year, session_types, picked, lineages)[0]
+    return ids
+
+
+async def read_picked_sessions(
+    repo: Any,
+    year: int,
+    season: Mapping[int, Any],
+    session_types: Sequence[str] | None,
+    picked: Picked,
+    lineages: SessionLineages | None = None,
+) -> PickedSessions | None:
+    """The sessions of ``year`` a picked session counts on Overview, Today's headline and Geo, and in the lists behind
+    them; None when no session is picked.
+
+    Picked in another season, it is what it compares with here (``pick_in_season``). In its own, it is the session
+    itself, and every part of its program when the page asks for them (``all_parts``). ``season`` is all of ``year``;
+    ``lineages`` are read when they are needed and not given.
+    """
+    if not (picked.all_parts or picked.from_another_season(year)):
+        lineages = None
+    elif lineages is None:
+        lineages = await load_lineages_if_picked(repo, picked)
+    pick = picked.made_in(year).session(lineages) if lineages is not None else None
+    if pick is not None and pick.year != year:
+        return pick_in_season(pick, await repo.fetch_sessions(pick.year, None), season, year)
+    ids = picked_in_its_season(season, year, session_types, picked, lineages)
+    return None if ids is None else PickedSessions(ids)
 
 
 @dataclass(frozen=True)

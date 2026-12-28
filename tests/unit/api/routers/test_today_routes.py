@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.dependencies import metrics_cache
+from api.utils.session_metrics import Picked
 from bunking.auth_middleware import AuthUser
 
 
@@ -31,9 +32,7 @@ async def test_today_sessions_forwards_the_scope() -> None:
             year=2027, session_types="main,ag", session_cm_id=1000200, duration=None, user=_user()
         )
 
-    svc.session_fill.assert_awaited_once_with(
-        2027, ["main", "ag"], session_cm_id=1000200, duration=None, today=date(2027, 2, 9)
-    )
+    svc.session_fill.assert_awaited_once_with(2027, ["main", "ag"], picked=Picked(1000200), today=date(2027, 2, 9))
 
 
 @pytest.mark.asyncio
@@ -56,7 +55,7 @@ async def test_today_recent_forwards_the_scope() -> None:
     svc.recent_signups.assert_awaited_once()
     args, kwargs = svc.recent_signups.await_args
     assert args[0] == 2027
-    assert kwargs == {"session_cm_id": None, "duration": "2-week", "today": date(2027, 2, 9)}
+    assert kwargs == {"picked": Picked(duration="2-week"), "today": date(2027, 2, 9)}
 
 
 @pytest.mark.asyncio

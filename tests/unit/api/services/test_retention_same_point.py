@@ -18,6 +18,7 @@ import pytest
 
 from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
+from api.utils.session_metrics import Picked
 
 CURRENT = 2026
 PRIOR = 2025
@@ -284,6 +285,51 @@ class TestRetentionSamePoint:
         assert result.prior_basis is None
         assert result.returned_count == 3
         repo.fetch_attendees_with_dates.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("today", "anchors", "live"),
+        [
+            (date(2026, 3, 2), None, True),
+            (date(2026, 9, 30), None, False),
+            # With no dates there is no way to say whether it is still open (MG-8)
+            (date(2026, 3, 2), {PRIOR: "2024-11-12"}, None),
+        ],
+    )
+    async def test_a_seasons_own_read_says_whether_it_is_still_registering(
+        self, today: date, anchors: dict[int, str] | None, live: bool | None
+    ) -> None:
+        """So the page can say "so far" when last year's read, which says it too, fails."""
+        service = RetentionService(_repo(BASE_ROWS + PRIOR_ROWS, anchors))
+
+        result = await service.calculate_retention(PRIOR, CURRENT, today=today, with_season_live=True)
+
+        assert result.season_live is live
+
+    @pytest.mark.asyncio
+    async def test_a_comparison_read_does_not_speak_for_its_season(self) -> None:
+        service = RetentionService(_repo(BASE_ROWS + PRIOR_ROWS))
+
+        result = await service.calculate_retention(
+            BASE, PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2), with_season_live=True
+        )
+
+        assert result.season_live is None
+
+    @pytest.mark.asyncio
+    async def test_it_says_how_many_campers_the_whole_base_season_had(self) -> None:
+        """by_session's rows count this season's campers, so a base season nobody attended reads 0% there, not nothing."""
+        full = await RetentionService(_repo(BASE_ROWS + PRIOR_ROWS)).calculate_retention(BASE, PRIOR)
+        assert full.base_season_total == 6
+        # A picked session nobody was in leaves the season as it is
+        picked = await RetentionService(_repo(BASE_ROWS + PRIOR_ROWS)).calculate_retention(
+            BASE, PRIOR, picked=Picked(session_cm_id=999)
+        )
+        assert (picked.base_year_total, picked.base_season_total) == (0, 6)
+
+        empty = await RetentionService(_repo(PRIOR_ROWS)).calculate_retention(BASE, PRIOR)
+        assert empty.base_season_total == 0
+        assert [(row.base_count, row.retention_rate) for row in empty.by_session] == [(3, 0.0)]
 
 
 def _trend_repo(rows: list[_Att], anchors: dict[int, str] | None = None) -> AsyncMock:

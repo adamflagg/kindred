@@ -18,7 +18,7 @@ import (
 // path, so it is named rather than retyped seven times.
 const jsonErrorKey = "error"
 
-// RegisterRoutes mounts the roll-forward endpoints. Gated on bunking.manage
+// RegisterRoutes mounts the lodging endpoints. Gated on bunking.manage
 // via sync.RequirePermission, matching every lodging_* write rule — an admin
 // flag would let the wrong people in and keep bunking staff out.
 func RegisterRoutes(e *core.ServeEvent) {
@@ -47,6 +47,14 @@ func RegisterRoutes(e *core.ServeEvent) {
 			}
 			return re.JSON(http.StatusOK, plan)
 		}))
+
+	// Which cabin each typed name means, for one season (lodging_name_meanings).
+	// The nightly and every cabin or alias save keep the lists that exist; only
+	// this POST starts one for a season older than the synced two.
+	e.Router.GET("/api/custom/lodging/name-meanings/preview",
+		sync.RequirePermission("bunking.manage", nameMeaningsHandler(sync.PreviewNameMeanings)))
+	e.Router.POST("/api/custom/lodging/name-meanings",
+		sync.RequirePermission("bunking.manage", nameMeaningsHandler(sync.FillNameMeanings)))
 
 	// The Family Camp roster export (kindred#2433). Synchronous: a handful of
 	// Google calls, not a sync run. It APPENDS a dated tab and never prunes or
@@ -168,5 +176,7 @@ func applyRollForwardAudited(re *core.RequestEvent, from, to int) (RollForwardPl
 	if err != nil {
 		return newRollForwardPlan(from, to), fmt.Errorf("roll-forward not applied: %w", err)
 	}
+	// Once for the whole copy, after the commit: the rows skip it (bulkSaveContext).
+	refreshNameMeanings(re.App)
 	return plan, nil
 }

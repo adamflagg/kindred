@@ -131,7 +131,7 @@ describe('state capture: request modal lines', () => {
     renderCapture(
       <CamperRequestSummary requesterCmId={12345} year={2026} currentRequestId="req_1" />
     )
-    const el = await screen.findByText('Failed to load requests', undefined, CAPTURE_WAIT)
+    const el = await screen.findByText('Failed to load requests.', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-request-summary-failed',

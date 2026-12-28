@@ -18,7 +18,7 @@ from api.schemas.metrics import (
 )
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
-    SessionPick,
+    Picked,
     filter_attendees_by_session,
     lineage_row_map,
     newest_year_with_session,
@@ -48,8 +48,7 @@ class HistoricalService:
         self,
         years: list[int] | None = None,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> HistoricalTrendsResponse:
         """Calculate historical trends across multiple years.
 
@@ -58,13 +57,11 @@ class HistoricalService:
         Args:
             years: List of years to analyze. Default: last 5 years from current year.
             session_types: Optional list of session types to filter.
-            session_cm_id: Optional session CampMinder ID to filter by.
-                The picker lists the newest season's sessions, so the pick is read in
+            picked: The session or session length picked.
+                The picker lists the newest season's sessions, so a session is read in
                 the newest year holding the id, and found in every other year by its
                 session lineage, plus the embedded sessions added to it (each year's
                 ``added_in``); a year with no match reads 0.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
 
         Returns:
             HistoricalTrendsResponse with trend data.
@@ -82,10 +79,9 @@ class HistoricalService:
         # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = dict(zip(years, all_sessions, strict=True))
         lineages = await load_session_lineages(self.repo)
-        pick = None
-        if session_cm_id is not None:
-            picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
-            pick = SessionPick(year=picked_year or max(years), cm_id=session_cm_id, lineages=lineages)
+        if picked.session_cm_id is not None:
+            picked_year = newest_year_with_session(sessions_by_year, picked.session_cm_id)
+            picked = picked.made_in(picked_year or max(years))
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
         attendee_futures = [self.repo.fetch_attendees(y) for y in years]
@@ -101,7 +97,7 @@ class HistoricalService:
 
         for year, attendees, persons, cancelled in zip(years, all_attendees, all_persons, all_cancelled, strict=True):
             # One scope per year. A picked session's earlier years add the sessions that ran inside it, as Overview does.
-            scope_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
+            scope_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)
             filtered = filter_attendees_by_session(attendees, None, session_cm_ids=scope_ids)
 
             # Deduplicate by person_id

@@ -474,3 +474,20 @@ describe('VerticalGroupedBarChart contiguous hover areas', () => {
     }
   })
 })
+
+describe('VerticalGroupedBarChart axisLabel', () => {
+  it('writes axisLabel on the axis, and the full name in the box you point at', () => {
+    const { container } = render(
+      <VerticalGroupedBarChart
+        data={[{ name: 'Temple Emeth', axisLabel: 'Emeth', '2026': 12 }]}
+        series={[{ key: '2026', label: '2026', color: 'red' }]}
+      />
+    )
+    expect(screen.getByText('Emeth')).toBeInTheDocument()
+    expect(screen.queryByText('Temple Emeth')).toBeNull()
+
+    const bar = container.querySelector<HTMLElement>('[style*="min-height: 4px"]')!
+    fireEvent.mouseMove(bar)
+    expect(screen.getByText('Temple Emeth')).toBeInTheDocument()
+  })
+})

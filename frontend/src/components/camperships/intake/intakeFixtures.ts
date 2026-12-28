@@ -117,7 +117,7 @@ export const OLIVIA = row({
   household_label: 'Wei & Lin Chen',
   person_cm_id: 1000031,
   camper_name: 'Olivia Chen',
-  answers: [{ program_key: 'summer', option_text: 'Session 2 or Taste 2', ask: 3500 }],
+  answers: [{ program_key: 'summer', option_text: 'Session 2 or Starter 2', ask: 3500 }],
   enrolled_session_cm_ids: [S2, T2],
   became: [
     became({

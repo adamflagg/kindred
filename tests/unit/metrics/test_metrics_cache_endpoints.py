@@ -19,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.services.metrics_cache import MetricsCache
+from api.utils.session_metrics import Picked
 
 if TYPE_CHECKING:
     from api.schemas.metrics import RegistrationMetricsResponse, RetentionMetricsResponse, RetentionTrendsResponse
@@ -254,8 +255,8 @@ class TestCacheInvalidationEndpoint:
         # Reset shared module-level cache so prior-test bleed can't skew the count.
         clear_person_id_cache()
 
-        # Prime the geo cache with a stub entry (key shape: mode, year, types, cm_id, duration)
-        _PERSON_ID_CACHE[("active", 2025, (), None, None)] = ({"p1", "p2"}, 9999999999.0)
+        # Prime the geo cache with a stub entry (key shape: mode, year, types, picked)
+        _PERSON_ID_CACHE[("active", 2025, (), Picked())] = ({"p1", "p2"}, 9999999999.0)
         assert len(_PERSON_ID_CACHE) == 1
 
         resp = test_client.post("/api/metrics/cache/invalidate")

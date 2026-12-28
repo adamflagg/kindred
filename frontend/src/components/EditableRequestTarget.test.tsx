@@ -129,6 +129,7 @@ describe('EditableRequestTarget', () => {
         person(1, 'Theodore', 'Winterbourne', { preferred_name: '"Teddy"' }),
         person(2, 'Vikram', 'Igwe', { preferred_name: 'vikram' }),
         person(3, 'Shiloh', 'Achterberg', { session_cm_id: 1000003 }),
+        person(4, 'Bruno', 'Rook', { preferred_name: 'Rook' }),
       ]
       render(<EditableRequestTarget {...defaultProps} />)
       fireEvent.click(screen.getByRole('button'))
@@ -149,6 +150,11 @@ describe('EditableRequestTarget', () => {
     it('leaves out a nickname that only repeats the first name', () => {
       open('igwe')
       expect(screen.getByText('Vikram Igwe')).toBeInTheDocument()
+    })
+
+    it('shows a nickname that is the last name', () => {
+      open('bruno')
+      expect(screen.getByText('Bruno "Rook" Rook')).toBeInTheDocument()
     })
 
     it('says which camper is in an all-gender cabin, and nothing of the others', () => {

@@ -220,59 +220,44 @@ class SocialGraphBuilder:
             return BUNK_ASSIGNMENTS_DRAFT, f' && scenario = "{pb_escape(scenario_id)}"'
         return BUNK_ASSIGNMENTS, ""
 
-    def _enrolled_member_cm_ids(self, member_cm_ids: list[int], year: int) -> set[int] | None:
+    def _enrolled_member_cm_ids(self, member_cm_ids: list[int], year: int, session_cm_ids: Sequence[int]) -> set[int]:
         """cm_ids of the given members who are enrolled attendees (``status_id = 2``).
 
         Scoped to the member set so the query stays small regardless of session
-        size and works for AG bunks whose members span a sub-session. Also scoped
-        to bunking session types (``VALID_BUNKING_SESSION_TYPES``): a real staff
-        member can also hold an enrolled Family Camp attendee row the same year,
-        and a year-only check would let that non-bunking enrollment rescue them
-        from staff exclusion (#1791). Scoping by *type* (not a single session id)
-        keeps AG cross-sub-session members. Returns ``None`` if the lookup fails,
-        signalling the caller to skip staff filtering rather than blank the graph.
+        size, and to the sessions the board shows together, as the cabin's card
+        and the session graph are: a counselor here can be an enrolled camper in
+        another session the same year. Also scoped to bunking session types
+        (``VALID_BUNKING_SESSION_TYPES``), so an enrolled Family Camp attendee
+        row does not rescue staff from exclusion (#1791). A failed read raises.
         """
         unique = set(member_cm_ids)
         if not unique:
             return set()
-        try:
-            clauses = " || ".join(f"person_id = {cm_id}" for cm_id in unique)
-            type_clause = " || ".join(
-                f'session.session_type = "{pb_escape(t)}"' for t in sorted(VALID_BUNKING_SESSION_TYPES)
-            )
-            attendees = self.pb.collection(ATTENDEES).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"({clauses}) && year = {year} && status_id = 2 && ({type_clause}) && {LIVE_FILTER}"
-                },
-            )
-        except Exception as e:
-            logger.error(f"Error fetching enrolled attendees for staff exclusion: {e}")
-            return None
-        enrolled_ids = {int(pid) for a in attendees if (pid := getattr(a, "person_id", None)) is not None}
-        # An empty result means no enrolled attendee resolved for these members
-        # (e.g. attendee data unavailable). Skip filtering rather than blank the
-        # graph — same fail-open posture as the on-error path above. Real bunks
-        # always have enrolled campers, so staff still get excluded there.
-        return enrolled_ids or None
+        clauses = " || ".join(f"person_id = {cm_id}" for cm_id in unique)
+        type_clause = " || ".join(
+            f'session.session_type = "{pb_escape(t)}"' for t in sorted(VALID_BUNKING_SESSION_TYPES)
+        )
+        attendees = self.pb.collection(ATTENDEES).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": f"({clauses}) && year = {year} && {any_session('session.cm_id', session_cm_ids)} && "
+                f"status_id = 2 && ({type_clause}) && {LIVE_FILTER}"
+            },
+        )
+        return {int(pid) for a in attendees if (pid := getattr(a, "person_id", None)) is not None}
 
     def _read_member_persons(self, member_cm_ids: list[int], year: int) -> dict[int, Any]:
         """The ``year`` person row of each member, in one read per 100 members.
 
-        A chunk whose read fails leaves its members out, so they get the minimal
-        node a failed per-camper lookup used to give them.
+        A member without a row is left out and gets a minimal node. A failed read raises.
         """
         by_cm_id: dict[int, Any] = {}
         for chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
             cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk)
-            try:
-                rows = self.pb.collection(PERSONS).get_full_list(
-                    batch=PB_PAGE_SIZE,
-                    query_params={"filter": f"({cm_id_filter}) && year = {year}"},
-                )
-            except Exception as e:
-                logger.warning(f"Could not get person details for {len(chunk)} bunk member(s): {e}")
-                continue
+            rows = self.pb.collection(PERSONS).get_full_list(
+                batch=PB_PAGE_SIZE,
+                query_params={"filter": f"({cm_id_filter}) && year = {year}"},
+            )
             for row in rows:
                 cm_id = getattr(row, "cm_id", None)
                 if cm_id is not None:
@@ -281,8 +266,8 @@ class SocialGraphBuilder:
 
     def _read_last_year_history(
         self, member_cm_ids: list[int], last_year: int
-    ) -> dict[int, tuple[str | None, str | None, str | None]]:
-        """Each member's ``(session name, session type, bunk name)`` for ``last_year``.
+    ) -> tuple[dict[int, tuple[str | None, str | None, str | None]], bool]:
+        """Each member's ``(session name, session type, bunk name)`` for ``last_year``, and whether every read worked.
 
         The session-type filter is INSIDE the query, so the database returns only
         eligible rows rather than an arbitrary row that then gets a post-hoc type
@@ -303,6 +288,7 @@ class SocialGraphBuilder:
         ``api/routers/scenarios.py``), so repeated builds agree. A person with no
         eligible row, or a chunk whose read fails, is left out: no history.
         """
+        all_read = True
         history: dict[int, tuple[str | None, str | None, str | None]] = {}
         type_clause = " || ".join(f'session.session_type = "{pb_escape(t)}"' for t in LAST_YEAR_HISTORY_SESSION_TYPES)
         for cm_chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
@@ -344,9 +330,11 @@ class SocialGraphBuilder:
             except Exception as e:
                 # A camper with no row is not an error (the read returns nothing); an
                 # exception is a failed read that drops a whole chunk's history, so it
-                # warns. It still must not blank the graph.
+                # warns. It still must not blank the graph: who is joined to whom does
+                # not need last year.
+                all_read = False
                 logger.warning(f"Could not read {last_year} history for {len(cm_chunk)} bunk member(s): {e}")
-        return history
+        return history, all_read
 
     def build_bunk_graph(
         self,
@@ -375,6 +363,9 @@ class SocialGraphBuilder:
                 its all-gender cabins too, and their campers and requests are
                 filed under the all-gender session. Read all of them, so the
                 graph and the board's dots (``/api/satisfaction``) agree.
+
+        Every read raises when it fails, but last year's: the graph is then built
+        without it and marked ``graph["last_year_unread"]``, so it is not cached.
         """
         session_cm_ids = related_session_cm_ids or (session_cm_id,)
         logger.info(
@@ -395,8 +386,9 @@ class SocialGraphBuilder:
         )
 
         # Get all members of this bunk for these sessions (uses relations)
-        # A failed read raises, here and for the requests below: the board then offers a
-        # retry, where an empty cabin or one with nobody joined would be believed.
+        # A failed read raises, here and for the staff check, the persons and the requests below:
+        # the board then offers a retry, where an empty cabin, a counselor drawn as a camper or
+        # a cabin with nobody joined would be believed.
         bunk_members = []
         assignments = self.pb.collection(assignment_collection).get_full_list(
             batch=PB_PAGE_SIZE,
@@ -415,13 +407,13 @@ class SocialGraphBuilder:
         # Exclude staff before building nodes: staff hold bunk_assignments but
         # aren't enrolled attendees, so they'd otherwise render as grade-null,
         # request-less isolated nodes and inflate the isolated count (#1747).
-        # On lookup failure we skip filtering rather than blank the graph.
-        enrolled = self._enrolled_member_cm_ids(bunk_members, year)
-        if enrolled is not None:
-            bunk_members = filter_to_enrolled(bunk_members, enrolled)
+        # A cabin with only staff in it is an empty graph.
+        bunk_members = filter_to_enrolled(
+            bunk_members, self._enrolled_member_cm_ids(bunk_members, year, session_cm_ids)
+        )
 
         if not bunk_members:
-            logger.warning(f"No members found for bunk {bunk_cm_id} in sessions {list(session_cm_ids)}")
+            logger.warning(f"No campers found for bunk {bunk_cm_id} in sessions {list(session_cm_ids)}")
             return bunk_graph
 
         # Read every member's person row and last year's history up front, in a
@@ -429,7 +421,8 @@ class SocialGraphBuilder:
         # per camper.
         persons_by_cm_id = self._read_member_persons(bunk_members, year)
         last_year = year - 1
-        history_by_cm_id = self._read_last_year_history(bunk_members, last_year)
+        history_by_cm_id, all_history_read = self._read_last_year_history(bunk_members, last_year)
+        bunk_graph.graph["last_year_unread"] = not all_history_read
 
         # Add nodes for each bunk member
         for person_cm_id in bunk_members:

@@ -62,7 +62,7 @@ READERS: list[Any] = [
     pytest.param(_original_requests, id="original_requests_loader"),
     pytest.param(lambda pb: run_target_reconcile_phase(pb, YEAR), id="target_reconcile"),
     pytest.param(
-        lambda pb: SocialGraphBuilder(pb)._enrolled_member_cm_ids([LIVE_PERSON, RETIRED_PERSON], YEAR),
+        lambda pb: SocialGraphBuilder(pb)._enrolled_member_cm_ids([LIVE_PERSON, RETIRED_PERSON], YEAR, [SESSION_CM_ID]),
         id="graph.enrolled_members",
     ),
     pytest.param(lambda pb: SocialGraphBuilder(pb)._add_camper_nodes(YEAR, SESSION_CM_ID), id="graph.camper_nodes"),

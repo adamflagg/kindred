@@ -10,6 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from api.utils.session_metrics import Picked
+
 
 @dataclass
 class MockPerson:
@@ -319,10 +321,7 @@ class TestDrilldownServiceGetAttendees:
         service = DrilldownService(mock_repo)
         # Filter by gender=F but also limit to session 1000
         result = await service.get_attendees_for_breakdown(
-            year=2025,
-            breakdown_type="gender",
-            breakdown_value="Girl/woman",
-            session_cm_id=1000,
+            year=2025, breakdown_type="gender", breakdown_value="Girl/woman", picked=Picked(1000)
         )
 
         assert len(result) == 1
@@ -356,10 +355,7 @@ class TestDrilldownServiceGetAttendees:
         service = DrilldownService(mock_repo)
         # Filter by session 1000 - should also include AG session attendees
         result = await service.get_attendees_for_breakdown(
-            year=2025,
-            breakdown_type="gender",
-            breakdown_value="Girl/woman",
-            session_cm_id=1000,
+            year=2025, breakdown_type="gender", breakdown_value="Girl/woman", picked=Picked(1000)
         )
 
         assert len(result) == 2

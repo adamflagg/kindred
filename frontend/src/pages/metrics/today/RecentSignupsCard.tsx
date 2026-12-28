@@ -43,7 +43,7 @@ export function RecentSignupsCard({
     })
 
   const hasLines = data.lines.length > 0
-  // Taste of Camp's all-gender cabin has no number: a bare "AG" names no session, so its full name stays
+  // An all-gender cabin may have no number: a bare "AG" names no session, so its full name stays
   const short = (name: string) => {
     const listed = listedSessionName(name, data.session_types ?? {})
     return /^AG( \(|$)/.test(listed) ? name : listed

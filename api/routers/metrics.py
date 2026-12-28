@@ -8,7 +8,7 @@ retention rates, and historical trends.
 import os
 from collections.abc import Coroutine
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -47,8 +47,8 @@ from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
-from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, SessionLength
-from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
+from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, Picked, SessionLength
+from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.social_graph_builder import SocialGraphBuilder
 from bunking.rbac.dependencies import require_any_permission, require_permission
@@ -152,20 +152,18 @@ async def get_retention_metrics(
     Calculates what percentage of campers from base_year returned in compare_year,
     broken down by gender, grade, session, and years at camp.
     """
-    check_duration_session_exclusive(duration, session_cm_id)
-    # A same-point read moves every camp day, so the day is part of its cache key
-    camp_today = get_camp_today() if same_point_of is not None else None
+    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
+    # A same-point read moves every camp day, and a season's own read says whether it is still registering
+    camp_today = get_camp_today()
 
     cache_params = {
         "base_year": base_year,
         "compare_year": compare_year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "include_teen_pipeline": include_teen_pipeline,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
-        "picked_in": picked_in,
     }
     cached: RetentionMetricsResponse | None = metrics_cache.get("retention", **cache_params)
     if cached is not None:
@@ -180,12 +178,11 @@ async def get_retention_metrics(
             base_year=base_year,
             compare_year=compare_year,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             include_teen_pipeline=include_teen_pipeline,
             same_point_of=same_point_of,
             today=camp_today,
-            picked_in=picked_in,
+            with_season_live=same_point_of is None,
         ),
     )
     metrics_cache.set("retention", result, **cache_params)
@@ -271,7 +268,7 @@ async def get_registration_metrics(
     in the enrollment counts and breakdowns. Multiple statuses can be combined
     for flexible dashboard views.
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration, picked_in=picked_in, all_parts=all_parts)
 
     status_filter = [s.strip() for s in (statuses or "enrolled").split(",")]
     if same_point_of is not None and status_filter != ["enrolled"]:
@@ -285,12 +282,9 @@ async def get_registration_metrics(
         "year": year,
         "session_types": session_types,
         "statuses": statuses,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "same_point_of": same_point_of,
         "same_point_all_year": same_point_all_year,
-        "all_parts": all_parts,
-        "picked_in": picked_in,
         "camp_today": camp_today,
     }
     cached: RegistrationMetricsResponse | None = metrics_cache.get("registration", **cache_params)
@@ -306,13 +300,10 @@ async def get_registration_metrics(
             year,
             type_filter,
             status_filter,
-            session_cm_id,
-            duration=duration,
+            picked=picked,
             same_point_of=same_point_of,
             today=camp_today,
             all_year=same_point_all_year,
-            all_parts=all_parts,
-            picked_in=picked_in,
         ),
     )
     metrics_cache.set("registration", result, **cache_params)
@@ -347,13 +338,12 @@ async def get_historical_trends(
     renamed session lines up through its lineage row. AG cabins are folded in through their parent. Every other year
     also counts the embedded sessions that ran inside the match and nothing continues, as Overview's compare year does.
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     cache_params = {
         "years": years,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
     }
     cached: HistoricalTrendsResponse | None = metrics_cache.get("historical", **cache_params)
     if cached is not None:
@@ -368,8 +358,7 @@ async def get_historical_trends(
         service.calculate_historical_trends(
             years=year_list,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
         ),
     )
     metrics_cache.set("historical", result, **cache_params)
@@ -413,7 +402,7 @@ async def get_retention_trends(
     for breakdown categories. While the newest season is live, each transition also
     carries its retention at the same registration day of its own season (decision 7).
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
     # The same-point series moves every camp day, so the day is part of the cache key
     camp_today = get_camp_today()
 
@@ -422,8 +411,7 @@ async def get_retention_trends(
         "current_year": current_year,
         "num_years": num_years,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "include_teen_pipeline": include_teen_pipeline,
     }
     cached: RetentionTrendsResponse | None = metrics_cache.get("retention_trends", **cache_params)
@@ -439,8 +427,7 @@ async def get_retention_trends(
             current_year=current_year,
             num_years=num_years,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             include_teen_pipeline=include_teen_pipeline,
             same_point=True,
             today=camp_today,
@@ -493,18 +480,16 @@ async def get_waitlist_metrics(
     - Previously waitlisted, now accepted (enrolled)
     - Previously waitlisted, declined (cancelled/withdrawn/dismissed)
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
 
     # A same-point read moves every camp day, so the day is part of its cache key
     camp_today = get_camp_today() if same_point_of is not None else None
     cache_params = {
         "year": year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "same_point_of": same_point_of,
         "camp_today": camp_today,
-        "picked_in": picked_in,
     }
     cached: WaitlistMetricsResponse | None = metrics_cache.get("waitlist", **cache_params)
     if cached is not None:
@@ -518,11 +503,9 @@ async def get_waitlist_metrics(
         service.calculate_waitlist(
             year=year,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             same_point_of=same_point_of,
             today=camp_today,
-            picked_in=picked_in,
         ),
     )
     metrics_cache.set("waitlist", result, **cache_params)
@@ -571,17 +554,15 @@ async def get_cancellation_metrics(
     - Has other sessions vs no other sessions remaining
     - Re-enrolled (cancelled then returned)
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration, picked_in=picked_in)
 
     # A same-point read moves every camp day, so the day is part of its cache key
     camp_today = get_camp_today() if same_point_of is not None else None
     cache_params = {
         "year": year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "same_point_of": same_point_of,
-        "picked_in": picked_in,
         "camp_today": camp_today,
     }
     cached: CancellationMetricsResponse | None = metrics_cache.get("cancellations", **cache_params)
@@ -596,10 +577,8 @@ async def get_cancellation_metrics(
         service.calculate_cancellations(
             year=year,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             same_point_of=same_point_of,
-            picked_in=picked_in,
             today=camp_today,
         ),
     )
@@ -682,7 +661,7 @@ async def get_drilldown_attendees(
     Click a chart segment (e.g., "Grade 5" bar) to see all matching campers.
     Returns individual attendee records with person details for modal display.
     """
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration, picked_in=picked_in, all_parts=all_parts)
 
     session_types_list = parse_summer_session_types(session_types)
     status_list = status_filter.split(",") if status_filter else None
@@ -704,16 +683,13 @@ async def get_drilldown_attendees(
             year=year,
             breakdown_type=breakdown_type,
             breakdown_value=breakdown_value,
-            session_cm_id=session_cm_id,
+            picked=picked,
             session_types=session_types_list,
             status_filter=status_list,
             compare_year=compare_year,
-            duration=duration,
             include_teen_pipeline=include_teen_pipeline,
-            all_parts=all_parts,
             returned_only=returned_only,
             as_of=as_of,
-            picked_in=picked_in,
         ),
     )
 
@@ -742,7 +718,7 @@ async def get_velocity(
     user: AuthUser = Depends(get_current_user),
 ) -> VelocityResponse:
     """Get registration velocity curves with week-over-week data."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
 
     # The camp day is in the key: the current week's partial-week flag moves with it, and since the sync notify is
     # scoped (METRICS_READ_TABLES) no unrelated sync clears this at the day's boundary.
@@ -751,12 +727,11 @@ async def get_velocity(
         "year": year,
         "camp_today": camp_today,
         "compare_years": compare_years,
-        "session_cm_id": session_cm_id,
+        "picked": picked,
         "session_types": session_types,
         "split_by_gender": split_by_gender,
         "gender_basis": gender_basis,
         "metric": metric,
-        "duration": duration,
     }
     cached: VelocityResponse | None = metrics_cache.get("velocity", **cache_params)
     if cached is not None:
@@ -770,13 +745,12 @@ async def get_velocity(
         repository,
         service.get_velocity(
             year=year,
-            session_cm_id=session_cm_id,
+            picked=picked,
             compare_years=compare_year_list,
             session_types=type_filter,
             split_by_gender=split_by_gender,
             metric=metric,
             today=camp_today,
-            duration=duration,
             gender_basis=gender_basis,
         ),
     )
@@ -815,11 +789,9 @@ async def get_forecast(
     user: AuthUser = Depends(get_current_user),
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
     _check_one_day(day_offset, opening)
-    return await _forecast(
-        year, get_camp_today(), session_types, session_cm_id, day_offset=day_offset, opening=opening, duration=duration
-    )
+    return await _forecast(year, get_camp_today(), session_types, picked, day_offset=day_offset, opening=opening)
 
 
 @router.get("/forecast/programs", response_model=ForecastProgramsResponse)
@@ -858,11 +830,10 @@ async def _forecast(
     year: int,
     camp_today: date,
     session_types: str | None,
-    session_cm_id: int | None = None,
+    picked: Picked = Picked(),
     *,
     day_offset: int | None,
     opening: Opening | None,
-    duration: SessionLength | None = None,
 ) -> ForecastResponse:
     """The summer forecast, from the cache when it holds it."""
     # The camp day is in the key: the forecast's current point moves with it (see get_velocity).
@@ -870,10 +841,9 @@ async def _forecast(
         "year": year,
         "camp_today": camp_today,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
+        "picked": picked,
         "day_offset": day_offset,
         "opening": opening,
-        "duration": duration,
     }
     cached: ForecastResponse | None = metrics_cache.get("forecast", **cache_params)
     if cached is not None:
@@ -887,10 +857,9 @@ async def _forecast(
         service.calculate_forecast(
             year=year,
             session_types=type_filter,
-            session_cm_id=session_cm_id,
+            picked=picked,
             day_offset=day_offset,
             opening=opening,
-            duration=duration,
             today=camp_today,
         ),
     )
@@ -915,13 +884,12 @@ async def get_today_sessions(
 ) -> TodaySessionsResponse:
     """Today's Session fill: this year's sessions in session order, each with beds, goal, waitlist and its own
     match last year read at the same registration day (rulings #14, #15; decision 7)."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
     camp_today = get_camp_today()
     cache_params = {
         "year": year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "camp_today": camp_today,
     }
     cached: TodaySessionsResponse | None = metrics_cache.get("today_sessions", **cache_params)
@@ -934,8 +902,7 @@ async def get_today_sessions(
         service.session_fill(
             year,
             parse_summer_session_types(session_types),
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             today=camp_today,
         ),
     )
@@ -972,13 +939,12 @@ async def get_today_recent(
 ) -> RecentSignupsResponse:
     """Today's Recent sign-ups: the last 7 days by Enrolled on, one line per camper per day, newest first, at
     most 6 lines, the window's enrollment count (decisions 37, 40) and the campers who joined a waitlist in it (OQ-122)."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, duration)
     camp_today = get_camp_today()
     cache_params = {
         "year": year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
         "camp_today": camp_today,
     }
     cached: RecentSignupsResponse | None = metrics_cache.get("today_recent", **cache_params)
@@ -991,8 +957,7 @@ async def get_today_recent(
         service.recent_signups(
             year,
             parse_summer_session_types(session_types),
-            session_cm_id=session_cm_id,
-            duration=duration,
+            picked=picked,
             today=camp_today,
         ),
     )
@@ -1014,12 +979,11 @@ async def get_day1(
     user: AuthUser = Depends(get_current_user),
 ) -> Day1Response:
     """Get Day 1 (first 24 hours) registration counts by tier."""
-    check_duration_session_exclusive(duration, session_cm_id)
+    picked = read_picked(session_cm_id, cast("SessionLength | None", duration))
     cache_params = {
         "year": year,
         "session_types": session_types,
-        "session_cm_id": session_cm_id,
-        "duration": duration,
+        "picked": picked,
     }
     cached: Day1Response | None = metrics_cache.get("day1", **cache_params)
     if cached is not None:
@@ -1030,7 +994,7 @@ async def get_day1(
     service = Day1Service(repository)
     result = await compute_off_loop(
         repository,
-        service.get_day1(year, session_types=type_filter, session_cm_id=session_cm_id, duration=duration),
+        service.get_day1(year, session_types=type_filter, picked=picked),
     )
 
     metrics_cache.set("day1", result, **cache_params)

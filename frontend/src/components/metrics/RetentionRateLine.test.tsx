@@ -49,11 +49,11 @@ vi.mock('recharts', () => {
 const lines = (c: HTMLElement) =>
   [...c.querySelectorAll('[data-line]')].map((el) => el.getAttribute('data-line'))
 
-const LIVE = [t(2023, 0.697, 0.619), t(2024, 0.706, 0.627), t(2025, 0.655, 0.655)]
+const LIVE = [t(2023, 0.552, 0.457), t(2024, 0.561, 0.468), t(2025, 0.502, 0.502)]
 
 describe('retentionLineData', () => {
   it('labels each point by the year campers returned into', () => {
-    const rows = retentionLineData([t(2024, 0.706), t(2025, 0.712)], false)
+    const rows = retentionLineData([t(2024, 0.561), t(2025, 0.577)], false)
     expect(rows.map((r) => r.name)).toEqual(['2025', '2026'])
     expect(rows.map((r) => r.samePoint)).toEqual([null, null])
   })
@@ -63,9 +63,9 @@ describe('retentionLineData', () => {
     expect(rows.map((r) => r.name)).toEqual(['2024', '2025', '2026 so far'])
     expect(rows.at(-1)!.retentionRate).toBeNull()
     // the live year alone is drawn, as its own point (PM-9 A)
-    expect(rows.map((r) => r.live)).toEqual([null, null, expect.closeTo(65.5, 5)])
+    expect(rows.map((r) => r.live)).toEqual([null, null, expect.closeTo(50.2, 5)])
     expect(rows.map((r) => r.samePoint)).toEqual(
-      [61.9, 62.7, 65.5].map((v) => expect.closeTo(v, 5))
+      [45.7, 46.8, 50.2].map((v) => expect.closeTo(v, 5))
     )
   })
 })
@@ -81,21 +81,21 @@ describe('RetentionRateLine legend and note', () => {
     expect(lines(container)).toEqual(['retentionRate', 'live'])
     expect(screen.getByText('Final, end of each season')).toBeInTheDocument()
     expect(container).not.toHaveTextContent(/dashed/)
-    // 2026 so far 65.5% against 2025 at Oct 16 62.7%
+    // 2026 so far 50.2% against 2025 at Oct 16 46.8%
     expect(container).toHaveTextContent(
-      '2026 so far: ▲ +2.8 vs 2025 at Oct 16 of its registration6'
+      '2026 so far: ▲ +3.4 vs 2025 at Oct 16 of its registration6'
     )
     expect(screen.getByText(/2026 so far is today's count/)).toBeInTheDocument()
   })
 
   it('has no live point once registration is over', () => {
-    const { container } = render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
+    const { container } = render(<RetentionRateLine data={[t(2024, 0.561), t(2025, 0.577)]} />)
     expect(lines(container)).toEqual(['retentionRate'])
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
   })
 
   it('draws the 50% line solid and labels it in the axis gutter, clear of the data', () => {
-    const { container } = render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
+    const { container } = render(<RetentionRateLine data={[t(2024, 0.561), t(2025, 0.577)]} />)
     const fifty = container.querySelector('[data-ref="50"]')!
     expect(fifty.getAttribute('data-dash')).toBe('')
     // a label inside the plot sat on a point or the curve near 50%; the gutter never holds data
@@ -111,18 +111,18 @@ describe('RetentionRateLine live change', () => {
   it("keeps the base count on a small row's change (#91), as the other retention charts do", () => {
     const small = LIVE.map((y, i) => (i === 2 ? { ...y, base_count: 18 } : y))
     const { container } = render(<RetentionRateLine data={small} samePoint={SP} />)
-    expect(container).toHaveTextContent('2026 so far: +2.8 · 18 vs 2025')
+    expect(container).toHaveTextContent('2026 so far: +3.4 · 18 vs 2025')
   })
 
   it('names the year it actually compared with when a season is missing', () => {
-    const gap = [t(2022, 0.69, 0.61), t(2025, 0.655, 0.655)]
+    const gap = [t(2022, 0.54, 0.44), t(2025, 0.502, 0.502)]
     const { container } = render(<RetentionRateLine data={gap} samePoint={SP} />)
     expect(container).toHaveTextContent('vs 2023 at Oct 16')
     expect(screen.getByText(/compares with 2023 as it stood/)).toBeInTheDocument()
   })
 
   it('has no live legend entry when the live year has no rate to draw', () => {
-    const none = [t(2023, 0.697, 0.619), t(2024, 0.706, 0.627), t(2025, 0.655, null)]
+    const none = [t(2023, 0.552, 0.457), t(2024, 0.561, 0.468), t(2025, 0.502, null)]
     render(<RetentionRateLine data={none} samePoint={SP} />)
     // the axis still names the year's slot; the legend and its note go, as once registration is over
     expect(screen.queryByText('Final, end of each season')).toBeNull()

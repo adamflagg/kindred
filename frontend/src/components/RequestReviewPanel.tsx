@@ -94,7 +94,7 @@ import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnH
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
-import { LoadError, FailedLine } from '../kit/QueryGuard'
+import { Busy, LoadError } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -1050,9 +1050,8 @@ export default function RequestReviewPanel({
     [splitDialog]
   )
 
-  return (
+  const page = (
     <>
-      {requestsStale && <FailedLine onRetry={() => void refetchRequests()} />}
       <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
         <ToolbarRow variant="requestsHead">
@@ -1778,5 +1777,16 @@ export default function RequestReviewPanel({
         </DialogFrame>
       )}
     </>
+  )
+
+  return (
+    <Busy
+      busy={false}
+      what={undefined}
+      refreshFailed={requestsStale}
+      onRetry={() => void refetchRequests()}
+    >
+      {page}
+    </Busy>
   )
 }

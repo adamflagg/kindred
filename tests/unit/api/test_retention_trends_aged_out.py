@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.retention_trends_service import RetentionTrendsService
+from api.utils.session_metrics import Picked
 from tests.unit.api.conftest import wire_session_lineages
 
 # ============================================================================
@@ -529,7 +530,7 @@ class TestRetentionTrendsAgChildren:
             },
         }
         svc = RetentionTrendsService(_build_repo(data_by_year))
-        result = await svc.calculate_retention_trends(2026, num_years=1, session_cm_id=1001)
+        result = await svc.calculate_retention_trends(2026, num_years=1, picked=Picked(1001))
 
         # Both campers belong to the selected parent session (one directly, one
         # via its AG child), so the base pool must be 2 — not just the direct one.

@@ -135,7 +135,7 @@ const t = (from: number, rate: number, samePoint: number | null = null) => ({
 function unavailableTrends(reason: 'season_dates_unreadable' | 'no_registration_anchor') {
   vi.mocked(useRetentionTrends).mockReturnValue({
     data: {
-      years: [t(2023, 0.697), t(2024, 0.706), t(2025, 0.712)],
+      years: [t(2023, 0.552), t(2024, 0.561), t(2025, 0.577)],
       prior_basis: 'unavailable',
       prior_unavailable_reason: reason,
       enrollment_by_year: [],
@@ -147,7 +147,7 @@ function unavailableTrends(reason: 'season_dates_unreadable' | 'no_registration_
     data: {
       prior_basis: 'unavailable',
       prior_unavailable_reason: reason,
-      total_enrolled: 2079,
+      total_enrolled: 1680,
     },
   } as unknown as ReturnType<typeof useRegistrationMetrics>)
 }
@@ -156,14 +156,14 @@ function trends(live: boolean) {
   vi.mocked(useRetentionTrends).mockReturnValue({
     data: live
       ? {
-          years: [t(2023, 0.697, 0.619), t(2024, 0.706, 0.627), t(2025, 0.655, 0.655)],
+          years: [t(2023, 0.552, 0.457), t(2024, 0.561, 0.468), t(2025, 0.502, 0.502)],
           prior_basis: 'same_point',
           as_of_date: '2025-10-16',
           day_offset: -27,
           enrollment_by_year: [],
         }
       : {
-          years: [t(2023, 0.697), t(2024, 0.706), t(2025, 0.712)],
+          years: [t(2023, 0.552), t(2024, 0.561), t(2025, 0.577)],
           prior_basis: 'final',
           enrollment_by_year: [],
         },
@@ -178,9 +178,9 @@ beforeEach(() => {
   vi.mocked(useHistoricalTrends).mockReturnValue({
     data: {
       years: [
-        { ...mockHistoricalYear, year: 2024, total_enrolled: 2052 },
-        { ...mockHistoricalYear, year: 2025, total_enrolled: 2079 },
-        { ...mockHistoricalYear, year: 2026, total_enrolled: 1927 },
+        { ...mockHistoricalYear, year: 2024, total_enrolled: 1653 },
+        { ...mockHistoricalYear, year: 2025, total_enrolled: 1680 },
+        { ...mockHistoricalYear, year: 2026, total_enrolled: 1530 },
       ],
     },
     isLoading: false,
@@ -196,7 +196,7 @@ describe('while registration is live', () => {
         prior_basis: 'same_point',
         as_of_date: '2025-10-16',
         day_offset: -27,
-        total_enrolled: 1965,
+        total_enrolled: 1550,
       },
     } as unknown as ReturnType<typeof useRegistrationMetrics>)
   })
@@ -215,7 +215,7 @@ describe('while registration is live', () => {
     expect(within(table).getByRole('button', { name: /^%4/ })).toBeInTheDocument()
     const row = within(table).getByText('2026', { selector: 'td' }).closest('tr')!
     expect(within(row).getByText('to date')).toBeInTheDocument()
-    expect(within(row).getByText('▲ +2.8 pts')).toBeInTheDocument()
+    expect(within(row).getByText('▲ +3.4 pts')).toBeInTheDocument()
   })
 
   // PM-9 = A (owner, 2026-12-08): no dashed same-day line; the live point carries its change and the note
@@ -231,7 +231,7 @@ describe('after registration', () => {
   beforeEach(() => {
     trends(false)
     vi.mocked(useRegistrationMetrics).mockReturnValue({
-      data: { prior_basis: 'final', total_enrolled: 2079 },
+      data: { prior_basis: 'final', total_enrolled: 1680 },
     } as unknown as ReturnType<typeof useRegistrationMetrics>)
   })
 
@@ -243,7 +243,7 @@ describe('after registration', () => {
       .getByText('2026', { selector: 'td' })
       .closest('tr')!
     expect(within(row).queryByText('to date')).not.toBeInTheDocument()
-    expect(within(row).getByText('71.2%')).toBeInTheDocument()
+    expect(within(row).getByText('57.7%')).toBeInTheDocument()
   })
 })
 
@@ -273,7 +273,7 @@ describe("when the season's registration dates can't be used", () => {
     const row = within(screen.getByRole('table'))
       .getByText('2026', { selector: 'td' })
       .closest('tr')!
-    expect(within(row).queryByText(/152/)).not.toBeInTheDocument()
+    expect(within(row).queryByText(/150/)).not.toBeInTheDocument()
     expect(within(row).queryByText(/pts/)).not.toBeInTheDocument()
     // Earlier rows still compare final to final
     const earlier = within(screen.getByRole('table'))

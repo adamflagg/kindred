@@ -773,7 +773,7 @@ class TestFilerNamesForTheBoard:
 
 # --- One weekend's reads (kindred#2839 follow-up: queue actions feel slow) -----
 #
-# Measured on the dev database: the year's answers are ~90% of the queue's
+# Measured on the dev database: the year's answers are most of the queue's
 # read time, and one weekend's are a fraction of them. The Requests tab and
 # every staff action are one weekend's, so they ask PocketBase for that
 # weekend alone. The in-memory weekend filter stays: a repository that

@@ -220,7 +220,7 @@ class Person:
     def parent_names_formatted(self) -> str | None:
         """Format parent names for display/AI context.
 
-        Returns string like "Mother: Sarah Katz, Father: David Katz"
+        Returns string like "Mother: Sarah Popescu, Father: David Popescu"
         """
         if not self.parents:
             return None

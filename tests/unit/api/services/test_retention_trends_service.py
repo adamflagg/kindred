@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.metrics_repository import MetricsRepository
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -382,11 +383,7 @@ class TestRetentionTrendsServiceFiltering:
         wire_session_lineages(mock_repository, {2024: sessions, 2025: sessions})
 
         service = RetentionTrendsService(mock_repository)
-        result = await service.calculate_retention_trends(
-            current_year=2025,
-            num_years=1,
-            session_cm_id=100,
-        )
+        result = await service.calculate_retention_trends(current_year=2025, num_years=1, picked=Picked(100))
 
         # Only session 100 campers: 2 in 2024
         assert result.years[0].base_count == 2
@@ -1030,7 +1027,7 @@ class TestRetentionTrendsSessionResolver:
         )
 
         result = await RetentionTrendsService(mock_repository).calculate_retention_trends(
-            current_year=2025, num_years=1, session_types=["main"], session_cm_id=300
+            current_year=2025, num_years=1, session_types=["main"], picked=Picked(300)
         )
 
         assert {e.year: e.total for e in result.enrollment_by_year} == {2024: 2, 2025: 1}
@@ -1056,7 +1053,7 @@ class TestRetentionTrendsSessionResolver:
         wire_session_lineages(mock_repository, sessions)
 
         result = await RetentionTrendsService(mock_repository).calculate_retention_trends(
-            current_year=2025, num_years=1, session_types=["main"], session_cm_id=9100031
+            current_year=2025, num_years=1, session_types=["main"], picked=Picked(9100031)
         )
 
         assert {e.year: e.total for e in result.enrollment_by_year} == {2024: 0, 2025: 1}
@@ -1091,7 +1088,7 @@ class TestRetentionTrendsSessionResolver:
             repo.fetch_persons = AsyncMock(return_value=persons)
             repo.fetch_sessions = AsyncMock(return_value=sessions)
             repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
-            for kwargs in ({}, {"session_types": ["main", "family", "adult"]}, {"session_cm_id": 900}):
+            for kwargs in ({}, {"session_types": ["main", "family", "adult"]}, {"picked": Picked(900)}):
                 r = await RetentionTrendsService(repo).calculate_retention_trends(
                     current_year=2025, num_years=1, **kwargs
                 )

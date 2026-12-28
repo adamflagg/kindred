@@ -341,14 +341,15 @@ Unified processor for all 5 bunk request field types:
 
 ```bash
 # Run via Go API (recommended; TOKEN is an administrator's user token)
-curl -X POST "http://localhost:8090/api/custom/sync/process-requests?session=1" -H "Authorization: $TOKEN"
+curl -X POST "http://localhost:8090/api/custom/sync/process-requests?session=all" -H "Authorization: $TOKEN"
 
-# Run directly via Python (for debugging)
-uv run python -m bunking.sync.bunk_request_processor.process_requests \
-    --year 2025 --session 2 --dry-run
+# Run directly via Python (for debugging). --dry-run writes nothing, but still calls the paid AI
+uv run --env-file .env python -m bunking.sync.bunk_request_processor.process_requests \
+    --year 2025 --session all --dry-run --test-limit 5
 ```
 
-**Session parameter**: 0=all sessions, 1=Starter Camp, 2-4=Sessions 2-4
+**Session parameter**: `all` (or `0`) for every bunking session, or one session's CampMinder ID, which
+brings its all-gender sessions with it
 
 ## Sync Dependencies (Order Matters)
 

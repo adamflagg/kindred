@@ -13,6 +13,7 @@ import pytest
 
 from api.services.drilldown_service import DrilldownService
 from api.services.retention_service import RetentionService
+from api.utils.session_metrics import Picked
 
 # ============================================================================
 # Helpers
@@ -541,13 +542,9 @@ class TestDrilldownReconcilesWithDurationFilter:
     @pytest.mark.asyncio
     async def test_returned_drilldown_respects_duration_filter(self) -> None:
         fixtures = _DurationFixtures()
-        card = await RetentionService(fixtures.repo()).calculate_retention(2025, 2026, duration="2-week")
+        card = await RetentionService(fixtures.repo()).calculate_retention(2025, 2026, picked=Picked(duration="2-week"))
         returned = await DrilldownService(fixtures.repo()).get_attendees_for_breakdown(
-            2025,
-            "retention_returned",
-            "returned",
-            compare_year=2026,
-            duration="2-week",
+            2025, "retention_returned", "returned", compare_year=2026, picked=Picked(duration="2-week")
         )
         # Compare-year enrollment is a 1-week session; the camper was a 2-week camper last year, so
         # they are in the base and have returned, whatever the length of the session they came back to.

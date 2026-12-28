@@ -90,6 +90,21 @@ async def test_retention_same_point_cache_key_moves_with_the_camp_day() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_seasons_own_read_moves_with_the_camp_day_too() -> None:
+    """It says whether the season is still registering, which a day can end."""
+    metrics_cache.invalidate_all()
+    calls: list[dict[str, Any]] = []
+
+    for today in (date(2026, 3, 2), date(2026, 3, 2), date(2026, 3, 3)):
+        await _retention(calls, today)
+
+    assert [(c["today"], c["with_season_live"]) for c in calls] == [
+        (date(2026, 3, 2), True),
+        (date(2026, 3, 3), True),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_retention_forwards_the_picks_season_and_keys_the_cache_by_it() -> None:
     metrics_cache.invalidate_all()
     calls: list[dict[str, Any]] = []
@@ -97,7 +112,7 @@ async def test_retention_forwards_the_picks_season_and_keys_the_cache_by_it() ->
     for picked_in in (2026, None, 2026):
         await _retention(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=picked_in)
 
-    assert [c["picked_in"] for c in calls] == [2026, None]
+    assert [c["picked"].picked_in for c in calls] == [2026, None]
 
 
 @pytest.mark.asyncio

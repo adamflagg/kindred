@@ -33,7 +33,7 @@ from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    SessionPick,
+    Picked,
     get_session_from_expand,
     lineage_row_map,
 )
@@ -63,25 +63,22 @@ class WaitlistService:
         self,
         year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         same_point_of: int | None = None,
         today: date | None = None,
-        picked_in: int | None = None,
     ) -> WaitlistMetricsResponse:
         """Calculate waitlist metrics for all four use cases.
 
         Args:
             year: The year to analyze.
             session_types: Optional session type filter (default: all summer).
-            session_cm_id: Optional specific session filter.
+            picked: The session or session length picked. A session picked in another season than ``year``
+                (``picked_in``) reads the sessions it compares with here: its match, plus the embedded sessions added to
+                it (``pick_in_season``), on one ``by_session`` row. ``added_in`` names them.
             same_point_of: Read ``year`` as a comparison for this season (PM-8 A). A past waitlist can't
                 be rebuilt for a day, so while that season is live the response says the comparison is
                 unavailable; after it, ``year`` as it stands is the comparison ("final").
             today: Override for the camp today (tests). Only a same_point_of read uses it.
-            picked_in: The season ``session_cm_id`` was picked in (default ``year``). Another season than ``year`` reads
-                the sessions the pick compares with here: its match, plus the embedded sessions added to it
-                (``scope_across_seasons``), on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             WaitlistMetricsResponse with summary counts and breakdowns.
@@ -118,15 +115,10 @@ class WaitlistService:
         # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
         # The lineage also puts the parts of one program on one by-session row (#3550).
         lineages = await load_session_lineages(self.repository)
-        pick = (
-            SessionPick(year=picked_in or year, cm_id=int(session_cm_id), lineages=lineages)
-            if session_cm_id is not None
-            else None
-        )
         seasons = {year: year_sessions}
-        if pick is not None and pick.year != year:
-            seasons[pick.year] = await self.repository.fetch_sessions(pick.year, None)
-        valid_session_ids, compared = scope_across_seasons(seasons, year, effective_types, pick, duration)
+        if picked.picked_in is not None and picked.from_another_season(year):
+            seasons[picked.picked_in] = await self.repository.fetch_sessions(picked.picked_in, None)
+        valid_session_ids, compared = scope_across_seasons(seasons, year, effective_types, picked, lineages)
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
         # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
         row_of = lineage_row_map(filtered_sessions, lineages, year)
@@ -304,7 +296,7 @@ class WaitlistService:
 
         total_waitlisted = len(seen_for_summary)
 
-        length_not_run = bool(duration) and not season_ran_length(
+        length_not_run = bool(picked.duration) and not season_ran_length(
             filtered_sessions, set(filtered_sessions), enrolled_attendees
         )
         return WaitlistMetricsResponse(
@@ -325,7 +317,7 @@ class WaitlistService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.duration),
             offers_recorded=offers_recorded,
             added_in=compared.named(year_sessions, counted) if compared else [],
         )

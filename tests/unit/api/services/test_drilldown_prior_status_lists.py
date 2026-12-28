@@ -16,6 +16,7 @@ from api.schemas.metrics import CancellationMetricsResponse
 from api.services.cancellation_service import CANCELLED_STATUSES, CancellationService
 from api.services.drilldown_service import DrilldownService
 from api.services.registration_service import RegistrationService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
@@ -118,9 +119,9 @@ def _repo(
 async def _card_and_list(
     repo: AsyncMock, breakdown_type: str, types: list[str], pick: int | None = None
 ) -> tuple[CancellationMetricsResponse, list[int]]:
-    card = await CancellationService(repo).calculate_cancellations(YEAR, session_types=types, session_cm_id=pick)
+    card = await CancellationService(repo).calculate_cancellations(YEAR, session_types=types, picked=Picked(pick))
     rows = await DrilldownService(repo).get_attendees_for_breakdown(
-        YEAR, breakdown_type, "true", session_cm_id=pick, session_types=types, status_filter=list(CANCELLED_STATUSES)
+        YEAR, breakdown_type, "true", picked=Picked(pick), session_types=types, status_filter=list(CANCELLED_STATUSES)
     )
     return card, sorted(r.person_id for r in rows)
 
@@ -186,10 +187,10 @@ class TestPriorStatusLists:
         value = "all" if breakdown_type == "cancellation_total" else "true"
 
         card = await CancellationService(repo).calculate_cancellations(
-            YEAR, session_types=ALL_SUMMER, session_cm_id=PART_A.cm_id
+            YEAR, session_types=ALL_SUMMER, picked=Picked(PART_A.cm_id)
         )
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            YEAR, breakdown_type, value, session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER
+            YEAR, breakdown_type, value, picked=Picked(PART_A.cm_id), session_types=ALL_SUMMER
         )
 
         assert sorted(r.person_id for r in rows) == [1, 2]
@@ -201,14 +202,14 @@ class TestPriorStatusLists:
         repo = _repo([(1, PART_A, "enrolled"), (2, PART_B, "enrolled")])
 
         card = await RegistrationService(repo).calculate_registration(
-            YEAR, session_types=ALL_SUMMER, session_cm_id=PART_A.cm_id
+            YEAR, session_types=ALL_SUMMER, picked=Picked(PART_A.cm_id)
         )
         # Overview's filter names "cancelled" only; the Cancellations page's covers all three statuses
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
             YEAR,
             "cancellation_total",
             "all",
-            session_cm_id=PART_A.cm_id,
+            picked=Picked(PART_A.cm_id),
             session_types=ALL_SUMMER,
             status_filter=["cancelled"],
         )

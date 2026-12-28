@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from api.services.session_lineage_loader import load_session_lineages, load_session_pick
+from api.services.session_lineage_loader import load_lineages_if_picked, load_session_lineages
+from api.utils.session_metrics import Picked
 
 
 class FakeRepo:
@@ -133,13 +134,14 @@ async def test_the_empty_warning_names_no_session_or_person(caplog: pytest.LogCa
 
 
 @pytest.mark.asyncio
-async def test_a_session_pick_carries_its_season_and_reads_the_table_once() -> None:
+async def test_a_picked_session_is_read_with_its_season_and_the_table_once() -> None:
     repo = FakeRepo(
         [record(2025, 9100001, "SUM:ALPHA"), record(2026, 9100002, "SUM:ALPHA")],
         RENAME_SESSIONS,
     )
+    picked = Picked(9100002).made_in(2026)
 
-    pick = await load_session_pick(repo, 2026, 9100002)
+    pick = picked.session(await load_lineages_if_picked(repo, picked))
 
     assert pick is not None
     assert (pick.year, pick.cm_id) == (2026, 9100002)
@@ -148,8 +150,9 @@ async def test_a_session_pick_carries_its_season_and_reads_the_table_once() -> N
 
 
 @pytest.mark.asyncio
-async def test_no_picked_session_reads_nothing() -> None:
+@pytest.mark.parametrize("picked", [Picked(), Picked(duration="3-week")])
+async def test_no_picked_session_reads_nothing(picked: Picked) -> None:
     repo = FakeRepo([], RENAME_SESSIONS)
 
-    assert await load_session_pick(repo, 2026, None) is None
+    assert await load_lineages_if_picked(repo, picked) is None
     assert repo.calls == []

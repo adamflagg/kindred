@@ -100,7 +100,9 @@ func PreviewRollForward(app core.App, from, to int) (RollForwardPlan, error) {
 	return rollForward(app, from, to, false)
 }
 
-// ApplyRollForward copies one season's lodging registry onto the next.
+// ApplyRollForward copies one season's lodging registry onto the next. The
+// caller refreshes the cabin name lists after its own commit
+// (applyRollForwardAudited): the copied rows do not.
 func ApplyRollForward(app core.App, from, to int) (RollForwardPlan, error) {
 	return rollForward(app, from, to, true)
 }
@@ -286,7 +288,7 @@ func copyUnits(app core.App, from, to int, write bool, areaIDs map[string]string
 		default:
 			return fmt.Errorf("resolving area for unit %q: %w", code, err)
 		}
-		if err := app.Save(rec); err != nil {
+		if err := app.SaveWithContext(bulkSaveContext(), rec); err != nil {
 			return fmt.Errorf("creating unit %q for %d: %w", code, to, err)
 		}
 	}
@@ -347,7 +349,7 @@ func relinkParents(app core.App, from, to int, createdCodes []string) error {
 			continue
 		}
 		child.Set("parent_unit", newParent.Id)
-		if err := app.Save(child); err != nil {
+		if err := app.SaveWithContext(bulkSaveContext(), child); err != nil {
 			return fmt.Errorf("linking parent of %q: %w", code, err)
 		}
 	}

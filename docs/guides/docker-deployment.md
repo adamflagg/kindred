@@ -375,22 +375,23 @@ docker pull ghcr.io/adamflagg/kindred-init:1.2.0
 
 ### Service Won't Start
 
-1. Check logs: `docker compose logs` (or specific service: `docker compose logs kindred-api`)
+1. Check logs: `docker compose logs` (or one service: `docker compose logs api`). Compose names the services
+   `pocketbase`, `api`, `caddy` and `init`; `kindred-…` are the container names, for `docker logs` and `docker exec`
 2. Verify environment variables in `.env`
 3. Ensure Traefik network exists: `docker network ls`
 
 ### Data Sync Failures
 
 1. Verify CampMinder credentials in `.env`
-2. Review sync logs: `docker compose logs kindred-pocketbase | grep sync`
+2. Review sync logs: `docker compose logs pocketbase | grep sync`
 
 ### Routing Issues
 
 1. Check all containers are healthy: `docker compose ps`
-2. Check Caddy logs: `docker compose logs kindred-caddy`
+2. Check Caddy logs: `docker compose logs caddy`
 
 ### OAuth Not Working
 
 1. Verify OIDC_ISSUER is accessible
 2. Check redirect URI matches your domain
-3. Review PocketBase logs: `docker compose logs kindred-pocketbase | grep oauth`
+3. Review PocketBase logs: `docker compose logs pocketbase | grep oauth`

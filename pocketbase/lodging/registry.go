@@ -440,6 +440,8 @@ func seedRegistryFromFile(app core.App, path string, year int) error {
 	}); txErr != nil {
 		return fmt.Errorf("seeding the lodging registry for %d: %w", year, txErr)
 	}
+	// Once for the whole load, after the commit: the rows skip it (bulkSaveContext).
+	refreshNameMeanings(app)
 
 	slog.Info("lodging registry loaded", "path", path,
 		"areas_added", areasAdded, "units_added", unitsAdded, "aliases_added", aliasesAdded)
@@ -720,7 +722,7 @@ func seedUnits(
 		// actual cabin, so nothing this loader writes may claim otherwise.
 		rec.Set("is_confirmed", false)
 		rec.Set("year", year)
-		if err := app.Save(rec); err != nil {
+		if err := app.SaveWithContext(bulkSaveContext(), rec); err != nil {
 			return 0, nil, fmt.Errorf("saving lodging unit %q: %w", u.Code, err)
 		}
 		added++
@@ -772,7 +774,7 @@ func wireUnitParents(app core.App, units []registryUnit, createdCodes map[string
 		}
 
 		rec.Set("parent_unit", parent.Id)
-		if err := app.Save(rec); err != nil {
+		if err := app.SaveWithContext(bulkSaveContext(), rec); err != nil {
 			return fmt.Errorf("wiring parent of lodging unit %q: %w", u.Code, err)
 		}
 	}
@@ -827,7 +829,7 @@ func seedAliases(app core.App, aliases []registryAlias, year int) (added int, er
 		rec.Set("member_units", memberIDs)
 		setIfPresentInt(rec, "valid_from_year", a.ValidFromYear)
 		setIfPresentInt(rec, "valid_to_year", a.ValidToYear)
-		if err := app.Save(rec); err != nil {
+		if err := app.SaveWithContext(bulkSaveContext(), rec); err != nil {
 			return 0, fmt.Errorf("saving lodging alias %q: %w", a.AliasString, err)
 		}
 		added++
