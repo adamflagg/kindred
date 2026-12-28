@@ -3,7 +3,7 @@
 Every award rounds HALF AWAY FROM ZERO, which is what the spreadsheet's
 ROUND(x, 0) did. Python's ``round()`` and Decimal's default context use banker's
 rounding (half to even), which under-awards $1 whenever an amount lands on
-exactly .50 over an even dollar -- 59 rows of the 2026 sheet do.
+exactly .50 over an even dollar -- rows of the 2026 sheet do.
 """
 
 from __future__ import annotations

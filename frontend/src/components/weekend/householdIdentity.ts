@@ -8,8 +8,8 @@
  * surfaces (`FamilyDetailsPanel`, `HouseholdRosterRow`, `MapUnitPopover`,
  * `FloatingUnplacedBadge` -- kindred#2084) read the SAME identity the card
  * does, rather than falling back to `party.display_name` -- CampMinder's
- * `mailing_title`, which disagreed with the real adult list on 26.7% of
- * 2026's 382 rostered households, in both directions. Two sources for one
+ * `mailing_title`, which disagreed with the real adult list on about a quarter
+ * of 2026's rostered households, in both directions. Two sources for one
  * household's name is exactly what this extraction is for.
  *
  * Household-grain only. A person-grain party (an adult weekend guest) IS
@@ -40,7 +40,7 @@ export const ADULT_NAME_PLACEHOLDERS = new Set(['na', 'n/a', 'none', '-', '0', '
  * Blank is the ordinary case: the scrape has five fixed slots and leaves the
  * unused ones empty rather than omitting the row. A placeholder is the case
  * that used to slip through, because `'NA'.trim()` is truthy -- measured on
- * 2026's 382 rostered households, two such rows were being printed on the
+ * 2026's rostered households, such rows were being printed on the
  * board, so staff were reading an adult called "NA".
  */
 export function isAttendingAdultName(name: string | null | undefined): boolean {
@@ -96,7 +96,7 @@ export function partyIdentityLabel(party: RosterPartyRow): string {
  * member happens to remember. The LEADING element is `partyIdentityLabel`,
  * the same identity the card shows (kindred#2084) -- `display_name` is
  * CampMinder's `mailing_title` salutation, which disagreed with the real
- * attending-adult list on 26.7% of 2026's rostered households, and a search
+ * attending-adult list on about a quarter of 2026's rostered households, and a search
  * that still matched it would resurrect wording the card deliberately
  * stopped showing.
  *
@@ -204,17 +204,17 @@ export function partyHeadcount(party: RosterPartyRow): number {
  * (`party.family_name`, `HouseholdJourney.family_name`), from the one rule in
  * `bunking/households/family_name.py`.
  *
- * ⚠️ **A HYPHENATED SURNAME IS ONE NAME.** 72 of 2026's 680 distinct
+ * ⚠️ **A HYPHENATED SURNAME IS ONE NAME.** Many of 2026's
  * rostered children carry one (measured 2026-08-09). The dedupe is on the
  * WHOLE string -- never on hyphen parts, and never on whitespace tokens
- * either: 32 of those children have a `last_name` that itself contains a
+ * either: some of those children have a `last_name` that itself contains a
  * space. "Garcia-Lopez" is one surname; a household of Garcia-Lopez children
  * is "The Garcia-Lopez Family", never "The Garcia & Lopez Family".
  *
  * Reads `child.last_name`, the structured column, NOT the trailing token of
  * `display_name` -- `_person_display_name` builds that string as
  * `preferred_or_first + ' ' + last_name`, so splitting it back apart is the
- * wrong surname for those same 32 children (4.7%). kindred#2180 put
+ * wrong surname for those same children. kindred#2180 put
  * `last_name` on the wire for exactly this reason; do not "simplify" it back
  * out.
  *
@@ -368,9 +368,9 @@ export function dedupeChildNames(
  * An adult has no structured surname to read: `family_camp_adults.last_name`
  * is empty on every 2026 row, so `display_name` is the free-text `name` a
  * parent typed. All this can do is compare the trailing whitespace token.
- * Measured on production 2026-08-09: of the 340 rostered 2026 households
- * with two or more named adults, only 135 (39.7%) have all adults sharing
- * one, and printing the other 205 unchanged is the correct outcome.
+ * Measured on production 2026-08-09: of the rostered 2026 households with
+ * two or more named adults, only a minority have all adults sharing one, and
+ * printing the others unchanged is the correct outcome.
  *
  * Pass the FILTERED adults (`attendingAdults` / `namedAdults`) -- a blank or
  * placeholder slot has no trailing token and would suppress every dedupe.

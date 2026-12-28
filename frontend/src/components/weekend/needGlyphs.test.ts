@@ -100,7 +100,7 @@ describe('NEED_GLYPHS — the closed set', () => {
 
 describe('needCoverage — where each need reads its supply', () => {
   it('reads power off the resolved coverage, never the raw has_power flag', () => {
-    // Twelve of the fourteen 2026 family-pool containers record `has_power = 0`
+    // Most of the 2026 family-pool containers record `has_power = 0`
     // while every leaf beneath them has power. `rosterAttention` read the raw
     // flag and marked those twelve unpowered; this is that bug's fix.
     const container = unit({ has_power: false, power_coverage: 'all' })
@@ -169,7 +169,7 @@ describe('needCoverage — where each need reads its supply', () => {
    * cabin"*, so an in-cabin split bathroom answers the question that was
    * actually asked.
    *
-   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the ~3–5 households a year who need
+   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the few households a year who need
    * exclusivity rather than proximity lose an automatic red mark, and are
    * found by reading the request instead. That was the trade the owner took.
    *
@@ -433,7 +433,7 @@ describe('needExplainTexts — the explain paragraphs one glyph appends', () => 
   })
 
   it('says nothing for a step-free household whose only narrative is the bathroom one', () => {
-    // The 3 of 14 households on the 2026 snapshot that this ruling affects.
+    // The few households on the 2026 snapshot that this ruling affects.
     // They keep a BATHROOM glyph carrying these very words; what they lose is
     // the second glyph repeating them.
     expect(

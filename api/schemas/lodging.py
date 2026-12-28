@@ -81,8 +81,8 @@ MEDICAL_GATE_FIELD_NAMES: frozenset[str] = frozenset(
 #
 # THREE STATES. "unknown" is this layer's rendering of the column's empty
 # string: the household never reached the question. It is never coerced into
-# "no" -- in 2026, 430 of 900 households answered the allergy gate No and 224
-# never answered it, and telling staff a family declined a question they were
+# "no" -- in 2026, about a quarter of households never answered the allergy
+# gate, and telling staff a family declined a question they were
 # never shown is a different claim from the truth. Same shape, and the same
 # reason, as SharePreference below.
 MedicalGate = Literal["yes", "no", "unknown"]
@@ -160,14 +160,14 @@ AmenityCoverage = Literal["all", "some", "none", "unknown"]
 # The registry's own ramp assessment, mirrored from the `has_ramp` select added
 # by migration 1500000131. THREE values plus blank, and the blank is the
 # load-bearing one: it means NOT ASSESSED, which is neither "yes" nor "no" --
-# 104 of 118 production rows, because `has_ramp` is editable NOWHERE in the
+# most production rows, because `has_ramp` is editable NOWHERE in the
 # product and never was.
 #
 # ⚠️ PROVENANCE ONLY SINCE kindred#2327. Nothing grades from it: step-free is
 # `is_accessible`'s question now (see `AmenityCoverage` above). The column is
 # KEPT rather than migrated away because the repo forbids a destructive
-# migration over real staff assessments, and these 14 are what staff reconcile
-# the three divergent rows against. Read it as a record of what somebody
+# migration over real staff assessments, and these are what staff reconcile
+# the divergent rows against. Read it as a record of what somebody
 # looked at, never as a verdict -- it is a STRING, so `"no"` is truthy.
 RampAssessment = Literal["", "yes", "no", "partial"]
 
@@ -470,8 +470,8 @@ class ComparePartyReport(BaseModel):
     display_name: str = ""
     cls: Literal["add", "match", "conflict", "remove"]
     # TRUE only where `cls` is "match": both sides agree this party has no
-    # cabin yet. Counted apart from a placed match (§5.4) because 54 matches
-    # that are 37 placed-identically plus 17 both-unassigned are two different
+    # cabin yet. Counted apart from a placed match (§5.4) because
+    # placed-identically and both-unassigned are two different
     # kinds of agreement, and one green number over the pair hides a barely
     # worked scenario.
     both_unassigned: bool = False
@@ -588,8 +588,8 @@ class LodgingUnitSummary(BaseModel):
     # actually contains rather than of the row (kindred#1912). Additive, never
     # a replacement: `has_power` is still the registry's own fact, and the
     # amenity strip on the card renders that. This is what a drop is judged
-    # against, because a container's flags describe the container -- twelve of
-    # the fourteen 2026 family-pool containers record `has_power = 0` while
+    # against, because a container's flags describe the container -- most of
+    # the 2026 family-pool containers record `has_power = 0` while
     # every leaf beneath them has power.
     #
     # Defaults to "unknown" rather than "none" for the same reason
@@ -599,12 +599,12 @@ class LodgingUnitSummary(BaseModel):
     has_ac: bool = False
     # The AC twin of `power_coverage`, resolved over the same leaf walk and
     # defaulting to "unknown" for the same reason: a payload built without
-    # the resolution pass must not claim an absent amenity. Seven of the 15
+    # the resolution pass must not claim an absent amenity. About half the
     # production containers record `has_ac = 0` with AC-bearing rooms, so
     # merging a house hid a mark both its rooms carry.
     #
-    # DISPLAY ONLY. Air conditioning has no demand glyph -- ruled on 0 of 184
-    # housing narratives mentioning it, against 54 for a bathroom -- so this
+    # DISPLAY ONLY. Air conditioning has no demand glyph -- ruled on no 2026
+    # housing narrative mentioning it, where many name a bathroom -- so this
     # exists to keep the amenity strip honest, not to grade a need.
     ac_coverage: AmenityCoverage = "unknown"
     has_fridge: bool = False
@@ -618,8 +618,8 @@ class LodgingUnitSummary(BaseModel):
     has_shared_fridge: bool = False
     # The fridge twin of `power_coverage`, resolved over the same leaf walk and
     # defaulting to "unknown" for the same reason: a payload built without the
-    # resolution pass must not claim an unmet need. Twelve of 118 production
-    # units carry `has_fridge`, four of those also carry `has_shared_fridge`,
+    # resolution pass must not claim an unmet need. A minority of production
+    # units carry `has_fridge`, some of those also carry `has_shared_fridge`,
     # and none carries shared without the parent.
     fridge_coverage: AmenityCoverage = "unknown"
     has_heat: bool = False
@@ -628,8 +628,8 @@ class LodgingUnitSummary(BaseModel):
     # resolution pass must not claim an absent amenity. Owner ruling
     # 2026-08-17: the icon set counts heat and AC as TWO marks, not one
     # combined "temperature control" -- `has_ac` is a strict subset of
-    # `has_heat` on the 2026 snapshot (heat=0/ac=0 84, heat=1/ac=0 16,
-    # heat=1/ac=1 18, heat=0/ac=1 0), so a heat-or-AC fold would hide the 16
+    # `has_heat` on the 2026 snapshot (some rooms have both, some heat alone,
+    # none AC alone), so a heat-or-AC fold would hide the
     # rooms that are heated but not cooled.
     #
     # DISPLAY ONLY, exactly like `ac_coverage`. The card reads it as of
@@ -640,10 +640,10 @@ class LodgingUnitSummary(BaseModel):
     heat_coverage: AmenityCoverage = "unknown"
     is_weatherized: bool = False
     # The weatherized twin of `power_coverage`, resolved over the same leaf
-    # walk and defaulting to "unknown" for the same reason. 96 of 118
-    # production units are weatherized; the 22 that are not split 13
-    # containers / 9 leaves with every container's non-weatherized leaves
-    # recursively confirmed, and zero containers hold a mix -- so `some` is
+    # walk and defaulting to "unknown" for the same reason. Most
+    # production units are weatherized; those that are not are containers
+    # and leaves, with every container's non-weatherized leaves
+    # recursively confirmed, and no container holds a mix -- so `some` is
     # reachable through this walk in principle but does not occur today.
     #
     # DISPLAY ONLY. The ruled TREATMENT is a NEGATED mark (a struck-through
@@ -655,11 +655,11 @@ class LodgingUnitSummary(BaseModel):
     weatherized_coverage: AmenityCoverage = "unknown"
     # The registry's own RAMP assessment for THIS ROW. ⚠️ PROVENANCE, NOT A
     # VERDICT (kindred#2327) -- nothing grades from it, on any surface. Kept in
-    # the payload because it is the record of the 14 cabins staff walked, and
+    # the payload because it is the record of the cabins staff walked, and
     # because a `has_ramp = 'yes'` row that is not accessible is the exact
-    # divergence staff reconcile at leisure. Blank means NOT ASSESSED (104 of
-    # 118 production rows) and is never coerced to "no"; it is a STRING, so
-    # `'no'` is truthy and a boolean read of it inverts four cabins.
+    # divergence staff reconcile at leisure. Blank means NOT ASSESSED (most
+    # production rows) and is never coerced to "no"; it is a STRING, so
+    # `'no'` is truthy and a boolean read of it inverts those cabins.
     has_ramp: RampAssessment = ""
     # THE STEP-FREE GRADE, and the fourth twin of `power_coverage` --
     # `AmenityCoverage`, resolved over the same leaf walk, defaulting to
@@ -682,7 +682,7 @@ class LodgingUnitSummary(BaseModel):
     ramp_coverage: AmenityCoverage = "unknown"
     # THE COLUMN STEP-FREE IS GRADED FROM. It is `AMENITY_FLAGS` entry 6 on the
     # admin confirm form, so unlike `has_ramp` it was genuinely answered for
-    # all 118 units -- which is why the blank-means-unassessed problem does not
+    # every unit -- which is why the blank-means-unassessed problem does not
     # follow it across. Published raw beside its resolution exactly as
     # `has_power` and `has_fridge` are; `ramp_coverage` is what a drop is
     # judged against, because this row's own flag carries the container trap.
@@ -726,7 +726,7 @@ class LodgingUnitSummary(BaseModel):
     # never always resolved down to leaves: two households on one container is
     # a legitimate share, because they occupy different rooms beneath it and
     # CampMinder has no sub-room concept for every building. Measured over
-    # 2022-2025, resolving down instead would raise 36 false alarms.
+    # 2022-2025, resolving down instead would raise dozens of false alarms.
     shareability: Shareability = "unknown"
     # THE staff<->family ROLE, AND NOTHING ELSE, since kindred#2382 finished
     # splitting the boolean's two questions apart. This is `lodging_availability`
@@ -824,10 +824,10 @@ class LodgingUnitSummary(BaseModel):
     #
     # A LIST since kindred#2381, and that arity is the whole point rather than
     # future-proofing. A merged container draws in place of its rooms, so the
-    # four write-ins one 2026 container carries in a single weekend collapsed to
-    # whichever room sorted first and the other three were invisible -- while
+    # write-ins one 2026 container carries in a single weekend collapsed to
+    # whichever room sorted first and the others were invisible -- while
     # each clear silently re-populated the card with the next occupant, so
-    # destroying all four read as four failed clicks. A write-in must survive a
+    # destroying them all read as so many failed clicks. A write-in must survive a
     # merge and a split the way an assignment does, and an assignment does it
     # by the drawn card carrying however many leaves it covers.
     #
@@ -891,8 +891,8 @@ class PartyChild(BaseModel):
     # `_person_display_name` builds `display_name` as
     # `preferred_or_first + " " + last_name` -- so splitting the trailing
     # token back off that string is the WRONG surname for every child whose
-    # own last_name contains a space: 32 of 2026's 680 distinct rostered
-    # children (4.7%), measured 2026-08-09. Blank only when persons.last_name
+    # own last_name contains a space, as some of 2026's rostered
+    # children do (measured 2026-08-09). Blank only when persons.last_name
     # is blank, which no rostered 2026 child is.
     last_name: str = ""
     # yy.mm: CampMinder's own age this season and later, the age on the
@@ -905,8 +905,8 @@ class PartyChild(BaseModel):
     #
     # ⚠️ NOT derived from `age`. This season that is CampMinder's yy.mm snapshot and
     # thresholding on it is forbidden -- see `_has_child_under_two`. Measured
-    # over 717 rostered 2026 children: `age <= 2` marks 47, birthdate marks 43,
-    # so age produces four false positives and misses none.
+    # over the rostered 2026 children: `age <= 2` marks a few more than
+    # birthdate does, so age produces false positives and misses none.
     #
     # OPPOSITE POLARITY from `_consumes_a_bed` on every unknown, matching
     # `_has_child_under_two`: this draws an ICON asserting knowledge, so a
@@ -925,8 +925,8 @@ class PartyChild(BaseModel):
     #
     # The journey spans years and its rows are household-YEAR grain, which is
     # where a family that booked two of a season's weekends collapses into one
-    # merged member list. Measured on the production snapshot, 64 of 5,438
-    # journey household-years are multi-weekend and 7 of those 64 carry a
+    # merged member list. Measured on the production snapshot, few
+    # journey household-years are multi-weekend, and some of those carry a
     # child who did not attend every weekend -- so the merged list overstates
     # at least one weekend's party. This is what lets the client undo that.
     #
@@ -1058,9 +1058,9 @@ class AccessibilityFlagSummary(BaseModel):
     needs_accommodation: bool = False
     # kindred#2224. `needs_accommodation` above is a GATE question, not a need:
     # CampMinder asks a plain Yes/No and the substance lands in a free-text
-    # field. This is the first need resolved out of that narrative -- six of the
-    # 42 accommodation-gated 2026 households ask for cold storage, against 12 of
-    # 118 units carrying a fridge, and nothing connected them.
+    # field. This is the first need resolved out of that narrative -- some of the
+    # accommodation-gated 2026 households ask for cold storage, few
+    # units carry a fridge, and nothing connected them.
     #
     # DERIVED IN THE SYNC LAYER, exactly as the flags around it are. The
     # narrative names diagnoses, medications and feeding disorders, so only the
@@ -1080,18 +1080,18 @@ class AccessibilityFlagSummary(BaseModel):
     # owner ruling reversed that, because a household whose only narrative was
     # a bathroom explanation raised this flag AND `needs_private_bathroom`,
     # drawing two glyphs whose tooltips quoted the same paragraph. Re-measured
-    # before reversing: of the 14 households the pre-ruling both-field read
-    # found on the 2026 snapshot, 9 trip on the accommodation narrative and keep
-    # the flag; the other 5 are ALL already `needs_private_bathroom`, so the
+    # before reversing: of the households the pre-ruling both-field read
+    # found on the 2026 snapshot, most trip on the accommodation narrative and
+    # keep the flag; the others are ALL already `needs_private_bathroom`, so the
     # signal loss is zero.
     #
     # ⚠️ NOT GATED on `needs_accommodation` -- a CODE decision, not a measured
     # one, and not the same split as the sentence above. On the live route every
-    # household raising either flag happens to be gated (6 of 6 fridge, 9 of 9
-    # mobility), so nothing turns on the ungated path today; it stays open
-    # because a family can narrate a need without answering the gate. This read
-    # "only 11 of the 14 mobility households are" until kindred#2572: a
-    # both-field count whose 3 ungated households all narrate through the
+    # household raising either flag happens to be gated (fridge and
+    # mobility alike), so nothing turns on the ungated path today; it stays open
+    # because a family can narrate a need without answering the gate. This said
+    # only most of the mobility households are gated until kindred#2572: a
+    # both-field count whose ungated households all narrate through the
     # bathroom question and no longer raise the flag at all.
     #
     # DERIVED IN THE SYNC LAYER and ADVISORY, on the same terms as the flag
@@ -1130,7 +1130,7 @@ class AccessibilityFlagSummary(BaseModel):
     # from the read-from-the-column contract every registration-derived flag
     # above honours. `has_infant` above cannot serve the board it was added
     # for: the CampMinder Adult-Infant question is only answered on adult
-    # sessions, so it is 0 across all 3,923 production
+    # sessions, so it is 0 across all production
     # `family_camp_registrations` rows -- dead by construction on exactly the
     # family weekends where a baby changes what a unit has to provide. The
     # children's real birthdates ARE in the roster build's hands
@@ -1406,12 +1406,12 @@ class RosterParty(BaseModel):
     is_returning: bool = False
     # Where this household slept in the DIRECTLY PRIOR year, verbatim as staff
     # wrote it -- kindred#2075, ruled Option A ("only the directly prior year
-    # just like summer"). "" means we do not know, which is the common case
-    # (202 of 2026's 459 registered households) and covers three different
+    # just like summer"). "" means we do not know, which is a common case
+    # (many of 2026's registered households) and covers three different
     # facts the card must not distinguish between: a genuine first-timer, a
     # family who skipped last year, and a family whose last visit predates
     # 2022 -- `family_camp_registrations.cabin_assignment` is blank on all
-    # 1,433 rows from 2017-2021. So "" is NOT "nobody assigned them", and no
+    # rows from 2017-2021. So "" is NOT "nobody assigned them", and no
     # consumer should render a placeholder or a dash for it.
     #
     # RESOLVED TO THE REGISTRY NAME (kindred#2332), not the raw string staff
@@ -1419,8 +1419,8 @@ class RosterParty(BaseModel):
     # should use the same language via the alias year over year concept so it
     # appears in current language."* This field used to carry the prior year's
     # `cabin_assignment` free text straight through, so the family card
-    # contradicted the board card beside it -- 37 of 88 distinct raw strings
-    # resolve to a different registry name, covering 716 of 1,861 rows (38.5%).
+    # contradicted the board card beside it -- many distinct raw strings
+    # resolve to a different registry name, covering over a third of the rows.
     #
     # `HousingNameResolver.display_name` does the work, at the PRIOR year's
     # alias window: the window says which raw string was in use when, and is an
@@ -1442,9 +1442,9 @@ class RosterParty(BaseModel):
     # attending two weekends of a season shows the SAME cabin for both, and its
     # later weekend overwrites nothing because there was never a second value.
     # Staff confirmed 2026-08-15 that this is acceptable and asked for no
-    # snapshot or lookback. 41 of 1,703 cabin-holding household-years are
+    # snapshot or lookback. Few cabin-holding household-years are
     # multi-weekend; treating the fan-out as per-weekend placement manufactured
-    # 12 of 17 false multi-household occupancies in one analysis.
+    # most of the false multi-household occupancies in one analysis.
     #
     # ENROLLED ATTENDANCE BEHIND IT (kindred#2767, folding in the FC5 staff
     # report). A household that did not attend `year - 1` -- only cancelled
@@ -1496,7 +1496,7 @@ class RosterCounts(BaseModel):
     # draw their own card, are not counted a second time.
     units_total: int = 0
     units_family_available: int = 0
-    # Permanent full-time staff housing: 21 of the registry's 102 leaf units,
+    # Permanent full-time staff housing: about a fifth of the registry's leaf units,
     # occupied by staff who are not enrolled per session and never appear on a
     # roster. Outside the planning inventory entirely, so NOT a subset of
     # units_total -- a held-back FAMILY cabin (a burst pipe, a caretaker in
@@ -1588,10 +1588,10 @@ class PersonNeedNarrativeResponse(BaseModel):
 # * "placed"     -- a staff-written `cabin_assignment` on that year's row.
 # * "not_placed" -- the year records cabins for OTHER households and none for
 #                   this one. A real absence: either a live season still
-#                   being worked (2026 is ~16% placed) or a family who was
+#                   being worked (2026 is mostly unplaced) or a family who was
 #                   never given one.
 # * "unknown"    -- the year records no cabin for ANYBODY, so nothing can be
-#                   said. All of 2017-2021: 1,433 family registrations and
+#                   said. All of 2017-2021: family registrations and
 #                   zero cabin assignments.
 #
 # Derived from the data rather than from a hard-coded housing window, so the
@@ -1659,7 +1659,7 @@ class HouseholdJourneyYear(BaseModel):
     # Owner ruling 2026-08-18: a prior year's housing renders in the current
     # language, because staff recognise the cabin they use now -- a 2022 row
     # displaying a name nobody has used since 2023 is a lookup task, not
-    # information. Renames are routine: fourteen of the 118 units were renamed
+    # information. Renames are routine: a batch of units was renamed
     # one at a time in the admin GUI on 2026-08-15, inside two minutes.
     #
     # `HousingNameResolver.display_name` resolves it at THIS ROW'S OWN YEAR --
@@ -1670,8 +1670,8 @@ class HouseholdJourneyYear(BaseModel):
     # What staff actually typed that season, verbatim -- provenance, not a
     # name. Equal to `cabin_name` whenever nothing resolved, and "" whenever
     # `cabin_name` is. The client shows it only where the two DISAGREE, which
-    # is 716 of 1,861 rows on the production snapshot: rendering it beside an
-    # identical name would be noise on the other 1,145.
+    # is over a third of the rows on the production snapshot: rendering it
+    # beside an identical name would be noise on the others.
     #
     # One exception from 2026 (kindred#2775): when every enrolled weekend's
     # CampMinder-layer row names ONE cabin that this string does not name --
@@ -1702,8 +1702,8 @@ class HouseholdJourneyYear(BaseModel):
     # same fact.
     #
     # `None` therefore covers three different situations and the client words
-    # none of them: several weekends (41 of the 1,861 cabin-bearing
-    # household-years on the production snapshot), no weekend on file (158),
+    # none of them: several weekends (a few of the cabin-bearing
+    # household-years on the production snapshot), no weekend on file (more),
     # and no cabin to attribute in the first place. From 2026 a lone weekend
     # with a CampMinder-layer row pins even with no cabin string: that row IS
     # a placement (kindred#2775).
@@ -2406,7 +2406,7 @@ class SessionAttributionConflictRow(BaseModel):
     # The unit codes the raw value resolved to through `lodging_unit_aliases`,
     # before any container was expanded -- so the UI can say which building was
     # named. Empty when nothing resolved, which is a work-queue item rather
-    # than an error (three of the 88 distinct strings name a unit FAMILY).
+    # than an error (a few of the distinct strings name a unit FAMILY).
     resolved_unit_codes: list[str] = []
     # The unit's CURRENT name for each of those codes, in the same order.
     resolved_unit_names: list[str] = []

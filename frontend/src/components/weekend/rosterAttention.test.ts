@@ -4,8 +4,8 @@
  * The roster's job is not to list parties — the board places them. Its job is
  * to say which ones need a decision and why. That only works if the signals it
  * ranks on are actually discriminating: measured against real 2026 data,
- * `needs_resolution` is true for 44 of 62 parties, and `has_medical_narrative`
- * (deleted in kindred#1889) was true for 62 of 62, so neither can drive
+ * `needs_resolution` is true for most parties, and `has_medical_narrative`
+ * (deleted in kindred#1889) was true for every one, so neither can drive
  * triage.
  *
  * The state that matters most is a party whose cabin does not provide what
@@ -156,8 +156,8 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
    * kindred#2072 — power is graded on the SERVER'S RESOLVED COVERAGE now, not
    * on the raw `has_power` this module used to read.
    *
-   * Twelve of the fourteen 2026 family-pool containers record `has_power = 0`
-   * while every leaf beneath them has power. The raw read called all twelve
+   * Most of the 2026 family-pool containers record `has_power = 0`
+   * while every leaf beneath them has power. The raw read called all of them
    * unpowered, so the roster said "No power" about a building the board's own
    * drag-time hatch called fine — one fact, two answers, which is the
    * disagreement `needGlyphs.ts` exists to end.
@@ -197,7 +197,7 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
    * there was never a neutral option to pick.
    *
    * The reach is still nearly nil, and now measured rather than asserted:
-   * across 2026's twelve weekends and 575 parties, no placed party's bathroom
+   * across all of 2026's weekends, no placed party's bathroom
    * or power coverage is anything but `all` or `none`, so no roster section
    * count moves today. It is the shape of the rule that changed.
    */
@@ -232,7 +232,7 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
    * behind the flag asks for *"a bathroom that doesn't require you to leave
    * your cabin"*, which an in-cabin split bathroom answers.
    *
-   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the ~3–5 households a year who need
+   * WHAT IT COSTS, ACCEPTED ON THE RECORD: the few households a year who need
    * exclusivity rather than proximity lose an automatic red mark and are found
    * by reading the request instead. The underlying field keeps its name; the
    * rename is a deliberate follow-up.
@@ -295,8 +295,8 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     // The direction staff actually see move: kindred#2500 carries the VALUES
     // forward across a season roll and clears only the flag, so an
     // unconfirmed row holds last season's confirmed value. Suppressing it
-    // said "we cannot tell whether this cabin has power" about 118 cabins
-    // that demonstrably have it.
+    // said "we cannot tell whether this cabin has power" about every cabin
+    // on the property, all of which demonstrably have it.
     const a = partyAttention(
       party({ flags: { needs_power: true } }),
       unit({ is_confirmed: false, has_power: true, power_coverage: 'all' })
@@ -375,7 +375,7 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
      * what the CampMinder question asked about.
      *
      * The exclusivity case has not disappeared, it has stopped being
-     * automatic: the ~3–5 households a year who need a bathroom nobody else
+     * automatic: the few households a year who need a bathroom nobody else
      * uses are found by reading the request. The owner accepted that trade on
      * 2026-08-20.
      */
@@ -391,7 +391,7 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
   })
 
   it('never infers settled from a missing bathroom_group, even unconfirmed', () => {
-    // The "8 containers whose every child carries no group" gap the issue
+    // The "containers whose every child carries no group" gap the issue
     // calls out: no group to test exclusivity against means "we don't know",
     // not "private". It lands in `unmet` rather than `unverified` since
     // kindred#2526 dropped the confirmation gate — the band moved, the point
@@ -460,7 +460,7 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     // `partyAttention` reads `party.flags`, never `party.share`. The guard is
     // that a free-text ask cannot leak into triage on its own. It used to name
     // `needs_resolution`, the field that carried the same point until it was
-    // removed for being true of 44 of 62 parties.
+    // removed for being true of most parties.
     const a = partyAttention(party({ share: { request_text: 'near the Garcia family' } }), unit())
     expect(a.level).toBe('settled')
   })
@@ -713,10 +713,10 @@ describe('resolvePartyUnit', () => {
    *
    * `LodgingUnitCard` grades its occupants against the card it DREW. This
    * function returned `members[0]`: the first id in the `units` relation, i.e.
-   * whatever order the rows were stored in. Seven 2026 placements resolved to
+   * whatever order the rows were stored in. Some 2026 placements resolved to
    * a different unit on the two paths. No verdict differed on that data only
    * because every container and every leaf resolved `power_coverage: 'all'` —
-   * but two containers have leaves that disagree on `has_fridge`, so the
+   * but some containers have leaves that disagree on `has_fridge`, so the
    * container resolves `fridge_coverage: 'some'` while one leaf says `all` and
    * the other says `none`. Which answer a family got depended on which room
    * happened to be stored first. The tests below pin the rule instead: the
@@ -1043,7 +1043,7 @@ describe('partySpots', () => {
    *
    * `partySpots` is spots consumed; `partyHeadcount` is raw PEOPLE. Since
    * #2046 the server discounts a child under 18 months at session start, so
-   * for the 24 households with an infant the spots figure is deliberately
+   * for the households with an infant the spots figure is deliberately
    * one BELOW the names printed beside it. kindred#2152 exists because a
    * badge reached for the spots number where it wanted the people number.
    *
@@ -1099,8 +1099,8 @@ describe('partySpots', () => {
 describe('countUnmeasuredSpaces', () => {
   it('counts only the spaces a family could actually be placed into', () => {
     // Deliberately not `counts.units_capacity_unknown`. It used to span staff
-    // holds — 5 on real 2026 data where only 2 of the 79 placeable spaces were
-    // unmeasured — but `_build_counts` now excludes staff housing, so on that
+    // holds — more on real 2026 data than there were unmeasured placeable
+    // spaces — but `_build_counts` now excludes staff housing, so on that
     // data the two agree. What still separates them is a cabin HELD BACK this
     // weekend: still planning inventory, so `units_capacity_unknown` keeps it,
     // while nobody can be placed in it today, so this drops it.
@@ -1161,7 +1161,7 @@ describe('countUnmeasuredSpaces', () => {
 
   it('does NOT count a combined house whose rooms all carry numbers', () => {
     // The regression guard for the case above: walking to the leaves must not
-    // start calling every combined house unmeasured. Also the 14-of-15
+    // start calling every combined house unmeasured. Also the usual
     // production shape — no common-space furniture recorded on the house
     // itself, which the delta rule reads as a real zero.
     expect(

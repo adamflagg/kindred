@@ -3,8 +3,8 @@
  *
  * Advisory, never a block: the board still accepts every drop (see
  * `LodgingUnitCard`'s own comment on `useDroppable`) — not because cabins are
- * unconfirmed (measured against the production snapshot of 2026-08-06, cabins
- * were 118/118 confirmed) but because staff routinely place families against
+ * unconfirmed (measured against the production snapshot of 2026-08-06, every
+ * cabin was confirmed) but because staff routinely place families against
  * the machine's opinion and are right to. Deliberately a DIFFERENT mechanism
  * from the invalid merge target's hard block, which is a refusal. #2087's
  * block on a written-into space used to be the other example here; kindred#2432
@@ -99,7 +99,7 @@ describe('resolveDragFit — the three states', () => {
   it('is neutral for a family that asked for nothing, however good the cabin', () => {
     // The withhold rule. Every empty cabin fits a family with no requirements,
     // so a mark saying so carries nothing — and the board must not switch out
-    // of its resting state at all. 368 of 479 2026 registrations are this family.
+    // of its resting state at all. Most 2026 registrations are this family.
     expect(resolveDragFit(party(), unit({ power_coverage: 'all' }), roomy).state).toBe('neutral')
   })
 
@@ -154,7 +154,7 @@ describe('resolveDragFit — capacity gates the match and never causes a conflic
   it('withholds the match when the party does not fit, without hatching the card', () => {
     // The owner ruling: a full cabin is not a bad cabin, it is a cabin with
     // nothing left in it. Measured before it was settled — letting capacity
-    // hatch took a six-person family asking NOTHING to 45 of 73 cards.
+    // hatch took a six-person family asking NOTHING to more than half the board.
     const fit = resolveDragFit(
       party({ flags: { needs_power: true } }),
       unit({ power_coverage: 'all' }),
@@ -265,9 +265,8 @@ describe('resolveDragFit — step-free is a parsed hint and makes NEITHER claim 
 describe('resolveDragFit — unrecorded coverage makes NEITHER claim', () => {
   /*
    * ⚠️ THIS BLOCK USED TO GRADE `needs_step_free` against `ramp_coverage:
-   * 'unknown'`, WITH PRODUCTION NUMBERS ATTACHED (102 of 118 units, 21
-   * matches). Those numbers were real for kindred#2327's own change and are
-   * now HISTORICAL: the 2026-08-31 ruling above (kindred#2639) excludes
+   * 'unknown'`, citing production numbers. Those were real for
+   * kindred#2327's own change and are now HISTORICAL: the 2026-08-31 ruling above (kindred#2639) excludes
    * step-free from this grading UNCONDITIONALLY — its coverage is never even
    * read, whatever the cabin says — so it can no longer demonstrate "an
    * unrecorded CABIN makes neither claim" without conflating two different
@@ -363,7 +362,7 @@ describe('resolveDragFit — bathroom is graded, on the prospective axis', () =>
 
 describe('resolveDragFit — the resolved coverage is the only input', () => {
   it('never reads the raw row — a building with no power but powered rooms is a match', () => {
-    // The 12-of-14 trap: twelve of the fourteen 2026 family-pool containers
+    // The container trap: most of the 2026 family-pool containers
     // record `has_power = 0` while every leaf beneath them has power. The
     // server resolves that; this must not second-guess it off the raw flag.
     expect(

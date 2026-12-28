@@ -364,7 +364,7 @@ async def test_not_on_the_form_names_a_waitlisted_kind_their_amount_is_registrat
 
 
 def _family_camp_kid_store() -> FakeAidStore:
-    """The 2026 shape (37 people): the household's Family Camp answer sits on Emma's row; Noah, at Family Camp 3 too,
+    """The 2026 shape: the household's Family Camp answer sits on Emma's row; Noah, at Family Camp 3 too,
     answers nothing on his own but typed an amount at registration, so he has a row of his own."""
     store = make_store()
     store.fa_rows = [fc_form(EMMA), camper_asker(NOAH, 1200.0)]

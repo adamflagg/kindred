@@ -2,8 +2,8 @@
  * The picker's list: every unplaced party, annotated and ordered, never cut.
  *
  * The rule these tests pin is an owner ruling (2026-08-07, restated
- * 2026-08-09) and it is the OPPOSITE of the instinct: 36 of 118 units answer
- * the bathroom need against 66 of 479 registrations asking for one, so a
+ * 2026-08-09) and it is the OPPOSITE of the instinct: a minority of units answer
+ * the bathroom need and many registrations ask for one, so a
  * hide-filter would empty the list. `placementCandidates` must therefore
  * return exactly as many rows as it was given, every time.
  *
@@ -173,7 +173,7 @@ describe('candidateFit', () => {
   })
 
   it('reads power off the leaf-resolved coverage, never the container row own flag', () => {
-    // Twelve of the fourteen 2026 family-pool containers record
+    // Most of the 2026 family-pool containers record
     // `has_power = 0` while every leaf beneath them has power. Judging by the
     // raw flag would mark twelve entirely-powered buildings unpowered.
     const result = candidateFit(

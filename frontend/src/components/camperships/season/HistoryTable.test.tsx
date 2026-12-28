@@ -415,7 +415,7 @@ describe('the opened row (spec §7.2 D)', () => {
   it('shows a 13-row rules operation with its reason once, one change line per section', () => {
     const [approve] = DETAIL_RULES_APPROVE.rows
     if (approve === undefined) throw new Error('fixture')
-    const reason = 'Rules finance ran in the sheet, reproduced 494/494'
+    const reason = 'Rules finance ran in the sheet, reproduced row for row'
     const op = { ...OP_RULES_APPROVE, reason, rows: 13 }
     openWith(op, {
       ...DETAIL_RULES_APPROVE,

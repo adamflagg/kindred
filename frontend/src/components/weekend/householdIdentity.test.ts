@@ -117,8 +117,8 @@ describe('partyIdentityLabel', () => {
   })
 
   it('joins the attending adults instead of the (possibly wrong) salutation', () => {
-    // kindred#2084: measured against 2026's 382 rostered households, the
-    // salutation disagreed with the real adult list on 26.7% of them, in
+    // kindred#2084: measured against 2026's rostered households, the
+    // salutation disagreed with the real adult list on about a quarter, in
     // both directions. This is the replacement the ruling picked.
     const p = party({
       display_name: 'Mr. and Mrs. Johnson',
@@ -213,8 +213,8 @@ describe('partyHeadcount -- kindred#2152', () => {
 describe('placeholder adult names -- kindred#1925', () => {
   /*
    * `family_camp_adults` is a five-slot scrape, and a registrant who has no
-   * second adult sometimes types one in anyway. Measured on 2026's 382
-   * rostered households: two such rows, holding `NA` and `0`, and BOTH were
+   * second adult sometimes types one in anyway. Measured on 2026's
+   * rostered households: such rows held `NA` and `0`, and they were
    * rendered on the board -- `'NA'.trim()` is truthy, so the blank-name
    * filter let them straight through. Staff were reading an adult called NA.
    *
@@ -270,7 +270,7 @@ describe('placeholder adult names -- kindred#1925', () => {
 /**
  * kindred#2180 -- naming a household by its children's deduplicated surnames.
  *
- * ⚠️ A HYPHENATED SURNAME IS ONE NAME. 72 of 2026's 680 distinct rostered
+ * ⚠️ A HYPHENATED SURNAME IS ONE NAME. Many of 2026's rostered
  * children carry one (measured 2026-08-09). Dedupe on the whole string; a
  * family of Garcia-Lopez children is "The Garcia-Lopez Family" and never
  * "The Garcia & Lopez Family".
@@ -328,9 +328,9 @@ describe('childSurnames -- kindred#2180', () => {
 
   /*
    * Three or more distinct surnames is NOT a hypothetical shape to leave
-   * untested: one of 2026's rostered households has three today (re-measured
-   * against production 2026-08-09 on the family-camp cohort: 366 single /
-   * 6 double / 1 triple across 373 households with a child surname), and
+   * untested: it occurs among 2026's rostered households (re-measured
+   * against production 2026-08-09 on the family-camp cohort, where almost
+   * every household has a single child surname), and
    * kindred#2073's heading spans years and unions those sets.
    */
   it('keeps three or more distinct surnames, in arrival order', () => {
@@ -344,7 +344,7 @@ describe('childSurnames -- kindred#2180', () => {
   })
 
   // Punctuation is part of the surname, exactly as a hyphen is. No 2026
-  // rostered child carries an apostrophe (0 of 662, measured 2026-08-09), so
+  // rostered child carries an apostrophe (measured 2026-08-09), so
   // this pins the rule rather than a live population -- but kindred#2073
   // reaches back through years this measurement does not cover.
   it('keeps an apostrophe inside the surname', () => {
@@ -353,8 +353,8 @@ describe('childSurnames -- kindred#2180', () => {
     ).toEqual(['O’Brien'])
   })
 
-  // A generational suffix filed INSIDE `persons.last_name` (1 of 662 rostered
-  // 2026 children) travels with it -- the dedupe never tokenises a surname,
+  // A generational suffix filed INSIDE `persons.last_name` (it does happen
+  // on the 2026 roster) travels with it -- the dedupe never tokenises a surname,
   // so there is nothing to strip it off.
   it('keeps a generational suffix that is part of the filed surname', () => {
     expect(
@@ -583,8 +583,8 @@ describe('dedupeChildNames -- kindred#2180', () => {
  * The adult half is materially weaker and deliberately NOT the children's
  * rule. `family_camp_adults.last_name` is empty on every 2026 row, so the
  * only signal is the trailing token of a free-text name a parent typed. Of
- * the 340 rostered 2026 households with two or more named adults, only 135
- * (39.7%) have all adults sharing one -- the dedupe is a no-op for the rest,
+ * the rostered 2026 households with two or more named adults, only a
+ * minority have all adults sharing one -- the dedupe is a no-op for the rest,
  * which is the correct outcome, not a gap.
  */
 describe('dedupeAdultNames -- kindred#2180', () => {
@@ -643,8 +643,8 @@ describe('dedupeAdultNames -- kindred#2180', () => {
    * "David Johnson · Emma Johnson Jr.".
    *
    * The both-carry-a-suffix case, where the rule would lift "Jr." itself, is
-   * unreachable on the live data: of the 132 rostered 2026 households whose
-   * named adults share a trailing token, 0 share a suffix token (measured
+   * unreachable on the live data: of the rostered 2026 households whose
+   * named adults share a trailing token, none share a suffix token (measured
    * 2026-08-09). It is left unhandled deliberately rather than guarded with a
    * speculative stop-list.
    */
@@ -732,7 +732,7 @@ describe('partySearchText', () => {
 
   it('leads with the identity the card shows, not CampMinder salutation', () => {
     // kindred#2084: `display_name` is the mailing_title salutation and
-    // disagreed with the attending-adult list on 26.7% of 2026 households.
+    // disagreed with the attending-adult list on about a quarter of 2026 households.
     // Searching for the stale wording must not resurrect it here.
     const text = partySearchText(
       party({

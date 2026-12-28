@@ -2,7 +2,7 @@
  * A slot card. One unit, holding nothing, one party, or occasionally two.
  *
  * Not a summer bunk column: a bunk column is tall because it holds 10–14
- * campers. 82 rooms cannot be 82 columns.
+ * campers. A property's worth of rooms cannot each be a column.
  *
  * Fictional data throughout.
  */
@@ -113,7 +113,7 @@ function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
     has_power: false,
     // The RESOLVED field the title row reads since kindred#2072's T2, kept in
     // step with the raw flag beside it because a real server row carries both.
-    // `has_power: true` alone no longer draws a plug: twelve of the fourteen
+    // `has_power: true` alone no longer draws a plug: most of the
     // 2026 family-pool containers record `has_power = 0` while every leaf
     // beneath them has power, and T2 would have promoted that wrong answer to
     // the most prominent row on the card.
@@ -121,8 +121,8 @@ function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
     has_ac: false,
     has_fridge: false,
     is_accessible: false,
-    // TRUE, and it was `false` until kindred#2072. Production has been 118 of
-    // 118 confirmed since 2026-08-09, so an unconfirmed default described no
+    // TRUE, and it was `false` until kindred#2072. Every production unit has
+    // been confirmed since 2026-08-09, so an unconfirmed default described no
     // real cabin — and it now decides whether the card draws a meta row at
     // all, since `Reconfirm space` is gated on exactly this field (ruling 23).
     // The unconfirmed branch is the exception, and the tests that want it say
@@ -273,9 +273,9 @@ describe('LodgingUnitCard', () => {
       // kindred#2212: `age: 0.0` is CampMinder's UNKNOWN-AGE sentinel, not a
       // newborn's age. The server never discounts a bed on the sentinel's
       // strength, so headcount and recorded beds AGREE for this household and
-      // the exemption clause must not fire. (Re-measured 2026-08-22: zero
-      // rostered 2026 children carry the sentinel and the derived rule
-      // discounts 26 households -- the guard pins the RULE, not the cohort.)
+      // the exemption clause must not fire. (Re-measured 2026-08-22: no
+      // rostered 2026 child carries the sentinel, while the derived rule does
+      // discount households -- the guard pins the RULE, not the cohort.)
       render(
         <LodgingUnitCard
           slot={slot({
@@ -347,7 +347,7 @@ describe('LodgingUnitCard', () => {
   /*
    * ⚠️ TWO TESTS WERE HERE AND THE ELEMENT THEY ASSERTED IS STRUCK —
    * `Drop families here` while placement was live, `Empty` otherwise
-   * (kindred#2072, vocabulary §3). At 81% of live cards empty it was the
+   * (kindred#2072, vocabulary §3). With most live cards empty it was the
    * most-repeated sentence on the board, and the dashed border plus an empty
    * well already say it.
    *
@@ -428,7 +428,7 @@ describe('LodgingUnitCard', () => {
     // comment is why the reversal is safe rather than a loss: "the section
     // headers do the actual grouping and this degrades to decoration". Area
     // identity had FOUR carriers on the board — the `<section>`, the heading,
-    // the header dot, and 73 card top-edges — and the card edge was the only
+    // the header dot, and every card's top edge — and the card edge was the only
     // one on every card, always on.
     //
     // Taking it off is what frees the card's frame. No state now touches
@@ -902,7 +902,7 @@ describe('LodgingUnitCard — no shared-space ring (#2179)', () => {
     // `borderTopColor` kept §3.10's secondary channel on the card — and it was
     // right until the 2026-08-21 ruling took the area colour off the card
     // entirely. The hue is not lost: the section header above each grid draws
-    // it as a dot, at 8 instances instead of 73, which is where the grouping
+    // it as a dot, once per area instead of once per card, which is where the grouping
     // actually happens (`boardLayout.ts` §3.10 says the headers do it and the
     // per-card hue "degrades to decoration").
     //
@@ -1576,7 +1576,7 @@ describe('LodgingUnitCard — how full the room is', () => {
     )
     // The RED FIGURE IS THE WHOLE MARK now: the `Over capacity` pill beside
     // it is struck (kindred#2072), because it stated at chip weight exactly
-    // what the figure states in colour, on the two cards a weekend that
+    // what the figure states in colour, on the few cards a weekend that
     // qualify.
     expect(screen.getByText('6/4')).toHaveClass('text-destructive')
     expect(screen.queryByText('Over capacity')).not.toBeInTheDocument()
@@ -1671,8 +1671,8 @@ describe('LodgingUnitCard — how full the room is', () => {
  * recorded (kindred#2503), and the two drag-time marks (kindred#2528) follow
  * the same fact.
  *
- * THE NO-DAY-ONE-MOVEMENT GUARD is the first test below. Every one of the 24
- * production write-in rows is unsized, so `sized` is 0 everywhere today and
+ * THE NO-DAY-ONE-MOVEMENT GUARD is the first test below. Every
+ * production write-in row is unsized, so `sized` is 0 everywhere today and
  * every expression in this file has to reduce to exactly what it computed
  * before this task. If that test reds, the wholesale fallback — or an
  * ancestor's count — has leaked into the numerator.
@@ -2068,7 +2068,7 @@ describe('LodgingUnitCard — shareability left the card (kindred#2026 → kindr
    * ⚠️ THREE ASSERTIONS ARE INVERTED HERE, AND ONE SURVIVES UNCHANGED.
    *
    * `Shared OK` is struck from the CARD (vocabulary §3): it granted something,
-   * so kindred#2026 made it legible — but it sits on 44 of 118 rows, and the
+   * so kindred#2026 made it legible — but it sits on over a third of the rows, and the
    * board's own geometry already says which cards take two families, because
    * the well simply draws two. `shareabilityBadge` is untouched and
    * `MapUnitPopover` still draws it, on a surface with no card geometry to
@@ -2076,7 +2076,7 @@ describe('LodgingUnitCard — shareability left the card (kindred#2026 → kindr
    *
    * `Sharing unset` is not struck but RE-GATED and renamed: `Reconfirm space`,
    * keyed on `is_confirmed` instead of `shareability` — the old gate was the
-   * wrong column, where all 118 rows are classified and none is unset, so the
+   * wrong column, where every row is classified and none is unset, so the
    * chip could never appear (ruling 23).
    *
    * What survives untouched is the WHOLE-HOUSE case's reasoning: a split
@@ -2116,7 +2116,7 @@ describe('LodgingUnitCard — shareability left the card (kindred#2026 → kindr
   })
 
   it('no longer flags an unclassified unit — that chip changed columns', () => {
-    // `Sharing unset` fired on `shareability`, where 0 of 118 rows are unset.
+    // `Sharing unset` fired on `shareability`, where no row is unset.
     // `Reconfirm space` fires on `is_confirmed`, which is the question staff
     // actually have at season start — see the ruling 23 describe.
     render(
@@ -2253,7 +2253,7 @@ describe('LodgingUnitCard — the needs-misfit hatch (#1912)', () => {
   })
 
   it('judges the resolved coverage, never the container row', () => {
-    // Twelve of the fourteen 2026 family-pool containers record
+    // Most of the 2026 family-pool containers record
     // `has_power = 0` while every leaf beneath them has power.
     const { container } = render(
       <LodgingUnitCard
@@ -2348,8 +2348,8 @@ describe('LodgingUnitCard — placing a family from the space itself (kindred#20
      * does not exist anywhere until somebody clicks it.
      *
      * That is also the performance half of AS2, and it is why this assertion
-     * is worth more than it looks: ~82 cards each mounted a picker holding the
-     * WHOLE unplaced queue, memoising an annotate-and-sort over up to 63
+     * is worth more than it looks: every card mounted a picker holding the
+     * WHOLE unplaced queue, memoising an annotate-and-sort over all its
      * parties. One modal replaces all of it.
      *
      * jsdom has no layout engine, so the claim is pinned STRUCTURALLY rather
@@ -2855,11 +2855,11 @@ describe('LodgingUnitCard — the write-in chip, dropped in favour of the well (
 describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
   /*
    * A VARIABLE BLOCK, never a fixed three-icon slot, and the measurement is
-   * the whole reason. An agent shaped all 73 drawn unit names in the exact
+   * the whole reason. An agent shaped every drawn unit name in the exact
    * Fraunces the app loads and cross-validated in headless Chrome: at the
    * 280px column the variable block fits every card with ≥31px to spare,
-   * while a fixed slot truncates six — and truncates the WRONG END, because
-   * those six are a numbered series whose only distinguishing character is
+   * while a fixed slot truncates several — and truncates the WRONG END, because
+   * those are a numbered series whose only distinguishing character is
    * the last one. The board lives in a 280–292px band, so it sits on the
    * cliff rather than past it.
    */
@@ -2892,7 +2892,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
    * plug on twelve entirely-powered buildings. AC had no resolver at all until
    * this branch added one, so it kept the raw read and kept the bug — and the
    * server's own count is the measurement, not an analogy:
-   * `_resolve_ac_coverage` records that SEVEN of the 15 production containers
+   * `_resolve_ac_coverage` records that about half the production containers
    * carry `has_ac = 0` with AC-bearing rooms.
    *
    * kindred#2502 named THREE surfaces reading it raw. `MapUnitPopover` and
@@ -2905,7 +2905,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
    * `some` DRAWS THE MARK, which is the plug's rule and not a new one: the
    * amenity mark says the building offers it somewhere, and whether it reaches
    * a particular family is the need glyph's question. AC has no need glyph —
-   * 0 of 184 housing narratives mention it — so there is no demand side to
+   * no 2026 housing narrative mentions it — so there is no demand side to
    * contradict.
    */
   it('draws the snowflake for a BUILDING whose rooms have AC but whose own row does not', () => {
@@ -3016,7 +3016,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
    * in this row that draws on ABSENCE rather than presence. Owner ruling
    * 2026-08-18: the treatment is "a struck-through icon", not a positive
    * glyph, because the fact worth a staff member's attention here is the
-   * warning — 22 of 118 production units are not weatherized.
+   * warning — some production units are not weatherized.
    *
    * The condition is therefore the AND-policy's complement, not the plug's
    * OR-policy: `power_coverage` etc. draw on `!== 'none'` (presence anywhere
@@ -3215,7 +3215,7 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
     /*
      * ⚠️ T2 PROMOTES A MEASURED PRE-EXISTING BUG TO THE MOST PROMINENT ROW ON
      * THE CARD, which is why it is fixed in the same change rather than after
-     * it. Twelve of the fourteen 2026 family-pool containers record
+     * it. Most of the 2026 family-pool containers record
      * `has_power = 0` while every leaf beneath them has power. The amenity
      * strip rendered the raw flag, so those twelve drew no plug; moving that
      * to the title row would have made the wrong answer the first thing staff
@@ -3480,7 +3480,7 @@ describe('LodgingUnitCard — the meta row survives ONLY for what needs it (0a)'
    * nobody ruled on.
    *
    * Owner ruling: keep a row that renders ONLY when one of the two is
-   * present. On today's data that is never — 0 of 118 inactive, 118 of 118
+   * present. On today's data that is never — no unit inactive, every unit
    * confirmed — so every live card gets ruling 12's outcome, and both marks
    * keep a home for when kindred#2500 makes a new season start unconfirmed.
    */
@@ -3511,8 +3511,8 @@ describe('LodgingUnitCard — the meta row survives ONLY for what needs it (0a)'
 describe('LodgingUnitCard — Reconfirm space is re-gated on is_confirmed (ruling 23)', () => {
   /*
    * ★ THE OLD GATE WAS THE WRONG COLUMN. `Sharing unset` fired on
-   * `shareability`, where all 118 registry rows are classified — 44
-   * shareable, 74 single_party, 0 unset — so it could never appear. Keyed on
+   * `shareability`, where every registry row is classified and none is
+   * unset, so it could never appear. Keyed on
    * `is_confirmed` it becomes the mark staff actually want, and it goes live
    * the moment kindred#2500 makes a new year start unconfirmed: every unit
    * flagged at season start, worked down as staff check them.
@@ -3601,7 +3601,7 @@ describe('LodgingUnitCard — the marks kindred#2072 STRUCK from the unit card',
   })
 
   it('draws no "One-family space" warning chip', () => {
-    // Never fired: all 23 room-sharing cards in the registry are classified
+    // Never fired: all the room-sharing cards in the registry are classified
     // `shareable`. Staff know which spaces hold one family.
     render(
       <LodgingUnitCard
@@ -3650,7 +3650,7 @@ describe('LodgingUnitCard — the marks kindred#2072 STRUCK from the unit card',
   })
 
   it('draws no "Staff" or "Released" badge, and no Release / Clear control', () => {
-    // All 25 staff units fail `isPlanningInventory`, so no staff card is ever
+    // All staff units fail `isPlanningInventory`, so no staff card is ever
     // drawn here, and `lodging_availability` is empty in every year. The whole
     // release workflow was unreachable on this board.
     render(
@@ -3670,7 +3670,7 @@ describe('LodgingUnitCard — the marks kindred#2072 STRUCK from the unit card',
   })
 
   it('draws no "Drop families here" or "Empty" text in the well', () => {
-    // At 81% of live cards empty this was the most-repeated sentence on the
+    // With most live cards empty this was the most-repeated sentence on the
     // board. The dashed border and the empty well already say it.
     render(
       <LodgingUnitCard
@@ -3703,7 +3703,7 @@ describe('LodgingUnitCard — B·1 and B·2, the card gets shorter', () => {
   it('drops the well’s min-height', () => {
     // B·2. The min-height lifted an empty card off its 139px floor toward the
     // 188px occupied median; with the empty-state sentence gone there is
-    // nothing left in an empty well to give height to, and 81% of live cards
+    // nothing left in an empty well to give height to, and most live cards
     // are empty.
     const { container } = render(<LodgingUnitCard slot={slot()} onOpenParty={vi.fn()} />)
     const well = container.querySelector('[data-testid="occupant-well"]')
@@ -3734,7 +3734,7 @@ describe('LodgingUnitCard — the denominator is the WHOLE space (owner ruling 2
    * ⚠️ THE CARD AND THE ASSIGN MODAL DISAGREED ABOUT THE SAME ROOM, and the
    * card was the one that was wrong. Its denominator was the RAW `unit.sleeps`,
    * which under kindred#2041's delta ruling is a container's beds in space
-   * belonging to no single room — not the house. All 15 production containers
+   * belonging to no single room — not the house. All production containers
    * record 0 there, which the API maps to `null`, so every combined house drew
    * `3/—`: "capacity not recorded", about a building whose rooms are measured.
    * The modal opened FROM that card read `effectiveSleeps` and said, correctly,
@@ -3752,8 +3752,8 @@ describe('LodgingUnitCard — the denominator is the WHOLE space (owner ruling 2
    *
    * ⚠️ FOR A LEAF THIS IS A NO-OP, and that is load-bearing rather than
    * incidental: `effectiveSleeps` returns `unit.sleeps` unchanged for anything
-   * that is not a container, so 103 of the 118 registry rows draw exactly what
-   * they drew before. The negative pins below are what hold that.
+   * that is not a container, so every leaf row draws exactly what
+   * it drew before. The negative pins below are what hold that.
    */
   const house = unit({
     unit_id: 'u-house',
@@ -3905,7 +3905,7 @@ describe('LodgingUnitCard — the drag-time match and the capacity red', () => {
   })
 
   it('never matches a cabin for a family that asked for nothing', () => {
-    // The withhold rule, at the card. 368 of 479 2026 registrations ask no
+    // The withhold rule, at the card. Most 2026 registrations ask no
     // housing need; the board must not light up for them.
     const { container } = render(
       <LodgingUnitCard

@@ -4,7 +4,7 @@
  * ADVISORY. It is not a blocker, and it must never become one: the board
  * accepts every drop on purpose (see `LodgingUnitCard`'s comment on the party
  * `useDroppable`) — not because a cabin is unconfirmed (measured against the
- * production snapshot of 2026-08-06, cabins were 118/118 confirmed) but
+ * production snapshot of 2026-08-06, every cabin was confirmed) but
  * because staff routinely place families against the machine's opinion, and
  * are right to. This says "nothing here has power", never "you may not".
  *
@@ -30,7 +30,7 @@
  *
  * Pure, and in its own module rather than inside the card, for the same
  * reason `ringPrecedence` and `boardLayout` are: a rule with a truth table is
- * testable without rendering ~82 cards.
+ * testable without rendering a board of cards.
  */
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { occupancyClaim } from './adultCapacity'
@@ -222,7 +222,7 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
  * a mark that could only ever be negative, and half of this one is positive.
  *
  * REAFFIRMED by the owner, 2026-08-21, with the production number on the
- * table: bathroom has no blank values in the registry (90 of 118 spaces are
+ * table: bathroom has no blank values in the registry (most spaces are
  * `none`), so a bathroom-asking family hatches most of the board at once —
  * and that is the point: "all four booleans must match — the hatch fires on a
  * family that requests anything." An asymmetric reading (bathroom gates the
@@ -239,7 +239,7 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
  *
  * 1. A party that asks for NOTHING earns no match. Every cabin with room fits
  *    it, so a mark saying so carries nothing, and the board does not leave its
- *    resting state at all. 368 of 479 2026 registrations ask no housing need.
+ *    resting state at all. Most 2026 registrations ask no housing need.
  *
  * 2. UNRECORDED COVERAGE MAKES NEITHER CLAIM. Not a conflict, because the
  *    hatch is an interruption and its bar is evidence of absence; not a match,
@@ -247,8 +247,9 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
  *    unconfirmed information must not read as met.
  *
  *    ⚠️ THE BRANCH SURVIVES BUT ITS DOMINANT SOURCE IS GONE. `has_ramp` used
- *    to supply almost all of it: 104 of 118 units held a blank raw `has_ramp`,
- *    of which 102 were still `unknown` once `ramp_coverage` walked the leaves.
+ *    to supply almost all of it: most units held a blank raw `has_ramp`, and
+ *    nearly all of those were still `unknown` once `ramp_coverage` walked the
+ *    leaves.
  *    kindred#2526 removed one other source ("nobody has reconfirmed this
  *    cabin"); kindred#2327 removed the blank-`has_ramp` source itself, moving
  *    step-free onto the boolean `is_accessible`, which a bool cannot leave
@@ -265,7 +266,7 @@ export function hasNoRoom(party: RosterPartyRow, capacity: DragCapacity): boolea
  * 3. CAPACITY GATES THE MATCH AND NEVER CAUSES A CONFLICT. A full cabin is not
  *    a bad cabin, it is a cabin with nothing left in it. Measured before it was
  *    settled: letting capacity hatch took a six-person family asking NOTHING
- *    from 0 marked cards to 45 of 73. Capacity already has a per-card carrier
+ *    from no marked cards to more than half the board. Capacity already has a per-card carrier
  *    in the N/M figure; the needs have none.
  *
  * 4. ⚠️ STEP-FREE IS EXCLUDED FROM THIS GRADING ENTIRELY (owner ruling

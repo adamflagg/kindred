@@ -11,7 +11,7 @@
  *     the SERVER-RESOLVED `*_coverage`
  *   - `FamilyCardChips` — bathroom + power, as text chips
  *
- * The disagreement was not cosmetic. Twelve of the fourteen 2026 family-pool
+ * The disagreement was not cosmetic. Most of the 2026 family-pool
  * containers record `has_power = 0` while every leaf beneath them has power,
  * so the roster called twelve entirely-powered buildings unpowered while the
  * board's drag-time hatch called the same building fine. Rulings 3 and 4 need
@@ -24,7 +24,7 @@
  *
  * ## Pure, and no JSX
  *
- * A `.ts` module holding a truth table, testable without rendering ~82 cards —
+ * A `.ts` module holding a truth table, testable without rendering a board of cards —
  * the same shape `ringPrecedence` and `boardLayout` take. It names the icon
  * COMPONENT rather than drawing it, so the card owns the markup and this owns
  * the vocabulary.
@@ -196,7 +196,7 @@ export interface NeedGlyphSpec {
  * exclusivity, and the column's name (`needs_private_bathroom`) is the thing
  * that is wrong here. Renaming it is a deliberate follow-up, not this change.
  *
- * WHAT IT COSTS, ACCEPTED ON THE RECORD: the ~3–5 households a year who need a
+ * WHAT IT COSTS, ACCEPTED ON THE RECORD: the few households a year who need a
  * bathroom nobody else uses lose an automatic red mark and are found by
  * reading the request instead.
  *
@@ -261,7 +261,7 @@ export const NEED_GLYPHS: readonly NeedGlyphSpec[] = [
     // disclosure. The Go sync derives `needs_power` from a family having
     // written this field, so it is where their own words live.
     explainSources: ['cpap_info'],
-    // `power_coverage`, never the raw `has_power`. Twelve of the fourteen 2026
+    // `power_coverage`, never the raw `has_power`. Most of the 2026
     // family-pool containers record `has_power = 0` while every leaf beneath
     // them has power, so the raw flag marks twelve entirely-powered buildings
     // unpowered — which is precisely the bug `rosterAttention` carried until
@@ -398,7 +398,7 @@ export function needExplainTexts(
  * them.
  *
  * ⚠️ AND kindred#2327 TOOK THE OTHER SOURCE. A blank `has_ramp` used to put
- * 102 of 118 resolved cabins in `unknown`; step-free grades from
+ * most resolved cabins in `unknown`; step-free grades from
  * `is_accessible`, which a bool cannot leave unanswered, so what reaches this
  * branch now is the EMPTY AGGREGATION alone — a container with no active room,
  * or a bathroom nobody recorded. `fits` would still be a claim, so the ruling
@@ -410,18 +410,18 @@ export function needExplainTexts(
  * `fits` before this function is reached, because a queue drawn red all the
  * time says nothing at all. Do not "make that consistent" with this.
  *
- * Measured before the change, across all twelve of 2026's weekends and 575
- * parties: exactly THREE glyphs move, all of them `step_free` against a cabin
- * whose `ramp_coverage` the server could not resolve.
- * ⚠️ Those three glyphs no longer arise this way (kindred#2327 above); the
+ * Measured before the change, across all of 2026's weekends: hardly any glyphs
+ * move, all of them `step_free` against a cabin whose `ramp_coverage` the
+ * server could not resolve.
+ * ⚠️ Those glyphs no longer arise this way (kindred#2327 above); the
  * measurement is kept because it is what the ruling was made against.
  *
  * ONE READING OF `unknown` NOW, where there used to be a parameter.
  * `UnknownReading` let the drag-time hatch read `unknown` as `'fits'`
  * instead, because the hatch is an interruption whose bar is evidence of
- * absence — and the number behind that was not close: 102 of 118 cabins carry
+ * absence — and the number behind that was not close: most cabins carried
  * `ramp_coverage: 'unknown'`, so reading it as unmet took a step-free
- * household's hatched cabins from 32 of 944 pairs to 848. That escape moved
+ * household's hatched cabins from a few to nearly all. That escape moved
  * into the resolver itself on 2026-08-21: `resolveDragFit` intercepts
  * `unknown` BEFORE grading (its rule 2 — unrecorded coverage makes neither
  * claim), so no caller asks this table about `unknown` with hatch semantics

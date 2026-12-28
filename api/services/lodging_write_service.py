@@ -1152,7 +1152,7 @@ class LodgingWriteService:
         identity of unit and occupant"*). This method used to resolve the
         occupancy row BY UNIT and hand it to `_upsert_row`, which UPDATES when
         a row exists -- so writing a second family into an occupied cabin
-        overwrote the first, silently, on every one of the 118 units. The
+        overwrote the first, silently, on every unit. The
         request model is unchanged; what changed is that the finder carries
         the occupant. A write naming somebody the unit already holds EDITS
         that row; a write naming anybody else CREATES beside it.
@@ -1217,8 +1217,8 @@ class LodgingWriteService:
         # Design B, RULED 2026-08-29 (owner: *"lets go with the identity of
         # unit and occupant"*). This lambda used to bind the unit alone, which
         # made a write into an occupied cabin resolve SOMEBODY ELSE'S row and
-        # hand it to `_upsert_row` to overwrite -- live in production on all
-        # 118 units, with no warning on the path.
+        # hand it to `_upsert_row` to overwrite -- live in production on every
+        # unit, with no warning on the path.
         def occupancy_finder(occupant_name: str) -> Callable[[], Awaitable[Any | None]]:
             """One occupant's row on this unit, on whichever grain this call is about.
 

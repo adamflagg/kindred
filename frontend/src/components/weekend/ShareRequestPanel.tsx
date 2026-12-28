@@ -53,7 +53,7 @@
  * It used to arrive pre-joined and was never split, and that was the defect
  * kindred#2330 fixed. `family_camp_registrations.request_text` concatenates
  * several distinct source fields with `'; '` and keeps no field boundary, and
- * 10 of 422 non-blank 2026 values contain that separator themselves — so no
+ * some non-blank 2026 values contain that separator themselves — so no
  * client-side split was ever possible, and staff could not tell which form,
  * or which child, produced which sentence.
  *
@@ -71,21 +71,19 @@
  * rows, and then tried composing one merged label for the result. Both
  * shipped and both were wrong: merging a free-text note into a choice row is
  * what let the SAME field (`COVID-19 Bunking Requests`) render under two
- * different labels depending on an unrelated tick — 202 of 260 real
- * households by the ticked marks' shorthand, 58 by the field's friendly name
- * — and the composed-label fix that followed still merged the two facts into
+ * different labels depending on an unrelated tick — most real
+ * households by the ticked marks' shorthand, the rest by the field's friendly
+ * name — and the composed-label fix that followed still merged the two facts into
  * one row, which the owner found confusing to read. The ruling that stands:
  * a SELECT's answer and a FREE-TEXT note are different facts, and each gets
  * its own row. Never merge a note into a choice row again.
  *
- * 202/260/58 above is the PRODUCTION figure — `pocketbase/pb_data/data-prod.db`,
- * not the sibling `data.db` (dev), a known trap — scoped exactly as the spec
- * defines the cohort: `attendees.status_id = 2`, `camp_sessions.session_type
- * = 'family'`, year 2026, 392 households. 260 of them carry
- * `COVID-19 Bunking Requests` text; 202 with at least one multiselect tick,
- * 58 with none. Re-derive against `data-prod.db` with that same scope if
- * these numbers ever need checking again — a dev-DB measurement is not this
- * repo's convention for a comment that ships.
+ * "Most" above was measured on `pocketbase/pb_data/data-prod.db`, not the
+ * sibling `data.db` (dev), a known trap — scoped exactly as the spec defines
+ * the cohort: `attendees.status_id = 2`, `camp_sessions.session_type =
+ * 'family'`, year 2026, households with `COVID-19 Bunking Requests` text, with
+ * and without a multiselect tick. Re-derive it there with that same scope if
+ * it ever needs checking again, and keep the figures out of the code.
  *
  * Rows 1-2 are the two SELECTS, and carry NO text underneath, ever:
  *
@@ -116,9 +114,9 @@
  * share" is self-contradictory on that ONE glyph; a free-text row under its
  * own field label contradicts nothing. `shareMarks.ts`'s own rule 3 is
  * untouched and still governs `resolveShareAnchor`'s tooltip; only this
- * panel stopped applying it to itself. Measured before this ruling: 102
- * rostered 2026 households carried `Shared-request` text, 101 with the radio
- * at yes/maybe and exactly 1 hidden by the gate regardless — that one
+ * panel stopped applying it to itself. Measured before this ruling: of the
+ * rostered 2026 households with `Shared-request` text, all but one had the
+ * radio at yes/maybe, and one was hidden by the gate regardless — that one
  * family's actual written request is what this change surfaces.
  *
  * Also confirmed, not assumed: the no-empty-row principle ("a source field
@@ -132,8 +130,8 @@
  * Layout for the free-text rows (all six source fields, now uniform) is the
  * owner's 2026-08-17 ruling, a hybrid of two mockup options: blocks start
  * EXPANDED, because a scanning eye must not miss request text, and each is
- * COLLAPSIBLE, because 9 of 382 rostered 2026 households render four blocks
- * and one renders seven entries inside them. The expectation was explicitly
+ * COLLAPSIBLE, because a few rostered 2026 households render four blocks
+ * and as many as seven entries inside them. The expectation was explicitly
  * that this would ship and get tuned against real staff use.
  *
  * kindred#2476 (owner ruling 2026-08-21) is that tuning: `Share Bunk With`
