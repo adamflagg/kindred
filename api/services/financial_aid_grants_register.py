@@ -392,8 +392,26 @@ def _counted(session: int, weekends: Mapping[int, int]) -> int:
     return weekends.get(session, session)
 
 
+def _requests_there(
+    requests: Sequence[RequestRef], session: int, family: str, session_families: Mapping[int, str]
+) -> list[RequestRef]:
+    """The live requests a household program's grant can sit on: `session`'s (the weekend it counts on), else every
+    one in the program."""
+    return [
+        r
+        for r in requests
+        if r.status in LIVE_REQUEST_STATUSES
+        and r.session_cm_id > 0
+        and (r.session_cm_id == session if session else session_families.get(r.session_cm_id) == family)
+    ]
+
+
 def _fulfilments(
-    inputs: RegisterInputs, campers: Sequence[_Camper], household_lines: frozenset[int]
+    inputs: RegisterInputs,
+    campers: Sequence[_Camper],
+    household_lines: frozenset[int],
+    requests_by_person: Mapping[int, Sequence[RequestRef]],
+    session_families: Mapping[int, str],
 ) -> dict[int, Commitment]:
     """Decision 4 as the owner ruled it on 2026-09-29. Each open commitment, oldest first, is
     fulfilled by at most one line that is:
@@ -406,7 +424,8 @@ def _fulfilments(
       D142's sole-camper tie (a never-applied family's line is confirmed no other way) -- or, for a
       household program (Family Camp), where the target is the household, a household-program line
       in the commitment's household; a line and a commitment on opposite sides of that divide never
-      pair;
+      pair. Where each names a different person and either filed their own request there, the target is
+      that person, not the household, so they are two grants and never pair;
     * paid by the commitment's own fund -- never an undecided one (item B);
     * not in a different session, when both name one (item D2); an Adult Reg session is its weekend;
     * posted on or after the commitment's committed_on (item D6): a commitment is for a grant not
@@ -426,6 +445,16 @@ def _fulfilments(
         )
         for line, camper in zip(inputs.lines, campers, strict=True)
     ]
+
+    def another_adults(camper: _Camper, commitment: Commitment) -> bool:
+        if camper.person_cm_id in (0, commitment.person_cm_id):
+            return False
+        session = _counted(commitment.session_cm_id or camper.session_cm_id, inputs.weekends)
+        return any(
+            _requests_there(requests_by_person.get(p, ()), session, commitment.program_family, session_families)
+            for p in (camper.person_cm_id, commitment.person_cm_id)
+        )
+
     pending = sorted((c for c in inputs.commitments if c.status == "open"), key=lambda c: (c.committed_on, c.id))
     for commitment in pending:
         committed_on = commitment.committed_on.isoformat()
@@ -439,7 +468,11 @@ def _fulfilments(
             and (line.transaction_cm_id in household_lines) == (commitment.program_family in HOUSEHOLD_PROGRAM_FAMILIES)
             and (
                 (camper.person_cm_id > 0 and camper.person_cm_id == commitment.person_cm_id)
-                or (line.transaction_cm_id in household_lines and line.household_cm_id == commitment.household_cm_id)
+                or (
+                    line.transaction_cm_id in household_lines
+                    and line.household_cm_id == commitment.household_cm_id
+                    and not another_adults(camper, commitment)
+                )
             )
             and line.meaning.grantor_key == commitment.grantor_key
             and not (wanted and camper.session_cm_id and _counted(camper.session_cm_id, inputs.weekends) != wanted)
@@ -525,18 +558,8 @@ def _household_shares(
     """The target follows the program: a household program's grant sits on the requests its person filed themselves
     (an adult's own aid form, 2027 on), else on the household's own (person 0) -- that session's (`session`, the
     weekend it counts on), else every one in the program -- split like any grant."""
-
-    def there(requests: Sequence[RequestRef]) -> list[RequestRef]:
-        return [
-            r
-            for r in requests
-            if r.status in LIVE_REQUEST_STATUSES
-            and r.session_cm_id > 0
-            and (r.session_cm_id == session if session else session_families.get(r.session_cm_id) == family)
-        ]
-
-    own = there(requests_by_person.get(person, ())) if person > 0 else []
-    mine = own or there(requests_by_household.get(household, ()))
+    own = _requests_there(requests_by_person.get(person, ()), session, family, session_families)
+    mine = own or _requests_there(requests_by_household.get(household, ()), session, family, session_families)
     return split_equally(amount, [r.id for r in sorted(mine, key=lambda r: (r.session_cm_id, r.id))])
 
 
@@ -593,7 +616,7 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
         if (_family(camper.person_cm_id, camper.session_cm_id, camper.program_family, families) or line.program_family)
         in HOUSEHOLD_PROGRAM_FAMILIES
     )
-    fulfilled = _fulfilments(inputs, campers, household_lines)
+    fulfilled = _fulfilments(inputs, campers, household_lines, requests_by_person, session_families)
 
     rows: list[RegisterRow] = []
     for line, camper in zip(inputs.lines, campers, strict=True):
@@ -644,7 +667,8 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                     if not counts
                     else _household_shares(
                         line.household_cm_id,
-                        camper.person_cm_id,
+                        # As with the session (item D2): the commitment knows the person the line doesn't name.
+                        camper.person_cm_id or (commitment.person_cm_id if commitment is not None else 0),
                         _counted(camper.session_cm_id, inputs.weekends),
                         family,
                         line.amount,
