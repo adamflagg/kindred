@@ -174,6 +174,7 @@ func (s *StaffSync) syncStaff(ctx context.Context) error {
 						delete(pbData, "bunk_staff")
 					}
 				}
+				keepLastPlacement(pbData)
 
 				compareFields := []string{
 					"year", "status_id", "status",
@@ -306,12 +307,24 @@ func (s *StaffSync) setStatusFields(pbData, data map[string]any) {
 	}
 }
 
+// clearedInCampMinder reports whether CampMinder sent key as null, its answer for a field staff
+// cleared. That is stored as empty. An answer without the key, or with a value Kindred can't
+// place (an id it has no row for, a date it can't read), says nothing: the stored value stays.
+func clearedInCampMinder(data map[string]any, key string) bool {
+	value, sent := data[key]
+	return sent && value == nil
+}
+
 // setStaffRelation maps a CampMinder ID field to a PocketBase relation.
 func (s *StaffSync) setStaffRelation(
 	pbData, data map[string]any,
 	srcKey, dstKey string,
 	lookupMap map[int]string,
 ) {
+	if clearedInCampMinder(data, srcKey) {
+		pbData[dstKey] = ""
+		return
+	}
 	if id, ok := data[srcKey].(float64); ok && id > 0 {
 		if pbID, found := lookupMap[int(id)]; found {
 			pbData[dstKey] = pbID
@@ -319,13 +332,15 @@ func (s *StaffSync) setStaffRelation(
 	}
 }
 
-// setBunkAssignments extracts bunk assignments array and maps to PB IDs.
+// setBunkAssignments extracts bunk assignments array and maps to PB IDs. An empty list is no
+// cabin, the same as null.
 func (s *StaffSync) setBunkAssignments(
 	pbData, data map[string]any,
 	bunkMap map[int]string,
 ) {
 	bunkAssignments, ok := data["BunkAssignments"].([]any)
-	if !ok || len(bunkAssignments) == 0 {
+	if clearedInCampMinder(data, "BunkAssignments") || (ok && len(bunkAssignments) == 0) {
+		pbData["bunks"] = []string{}
 		return
 	}
 	var bunkIDs []string
@@ -345,8 +360,14 @@ func (s *StaffSync) setBunkAssignments(
 
 // setDateField extracts a date string and parses it.
 func (s *StaffSync) setDateField(pbData, data map[string]any, srcKey, dstKey string) {
-	if dateStr, ok := data[srcKey].(string); ok && dateStr != "" {
-		pbData[dstKey] = ParseDate(dateStr)
+	if clearedInCampMinder(data, srcKey) {
+		pbData[dstKey] = ""
+		return
+	}
+	if dateStr, ok := data[srcKey].(string); ok {
+		if parsed := ParseDate(dateStr); parsed != "" {
+			pbData[dstKey] = parsed
+		}
 	}
 }
 
@@ -380,4 +401,19 @@ func (s *StaffSync) isDuplicateStaffStatus(personPBID string, year, status int) 
 // the last-known assignments for non-active bunk staff who had bunks.
 func shouldPreserveBunkData(statusID int, existingBunkStaff bool, existingBunks []string) bool {
 	return statusID != 1 && existingBunkStaff && len(existingBunks) > 0
+}
+
+// keepLastPlacement takes an emptied cabin list and an emptied division out of pbData for
+// somebody who left, so the stored ones stay. CampMinder empties both when a person resigns or
+// is dismissed, and they are Kindred's record of where that person last worked.
+func keepLastPlacement(pbData map[string]any) {
+	if statusID, _ := pbData["status_id"].(int); statusID == 1 {
+		return
+	}
+	if bunks, ok := pbData["bunks"].([]string); ok && len(bunks) == 0 {
+		delete(pbData, "bunks")
+	}
+	if pbData["division"] == "" {
+		delete(pbData, "division")
+	}
 }

@@ -207,6 +207,9 @@ var serialGroups = []struct {
 			"TestTheDefinitionsSyncRemembersARename",
 			"TestPersonCustomFieldValuesSync_CompletionLogUsesBoundedJobName",
 			"TestHouseholdCustomFieldValuesSync_CompletionLogUsesBoundedJobName",
+			"TestAStaffFieldClearedInCampMinderIsClearedInKindred",
+			"TestAStaffFieldKindredCannotPlaceIsLeftAlone",
+			"TestSomeoneWhoLeftKeepsTheirLastCabinAndDivision",
 		},
 	},
 	{
