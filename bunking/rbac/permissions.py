@@ -22,7 +22,6 @@ class Permission:
     FINANCIAL_AID_RULES = "financial_aid.rules"
     FINANCIAL_AID_SUMMARY = "financial_aid.summary"
     FINANCIAL_AID_VIEW = "financial_aid.view"
-    METRICS_FINANCIAL = "metrics.financial"
     METRICS_GEO = "metrics.geo"
     REGISTRATION_MANAGE = "registration.manage"
     SHEETS_EXPORT = "sheets.export"
@@ -58,9 +57,6 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "See Camperships totals by ZIP and program for reporting, without any one family's records."
     ),
     Permission.FINANCIAL_AID_VIEW: "See each family's aid: applications, requests, awards and postings.",
-    Permission.METRICS_FINANCIAL: (
-        "Nothing yet. It was meant for revenue projections, but no screen checks it, so granting it changes nothing."
-    ),
     Permission.METRICS_GEO: (
         "See and edit the geographic data behind the maps. Also read what a family wrote about itself under "
         "Synagogue; everybody else sees Other answers there."
@@ -71,7 +67,8 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     ),
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (
-        "Open the Staff Analysis page. Its staff figures are admin-only today, so only admins see data there."
+        "See last season's counselors on Staff Analysis: their names, their cabins, and how many campers of each came "
+        "back. Pay is not shown to anybody. That somebody resigned or was dismissed shows for admins only."
     ),
     Permission.USERS_MANAGE: (
         "Give and remove other staff's roles. They can't change their own or an admin's roles, "
@@ -161,7 +158,6 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
             Screen("Camperships › Season", "/aid/season"),
         ),
     ),
-    Permission.METRICS_FINANCIAL: PermissionInfo("Financial projections", "Financial projections", "Analytics", ()),
     Permission.METRICS_GEO: PermissionInfo(
         "Geographic data", "Geographic data", "Analytics", (Screen("Manage › Geo Data", "/manage/geo"),)
     ),

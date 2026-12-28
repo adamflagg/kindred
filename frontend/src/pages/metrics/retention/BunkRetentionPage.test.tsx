@@ -26,7 +26,13 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
   })),
 }))
 
+let mockIsAdmin = false
+vi.mock('../../../hooks/usePermissions', () => ({
+  usePermissions: () => ({ isAdmin: mockIsAdmin }),
+}))
+
 // Import mocked function for assertions
+import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { useRetentionMetrics } from '../../../hooks/useMetrics'
 
 // Import the component under test (lazy, so we import directly)
@@ -74,6 +80,17 @@ describe('BunkRetentionPage', () => {
 
     // Should be called with (priorYear, currentYear) and NO session params
     expect(useRetentionMetrics).toHaveBeenCalledWith(2025, 2026)
+  })
+
+  // The server gives a holder of Staff retention the names too; on this tab they stay the admins'.
+  it.each([
+    ['an admin', true, 2025],
+    ['anybody else', false, 0],
+  ])("asks for the counselors' names for %s: %s", (_who, isAdmin, year) => {
+    mockIsAdmin = isAdmin
+    ;(useRetentionMetrics as Mock).mockReturnValue({ data: undefined, isLoading: true })
+    renderPage()
+    expect(useBunkStaff).toHaveBeenCalledWith(year)
   })
 
   it('shows loading state', () => {

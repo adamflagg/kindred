@@ -119,7 +119,7 @@ describe('RolesMatrix', () => {
 
   it('flags a permission no screen checks', () => {
     renderMatrix()
-    expect(screen.getByTestId('matrix-pin-metrics.financial')).toHaveTextContent(
+    expect(screen.getByTestId('matrix-pin-metrics.example')).toHaveTextContent(
       'not checked anywhere'
     )
     expect(screen.getByTestId('matrix-pin-metrics.geo')).not.toHaveTextContent(

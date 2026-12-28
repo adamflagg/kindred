@@ -10,8 +10,8 @@ const ALL = [
   'financial_aid.rules',
   'financial_aid.summary',
   'financial_aid.view',
-  'metrics.financial',
   'metrics.geo',
+  'metrics.other',
   'sheets.export',
 ]
 const AID = [
@@ -26,7 +26,7 @@ describe('groupPermissions', () => {
     expect(groupPermissions(ALL)).toEqual([
       { family: 'bunking', permissions: ['bunking.manage'] },
       { family: 'financial_aid', permissions: AID },
-      { family: 'metrics', permissions: ['metrics.financial', 'metrics.geo'] },
+      { family: 'metrics', permissions: ['metrics.geo', 'metrics.other'] },
       { family: 'sheets', permissions: ['sheets.export'] },
     ])
   })

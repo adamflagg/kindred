@@ -276,6 +276,30 @@ class RetentionBySessionBunk(BaseModel):
     retention_rate: float = Field(description="Retention rate (0-1)")
 
 
+class BunkStaffMember(BaseModel):
+    """A counselor of a cabin. Only what the page draws: a staff record's pay and contract never get here."""
+
+    person_id: int = Field(description="CampMinder person ID")
+    name: str = Field(description="Preferred or first name, and last name")
+    status: str | None = Field(default=None, description="active, resigned, dismissed or cancelled; admins only")
+    retired_at: str | None = Field(default=None, description="When CampMinder stopped returning the person")
+
+
+class BunkStaffCabin(BaseModel):
+    """Who staffed one cabin in one session. The two names match RetentionBySessionBunk's."""
+
+    session: str = Field(description="Session name; an all-gender session under its parent's")
+    bunk: str = Field(description="Bunk name")
+    staff: list[BunkStaffMember]
+
+
+class BunkStaffResponse(BaseModel):
+    """Response for bunk-staff endpoint."""
+
+    year: int
+    cabins: list[BunkStaffCabin]
+
+
 class RetentionBySummerYears(BaseModel):
     """Retention metrics by Summers at Camp: CampMinder's Years At Camp in the base season.
 

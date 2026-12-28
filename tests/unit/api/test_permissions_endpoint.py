@@ -27,7 +27,7 @@ def test_returns_every_permission_with_its_copy(client):
     assert geo["short"] == "Geographic data"
     assert geo["area"] == "Analytics"
     assert geo["screens"] == [{"name": "Manage › Geo Data", "path": "/manage/geo"}]
-    assert by_code["metrics.financial"]["screens"] == []
+    assert "metrics.financial" not in by_code
 
 
 def test_orders_by_area_then_registry(client):

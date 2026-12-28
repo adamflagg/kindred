@@ -108,7 +108,7 @@ describe('chip capture 03c: admin Users page', () => {
           screens={[{ name: 'Geo Data', path: '/manage/geo' }]}
           state="lose"
         />
-        <CanDoItem short="Financial projections" screens={[]} via="Finance" />
+        <CanDoItem short="Example figures" screens={[]} via="Finance" />
       </ul>,
       { wrapper: MemoryRouter }
     )
@@ -148,7 +148,7 @@ describe('chip capture 03c: admin Users page', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Geographic data/ }))
-    await userEvent.click(screen.getByRole('checkbox', { name: /Financial projections/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Example figures/ }))
     expectFixture('chip', 'role-drawer-adding-removing', normalisedHtml(document.body))
   })
 

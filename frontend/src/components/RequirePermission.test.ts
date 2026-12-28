@@ -36,7 +36,7 @@ describe('RequirePermission', () => {
   })
 
   it('shows restricted page when user lacks permission', () => {
-    const user = createMockUser({ cached_permissions: ['metrics.financial'] })
+    const user = createMockUser({ cached_permissions: ['metrics.geo'] })
     const ctx = createMockAuthContext({ user })
 
     renderWithContext(
@@ -69,13 +69,13 @@ describe('RequirePermission', () => {
   })
 
   it('renders children when anyOf matches at least one permission', () => {
-    const user = createMockUser({ cached_permissions: ['metrics.financial'] })
+    const user = createMockUser({ cached_permissions: ['metrics.geo'] })
     const ctx = createMockAuthContext({ user })
 
     renderWithContext(
       ctx,
       createElement(RequirePermission, {
-        anyOf: ['bunking.manage', 'metrics.financial'],
+        anyOf: ['bunking.manage', 'metrics.geo'],
         children: 'AnyOf Content',
       })
     )

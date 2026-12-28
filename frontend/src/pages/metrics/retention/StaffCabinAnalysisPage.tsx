@@ -79,6 +79,9 @@ export default function StaffCabinAnalysisPage() {
     [staffRows, sortField, sortDir]
   )
 
+  // It comes for admins only; a blank column would read as nobody having left.
+  const hasStatus = staffRows.some((row) => row.status !== undefined)
+
   const handleSort = (field: SortField) => {
     if (sortField === field) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -184,7 +187,7 @@ export default function StaffCabinAnalysisPage() {
                 filename={csvFilename(currentYear, 'Staff cabin analysis')}
                 headers={[
                   'Staff',
-                  'Status',
+                  ...(hasStatus ? ['Status'] : []),
                   ...sortedSessions.flatMap((session) => [
                     `${session} bunk`,
                     `${session} retention %`,
@@ -193,7 +196,7 @@ export default function StaffCabinAnalysisPage() {
                 ]}
                 rows={sortedRows.map((row) => [
                   row.name,
-                  row.status ?? '',
+                  ...(hasStatus ? [row.status ?? ''] : []),
                   ...sortedSessions.flatMap((session) => {
                     const cell = row.sessionData.get(session)
                     return cell

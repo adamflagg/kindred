@@ -201,9 +201,9 @@ describe('PermissionsTab', () => {
     )
     expect(row).toHaveTextContent('Find it in')
     expect(
-      within(screen.getByTestId('perm-metrics.financial')).getByText('No screen yet')
+      within(screen.getByTestId('perm-metrics.example')).getByText('No screen yet')
     ).toBeInTheDocument()
-    expect(screen.getByTestId('perm-metrics.financial')).toHaveTextContent('Not checked anywhere')
+    expect(screen.getByTestId('perm-metrics.example')).toHaveTextContent('Not checked anywhere')
     expect(screen.getByTestId('perm-bunking.manage')).toHaveTextContent('2 people')
   })
 

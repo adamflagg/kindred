@@ -64,7 +64,6 @@ PERSONAS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         PERSONA_FINANCE: frozenset(
             {
-                Permission.METRICS_FINANCIAL,
                 Permission.SHEETS_EXPORT,
                 Permission.REGISTRATION_MANAGE,
                 *FINANCIAL_AID_PERMISSIONS,
