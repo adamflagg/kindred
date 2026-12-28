@@ -239,7 +239,7 @@ describe('cells', () => {
   })
 
   it('totals the amber CampMinder aid: on no request only', () => {
-    expect(amberAid(RILEY)).toBe(2258)
+    expect(amberAid(RILEY)).toBe(2200)
     expect(amberAid(LIAM)).toBe(0)
   })
 
@@ -314,7 +314,7 @@ describe('Add a Request… (the editor)', () => {
     expect(startDraft(targetFromRow(OKAFOR_HH, WFC)).session).toBe(WFC)
     expect(startDraft(targetFromRow(OKAFOR_HH, FC2))).toEqual({
       session: FC2,
-      ask: '458',
+      ask: '450',
       reason: '',
       recordRound1: true,
     })
@@ -341,9 +341,9 @@ describe('Add a Request… (the editor)', () => {
     const read = aidOnNoRequestRead()
     const target = targetFromLine(read.lines[0]!, LUCAS)
     expect(startDraft(target)).toEqual({ session: S3, ask: '2500', reason: '', recordRound1: true })
-    expect(target.campminder.get(S3)).toBe(2258)
+    expect(target.campminder.get(S3)).toBe(2200)
     // No Form intake row (not loaded): the line's own pre-fill, the posted amount.
-    expect(startDraft(targetFromLine(read.lines[0]!, undefined)).ask).toBe('2258')
+    expect(startDraft(targetFromLine(read.lines[0]!, undefined)).ask).toBe('2200')
     expect(startDraft(targetFromLine(read.lines[1]!, OKAFOR_HH)).session).toBe(FC2)
   })
 
@@ -372,7 +372,7 @@ describe('Add a Request… (the editor)', () => {
       session_cm_id: S3,
       ask: 2500,
       reason: 'Assessed by phone',
-      round1_campminder: 2258,
+      round1_campminder: 2200,
     })
     expect(addBody(target, { ...draft, recordRound1: false }).round1_campminder).toBeNull()
     expect(addBody(targetFromRow(EMMA), { ...draft, session: TWR }).round1_campminder).toBeNull()
@@ -382,11 +382,11 @@ describe('Add a Request… (the editor)', () => {
     const target = targetFromRow(RILEY)
     const draft = { session: S3, ask: '2500', reason: '', recordRound1: true }
     const ticked = addEffects(target, draft, names, 'Camp & Quest')
-    expect(ticked[0]?.then).toBe('→ Round 1 $2,258, posted: the money counts in Camp & Quest')
+    expect(ticked[0]?.then).toBe('→ Round 1 $2,200, posted: the money counts in Camp & Quest')
     expect(ticked.some((e) => e.sym === 'hand')).toBe(true)
     const unticked = addEffects(target, { ...draft, recordRound1: false }, names, 'Camp & Quest')
     expect(unticked[0]?.then).toBe(
-      "→ Needs an offer, Round 1; CampMinder's $2,258 counts once Round 1 is decided"
+      "→ Needs an offer, Round 1; CampMinder's $2,200 counts once Round 1 is decided"
     )
     const plain = addEffects(targetFromRow(EMMA), { ...draft, session: TWR }, names, null)
     expect(plain[0]?.then).toBe('→ Needs an offer, Round 1')
@@ -395,16 +395,16 @@ describe('Add a Request… (the editor)', () => {
 
   it("keeps the cents of CampMinder's own figure, and shows an ask in whole dollars (D74)", () => {
     const riley = targetFromRow(RILEY)
-    const target = { ...riley, campminder: new Map([[S3, 2258.4]]), registration_ask: null }
+    const target = { ...riley, campminder: new Map([[S3, 2200.4]]), registration_ask: null }
     const draft = { session: S3, ask: '2500.40', reason: '', recordRound1: true }
-    expect(askSource(target, draft)).toBe('CampMinder posted $2,258.40 here')
+    expect(askSource(target, draft)).toBe('CampMinder posted $2,200.40 here')
     const [made] = addEffects(target, draft, names, 'Camp & Quest')
     expect(made?.rest).toBe(', asking $2,500')
-    expect(made?.then).toBe('→ Round 1 $2,258.40, posted: the money counts in Camp & Quest')
+    expect(made?.then).toBe('→ Round 1 $2,200.40, posted: the money counts in Camp & Quest')
     const [later] = addEffects(target, { ...draft, recordRound1: false }, names, null)
-    expect(later?.then).toContain("CampMinder's $2,258.40 counts once Round 1 is decided")
-    expect(addedStatus(target, S3, 2500.4, 2258.4, names, null)).toContain('$2,258.40 now counts')
-    expect(addedStatus(target, S3, 2500.4, null, names, null)).toContain('$2,258.40 counts once')
+    expect(later?.then).toContain("CampMinder's $2,200.40 counts once Round 1 is decided")
+    expect(addedStatus(target, S3, 2500.4, 2200.4, names, null)).toContain('$2,200.40 now counts')
+    expect(addedStatus(target, S3, 2500.4, null, names, null)).toContain('$2,200.40 counts once')
     expect(addedStatus(targetFromRow(EMMA), TWR, 290.4, null, names, null)).toContain('ask $290')
   })
 
@@ -422,8 +422,8 @@ describe('Add a Request… (the editor)', () => {
     expect(addedStatus(targetFromRow(EMMA), TWR, 290, null, names, null)).toBe(
       '✓ Added a TWR request for Emma Johnson · ask $290'
     )
-    expect(addedStatus(targetFromRow(RILEY), S3, 2500, 2258, names, 'Camp & Quest')).toBe(
-      '✓ Riley Sam · S3 added · $2,258 now counts as Posted in Camp & Quest'
+    expect(addedStatus(targetFromRow(RILEY), S3, 2500, 2200, names, 'Camp & Quest')).toBe(
+      '✓ Riley Sam · S3 added · $2,200 now counts as Posted in Camp & Quest'
     )
     expect(addedStatus(targetFromRow(OKAFOR_HH), WFC, 900, null, names, null)).toBe(
       '✓ Added a household WFC request for Daniel & Priya Chen-Okafor · ask $900'

@@ -247,7 +247,7 @@ describe('Requests › Form intake', () => {
     ).toBeInTheDocument()
     // B3: What to do names the amount too (bold); the CampMinder aid cell's is the amber one.
     const aid = within(rowOf('Riley Sam'))
-      .getAllByText('$2,258')
+      .getAllByText('$2,200')
       .find((e) => e.tagName !== 'B')
     expect(aid?.className).toMatch(/amber/)
   })
@@ -1040,7 +1040,7 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
   it("keeps CampMinder's aid at its amounts in plain ink, with no amber footer sum", async () => {
     renderAt()
     await screen.findByText('Riley Sam')
-    const aid = within(rowOf('Riley Sam')).getByText('$2,258')
+    const aid = within(rowOf('Riley Sam')).getByText('$2,200')
     expect(aid.className).not.toMatch(/amber/)
     expect(document.querySelector('tfoot [class*="amber"]')?.outerHTML).toBeUndefined()
   })

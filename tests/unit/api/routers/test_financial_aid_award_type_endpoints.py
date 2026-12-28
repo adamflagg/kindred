@@ -15,7 +15,7 @@ from tests.unit.rbac.permission_personas import PERSONA_REGISTRAR, PERSONAS, per
 
 REQ = "reqemma00000001"
 WRITE = DecisionWriteOut(year=2027, written=1, unchanged=0, operation_id="o" * 15)
-PREVIEW = AwardTypePreviewOut(round1_before=446.0, round1_after=1575.0, label="Full-cost program")
+PREVIEW = AwardTypePreviewOut(round1_before=450.0, round1_after=1600.0, label="Full-cost program")
 BODY = {"type_key": "full_cost_program", "note": "On the partner's list"}
 WRITE_URL = f"/api/financial-aid/requests/{REQ}/award-type"
 PREVIEW_URL = f"/api/financial-aid/requests/{REQ}/award-type/preview"

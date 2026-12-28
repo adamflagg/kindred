@@ -86,10 +86,10 @@ def test_add_carries_the_round_1_campminder_amount_to_the_service() -> None:
     casework = _stub()
     user = persona_user(PERSONA_REGISTRAR)
     with _client(user, casework) as client:
-        response = client.post("/api/financial-aid/requests/2027/additions", json={**ITEM, "round1_campminder": 2258})
+        response = client.post("/api/financial-aid/requests/2027/additions", json={**ITEM, "round1_campminder": 2200})
     assert response.status_code == 201
     casework.add_request.assert_awaited_once_with(
-        2027, 1000007, 1000071, 1000501, 600.0, "Retreat", user.email, round1_campminder=2258.0
+        2027, 1000007, 1000071, 1000501, 600.0, "Retreat", user.email, round1_campminder=2200.0
     )
 
 

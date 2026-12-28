@@ -104,7 +104,7 @@ def test_a_round_1_recorded_at_campminders_amount_never_waits_for_tonights_sync(
     late = datetime(2027, 3, 10, 18, 0, tzinfo=UTC)
     synced = datetime(2027, 3, 9, 9, 0, tzinfo=UTC)
     added = RoundState(
-        round=1, posted=True, locked_amount=Decimal(2258), locked_at=late, lock_source="campminder_added"
+        round=1, posted=True, locked_amount=Decimal(2200), locked_at=late, lock_source="campminder_added"
     )
     assert _awaiting(added, synced) is False
     assert _awaiting(added, None) is False

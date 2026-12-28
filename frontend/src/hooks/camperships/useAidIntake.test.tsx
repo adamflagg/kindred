@@ -112,7 +112,7 @@ describe('the writes refresh every read they move', () => {
       session_cm_id: 1000103,
       ask: 2500,
       reason: 'Assessed by phone',
-      round1_campminder: 2258,
+      round1_campminder: 2200,
     }
     await act(() => result.current.mutateAsync({ year: 2027, body }))
     expect(lastCall()[0]).toBe('/api/financial-aid/requests/2027/additions')

@@ -122,10 +122,10 @@ describe('the Session column (§14: tiny everywhere)', () => {
 // Final audit D-E2: a money cell can be cut in its narrow column, so it carries its full figure.
 describe('a money cell title', () => {
   it('titles the Ask with the figure as it reads, whole dollars (D74, amended 2026-12-24)', () => {
-    const row = gridRow({ rounds: [roundOut(1, 'posted', { ask: 6866.41 })] })
+    const row = gridRow({ rounds: [roundOut(1, 'posted', { ask: 6800.41 })] })
     render(<Grid rows={[row]} />)
-    const cells = screen.getAllByText('$6,866').map((el) => el.closest('td'))
-    expect(cells[0]).toHaveAttribute('title', '$6,866')
+    const cells = screen.getAllByText('$6,800').map((el) => el.closest('td'))
+    expect(cells[0]).toHaveAttribute('title', '$6,800')
   })
 })
 

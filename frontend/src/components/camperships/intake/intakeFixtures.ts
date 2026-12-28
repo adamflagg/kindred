@@ -132,7 +132,7 @@ export const OLIVIA = row({
   look_reasons: ['session_unclear'],
 })
 
-/** Riley: registration only, $2,500 asked, CampMinder posted $2,258 on Session 3 with no request. */
+/** Riley: registration only, $2,500 asked, CampMinder posted $2,200 on Session 3 with no request. */
 export const RILEY = row({
   key: '1000004:1000041',
   household_cm_id: 1000004,
@@ -143,9 +143,9 @@ export const RILEY = row({
   registration_only: true,
   registration_ask: { amount: 2500, on: '2026-11-12' },
   enrolled_session_cm_ids: [S3],
-  campminder_aid: [{ session_cm_id: S3, amount: 2258, posted_on: '2027-02-20', on_request: false }],
+  campminder_aid: [{ session_cm_id: S3, amount: 2200, posted_on: '2027-02-20', on_request: false }],
   why_not: 'registration_only',
-  gap_sessions: [{ session_cm_id: S3, program_key: 'summer', campminder_amount: 2258 }],
+  gap_sessions: [{ session_cm_id: S3, program_key: 'summer', campminder_amount: 2200 }],
   can_add: true,
   needs_look: true,
   look_reasons: ['campminder_aid'],
@@ -257,11 +257,11 @@ export function formsRead(rows: FormIntakeRowOut[] = ROWS_2027, year = 2027): Fo
     },
     sessions: SESSIONS,
     grants_waiting_for_camper: 2,
-    campminder_aid_on_no_request: 2258,
+    campminder_aid_on_no_request: 2200,
   }
 }
 
-/** Season 2026's D170 line opened: Lucas (registration only, $2,258 on Session 3) and a Family Camp household. */
+/** Season 2026's D170 line opened: Lucas (registration only, $2,200 on Session 3) and a Family Camp household. */
 export const LUCAS = row({
   key: '1000011:1000111',
   household_cm_id: 1000011,
@@ -272,9 +272,9 @@ export const LUCAS = row({
   registration_only: true,
   registration_ask: { amount: 2500, on: null },
   enrolled_session_cm_ids: [S3],
-  campminder_aid: [{ session_cm_id: S3, amount: 2258, posted_on: '2026-03-09', on_request: false }],
+  campminder_aid: [{ session_cm_id: S3, amount: 2200, posted_on: '2026-03-09', on_request: false }],
   why_not: 'registration_only',
-  gap_sessions: [{ session_cm_id: S3, program_key: 'summer', campminder_amount: 2258 }],
+  gap_sessions: [{ session_cm_id: S3, program_key: 'summer', campminder_amount: 2200 }],
   can_add: true,
   needs_look: true,
   look_reasons: ['campminder_aid'],
@@ -288,10 +288,10 @@ export const OKAFOR_HH = row({
   camper_name: '',
   filed: false,
   enrolled_session_cm_ids: [FC2, WFC],
-  campminder_aid: [{ session_cm_id: FC2, amount: 458, posted_on: '2025-10-04', on_request: false }],
+  campminder_aid: [{ session_cm_id: FC2, amount: 450, posted_on: '2025-10-04', on_request: false }],
   why_not: 'enrolled_no_request',
   gap_sessions: [
-    { session_cm_id: FC2, program_key: 'family_camp', campminder_amount: 458 },
+    { session_cm_id: FC2, program_key: 'family_camp', campminder_amount: 450 },
     { session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null },
   ],
   can_add: true,
@@ -302,7 +302,7 @@ export const OKAFOR_HH = row({
 export function aidOnNoRequestRead(): AidOnNoRequestResponse {
   return {
     year: 2026,
-    total: 2716,
+    total: 2650,
     families: 2,
     sessions: SESSIONS,
     lines: [
@@ -315,14 +315,14 @@ export function aidOnNoRequestRead(): AidOnNoRequestResponse {
         camper_name: 'Lucas Garcia',
         session_cm_id: S3,
         pool: 'camp_pool',
-        amount: 2258,
+        amount: 2200,
         posted_on: '2026-03-09',
         prefill: {
           household_cm_id: 1000011,
           person_cm_id: 1000111,
           session_cm_id: S3,
-          ask: 2258,
-          round1_campminder: 2258,
+          ask: 2200,
+          round1_campminder: 2200,
         },
         can_add: true,
         gap_sessions: LUCAS.gap_sessions ?? [],
@@ -336,14 +336,14 @@ export function aidOnNoRequestRead(): AidOnNoRequestResponse {
         camper_name: '',
         session_cm_id: FC2,
         pool: 'weekend_pool',
-        amount: 458,
+        amount: 450,
         posted_on: '2025-10-04',
         prefill: {
           household_cm_id: 1000013,
           person_cm_id: 0,
           session_cm_id: FC2,
-          ask: 458,
-          round1_campminder: 458,
+          ask: 450,
+          round1_campminder: 450,
         },
         can_add: true,
         gap_sessions: OKAFOR_HH.gap_sessions ?? [],

@@ -522,7 +522,7 @@ async def test_the_ask_history_read_is_the_seasons_camper_ask_field_only() -> No
             id="ask000000000001",
             person_cm_id=1000011,
             field_cm_id=28906,
-            amount=585,
+            amount=600,
             source_changed_at="2027-10-01T17:02:11.000+00:00",
             observed_at=datetime(2027, 10, 2, 4, 0, tzinfo=UTC),
             created=datetime(2027, 10, 2, 4, 0, 1, 250000),
@@ -531,7 +531,7 @@ async def test_the_ask_history_read_is_the_seasons_camper_ask_field_only() -> No
     pb = MagicMock()
     pb.collection.return_value = handle
     (row,) = await FinancialAidIntakeRepository(pb).fetch_registration_ask_history(2027)
-    assert (row.person_cm_id, row.amount, row.source_changed_at) == (1000011, 585.0, "2027-10-01T17:02:11.000+00:00")
+    assert (row.person_cm_id, row.amount, row.source_changed_at) == (1000011, 600.0, "2027-10-01T17:02:11.000+00:00")
     assert (row.observed_at, row.created) == ("2027-10-02 04:00:00.000Z", "2027-10-02 04:00:01.250Z")
     pb.collection.assert_called_with("aid_registration_ask_history")
     params = handle.get_full_list.call_args.kwargs["query_params"]

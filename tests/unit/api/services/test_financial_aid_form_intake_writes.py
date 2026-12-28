@@ -50,11 +50,11 @@ def camp_line(txn: int, household: int, amount: str, *, session: int, person: in
 
 
 def liam_store() -> FakeAidStore:
-    """Liam Garcia's family never filed the aid form; CampMinder posted $2,258 of camp aid on his Session 2."""
+    """Liam Garcia's family never filed the aid form; CampMinder posted $2,200 of camp aid on his Session 2."""
     store = make_store(attendees=enrolled(LIAM, LIAM_HOUSEHOLD, SESSION_2))
     store.camp_lines = [
         camp_line(59000001, LIAM_HOUSEHOLD, "2000", session=SESSION_2, person=LIAM, day=20),
-        camp_line(59000002, LIAM_HOUSEHOLD, "258", session=SESSION_2, person=LIAM, day=27),
+        camp_line(59000002, LIAM_HOUSEHOLD, "200", session=SESSION_2, person=LIAM, day=27),
     ]
     return store
 
@@ -63,7 +63,7 @@ def liam_store() -> FakeAidStore:
 async def test_recording_campminders_money_writes_the_request_and_its_posted_round_1_in_one_operation() -> None:
     store = liam_store()
     out = await FinancialAidCaseworkService(store).add_request(
-        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2258.0
+        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2200.0
     )
 
     assert len(store.operations) == 1
@@ -75,12 +75,12 @@ async def test_recording_campminders_money_writes_the_request_and_its_posted_rou
         ("aid_decisions", "post"),
     ]
     (event,) = store.decision_events
-    assert (event.request_id, event.round, event.kind, event.amount) == (out.request.id, 1, "post", Decimal(2258))
+    assert (event.request_id, event.round, event.kind, event.amount) == (out.request.id, 1, "post", Decimal(2200))
     assert (event.lock_source, event.actor) == ("campminder_added", ACTOR)
     assert event.effective_on == date(YEAR, 2, 27)  # the posting's day: its latest line
     state = fold_rounds(store.decision_events)[out.request.id][1]
-    assert (state.posted, state.locked_amount) == (True, Decimal(2258))
-    assert out.addition.round1_posted == 2258.0
+    assert (state.posted, state.locked_amount) == (True, Decimal(2200))
+    assert out.addition.round1_posted == 2200.0
     assert out.request.ask.effective == "2500.00"  # the ask stays what staff typed
 
 
@@ -98,8 +98,8 @@ async def test_unticked_adds_the_request_only() -> None:
 @pytest.mark.parametrize(
     ("amount", "words"),
     [
-        (2000.0, r"\$2,258 on no request for that camper and session, not \$2,000"),
-        (2258.01, r"not \$2,258\.01"),
+        (2000.0, r"\$2,200 on no request for that camper and session, not \$2,000"),
+        (2200.01, r"not \$2,200\.01"),
     ],
 )
 async def test_an_amount_that_is_not_campminders_is_refused_and_writes_nothing(amount: float, words: str) -> None:
@@ -117,7 +117,7 @@ async def test_no_campminder_money_on_no_request_is_refused() -> None:
     store.camp_lines = []
     with pytest.raises(CaseworkValidationError, match="no aid on no request for that camper and session"):
         await FinancialAidCaseworkService(store).add_request(
-            YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2258.0
+            YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2200.0
         )
     assert store.operations == []
 
@@ -141,13 +141,13 @@ async def test_money_already_on_a_request_is_not_on_no_request() -> None:
 async def test_a_bulk_load_records_round_1_per_item_and_never_twice_for_one_family_x_session() -> None:
     store = liam_store()
     casework = FinancialAidCaseworkService(store)
-    item = AdditionItem(LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "", round1_campminder=2258.0)
+    item = AdditionItem(LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "", round1_campminder=2200.0)
     dry = await casework.add_requests(YEAR, [item], "sitting", ACTOR, dry_run=True)
-    assert (dry.written, dry.items[0].ok, dry.items[0].round1_campminder) == (False, True, 2258.0)
+    assert (dry.written, dry.items[0].ok, dry.items[0].round1_campminder) == (False, True, 2200.0)
     assert store.operations == []
     wrong = await casework.add_requests(YEAR, [replace(item, round1_campminder=1.0)], "sitting", ACTOR, dry_run=True)
     assert not wrong.items[0].ok
-    assert "CampMinder shows $2,258 on no request" in wrong.items[0].error
+    assert "CampMinder shows $2,200 on no request" in wrong.items[0].error
     assert wrong.items[0].error.endswith("not $1")
     # A sibling in the same session (follow-up A, coordinator ruling): the money is credited to Liam, so it is his to
     # record, never his sibling's.
@@ -162,7 +162,7 @@ async def test_a_bulk_load_records_round_1_per_item_and_never_twice_for_one_fami
     done = await casework.add_requests(YEAR, [item], "sitting", ACTOR, dry_run=False)
     assert done.written
     (event,) = store.decision_events
-    assert (event.amount, event.lock_source) == (Decimal(2258), "campminder_added")
+    assert (event.amount, event.lock_source) == (Decimal(2200), "campminder_added")
 
 
 @pytest.mark.asyncio
@@ -171,7 +171,7 @@ async def test_a_recorded_round_1_is_undone_like_any_posted_round_before_remove(
     store = liam_store()
     casework = FinancialAidCaseworkService(store)
     out = await casework.add_request(
-        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2258.0
+        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2200.0
     )
     with pytest.raises(CaseworkValidationError, match="Round 1 is posted: undo Posted first"):
         await casework.retire_addition(YEAR, out.addition.id, "Entered in error", ACTOR)
@@ -210,10 +210,10 @@ async def test_recording_campminders_money_moves_it_from_the_d170_line_into_comm
         return off.amount
 
     before = await _service(season).budget(YEAR)
-    assert d170(camp_pool(before)) == 2258.0
+    assert d170(camp_pool(before)) == 2200.0
 
     out = await FinancialAidCaseworkService(casework_store).add_request(
-        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2258.0
+        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2200.0
     )
     # What the one operation wrote, as the decisions service reads it back.
     season.applications.extend(casework_store.applications.values())
@@ -223,9 +223,9 @@ async def test_recording_campminders_money_moves_it_from_the_d170_line_into_comm
 
     after = await _service(season).budget(YEAR)
     pool_before, pool_after = camp_pool(before), camp_pool(after)
-    assert figure(pool_after.total.posted) - figure(pool_before.total.posted) == pytest.approx(2258.0)
-    assert figure(pool_after.total.committed) - figure(pool_before.total.committed) == pytest.approx(2258.0)
-    assert figure(after.total.total.posted) - figure(before.total.total.posted) == pytest.approx(2258.0)
+    assert figure(pool_after.total.posted) - figure(pool_before.total.posted) == pytest.approx(2200.0)
+    assert figure(pool_after.total.committed) - figure(pool_before.total.committed) == pytest.approx(2200.0)
+    assert figure(after.total.total.posted) - figure(before.total.total.posted) == pytest.approx(2200.0)
     assert d170(pool_after) == 0.0
     assert d170(after.total) == 0.0
 
@@ -281,16 +281,16 @@ async def test_after_undo_posted_and_remove_the_campminder_money_is_back_on_d170
         return drill.total, [(x.household_cm_id, x.session_cm_id, x.amount) for x in drill.lines], amber
 
     before = await _service(season).budget(YEAR)
-    assert d170(camp_pool(before)) == 2258.0
-    assert await form_intake() == (2258.0, [(LIAM_HOUSEHOLD, SESSION_2, 2258.0)], [2258.0])
+    assert d170(camp_pool(before)) == 2200.0
+    assert await form_intake() == (2200.0, [(LIAM_HOUSEHOLD, SESSION_2, 2200.0)], [2200.0])
 
     # 1. Add a Request… with the box ticked: the money counts in Posted and leaves D170.
     out = await casework.add_request(
-        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2258.0
+        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2200.0
     )
     mirror()
     added = await _service(season).budget(YEAR)
-    assert camp_pool(added).total.posted == pytest.approx((camp_pool(before).total.posted or 0) + 2258.0)
+    assert camp_pool(added).total.posted == pytest.approx((camp_pool(before).total.posted or 0) + 2200.0)
     assert (d170(camp_pool(added)), d170(added.total)) == (0.0, 0.0)
     assert await form_intake() == (0.0, [], [])
 
@@ -315,14 +315,14 @@ async def test_after_undo_posted_and_remove_the_campminder_money_is_back_on_d170
 
     removed = await _service(season).budget(YEAR)
     assert camp_pool(removed).total.posted == pytest.approx(camp_pool(before).total.posted or 0)
-    assert (d170(camp_pool(removed)), d170(removed.total)) == (2258.0, 2258.0)
-    assert await form_intake() == (2258.0, [(LIAM_HOUSEHOLD, SESSION_2, 2258.0)], [2258.0])
+    assert (d170(camp_pool(removed)), d170(removed.total)) == (2200.0, 2200.0)
+    assert await form_intake() == (2200.0, [(LIAM_HOUSEHOLD, SESSION_2, 2200.0)], [2200.0])
 
     # And it can be added again, recording the money once more.
     again = await casework.add_request(
-        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed again", ACTOR, round1_campminder=2258.0
+        YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 2500.0, "Assessed again", ACTOR, round1_campminder=2200.0
     )
-    assert again.addition.round1_posted == 2258.0
+    assert again.addition.round1_posted == 2200.0
 
 
 # -- Follow-up A (coordinator ruling): the guard takes the camper's own money, never the family x session's -----------

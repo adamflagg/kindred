@@ -94,7 +94,7 @@ def test_the_household_builder_passes_its_season_to_the_resolver(year: int, expe
     ("typed", "why"),
     [
         pytest.param(
-            (585.0, "2027-10-01T17:02:11.000+00:00"), ("enrolled_no_request", None), id="typed-at-twrs-registration"
+            (600.0, "2027-10-01T17:02:11.000+00:00"), ("enrolled_no_request", None), id="typed-at-twrs-registration"
         ),
         pytest.param(
             (4000.0, "2026-11-12T18:00:00.000+00:00"),

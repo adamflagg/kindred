@@ -493,10 +493,10 @@ describe('a budget link opens every request in its round (end to end; final revi
 /** D170 (2026): CampMinder aid on no request, on the total and on pool_b. */
 function withNoRequestAid() {
   const out = structuredClone(BUDGET)
-  out.total.below.campminder_aid_off_requests = { amount: 3783, families: 4 }
+  out.total.below.campminder_aid_off_requests = { amount: 3750, families: 4 }
   for (const pool of out.pools) {
     pool.below.campminder_aid_off_requests =
-      pool.pool === 'pool_b' ? { amount: 1067, families: 1 } : { amount: 0, families: 0 }
+      pool.pool === 'pool_b' ? { amount: 1100, families: 1 } : { amount: 0, families: 0 }
   }
   return out
 }
@@ -514,7 +514,7 @@ describe('CampMinder aid on no request (D170)', () => {
     const line = lines[2]
     expect(line).toMatchObject({
       label: 'CampMinder aid on no request',
-      amount: 3783,
+      amount: 3750,
       count: null,
       families: 4,
       note: 'posted in CampMinder, on no request',
@@ -539,7 +539,7 @@ describe('CampMinder aid on no request (D170)', () => {
   it("shows a pool's own share after its outside grants", () => {
     const lines = belowTheLine(withNoRequestAid(), 'pool_b', LIVE)
     expect(lines.map((l) => l.key)).toEqual(['grants', 'campminder_off_requests', 'held'])
-    expect(lines[1]).toMatchObject({ amount: 1067, families: 1 })
+    expect(lines[1]).toMatchObject({ amount: 1100, families: 1 })
   })
 
   it('has no line where the read sends none (any season but 2026, a past date)', () => {

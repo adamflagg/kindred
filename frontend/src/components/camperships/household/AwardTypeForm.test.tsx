@@ -31,16 +31,16 @@ vi.mock('../../../hooks/camperships/useAidAwardTypePreview', () => ({
           ? { round1_before: null, round1_after: null, label: 'Unpriced type' }
           : typeKey === 'full_cost_type'
             ? {
-                round1_before: 446,
-                round1_after: 1575,
+                round1_before: 450,
+                round1_after: 1600,
                 label: 'Full-cost type',
-                extra_amount: 75,
+                extra_amount: 100,
                 cost: 6800,
                 outside_grants: 5300,
                 allows_appeal: false,
                 counts_toward_budget: true,
               }
-            : { round1_before: 446, round1_after: 446, label: null },
+            : { round1_before: 450, round1_after: 450, label: null },
     }
   },
 }))
@@ -49,7 +49,7 @@ const TYPES = [
   {
     key: 'full_cost_type',
     label: 'Full-cost type',
-    extra_amount: 75,
+    extra_amount: 100,
     allows_appeal: false,
     counts_toward_budget: true,
   },
@@ -83,11 +83,11 @@ describe('AwardTypeForm', () => {
     ])
   })
 
-  it('says what saving does, from the pricing path: "If you save: Round 1 becomes $1,575, was $446"', async () => {
+  it('says what saving does, from the pricing path: "If you save: Round 1 becomes $1,600, was $450"', async () => {
     renderForm()
     await chooseAid('Award type', 'Full-cost type')
     expect(screen.getByTestId('award-type-lead')).toHaveTextContent(
-      'If you save: Round 1 becomes $1,575, was $446'
+      'If you save: Round 1 becomes $1,600, was $450'
     )
     expect(asked).toHaveBeenLastCalledWith('reqemma00000001', 'full_cost_type')
   })
@@ -143,7 +143,7 @@ describe('AwardTypeForm', () => {
         key: 'full_cost_type',
         label: 'Full-cost type',
         kind: 'full_cost',
-        extra_amount: 75,
+        extra_amount: 100,
       },
     })
     expect(aidPicked('Award type')).toBe('Full-cost type')
@@ -162,7 +162,7 @@ describe('AwardTypeForm', () => {
         key: 'full_cost_type',
         label: 'Full-cost type',
         kind: 'full_cost',
-        extra_amount: 75,
+        extra_amount: 100,
       },
     })
     await userEvent.type(screen.getByLabelText('Note'), 'Again')

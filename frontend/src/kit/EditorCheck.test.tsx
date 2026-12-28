@@ -1,5 +1,5 @@
 /**
- * A checkbox in an editor (design-language rule 14, amended): Add a Request…'s "Record CampMinder's $2,258 as Round
+ * A checkbox in an editor (design-language rule 14, amended): Add a Request…'s "Record CampMinder's $2,200 as Round
  * 1, posted", checked by default. It keeps the editor field grammar: a caption in the label column, then a 30px row
  * holding the box and its sentence at 13.5px. The sentence is a real label, so a click on it checks the box. Switched
  * off, it stays on screen, dimmed (rule 14: shown off, never hidden).
@@ -25,7 +25,7 @@ function Harness({ off = false, onChange }: { off?: boolean; onChange?: (v: bool
           onChange?.(v)
         }}
       >
-        Record CampMinder's $2,258 as Round 1, posted (Mar 9)
+        Record CampMinder's $2,200 as Round 1, posted (Mar 9)
       </EditorCheck>
     </EditorGrid>
   )
@@ -37,7 +37,7 @@ describe('EditorCheck', () => {
     const grid = screen.getByTestId('aid-editor-grid')
     expect(grid.children).toHaveLength(2)
     expect(grid.children[0]).toHaveTextContent('Round 1')
-    const box = screen.getByRole('checkbox', { name: /Record CampMinder's \$2,258/ })
+    const box = screen.getByRole('checkbox', { name: /Record CampMinder's \$2,200/ })
     const row = box.closest('label') as HTMLElement
     expect(row).toHaveClass('h-[30px]', 'text-[13.5px]', 'items-center', 'cursor-pointer')
     expect(box).toHaveClass('accent-primary')

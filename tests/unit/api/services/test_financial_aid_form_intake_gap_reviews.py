@@ -189,7 +189,7 @@ async def test_a_household_row_is_reviewed_and_its_other_reasons_stay() -> None:
     store.fa_rows = [fa_row(ADA, OKAFOR, fc="Family Camp 3", fc_ask=900.0, total_gross_income=85000.0)]
     register(store, ADA, OKAFOR, FAMILY_CAMP_3, day="2026-11-05")
     register(store, ADA, OKAFOR, FAMILY_CAMP_6, day="2027-01-05")
-    store.camp_lines = [camp(59000002, OKAFOR, "458", session=FAMILY_CAMP_6)]
+    store.camp_lines = [camp(59000002, OKAFOR, "450", session=FAMILY_CAMP_6)]
     await build(store)
     household = await _row(store, OKAFOR, 0)
     assert household.look_reasons == ["campminder_aid", "enrolled_no_request"]
