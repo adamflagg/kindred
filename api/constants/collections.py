@@ -63,6 +63,9 @@ CUSTOM_FIELD_DEFS = "custom_field_defs"
 LODGING_AREAS = "lodging_areas"
 LODGING_UNITS = "lodging_units"
 LODGING_UNIT_ALIASES = "lodging_unit_aliases"
+# Which cabin each typed name means, one line per season and name. The Go sync
+# writes it; no page reads it yet (kindred#2762).
+LODGING_NAME_MEANINGS = "lodging_name_meanings"
 LODGING_AVAILABILITY = "lodging_availability"
 LODGING_ASSIGNMENTS = "lodging_assignments"
 LODGING_ASSIGNMENT_HISTORY = "lodging_assignment_history"

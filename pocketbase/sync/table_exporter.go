@@ -76,6 +76,7 @@ var SyncJobToCollections = map[string][]string{
 	// appears in GetReadableYearExports(), and lodging_medical_narrative_test.go asserts that.
 	"lodging_assignments": {
 		"lodging_assignments", "lodging_assignment_history", "lodging_ingest_issues",
+		"lodging_name_meanings",
 	},
 	"staff_skills":               {"staff_skills"},
 	"financial_aid_applications": {"financial_aid_applications"},

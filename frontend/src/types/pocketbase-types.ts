@@ -88,6 +88,7 @@ export const Collections = {
   LodgingFriendGroupMembers: 'lodging_friend_group_members',
   LodgingFriendGroups: 'lodging_friend_groups',
   LodgingIngestIssues: 'lodging_ingest_issues',
+  LodgingNameMeanings: 'lodging_name_meanings',
   LodgingSessionStatus: 'lodging_session_status',
   LodgingSlotMerges: 'lodging_slot_merges',
   LodgingUnitAliases: 'lodging_unit_aliases',
@@ -2146,6 +2147,24 @@ export type LodgingIngestIssuesRecord<Tcandidate_session_cm_ids = unknown> = {
   year: number
 }
 
+export const LodgingNameMeaningsKindOptions = {
+  units: 'units',
+  building: 'building',
+  ambiguous: 'ambiguous',
+} as const
+export type LodgingNameMeaningsKindOptions =
+  (typeof LodgingNameMeaningsKindOptions)[keyof typeof LodgingNameMeaningsKindOptions]
+export type LodgingNameMeaningsRecord<Tunit_codes = unknown> = {
+  building_code?: string
+  created: IsoAutoDateString
+  id: string
+  kind: LodgingNameMeaningsKindOptions
+  lookup_key: string
+  unit_codes?: null | Tunit_codes
+  updated: IsoAutoDateString
+  year: number
+}
+
 export const LodgingSessionStatusStatusOptions = {
   active: 'active',
   cancelled: 'cancelled',
@@ -3137,6 +3156,10 @@ export type LodgingIngestIssuesResponse<
   Tcandidate_session_cm_ids = unknown,
   Texpand = unknown,
 > = Required<LodgingIngestIssuesRecord<Tcandidate_session_cm_ids>> & BaseSystemFields<Texpand>
+export type LodgingNameMeaningsResponse<Tunit_codes = unknown, Texpand = unknown> = Required<
+  LodgingNameMeaningsRecord<Tunit_codes>
+> &
+  BaseSystemFields<Texpand>
 export type LodgingSessionStatusResponse<Texpand = unknown> = Required<LodgingSessionStatusRecord> &
   BaseSystemFields<Texpand>
 export type LodgingSlotMergesResponse<Texpand = unknown> = Required<LodgingSlotMergesRecord> &
@@ -3312,6 +3335,7 @@ export type CollectionRecords = {
   lodging_friend_group_members: LodgingFriendGroupMembersRecord
   lodging_friend_groups: LodgingFriendGroupsRecord
   lodging_ingest_issues: LodgingIngestIssuesRecord
+  lodging_name_meanings: LodgingNameMeaningsRecord
   lodging_session_status: LodgingSessionStatusRecord
   lodging_slot_merges: LodgingSlotMergesRecord
   lodging_unit_aliases: LodgingUnitAliasesRecord
@@ -3430,6 +3454,7 @@ export type CollectionResponses = {
   lodging_friend_group_members: LodgingFriendGroupMembersResponse
   lodging_friend_groups: LodgingFriendGroupsResponse
   lodging_ingest_issues: LodgingIngestIssuesResponse
+  lodging_name_meanings: LodgingNameMeaningsResponse
   lodging_session_status: LodgingSessionStatusResponse
   lodging_slot_merges: LodgingSlotMergesResponse
   lodging_unit_aliases: LodgingUnitAliasesResponse

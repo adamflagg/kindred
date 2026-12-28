@@ -55,6 +55,7 @@ from api.constants.collections import (
     LODGING_ASSIGNMENT_HISTORY,
     LODGING_ASSIGNMENTS,
     LODGING_ASSIGNMENTS_DRAFT,
+    LODGING_NAME_MEANINGS,
     NORMALIZED_MAPPINGS,
     ORIGINAL_BUNK_REQUESTS,
     PERSON_CUSTOM_VALUES,
@@ -103,6 +104,7 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
             LODGING_ASSIGNMENT_HISTORY,
             "lodging_ingest_issues",
             "lodging_field_mappings",
+            LODGING_NAME_MEANINGS,
         }
     ),
     "staff_skills": frozenset({"staff_skills"}),

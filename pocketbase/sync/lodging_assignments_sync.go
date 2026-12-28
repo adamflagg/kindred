@@ -201,6 +201,18 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 
 	slog.Info("Starting lodging assignment ingest", "year", year, "dry_run", s.DryRun)
 
+	// Before the year guard below: a synced season without cabins of its own
+	// still needs its list, from another season's. Only for a synced season, so
+	// a replay never starts an old one. A failure fails the run (Stats.Errors)
+	// but not the placements, which never read the list. The lines are not
+	// counted: Created and Updated are placements, and staff see them.
+	if !s.DryRun && slices.Contains(s.sweepSeasons(), year) {
+		if _, listErr := RefreshNameMeanings(s.App, []int{year}); listErr != nil {
+			s.Stats.Errors++
+			slog.Error("lodging_assignments_sync: the cabin name list was not refreshed", "year", year, "error", listErr)
+		}
+	}
+
 	var err error
 	if s.resolver, err = NewAliasResolver(s.App); err != nil {
 		return fmt.Errorf("building alias resolver: %w", err)
@@ -224,6 +236,13 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		} else {
 			slog.Warn("lodging_assignments_sync: skipping -- no lodging registry has ever been loaded for this season",
 				"year", year)
+		}
+		// The name list above may have changed, and the run's own checkpoint is
+		// past this return.
+		if !s.DryRun {
+			if cpErr := s.forceWALCheckpoint(); cpErr != nil {
+				slog.Warn("WAL checkpoint failed", "error", cpErr)
+			}
 		}
 		s.SyncSuccessful = true
 		return nil
