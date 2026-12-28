@@ -85,10 +85,17 @@ export function LoadingBlock({
   )
 }
 
+const LINE_INK = {
+  muted: 'text-muted-foreground',
+  error: 'text-red-700 dark:text-red-300',
+  inherit: '',
+} as const
+
 /**
  * One line standing in for something small: a note inside a card, a list in a picker, a row's fold. A region on its own
  * (a page, a tab, a dialog's body, a table) is a panel instead. `loading` puts a small mark before the words, `small`
- * is the 12px size, and `className` is placement only.
+ * is the 12px size, `inherit` takes the ink of the words around it (on a coloured ground, where grey is too weak), and
+ * `className` is placement only.
  */
 export function StateLine({
   tone = 'muted',
@@ -100,7 +107,7 @@ export function StateLine({
   testId,
   children,
 }: {
-  tone?: 'muted' | 'error'
+  tone?: keyof typeof LINE_INK
   small?: boolean
   loading?: boolean
   as?: 'p' | 'div' | 'span' | 'li'
@@ -110,7 +117,7 @@ export function StateLine({
   children: ReactNode
 }) {
   const Tag = as
-  const look = `${tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'} ${small ? 'text-xs' : KIT_BODY}`
+  const look = `${LINE_INK[tone]} ${small ? 'text-xs' : KIT_BODY}`
   return (
     <Tag
       className={join(look, loading && 'flex items-center gap-2', className)}

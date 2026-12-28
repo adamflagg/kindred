@@ -185,15 +185,13 @@ export const entries: KitEntry[] = [
       'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
       'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
       'frontend/src/components/SolverDebugImpossibilityModal.tsx',
+      'frontend/src/components/SolverDiagnosticsModal.tsx',
       'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
       'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
       'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
     ],
     'final'
   ),
-  look('diagnostics', ['table.lodging'], 'solver diagnostics in the raw stone palette', [
-    'frontend/src/components/SolverDiagnosticsModal.tsx',
-  ]),
   look(
     'requestGrid',
     ['table.permissions-grid'],

@@ -333,7 +333,6 @@ const NEAREST_KIND: ReadonlyArray<
       'inkLinkSm',
       'primaryLinkXsCancellationVelocity',
       'plainTextXs',
-      'stoneNameRed',
       'detailsFoldRow',
       'nameLinkCut',
       'dottedNameLink',
@@ -507,10 +506,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   foldRowIconXs: {
     origin: [c('LockGroupPanel.tsx')],
     note: 'icon face drawn in Summer (LockGroupPanel)',
-  },
-  stoneNameRed: {
-    origin: [c('PostValidationResultsModal.tsx')],
-    note: 'text or link face drawn in Summer (PostValidationResultsModal)',
   },
   detailsFoldRow: {
     origin: [c('PostValidationResultsModal.tsx'), c('PreValidationResultsModal.tsx')],

@@ -21,6 +21,7 @@ import {
   KIT_BAND,
   KIT_BAND_BORDER,
   KIT_BAND_EDGE,
+  KIT_BAND_STOP,
   KIT_BAND_WARN,
   KIT_OK_BG,
   KIT_OK_INK,
@@ -153,6 +154,18 @@ export const KIT_AMBER_NOTE = HH_AMBER_NOTE
  * warn band (`KIT_BAND_WARN`) with its amber border, and `KIT_WARN_INK` for the line's bold lead.
  */
 export const KIT_WARN_LINE = `${KIT_BAND_WARN} rounded-lg border border-amber-300 dark:border-amber-800`
+/** The strip and the count of a list a check found: `ListCard`, and `DisclosureDetails` where the list folds. */
+export const LIST_STRIP = {
+  /** Somebody must act on it. */
+  stop: { strip: KIT_BAND_STOP, chip: 'red' },
+  /** It asks for a look. */
+  warn: { strip: KIT_BAND_WARN, chip: 'amber' },
+  /** It only tells. */
+  plain: { strip: 'bg-muted/60', chip: 'stone' },
+} as const
+/** The same line for what blocks: Check Bunking's "8 campers need bunk assignment". */
+export const KIT_STOP_LINE = `${KIT_BAND_STOP} rounded-lg border border-red-300 dark:border-red-800`
+export const KIT_STOP_INK = 'text-red-800 dark:text-red-200'
 export const KIT_WARN_INK = 'text-amber-800 dark:text-amber-200'
 
 // ── Pills, badges ──
@@ -354,7 +367,16 @@ export const KIT_SEG_FLAG_ON = 'bg-amber-300 text-forest-900 dark:bg-amber-300 d
 export const KIT_SEG = KIT_SEG_WELL
 
 // ── Grid colour roles (§8–9; --cf-rule, --cf-band, --cf-ok-bg), defined beside the table in kitStyles ──
-export { KIT_BAND, KIT_BAND_EDGE, KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK, KIT_RULE, KIT_RULE_GROUP }
+export {
+  KIT_BAND,
+  KIT_BAND_EDGE,
+  KIT_BAND_STOP,
+  KIT_BAND_WARN,
+  KIT_OK_BG,
+  KIT_OK_INK,
+  KIT_RULE,
+  KIT_RULE_GROUP,
+}
 
 // ── Footnotes (§12; .cf-sup, .cf-notes) ──
 /** The footnote mark: 0.72em, raised, 500, muted (about 8.6px in a 12px header, 10px in a 14px cell). */

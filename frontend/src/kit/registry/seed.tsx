@@ -1,4 +1,14 @@
-import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  Copy,
+  History,
+  Info,
+  ListTodo,
+  Pencil,
+  Tent,
+} from 'lucide-react'
 import { createElement, useState } from 'react'
 
 import { BandTable } from '../BandTable'
@@ -700,17 +710,28 @@ export const entries: KitEntry[] = [
     'dialog.dialog-head',
     'dialog',
     'DialogHead',
-    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky)",
+    "a Modal's header: a serif title and a sentence on its tone's colour, which fades across the head (stop, warn, ok, note)",
     ['dialog.modal'],
     () => (
-      <DialogHead
-        titleId="dialog-head"
-        title="Change how they link?"
-        icon={AlertTriangle}
-        tone="warn"
-      >
-        Staff have already read these numbers.
-      </DialogHead>
+      <>
+        <DialogHead
+          titleId="dialog-head-stop"
+          title="Needs attention"
+          icon={AlertTriangle}
+          tone="stop"
+        >
+          3 families to contact
+        </DialogHead>
+        <DialogHead titleId="dialog-head-warn" title="Heads Up" icon={AlertTriangle} tone="warn">
+          2 things to review
+        </DialogHead>
+        <DialogHead titleId="dialog-head-ok" title="Ready to Run!" icon={CheckCircle2} tone="ok">
+          All requests look good
+        </DialogHead>
+        <DialogHead titleId="dialog-head-note" title="Searching" icon={Info} tone="note">
+          Finding valid bunk arrangements
+        </DialogHead>
+      </>
     )
   ),
   make(

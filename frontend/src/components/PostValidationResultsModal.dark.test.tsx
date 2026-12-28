@@ -1,0 +1,334 @@
+// Check Bunking in dark mode, in its own window and over the board (release check, 2026-12-26): its cards kept their light
+// colours, so the words and the labels on them could not be read.
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { unpairedLight } from '../test/unpairedLight'
+import { weakInk } from '../test/weakInk'
+import { PostCheckContents } from './PostValidationResultsModal'
+
+/** Its own window by default; the board's address puts the window over the board. */
+const at = vi.hoisted(() => ({ pathname: '/session/2/post-check' }))
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { name: 'Test User' } }),
+}))
+vi.mock('react-router', () => ({
+  useNavigate: () => vi.fn(),
+  useLocation: () => at,
+}))
+vi.mock('../providers/BunkRequestProvider', () => ({
+  BunkRequestProvider: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
+
+const stats = {
+  total_campers: 50,
+  assigned_campers: 48,
+  unassigned_campers: 2,
+  total_requests: 20,
+  satisfied_requests: 18,
+  request_satisfaction_rate: 0.9,
+  bunks_at_capacity: 4,
+  bunks_under_capacity: 0,
+  bunks_over_capacity: 1,
+  material_parent_requests: 12,
+  satisfied_material_parent_requests: 10,
+  material_parent_request_satisfaction_rate: 0.83,
+  campers_with_unsatisfied_material_parent_requests: 2,
+  best_effort_parent_requests: 8,
+  satisfied_best_effort_parent_requests: 5,
+  best_effort_parent_request_satisfaction_rate: 0.625,
+  mp_campers_total: 10,
+  mp_campers_with_all_satisfied: 6,
+  field_stats: {
+    share_bunk_with: { total: 10, satisfied: 9, satisfaction_rate: 0.9 },
+    do_not_share_with: { total: 4, satisfied: 2, satisfaction_rate: 0.6 },
+    bunking_notes: { total: 6, satisfied: 2, satisfaction_rate: 0.3 },
+  },
+  placed_by_area: {
+    girls: { placed: 40, enrolled: 65 },
+    boys: { placed: 85, enrolled: 85 },
+    all_gender: { placed: 9, enrolled: 10 },
+  },
+  mp_campers_entirely_impossible: [
+    {
+      cm_id: 500,
+      name: 'Bianca Quesada',
+      grade: 6,
+      gender: 'F',
+      reason_codes: ['cross_session'],
+      session_cm_id: 1000001,
+      honored_in_plan: false,
+      fully_honored: false,
+    },
+    {
+      cm_id: 501,
+      name: 'Quiana Voss',
+      grade: 5,
+      gender: 'F',
+      reason_codes: ['cross_session'],
+      session_cm_id: 1000001,
+      honored_in_plan: true,
+      fully_honored: false,
+      bunk_name: 'G-2',
+    },
+  ],
+  negative_request_violations_detail: [
+    {
+      requester_cm_id: '502',
+      requester_name: 'Cedric Lomax',
+      requester_grade: 7,
+      session_cm_id: '1000001',
+      target_name: 'Vikram Igwe',
+      bunk_name: 'B-1',
+    },
+  ],
+  priority_unsuccessfuls: [
+    {
+      requester_cm_id: '503',
+      requester_name: 'Tariq Castellanos',
+      requester_grade: 8,
+      session_cm_id: '1000001',
+      target_name: 'Katya Popescu',
+      raw_text: 'bunk with Katya',
+    },
+  ],
+  unsatisfied_material_parent_detail: [
+    {
+      requester_cm_id: '504',
+      requester_name: 'Thandiwe Dziedzic',
+      request_type: 'bunk_with',
+      target_name: 'Bianca Quesada',
+      requester_bunk_name: 'G-3',
+    },
+  ],
+}
+
+const issue = (
+  type: string,
+  severity: string,
+  message: string,
+  details?: Record<string, unknown>
+) => ({ type, severity, message, ...(details ? { details } : {}) })
+
+const issues = [
+  issue('capacity_violation', 'error', 'Bunk B-1 is over capacity (14/12)', { bunk_name: 'B-1' }),
+  issue('age_spread_warning', 'warning', 'Bunk G-2 has a wide age spread', { bunk_name: 'G-2' }),
+  issue(
+    'grade_spread_warning',
+    'warning',
+    'Bunk B-1 has too many different grades (4 grades, max allowed: 3)',
+    {
+      bunk_name: 'B-1',
+    }
+  ),
+  issue('unassigned_camper', 'error', 'Katya Popescu (100) is not assigned to any bunk'),
+  issue('unassigned_camper', 'error', 'Tariq Castellanos (101) is not assigned to any bunk'),
+  issue(
+    'level_regression',
+    'warning',
+    'Vikram Igwe was in Level 3 last year but is now in Level 2 (regression of 1 level)'
+  ),
+  issue('campers_note', 'info', '3 campers have bunking requests but none were satisfied'),
+  issue('no_requests_satisfied', 'info', '2 campers have bunking requests but none were satisfied'),
+]
+
+const impossible = {
+  total_impossible: 1,
+  affected_campers: 1,
+  by_reason: {
+    cross_session: [{ request_id: 'r9' }],
+    malformed: [],
+    pair_no_shared_bunk: [{ request_id: 'r7' }, { request_id: 'r8' }],
+  },
+  flat: [],
+}
+
+function show(rate: number, report: unknown = impossible, scenarioId?: string) {
+  const { container } = render(
+    <PostCheckContents
+      sessionCmId={1000001}
+      sessionName="Session 2"
+      year={2026}
+      results={
+        {
+          statistics: { ...stats, material_parent_request_satisfaction_rate: rate },
+          validated_at: '2025-06-01T12:00:00Z',
+          issues,
+        } as never
+      }
+      {...(report !== null && { impossibilityReport: report as never })}
+      preCheckError={report === null}
+      hideCloseButton
+      {...(scenarioId !== undefined && { scenarioId })}
+    />
+  )
+  fireEvent.click(screen.getByText('Details by request source'))
+  return container
+}
+
+describe('Check Bunking in dark mode', () => {
+  it.each([0.9, 0.7, 0.3])('gives every card, word and label a dark colour (rate %s)', (rate) => {
+    const container = show(rate)
+    for (const heading of [
+      'Families to contact',
+      'Impossible by reason',
+      'Placed by gender',
+      'Cabins to review',
+      'Other issues',
+    ])
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(unpairedLight(container)).toEqual([])
+  })
+
+  it('gives the line about a missing Pre-Check a dark colour', () => {
+    const container = show(0.9, null)
+    expect(screen.getByText(/Pre-check unavailable/)).toBeInTheDocument()
+    expect(unpairedLight(container)).toEqual([])
+  })
+})
+
+// The owner looked at it (Dec 27): "impossible by reason, in light mode text count is also hard to read".
+describe('Check Bunking, its words and counts in light mode', () => {
+  it.each([0.9, 0.7, 0.3])('sets no word too weak, too faded or too small (rate %s)', (rate) => {
+    expect(weakInk(show(rate, impossible, 'plan-a'))).toEqual([])
+  })
+
+  it('sets the line about a missing Pre-Check in strong ink', () => {
+    expect(weakInk(show(0.9, null))).toEqual([])
+  })
+
+  it('lists the impossible requests by reason, most first, each count beside its reason in full ink', () => {
+    show(0.9)
+    const list = screen.getByRole('list', { name: 'Impossible by reason' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(["Can't share a cabin2", 'Different sessions1'])
+    const count = within(list).getByText('2')
+    expect(count).toHaveClass('font-semibold')
+    expect(count.className).not.toMatch(/muted/)
+  })
+
+  it('sets a count bolder than the words round it', () => {
+    show(0.9)
+    for (const figure of ['40 of 65', '9 of 10', '9/10', '2/4'])
+      expect(screen.getByText(figure).tagName).toBe('B')
+  })
+
+  it('keeps a name that opens the camper looking like one: the hand over it, a line under it', () => {
+    show(0.9)
+    expect(screen.getByRole('button', { name: 'Cedric Lomax' })).toHaveClass(
+      'cursor-pointer',
+      'hover:underline'
+    )
+  })
+
+  it('stands the names on the white card, under a tinted strip that carries the count', () => {
+    show(0.9)
+    const strip = screen.getByRole('heading', { name: 'Cabins to review' }).closest('[data-strip]')!
+    expect(strip).toHaveTextContent('2 cabins with warnings2')
+    for (const row of screen.getAllByTestId('cabin-review-row'))
+      expect(strip).not.toContainElement(row)
+  })
+})
+
+// The owner, Dec 27: "why did we make the headers less cool or w/e with the serif font and color bg?"
+describe('Check Bunking, the top of the window', () => {
+  const quiet = {
+    ...stats,
+    assigned_campers: 50,
+    unassigned_campers: 0,
+    mp_campers_entirely_impossible: [],
+    negative_request_violations_detail: [],
+    priority_unsuccessfuls: [],
+    unsatisfied_material_parent_detail: [],
+  }
+  const head = (
+    rate: number,
+    found: unknown[],
+    statistics: object = quiet,
+    isRefreshing = false
+  ) => {
+    render(
+      <PostCheckContents
+        sessionCmId={1000001}
+        sessionName="Session 2"
+        year={2026}
+        scenarioId="plan-a"
+        isRefreshing={isRefreshing}
+        results={
+          {
+            statistics: { ...statistics, material_parent_request_satisfaction_rate: rate },
+            validated_at: '2025-06-01T12:00:00Z',
+            issues: found,
+          } as never
+        }
+        impossibilityReport={{ ...impossible, total_impossible: 0, by_reason: {} }}
+      />
+    )
+    return screen.getByTestId('dialog-head')
+  }
+  const amber = [issues[1]]
+  const elsewhere = [issues[3]]
+
+  it.each([
+    ['Needs attention', 'red', 0.9, issues, stats],
+    ['Looks good', 'forest', 0.9, amber, quiet],
+    ['Excellent!', 'forest', 1, [], quiet],
+    ['Looking Good', 'forest', 0.75, [], quiet],
+    ['Needs Attention', 'amber', 0.6, elsewhere, quiet],
+    ['Needs Work', 'red', 0.3, elsewhere, quiet],
+  ])('"%s" is a serif title on %s', (title, colour, rate, found, statistics) => {
+    const top = head(rate, found, statistics)
+    expect(within(top).getByRole('heading', { name: title })).toHaveClass('font-display')
+    expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    expect(within(top).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
+  })
+
+  // The owner, Dec 27: "make looks good green".
+  it('gives "Looks good" the check mark of "Looking Good", and still says what there is to review', () => {
+    const top = head(0.9, amber)
+    expect(top).toHaveTextContent('1 cabin to review')
+    expect(within(top).getByTestId('dialog-head-icon').querySelector('svg')).toHaveClass(
+      'lucide-circle-check'
+    )
+  })
+
+  // The owner, Dec 27: "green only when every camper has a cabin and at least 70% of requests are met."
+  const without = (campers: number) => ({
+    ...quiet,
+    assigned_campers: 50 - campers,
+    unassigned_campers: campers,
+  })
+  it.each([
+    ['everyone placed, 70% met', 'Looks good', 'forest', 'circle-check', 0, 0.7],
+    ['everyone placed, 69% met', 'Needs Attention', 'amber', 'circle-alert', 0, 0.69],
+    ['everyone placed, 50% met', 'Needs Attention', 'amber', 'circle-alert', 0, 0.5],
+    ['everyone placed, 49% met', 'Needs Work', 'red', 'triangle-alert', 0, 0.49],
+    ['one without a cabin, 90% met', 'Needs Attention', 'amber', 'circle-alert', 1, 0.9],
+    ['one without a cabin, 75% met', 'Needs Attention', 'amber', 'circle-alert', 1, 0.75],
+    ['9 without a cabin, 30% met', 'Needs Work', 'red', 'triangle-alert', 9, 0.3],
+  ])(
+    'with one cabin to review, %s: "%s" on %s, and still the count',
+    (_, title, colour, icon, campers, rate) => {
+      const top = head(rate, amber, without(campers))
+      expect(within(top).getByRole('heading', { name: title })).toBeInTheDocument()
+      expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+      expect(within(top).getByTestId('dialog-head-icon').querySelector('svg')).toHaveClass(
+        `lucide-${icon}`
+      )
+      expect(top).toHaveTextContent('1 cabin to review')
+    }
+  )
+
+  it('keeps every word in it, and the button that opens its own window', () => {
+    at.pathname = '/summer/session/2/bunks'
+    const top = head(0.9, issues, stats, true)
+    at.pathname = '/session/2/post-check'
+    expect(top).toHaveTextContent('(Draft)')
+    expect(top).toHaveTextContent('Updating…')
+    expect(within(top).getByRole('button', { name: 'Open in popout' })).toBeInTheDocument()
+    expect(top.querySelector('.text-muted-foreground:not(button)')).toBeNull()
+  })
+})

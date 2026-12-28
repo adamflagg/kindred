@@ -17,7 +17,7 @@ describe('TrackBar', () => {
   it('capacity draws today’s track and fill', () => {
     const { container } = render(<TrackBar variant="capacity" pct={30} tone="amber" />)
     const track = container.firstElementChild as HTMLElement
-    expect(track.className).toBe('h-2 flex-1 overflow-hidden rounded bg-stone-200')
+    expect(track.className).toBe('dark:bg-muted h-2 flex-1 overflow-hidden rounded bg-stone-200')
     const fill = track.firstElementChild as HTMLElement
     expect(fill.className).toBe(`h-full ${TRACK_TONE.amber}`)
     expect(fill.getAttribute('style')).toBe('width: 30%;')

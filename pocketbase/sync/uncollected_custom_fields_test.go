@@ -268,6 +268,8 @@ func TestOnlyTheRuledQuestionsAreUncollected(t *testing.T) {
 		// Eleven more gender, pronoun and race questions nothing reads: owner, 2026-12-23
 		168950: true, 181974: true, 199877: true, 199878: true, 234637: true, 209067: true,
 		209069: true, 165531: true, 166247: true, 201143: true, 165528: true,
+		// A second adult's gender and pronouns, new for 2027, nothing reads them: owner, 2026-12-27
+		290162: true, 290163: true,
 	}
 	if !maps.Equal(uncollectedFieldCMIDs, want) {
 		t.Errorf("uncollectedFieldCMIDs = %v, want %v", uncollectedFieldCMIDs, want)
