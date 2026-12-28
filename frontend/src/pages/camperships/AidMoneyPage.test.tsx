@@ -19,7 +19,10 @@ let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => 2027,
+  useConfiguredYear: () => 2027,
+}))
 vi.mock('../PermissionDeniedPage', () => ({ default: () => <div>Permission denied</div> }))
 // What the page hands To place: its scope (`?household=`, P-8).
 const toPlaceProps = vi.fn()

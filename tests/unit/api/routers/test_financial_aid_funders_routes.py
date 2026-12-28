@@ -758,7 +758,9 @@ def test_archive_refused_while_lines_have_money_this_season(store: Store, sent: 
     assert response.status_code == 409, response.text
     detail = response.json()["detail"]
     assert detail["lines"] == 2
-    assert "2 lines" in detail["message"]
+    # The tab may be showing another season, whose own count it calls "this season": the refusal names the year.
+    assert f"2 lines in {CURRENT} are paid by it" in detail["message"]
+    assert "this season" not in detail["message"]
     assert sent.batches == []
 
 

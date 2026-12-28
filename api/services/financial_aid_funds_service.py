@@ -81,14 +81,15 @@ def fund_key_from_name(name: str) -> str:
 
 
 class FundInUseError(FinancialAidValidationError):
-    """A fund whose lines carry money in the current season can't be archived (409): the count says how many."""
+    """A fund whose lines carry money in the current season can't be archived (409): the words say how many, and in
+    which season, since the tab may be showing another one."""
 
-    def __init__(self, name: str, *, lines: int) -> None:
+    def __init__(self, name: str, *, lines: int, season: int) -> None:
         self.lines = lines
-        counted = f"{lines} line{'' if lines == 1 else 's'} this season {'is' if lines == 1 else 'are'}"
+        counted = f"{lines} line{'' if lines == 1 else 's'} in {season} {'is' if lines == 1 else 'are'}"
         super().__init__(
             f"{name} can't be archived yet: {counted} paid by it. Give {'it' if lines == 1 else 'them'} another "
-            "funder first, or archive it once the season is over."
+            f"funder first, or archive it once {season} is over."
         )
 
 
@@ -346,7 +347,7 @@ class FundsService:
         payer_of = {str(s.description_key): str(getattr(s, "payer", "") or "") for s in sources}
         lines = sum(1 for p in postings if payer_of.get(effective_source_key(p)) == key and aid_dollars(p.amount))
         if lines:
-            raise FundInUseError(str(current.name), lines=lines)
+            raise FundInUseError(str(current.name), lines=lines, season=season)
         if open_grants:
             raise GrantorInUseError(str(current.name), grants=len(open_grants))
         stamp = pb_stamp(self._clock())

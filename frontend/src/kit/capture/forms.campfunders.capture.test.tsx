@@ -25,7 +25,10 @@ vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
 let currentSeason = 2027
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => currentSeason }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => currentSeason,
+  useConfiguredYear: () => currentSeason,
+}))
 // The camp's name comes from branding, never from code: a fictional one here.
 vi.mock('../../config/branding', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../config/branding')>()),

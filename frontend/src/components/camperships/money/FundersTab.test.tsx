@@ -42,8 +42,13 @@ let granted: string[] = []
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-let currentSeason = 2027
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => currentSeason }))
+/** The season picked on screen (the page builds the tab's view from it), and the dashboard's own current season. */
+let shownSeason = 2027
+let configuredSeason: number | undefined = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useYear: () => shownSeason,
+  useConfiguredYear: () => configuredSeason,
+}))
 // The camp's name comes from branding, never from code: a fictional one here.
 vi.mock('../../../config/branding', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../config/branding')>()),
@@ -61,11 +66,12 @@ const FINANCE = [
 ]
 const DEVELOPMENT = ['financial_aid.summary', 'financial_aid.grantors']
 const REGISTRAR = ['financial_aid.view', 'financial_aid.casework']
-const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const BASE = '/api/financial-aid'
 
 let sourcesRead: ApiAidSources = { year: 2027, sources: [...LINES] }
 let fundsRead: ApiAidFunds = FUNDS_2027
+/** 2026's funds, when a test shows that season too; every other season reads `fundsRead`. */
+let fundsOf2026: ApiAidFunds | undefined
 /** Each write's answer in turn; an Error is a dropped connection (fetch rejects). */
 let answers: Array<Response | Error> = []
 /** The registry's notes for Money › Funders; none unless a test sets them. */
@@ -87,7 +93,9 @@ const writes = () =>
 
 beforeEach(() => {
   granted = FINANCE
-  currentSeason = 2027
+  shownSeason = 2027
+  configuredSeason = 2027
+  fundsOf2026 = undefined
   sourcesRead = { year: 2027, sources: [...LINES] }
   fundsRead = FUNDS_2027
   answers = []
@@ -103,7 +111,10 @@ beforeEach(() => {
       if (queued instanceof Error) return Promise.reject(queued)
       return Promise.resolve(queued ?? json({}))
     }
-    if (path.startsWith(`${BASE}/funds`)) return Promise.resolve(json(fundsRead))
+    if (path.startsWith(`${BASE}/funds`)) {
+      const of2026 = path.includes('year=2026') ? fundsOf2026 : undefined
+      return Promise.resolve(json(of2026 ?? fundsRead))
+    }
     if (path.includes('/funding-sources')) {
       if (hanging === 'funding') return new Promise<Response>(() => undefined)
       if (failing === 'funding') return Promise.resolve(json({ detail: 'down' }, 500))
@@ -126,15 +137,24 @@ function Where() {
 }
 
 function renderTab(path = '/aid/money/funders') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+  })
+  const page = () => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <FundersTab view={VIEW} />
+        <FundersTab view={{ year: shownSeason, asOf: { kind: 'live' } }} />
         <Where />
       </MemoryRouter>
     </QueryClientProvider>
   )
+  const { rerender, ...rest } = render(page())
+  /** The Season picker: the same page, now on `year`; a season seen before comes from the cache. */
+  const pickSeason = (year: number) => {
+    shownSeason = year
+    rerender(page())
+  }
+  return { ...rest, pickSeason }
 }
 
 /** The router moves the URL in a transition, so after an answered write it can trail the status words: wait for it. */
@@ -423,12 +443,64 @@ describe('Keyboard and archive on the Funders tab', () => {
     await waitFor(() => expect(where()).toMatch(/row=|funder=/))
   })
 
+  // Bug 175: the server counts the lines of the dashboard's current season only, whichever season is on screen.
   it('leaves Archive… to the server when the season shown is not the current one', async () => {
-    currentSeason = 2028
+    configuredSeason = 2028
+    renderTab('/aid/money/funders?funder=community_fund_a')
+    const panel = await screen.findByTestId('fund-panel')
+    // The opened funder still says how many of its line names have lines in the season shown.
+    expect(
+      within(panel).getByText('5 line names in CampMinder · 4 with lines this season')
+    ).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+    expect(within(await fundEditor()).getByRole('button', { name: 'Archive…' })).toBeEnabled()
+  })
+
+  it('holds Archive… while the season shown is the current one and lines have money', async () => {
     renderTab('/aid/money/funders?funder=community_fund_a')
     const panel = await screen.findByTestId('fund-panel')
     await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
-    expect(within(await fundEditor()).getByRole('button', { name: 'Archive…' })).toBeEnabled()
+    const archive = within(await fundEditor()).getByRole('button', { name: 'Archive…' })
+    expect(archive).toBeDisabled()
+    expect(archive).toHaveAttribute(
+      'title',
+      '4 line names still have lines this season: archive it after the season'
+    )
+  })
+
+  // Bug 200: a click on a heading opened the line or funder above it (below it, for the first heading).
+  it.each([
+    ['the first heading', 'decide'],
+    ['a heading in the middle', 'caption:outside'],
+    ['the empty part of a "+ more" row', 'more:community_fund_a'],
+    ['the last heading', 'not-aid'],
+  ])('opens nothing on a click on %s', async (_what, key) => {
+    renderTab()
+    await loaded()
+    const cells = within(rowByKey(key)).getAllByRole('cell')
+    await userEvent.click(cells[cells.length - 1] as HTMLElement)
+    expect(where()).toBe('')
+    expect(screen.queryByTestId('line-panel')).toBeNull()
+    expect(screen.queryByTestId('fund-panel')).toBeNull()
+  })
+
+  it('leaves the open funder open on a click on a heading', async () => {
+    renderTab('/aid/money/funders?funder=community_fund_c')
+    await screen.findByTestId('fund-panel')
+    await userEvent.click(screen.getByText("Camp Alder's own aid"))
+    expect(where()).toBe('?funder=community_fund_c')
+    expect(screen.getByTestId('fund-panel')).toBeInTheDocument()
+  })
+
+  it('still walks past the headings with ↓ and ↑', async () => {
+    renderTab('/aid/money/funders?funder=community_fund_c')
+    await screen.findByTestId('fund-panel')
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(() => expect(where()).toBe('?row=srcfundb0000001'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(where()).toBe(''))
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(where()).toBe('?row=srcundecided001'))
   })
 
   it('cuts every truncated table text with a title', async () => {
@@ -441,6 +513,71 @@ describe('Keyboard and archive on the Funders tab', () => {
     expect(
       cut.filter((el) => !el.hasAttribute('title')).map((el) => el.outerHTML.slice(0, 200))
     ).toEqual([])
+  })
+})
+
+// Bug 183: the editor kept what it was opened with, so Save wrote one season's settings into the other.
+describe('a season picked while something is open', () => {
+  const both = () => {
+    fundsOf2026 = {
+      year: 2026,
+      funds: FUNDS.map((f) =>
+        f.key === FUND_C.key && f.terms
+          ? { ...f, terms: { ...f.terms, year: 2026, incentive: true, pays_last: true } }
+          : f
+      ),
+    }
+  }
+  /** 2027 then 2026, each read once: going back to either comes from the cache, with no loading state between. */
+  const seenBoth = async (path: string) => {
+    both()
+    const page = renderTab(path)
+    await loaded()
+    page.pickSeason(2026)
+    await loaded()
+    return page
+  }
+
+  it('closes an open funder’s editor, and its next one holds the season on screen', async () => {
+    const { pickSeason } = await seenBoth('/aid/money/funders?funder=community_fund_c')
+    const edit = async () => {
+      const panel = await screen.findByTestId('fund-panel')
+      await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+      return fundEditor()
+    }
+    expect(within(await edit()).getByRole('checkbox', { name: /Pays last/ })).toBeChecked()
+    pickSeason(2027)
+    // Nothing typed for 2026 is left to save into 2027; the funder itself stays open.
+    expect(screen.queryByTestId('fund-editor')).toBeNull()
+    expect(screen.getByTestId('fund-panel')).toBeInTheDocument()
+    const now = await edit()
+    expect(within(now).getByText('Settings for 2027')).toBeInTheDocument()
+    expect(within(now).getByRole('checkbox', { name: /Pays last/ })).not.toBeChecked()
+    expect(within(now).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(writes()).toEqual([])
+  })
+
+  it('empties a new funder’s form, so its group is picked from the season on screen', async () => {
+    const { pickSeason } = await seenBoth('/aid/money/funders')
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    const editor = await fundEditor()
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Community Fund J')
+    await pickOption(editor, 'Program group', 'Pool B')
+    pickSeason(2027)
+    const now = await fundEditor()
+    expect(within(now).getByText('Settings for 2027')).toBeInTheDocument()
+    expect(within(now).getByRole('textbox', { name: 'Name' })).toHaveValue('')
+    expect(within(now).getByRole('button', { name: 'Program group: — pick —' })).toBeInTheDocument()
+  })
+
+  it('closes a line’s Who pays editor', async () => {
+    const { pickSeason } = await seenBoth(`/aid/money/funders?row=${LINE_UNDECIDED_X.id}`)
+    const panel = await screen.findByTestId('line-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Say who pays…' }))
+    await lineEditor()
+    pickSeason(2027)
+    expect(screen.queryByTestId('who-pays-editor')).toBeNull()
+    expect(screen.getByTestId('line-panel')).toBeInTheDocument()
   })
 })
 
@@ -677,7 +814,7 @@ describe('the fund editor', () => {
         {
           detail: {
             message:
-              "Community Fund C can't be archived yet: 2 lines this season are paid by it. Give them another funder first, or archive it once the season is over.",
+              "Community Fund C can't be archived yet: 2 lines in 2027 are paid by it. Give them another funder first, or archive it once 2027 is over.",
             lines: 2,
           },
         },
@@ -690,9 +827,7 @@ describe('the fund editor', () => {
     await userEvent.click(within(await fundEditor()).getByRole('button', { name: 'Archive…' }))
     const confirm = await screen.findByTestId('fund-state')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Archive' }))
-    expect(
-      await within(confirm).findByText(/2 lines this season are paid by it/)
-    ).toBeInTheDocument()
+    expect(await within(confirm).findByText(/2 lines in 2027 are paid by it/)).toBeInTheDocument()
     expect(writes()[0]?.url).toBe(`${BASE}/funds/community_fund_c/archive`)
   })
 

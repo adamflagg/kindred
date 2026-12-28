@@ -45,7 +45,10 @@ vi.mock('../../hooks/usePermissions', () => ({
       ].includes(p),
   }),
 }))
-vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+vi.mock('../../hooks/useCurrentYear', () => ({
+  useYear: () => 2027,
+  useConfiguredYear: () => 2027,
+}))
 vi.mock('../../config/branding', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../config/branding')>()),
   getCampNameShort: () => 'Camp Alder',
