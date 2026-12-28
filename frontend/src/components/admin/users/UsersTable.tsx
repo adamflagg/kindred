@@ -15,7 +15,6 @@ import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
   canOpenUserDrawer,
-  DEFAULT_SORT,
   displayName,
   EXEC_SLUG,
   filterUsers,
@@ -59,8 +58,8 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
   const [search, setSearch] = useState('')
   const [openUserId, setOpenUserId] = useState<string | null>(null)
 
-  const canSeeLastLogin = isAdmin || hasPermission(Permission.USERS_MANAGE)
-  const canManage = (u: RecordModel) => canOpenUserDrawer(u, currentUser?.id, canSeeLastLogin)
+  const managesUsers = isAdmin || hasPermission(Permission.USERS_MANAGE)
+  const canManage = (u: RecordModel) => canOpenUserDrawer(u, currentUser?.id, managesUsers)
 
   const counts = useMemo(() => bucketCounts(data.users, data.held), [data.users, data.held])
   // A ?role= naming a role that no longer exists is ignored: filtering by it would
@@ -81,9 +80,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
     () => filterUsers(data.users, data.held, { search, bucket, roleId }),
     [data.users, data.held, search, bucket, roleId]
   )
-  // A ?sort=last_active link opened by someone without that column falls back to the opening order.
-  const { key: sortKey, dir: sortDir } =
-    url.sort.key === 'last_active' && !canSeeLastLogin ? DEFAULT_SORT : url.sort
+  const { key: sortKey, dir: sortDir } = url.sort
   const sorted = useMemo(
     () => sortUsers(filtered, data.held, { key: sortKey, dir: sortDir }),
     [filtered, data.held, sortKey, sortDir]
@@ -131,36 +128,34 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             Role: <b>{roleFilter.name}</b>
           </FilterPill>
         )}
-        {canSeeLastLogin && (
-          <KeyRow
-            variant="freshness"
-            items={[
-              {
-                key: 'fresh',
-                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['fresh'] ?? ''} />,
-                label: 'this week',
-              },
-              {
-                key: 'mid',
-                swatch: <KeySwatch shape="pip" tone={FRESH_DOT[''] ?? ''} />,
-                label: '8–45 days',
-              },
-              {
-                key: 'stale',
-                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['stale'] ?? ''} />,
-                label: '45+ days',
-              },
-              {
-                key: 'never',
-                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['never'] ?? ''} />,
-                label: 'never',
-              },
-            ]}
-          />
-        )}
+        <KeyRow
+          variant="freshness"
+          items={[
+            {
+              key: 'fresh',
+              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['fresh'] ?? ''} />,
+              label: 'this week',
+            },
+            {
+              key: 'mid',
+              swatch: <KeySwatch shape="pip" tone={FRESH_DOT[''] ?? ''} />,
+              label: '8–45 days',
+            },
+            {
+              key: 'stale',
+              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['stale'] ?? ''} />,
+              label: '45+ days',
+            },
+            {
+              key: 'never',
+              swatch: <KeySwatch shape="pip" tone={FRESH_DOT['never'] ?? ''} />,
+              label: 'never',
+            },
+          ]}
+        />
         <PagerInline
           testId="users-pager"
-          placementClass={canSeeLastLogin ? 'border-border border-l pl-3' : 'ml-auto'}
+          placementClass="border-border border-l pl-3"
           count={
             paged.items.length === 0 ? (
               'Nobody matches'
@@ -185,24 +180,22 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             <table className={LOOK.table}>
               <thead>
                 <tr className={LOOK.headRow}>
-                  {COLUMNS.filter(([key]) => key !== 'last_active' || canSeeLastLogin).map(
-                    ([key, label]) => (
-                      <SortableColumnHeader
-                        key={key}
-                        label={label}
-                        direction={
-                          sortKey !== key ? null : sortDir === 'asc' ? 'ascending' : 'descending'
-                        }
-                        onSort={() => url.toggleSort(key, { key: sortKey, dir: sortDir })}
-                        className={LOOK.th}
-                        // Browsers reset a button's text-transform, so the header's caps are set again here.
-                        buttonClassName="uppercase"
-                        {...(sortKey !== key && {
-                          indicator: <span className="opacity-40">↕</span>,
-                        })}
-                      />
-                    )
-                  )}
+                  {COLUMNS.map(([key, label]) => (
+                    <SortableColumnHeader
+                      key={key}
+                      label={label}
+                      direction={
+                        sortKey !== key ? null : sortDir === 'asc' ? 'ascending' : 'descending'
+                      }
+                      onSort={() => url.toggleSort(key, { key: sortKey, dir: sortDir })}
+                      className={LOOK.th}
+                      // Browsers reset a button's text-transform, so the header's caps are set again here.
+                      buttonClassName="uppercase"
+                      {...(sortKey !== key && {
+                        indicator: <span className="opacity-40">↕</span>,
+                      })}
+                    />
+                  ))}
                   <th className={LOOK.th} />
                 </tr>
               </thead>
@@ -283,19 +276,17 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           )}
                         </div>
                       </td>
-                      {canSeeLastLogin && (
-                        <td
-                          data-testid={`last-active-${user.id}`}
-                          className={`${LOOK.td} text-muted-foreground`}
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
-                            {lastSeen
-                              ? formatDateLook(new Date(lastSeen.replace(' ', 'T')), 'fnsAgo')
-                              : 'Never'}
-                          </span>
-                        </td>
-                      )}
+                      <td
+                        data-testid={`last-active-${user.id}`}
+                        className={`${LOOK.td} text-muted-foreground`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
+                          {lastSeen
+                            ? formatDateLook(new Date(lastSeen.replace(' ', 'T')), 'fnsAgo')
+                            : 'Never'}
+                        </span>
+                      </td>
                       <td className={`${LOOK.td} text-muted-foreground`}>
                         {created
                           ? formatDateLook(new Date(created.replace(' ', 'T')), 'usMonthDayYear')
@@ -311,7 +302,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                               ? 'You'
                               : isAdminUser
                                 ? 'Admin'
-                                : canSeeLastLogin
+                                : managesUsers
                                   ? ''
                                   : 'View only'}
                           </span>

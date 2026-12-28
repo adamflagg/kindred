@@ -121,7 +121,6 @@ describe('UsersTable', () => {
   })
 
   it('rules the pager off from the freshness legend', () => {
-    mockIsAdmin = true
     renderTable()
     expect(screen.getByTestId('users-pager')).toHaveClass('border-l')
   })
@@ -158,10 +157,12 @@ describe('UsersTable', () => {
     expect(screen.getByTestId('user-drawer')).toHaveTextContent('u-liam')
   })
 
-  it('hides Last active for people without users.manage (U8)', () => {
+  it('shows Last active to somebody without a role (ruling 311)', () => {
     mockHasPermission.mockReturnValue(false)
     renderTable()
-    expect(screen.queryByText('Last active')).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Last active' })).toBeInTheDocument()
+    expect(screen.getByTestId('last-active-u-emma')).toHaveTextContent(/ago$/)
+    expect(screen.getByTestId('last-active-u-olivia')).toHaveTextContent('Never')
   })
 
   it('opens the drawer with Enter when a manageable row name button is focused', async () => {
@@ -180,17 +181,11 @@ describe('UsersTable', () => {
     expect(screen.queryByRole('button', { name: /Liam Garcia/ })).not.toBeInTheDocument()
   })
 
-  // Re-homed from Users.test.tsx (R11)
-  it('shows Last active for an admin viewer', () => {
+  it('lets an admin open a row', async () => {
     mockIsAdmin = true
     renderTable()
-    expect(screen.getByText('Last active')).toBeInTheDocument()
-  })
-
-  it('shows Last active for a non-admin users.manage holder', () => {
-    mockHasPermission.mockImplementation((perm: string) => perm === 'users.manage')
-    renderTable()
-    expect(screen.getByText('Last active')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('user-row-u-liam'))
+    expect(screen.getByTestId('user-drawer')).toHaveTextContent('u-liam')
   })
 
   it("does not make the current user's own row manageable", async () => {
@@ -250,7 +245,6 @@ describe('UsersTable', () => {
   })
 
   it('keys the 8–45 day grey dot in the freshness legend (#22)', () => {
-    mockIsAdmin = true
     renderTable()
     expect(screen.getByTestId('users-toolbar')).toHaveTextContent('8–45 days')
   })
@@ -271,7 +265,6 @@ describe('UsersTable', () => {
   })
 
   it('asks for a sort when any column header is clicked', async () => {
-    mockIsAdmin = true
     const { url } = renderTable()
     for (const [label, key] of [
       ['Person', 'person'],
@@ -296,22 +289,14 @@ describe('UsersTable', () => {
     expect(screen.getByRole('columnheader', { name: 'Person' })).not.toHaveAttribute('aria-sort')
   })
 
-  it('ignores a Last active sort in the URL for a viewer who cannot see that column', () => {
+  it('sorts by Last active for somebody without a role', () => {
     mockHasPermission.mockReturnValue(false)
     renderTable({ sort: { key: 'last_active', dir: 'desc' } })
-    expect(shownIds().slice(0, 3)).toEqual(['u-emma', 'u-liam', 'u-olivia'])
-    expect(screen.getByRole('columnheader', { name: 'Person' })).toHaveAttribute(
+    expect(shownIds().slice(0, 3)).toEqual(['u-admin', 'u-emma', 'u-liam'])
+    expect(screen.getByRole('columnheader', { name: 'Last active' })).toHaveAttribute(
       'aria-sort',
-      'ascending'
+      'descending'
     )
-  })
-
-  it('flips from the order on screen, not from the Last active sort it is ignoring', async () => {
-    mockHasPermission.mockReturnValue(false)
-    const { url } = renderTable({ sort: { key: 'last_active', dir: 'desc' } })
-    const header = screen.getByRole('columnheader', { name: 'Person' })
-    await userEvent.click(within(header).getByRole('button'))
-    expect(url.toggleSort).toHaveBeenLastCalledWith('person', { key: 'person', dir: 'asc' })
   })
 
   it("shows a person's role chips A to Z, not in the order they were given", () => {
