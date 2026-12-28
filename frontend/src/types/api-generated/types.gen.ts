@@ -4748,7 +4748,7 @@ export type DrilldownAttendee = {
   /**
    * Effective Date
    *
-   * Original registration date (EffectiveDate from CampMinder)
+   * The day registered: EffectiveDate from CampMinder. On the Cancellations lists, the day applied that the page counts from
    */
   effective_date?: string | null
   /**
@@ -4846,7 +4846,7 @@ export type DrilldownSession = {
   /**
    * Effective Date
    *
-   * This enrollment's Registered day (EffectiveDate), for one row per enrollment
+   * This enrollment's Registered day, for one row per enrollment, as the row's own effective_date
    */
   effective_date?: string | null
   /**

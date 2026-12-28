@@ -119,7 +119,7 @@ class CancellationService:
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
         prior_unavailable_reason: SamePointUnavailableReason | None = None
         day_offset: int | None = None
-        anchor = await self._fetch_anchor(year)
+        anchor = await self.fetch_anchor(year)
         cutoff: date | None = None
         if same_point_of is not None:
             prior_basis = "final"
@@ -362,7 +362,7 @@ class CancellationService:
         true_departure_count = len(seen_for_summary) - session_swap_count
 
         # --- Time-to-cancellation (non-swap records with both dates) ---
-        applied_days = await self._applied_days(year, anchor, cancelled_attendees)
+        applied_days = await self.applied_days(year, anchor, cancelled_attendees)
         timing_data = self._compute_timing_stats(cancelled_attendees, seen_for_summary, swap_pids, applied_days)
 
         # --- Registration month breakdown ---
@@ -410,7 +410,7 @@ class CancellationService:
             added_in=compared.named(year_sessions, cancelled_attendees) if compared else [],
         )
 
-    async def _fetch_anchor(self, year: int) -> date | None:
+    async def fetch_anchor(self, year: int) -> date | None:
         """This year's registration anchor; None (read as it stands) when unset or unreadable."""
         try:
             return registration_anchor(await self.repository.fetch_registration_dates(year))
@@ -511,15 +511,15 @@ class CancellationService:
         return by_grade, by_gender
 
     @staticmethod
-    def _application(att: Any) -> tuple[int, int]:
+    def application_of(att: Any) -> tuple[int, int]:
         """(person, session) CampMinder ids: a season has one record of each."""
         return int(getattr(att, "person_id", 0) or 0), int(getattr(get_session_from_expand(att), "cm_id", 0) or 0)
 
-    async def _applied_days(
-        self, year: int, anchor: date | None, cancelled_attendees: list[Any]
+    async def applied_days(
+        self, year: int, anchor: date | None, attendees: list[Any]
     ) -> dict[tuple[int, int], date | None]:
-        """The day each cancelled application was sent in, by the one rule for it (``applied_on``): the 2020-21 bulk
-        cancellations wrote their own day over CampMinder's.
+        """The day each application was sent in, by the one rule for it (``applied_on``): the 2020-21 bulk
+        cancellations wrote their own day over CampMinder's. The page counts from it and its lists show it.
 
         A failed read raises: without the charges those seasons would say 0 days again.
         """
@@ -531,7 +531,7 @@ class CancellationService:
         form_times = {} if live else await self.repository.fetch_application_times(year)
         sent_in = await self.repository.fetch_sent_in_times(year) if live else {}
         # A status read leaves out when the sync first saw the record; the season's read has it
-        records = {self._application(record): record for record in season}
+        records = {self.application_of(record): record for record in season}
         return {
             key: applied_on(
                 records.get(key, att),
@@ -540,8 +540,8 @@ class CancellationService:
                 first_charge=first_charges.get(key),
                 sent_in=sent_in.get(key),
             )
-            for att in cancelled_attendees
-            for key in (self._application(att),)
+            for att in attendees
+            for key in (self.application_of(att),)
         }
 
     @staticmethod
@@ -573,7 +573,7 @@ class CancellationService:
                 continue
             seen.add(pid)
 
-            applied = applied_days.get(cls._application(att))
+            applied = applied_days.get(cls.application_of(att))
             cancelled = pacific_day(getattr(att, "enrollment_date", None))
             if not applied or not cancelled:
                 continue
@@ -627,7 +627,7 @@ class CancellationService:
                 continue
             seen.add(pid)
 
-            applied = applied_days.get(cls._application(att))
+            applied = applied_days.get(cls.application_of(att))
             if not applied:
                 continue
 

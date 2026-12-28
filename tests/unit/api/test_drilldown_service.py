@@ -19,6 +19,7 @@ from tests.unit.api.conftest import (
     create_mock_person,
     create_mock_session,
     create_mock_status_history,
+    wire_day_applied,
 )
 
 # ============================================================================
@@ -39,6 +40,7 @@ def create_mock_attendee(
     attendee.year = year
     attendee.status = status
     attendee.status_id = status_id
+    attendee.effective_date = attendee.enrollment_date = ""
     # Embed session in expand dict (matching real PocketBase behavior)
     attendee.expand = {"session": session}
     return attendee
@@ -53,6 +55,7 @@ def create_mock_attendee(
 def mock_repository():
     """Create a mock MetricsRepository."""
     repo = Mock()
+    wire_day_applied(repo)
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_persons = AsyncMock(return_value={})
     repo.fetch_sessions = AsyncMock(return_value={})
