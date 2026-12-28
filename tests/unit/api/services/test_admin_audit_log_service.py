@@ -10,8 +10,9 @@ from typing import Any
 
 import pytest
 
-from api.services.admin_audit_log_lines import to_entry
+from api.services.admin_audit_log_lines import _standing_alone, to_entry
 from api.services.admin_audit_log_service import AdminAuditLogService, build_filter
+from bunking.rbac.permissions import PERMISSION_INFO
 
 
 def _row(**fields: Any) -> SimpleNamespace:
@@ -182,6 +183,15 @@ async def test_a_role_line_comes_with_its_permissions_names() -> None:
     )
     names = {"financial_aid.view": "Camperships: aid details", "financial_aid.casework": "Camperships: casework"}
     assert [(item.detail or {}).get("permission_names") for item in page.items] == [names, None]
+
+
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [("Aid details", "aid details"), ("ZIP totals", "ZIP totals"), ("K-12 totals", "k-12 totals"), ("5th", "5th")],
+)
+def test_a_renamed_permission_reads_as_on_the_users_page(given: str, shown: str) -> None:
+    """The same rule as `midSentence` in permissionNames.ts."""
+    assert _standing_alone(PERMISSION_INFO["financial_aid.view"], given) == f"Camperships: {shown}"
 
 
 @pytest.mark.asyncio

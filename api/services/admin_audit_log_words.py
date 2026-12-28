@@ -130,6 +130,10 @@ SYNC_NAME: dict[str, str] = {
 _SYNC_BUTTON = {"refresh_bunking": "Refresh Bunking", "refresh_family_camp": "Refresh Housing"}
 
 
+# A field's words under Before and After that its own name does not hold (`FIELD_WORDS` in auditSentences.ts).
+_FIELD_WORDS = {"base_name": "default name", "base_description": "default description"}
+
+
 def _said(value: Any) -> str:
     """A `detail` value as a sentence shows it: text or a number, else nothing."""
     return str(value) if isinstance(value, (str, int, float)) and not isinstance(value, bool) else ""
@@ -139,6 +143,17 @@ def _sync_name(job: str) -> str:
     """A route spells a job's id with dashes."""
     job_id = job.replace("-", "_")
     return _SYNC_BUTTON.get(job_id) or SYNC_NAME.get(job_id) or job_id.replace("_", " ")
+
+
+def other_names(entry: AuditLogEntry) -> list[str]:
+    """What search finds this line by besides its sentence and its row's own columns: a sync's code, which the card's
+    name stands in for, as stored and in words, and a field's words under Before and After."""
+    names = [] if entry.type == "pb_admin" else [_FIELD_WORDS[field] for field in entry.fields if field in _FIELD_WORDS]
+    if entry.action == "sync_run":
+        detail = entry.detail or {}
+        code = _said(detail.get("service")) or _said(detail.get("phase")) or _said(detail.get("route"))
+        names += [code, code.replace("-", " ").replace("_", " ")]
+    return names
 
 
 def season_code(entry: AuditLogEntry) -> tuple[str, str, str] | None:

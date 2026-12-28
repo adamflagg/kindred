@@ -49,6 +49,7 @@
     "process": "Process",
     "export": "Export"
   },
+  "field_words": {"base_name": "default name", "base_description": "default description"},
   "base": {"created": "2026-09-25T16:20:07Z", "actor_kind": "user", "actor_id": "user00000000001", "actor_email": "pilar.birdsong@example.com", "actor_name": "Pilar Birdsong"},
   "lines": [
     {"name": "first sign-in", "row": {"type": "access", "action": "create", "collection": "users", "detail": {"via": "first_sign_in"}}, "sentence": "account created at first sign-in"},

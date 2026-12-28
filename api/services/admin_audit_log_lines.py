@@ -18,7 +18,7 @@ from typing import Any
 
 from api.constants.collections import ADMIN_AUDIT_LOG, CAMP_SESSIONS, CONFIG, PERMISSION_DESCRIPTIONS
 from api.schemas.admin_audit_log import AuditLogEntry
-from api.services.admin_audit_log_words import plain, screen_words, season_code, typed_words
+from api.services.admin_audit_log_words import other_names, plain, screen_words, season_code, typed_words
 from api.services.pb_read import pb_read
 from api.utils.session_metrics import TEEN_DISPLAY_NAMES
 from bunking.rbac.permissions import PERMISSION_INFO, PermissionInfo
@@ -158,7 +158,8 @@ def _standing_alone(info: PermissionInfo, given: str | None) -> str:
         return info.label
     if info.label == info.short:
         return given
-    return f"{info.area}: {given if given[:2].isupper() else given[0].lower() + given[1:]}"
+    starts_a_word = given[0].isupper() and not given[1:2].isupper()  # "ZIP totals" keeps its capital
+    return f"{info.area}: {given[0].lower() + given[1:] if starts_a_word else given}"
 
 
 def named(item: AuditLogEntry, names: Names) -> AuditLogEntry:
@@ -200,7 +201,7 @@ class _Line:
     id: str
     type: str
     actor_email: str
-    # The stored names, found by any part of them.
+    # The stored names, and `other_names`, found by any part of them.
     stored: str
     words: str
     # Kept only where the words depend on something outside the row: how a preview ended, what a session or a setting
@@ -217,6 +218,7 @@ def _line(row: Any) -> _Line:
         entry.collection,
         entry.record_id,
         " ".join(entry.fields),
+        *other_names(entry),
     )
     open_ended = entry.action in (VIEW_AS_START, VIEW_AS_STOP, SESSION_LINEAGE) or _is_setting(entry)
     return _Line(

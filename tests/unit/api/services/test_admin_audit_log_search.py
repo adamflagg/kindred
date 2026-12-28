@@ -288,6 +288,31 @@ async def test_a_figure_of_zero_is_a_figure_and_a_grade_of_zero_is_none() -> Non
     assert await _found("changed", pb) == []
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("typed", "name"),
+    [
+        ("bunk assignments", "one service"),
+        ("bunk_assignments", "one service"),
+        ("source", "a phase"),
+        ("aid-google-form-responses", "one job by its route"),
+        ("google form", "one job by its route"),
+    ],
+)
+async def test_a_sync_is_still_found_by_the_name_its_code_gives_it(typed: str, name: str) -> None:
+    assert name in await _found(typed)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("field", "words"), SHARED["field_words"].items())
+async def test_a_field_is_found_by_the_words_on_screen_and_by_its_own_name(field: str, words: str) -> None:
+    [row] = _stored(next(line for line in LINES if line["name"] == "permission renamed"), "row")
+    assert await _found(words, FakePB([row | {"fields": field}])) == ["row"]
+    assert await _found(field, FakePB([row | {"fields": field}])) == ["row"]
+    # PB Admin lines show the table's own name.
+    assert await _found(words, FakePB([row | {"fields": field, "type": "pb_admin", "detail": None}])) == []
+
+
 def test_the_sync_names_are_the_cards_names() -> None:
     assert SHARED["sync_names"] == SYNC_NAME
     assert SHARED["sync_phases"] == SYNC_PHASE

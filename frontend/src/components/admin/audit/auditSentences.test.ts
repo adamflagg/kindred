@@ -673,6 +673,7 @@ describe('the lines the search is held to', () => {
     type_labels: Record<string, string>
     sync_names: Record<string, string>
     sync_phases: Record<string, string>
+    field_words: Record<string, string>
     base: Partial<AuditEntry>
     lines: Line[]
   }
@@ -700,6 +701,17 @@ describe('the lines the search is held to', () => {
       Object.fromEntries(list.map(({ id, name }) => [id, name]))
     expect(names(SYNC_TYPES)).toEqual(shared.sync_names)
     expect(names(SYNC_PHASES)).toEqual(shared.sync_phases)
+  })
+
+  it.each(Object.entries(shared.field_words))('the field %s reads "%s"', (field, words) => {
+    const line = entry({
+      type: 'roles',
+      collection: 'permission_descriptions',
+      fields: [field],
+      before: { [field]: 'Family detail' },
+      after: {},
+    })
+    expect(fieldChanges(line).map((change) => change.field)).toEqual([words])
   })
 })
 
