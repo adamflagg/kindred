@@ -1096,6 +1096,51 @@ describe('the opened row (spec §7.2 D)', () => {
     expect(created.groups[0]).toMatchObject({ amountLabel: 'Ask', total: 3600 })
   })
 
+  it('says what an intake run changed on a request: its flags in words, its answers by name only (bug 33)', () => {
+    const view = rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'update',
+        before: { flags: [], equity: { bipoc: null, pronouns: '' }, answers: { rent: '1' } },
+        after: {
+          flags: [{ code: 'awaiting_approved_rules', detail: { sections: ['cost'] } }],
+          equity: { bipoc: 'yes', pronouns: 'they' },
+          answers: { rent: '2' },
+        },
+        changes: [
+          { path: ['answers', 'rent'], kind: 'changed', before: '1', after: '2' },
+          { path: ['equity', 'bipoc'], kind: 'changed', before: null, after: 'yes' },
+          { path: ['equity', 'pronouns'], kind: 'changed', before: '', after: 'they' },
+          {
+            path: ['flags'],
+            kind: 'changed',
+            before: [],
+            after: [{ code: 'awaiting_approved_rules', detail: { sections: ['cost'] } }],
+          },
+        ],
+      })
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Flags', before: null, after: 'Awaiting rules' },
+      { label: 'Form answers', before: null, after: 'changed' },
+      { label: 'Equity answers', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
+    // A created request holds them all, so it still only counts them.
+    const created = rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'create',
+        after: { equity: { bipoc: 'yes' } },
+        changes: [{ path: ['equity', 'bipoc'], kind: 'added', after: 'yes' }],
+      })
+    )
+    expect(changeItems(created)).toEqual([])
+    expect(created.hidden).toBe(1)
+  })
+
   it('requestHref: a camper links to its request on the household page, keeping the as-of (spec §7.5)', () => {
     const r = {
       ...first(DETAIL_POSTED.rows),

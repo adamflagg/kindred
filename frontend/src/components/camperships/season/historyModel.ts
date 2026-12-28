@@ -546,6 +546,20 @@ const UNLISTED: ReadonlySet<string> = new Set([
 const isWordList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((w) => typeof w === 'string')
 
+/** A record's flags: codes with details. The codes read in the words the Requests grid gives them. */
+const isFlagList = (value: unknown): value is ReadonlyArray<{ code: string }> =>
+  Array.isArray(value) &&
+  value.every((f) => typeof f === 'object' && f !== null && typeof f.code === 'string')
+
+/**
+ * What an updated record changed inside a nested value, by name only: History says the family's answers
+ * changed, never what they are (no aid page shows the equity ones).
+ */
+const NESTED_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ['answers', 'Form answers'],
+  ['equity', 'Equity answers'],
+]
+
 /** A scalar, or a list of words (a source's program families), reads in one line. */
 const isScalar = (value: unknown): boolean =>
   value === null ||
@@ -656,8 +670,10 @@ function fieldView(entity: string, change: ApiAidFieldChange, context: RowContex
   }
 }
 
-function fieldLine(entity: string, change: ApiAidFieldChange, context: RowContext): string {
-  const v = fieldView(entity, change, context)
+const flagWords = (value: unknown): string =>
+  isFlagList(value) && value.length > 0 ? value.map((f) => codeWords(f.code)).join(', ') : '—'
+
+function fieldLine(v: FieldView): string {
   if (v.kind === 'added') return `${v.label}: ${v.after ?? '—'}`
   if (v.kind === 'removed') return `${v.label}: removed (was ${v.before ?? '—'})`
   return `${v.label}: ${v.before ?? '—'} → ${v.after ?? '—'}`
@@ -782,16 +798,49 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
       isScalar(change.before) &&
       isScalar(change.after)
   )
+  // An update alone: a created record holds every flag and answer it started with.
+  const updated = row.before === null ? [] : row.changes
+  const flags = updated.filter(
+    (change) =>
+      change.path.length === 1 &&
+      change.path[0] === 'flags' &&
+      !listed.includes(change) &&
+      [change.before ?? [], change.after ?? []].every(isFlagList)
+  )
+  const nested = NESTED_LABELS.map(([field, label]) => ({
+    label,
+    n: updated.filter((change) => change.path[0] === field && change.path.length > 1).length,
+  })).filter(({ n }) => n > 0)
+  const named: FieldView[] = [
+    ...flags.map((change) => ({
+      label: 'Flags',
+      kind: 'changed' as const,
+      before: flagWords(change.before),
+      after: flagWords(change.after),
+    })),
+    ...nested.map(({ label }) => ({
+      label,
+      kind: 'added' as const,
+      before: null,
+      after: 'changed',
+    })),
+  ]
   const context: RowContext = {
     sessions,
     correction: correctsMoney(row) ? [row.after?.['previous_value'], row.after?.['value']] : null,
     amountLabel: amountLabel(row),
   }
+  const fields = [...listed.map((change) => fieldView(row.entity, change, context)), ...named]
   return {
     head: joined([rowActionWords(row), subjectOf(row, sessions), row.reason]),
-    lines: listed.map((change) => fieldLine(row.entity, change, context)),
-    fields: listed.map((change) => fieldView(row.entity, change, context)),
-    hidden: row.changes.length - listed.length - unlisted.length,
+    lines: fields.map(fieldLine),
+    fields,
+    hidden:
+      row.changes.length -
+      listed.length -
+      unlisted.length -
+      flags.length -
+      nested.reduce((sum, { n }) => sum + n, 0),
     householdCmId,
     householdName:
       householdCmId === null ? null : (row.household_name ?? `Household ${String(householdCmId)}`),
