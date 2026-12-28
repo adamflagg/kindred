@@ -353,6 +353,26 @@ describe('CamperRequestSummary', () => {
       ).toHaveLength(4)
     })
 
+    it('does not cut the counts off, however long they are', async () => {
+      await rows([
+        wish('a', { requestee_id: 201 }),
+        wish('b', {
+          requestee_id: 201,
+          session_id: 1002,
+          status: 'declined',
+          disposition_reason: 'session_mismatch',
+        }),
+      ])
+      const counts = screen.getByText('· 1 resolved, 1 declined (Different sessions)')
+      expect(counts).not.toHaveClass('truncate')
+    })
+
+    it('says once that nobody chose older or younger, however many forms left it open', async () => {
+      expect(await rows([age('a', ''), age('b', '')])).toEqual([
+        'Older or younger not chosenCurrent request',
+      ])
+    })
+
     it('is mutual when one of them is', async () => {
       const [line] = await rows([
         wish('a', { requestee_id: 201 }),
@@ -386,6 +406,24 @@ describe('CamperRequestSummary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
       expect(screen.queryByText(/The last refresh failed/)).not.toBeInTheDocument()
+    })
+  })
+
+  it("says so when the campers' names could not be read, and can try again", async () => {
+    mockGetFullList
+      .mockResolvedValueOnce(mockRequests)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockImplementation(({ filter }: { filter: string }) =>
+        Promise.resolve(filter.includes('requester_id') ? mockRequests : mockPersons)
+      )
+    render(<CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="req1" />)
+
+    expect(await screen.findByText(/Couldn't load the campers' names/)).toBeInTheDocument()
+    expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.queryByText(/Couldn't load the campers' names/)).not.toBeInTheDocument()
     })
   })
 

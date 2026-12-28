@@ -68,7 +68,13 @@ export function CamperRequestSummary({
     return Array.from(ids).sort((a, b) => a - b)
   }, [requests])
 
-  const { data: persons = [], isLoading: isLoadingPersons } = useQuery({
+  const {
+    data: persons = [],
+    isLoading: isLoadingPersons,
+    isLoadingError: namesFailed,
+    isRefetchError: isNamesRefetchError,
+    refetch: refetchNames,
+  } = useQuery({
     queryKey: queryKeys.camperRequestSummaryPersons(requesteeIds, year),
     queryFn: async () => {
       if (requesteeIds.length === 0) return []
@@ -97,7 +103,15 @@ export function CamperRequestSummary({
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
   const ageWishes = wishes.filter((w) => w.request.request_type === 'age_preference')
   const isEmpty = !isLoading && !isLoadingError && requests.length === 0
-  const refreshFailedLine = isRefetchError && <FailedLine onRetry={() => void refetch()} />
+  const tryAgain = () => {
+    void refetch()
+    void refetchNames()
+  }
+  const failedLine = namesFailed ? (
+    <FailedLine onRetry={tryAgain}>Couldn&apos;t load the campers&apos; names.</FailedLine>
+  ) : (
+    (isRefetchError || isNamesRefetchError) && <FailedLine onRetry={tryAgain} />
+  )
 
   // Modal is rendered outside the branched body so that a transient loading
   // state — e.g. when the user updates a request's target from inside the
@@ -139,7 +153,7 @@ export function CamperRequestSummary({
   if (isEmpty) {
     return (
       <>
-        {refreshFailedLine}
+        {failedLine}
         <StateLine as="div" className="py-2">
           No other requests
         </StateLine>
@@ -171,7 +185,7 @@ export function CamperRequestSummary({
         </button>
       </div>
 
-      {refreshFailedLine}
+      {failedLine}
 
       {nonAgeWishes.map(({ request, asked }) => {
         const targetPerson = request.requestee_id

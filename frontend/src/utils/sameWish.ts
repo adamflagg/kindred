@@ -7,7 +7,10 @@ export interface Wish {
   asked: BunkRequestsResponse[]
 }
 
-/** What a request asks for. One that names nobody is only ever the same as itself. */
+/**
+ * What a request asks for, whichever session it is in. An age preference nobody answered is one wish too; a request for a
+ * camper that names nobody is only ever the same as itself.
+ */
 function wishKey(request: BunkRequestsResponse): string {
   if (request.request_type === 'age_preference') return `age:${request.age_preference_target}`
   if (request.requestee_id > 0) return `${request.request_type}:${request.requestee_id}`

@@ -253,8 +253,7 @@ function MergeRequestsForm({
 
   return (
     <>
-      {/* The negative margin puts the scroll bar at the window's edge. */}
-      <ModalBody className="-mx-6 space-y-6 px-6 pb-6">
+      <ModalBody look="sections">
         {/* Side-by-side comparison */}
         <div>
           <h3 className="mb-3 text-sm font-medium">Select which request's target to keep:</h3>

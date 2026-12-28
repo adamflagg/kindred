@@ -207,17 +207,17 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
  * because they read its state, puts this around the rest so they stay in view.
  */
 export function ModalBody({
-  className = '',
+  look = 'plain',
   children,
 }: {
-  /** Placement only. */
-  className?: string
+  /** `sections` spaces its sections and puts the scroll bar at the window's edge, over buttons the body draws itself. */
+  look?: 'plain' | 'sections'
   children: ReactNode
 }) {
   return (
     <div
       data-testid="modal-body"
-      className={`max-h-[calc(90vh-200px)] overflow-y-auto ${className}`.trim()}
+      className={`max-h-[calc(90vh-200px)] overflow-y-auto ${look === 'sections' ? '-mx-6 space-y-6 px-6 pb-6' : ''}`.trim()}
     >
       {children}
     </div>

@@ -75,6 +75,10 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
 const nameAsked = (request: EnhancedBunkRequest) =>
   [request.requestedPersonName, request.requested_person_name].find(Boolean)
 
+/** A request for a camper that nobody was matched to, or whose camper staff cleared. */
+const isUnresolved = (request: EnhancedBunkRequest) =>
+  request.request_type !== 'age_preference' && (request.requestee_id ?? 0) <= 0
+
 interface RequestCardProps {
   request: EnhancedBunkRequest
   isExpanded: boolean
@@ -152,7 +156,7 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
             {isAge && !direction && (
               <span className="text-muted-foreground">Older or younger not chosen</span>
             )}
-            {!isAge && (request.requestee_id ?? 0) <= 0 && (
+            {isUnresolved(request) && (
               <Chip shape="pill" tone="amber">
                 Unresolved
               </Chip>
@@ -281,13 +285,9 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
               ? `Unresolved (${request.requestee_id})`
               : 'None'}
         </KeyValueRow>
-        <KeyValueRow
-          variant="stacked"
-          label="Requested Name"
-          warning={request.requestee_id != null && request.requestee_id < 0}
-        >
+        <KeyValueRow variant="stacked" label="Requested Name" warning={isUnresolved(request)}>
           {nameAsked(request) ?? 'N/A'}
-          {request.requestee_id != null && request.requestee_id < 0 ? ' (needs resolution)' : ''}
+          {isUnresolved(request) ? ' (needs resolution)' : ''}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Session ID">
           {String(request.session_id || 'N/A')}

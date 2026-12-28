@@ -270,8 +270,7 @@ function SplitRequestForm({
 
   return (
     <>
-      {/* The negative margin puts the scroll bar at the window's edge. */}
-      <ModalBody className="-mx-6 space-y-6 px-6 pb-6">
+      <ModalBody look="sections">
         {/* Current request info */}
         <div className="bg-muted/30 rounded-lg p-4">
           <h3 className="mb-2 text-sm font-medium">Current Request</h3>

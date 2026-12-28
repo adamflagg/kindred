@@ -75,10 +75,10 @@ describe('ParsedRequestsPanel', () => {
       ])
     ).toEqual(['Bunk With→ Winnie O.Unresolved', 'Bunk With→ Winnie O.Unresolved'])
 
-    fireEvent.click(screen.getAllByText('Bunk With')[0] as HTMLElement)
-    expect(screen.getByText('Requested Name').parentElement).toHaveTextContent(
-      'Winnie O. (needs resolution)'
-    )
+    screen.getAllByText('Bunk With').forEach((line) => fireEvent.click(line))
+    const names = screen.getAllByText('Requested Name').map((label) => label.parentElement)
+    expect(names).toHaveLength(2)
+    names.forEach((name) => expect(name).toHaveTextContent('Winnie O. (needs resolution)'))
   })
 
   it("keeps the matched camper's name over the one the family typed", () => {
