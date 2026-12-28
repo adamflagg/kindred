@@ -3,7 +3,7 @@
  * analytics pages at on the way to an app-wide kit. Camperships' kit already followed these
  * rules (spec §4.2); its MINUS, formatCount and formatPct now come from here.
  *
- * - Counts carry thousands separators: "1,293".
+ * - Counts carry thousands separators: "1,350".
  * - One percent convention: a 0-100 percentage to one decimal, "42.5%" (what the server rounds
  *   to). `formatRate` reads a 0-1 fraction as the same thing.
  * - A negative is a true minus sign (U+2212), never an ASCII hyphen; a change that rounds to
@@ -22,7 +22,7 @@ function withMinus(text: string): string {
   return text.startsWith('-') ? MINUS + text.slice(1) : text
 }
 
-/** "1,293"; "−1,200"; "0" for a real zero; "—" when there is nothing to count. */
+/** "1,350"; "−1,200"; "0" for a real zero; "—" when there is nothing to count. */
 export function formatCount(value: Maybe): string {
   if (value === null || value === undefined) return MISSING
   return withMinus(value.toLocaleString('en-US'))
@@ -39,7 +39,7 @@ export function formatPercent(value: Maybe): string {
   return `${oneDecimal(value)}%`
 }
 
-/** A 0-1 fraction (a retention rate) as a percentage: 0.679 is "67.9%". */
+/** A 0-1 fraction (a retention rate) as a percentage: 0.583 is "58.3%". */
 export function formatRate(value: Maybe): string {
   if (value === null || value === undefined) return MISSING
   return formatPercent(value * 100)

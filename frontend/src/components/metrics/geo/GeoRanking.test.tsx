@@ -54,13 +54,13 @@ describe('GeoRanking', () => {
   })
 
   it('writes a count over a thousand with its comma', () => {
-    const many = Array.from({ length: 1293 }, (_, i) => ({
+    const many = Array.from({ length: 1350 }, (_, i) => ({
       name: `Town ${String(i)}`,
       count: 1,
       percentage: 0.1,
     }))
     render(<GeoRanking {...base} category="region" data={{ ...DATA, city: many }} />)
-    expect(screen.getByRole('button', { name: 'Cities 1,293' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cities 1,350' })).toBeInTheDocument()
   })
 
   it('lists every place of the picked category', () => {

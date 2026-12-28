@@ -182,8 +182,8 @@ describe('TrendLineChart — coverage band rendering (#2443)', () => {
         new_percentage: 40,
         returning_percentage: 60,
       },
-      total_cancelled: 276,
-      cancellation_rate: 43.9,
+      total_cancelled: 150,
+      cancellation_rate: 60,
       has_cancellation_data: true,
     },
   ]

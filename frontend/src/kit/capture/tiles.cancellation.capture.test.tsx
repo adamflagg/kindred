@@ -19,8 +19,8 @@ const mockData = {
   total_re_enrolled: 7,
   session_swap_count: 52,
   true_departure_count: 68,
-  avg_days_to_cancellation: 97.5,
-  median_days_to_cancellation: 102,
+  avg_days_to_cancellation: 59.5,
+  median_days_to_cancellation: 64,
   time_to_cancellation_buckets: [
     { label: '0-30 days', count: 40, percentage: 40 },
     { label: '31-60 days', count: 60, percentage: 60 },

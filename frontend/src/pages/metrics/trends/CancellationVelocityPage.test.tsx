@@ -559,10 +559,10 @@ describe('CancellationVelocityPage number format', () => {
     session_swap_count: 1234,
     combined: {
       ...comparedData.combined,
-      weekly: [wk({ enrolled: 1293, delta: -1200 })],
+      weekly: [wk({ enrolled: 1350, delta: -1200 })],
     },
     prior_year_cancelled_to_date: [
-      cancelledSummary({ cancelled_at_current_week: 1543, cancelled_final: 2600 }),
+      cancelledSummary({ cancelled_at_current_week: 1600, cancelled_final: 2600 }),
     ],
   }
 
@@ -575,7 +575,7 @@ describe('CancellationVelocityPage number format', () => {
   it('separates the counts and writes the delta with a true minus', () => {
     serveComparison(bigData)
     render(<CancellationVelocityPage />)
-    expect(figure('2025', 'That day')).toBe('1,543')
+    expect(figure('2025', 'That day')).toBe('1,600')
     expect(figure('2025', 'Final')).toBe('2,600')
     expect(figure('2025', '2026 vs it')).toBe('−250')
   })
@@ -620,7 +620,7 @@ describe('CancellationVelocityPage number format', () => {
     serveComparison(bigData)
     render(<CancellationVelocityPage />)
     expect(screen.getByText('−1,200')).toBeInTheDocument()
-    expect(screen.getAllByText('1,293').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1,350').length).toBeGreaterThan(0)
   })
 })
 

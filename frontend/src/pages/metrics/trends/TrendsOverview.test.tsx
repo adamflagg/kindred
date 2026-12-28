@@ -237,8 +237,8 @@ describe('TrendsOverview — no-coverage years render em-dash, not fabricated ze
           {
             ...mockHistoricalYear,
             year: 2026,
-            total_cancelled: 276,
-            cancellation_rate: 43.9,
+            total_cancelled: 150,
+            cancellation_rate: 60,
             has_cancellation_data: true,
           },
         ],
@@ -254,8 +254,8 @@ describe('TrendsOverview — no-coverage years render em-dash, not fabricated ze
     expect(row).not.toBeNull()
     const cells = row ? Array.from(row.querySelectorAll('td')).map((td) => td.textContent) : []
     // #3207 PR 11 (#90): Retention and Retention change follow Cancel %
-    expect(cells.at(-4)).toBe('276')
-    expect(cells.at(-3)).toBe('43.9%')
+    expect(cells.at(-4)).toBe('150')
+    expect(cells.at(-3)).toBe('60.0%')
   })
 
   it('treats has_cancellation_data as true when the field is absent (backward compat)', () => {
@@ -321,8 +321,8 @@ describe('TrendsOverview — numbered notes and number formatting (decisions 11,
     vi.mocked(useHistoricalTrends).mockReturnValue({
       data: {
         years: [
-          { ...mockHistoricalYear, year: 2025, total_enrolled: 2390, total_cancelled: 1208 },
-          { ...mockHistoricalYear, year: 2026, total_enrolled: 1134, total_cancelled: 172 },
+          { ...mockHistoricalYear, year: 2025, total_enrolled: 2370, total_cancelled: 1190 },
+          { ...mockHistoricalYear, year: 2026, total_enrolled: 1120, total_cancelled: 120 },
         ],
       },
       isLoading: false,
@@ -349,8 +349,8 @@ describe('TrendsOverview — numbered notes and number formatting (decisions 11,
   it('writes the total change with the true minus and separators', () => {
     renderWithClient()
     // Total Change and Avg. Annual Growth both read it over two years.
-    expect(screen.getAllByText('\u22121,256')).toHaveLength(2)
-    expect(screen.getByText('1,208')).toBeInTheDocument()
+    expect(screen.getAllByText('\u22121,250')).toHaveLength(2)
+    expect(screen.getByText('1,190')).toBeInTheDocument()
   })
 })
 
@@ -359,8 +359,8 @@ describe('TrendsOverview — live season compares at the same registration day (
     vi.mocked(useHistoricalTrends).mockReturnValue({
       data: {
         years: [
-          { ...mockHistoricalYear, year: 2025, total_enrolled: 2079 },
-          { ...mockHistoricalYear, year: 2026, total_enrolled: 1927 },
+          { ...mockHistoricalYear, year: 2025, total_enrolled: 1680 },
+          { ...mockHistoricalYear, year: 2026, total_enrolled: 1530 },
         ],
       },
       isLoading: false,
@@ -371,12 +371,12 @@ describe('TrendsOverview — live season compares at the same registration day (
         prior_basis: 'same_point',
         as_of_date: '2026-10-15',
         day_offset: 120,
-        total_enrolled: 1965,
+        total_enrolled: 1550,
       },
     } as unknown as ReturnType<typeof useRegistrationMetrics>)
     renderWithClient()
     const row = screen.getByText('2026', { selector: 'td' }).closest('tr')!
-    expect(within(row).getByText(/▼ −38/)).toBeInTheDocument()
+    expect(within(row).getByText(/▼ −20/)).toBeInTheDocument()
     expect(
       screen.getByText(/compared with 2025 at the same registration day \(Oct 15\)/)
     ).toBeInTheDocument()
@@ -385,8 +385,8 @@ describe('TrendsOverview — live season compares at the same registration day (
 
 describe('TrendsOverview — while a read is still on its way', () => {
   const two = [
-    { ...mockHistoricalYear, year: 2025, total_enrolled: 2079 },
-    { ...mockHistoricalYear, year: 2026, total_enrolled: 1927 },
+    { ...mockHistoricalYear, year: 2025, total_enrolled: 1680 },
+    { ...mockHistoricalYear, year: 2026, total_enrolled: 1530 },
   ]
   const show = (
     sameDay: Record<string, unknown>,
@@ -417,12 +417,12 @@ describe('TrendsOverview — while a read is still on its way', () => {
     )
   })
   const row = () => screen.getByText('2026', { selector: 'td' }).closest('tr')!
-  const SAME_DAY = { prior_basis: 'same_point', as_of_date: '2026-10-15', total_enrolled: 1965 }
+  const SAME_DAY = { prior_basis: 'same_point', as_of_date: '2026-10-15', total_enrolled: 1550 }
 
   it("leaves this season's change blank until last year's same day arrives, never against its final", () => {
     show({ data: undefined, isLoading: true })
     expect(row()).not.toHaveTextContent(/▼|▲/)
-    expect(row()).toHaveTextContent('1,927')
+    expect(row()).toHaveTextContent('1,530')
   })
 
   it('leaves it blank when that read fails', () => {
@@ -464,7 +464,7 @@ describe('TrendsOverview — while a read is still on its way', () => {
   it('keeps the page, waiting, while Try again asks for it', () => {
     show({ data: undefined, error: null, isFetched: true })
     expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
-    expect(row()).toHaveTextContent('1,927')
+    expect(row()).toHaveTextContent('1,530')
   })
 
   it('does not dim the page the first time that read is on its way', () => {
@@ -483,7 +483,7 @@ describe('TrendsOverview — while a read is still on its way', () => {
   it('says when only its refresh failed, and keeps the change', () => {
     show({ data: SAME_DAY, error: new Error('timed out') })
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
-    expect(row()).toHaveTextContent('▼ −38')
+    expect(row()).toHaveTextContent('▼ −20')
   })
 
   it("never uses the last pick's same day for this one", () => {
@@ -495,18 +495,18 @@ describe('TrendsOverview — while a read is still on its way', () => {
     const refetch = vi.fn()
     show({ data: SAME_DAY }, { error: new Error('timed out'), refetch })
     expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
-    expect(row()).toHaveTextContent('1,927')
+    expect(row()).toHaveTextContent('1,530')
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('shows it once the read is in', () => {
     show({ data: SAME_DAY })
-    expect(row()).toHaveTextContent('▼ −38')
+    expect(row()).toHaveTextContent('▼ −20')
   })
 
   it('a finished season reads final to final without waiting', () => {
     show({ data: undefined, isLoading: true }, {}, 'final')
-    expect(row()).toHaveTextContent('▼ −152')
+    expect(row()).toHaveTextContent('▼ −150')
   })
 
   it("does not take the last season's word that it is finished while Retention still shows that season", () => {

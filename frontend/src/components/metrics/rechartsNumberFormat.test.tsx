@@ -37,8 +37,8 @@ vi.mock('recharts', () => {
 })
 
 const gender = [
-  { gender: 'M', count: 1293, percentage: 64.65 },
-  { gender: 'F', count: 707, percentage: 35.35 },
+  { gender: 'M', count: 1350, percentage: 67.5 },
+  { gender: 'F', count: 650, percentage: 32.5 },
 ]
 
 // PM-5 = A: the two-ring donuts lost their hover tooltip; the side table carries every count instead.
@@ -48,15 +48,15 @@ describe('gender donut side tables', () => {
     ['CancellationGenderChart', CancellationGenderChart],
   ])('%s writes each count with a separator', (_n, Chart) => {
     render(<Chart data={gender} />)
-    expect(screen.getAllByText('1,293').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('707').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1,350').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('650').length).toBeGreaterThan(0)
   })
 })
 
 function year(overrides: Partial<YearMetrics>): YearMetrics {
   return {
     year: 2026,
-    total_enrolled: 1293,
+    total_enrolled: 1350,
     by_gender: [],
     new_vs_returning: {
       new_count: 0,
@@ -70,9 +70,9 @@ function year(overrides: Partial<YearMetrics>): YearMetrics {
 
 describe('TrendLineChart tooltip', () => {
   it('separates a count', () => {
-    tooltipPayload = [{ name: 'Total Enrolled', value: 1293, color: 'red' }]
+    tooltipPayload = [{ name: 'Total Enrolled', value: 1350, color: 'red' }]
     render(<TrendLineChart data={[year({})]} title="Total" metric="total" />)
-    expect(screen.getByText('1,293')).toBeInTheDocument()
+    expect(screen.getByText('1,350')).toBeInTheDocument()
   })
 
   it('writes a cancellation rate as a one-decimal percentage', () => {

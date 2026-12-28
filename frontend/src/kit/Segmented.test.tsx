@@ -47,11 +47,11 @@ describe('Segmented', () => {
       <Segmented
         label="Show"
         value="all"
-        options={[{ value: 'all', label: 'All', count: 1293 }]}
+        options={[{ value: 'all', label: 'All', count: 1350 }]}
         onChange={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: 'All 1,293' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All 1,350' })).toBeInTheDocument()
   })
 
   it('draws a dash for a count nobody knows, never 0', () => {

@@ -812,11 +812,11 @@ describe('ForecastPage number format (decision 43)', () => {
         session({
           session_cm_id: 1,
           session_name: 'Session 2',
-          participant_goal: 1500,
-          enrolled: 1293,
+          participant_goal: 2600,
+          enrolled: 1350,
           enrolled_boys: 1000,
-          enrolled_girls: 293,
-          participants_vs_budget: -1207,
+          enrolled_girls: 350,
+          participants_vs_budget: -1250,
           participants_vs_prior_year: -56,
         }),
       ])
@@ -828,7 +828,7 @@ describe('ForecastPage number format (decision 43)', () => {
       .getAllByRole('cell')
       .map((c) => c.textContent)
     expect(cells).toEqual(
-      expect.arrayContaining(['1,500', '1,293', '1,000 / 293', '\u22121,207', '\u221256'])
+      expect.arrayContaining(['2,600', '1,350', '1,000 / 350', '\u22121,250', '\u221256'])
     )
   })
 })

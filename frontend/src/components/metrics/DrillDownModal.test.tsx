@@ -651,7 +651,7 @@ describe('DrillDownModal', () => {
 
   describe('number format', () => {
     it('separates the camper count in the header', () => {
-      mockAttendees = Array.from({ length: 1293 }, (_, i) => ({
+      mockAttendees = Array.from({ length: 1350 }, (_, i) => ({
         person_id: i + 1,
         first_name: 'Emma',
         last_name: 'Johnson',
@@ -671,7 +671,7 @@ describe('DrillDownModal', () => {
       }
       renderWithClient(<DrillDownModal {...defaultProps} filter={filter} />)
 
-      expect(screen.getByText(/1,293 Female Campers/)).toBeInTheDocument()
+      expect(screen.getByText(/1,350 Female Campers/)).toBeInTheDocument()
     })
   })
 })

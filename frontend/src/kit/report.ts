@@ -67,7 +67,7 @@ export function formatPct(value: number | null): string {
   return formatPercent(value)
 }
 
-/** "1,293"; "—" when there is nothing to count (null), "0" for a real zero (D74). */
+/** "1,350"; "—" when there is nothing to count (null), "0" for a real zero (D74). */
 export function formatCount(value: number | null): string {
   return formatAppCount(value)
 }

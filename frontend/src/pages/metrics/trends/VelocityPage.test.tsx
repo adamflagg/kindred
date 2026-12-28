@@ -756,8 +756,8 @@ describe('VelocityPage number format', () => {
       ...comparedData.combined,
       weekly: [
         wk({
-          enrolled: 1293,
-          gross_enrolled: 1300,
+          enrolled: 1350,
+          gross_enrolled: 1400,
           delta: -1200,
           weekly_new: 4321,
           weekly_enrolled: 1234,
@@ -769,8 +769,8 @@ describe('VelocityPage number format', () => {
       {
         year: 2025,
         daily: [],
-        weekly: [wk({ enrolled: 1543, gross_enrolled: 1600, delta: -56 })],
-        at_current_point: 1543,
+        weekly: [wk({ enrolled: 1600, gross_enrolled: 1650, delta: -56 })],
+        at_current_point: 1600,
       },
     ],
   }
@@ -787,18 +787,18 @@ describe('VelocityPage number format', () => {
     mockChart.comparisonYear = 2025
     mockState.data = bigData
     renderEnrolled()
-    expect(figure('2026', 'That day')).toBe('1,293')
-    expect(figure('2025', 'That day')).toBe('1,543')
+    expect(figure('2026', 'That day')).toBe('1,350')
+    expect(figure('2025', 'That day')).toBe('1,600')
     expect(figure('2025', '2026 vs it')).toBe('−250')
-    expect(figure('2025', 'Final')).toBe('1,543')
-    expect(saysFirst()).toMatch(/^1,293 camper-sessions enrolled, 250 fewer than 2025/)
+    expect(figure('2025', 'Final')).toBe('1,600')
+    expect(saysFirst()).toMatch(/^1,350 camper-sessions enrolled, 250 fewer than 2025/)
   })
 
   it('writes the weekly delta table counts with separators and true minus signs', () => {
     mockControls.selectedPriorYears = [2025]
     mockChart.comparisonYear = 2025
     mockChart.priorWeekMap = new Map([
-      [1, wk({ enrolled: 1543, gross_enrolled: 1600, delta: -56 })],
+      [1, wk({ enrolled: 1600, gross_enrolled: 1650, delta: -56 })],
     ])
     mockState.data = bigData
     renderEnrolled()
@@ -807,7 +807,7 @@ describe('VelocityPage number format', () => {
       within(row)
         .getAllByRole('cell')
         .map((c) => c.textContent)
-    ).toEqual(expect.arrayContaining(['+1,234', '2,345', '−1,200', '1,293', '1,543', '▼ −250']))
+    ).toEqual(expect.arrayContaining(['+1,234', '2,345', '−1,200', '1,350', '1,600', '▼ −250']))
   })
 })
 
