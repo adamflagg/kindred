@@ -28,7 +28,7 @@ from bunking.session_lineage import LineageRow, SessionLineages
 OLD_FIELD = 212997  # Adult Weekend Program Cabin, 2022-23
 NEW_FIELD = 223823  # Reportable Family Camp Cabin, 2022+
 WW = 1001  # a Women's-Weekend-shaped session (fictional id)
-DD = 1002  # a Divorce-&-Discovery-shaped session (fictional id)
+DD = 1002  # a fall-retreat-shaped session (fictional id)
 
 
 def _at(text: str) -> datetime:
@@ -254,7 +254,7 @@ class TestTwoWeekends:
         regression guard alongside the two-weekend fix above, since three
         weekends is the shape most likely to expose an off-by-one in the
         per-weekend pool split."""
-        au = 1003  # an Adults-Unplugged-shaped session (fictional id)
+        au = 1003  # a third adult-weekend-shaped session (fictional id)
         out = attribute_adult_cabins(
             [
                 _value(2022, "Ridge A", "2022-08-01T12:00"),

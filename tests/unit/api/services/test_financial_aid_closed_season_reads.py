@@ -227,9 +227,9 @@ async def test_a_done_seasons_waiting_request_became_closed_on_form_intake() -> 
     """CSD-1 on Form intake: a request still waiting with no round (Session unclear, Duplicate pending) became Closed;
     an active one still reads Active."""
     store = await intake_tests.intake(
-        fa_row(intake_tests.OLIVIA, intake_tests.CHEN, summer="Session 2 or Taste 2", summer_ask=3000.0),
+        fa_row(intake_tests.OLIVIA, intake_tests.CHEN, summer="Session 2 or Starter Camp 2", summer_ask=3000.0),
         attendees=intake_tests.enrolled(
-            intake_tests.OLIVIA, intake_tests.CHEN, intake_tests.SESSION_2, intake_tests.TASTE_2
+            intake_tests.OLIVIA, intake_tests.CHEN, intake_tests.SESSION_2, intake_tests.STARTER_2
         ),
     )
     plain = await FormIntakeService(store).forms(YEAR)

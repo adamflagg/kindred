@@ -453,19 +453,19 @@ describe('SeasonSetupCard lists every running session, by section', () => {
 })
 
 describe('SeasonSetupCard: SCIT and TLI', () => {
-  const CIT = 9236361
-  const SIT = 9236368
+  const CIT = 940000005
+  const SIT = 940000007
   const TEEN = [
     session(1001, 'Session 2', 'main', '2026-06-07', '2026-08-03'),
     session(CIT, 'Counselor In-Training', 'scit', '2026-06-07', '2026-07-03'),
     session(SIT, 'Specialist In-Training', 'scit', '2026-06-07', '2026-07-03'),
-    session(9274420, 'Teen Leadership Institute', 'tli', '2026-07-10', '2026-08-02'),
+    session(940000008, 'Teen Leadership Institute', 'tli', '2026-07-10', '2026-08-02'),
   ]
   const fees = (cit: number | null, sit: number | null, locked = false) => {
     backend.facts[2026] = {
       application_deadline: null,
       locked,
-      prices: [factsPrice(CIT, cit), factsPrice(SIT, sit), factsPrice(9274420)],
+      prices: [factsPrice(CIT, cit), factsPrice(SIT, sit), factsPrice(940000008)],
     }
   }
   const sent = () => pricePuts().map((p) => p.map((r) => [r.cm_id, r.price]))

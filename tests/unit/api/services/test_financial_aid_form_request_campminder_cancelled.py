@@ -27,7 +27,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     JOHNSON,
     NOAH,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     build,
     make_store,
     register,
@@ -129,10 +129,10 @@ async def test_a_camper_who_switched_to_another_enrolled_session_of_the_program_
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-05")
     await build(store)
     _dated_status(store, EMMA, SESSION_2, 32, "2027-03-02")
-    register(store, EMMA, JOHNSON, TASTE_1, day="2027-03-02")
+    register(store, EMMA, JOHNSON, STARTER_1, day="2027-03-02")
     await build(store)
     request = _form_request(store)
-    assert (request.session_cm_id, request.status) == (TASTE_1, STATUS_ACTIVE)
+    assert (request.session_cm_id, request.status) == (STARTER_1, STATUS_ACTIVE)
     emma = await _row(store, EMMA)
     assert (emma.left_sessions, emma.look_reasons) == ([], [])
 

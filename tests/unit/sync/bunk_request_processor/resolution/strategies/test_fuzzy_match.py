@@ -855,7 +855,7 @@ class TestNormalizedSearchSingleNameGate:
 
     def test_allows_exact_preferred_when_single_name_search(self, strategy):
         """When single-name search matches preferred_name exactly, allow resolution."""
-        madison = Person(cm_id=3002, first_name="Madison", last_name="Reidy", preferred_name="Maddie")
+        madison = Person(cm_id=3002, first_name="Madison", last_name="Quesada", preferred_name="Maddie")
         # "Maddie" matches preferred_name exactly → must resolve, not block
         strategy.person_repo.find_by_normalized_name.return_value = [madison]
 

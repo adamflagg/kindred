@@ -51,7 +51,7 @@ class SessionDataIntegrityTester:
 
         # Parent-child session relationships (parent_id -> [child_ids])
         self.parent_child_map = {
-            1000001: [],  # Taste - no children
+            1000001: [],  # Starter Camp - no children
             1000002: [1000023, 1000024, 1000021, 1000022],  # Session 2 -> AG2s, 2a, 2b
             1000003: [1000033, 1000031],  # Session 3 -> AG3, 3a
             1000004: [1000043],  # Session 4 -> AG4

@@ -41,7 +41,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     QUEST,
     SEASON_SESSIONS,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     TWR,
     ask,
     build,
@@ -102,7 +102,7 @@ def nothing(result: RegistrationAskFacts) -> bool:
     [
         pytest.param(QUEST, id="quest"),
         pytest.param(TWR, id="twr"),
-        pytest.param(TASTE_1, id="taste-1"),
+        pytest.param(STARTER_1, id="starter-1"),
     ],
 )
 def test_a_siblings_summer_form_opens_no_fact_about_a_campers_own_amount(session: int) -> None:
@@ -121,7 +121,7 @@ def test_noahs_amount_beside_his_sisters_summer_form_and_an_unfiled_family_camp_
     Family Camp 3, which nobody filed. Nothing is unclear: it is Registration ask only."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
-        [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, TASTE_1), dated(NOAH, FC3, OTHER_DAY)],
+        [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, STARTER_1), dated(NOAH, FC3, OTHER_DAY)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
@@ -170,7 +170,7 @@ def test_an_unfiled_family_camp_registration_no_longer_makes_a_summer_ask_ambigu
     at Starter Camp 1's registration, is tied to it."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
-        [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3, OTHER_DAY)],
+        [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, STARTER_1), dated(EMMA, FC3, OTHER_DAY)],
         [AskHistoryRow(EMMA, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
@@ -182,11 +182,11 @@ def test_an_unfiled_registration_the_same_day_still_leaves_the_ask_unclear() -> 
     Starter Camp 1 and the unfiled Family Camp 3, so which one it was for is a guess."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
-        [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3)],
+        [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, STARTER_1), dated(EMMA, FC3)],
         [AskHistoryRow(EMMA, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
-    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(EMMA, TASTE_1)]
+    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(EMMA, STARTER_1)]
 
 
 # == Form intake ===============================================================================================================
@@ -198,7 +198,7 @@ def _noah_store() -> FakeAidStore:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 1500.0)]
     register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY)
-    register(store, NOAH, JOHNSON, TASTE_1, day=ASK_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=ASK_DAY)
     register(store, NOAH, JOHNSON, FC3, day=OTHER_DAY)
     ask(store, NOAH, 1500.0, ASK_AT)
     return store
@@ -220,7 +220,7 @@ async def test_noah_is_registration_ask_only_for_summer_and_family_camp_with_not
     )
     assert (noah.needs_look, noah.look_reasons, noah.became) == (False, [], [])
     # The gap is still there to add a request to by hand; it just needs no look.
-    assert ([g.session_cm_id for g in noah.gap_sessions], noah.can_add) == ([TASTE_1], True)
+    assert ([g.session_cm_id for g in noah.gap_sessions], noah.can_add) == ([STARTER_1], True)
 
 
 @pytest.mark.asyncio
@@ -241,11 +241,11 @@ async def test_a_camper_with_no_own_form_gets_no_needs_a_look_for_any_session_of
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 900.0)]
     register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY)
-    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=OTHER_DAY)
     ask(store, NOAH, 900.0, ASK_AT)
     noah = (await rows_of(store))[NOAH]
     assert (noah.became, noah.look_reasons) == ([], [])
-    assert sorted(g.session_cm_id for g in noah.gap_sessions) == [TASTE_1, QUEST]
+    assert sorted(g.session_cm_id for g in noah.gap_sessions) == [STARTER_1, QUEST]
 
 
 @pytest.mark.asyncio
@@ -296,14 +296,14 @@ async def test_only_a_gap_in_a_bucket_the_campers_own_form_covers_is_marked_as_n
     store.fa_rows = [summer(NOAH, JOHNSON, "Session 2"), bmitzvah_form(EMMA)]
     register(store, EMMA, JOHNSON, BMITZVAH, day=OTHER_DAY)
     register(store, NOAH, JOHNSON, SESSION_2, day=OTHER_DAY)
-    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=OTHER_DAY)
     register(store, NOAH, JOHNSON, BMITZVAH, day=OTHER_DAY)
     noah = (await rows_of(store))[NOAH]
-    assert {g.session_cm_id: g.needs_look for g in noah.gap_sessions} == {TASTE_1: True, BMITZVAH: False}
+    assert {g.session_cm_id: g.needs_look for g in noah.gap_sessions} == {STARTER_1: True, BMITZVAH: False}
     assert noah.look_reasons == ["enrolled_no_request"]
     dumped = {g["session_cm_id"]: g for g in noah.model_dump(mode="json")["gap_sessions"]}
     # A look gap serializes as before (the flag left out); only a gap that needs no look carries it.
-    assert ("needs_look" in dumped[TASTE_1], dumped[BMITZVAH].get("needs_look")) == (False, False)
+    assert ("needs_look" in dumped[STARTER_1], dumped[BMITZVAH].get("needs_look")) == (False, False)
 
 
 @pytest.mark.asyncio
@@ -336,15 +336,15 @@ async def test_a_gap_marked_while_no_form_of_theirs_covered_it_needs_a_look_once
     store = make_store()
     store.fa_rows = [bmitzvah_form(NOAH)]
     register(store, NOAH, JOHNSON, BMITZVAH, day=OTHER_DAY)
-    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=OTHER_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=OTHER_DAY)
     await build(store)
-    await IntakeGapReviewService(store).review(YEAR, JOHNSON, NOAH, [TASTE_1], "registrar@example.com")
+    await IntakeGapReviewService(store).review(YEAR, JOHNSON, NOAH, [STARTER_1], "registrar@example.com")
     before = (await rows_of(store))[NOAH]
-    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in before.gap_sessions}[TASTE_1] == (True, False)
+    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in before.gap_sessions}[STARTER_1] == (True, False)
     store.fa_rows = [fa_row(NOAH, JOHNSON, tbm="B*Mitzvah", tbm_ask=2000.0, summer="Quest", summer_ask=3000.0)]
     after = (await rows_of(store))[NOAH]
-    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in after.gap_sessions}[TASTE_1] == (False, True)
+    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in after.gap_sessions}[STARTER_1] == (False, True)
     assert "enrolled_no_request" in after.look_reasons
 
 
@@ -384,7 +384,7 @@ async def test_a_family_camp_camper_whose_household_filed_family_camp_is_on_the_
 @pytest.mark.asyncio
 async def test_a_family_camp_camper_also_in_summer_is_on_the_familys_form_and_not_on_the_form_for_summer() -> None:
     store = _family_camp_kid_store()
-    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, STARTER_1, day=OTHER_DAY)
     noah = (await rows_of(store))[NOAH]
     assert (noah.on_family_form, noah.not_on_form_programs) == (True, ["summer"])
 

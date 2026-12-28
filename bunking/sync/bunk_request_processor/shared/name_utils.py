@@ -46,9 +46,9 @@ def split_last_name_words(last_name: str) -> list[str]:
     """Split a last name into words on spaces and hyphens.
 
     Examples:
-        "Zarlin" -> ["zarlin"]
-        "Simons Zarlin" -> ["simons", "zarlin"]
-        "Simon-Harris" -> ["simon", "harris"]
+        "Zapata" -> ["zapata"]
+        "Quesada Zapata" -> ["quesada", "zapata"]
+        "Thistlewood-Igwe" -> ["thistlewood", "igwe"]
         "De La Cruz" -> ["de", "la", "cruz"]
     """
     return [w.lower() for w in re.split(r"[\s-]+", last_name.strip()) if w]
@@ -94,8 +94,8 @@ def last_name_matches(search_last: str, db_last: str, threshold: float = 0.90) -
     Jaro-Winkler fuzzy matching for near-misses.
 
     Examples:
-        ("Zarlin", "Simons Zarlin") -> True (suffix match)
-        ("Harris", "Simon-Harris") -> True (suffix match)
+        ("Zapata", "Quesada Zapata") -> True (suffix match)
+        ("Igwe", "Thistlewood-Igwe") -> True (suffix match)
         ("Cruz", "De La Cruz") -> True (suffix match)
         ("Kiefer", "Kieffer") -> True (Jaro-Winkler fuzzy)
         ("O'Brian", "O'Brien") -> True (normalized + Jaro-Winkler)

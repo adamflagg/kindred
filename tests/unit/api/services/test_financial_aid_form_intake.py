@@ -29,12 +29,12 @@ from bunking.financial_aid.decisions.rounds import DecisionEvent
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.test_financial_aid_request_additions import ACTOR, WINTER, make_store
 
-SESSION_2, TASTE_1, TASTE_2 = 1000101, 1000104, 1000105
+SESSION_2, STARTER_1, STARTER_2 = 1000101, 1000104, 1000105
 FAMILY_CAMP_6 = 1000202
 ADULT_A = 1000401
 
 # Households and people (fictional): the Johnsons file for Emma (summer) and she is also in the winter retreat;
-# Samuel Johnson is on the form too. The Chens' Olivia asks "Session 2 or Taste 2" and is in both. The Sams never
+# Samuel Johnson is on the form too. The Chens' Olivia asks "Session 2 or Starter Camp 2" and is in both. The Sams never
 # filed the aid form: Riley asked at registration only. Liam Garcia's row on the form names no household.
 JOHNSON, EMMA, SAMUEL = 1000001, 1000011, 1000012
 CHEN, OLIVIA = 1000003, 1000031
@@ -134,13 +134,13 @@ async def test_an_enrolled_session_no_request_holds_is_a_gap_add_a_request_may_a
 async def test_an_unclear_session_holds_every_candidate_and_needs_a_look() -> None:
     store = await intake(
         fa_row(OLIVIA, CHEN, summer="Session 2 or Starter Camp 2", summer_ask=3500.0),
-        attendees=enrolled(OLIVIA, CHEN, SESSION_2, TASTE_2),
+        attendees=enrolled(OLIVIA, CHEN, SESSION_2, STARTER_2),
     )
     olivia = row(await forms(store), CHEN, OLIVIA)
     (became,) = olivia.became
     assert (became.status, sorted(became.candidate_session_cm_ids), became.session_cm_id) == (
         "session_unclear",
-        [SESSION_2, TASTE_2],
+        [SESSION_2, STARTER_2],
         0,
     )
     assert olivia.gap_sessions == []
@@ -160,7 +160,7 @@ async def test_an_answer_with_no_enrolled_session_is_not_enrolled_and_needs_no_l
 async def test_an_edited_answer_withdraws_the_old_request_beside_the_new_one() -> None:
     store = await intake(
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
-        attendees=enrolled(EMMA, JOHNSON, SESSION_2, TASTE_1),
+        attendees=enrolled(EMMA, JOHNSON, SESSION_2, STARTER_1),
     )
     store.fa_rows = [fa_row(EMMA, JOHNSON, summer="Starter Camp 1", summer_ask=3000.0)]
     await FinancialAidIntakeService(store).build(YEAR)
@@ -208,23 +208,23 @@ async def test_a_registration_only_family_waits_in_its_own_filter_until_campmind
     # Owner Q3-A: a family that only ticked "financial assistance" at registration is in Needs a look only when
     # CampMinder posted aid on it; otherwise it sits in Registration ask only.
     store = await intake(
-        fa_row(RILEY, SAM, registration_ask=2500.0, camper_ask=2500.0), attendees=enrolled(RILEY, SAM, TASTE_1)
+        fa_row(RILEY, SAM, registration_ask=2500.0, camper_ask=2500.0), attendees=enrolled(RILEY, SAM, STARTER_1)
     )
     out = await forms(store)
     riley = row(out, SAM, RILEY)
     assert (riley.filed, riley.registration_only, riley.why_not) == (False, True, "registration_only")
     assert riley.registration_ask is not None
     assert riley.registration_ask.amount == 2500.0
-    assert [g.session_cm_id for g in riley.gap_sessions] == [TASTE_1]
+    assert [g.session_cm_id for g in riley.gap_sessions] == [STARTER_1]
     assert (riley.can_add, riley.needs_look) == (True, False)
     assert (out.counts.needs_look, out.counts.registration_only, out.counts.all) == (0, 1, 1)
 
-    store.camp_lines = [camp(59000001, SAM, "2200", session=TASTE_1, person=RILEY)]
+    store.camp_lines = [camp(59000001, SAM, "2200", session=STARTER_1, person=RILEY)]
     out = await forms(store)
     riley = row(out, SAM, RILEY)
     assert (riley.needs_look, riley.look_reasons) == (True, ["campminder_aid"])
     assert [(c.session_cm_id, c.amount, c.on_request, c.posted_on) for c in riley.campminder_aid] == [
-        (TASTE_1, 2200.0, False, f"{YEAR}-02-20")
+        (STARTER_1, 2200.0, False, f"{YEAR}-02-20")
     ]
     assert riley.gap_sessions[0].campminder_amount == 2200.0
     assert out.campminder_aid_on_no_request == 2200.0
@@ -292,8 +292,8 @@ async def test_a_family_camp_household_campminder_paid_with_no_form_row_is_a_hou
 
 def _d170_store_lines() -> list[CampLine]:
     return [
-        camp(59000001, SAM, "2200", session=TASTE_1, person=RILEY, day=20),
-        camp(59000003, SAM, "100", session=TASTE_1, person=RILEY, day=27),
+        camp(59000001, SAM, "2200", session=STARTER_1, person=RILEY, day=20),
+        camp(59000003, SAM, "100", session=STARTER_1, person=RILEY, day=27),
         camp(59000002, OKAFOR, "450", session=FAMILY_CAMP_6),
         camp(59000004, JOHNSON, "600", session=SESSION_2, person=EMMA),  # on Emma's request: not D170
     ]
@@ -305,7 +305,7 @@ async def _d170_store() -> FakeAidStore:
         fa_row(RILEY, SAM, registration_ask=2500.0, camper_ask=2500.0),
         attendees=[
             *enrolled(EMMA, JOHNSON, SESSION_2),
-            *enrolled(RILEY, SAM, TASTE_1),
+            *enrolled(RILEY, SAM, STARTER_1),
             *enrolled(1000061, OKAFOR, FAMILY_CAMP_6),
         ],
         lines=_d170_store_lines(),
@@ -317,12 +317,12 @@ async def test_the_d170_lines_are_one_per_family_x_session_with_the_add_prefill_
     store = await _d170_store()
     out = await FormIntakeService(store).aid_on_no_request(YEAR)
     assert [(line.household_cm_id, line.person_cm_id, line.session_cm_id, line.amount) for line in out.lines] == [
-        (SAM, RILEY, TASTE_1, 2300.0),
+        (SAM, RILEY, STARTER_1, 2300.0),
         (OKAFOR, 0, FAMILY_CAMP_6, 450.0),
     ]
     riley = out.lines[0]
     assert (riley.prefill.session_cm_id, riley.prefill.ask, riley.prefill.round1_campminder) == (
-        TASTE_1,
+        STARTER_1,
         2300.0,
         2300.0,
     )
@@ -345,7 +345,7 @@ async def test_the_d170_lines_are_one_per_family_x_session_with_the_add_prefill_
 async def test_adding_with_campminders_round_1_takes_the_family_off_the_d170_lines() -> None:
     store = await _d170_store()
     await FinancialAidCaseworkService(store).add_request(
-        YEAR, SAM, RILEY, TASTE_1, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2300.0
+        YEAR, SAM, RILEY, STARTER_1, 2500.0, "Assessed by phone", ACTOR, round1_campminder=2300.0
     )
     out = await FormIntakeService(store).aid_on_no_request(YEAR)
     assert [line.household_cm_id for line in out.lines] == [OKAFOR]
@@ -370,7 +370,7 @@ async def test_summary_counts_are_the_forms_counts_and_the_grants_line_is_read()
         out.counts.all,
     )
     assert out.grants_waiting_for_camper == 2
-    assert {s.session_cm_id for s in out.sessions} >= {SESSION_2, TASTE_1, FAMILY_CAMP_6}
+    assert {s.session_cm_id for s in out.sessions} >= {SESSION_2, STARTER_1, FAMILY_CAMP_6}
     assert next(s for s in out.sessions if s.session_cm_id == FAMILY_CAMP_6).program_key == "family_camp"
 
 
@@ -382,7 +382,11 @@ async def test_find_lists_enrolled_campers_on_no_row_in_the_row_shape() -> None:
     sofia = 1000032
     store = await intake(
         fa_row(OLIVIA, CHEN, summer="Session 2", summer_ask=3500.0),
-        attendees=[*enrolled(OLIVIA, CHEN, SESSION_2), *enrolled(sofia, CHEN, TASTE_1), *enrolled(1000099, 0, TASTE_2)],
+        attendees=[
+            *enrolled(OLIVIA, CHEN, SESSION_2),
+            *enrolled(sofia, CHEN, STARTER_1),
+            *enrolled(1000099, 0, STARTER_2),
+        ],
     )
     asked: list[Sequence[str]] = []
 
@@ -396,7 +400,7 @@ async def test_find_lists_enrolled_campers_on_no_row_in_the_row_shape() -> None:
     # Per camper (owner 2026-12-09): Olivia's summer form files nothing for her sister, so Sofia's enrolment is no gap
     # that needs a look (no why); Add a Request… is still offered for it.
     assert (one.household_cm_id, one.person_cm_id, one.why_not, one.can_add) == (CHEN, sofia, None, True)
-    assert [g.session_cm_id for g in one.gap_sessions] == [TASTE_1]
+    assert [g.session_cm_id for g in one.gap_sessions] == [STARTER_1]
 
     by_id = await FormIntakeService(store, people_search=people).unlisted(YEAR, "1000099")
     (alone,) = by_id.rows
@@ -533,8 +537,8 @@ async def test_an_answer_names_the_one_session_its_text_names() -> None:
     Leadership Institute"): the read names it (`named_session_cm_id`), 0 when the text names none or several."""
     store = await intake(
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
-        fa_row(OLIVIA, CHEN, summer="Session 2 or Taste 2", summer_ask=3500.0),
-        attendees=[*enrolled(EMMA, JOHNSON, SESSION_2), *enrolled(OLIVIA, CHEN, SESSION_2, TASTE_2)],
+        fa_row(OLIVIA, CHEN, summer="Session 2 or Starter Camp 2", summer_ask=3500.0),
+        attendees=[*enrolled(EMMA, JOHNSON, SESSION_2), *enrolled(OLIVIA, CHEN, SESSION_2, STARTER_2)],
     )
     out = await forms(store)
     assert [a.named_session_cm_id for a in row(out, JOHNSON, EMMA).answers] == [SESSION_2]
@@ -564,8 +568,8 @@ async def _siblings(*lines: CampLine, samuel_enrolled: bool = True) -> FakeAidSt
         fa_row(EMMA, JOHNSON, registration_ask=1500.0, camper_ask=1500.0),
         fa_row(SAMUEL, JOHNSON, registration_ask=1500.0, camper_ask=1500.0),
         attendees=[
-            *enrolled(EMMA, JOHNSON, TASTE_1),
-            *enrolled(SAMUEL, JOHNSON, TASTE_1, status=2 if samuel_enrolled else 4),
+            *enrolled(EMMA, JOHNSON, STARTER_1),
+            *enrolled(SAMUEL, JOHNSON, STARTER_1, status=2 if samuel_enrolled else 4),
         ],
         lines=lines,
     )
@@ -582,29 +586,29 @@ def _amber(r: FormIntakeRowOut) -> list[tuple[int, float]]:
 @pytest.mark.asyncio
 async def test_two_credited_siblings_in_one_session_are_each_offered_their_own_money() -> None:
     store = await _siblings(
-        camp(59000011, JOHNSON, "1000", session=TASTE_1, person=EMMA),
-        camp(59000012, JOHNSON, "500", session=TASTE_1, person=SAMUEL),
+        camp(59000011, JOHNSON, "1000", session=STARTER_1, person=EMMA),
+        camp(59000012, JOHNSON, "500", session=STARTER_1, person=SAMUEL),
     )
     out = await forms(store)
     emma, samuel = row(out, JOHNSON, EMMA), row(out, JOHNSON, SAMUEL)
-    assert (_amber(emma), _offered(emma)) == ([(TASTE_1, 1000.0)], [(TASTE_1, 1000.0)])
-    assert (_amber(samuel), _offered(samuel)) == ([(TASTE_1, 500.0)], [(TASTE_1, 500.0)])
+    assert (_amber(emma), _offered(emma)) == ([(STARTER_1, 1000.0)], [(STARTER_1, 1000.0)])
+    assert (_amber(samuel), _offered(samuel)) == ([(STARTER_1, 500.0)], [(STARTER_1, 500.0)])
 
     drill = await FormIntakeService(store).aid_on_no_request(YEAR)
     assert sorted(
         (x.person_cm_id, x.session_cm_id, x.amount, x.prefill.person_cm_id, x.prefill.round1_campminder)
         for x in drill.lines
-    ) == [(EMMA, TASTE_1, 1000.0, EMMA, 1000.0), (SAMUEL, TASTE_1, 500.0, SAMUEL, 500.0)]
+    ) == [(EMMA, STARTER_1, 1000.0, EMMA, 1000.0), (SAMUEL, STARTER_1, 500.0, SAMUEL, 500.0)]
     assert (drill.total, drill.families) == (1500.0, 1)
 
 
 @pytest.mark.asyncio
 async def test_money_credited_to_no_camper_with_two_enrolled_siblings_is_offered_to_neither() -> None:
-    store = await _siblings(camp(59000013, JOHNSON, "700", session=TASTE_1))
+    store = await _siblings(camp(59000013, JOHNSON, "700", session=STARTER_1))
     out = await forms(store)
     emma, samuel = row(out, JOHNSON, EMMA), row(out, JOHNSON, SAMUEL)
-    assert (_amber(emma), _offered(emma)) == ([], [(TASTE_1, None)])
-    assert (_amber(samuel), _offered(samuel)) == ([], [(TASTE_1, None)])
+    assert (_amber(emma), _offered(emma)) == ([], [(STARTER_1, None)])
+    assert (_amber(samuel), _offered(samuel)) == ([], [(STARTER_1, None)])
     assert emma.can_add  # Add a Request… still works, with no Round 1 box
     assert samuel.can_add
 
@@ -613,7 +617,7 @@ async def test_money_credited_to_no_camper_with_two_enrolled_siblings_is_offered
     (line,) = drill.lines
     assert (line.person_cm_id, line.session_cm_id, line.amount, line.prefill.round1_campminder) == (
         0,
-        TASTE_1,
+        STARTER_1,
         700.0,
         None,
     )
@@ -622,9 +626,9 @@ async def test_money_credited_to_no_camper_with_two_enrolled_siblings_is_offered
 
 @pytest.mark.asyncio
 async def test_money_credited_to_no_camper_is_offered_to_the_one_enrolled_camper() -> None:
-    store = await _siblings(camp(59000014, JOHNSON, "700", session=TASTE_1), samuel_enrolled=False)
+    store = await _siblings(camp(59000014, JOHNSON, "700", session=STARTER_1), samuel_enrolled=False)
     emma = row(await forms(store), JOHNSON, EMMA)
-    assert (_amber(emma), _offered(emma)) == ([(TASTE_1, 700.0)], [(TASTE_1, 700.0)])
+    assert (_amber(emma), _offered(emma)) == ([(STARTER_1, 700.0)], [(STARTER_1, 700.0)])
     (line,) = (await FormIntakeService(store).aid_on_no_request(YEAR)).lines
     assert (line.person_cm_id, line.prefill.person_cm_id, line.prefill.round1_campminder) == (EMMA, EMMA, 700.0)
 
@@ -663,41 +667,41 @@ async def _drill(store: FakeAidStore) -> tuple[float, list[tuple[int, int, float
 @pytest.mark.asyncio
 async def test_a_siblings_credited_money_stays_on_d170_once_the_other_sibling_has_a_request() -> None:
     store = await _siblings(
-        camp(59000021, JOHNSON, "1000", session=TASTE_1, person=EMMA),
-        camp(59000022, JOHNSON, "500", session=TASTE_1, person=SAMUEL),
+        camp(59000021, JOHNSON, "1000", session=STARTER_1, person=EMMA),
+        camp(59000022, JOHNSON, "500", session=STARTER_1, person=SAMUEL),
     )
-    await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, EMMA, TASTE_1, 1000.0, "By phone", ACTOR)
+    await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, EMMA, STARTER_1, 1000.0, "By phone", ACTOR)
 
     out = await forms(store)
     emma, samuel = row(out, JOHNSON, EMMA), row(out, JOHNSON, SAMUEL)
-    assert (_amber(emma), _on_request(emma)) == ([], [(TASTE_1, 1000.0)])  # only her own money is on her request
-    assert (_amber(samuel), _offered(samuel)) == ([(TASTE_1, 500.0)], [(TASTE_1, 500.0)])
-    assert await _drill(store) == (500.0, [(SAMUEL, TASTE_1, 500.0)])
+    assert (_amber(emma), _on_request(emma)) == ([], [(STARTER_1, 1000.0)])  # only her own money is on her request
+    assert (_amber(samuel), _offered(samuel)) == ([(STARTER_1, 500.0)], [(STARTER_1, 500.0)])
+    assert await _drill(store) == (500.0, [(SAMUEL, STARTER_1, 500.0)])
     assert out.campminder_aid_on_no_request == 500.0
 
 
 @pytest.mark.asyncio
 async def test_a_siblings_credited_money_stays_on_d170_after_q5_records_the_other_siblings_round_1() -> None:
     store = await _siblings(
-        camp(59000023, JOHNSON, "1000", session=TASTE_1, person=EMMA),
-        camp(59000024, JOHNSON, "500", session=TASTE_1, person=SAMUEL),
+        camp(59000023, JOHNSON, "1000", session=STARTER_1, person=EMMA),
+        camp(59000024, JOHNSON, "500", session=STARTER_1, person=SAMUEL),
     )
     casework = FinancialAidCaseworkService(store)
-    await casework.add_request(YEAR, JOHNSON, EMMA, TASTE_1, 1000.0, "By phone", ACTOR, round1_campminder=1000.0)
+    await casework.add_request(YEAR, JOHNSON, EMMA, STARTER_1, 1000.0, "By phone", ACTOR, round1_campminder=1000.0)
 
     samuel = row(await forms(store), JOHNSON, SAMUEL)
-    assert (_amber(samuel), _offered(samuel)) == ([(TASTE_1, 500.0)], [(TASTE_1, 500.0)])
-    assert await _drill(store) == (500.0, [(SAMUEL, TASTE_1, 500.0)])
+    assert (_amber(samuel), _offered(samuel)) == ([(STARTER_1, 500.0)], [(STARTER_1, 500.0)])
+    assert await _drill(store) == (500.0, [(SAMUEL, STARTER_1, 500.0)])
     # Samuel's own money can still be recorded, and then D170 is empty.
-    await casework.add_request(YEAR, JOHNSON, SAMUEL, TASTE_1, 500.0, "By phone", ACTOR, round1_campminder=500.0)
+    await casework.add_request(YEAR, JOHNSON, SAMUEL, STARTER_1, 500.0, "By phone", ACTOR, round1_campminder=500.0)
     assert await _drill(store) == (0.0, [])
 
 
 @pytest.mark.asyncio
 async def test_money_credited_to_no_camper_with_two_enrolled_siblings_is_held_once_either_has_a_request() -> None:
     for person in (EMMA, SAMUEL):
-        store = await _siblings(camp(59000025, JOHNSON, "700", session=TASTE_1))
-        await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, person, TASTE_1, 700.0, "By phone", ACTOR)
+        store = await _siblings(camp(59000025, JOHNSON, "700", session=STARTER_1))
+        await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, person, STARTER_1, 700.0, "By phone", ACTOR)
         out = await forms(store)
         assert [_amber(row(out, JOHNSON, p)) for p in (EMMA, SAMUEL)] == [[], []]
         assert await _drill(store) == (0.0, [])
@@ -707,17 +711,17 @@ async def test_money_credited_to_no_camper_with_two_enrolled_siblings_is_held_on
 async def test_money_credited_to_no_camper_with_one_enrolled_camper_is_held_only_by_that_campers_request() -> None:
     from dataclasses import replace
 
-    store = await _siblings(camp(59000026, JOHNSON, "700", session=TASTE_1), samuel_enrolled=False)
-    await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, EMMA, TASTE_1, 700.0, "By phone", ACTOR)
+    store = await _siblings(camp(59000026, JOHNSON, "700", session=STARTER_1), samuel_enrolled=False)
+    await FinancialAidCaseworkService(store).add_request(YEAR, JOHNSON, EMMA, STARTER_1, 700.0, "By phone", ACTOR)
     (emmas,) = store.requests.values()
     # Samuel (not enrolled there) holding a request on that session does not take Emma's money.
     store.requests = {"req0000000000s1": replace(emmas, id="req0000000000s1", person_cm_id=SAMUEL)}
-    assert await _drill(store) == (700.0, [(EMMA, TASTE_1, 700.0)])
-    assert _amber(row(await forms(store), JOHNSON, EMMA)) == [(TASTE_1, 700.0)]
+    assert await _drill(store) == (700.0, [(EMMA, STARTER_1, 700.0)])
+    assert _amber(row(await forms(store), JOHNSON, EMMA)) == [(STARTER_1, 700.0)]
     # Emma's own request does.
     store.requests[emmas.id] = emmas
     assert await _drill(store) == (0.0, [])
-    assert _on_request(row(await forms(store), JOHNSON, EMMA)) == [(TASTE_1, 700.0)]
+    assert _on_request(row(await forms(store), JOHNSON, EMMA)) == [(STARTER_1, 700.0)]
 
 
 @pytest.mark.asyncio
@@ -745,19 +749,19 @@ async def test_a_camper_is_offered_their_money_across_the_linked_family_and_the_
 
     linked = 1000009  # CampMinder's second household id for the Johnsons
     store = await _siblings(
-        camp(59000029, JOHNSON, "1000", session=TASTE_1, person=EMMA),
-        camp(59000030, linked, "250", session=TASTE_1, person=EMMA),
+        camp(59000029, JOHNSON, "1000", session=STARTER_1, person=EMMA),
+        camp(59000030, linked, "250", session=STARTER_1, person=EMMA),
     )
     store.links = [LinkRow(JOHNSON, "fam-johnson", False, None), LinkRow(linked, "fam-johnson", False, None)]
     out = await forms(store)
     emma = row(out, JOHNSON, EMMA)
-    assert (_amber(emma), _offered(emma)) == ([(TASTE_1, 1250.0)], [(TASTE_1, 1250.0)])
+    assert (_amber(emma), _offered(emma)) == ([(STARTER_1, 1250.0)], [(STARTER_1, 1250.0)])
     assert [r.key for r in out.rows if r.person_cm_id == EMMA] == [emma.key]  # one row, not one per household id
     (line,) = (await FormIntakeService(store).aid_on_no_request(YEAR)).lines
     assert (line.row_key, line.amount, line.prefill.round1_campminder) == (emma.key, 1250.0, 1250.0)
 
     added = await FinancialAidCaseworkService(store).add_request(
-        YEAR, JOHNSON, EMMA, TASTE_1, 1250.0, "By phone", ACTOR, round1_campminder=1250.0
+        YEAR, JOHNSON, EMMA, STARTER_1, 1250.0, "By phone", ACTOR, round1_campminder=1250.0
     )
     assert added.addition.round1_posted == 1250.0
     assert await _drill(store) == (0.0, [])
@@ -773,16 +777,16 @@ async def test_a_campers_money_held_under_the_linked_household_shows_on_their_ow
     store = await intake(
         fa_row(EMMA, JOHNSON, registration_ask=1500.0, camper_ask=1500.0),
         fa_row(SAMUEL, linked, registration_ask=1500.0),
-        attendees=[*enrolled(EMMA, JOHNSON, TASTE_1), *enrolled(SAMUEL, linked, TASTE_1)],
-        lines=[camp(59000031, linked, "1000", session=TASTE_1, person=EMMA)],
+        attendees=[*enrolled(EMMA, JOHNSON, STARTER_1), *enrolled(SAMUEL, linked, STARTER_1)],
+        lines=[camp(59000031, linked, "1000", session=STARTER_1, person=EMMA)],
     )
     store.links = [LinkRow(JOHNSON, "fam-johnson", False, None), LinkRow(linked, "fam-johnson", False, None)]
     casework = FinancialAidCaseworkService(store)
-    await casework.add_request(YEAR, JOHNSON, EMMA, TASTE_1, 1000.0, "By phone", ACTOR)
-    await casework.add_request(YEAR, linked, SAMUEL, TASTE_1, 500.0, "By phone", ACTOR)
+    await casework.add_request(YEAR, JOHNSON, EMMA, STARTER_1, 1000.0, "By phone", ACTOR)
+    await casework.add_request(YEAR, linked, SAMUEL, STARTER_1, 500.0, "By phone", ACTOR)
     out = await forms(store)
     emma, samuel = row(out, JOHNSON, EMMA), row(out, linked, SAMUEL)
-    assert (_amber(emma), _on_request(emma)) == ([], [(TASTE_1, 1000.0)])
+    assert (_amber(emma), _on_request(emma)) == ([], [(STARTER_1, 1000.0)])
     assert (_amber(samuel), _on_request(samuel)) == ([], [])
     assert await _drill(store) == (0.0, [])
 
@@ -797,15 +801,15 @@ async def test_became_lists_live_requests_first_then_closed_ones_each_in_session
     quest = 1000106  # River `n` Ridge Quest, 2027-07-05
     store = await intake(
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
-        attendees=enrolled(EMMA, JOHNSON, SESSION_2, TASTE_1, TASTE_2, quest),
+        attendees=enrolled(EMMA, JOHNSON, SESSION_2, STARTER_1, STARTER_2, quest),
     )
     (base,) = store.requests.values()
     made = {
-        "req0000000000a1": replace(base, session_cm_id=TASTE_2, program_option_key="taste 2"),  # 07-25
-        "req0000000000a2": replace(base, status="withdrawn", session_cm_id=TASTE_1, program_option_key="t1"),  # 06-13
-        "req0000000000a3": replace(base, status="duplicate", session_cm_id=TASTE_2, program_option_key="t2b"),
+        "req0000000000a1": replace(base, session_cm_id=STARTER_2, program_option_key="starter 2"),  # 07-25
+        "req0000000000a2": replace(base, status="withdrawn", session_cm_id=STARTER_1, program_option_key="t1"),  # 06-13
+        "req0000000000a3": replace(base, status="duplicate", session_cm_id=STARTER_2, program_option_key="t2b"),
         "req0000000000a4": replace(base, status="duplicate_pending", session_cm_id=quest, program_option_key="q"),
-        "req0000000000a5": replace(base, session_cm_id=TASTE_1, program_option_key="taste 1"),  # 06-13
+        "req0000000000a5": replace(base, session_cm_id=STARTER_1, program_option_key="starter 1"),  # 06-13
         "req0000000000a6": replace(
             base,
             status="unmatched_session",
@@ -828,13 +832,13 @@ async def test_became_lists_live_requests_first_then_closed_ones_each_in_session
     ]
     emma = row(await forms(store), JOHNSON, EMMA)
     assert [(b.status, b.session_cm_id or b.candidate_session_cm_ids[0]) for b in emma.became] == [
-        ("active", TASTE_1),
+        ("active", STARTER_1),
         ("session_unclear", SESSION_2),
         ("duplicate_pending", quest),
-        ("active", TASTE_2),
-        ("withdrawn", TASTE_1),
+        ("active", STARTER_2),
+        ("withdrawn", STARTER_1),
         ("cancelled", SESSION_2),
-        ("duplicate", TASTE_2),
+        ("duplicate", STARTER_2),
     ]
 
 
@@ -846,7 +850,7 @@ async def test_became_lists_a_request_with_no_session_and_no_candidates_after_th
 
     store = await intake(
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
-        attendees=enrolled(EMMA, JOHNSON, SESSION_2, TASTE_1),
+        attendees=enrolled(EMMA, JOHNSON, SESSION_2, STARTER_1),
     )
     (base,) = store.requests.values()
     made = {
@@ -854,14 +858,14 @@ async def test_became_lists_a_request_with_no_session_and_no_candidates_after_th
             base, status="unmatched_session", session_cm_id=0, program_option_key="some session", flags=()
         ),
         "req0000000000b2": replace(base, status="withdrawn", session_cm_id=0, program_option_key="old", flags=()),
-        "req0000000000b3": replace(base, status="withdrawn", session_cm_id=TASTE_1, program_option_key="t1"),
+        "req0000000000b3": replace(base, status="withdrawn", session_cm_id=STARTER_1, program_option_key="t1"),
     }
     store.requests = {rid: replace(r, id=rid) for rid, r in made.items()} | {base.id: base}
     emma = row(await forms(store), JOHNSON, EMMA)
     assert [(b.status, b.session_cm_id) for b in emma.became] == [
         ("active", SESSION_2),
         ("session_unclear", 0),
-        ("withdrawn", TASTE_1),
+        ("withdrawn", STARTER_1),
         ("withdrawn", 0),
     ]
 
@@ -906,15 +910,15 @@ def test_closing_a_season_leaves_a_became_entry_with_a_posted_round_alone() -> N
 
 @pytest.mark.asyncio
 async def test_a_match_only_request_is_in_no_needs_a_look() -> None:
-    """CampMinder posted Riley's camp match on Taste 1 and the Sams never filed a form. Before the match job it is
+    """CampMinder posted Riley's camp match on Starter Camp 1 and the Sams never filed a form. Before the match job it is
     CampMinder aid on no request (Needs a look); once the job makes Riley's match-only request, its line is on that
     request and Form intake asks nothing more of anyone: no look reason, not D170."""
     from api.services.financial_aid_match_intake import MatchOnly
 
-    match_line = replace(camp(59000003, SAM, "400", session=TASTE_1, person=RILEY), camp_fund_key="riverbend_match")
-    store = await intake(attendees=enrolled(RILEY, SAM, TASTE_1), lines=[match_line])
+    match_line = replace(camp(59000003, SAM, "400", session=STARTER_1, person=RILEY), camp_fund_key="riverbend_match")
+    store = await intake(attendees=enrolled(RILEY, SAM, STARTER_1), lines=[match_line])
     assert "campminder_aid" in row(await forms(store), SAM, RILEY).look_reasons
-    item = MatchOnly(SAM, RILEY, TASTE_1, "riverbend_match", Decimal(400), (match_line,))
+    item = MatchOnly(SAM, RILEY, STARTER_1, "riverbend_match", Decimal(400), (match_line,))
     writes = await FinancialAidCaseworkService(store).add_match_only_requests(YEAR, [item], "system:ledger")
     await store.commit(writes, actor="system:ledger")
     await FinancialAidIntakeService(store).build(YEAR)

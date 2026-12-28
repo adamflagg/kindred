@@ -17,18 +17,18 @@ from bunking.financial_aid.reports.programs import (
 )
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
-SESSION_2, TASTE_1, FAMILY_6 = 1000101, 1000104, 1000202
-SESSIONS = {SESSION_2: "camp_pool", TASTE_1: "camp_pool", FAMILY_6: "weekend_pool"}
+SESSION_2, STARTER_1, FAMILY_6 = 1000101, 1000104, 1000202
+SESSIONS = {SESSION_2: "camp_pool", STARTER_1: "camp_pool", FAMILY_6: "weekend_pool"}
 
 
 def test_every_rules_session_is_a_row_grouped_by_pool_even_with_no_apps() -> None:
     table = programs([req("reqemma00000001", rnd(1, ask="4000", posted="1500"))], SESSIONS)
     assert [(g.pool, [row.session_cm_id for row in g.sessions]) for g in table.pools] == [
-        ("camp_pool", [SESSION_2, TASTE_1]),
+        ("camp_pool", [SESSION_2, STARTER_1]),
         ("weekend_pool", [FAMILY_6]),
     ]
-    taste = table.pools[0].sessions[1]
-    assert (taste.round1.apps, taste.round1.average_request, taste.round1.pct_awarded) == (0, None, None)
+    starter = table.pools[0].sessions[1]
+    assert (starter.round1.apps, starter.round1.average_request, starter.round1.pct_awarded) == (0, None, None)
 
 
 def test_a_session_row_has_the_sheets_round_1_and_round_2_columns_and_kindreds_round_3() -> None:
@@ -50,7 +50,7 @@ def test_a_session_row_has_the_sheets_round_1_and_round_2_columns_and_kindreds_r
 def test_subtotals_and_the_total_are_pooled_ratios_not_averages_of_rows() -> None:
     requests = [
         req("reqemma00000001", rnd(1, ask="4000", posted="2000")),
-        req("reqliam00000001", rnd(1, ask="1000", posted="1000"), household=1000002, session=TASTE_1),
+        req("reqliam00000001", rnd(1, ask="1000", posted="1000"), household=1000002, session=STARTER_1),
     ]
     camp = programs(requests, SESSIONS).pools[0]
     # Rows: 50% and 100%; the pooled subtotal is 3,000 ÷ 5,000 = 60%, not their 75% average.
@@ -62,7 +62,7 @@ def test_subtotals_and_the_total_are_pooled_ratios_not_averages_of_rows() -> Non
 def test_a_camper_at_two_sessions_is_two_requests_one_in_each_session() -> None:
     requests = [
         req("reqemma00000001", rnd(1, ask="4000", posted="1500")),
-        req("reqemma00000002", rnd(1, ask="1000", posted="500"), session=TASTE_1),
+        req("reqemma00000002", rnd(1, ask="1000", posted="500"), session=STARTER_1),
     ]
     camp = programs(requests, SESSIONS).pools[0]
     assert [row.round1.apps for row in camp.sessions] == [1, 1]
@@ -86,7 +86,7 @@ def test_a_session_no_rules_program_claims_counts_in_its_pools_session_not_match
     """Sessions come from the rules (§9.3): a request on a session the rules don't list never makes its own row."""
     requests = [req("reqemma00000001", rnd(1, ask="4000"), session=1000401)]
     camp = programs(requests, SESSIONS).pools[0]
-    assert [row.session_cm_id for row in camp.sessions] == [SESSION_2, TASTE_1, UNMATCHED_SESSION]
+    assert [row.session_cm_id for row in camp.sessions] == [SESSION_2, STARTER_1, UNMATCHED_SESSION]
     assert camp.sessions[-1].round1.apps == 1
 
 
@@ -134,24 +134,24 @@ def test_a1_requested_and_the_appeals_asked_are_capped_like_statistics_round_chi
 def test_sessions_follow_the_given_rank_with_session_not_matched_last() -> None:
     """Owner Q8: a reader's order (bunking/session_order.py), never the CampMinder id; the unmatched row stays last."""
     requests = [req("reqemma00000001", rnd(1, ask="4000", posted="1500"), session=0)]
-    rank = {TASTE_1: 0, SESSION_2: 1}
-    table = programs(requests, {SESSION_2: "camp_pool", TASTE_1: "camp_pool"}, rank=rank)
-    assert [row.session_cm_id for row in table.pools[0].sessions] == [TASTE_1, SESSION_2, UNMATCHED_SESSION]
+    rank = {STARTER_1: 0, SESSION_2: 1}
+    table = programs(requests, {SESSION_2: "camp_pool", STARTER_1: "camp_pool"}, rank=rank)
+    assert [row.session_cm_id for row in table.pools[0].sessions] == [STARTER_1, SESSION_2, UNMATCHED_SESSION]
 
 
 def test_a_session_of_a_program_closed_to_aid_with_no_applications_is_not_a_row() -> None:
     """Owner Q7: "i think we should hide sessions which are the no pool ones yes." Keyed off the rules (the program is
     not open to aid), never the zero count: a session of an aided program shows at 0."""
-    sessions: dict[int, str | None] = {SESSION_2: "camp_pool", TASTE_1: None, FAMILY_6: None}
-    table = programs([], sessions, closed_to_aid=frozenset({TASTE_1, FAMILY_6}))
+    sessions: dict[int, str | None] = {SESSION_2: "camp_pool", STARTER_1: None, FAMILY_6: None}
+    table = programs([], sessions, closed_to_aid=frozenset({STARTER_1, FAMILY_6}))
     assert [(g.pool, [r.session_cm_id for r in g.sessions]) for g in table.pools] == [("camp_pool", [SESSION_2])]
 
 
 def test_a_closed_to_aid_session_with_an_application_shows() -> None:
-    sessions: dict[int, str | None] = {TASTE_1: None, FAMILY_6: None}
-    requests = [req("reqemma00000001", rnd(1, ask="400"), session=TASTE_1)]
-    table = programs(requests, sessions, closed_to_aid=frozenset({TASTE_1, FAMILY_6}))
-    assert [(g.pool, [r.session_cm_id for r in g.sessions]) for g in table.pools] == [(None, [TASTE_1])]
+    sessions: dict[int, str | None] = {STARTER_1: None, FAMILY_6: None}
+    requests = [req("reqemma00000001", rnd(1, ask="400"), session=STARTER_1)]
+    table = programs(requests, sessions, closed_to_aid=frozenset({STARTER_1, FAMILY_6}))
+    assert [(g.pool, [r.session_cm_id for r in g.sessions]) for g in table.pools] == [(None, [STARTER_1])]
     assert table.pools[0].sessions[0].round1.apps == 1
 
 

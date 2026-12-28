@@ -33,7 +33,7 @@ def _last_name_jw_score(target_last: str, candidate_last: str) -> float:
     """Compute the best JW similarity between target and candidate last names.
 
     Handles compound/hyphenated names:
-    1. Word prefix match → 1.0 (e.g. "Godoy" matches "Godoy Abbott")
+    1. Word prefix match → 1.0 (e.g. "Escamilla" matches "Escamilla Rook")
     2. JW on normalized forms + hyphen-split parts via last_name_jw_raw_score
     """
     if not target_last or not candidate_last:
@@ -42,7 +42,7 @@ def _last_name_jw_score(target_last: str, candidate_last: str) -> float:
     target_words = split_last_name_words(target_last)
     candidate_words = split_last_name_words(candidate_last)
 
-    # Strategy 1: prefix match (e.g. "Godoy" matches "Godoy Abbott" — first word prefix)
+    # Strategy 1: prefix match (e.g. "Escamilla" matches "Escamilla Rook" — first word prefix)
     if target_words and candidate_words:
         if target_words == candidate_words:
             return 1.0

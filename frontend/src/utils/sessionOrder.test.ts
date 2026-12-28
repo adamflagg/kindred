@@ -27,7 +27,7 @@ describe('sessionOrderIds', () => {
   it('lists by start date, a longer session before a shorter one on the same day', () => {
     const sessions = [
       S(3, 'Session 3', 'main', '2027-07-05', '2027-07-24'),
-      S(1, 'Taste One', 'main', '2027-06-07', '2027-06-12'),
+      S(1, 'Starter One', 'main', '2027-06-07', '2027-06-12'),
       S(2, 'Session 2a', 'embedded', '2027-06-14', '2027-06-26'),
       S(4, 'Session 2', 'main', '2027-06-14', '2027-07-03'),
     ]
@@ -50,7 +50,7 @@ describe('sessionOrderIds', () => {
       S(2, 'Winter Retreat', 'teen', '2027-12-20'),
       S(3, 'Counselor Training', 'scit', '2027-06-07'),
       S(4, 'Leadership Institute', 'tli', '2027-07-10'),
-      S(5, 'Surf Quest', 'quest', '2027-06-14'),
+      S(5, 'Ridge Quest', 'quest', '2027-06-14'),
       S(6, 'Session 4', 'main', '2027-07-26'),
       S(7, 'Family Camp 2', 'family', '2027-08-20'),
     ]
@@ -73,7 +73,7 @@ describe('sessionOrderIds — numbered programs (coordinator 10-10)', () => {
 
   it('reads no order number in a quest name', () => {
     const sessions = [
-      S(1, 'Quest Lakeshore', 'quest', '2027-07-05', '2027-07-24'),
+      S(1, 'Quest L20', 'quest', '2027-07-05', '2027-07-24'),
       S(2, 'Rock Quest', 'quest', '2027-06-14'),
     ]
     expect(sessionOrderIds(sessions)).toEqual([2, 1])
@@ -83,7 +83,7 @@ describe('sessionOrderIds — numbered programs (coordinator 10-10)', () => {
 describe('orderSessions', () => {
   it('orders any list through a reader that names each item as a session', () => {
     const rows = [
-      { id: 'b', session_cm_id: 2, label: 'Surf Quest', kind: 'quest', start: '2027-06-14' },
+      { id: 'b', session_cm_id: 2, label: 'Ridge Quest', kind: 'quest', start: '2027-06-14' },
       { id: 'a', session_cm_id: 1, label: 'Session 2', kind: 'main', start: '2027-06-14' },
     ]
     const ordered = orderSessions(rows, (r) => S(r.session_cm_id, r.label, r.kind, r.start))

@@ -16,8 +16,8 @@ def _create_test_db(path: Path) -> None:
         "INSERT INTO bunk_requests (id, requestee_id, status, disposition_reason) VALUES (?, ?, ?, ?)",
         [
             # to heal: negative requestee_id + declined + target_not_attending
-            ("a", -383633306, "declined", "target_not_attending"),
-            ("b", -645220167, "declined", "target_not_attending"),
+            ("a", -333333333, "declined", "target_not_attending"),
+            ("b", -444444444, "declined", "target_not_attending"),
             # untouched: real requestee_id, real decline (legitimately not attending)
             ("c", 1234567, "declined", "target_not_attending"),
             # untouched: negative requestee_id but different disposition (e.g., empty)
@@ -52,8 +52,8 @@ def test_backfill_heals_only_negative_id_target_not_attending(tmp_path):
 
     rows = _snapshot(db_path)
     # Healed rows: status → pending, disposition_reason → needs_review
-    assert rows["a"] == (-383633306, "pending", "needs_review")
-    assert rows["b"] == (-645220167, "pending", "needs_review")
+    assert rows["a"] == (-333333333, "pending", "needs_review")
+    assert rows["b"] == (-444444444, "pending", "needs_review")
     # Untouched
     assert rows["c"] == (1234567, "declined", "target_not_attending")
     assert rows["d"] == (-111111111, "declined", "")
@@ -79,7 +79,7 @@ def test_main_refuses_to_run_with_non_empty_wal(tmp_path, monkeypatch, capsys):
 
     # Critical: DB must be untouched — the bad rows still in the heal state
     snap = _snapshot(db_path)
-    assert snap["a"] == (-383633306, "declined", "target_not_attending"), "DB must not be modified when WAL guard trips"
+    assert snap["a"] == (-333333333, "declined", "target_not_attending"), "DB must not be modified when WAL guard trips"
 
 
 def test_main_runs_when_wal_empty_or_missing(tmp_path, monkeypatch, capsys):

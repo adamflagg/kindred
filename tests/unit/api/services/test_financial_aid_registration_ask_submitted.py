@@ -20,7 +20,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     QUEST,
     SEASON_SESSIONS,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     _request,
     summer,
 )
@@ -144,7 +144,7 @@ def test_an_amount_changed_after_the_registration_was_submitted_leaves_what_was_
 
 def test_the_asks_day_is_its_day_in_california() -> None:
     evening = "2026-11-14T05:57:00.000+00:00"  # 9:57 PM on the 13th
-    assert _tied(_run(_registered(TASTE_1, "2026-11-12"), typed=evening))
-    assert _tied(_run(_registered(TASTE_1, "2026-11-14"), typed=evening))
-    two_days_on = _run(_registered(TASTE_1, "2026-11-15"), typed=evening)
+    assert _tied(_run(_registered(STARTER_1, "2026-11-12"), typed=evening))
+    assert _tied(_run(_registered(STARTER_1, "2026-11-14"), typed=evening))
+    two_days_on = _run(_registered(STARTER_1, "2026-11-15"), typed=evening)
     assert [f.predates for f in two_days_on.unattributed] == [True]

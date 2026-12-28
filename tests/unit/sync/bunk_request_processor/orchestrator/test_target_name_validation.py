@@ -149,7 +149,7 @@ class TestValidateTargetNamesInSource:
         orchestrator = _make_orchestrator()
         result = _make_parse_result(
             [_make_parsed_request("", RequestType.NOT_BUNK_WITH)],
-            request_text="no trans campers please",
+            request_text="no loud campers please",
         )
         kept, rejected = orchestrator._validate_target_names_in_source([result])
         assert kept == 1

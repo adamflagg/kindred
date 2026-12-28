@@ -108,12 +108,12 @@ describe('plan 01 capture: Weekend switches', () => {
 
   it('switch: the year-members weekend tabs', () => {
     const FC1 = {
-      session_cm_id: 9309514,
+      session_cm_id: 940000009,
       name: 'Family Camp 1: Memorial Day Weekend',
       start_date: '2025-05-23',
     }
     const FC4 = {
-      session_cm_id: 9309517,
+      session_cm_id: 940000011,
       name: 'Family Camp 4: Labor Day Weekend',
       start_date: '2025-09-05',
     }
@@ -130,7 +130,7 @@ describe('plan 01 capture: Weekend switches', () => {
           last_name: 'Johnson',
           age: 9,
           grade: 4,
-          session_cm_ids: [9309514, 9309517],
+          session_cm_ids: [940000009, 940000011],
         },
         {
           person_cm_id: 1000002,
@@ -138,7 +138,7 @@ describe('plan 01 capture: Weekend switches', () => {
           last_name: 'Johnson',
           age: 7,
           grade: 2,
-          session_cm_ids: [9309514],
+          session_cm_ids: [940000009],
         },
       ],
     }

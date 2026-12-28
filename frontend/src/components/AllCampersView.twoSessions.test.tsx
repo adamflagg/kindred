@@ -25,7 +25,7 @@ const session = (
 const s2a = session('s2a', 1000002, 'Session 2a', '2025-06-20')
 const s3a = session('s3a', 1000003, 'Session 3a', '2025-07-20')
 const s3 = session('s3', 1000004, 'Session 3', '2025-07-14', 'main')
-const taste = session('taste', 1000005, 'Taste of Quest', '2025-07-08', 'quest')
+const starter = session('starter', 1000005, 'Starter Quest', '2025-07-08', 'quest')
 const cit = session('cit', 1000006, 'Counselor In-Training', '2025-07-14', 'scit')
 const g1 = { id: 'b1', cm_id: 101, name: 'G-1', gender: 'F' }
 const g2 = { id: 'b2', cm_id: 102, name: 'G-2', gender: 'F' }
@@ -59,7 +59,7 @@ const everyPlan = [
   { bunk: 'b1', session: 's2a' },
   { bunk: 'b2', session: 's3a' },
   { bunk: 'b1', session: 's3' },
-  { bunk: 'trip', session: 'taste' },
+  { bunk: 'trip', session: 'starter' },
   { bunk: 'teens', session: 'cit' },
 ]
 
@@ -76,7 +76,7 @@ vi.mock('../hooks/useSeasonIndex', () => ({
 }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
 vi.mock('../lib/pocketbase', () => ({
-  pb: { collection: () => ({ getFullList: () => Promise.resolve([s2a, s3a, s3, taste, cit]) }) },
+  pb: { collection: () => ({ getFullList: () => Promise.resolve([s2a, s3a, s3, starter, cit]) }) },
 }))
 vi.mock('../utils/pocketbaseDataFetchers', () => ({
   fetchAttendeesWithPersons: () => Promise.resolve(state.attendees),
@@ -166,7 +166,7 @@ describe('AllCampersView, a camper in two sessions', () => {
   })
 
   it.each([
-    ['a Quest', taste, 'Quests'],
+    ['a Quest', starter, 'Quests'],
     ['a teen program', cit, 'Teen Programs'],
   ])('is not unassigned for %s, which has no cabins', async (_, noCabins, group) => {
     state.attendees = [enrolled(pilar, s3), enrolled(pilar, noCabins), enrolled(quiana, noCabins)]

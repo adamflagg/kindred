@@ -47,7 +47,7 @@ def mock_config() -> MagicMock:
     helpers that call `ConfigLoader.get_instance()` directly do not require a
     real PocketBase — is installed inline in the test body, not in this
     fixture. The side-effect stubs mirror the proven config mocks in
-    tests/integration/solver/test_taste_of_camp_feasible.py and
+    tests/integration/solver/test_short_session_feasible.py and
     tests/unit/solver/test_satvar_unification.py.
     """
     cfg = MagicMock()

@@ -444,16 +444,16 @@ describe('the raw staff-written string, as provenance', () => {
  */
 describe('the weekend line', () => {
   const FC1 = {
-    session_cm_id: 9309514,
+    session_cm_id: 940000009,
     name: 'Family Camp 1: Memorial Day Weekend',
     start_date: '2025-05-23',
   }
   const FC4 = {
-    session_cm_id: 9309517,
+    session_cm_id: 940000011,
     name: 'Family Camp 4: Labor Day Weekend',
     start_date: '2025-09-05',
   }
-  const RSC = { session_cm_id: 9366768, name: 'Ready, Set, Camp', start_date: '2025-06-13' }
+  const RSC = { session_cm_id: 940000024, name: 'Ready, Set, Camp', start_date: '2025-06-13' }
 
   const weekendsFor = (year: number) => lineFor(year).weekends
 
@@ -493,13 +493,13 @@ describe('the weekend line', () => {
   it('never prints a bare CampMinder id when a name has no abbreviation', () => {
     // `weekendSlug` declines to address a digits-only name — the numeric space
     // belongs to CampMinder ids — and `weekendRef` falls back to the id for
-    // that. A LABEL must not: `1379005` names nothing a staff member reads.
+    // that. A LABEL must not: `940000013` names nothing a staff member reads.
     show([
-      _row({ year: 2025, sessions: [{ session_cm_id: 1379005, name: '2025', start_date: '' }] }),
+      _row({ year: 2025, sessions: [{ session_cm_id: 940000013, name: '2025', start_date: '' }] }),
     ])
 
     expect(weekendsFor(2025)).toBe('2025')
-    expect(screen.getByTestId('journey-rows')).not.toHaveTextContent('1379005')
+    expect(screen.getByTestId('journey-rows')).not.toHaveTextContent('940000013')
   })
 
   it('leaves the weekends blank when none is knowable', () => {

@@ -115,8 +115,8 @@ class TestConflictDetector:
 
         Bug scenario:
         - Eden (Session 3) requests "Ivy" -> unresolved, placeholder -808318632
-        - A.l Lange (AG Session 2) also requests "Ivy" -> same placeholder -808318632
-        - OLD BUG: Detector would find A.l's request and incorrectly use A.l's session
+        - Indigo Arakawa (AG Session 2) also requests "Ivy" -> same placeholder -808318632
+        - OLD BUG: Detector would find Indigo's request and incorrectly use Indigo's session
           as "Ivy's session", causing false session mismatch for Eden
         - FIX: Skip conflict detection for negative (placeholder) person_cm_ids
         """
@@ -134,11 +134,11 @@ class TestConflictDetector:
                     "session_cm_id": 1000010,  # Session 3
                 },
             ),
-            # A.l Lange in AG Session 2 also requests unresolved "Ivy"
+            # Indigo Arakawa in AG Session 2 also requests unresolved "Ivy"
             (
                 make_parsed_request("Ivy"),
                 {
-                    "requester_cm_id": 18345017,  # A.l Lange
+                    "requester_cm_id": 1000002,  # Indigo Arakawa
                     "person_cm_id": placeholder_ivy_id,  # Same unresolved placeholder
                     "session_cm_id": 1000024,  # AG Session 2 - DIFFERENT SESSION
                 },

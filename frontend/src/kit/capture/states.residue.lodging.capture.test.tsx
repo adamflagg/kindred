@@ -89,7 +89,7 @@ const STALE_ITEM = {
   firstSeen: '2026-08-18 00:00:00.000Z',
   lastSeen: '2026-08-23 00:00:00.000Z',
   resolvedUnitNames: [],
-  candidates: [{ sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true }],
+  candidates: [{ sessionCmId: 940000010, short: 'FC2', dateRange: '', isSuggested: true }],
   isStale: true,
   familyName: 'The Johnson Family',
 }
@@ -117,7 +117,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
 
   it('CabinWeekendModal nothing waiting is unchanged', () => {
     render(
-      <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={9309515} weekendLabel="FC2" />,
+      <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={940000010} weekendLabel="FC2" />,
       { wrapper }
     )
     expectFixture(

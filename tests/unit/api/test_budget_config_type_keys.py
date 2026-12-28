@@ -28,18 +28,18 @@ def _pb_record(config_key: str, value: dict[str, Any]) -> SimpleNamespace:
 async def test_pb_repo_parses_session_and_type_keys():
     pb = MagicMock()
     pb.collection.return_value.get_full_list.return_value = [
-        _pb_record("session_9235404", {"participant_goal": 200, "session_fee": 5000}),
+        _pb_record("session_940000002", {"participant_goal": 200, "session_fee": 5000}),
         _pb_record("type_scit", {"participant_goal": 50, "session_fee": 1500}),
         _pb_record("type_tli", {"participant_goal": 40, "session_fee": 2000}),
     ]
     repo = MetricsRepository(pb)
     result = await repo.fetch_budget_config(2026)
 
-    assert result[9235404]["participant_goal"] == 200  # int key retained
+    assert result[940000002]["participant_goal"] == 200  # int key retained
     # The stored row may still carry a stale session_fee; it is never handed on (#3048).
     assert result["type:scit"] == {"participant_goal": 50}
     assert "session_fee" not in result["type:tli"]
-    assert "session_fee" not in result[9235404]
+    assert "session_fee" not in result[940000002]
 
 
 @pytest.mark.asyncio
@@ -75,7 +75,7 @@ def _sql_conn_with_budget(rows: list[tuple[str, dict[str, Any]]]) -> Iterator[sq
 async def test_sql_repo_parses_session_and_type_keys():
     with _sql_conn_with_budget(
         [
-            ("session_9235404", {"participant_goal": 200, "session_fee": 5000}),
+            ("session_940000002", {"participant_goal": 200, "session_fee": 5000}),
             ("type_scit", {"participant_goal": 50, "session_fee": 1500}),
             ("type_tli", {"participant_goal": 40, "session_fee": 2000}),
         ]
@@ -83,11 +83,11 @@ async def test_sql_repo_parses_session_and_type_keys():
         repo = MetricsSQLRepository(conn)
         result = await repo.fetch_budget_config(2026)
 
-        assert result[9235404]["participant_goal"] == 200
+        assert result[940000002]["participant_goal"] == 200
         # The stored row may still carry a stale session_fee; it is never handed on (#3048).
         assert result["type:scit"] == {"participant_goal": 50}
         assert "session_fee" not in result["type:tli"]
-        assert "session_fee" not in result[9235404]
+        assert "session_fee" not in result[940000002]
 
 
 @pytest.mark.asyncio

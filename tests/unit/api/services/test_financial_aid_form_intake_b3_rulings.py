@@ -33,7 +33,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     NOAH,
     QUEST,
     SESSION_2,
-    TASTE_1,
+    STARTER_1,
     TWR,
     build,
     make_store,
@@ -48,8 +48,8 @@ async def _row(store: FakeAidStore, person: int, household: int = JOHNSON) -> Fo
     return next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (household, person))
 
 
-def _noah_taste_request(store: FakeAidStore) -> str:
-    (found,) = [r.id for r in store.requests.values() if r.person_cm_id == NOAH and r.session_cm_id == TASTE_1]
+def _noah_starter_request(store: FakeAidStore) -> str:
+    (found,) = [r.id for r in store.requests.values() if r.person_cm_id == NOAH and r.session_cm_id == STARTER_1]
     return found
 
 
@@ -58,7 +58,7 @@ async def _cancelled_by_campminder() -> FakeAidStore:
     Quest, so nothing in summer holds him (the household page's cancellations_by_request reads it as cancelled)."""
     store = _dropped_backup()
     await build(store)
-    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 32, "2027-03-02")
     await build(store)
     return store
 
@@ -71,7 +71,7 @@ async def test_a_campminder_cancellation_with_no_reason_is_listed_to_give_one() 
     store = await _cancelled_by_campminder()
     noah = await _row(store, NOAH)
     assert [(s.session_cm_id, s.status, s.on, s.request_id, s.campminder_cancelled) for s in noah.left_sessions] == [
-        (TASTE_1, "cancelled", "2027-03-02", _noah_taste_request(store), True)
+        (STARTER_1, "cancelled", "2027-03-02", _noah_starter_request(store), True)
     ]
     assert "cancelled_no_reason" in noah.look_reasons
     assert "request_left_session" not in noah.look_reasons
@@ -84,9 +84,9 @@ async def test_a_campminder_cancellation_dates_from_the_cancellation_the_househo
     camp time: a late-evening UTC stamp is the camp day before."""
     store = _dropped_backup()
     await build(store)
-    set_status(store, NOAH, TASTE_1, 32)
+    set_status(store, NOAH, STARTER_1, 32)
     store.attendee_dates = [
-        replace(a, enrollment_date="2027-03-03 02:00:00.000Z") if (a.person_cm_id, a.session_cm_id) == (NOAH, TASTE_1)
+        replace(a, enrollment_date="2027-03-03 02:00:00.000Z") if (a.person_cm_id, a.session_cm_id) == (NOAH, STARTER_1)
         else a
         for a in store.attendee_dates
     ]  # fmt: skip
@@ -104,11 +104,11 @@ async def test_a_camper_who_switched_to_another_summer_session_is_staffs_to_move
     store = _dropped_backup()
     await build(store)
     set_status(store, NOAH, QUEST, 2)
-    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 32, "2027-03-02")
     await build(store)
     noah = await _row(store, NOAH)
     assert [(s.session_cm_id, s.status, s.on, s.campminder_cancelled) for s in noah.left_sessions] == [
-        (TASTE_1, "cancelled", "2027-03-02", False)
+        (STARTER_1, "cancelled", "2027-03-02", False)
     ]
     assert "request_left_session" in noah.look_reasons
     assert "cancelled_no_reason" not in noah.look_reasons
@@ -120,7 +120,7 @@ async def test_a_campminder_cancellation_with_a_reason_recorded_is_not_listed() 
     store.cancel_events.append(
         CancelEvent(
             id="cnl000000000001",
-            request_id=_noah_taste_request(store),
+            request_id=_noah_starter_request(store),
             kind="cancel",
             created=datetime(2027, 3, 4, 18, tzinfo=UTC),
             reason="schedule",
@@ -137,7 +137,7 @@ async def test_a_waitlisted_registration_under_a_request_is_not_a_left_session()
     """Ruling 2: the request stays and is not flagged."""
     store = _dropped_backup()
     await build(store)
-    _dated_status(store, NOAH, TASTE_1, 8, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 8, "2027-03-02")
     noah = await _row(store, NOAH)
     assert noah.left_sessions == []
     assert not {"cancelled_no_reason", "request_left_session"} & set(noah.look_reasons)
@@ -148,9 +148,9 @@ async def test_a_waitlisted_registration_read_without_dates_is_not_a_left_sessio
     """The registered-status path (the season's read has no dated row for it)."""
     store = _dropped_backup()
     await build(store)
-    store.attendee_dates = [a for a in store.attendee_dates if (a.person_cm_id, a.session_cm_id) != (NOAH, TASTE_1)]
-    store.attendees = [a for a in store.attendees if (a.person_cm_id, a.session_cm_id) != (NOAH, TASTE_1)]
-    store.attendees.append(AttendeeRow(NOAH, JOHNSON, TASTE_1, 8))
+    store.attendee_dates = [a for a in store.attendee_dates if (a.person_cm_id, a.session_cm_id) != (NOAH, STARTER_1)]
+    store.attendees = [a for a in store.attendees if (a.person_cm_id, a.session_cm_id) != (NOAH, STARTER_1)]
+    store.attendees.append(AttendeeRow(NOAH, JOHNSON, STARTER_1, 8))
     noah = await _row(store, NOAH)
     assert noah.left_sessions == []
 
@@ -159,11 +159,11 @@ async def test_a_waitlisted_registration_read_without_dates_is_not_a_left_sessio
 async def test_a_session_with_no_registration_left_under_a_request_is_staffs_to_cancel() -> None:
     store = _dropped_backup()
     await build(store)
-    store.attendee_dates = [a for a in store.attendee_dates if (a.person_cm_id, a.session_cm_id) != (NOAH, TASTE_1)]
-    store.attendees = [a for a in store.attendees if (a.person_cm_id, a.session_cm_id) != (NOAH, TASTE_1)]
+    store.attendee_dates = [a for a in store.attendee_dates if (a.person_cm_id, a.session_cm_id) != (NOAH, STARTER_1)]
+    store.attendees = [a for a in store.attendees if (a.person_cm_id, a.session_cm_id) != (NOAH, STARTER_1)]
     noah = await _row(store, NOAH)
     assert [(s.session_cm_id, s.status, s.request_id, s.campminder_cancelled) for s in noah.left_sessions] == [
-        (TASTE_1, "not_registered", _noah_taste_request(store), False)
+        (STARTER_1, "not_registered", _noah_starter_request(store), False)
     ]
     assert "request_left_session" in noah.look_reasons
     assert "cancelled_no_reason" not in noah.look_reasons
@@ -174,7 +174,7 @@ async def test_a_session_with_no_registration_left_under_a_request_is_staffs_to_
 async def test_a_dismissal_is_not_a_campminder_cancellation_so_staff_cancel_the_request() -> None:
     store = _dropped_backup()
     await build(store)
-    _dated_status(store, NOAH, TASTE_1, 64, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 64, "2027-03-02")
     noah = await _row(store, NOAH)
     assert [(s.status, s.on, s.campminder_cancelled) for s in noah.left_sessions] == [
         ("dismissed", "2027-03-02", False)
@@ -187,7 +187,7 @@ async def test_a_left_session_reaches_the_json_with_its_request_and_whether_camp
     store = await _cancelled_by_campminder()
     dumped = (await _row(store, NOAH)).model_dump()
     (left,) = dumped["left_sessions"]
-    assert left["request_id"] == _noah_taste_request(store)
+    assert left["request_id"] == _noah_starter_request(store)
     assert left["campminder_cancelled"] is True
 
 
@@ -315,7 +315,7 @@ async def test_today_drops_a_row_whose_only_look_is_a_campminder_cancellation_wi
 
 @pytest.mark.asyncio
 async def test_a_campminder_cancelled_request_has_one_thing_to_do() -> None:
-    """Review 2026-12-08 ("once, correct"): CampMinder cancelled Noah's Taste 1 request with no reason. Its one thing to
+    """Review 2026-12-08 ("once, correct"): CampMinder cancelled Noah's Starter Camp 1 request with no reason. Its one thing to
     do is Give a Reason…, and Today, which leaves the cancellation to its own line, has nothing of Noah's to count."""
     store = await _cancelled_by_campminder()
     noah = await _row(store, NOAH)
@@ -349,7 +349,7 @@ async def test_a_request_left_on_a_session_is_listed_only_while_the_season_is_op
     store = _dropped_backup()
     await build(store)
     set_status(store, NOAH, QUEST, 2)
-    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    _dated_status(store, NOAH, STARTER_1, 32, "2027-03-02")
     await build(store)
 
     async def configured_year() -> int:
@@ -360,7 +360,7 @@ async def test_a_request_left_on_a_session_is_listed_only_while_the_season_is_op
 
     rows = (await FormIntakeService(store, season_done=done).forms(YEAR)).rows
     noah = next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH))
-    assert [s.session_cm_id for s in noah.left_sessions] == ([TASTE_1] if listed else [])
+    assert [s.session_cm_id for s in noah.left_sessions] == ([STARTER_1] if listed else [])
     assert ("request_left_session" in noah.look_reasons) is listed
 
 
@@ -383,7 +383,7 @@ async def test_a_campminder_cancellation_waiting_for_a_reason_is_hidden_in_a_clo
     service = FormIntakeService(store, season_done=done)
     rows = (await service.forms(YEAR)).rows
     noah = next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH))
-    assert [s.session_cm_id for s in noah.left_sessions] == ([TASTE_1] if listed else [])
+    assert [s.session_cm_id for s in noah.left_sessions] == ([STARTER_1] if listed else [])
     assert ("cancelled_no_reason" in noah.look_reasons) is listed
     keys = {f"{r.household_cm_id}:{r.person_cm_id}" for r in (await service.needs_a_look(YEAR)).rows}
     assert (f"{JOHNSON}:{NOAH}" in keys) is False  # Today's queue counts it as its own line, never as Form intake

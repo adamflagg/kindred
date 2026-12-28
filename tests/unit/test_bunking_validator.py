@@ -3051,9 +3051,8 @@ def test_placed_by_area_counts_a_boy_in_a_girls_cabin_as_a_placed_boy() -> None:
 # Mirrors the solver-side gating in PR #1463 (direct_solver._check_must_satisfy_one_violations).
 # Without this, an impossible parent request (cross-gender pair, oldest-grade kid
 # asking for "older", etc.) drags the post-check denominator down even though the
-# solver had no chance. The reference Taste 1 solve showed 152/166 (validator,
-# ungated) vs 151/155 (solver, gated) — the 11-request denominator delta is the
-# impossibility cohort.
+# solver had no chance. On a real one-week session the validator (ungated) counted
+# more requests than the solver (gated) — the difference is the impossibility cohort.
 # ---------------------------------------------------------------------------
 
 

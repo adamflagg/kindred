@@ -261,14 +261,14 @@ class TestBulkGetSessionsFiltersBunkingSessions:
 
         mock_result = Mock()
         mock_result.items = [
-            self._create_attendee_mock(12345, 9235404, 2026, session_type="main"),
-            self._create_attendee_mock(12345, 9309517, 2026, session_type="family"),
+            self._create_attendee_mock(12345, 940000002, 2026, session_type="main"),
+            self._create_attendee_mock(12345, 940000011, 2026, session_type="family"),
         ]
         mock_attendees.get_full_list.return_value = mock_result.items
 
         sessions = repository.bulk_get_sessions_for_persons([12345], 2026)
 
-        assert sessions[12345] == 9235404  # Session 2, not Family Camp
+        assert sessions[12345] == 940000002  # Session 2, not Family Camp
 
     def test_filters_out_quest_enrollment(self, repository, mock_pb_client):
         """A camper in Session 4 + Quest should map to Session 4 only."""
@@ -276,14 +276,14 @@ class TestBulkGetSessionsFiltersBunkingSessions:
 
         mock_result = Mock()
         mock_result.items = [
-            self._create_attendee_mock(67890, 9235406, 2026, session_type="main"),
-            self._create_attendee_mock(67890, 9236365, 2026, session_type="quest"),
+            self._create_attendee_mock(67890, 940000004, 2026, session_type="main"),
+            self._create_attendee_mock(67890, 940000006, 2026, session_type="quest"),
         ]
         mock_attendees.get_full_list.return_value = mock_result.items
 
         sessions = repository.bulk_get_sessions_for_persons([67890], 2026)
 
-        assert sessions[67890] == 9235406  # Session 4, not Quest
+        assert sessions[67890] == 940000004  # Session 4, not Quest
 
     def test_includes_ag_and_embedded_sessions(self, repository, mock_pb_client):
         """AG and embedded sessions are bunking-relevant and should be included."""
@@ -291,15 +291,15 @@ class TestBulkGetSessionsFiltersBunkingSessions:
 
         mock_result = Mock()
         mock_result.items = [
-            self._create_attendee_mock(11111, 9378704, 2026, session_type="ag"),
-            self._create_attendee_mock(22222, 9356533, 2026, session_type="embedded"),
+            self._create_attendee_mock(11111, 940000025, 2026, session_type="ag"),
+            self._create_attendee_mock(22222, 940000023, 2026, session_type="embedded"),
         ]
         mock_attendees.get_full_list.return_value = mock_result.items
 
         sessions = repository.bulk_get_sessions_for_persons([11111, 22222], 2026)
 
-        assert sessions[11111] == 9378704
-        assert sessions[22222] == 9356533
+        assert sessions[11111] == 940000025
+        assert sessions[22222] == 940000023
 
     def test_handles_multi_enrolled_campers_with_many_persons(self, repository, mock_pb_client):
         """With 200+ persons, all enrollments must be fetched (not truncated by per_page)."""
@@ -308,18 +308,18 @@ class TestBulkGetSessionsFiltersBunkingSessions:
         # 3 campers: one with 2 enrollments, two with 1
         mock_result = Mock()
         mock_result.items = [
-            self._create_attendee_mock(100, 9235404, 2026, session_type="main"),
-            self._create_attendee_mock(100, 9309514, 2026, session_type="family"),
-            self._create_attendee_mock(200, 9235405, 2026, session_type="main"),
-            self._create_attendee_mock(300, 9235406, 2026, session_type="main"),
+            self._create_attendee_mock(100, 940000002, 2026, session_type="main"),
+            self._create_attendee_mock(100, 940000009, 2026, session_type="family"),
+            self._create_attendee_mock(200, 940000003, 2026, session_type="main"),
+            self._create_attendee_mock(300, 940000004, 2026, session_type="main"),
         ]
         mock_attendees.get_full_list.return_value = mock_result.items
 
         sessions = repository.bulk_get_sessions_for_persons([100, 200, 300], 2026)
 
-        assert sessions[100] == 9235404  # Session 2, not Family Camp
-        assert sessions[200] == 9235405  # Session 3
-        assert sessions[300] == 9235406  # Session 4
+        assert sessions[100] == 940000002  # Session 2, not Family Camp
+        assert sessions[200] == 940000003  # Session 3
+        assert sessions[300] == 940000004  # Session 4
 
     def test_camper_only_in_non_bunking_sessions_excluded(self, repository, mock_pb_client):
         """A camper only in Family Camp / Quest should not appear in results."""
@@ -327,7 +327,7 @@ class TestBulkGetSessionsFiltersBunkingSessions:
 
         mock_result = Mock()
         mock_result.items = [
-            self._create_attendee_mock(99999, 9309514, 2026, session_type="family"),
+            self._create_attendee_mock(99999, 940000009, 2026, session_type="family"),
         ]
         mock_attendees.get_full_list.return_value = mock_result.items
 
@@ -340,7 +340,7 @@ class TestBulkGetSessionsFiltersBunkingSessions:
         _, mock_attendees, _ = mock_pb_client
 
         mock_attendees.get_full_list.return_value = [
-            self._create_attendee_mock(12345, 9235404, 2026, session_type="main"),
+            self._create_attendee_mock(12345, 940000002, 2026, session_type="main"),
         ]
 
         repository.bulk_get_sessions_for_persons([12345], 2026)
@@ -372,7 +372,7 @@ class TestBulkGetSessionsFiltersBunkingSessions:
         mock_bad_item.expand = None  # attribute exists but is None
 
         # Create a valid item that should still be returned
-        mock_good_item = self._create_attendee_mock(67890, 9235404, 2026, session_type="main")
+        mock_good_item = self._create_attendee_mock(67890, 940000002, 2026, session_type="main")
 
         mock_attendees.get_full_list.return_value = [mock_bad_item, mock_good_item]
 
@@ -390,7 +390,7 @@ class TestBulkGetSessionsFiltersBunkingSessions:
         # The None-expand item should be skipped gracefully (no valid session type)
         assert 12345 not in sessions
         # The valid item MUST still be returned — not lost to a broad except
-        assert sessions[67890] == 9235404
+        assert sessions[67890] == 940000002
 
 
 class TestBulkGetSessionsLogging:
@@ -590,7 +590,7 @@ class TestBulkGetEnrollmentForPersons:
         """Family-camp-only camper excluded (same as bulk_get_sessions_for_persons)."""
         _, mock_attendees, _ = mock_pb_client
         mock_attendees.get_full_list.return_value = [
-            self._make_attendee(99999, 9309514, 2, "family"),
+            self._make_attendee(99999, 940000009, 2, "family"),
         ]
 
         result = repository.bulk_get_enrollment_for_persons([99999], 2026)

@@ -14,7 +14,7 @@ func TestTransformFinancialCategoryToPB(t *testing.T) {
 
 	// Mock CampMinder API response (lowercase field names per OpenAPI spec)
 	categoryData := map[string]any{
-		"id":         float64(22650),
+		"id":         float64(99001),
 		"name":       "Fees - Summer Camp",
 		"isArchived": false,
 	}
@@ -25,7 +25,7 @@ func TestTransformFinancialCategoryToPB(t *testing.T) {
 	}
 
 	// Verify fields
-	if got, want := pbData["cm_id"].(int), 22650; got != want {
+	if got, want := pbData["cm_id"].(int), 99001; got != want {
 		t.Errorf("cm_id = %d, want %d", got, want)
 	}
 	if got, want := pbData["name"].(string), "Fees - Summer Camp"; got != want {

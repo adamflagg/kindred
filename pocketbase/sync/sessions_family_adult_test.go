@@ -24,7 +24,7 @@ func TestFamilyAdultGroupAndNamePathsAgree(t *testing.T) {
 
 	names := []string{
 		"Adult Reg: Family Camp 1 (Memorial Day Weekend)",
-		"Adult Reg: Family Camp 5 (Families of Color Weekend)",
+		"Adult Reg: Family Camp 5 (Harvest Families Weekend)",
 		"Adult Reg: Family Camp 6",
 		"Adult Reg: Prospective Families Weekend",
 	}

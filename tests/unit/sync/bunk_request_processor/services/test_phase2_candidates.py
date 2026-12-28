@@ -206,15 +206,15 @@ class TestMultiWordCandidates:
     """Multi-word target (no family markers) → extract first word for lookup."""
 
     def test_multi_word_extracts_first_name(self):
-        """'Lizzy Diamond' extracts 'Lizzy' for first-name lookup."""
+        """'Maggie Umber' extracts 'Maggie' for first-name lookup."""
         repo = Mock()
-        lizzy1 = _person(301, "Lizzy", "Diamond")
-        lizzy2 = _person(302, "Lizzy", "Fox")
+        maggie1 = _person(301, "Maggie", "Umber")
+        maggie2 = _person(302, "Maggie", "Fox")
 
-        repo.find_by_first_name.return_value = [lizzy1, lizzy2]
+        repo.find_by_first_name.return_value = [maggie1, maggie2]
         repo.find_by_last_name.return_value = []
 
-        case = _make_case(["Lizzy Diamond"])
+        case = _make_case(["Maggie Umber"])
         svc = _service(person_repo=repo)
 
         with patch(
@@ -240,19 +240,19 @@ class TestFamilyReferenceCandidates:
     """Family references → extract last name tokens → find_by_last_name."""
 
     def test_slash_separated_families(self):
-        """'Burke/Kurlaender families' → last-name lookup for Burke and Kurlaender."""
+        """'Rook/Achterberg families' → last-name lookup for Rook and Achterberg."""
         repo = Mock()
-        burke1 = _person(401, "Anna", "Burke")
-        kurl1 = _person(402, "Max", "Kurlaender")
+        rook1 = _person(401, "Bruno", "Rook")
+        achterberg1 = _person(402, "Shiloh", "Achterberg")
 
         def last_name_side_effect(name, year=None):
-            lookup = {"Burke": [burke1], "Kurlaender": [kurl1]}
+            lookup = {"Rook": [rook1], "Achterberg": [achterberg1]}
             return lookup.get(name, [])
 
         repo.find_by_last_name.side_effect = last_name_side_effect
         repo.find_by_first_name.return_value = []
 
-        case = _make_case(["Burke/Kurlaender families"])
+        case = _make_case(["Rook/Achterberg families"])
         svc = _service(person_repo=repo)
 
         with patch(
@@ -269,19 +269,19 @@ class TestFamilyReferenceCandidates:
         assert candidate_ids == {401, 402}
 
     def test_and_separated_names(self):
-        """'Lizzy Diamond and Harper' → last word of each part → last name lookup."""
+        """'Maggie Umber and Finch' → last word of each part → last name lookup."""
         repo = Mock()
-        diamond1 = _person(501, "Lizzy", "Diamond")
-        harper1 = _person(502, "Sam", "Harper")
+        umber1 = _person(501, "Maggie", "Umber")
+        finch1 = _person(502, "Ignacio", "Finch")
 
         def last_name_side_effect(name, year=None):
-            lookup = {"Diamond": [diamond1], "Harper": [harper1]}
+            lookup = {"Umber": [umber1], "Finch": [finch1]}
             return lookup.get(name, [])
 
         repo.find_by_last_name.side_effect = last_name_side_effect
         repo.find_by_first_name.return_value = []
 
-        case = _make_case(["Lizzy Diamond and Harper"])
+        case = _make_case(["Maggie Umber and Finch"])
         svc = _service(person_repo=repo)
 
         with patch(

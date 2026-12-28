@@ -466,7 +466,7 @@ export function todoParts(
           )
         else {
           // Every enrolled session with no request the amount could be for: a Family Camp weekend's gap sits on the
-          // household row, so the camper's own gaps can name just one ("Noah is in Taste 1, so we can't tell which").
+          // household row, so the camper's own gaps can name just one ("Noah is in S3a, so we can't tell which").
           const open = new Set([
             ...gaps,
             ...lines

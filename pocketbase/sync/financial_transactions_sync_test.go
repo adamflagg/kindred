@@ -95,7 +95,7 @@ func TestFinancialTransactionsSync_StoresSeasonRawIDsAndUTC(t *testing.T) {
 	s := newTestTransactionsSync(app, map[int][]map[string]any{2026: {
 		txnRow(5001, 2026, 250, map[string]any{
 			"personId": float64(9100001), "householdId": float64(9110001),
-			"sessionId": float64(9120001), "financialCategoryId": float64(22650),
+			"sessionId": float64(9120001), "financialCategoryId": float64(99001),
 		}),
 	}})
 	if err := s.SyncForYear(context.Background(), 2026); err != nil {
@@ -107,7 +107,7 @@ func TestFinancialTransactionsSync_StoresSeasonRawIDsAndUTC(t *testing.T) {
 	}
 	if rec.GetInt("year") != 2026 || rec.GetInt("person_cm_id") != 9100001 ||
 		rec.GetInt("household_cm_id") != 9110001 || rec.GetInt("session_cm_id") != 9120001 ||
-		rec.GetInt("financial_category_cm_id") != 22650 {
+		rec.GetInt("financial_category_cm_id") != 99001 {
 		t.Errorf("stored year/raw ids wrong: %v", rec.FieldsData())
 	}
 	if got := rec.GetString("post_date"); got != "2026-01-15 19:00:00Z" {

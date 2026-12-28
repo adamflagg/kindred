@@ -26,29 +26,29 @@ def _make_person(cm_id: int, first: str, last: str) -> Person:
 
 class TestLastNameJwScore:
     def test_exact_match_returns_one(self):
-        assert _last_name_jw_score("Korsunsky", "Korsunsky") == 1.0
+        assert _last_name_jw_score("Papadakis", "Papadakis") == 1.0
 
-    def test_suffix_match_returns_one(self):
-        # "Godoy" is a suffix word of "Godoy Abbott"
-        assert _last_name_jw_score("Godoy", "Godoy Abbott") == 1.0
+    def test_prefix_match_returns_one(self):
+        # "Escamilla" is the first word of "Escamilla Rook"
+        assert _last_name_jw_score("Escamilla", "Escamilla Rook") == 1.0
 
     def test_similar_names_above_floor(self):
-        # "korsunky" vs "Korsunsky" — close enough
-        score = _last_name_jw_score("korsunky", "Korsunsky")
+        # "papadkis" vs "Papadakis" — close enough
+        score = _last_name_jw_score("papadkis", "Papadakis")
         assert score >= JW_LAST_NAME_FLOOR
 
     def test_unrelated_names_below_floor(self):
-        score = _last_name_jw_score("Zabel", "Mulshine")
+        score = _last_name_jw_score("Lomax", "Ugarte")
         assert score < JW_LAST_NAME_FLOOR
 
     def test_hyphenated_candidate_part_match(self):
-        # "Mohl" is a part of "Tucker-Mohl"
-        score = _last_name_jw_score("Mohl", "Tucker-Mohl")
+        # "Igwe" is a part of "Thistlewood-Igwe"
+        score = _last_name_jw_score("Igwe", "Thistlewood-Igwe")
         assert score >= JW_LAST_NAME_FLOOR
 
     def test_hyphenated_target_part_match(self):
-        # "Tucker-Mohl" target vs "Tucker-Mohl" candidate
-        score = _last_name_jw_score("Tucker-Mohl", "Tucker-Mohl")
+        # "Thistlewood-Igwe" target vs "Thistlewood-Igwe" candidate
+        score = _last_name_jw_score("Thistlewood-Igwe", "Thistlewood-Igwe")
         assert score == 1.0
 
     def test_empty_target_returns_zero(self):
@@ -65,40 +65,42 @@ class TestLastNameJwScore:
 
 class TestFullNameCases:
     def test_correct_candidate_passes_floor(self):
-        """Rafa korsunky → picks Korsunsky person (JW close enough)."""
-        persons = [_make_person(1, "Rafa", "Korsunsky")]
+        """Juniper papadkis → picks Papadakis person (JW close enough)."""
+        persons = [_make_person(1, "Juniper", "Papadakis")]
         ai_ranked = [(1, 0.85)]
-        result = rerank_disambiguation_candidates(ai_ranked, "Rafa korsunky", persons)
+        result = rerank_disambiguation_candidates(ai_ranked, "Juniper papadkis", persons)
         assert result is not None
         assert result.person.cm_id == 1
         assert result.jw_score is not None
         assert result.jw_score >= JW_LAST_NAME_FLOOR
 
     def test_wrong_last_name_filtered(self):
-        """Kieran Zabel → Mulshine candidate rejected (JW too low)."""
-        persons = [_make_person(2, "Kieran", "Mulshine")]
+        """Cedric Lomax → Ugarte candidate rejected (JW too low)."""
+        persons = [_make_person(2, "Cedric", "Ugarte")]
         ai_ranked = [(2, 0.90)]
-        result = rerank_disambiguation_candidates(ai_ranked, "Kieran Zabel", persons)
+        result = rerank_disambiguation_candidates(ai_ranked, "Cedric Lomax", persons)
         assert result is None
 
     def test_second_ai_pick_wins_when_first_has_wrong_last_name(self):
-        """Elise Tucker-Mohl: Goldman-Mohl (JW fail) rejected, Tucker-Mohl wins."""
+        """Rosamund Thistlewood-Igwe: Arakawa-Igwe (JW fail) rejected, Thistlewood-Igwe wins."""
         persons = [
-            _make_person(10, "Elise", "Goldman-Mohl"),
-            _make_person(11, "Elise", "Tucker-Mohl"),
+            _make_person(10, "Rosamund", "Arakawa-Igwe"),
+            _make_person(11, "Rosamund", "Thistlewood-Igwe"),
         ]
-        # AI ranked Goldman-Mohl first, Tucker-Mohl second
+        # The first pick must fail the floor, or this only tests the combined score
+        assert _last_name_jw_score("Thistlewood-Igwe", "Arakawa-Igwe") < JW_LAST_NAME_FLOOR
+        # AI ranked Arakawa-Igwe first, Thistlewood-Igwe second
         ai_ranked = [(10, 0.80), (11, 0.70)]
-        result = rerank_disambiguation_candidates(ai_ranked, "Elise Tucker-Mohl", persons)
+        result = rerank_disambiguation_candidates(ai_ranked, "Rosamund Thistlewood-Igwe", persons)
         assert result is not None
         assert result.person.cm_id == 11
-        assert result.person.last_name == "Tucker-Mohl"
+        assert result.person.last_name == "Thistlewood-Igwe"
 
     def test_partial_compound_name_passes(self):
-        """Ruben Godoy → Godoy Abbott: suffix match, JW = 1.0."""
-        persons = [_make_person(20, "Ruben", "Godoy Abbott")]
+        """Xiomara Escamilla → Escamilla Rook: prefix match, JW = 1.0."""
+        persons = [_make_person(20, "Xiomara", "Escamilla Rook")]
         ai_ranked = [(20, 0.75)]
-        result = rerank_disambiguation_candidates(ai_ranked, "Ruben Godoy", persons)
+        result = rerank_disambiguation_candidates(ai_ranked, "Xiomara Escamilla", persons)
         assert result is not None
         assert result.person.cm_id == 20
         assert result.jw_score == 1.0
