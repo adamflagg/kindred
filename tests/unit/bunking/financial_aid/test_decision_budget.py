@@ -17,7 +17,9 @@ from bunking.financial_aid.decisions.budget import (
     RoundCell,
     SeasonBudget,
     allocations,
+    committed_money,
     outside_part,
+    posted_money,
     season_budget,
 )
 from bunking.financial_aid.decisions.pricing import posted_view
@@ -996,3 +998,11 @@ def test_a_converted_match_lock_on_a_full_cost_after_aid_round_is_wholly_camp_mo
 def test_a_late_match_of_under_a_dollar_is_still_owed_an_offer() -> None:
     rnd = replace(view(1, "posted", locked="800"), late_match_due=Decimal("0.50"))
     assert _camp(rnd).rounds[1].needs_offer == Decimal("0.50")
+
+
+def test_committed_money_is_every_part_a_pool_holds_and_posted_money_only_the_posted_one() -> None:
+    converted = replace(view(1, "needs_offer", decided="1300"), match_posted=Decimal(500))
+    waiting = view(3, "pending_approval", pending="250")
+    request = priced("req-a", 1, converted, waiting)
+    assert (committed_money(request, converted), posted_money(request, converted)) == (Decimal(1300), Decimal(500))
+    assert (committed_money(request, waiting), posted_money(request, waiting)) == (Decimal(250), ZERO)

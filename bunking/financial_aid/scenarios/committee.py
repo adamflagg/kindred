@@ -285,6 +285,20 @@ def _posted(view: RoundView | None) -> Decimal | None:
     return counted(view)
 
 
+def _posted_round1(p: PricedRequest, cost: Decimal | None) -> tuple[Decimal, Decimal | None] | None:
+    """A request's posted Round 1 money and the ask beside it. N10: CampMinder may post the camp's match before Round 1
+    is offered. It is Posted money, with no ask: the family's ask is still unanswered (a match-only request counts the
+    same way)."""
+    view = p.view(1)
+    if view is None:
+        return None
+    if view.status == "posted":
+        amount = counted(view)
+        return None if amount is None else (amount, round1_ask(view, cost))
+    match = posted_money(p, view)
+    return (match, None) if match > 0 else None
+
+
 def _at_lock(state: RoundState | None, key: str) -> Any:
     """A value the lock recorded (its snapshot): the receipt as it was when posted (D43)."""
     snapshot = state.snapshot if state is not None and state.snapshot is not None else {}
@@ -322,13 +336,9 @@ def posted_season(
     for p in priced:
         states = rounds.get(p.request_id, {})
         cost = session_cost(p, document)
-        view1 = p.view(1)
-        amount, ask = _posted(view1), None if view1 is None else round1_ask(view1, cost)
-        if view1 is not None and view1.status != "posted" and (match := posted_money(p, view1)) > 0:
-            # N10: CampMinder posted the camp's match and Round 1 itself was never offered. It is Posted money, with no
-            # ask: the family's ask is still unanswered. A match-only request counts the same way.
-            amount, ask = match, None
-        if amount is not None:
+        first = _posted_round1(p, cost)
+        if first is not None:
+            amount, ask = first
             round1 += amount
             if (locked_at := states[1].locked_at if 1 in states else None) is not None:
                 locks.append(locked_at)

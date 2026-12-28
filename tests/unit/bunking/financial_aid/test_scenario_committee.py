@@ -529,3 +529,12 @@ def test_last_seasons_round_1_is_the_budgets_posted_round_1_whatever_each_round_
     priced.append(replace(fund, rounds=(replace(fund.rounds[0], extra=Decimal(1600), extra_outside=True),)))
     budget = season_budget(priced, RULES, outside_grants={})
     assert posted_season(priced, clean, RULES).round1 == budget.total.rounds[1].posted == Decimal(5400)
+
+
+def test_last_seasons_posted_match_counts_to_the_cent_beside_a_request_with_no_round_1() -> None:
+    small = replace(MATCH_LOCK, match=Decimal("0.50"), match_in_lock=Decimal("0.50"))
+    rounds = {"req-m": {1: small}}
+    m = _priced("req-m", 1000001, 60000, rounds=rounds["req-m"])
+    cancelled = _priced("req-c", 1000002, 60000, live=False)
+    assert cancelled.view(1) is None
+    assert posted_season([m, cancelled], rounds, RULES).round1 == Decimal("0.50")
