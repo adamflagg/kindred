@@ -1562,7 +1562,10 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
             r.request_id === 'reqolivia000003'
               ? {
                   ...r,
-                  rounds: [...r.rounds.slice(0, 1), roundOut(2, 'posted', { ask: 900 })],
+                  rounds: [
+                    ...r.rounds.slice(0, 1),
+                    roundOut(2, 'posted', { ask: 900, asked_on: '2027-04-09' }),
+                  ],
                   // The read says so too (#2997): the row carries the write's refusal.
                   appeal_refusal: R2_POSTED,
                 }

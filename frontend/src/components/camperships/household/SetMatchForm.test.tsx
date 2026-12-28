@@ -253,6 +253,15 @@ describe('SetMatchForm', () => {
       expect(screen.getByLabelText('Note')).toHaveValue('Donor confirmed')
     })
 
+    it('says a match with cents to the cent, as its field shows it', async () => {
+      renderForm([RIVERBEND], recorded({ match: 500.5, match_recorded: 500.5 }))
+      await userEvent.type(screen.getByLabelText('Note'), 'Donor confirmed')
+      await save()
+      expect(
+        screen.getByText('The match is already $500.50. Change the amount, or Back.')
+      ).toBeInTheDocument()
+    })
+
     it('still saves the same amount from another fund', async () => {
       renderForm([RIVERBEND, LAKESIDE], recorded())
       await chooseAid('Fund', 'Lakeside Match')
