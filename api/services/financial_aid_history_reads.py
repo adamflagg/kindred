@@ -27,12 +27,13 @@ from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.decisions import DecisionEvent
+from bunking.financial_aid.decisions.rounds import PRICED_AS_OF
 from bunking.financial_aid.rules import AidRules
 
 _PB_ID: Final = re.compile(r"^[a-z0-9]{15}$")
-# A round's Posted instant is all the Round column folds (fold_rounds: locked_at), so only these two kinds, and no
-# snapshot JSON.
-_TICK_FIELDS: Final = "id,request,round,event,created,amount,effective_on"
+# The instant a round's lock was priced on is all the Round column folds (RoundState.decided_at), so only these two
+# kinds, and of the snapshot JSON only that instant.
+_TICK_FIELDS: Final = f"id,request,round,event,created,amount,effective_on,snapshot.{PRICED_AS_OF}"
 
 
 async def fetch_decision_events(pb: Any, year: int, request_ids: Collection[str]) -> list[DecisionEvent]:
