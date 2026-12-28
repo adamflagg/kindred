@@ -1124,6 +1124,40 @@ describe('PreValidationResultsModal: too few beds', () => {
     expect(screen.getByText('97 / 96')).toBeInTheDocument()
     expect(screen.queryByText(/must be resolved/)).not.toBeInTheDocument()
   })
+
+  it('says the beds are shared where only boys and girls together are too many for them', () => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={{
+          valid: true,
+          errors: [],
+          warnings: [
+            "The planned cabins can't hold everyone enrolled. Boys and girls together: 25 enrolled, 24 beds.",
+          ],
+          statistics: {
+            total_campers: 25,
+            total_bunks: 2,
+            total_capacity: 24,
+            total_requests: 5,
+            campers_with_requests: 5,
+            campers_without_requests: 20,
+            capacity_breakdown: {
+              boys: { campers: 16, beds: 24, sufficient: false },
+              girls: { campers: 9, beds: 24, sufficient: false },
+            },
+          },
+          impossibility_report: makeImpossibilityReport({ total_impossible: 0 }),
+        }}
+        sessionLookup={() => 'Session'}
+      />
+    )
+    fireEvent.click(screen.getByText('Details for nerds'))
+    expect(screen.getAllByText('shared beds')).toHaveLength(2)
+    expect(screen.queryByText(/over$/)).not.toBeInTheDocument()
+  })
 })
 
 describe('PreValidationResultsModal in dark mode', () => {

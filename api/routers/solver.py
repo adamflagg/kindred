@@ -510,7 +510,8 @@ async def pre_validate_solver(
             [b for b in request.locked_bunk_cm_ids if b in cabins],
             [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
         )
-        if cabins_warning := planned_cabins_warning(solver_input, ag_session_ids):
+        # In a thread: it may solve a small model of who fits where.
+        if cabins_warning := await asyncio.to_thread(planned_cabins_warning, solver_input, ag_session_ids):
             warnings.append(cabins_warning)
 
         if not cabins:

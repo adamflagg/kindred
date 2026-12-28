@@ -798,10 +798,10 @@ class DirectBunkingSolver:
         # unlocked bunk. A gender-incompatible camper has no valid placement there;
         # under the must-place invariant (#1696) that means INFEASIBLE — the branch
         # below returns an empty-assignments diagnostic output, mirroring the gender
-        # hard constraint on the multi-bunk path. Campers with no gender data fit any
-        # bunk, matching add_gender_constraints.
+        # hard constraint on the multi-bunk path. A bunk with no gender takes anyone, and
+        # campers with no gender data fit any bunk, matching add_gender_constraints.
         def _gender_compatible(cm_id: int) -> bool:
-            if bunk.gender in ("AG", "Mixed"):
+            if not bunk.gender or bunk.gender in ("AG", "Mixed"):
                 return True
             person_gender = self.input.person_by_cm_id[cm_id].gender
             return not person_gender or person_gender == bunk.gender

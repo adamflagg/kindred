@@ -487,7 +487,7 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
       requester: { cm_id, name, grade: 4, gender: 'F' },
       requestee: null,
       detail: {},
-      bucket: 'material_parent',
+      bucket: 'material_parent' as const,
     })
 
     it('does not come back from the Pre-Check list once the camper has left the cohort', () => {

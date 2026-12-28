@@ -1,7 +1,7 @@
 """Pre-Check says "Optimize will stop" for exactly the areas the solver cannot place, so each case here asks all three:
 the rule, the sentence, and the solver itself on the same campers and cabins (#2942)."""
 
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -40,10 +40,32 @@ def _campers(*groups: tuple[int, str, int]) -> list[DirectPerson]:
     ]
 
 
+def _by_grade(sex: str, *groups: tuple[int, int, int], start: int = 1) -> list[DirectPerson]:
+    """(how many, grade, year of birth) each, numbered from ``start``."""
+    rows = [(grade, born) for count, grade, born in groups for _ in range(count)]
+    names = ("Miriam", "Shiloh", "Greta", "Pilar", "Quiana")
+    return [
+        create_person(
+            cm_id=i,
+            first_name=names[(i - start) % len(names)],
+            last_name=f"Achterberg {i}",
+            gender=sex,
+            grade=grade,
+            session_cm_id=MAIN,
+            birthdate=f"{born}-01-15",
+        )
+        for i, (grade, born) in enumerate(rows, start=start)
+    ]
+
+
 def _cabin(cm_id: int, gender: str, session: int = MAIN) -> DirectBunk:
     # The solver tells an all-gender cabin by its name, and asks no minimum of it.
     name = f"{'AG' if gender == 'Mixed' else 'Cabin'} {cm_id}"
     return create_bunk(cm_id=cm_id, name=name, gender=gender, capacity=12, session_cm_id=session)
+
+
+def _campers_from(start: int, *groups: tuple[int, str, int]) -> list[DirectPerson]:
+    return [p.model_copy(update={"campminder_person_id": start + i}) for i, p in enumerate(_campers(*groups))]
 
 
 GIRLS, BOYS, SHARED = _cabin(1, "F"), _cabin(2, "M"), _cabin(3, "Mixed", AG_ONE)
@@ -231,6 +253,71 @@ CASES = {
         {},
         {"girls", "boys"},
     ),
+    # A cabin takes at most two grades, one right after the other, whichever cabins are open.
+    "a 7th grader left, and the open cabin has 4th and 5th graders": (
+        _by_grade("F", (1, 7, 2013), (6, 4, 2016), (5, 5, 2015), (12, 7, 2013))
+        + _by_grade("M", (8, 5, 2015), start=50),
+        [_cabin(1, "F"), _cabin(5, "F"), BOYS],
+        {5: list(range(13, 25))},
+        {"girls"},
+    ),
+    "a 6th grader left, and the open cabin has 5th graders": (
+        _by_grade("F", (1, 6, 2014), (11, 5, 2015), (12, 7, 2013)) + _by_grade("M", (8, 5, 2015), start=50),
+        [_cabin(1, "F"), _cabin(5, "F"), BOYS],
+        {5: list(range(13, 25))},
+        set(),
+    ),
+    "with one cabin left to fill the grades do not matter": (
+        _by_grade("F", (1, 7, 2013), (6, 4, 2016), (5, 5, 2015), (12, 7, 2013)),
+        [_cabin(1, "F"), _cabin(5, "F")],
+        {5: list(range(13, 25))},
+        set(),
+    ),
+    "all-gender cabins mix grades": (
+        [
+            p.model_copy(update={"session_cm_id": AG_ONE})
+            for p in _by_grade("F", (1, 9, 2011), (6, 4, 2016), (5, 6, 2014))
+        ]
+        + _campers_from(50, (8, "F", MAIN)),
+        [SHARED, GIRLS],
+        {},
+        set(),
+    ),
+    "a cabin with no sex set takes any grade": (
+        _by_grade("F", (3, 9, 2011), (9, 4, 2016), (5, 6, 2014)),
+        [_cabin(1, ""), _cabin(5, "")],
+        {},
+        set(),
+    ),
+    # Ages stop it only where the grades leave no way round: of four cabins the lowest and the highest may mix ages.
+    "three girls two years off their grades, and two cabins that may take them": (
+        _by_grade(
+            "F",
+            *[(1, 3, 2020), (1, 5, 2018), (1, 7, 2016)],
+            *[(4, 3, 2017), (5, 4, 2016), (4, 5, 2015), (5, 6, 2014)],
+            *[(4, 7, 2013), (5, 8, 2012), (5, 9, 2011), (5, 10, 2010)],
+        ),
+        [_cabin(i, "F") for i in range(11, 15)],
+        {},
+        {"girls"},
+    ),
+    "two girls two years off their grades": (
+        _by_grade(
+            "F",
+            *[(1, 3, 2020), (1, 5, 2018), (1, 7, 2013)],
+            *[(4, 3, 2017), (5, 4, 2016), (4, 5, 2015), (5, 6, 2014)],
+            *[(4, 7, 2013), (5, 8, 2012), (5, 9, 2011), (5, 10, 2010)],
+        ),
+        [_cabin(i, "F") for i in range(11, 15)],
+        {},
+        set(),
+    ),
+    "girls and boys fit the only cabin, with no sex set": (
+        _campers((6, "F", MAIN), (6, "M", MAIN)),
+        [_cabin(1, "")],
+        {},
+        set(),
+    ),
     "girls and boys stop for different reasons": (
         _campers((14, "F", MAIN), (27, "M", MAIN)),
         [GIRLS, _cabin(5, "F"), BOYS, _cabin(6, "M")],
@@ -282,6 +369,10 @@ SAYS = {
     "7 girls enrolled": (
         "there are only 7 girls and a cabin needs at least 8, so place them yourself and lock their cabin."
     ),
+    "a 7th grader left, and the open cabin has 4th and 5th graders": (
+        "the girls' grades don't fit the unlocked cabins (at most 2 grades in a cabin, one right after the other), "
+        "but they would without Miriam Achterberg 1."
+    ),
     "girls and boys stop for different reasons": (
         "the boys don't fit even with 13 in every cabin; "
         "14 girls are too many for one cabin and too few for two (8 to 13 in each), "
@@ -291,13 +382,49 @@ SAYS = {
 
 
 @pytest.mark.parametrize("case", SAYS)
-def test_the_sentence_gives_the_reason(case: str) -> None:
+def test_the_sentence_gives_the_reason(config: Any, case: str) -> None:
     campers, cabins, locked, _ = CASES[case]
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
     solver_input.locked_bunks = locked
 
     said = planned_cabins_warning(solver_input, AG) or ""
     assert said[said.find(STOP) :] == STOP + SAYS[case]
+
+
+def test_the_sentence_names_one_of_the_three_whose_ages_do_not_fit(config: Any) -> None:
+    campers, cabins, _, _ = CASES["three girls two years off their grades, and two cabins that may take them"]
+    solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
+
+    said, _, who = (planned_cabins_warning(solver_input, AG) or "").rpartition(" without ")
+    assert said == STOP + (
+        "the girls' ages don't fit the cabins (at most 2 years apart in a cabin, except in the lowest and the highest), "
+        "but they would"
+    )
+    assert who in {f"{camper.name}." for camper in campers[:3]}
+
+
+@pytest.mark.parametrize(
+    ("grades", "cabins", "ends"),
+    [
+        (
+            [(8, 8, 2012), (3, 4, 2016)],
+            [_cabin(1, "F")],
+            "without Pilar Achterberg 9, Quiana Achterberg 10 and Miriam Achterberg 11.",
+        ),
+        ([(8, 2, 2018), (8, 5, 2015), (8, 8, 2012)], [_cabin(1, "F"), _cabin(5, "F")], "without 8 of them."),
+        # Neither grade makes the 8 a cabin needs, so leaving campers out does not help.
+        ([(7, 8, 2012), (6, 4, 2016)], [_cabin(1, "F")], "the girls' grades don't fit the cabins (at most 2 grades "),
+    ],
+)
+def test_who_does_not_fit_is_named_up_to_five(
+    config: Any, grades: list[tuple[int, int, int]], cabins: list[DirectBunk], ends: str
+) -> None:
+    solver_input = build_direct_solver_input(
+        persons=_by_grade("F", *grades) + _by_grade("M", (8, 5, 2015), start=50), bunks=[*cabins, BOYS]
+    )
+    said = planned_cabins_warning(solver_input, AG) or ""
+    assert ends in said
+    assert ("but they would" in said) == ("without" in ends)
 
 
 @pytest.mark.parametrize(
@@ -307,9 +434,10 @@ def test_the_sentence_gives_the_reason(case: str) -> None:
         ("15 boys are too few for two as well", {6: range(1, 8)}),
         ("3 girls left for the open cabin", {5: range(13, 16)}),
         ("7 girls enrolled", {1: range(1, 8)}),
+        ("a 7th grader left, and the open cabin has 4th and 5th graders", {5: [1, *range(13, 25)]}),
     ],
 )
-def test_doing_what_the_sentence_says_lets_it_finish(config: Any, case: str, by_hand: dict[int, range]) -> None:
+def test_doing_what_the_sentence_says_lets_it_finish(config: Any, case: str, by_hand: dict[int, Iterable[int]]) -> None:
     campers, cabins, locked, _ = CASES[case]
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
     solver_input.locked_bunks = {**locked, **{cabin: list(who) for cabin, who in by_hand.items()}}

@@ -538,7 +538,11 @@ export default function PreValidationResultsModal({
                           <span
                             className={`font-semibold ${sufficient ? KIT_OK_INK : KIT_WARN_INK}`}
                           >
-                            {sufficient ? '✓' : `${String(campers - beds)} over`}
+                            {sufficient
+                              ? '✓'
+                              : campers > beds
+                                ? `${String(campers - beds)} over`
+                                : 'shared beds'}
                           </span>
                         </div>
                         <div className="text-foreground text-sm font-semibold tabular-nums">

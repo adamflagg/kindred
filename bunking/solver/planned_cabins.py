@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING, TypedDict
 
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY, MIN_BUNK_OCCUPANCY, OVERFLOW_SEATS
+from bunking.solver.constants import (
+    DEFAULT_BUNK_CAPACITY,
+    MAX_AGE_SPREAD_MONTHS,
+    MAX_UNIQUE_GRADES_PER_BUNK,
+    MIN_BUNK_OCCUPANCY,
+    OVERFLOW_SEATS,
+)
 from bunking.solver.feasibility import CabinArea, CabinStop, cabin_area, cabin_stops
 
 if TYPE_CHECKING:
@@ -14,6 +20,8 @@ if TYPE_CHECKING:
 _AREA_LABEL: dict[CabinArea, str] = {"boys": "boys", "girls": "girls", "ag": "all-gender"}
 _WHOSE: dict[CabinArea, str] = {"boys": "boys'", "girls": "girls'", "ag": "all-gender"}
 _MOST = DEFAULT_BUNK_CAPACITY + OVERFLOW_SEATS
+_YEARS = MAX_AGE_SPREAD_MONTHS // 12
+_NAMED = 5
 
 
 class AreaBeds(TypedDict):
@@ -28,16 +36,21 @@ def planned_cabins(inp: DirectSolverInput) -> dict[int, DirectBunk]:
 
 
 def beds_by_area(inp: DirectSolverInput, ag_session_ids: set[int]) -> dict[CabinArea, AreaBeds]:
+    """A cabin with no sex set takes boys and girls, so its beds count for both. When only the two together are too
+    many for the beds they share, neither has enough, though each has more beds than campers."""
     cabins = planned_cabins(inp).values()
     campers = Counter(cabin_area(p, ag_session_ids) for p in inp.persons)
+    boys, girls, shared = (sum(b.capacity for b in cabins if (b.gender or "") == sex) for sex in ("M", "F", ""))
     beds: dict[CabinArea, int] = {
-        "boys": sum(b.capacity for b in cabins if b.gender == "M"),
-        "girls": sum(b.capacity for b in cabins if b.gender == "F"),
+        "boys": boys + shared,
+        "girls": girls + shared,
         "ag": sum(b.capacity for b in cabins if b.gender in ("Mixed", "AG")),
     }
-    return {
-        area: {"campers": campers[area], "beds": beds[area], "sufficient": campers[area] <= beds[area]} for area in beds
-    }
+    enough = {area: campers[area] <= beds[area] for area in beds}
+    if enough["boys"] and enough["girls"]:
+        need_shared = max(0, campers["boys"] - boys) + max(0, campers["girls"] - girls)
+        enough["boys"] = enough["girls"] = need_shared <= shared
+    return {area: {"campers": campers[area], "beds": beds[area], "sufficient": enough[area]} for area in beds}
 
 
 def planned_cabins_warning(inp: DirectSolverInput, ag_session_ids: set[int]) -> str | None:
@@ -62,12 +75,18 @@ def planned_cabins_warning(inp: DirectSolverInput, ag_session_ids: set[int]) -> 
 
 
 def _shortfall(inp: DirectSolverInput, ag_session_ids: set[int]) -> list[str]:
+    areas = beds_by_area(inp, ag_session_ids)
     short = [
         f"{_AREA_LABEL[area].capitalize()}: {n['campers']} enrolled, {_beds(n['beds'])}."
-        for area, n in beds_by_area(inp, ag_session_ids).items()
-        if not n["sufficient"]
+        for area, n in areas.items()
+        if n["campers"] > n["beds"]
     ]
-    total = sum(b.capacity for b in planned_cabins(inp).values())
+    cabins = planned_cabins(inp).values()
+    boys, girls = areas["boys"], areas["girls"]
+    if not boys["sufficient"] and boys["campers"] <= boys["beds"] and girls["campers"] <= girls["beds"]:
+        beds = sum(b.capacity for b in cabins if b.gender not in ("Mixed", "AG"))
+        short.insert(0, f"Boys and girls together: {boys['campers'] + girls['campers']} enrolled, {_beds(beds)}.")
+    total = sum(b.capacity for b in cabins)
     if not short and len(inp.persons) > total:
         short = [f"{len(inp.persons)} enrolled, {_beds(total)}."]
     return short
@@ -114,6 +133,12 @@ def _reason(area: CabinArea, stop: CabinStop, *, some_left: bool, some_locked: b
             return "no cabin is planned for one all-gender group"
         case "none_planned", _:
             return f"no {_WHOSE[area]} cabin is planned"
+        case "grades", _:
+            rule = f"at most {MAX_UNIQUE_GRADES_PER_BUNK} grades in a cabin, one right after the other"
+            return _mix_reason(area, stop, rule, some_locked=some_locked)
+        case "ages", _:
+            rule = f"at most {_YEARS} years apart in a cabin, except in the lowest and the highest"
+            return _mix_reason(area, stop, rule, some_locked=some_locked)
     # Too few to fill the cabins they need. Only staff can place them: Optimize leaves a locked cabin as it is.
     who = f"{stop.left} {_AREA_LABEL[area] if stop.left > 1 else _AREA_LABEL[area].removesuffix('s')}"
     verb = "are" if stop.left > 1 else "is"
@@ -125,4 +150,15 @@ def _reason(area: CabinArea, stop: CabinStop, *, some_left: bool, some_locked: b
         f"{who} are {'left, ' if some_left else ''}too many for one cabin and too few for two "
         f"({MIN_BUNK_OCCUPANCY} to {_MOST} in each), "
         f"so place {stop.left - MIN_BUNK_OCCUPANCY} of them yourself and lock their cabin"
+    )
+
+
+def _mix_reason(area: CabinArea, stop: CabinStop, rule: str, *, some_locked: bool) -> str:
+    said = f"{_WHOSE[area]} {stop.why} don't fit the {'unlocked ' if some_locked else ''}cabins ({rule})"
+    if not stop.without:
+        return f"the {said}"
+    *first, last = stop.without
+    who = " and ".join([", ".join(first), last] if first else [last])
+    return (
+        f"the {said}, but they would without {who if len(stop.without) <= _NAMED else f'{len(stop.without)} of them'}"
     )
