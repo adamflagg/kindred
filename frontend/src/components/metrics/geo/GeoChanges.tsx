@@ -9,6 +9,7 @@ import { ChangeBars, type ChangeRow } from '../../../kit/ChangeBars'
 import { Segmented } from '../../../kit/Segmented'
 import { ToolbarText } from '../../../kit/ToolbarParts'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
+import { otherAnswersLast } from '../../../utils/otherAnswers'
 import { csvFilename } from '../exportFilename'
 import { TableExportButtons } from '../TableExportButtons'
 import type { GeoDataItem } from './GeoMap'
@@ -42,10 +43,12 @@ const SIZE: Readonly<Record<Exclude<Order, 'name'>, (row: ChangeRow) => number>>
   then: (row) => row.then,
 }
 function ordered(rows: readonly ChangeRow[], order: Order): ChangeRow[] {
-  if (order === 'name') return rows.toSorted(byName)
+  const nameOf = (row: ChangeRow) => row.name
+  if (order === 'name') return otherAnswersLast(rows.toSorted(byName), nameOf)
   const size = SIZE[order]
-  return rows.toSorted(
-    (a, b) => size(b) - size(a) || b.now + b.then - (a.now + a.then) || byName(a, b)
+  return otherAnswersLast(
+    rows.toSorted((a, b) => size(b) - size(a) || b.now + b.then - (a.now + a.then) || byName(a, b)),
+    nameOf
   )
 }
 

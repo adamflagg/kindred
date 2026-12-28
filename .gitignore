@@ -254,6 +254,7 @@ tmp/
 !tests/fixtures/camperships_frontend_mirrors.json
 !tests/fixtures/fictional_people.json
 !tests/fixtures/geo_saved_name_cases.json
+!tests/fixtures/family_answer_cases.json
 !frontend/src/help/helpKeys.json
 !scripts/guide/facts.json
 !tests/fixtures/session_order_cases.json

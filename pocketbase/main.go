@@ -345,6 +345,8 @@ func main() {
 		geonames.RegisterRoutes(e)
 		return e.Next()
 	})
+	// A family's own sentence under Synagogue is sent only with the Geo Data permission.
+	geonames.RegisterHooks(app)
 
 	// Register RBAC hooks for permission cache recomputation
 	rbac.RegisterHooks(app)
