@@ -400,7 +400,7 @@ describe('CamperRequestSummary', () => {
       await screen.findByText(/The last refresh failed, so this may be out of date/)
     ).toBeInTheDocument()
     expect(screen.getAllByTestId(/^request-row-/)).toHaveLength(3)
-    expect(screen.queryByText('Failed to load requests')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load requests/)).not.toBeInTheDocument()
 
     mockFetch()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
