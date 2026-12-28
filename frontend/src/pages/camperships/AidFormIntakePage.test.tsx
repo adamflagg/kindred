@@ -1371,6 +1371,12 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(screen.queryByText('Emma Johnson')).toBeNull()
   })
 
+  it('Responses to link: the weekend and the ask are never cut, they wrap like the other rows', async () => {
+    renderAt('/aid/requests/intake?year=2027&show=link')
+    const dana = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
+    expect(within(dana).getByText('Family Camp 4 · $600').closest('.truncate')).toBeNull()
+  })
+
   it('an ignored response shows under All forms, offering only Link…', async () => {
     renderAt('/aid/requests/intake?year=2027&show=all')
     const lin = (await screen.findByText('“Lin Chen”')).closest('tr') as HTMLElement

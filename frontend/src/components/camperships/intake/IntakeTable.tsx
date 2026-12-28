@@ -546,7 +546,7 @@ function ResponseAskedCell({
   programs: Readonly<Record<string, string>>
 }) {
   return (
-    <span className="block truncate">
+    <span className="block">
       <span className="mr-[5px] align-[1px]">
         <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
       </span>
