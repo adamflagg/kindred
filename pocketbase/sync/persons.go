@@ -633,8 +633,8 @@ func (s *PersonsSync) processPerson(
 		// because they have never been a camper. Returning here without tracking
 		// left their stored row untracked, and the sweep reads untracked as
 		// "CampMinder no longer returns this person" and deletes it. That is the
-		// opposite of what the run observed: it saw them. The same staff every
-		// night, each delete blanking staff.person as it went.
+		// opposite of what the run observed: it saw them. It happened every night,
+		// each delete blanking staff.person as it went.
 		//
 		// Skipped stays as it was, deliberately: no row was written, and that is
 		// what Skipped counts. Skipped and orphaned are different facts, and this

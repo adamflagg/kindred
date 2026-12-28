@@ -135,7 +135,8 @@ export interface SyncSequenceJob {
  *
  * Scaled by the measured cohort ratio (2026 production, any status): the
  * LARGEST single weekend holds a little under a quarter of the persons in the
- * union of the attended weekends. The largest weekend is
+ * union of the attended weekends, and the two figures below are the measured
+ * ones times that share. The largest weekend is
  * used deliberately rather than the mean: a bar that finishes early and waits
  * reads as "nearly done", while one that stalls at 90% reads as broken.
  *

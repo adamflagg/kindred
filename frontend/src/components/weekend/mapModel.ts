@@ -367,10 +367,9 @@ export function buildMapModel(parties: RosterPartyRow[], units: LodgingUnitRow[]
  * settles the disagreement by removing the question: re-measure before
  * quoting a mark count anywhere.
  *
- * The count also fell for a reason of its own — kindred#1993 stopped
- * `buildBoard` (which this projects) drawing unreleased staff housing, so
- * the room count this function returns fell along with it. Re-measure rather
- * than trusting an old count if it drifts again.
+ * The count also leaves out unreleased staff housing: kindred#1993 stopped
+ * `buildBoard` (which this projects) drawing those rooms, so this function
+ * does not count them either. Re-measure rather than trusting an old count.
  *
  * Shares `buildMapModel` with the surface on purpose: two copies of the
  * predicate is how a tab starts promising a number of rooms this count does

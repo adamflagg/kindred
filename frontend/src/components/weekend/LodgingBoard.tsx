@@ -303,7 +303,7 @@ export function LodgingBoard({
   /*
    * Which areas are collapsed, read from the query string rather than held in
    * `useState` (CLAUDE.md §4: state worth arranging is worth being able to
-   * return to). Collapsing seven of eight areas IS the filter this board was
+   * return to). Collapsing most of the areas IS the filter this board was
    * said to lack — and held in component state it evaporated on every reload,
    * so it was never worth arranging in the first place.
    *

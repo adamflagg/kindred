@@ -593,7 +593,7 @@ class TestHousingNameResolver:
         assert resolver.display_name("Cedar 1and2", 2023) == "Cedar 1and2"
 
     def test_an_unresolvable_string_renders_unchanged(self) -> None:
-        """Three of the 88 distinct strings name a unit FAMILY and not a unit
+        """A few of the distinct strings name a unit FAMILY and not a unit
         (kindred#2392). What staff wrote is better than nothing.
         """
         resolver = HousingNameResolver.build([_unit("u1", "cedar-1", "Cedar Lodge 1")], [])
@@ -677,7 +677,7 @@ class TestWriteInDemand:
     a numerator must never state a headcount nobody wrote down -- that is the
     whole reason the em dash exists.
 
-    They differ on every production row today: all 24 are unsized.
+    They differ on every production row today: every one is unsized.
     """
 
     def test_no_covers_is_no_demand(self) -> None:

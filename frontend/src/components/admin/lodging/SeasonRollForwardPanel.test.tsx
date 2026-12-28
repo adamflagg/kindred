@@ -121,16 +121,16 @@ describe('SeasonRollForwardPanel', () => {
   it('reports what will be created before anything is written', async () => {
     renderWithProviders(<SeasonRollForwardPanel />, {
       preview: {
-        units_to_create: 118,
-        areas_to_create: 10,
+        units_to_create: 40,
+        areas_to_create: 6,
         units_present: 0,
         areas_present: 0,
         unit_codes: [],
         skipped_codes: [],
       },
     })
-    expect(await screen.findByText(/118 units/)).toBeInTheDocument()
-    expect(screen.getByText(/10 areas/)).toBeInTheDocument()
+    expect(await screen.findByText(/40 units/)).toBeInTheDocument()
+    expect(screen.getByText(/6 areas/)).toBeInTheDocument()
   })
 
   it('disables apply when there is nothing to create', async () => {
@@ -138,8 +138,8 @@ describe('SeasonRollForwardPanel', () => {
       preview: {
         units_to_create: 0,
         areas_to_create: 0,
-        units_present: 118,
-        areas_present: 10,
+        units_present: 40,
+        areas_present: 6,
         unit_codes: [],
         skipped_codes: ['test-unit-a'],
       },
@@ -161,7 +161,7 @@ describe('SeasonRollForwardPanel', () => {
         units_to_create: 1,
         areas_to_create: 0,
         units_present: 1,
-        areas_present: 10,
+        areas_present: 6,
         unit_codes: ['test-unit-b'],
         skipped_codes: ['test-unit-a'],
       },

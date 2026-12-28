@@ -307,7 +307,7 @@ class TestValueShapes:
 
     @pytest.mark.asyncio
     async def test_an_unresolvable_value_reports_no_leaves_and_no_conflict(self) -> None:
-        """Three of the 88 distinct strings name a unit FAMILY rather than a
+        """A few of the distinct strings name a unit FAMILY rather than a
         unit (kindred#2392). A string that resolves to nothing has no cabin to
         find an occupant in, so it demotes nothing rather than demoting
         everything."""

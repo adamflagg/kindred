@@ -6271,8 +6271,8 @@ class TestUnitHeatCoverage:
     all. Owner ruling 2026-08-17: the icon set is bathroom / power / fridge /
     heat / AC, heat and AC counted as two separate marks rather than one
     combined "temperature control" -- `has_ac` is a strict subset of
-    `has_heat` on the 2026 snapshot (heat=0/ac=0 84, heat=1/ac=0 16,
-    heat=1/ac=1 18, heat=0/ac=1 0), so folding them would hide the 16 heated,
+    `has_heat` on the 2026 snapshot (no unit has AC without heat, and about
+    half of the heated ones have no AC), so folding them would hide the heated,
     uncooled rooms.
 
     Display-only, like `ac_coverage` -- this resolver publishes the coverage
@@ -10927,7 +10927,7 @@ class TestHousingRendersInTodaysLanguage:
 
     @pytest.mark.asyncio
     async def test_an_unresolvable_string_renders_and_travels_unchanged(self) -> None:
-        """Three of the 88 distinct strings name a unit FAMILY and not a unit
+        """A few of the distinct strings name a unit FAMILY and not a unit
         (kindred#2392). What staff wrote beats a blank.
         """
         repo = _journey_repo(

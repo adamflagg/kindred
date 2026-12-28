@@ -84,7 +84,8 @@ export const SHARE_EMPHASIS_CYCLE_SECONDS = 1.4
  * Seconds between successive marks, indexed over the EMPHASIZED MARKS in
  * document order — a deliberate deviation from the lab, which indexed over
  * all cards and left a full board still animating at ~7.5s. The marks on a
- * median weekend give a 420ms cascade tail, so the whole burst is ~6.0s.
+ * median weekend (`MEDIAN_MARKS` in the test) give a 420ms cascade tail, so
+ * the whole burst is ~6.0s.
  *
  * If the cascade ever reads as too tight, RAISE THIS — do not re-index over
  * all cards. A two-second lead-in on a signal that lasts four cycles is
