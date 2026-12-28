@@ -77,8 +77,8 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
   ],
   [
-    'nameLinkCut',
-    'hover:text-primary cursor-pointer truncate text-left font-medium transition-colors hover:underline',
+    'nameLinkWrap',
+    'hover:text-primary min-w-0 cursor-pointer text-left font-medium [overflow-wrap:anywhere] transition-colors hover:underline',
   ],
   [
     'onHeroWhite',

@@ -170,19 +170,15 @@ vi.mock('@dnd-kit/sortable', () => ({
 }))
 
 // RequestReviewPanel: a conflict is always on offer, so editing a request's type opens the dialog.
-vi.mock('../../hooks/useOptimisticValidation', () => ({
-  useOptimisticValidation: () => ({
-    validateChange: () => [
-      {
-        conflictingRequest: {
-          id: 'conflict-1',
-          request_type: 'bunk_with',
-          source_field: 'share_bunk_with',
-        },
-      },
-    ],
-    clearConflicts: vi.fn(),
-  }),
+vi.mock('../../utils/requestRepeats', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/requestRepeats')>()),
+  findRepeatedRequest: () =>
+    Promise.resolve({
+      id: 'conflict-1',
+      request_type: 'bunk_with',
+      source_field: 'share_bunk_with',
+      status: 'resolved',
+    }),
 }))
 
 // BunkSocialGraphModal: no graph is ever built, so cytoscape and the services stay inert.
@@ -383,7 +379,7 @@ beforeEach(() => {
 describe('plan 08 capture: summer dialogs', () => {
   it('dialog/request-conflict', async () => {
     window.localStorage.setItem(
-      'kindred-requests-filters-1001',
+      'kindred-requests-filters-1001-2025',
       JSON.stringify({
         filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
         sort: { sortBy: 'requester', sortOrder: 'asc' },
@@ -410,7 +406,7 @@ describe('plan 08 capture: summer dialogs', () => {
 
   it('dialog/request-bulk', async () => {
     window.localStorage.setItem(
-      'kindred-requests-filters-1001',
+      'kindred-requests-filters-1001-2025',
       JSON.stringify({
         filters: { requestTypes: [], statuses: ['pending'], searchQuery: '' },
         sort: { sortBy: 'requester', sortOrder: 'asc' },

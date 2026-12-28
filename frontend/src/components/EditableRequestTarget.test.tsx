@@ -110,4 +110,53 @@ describe('EditableRequestTarget', () => {
       expect(openWith(7, 0)).toBe('No birthdate • 7th')
     })
   })
+
+  describe('finding a camper', () => {
+    const person = (cm_id: number, first_name: string, last_name: string, over: object = {}) => ({
+      id: `p${cm_id}`,
+      cm_id,
+      first_name,
+      last_name,
+      preferred_name: '',
+      birthdate: '',
+      age: 12,
+      grade: 6,
+      session_cm_id: 1000001,
+      ...over,
+    })
+    const open = (typed: string) => {
+      camperPersons.list = [
+        person(1, 'Theodore', 'Winterbourne', { preferred_name: '"Teddy"' }),
+        person(2, 'Vikram', 'Igwe', { preferred_name: 'vikram' }),
+        person(3, 'Shiloh', 'Achterberg', { session_cm_id: 1000003 }),
+      ]
+      render(<EditableRequestTarget {...defaultProps} />)
+      fireEvent.click(screen.getByRole('button'))
+      fireEvent.change(screen.getByPlaceholderText('Search by name...'), {
+        target: { value: typed },
+      })
+    }
+
+    it.each(['Theodore Winterbourne', 'teddy winterbourne', 'winterbourne'])(
+      'finds one with a nickname by "%s"',
+      (typed) => {
+        open(typed)
+        expect(screen.getByText('Theodore "Teddy" Winterbourne')).toBeInTheDocument()
+        expect(screen.queryByText('Vikram Igwe')).not.toBeInTheDocument()
+      }
+    )
+
+    it('leaves out a nickname that only repeats the first name', () => {
+      open('igwe')
+      expect(screen.getByText('Vikram Igwe')).toBeInTheDocument()
+    })
+
+    it('says which camper is in an all-gender cabin, and nothing of the others', () => {
+      open('')
+      expect(screen.getByText('Shiloh Achterberg').nextElementSibling).toHaveTextContent(
+        / • All-gender$/
+      )
+      expect(screen.getByText('Vikram Igwe').nextElementSibling).not.toHaveTextContent('All-gender')
+    })
+  })
 })

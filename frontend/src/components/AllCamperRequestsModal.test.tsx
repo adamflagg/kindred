@@ -545,6 +545,69 @@ describe('AllCamperRequestsModal inline actions', () => {
   })
 })
 
+describe('AllCamperRequestsModal asks before a save that would not do what staff mean', () => {
+  const asked = {
+    id: 'req1',
+    requester_id: 1000001,
+    session_id: 1001,
+    request_type: 'bunk_with',
+    requestee_id: 1000002,
+    status: 'pending',
+    source_field: 'bunk_request_form',
+    year: 2026,
+  }
+
+  it('asks older or younger when an age request says neither', async () => {
+    bunkRequestsFixture = [{ ...asked, request_type: 'age_preference', age_preference_target: '' }]
+    renderModal()
+    fireEvent.click(await screen.findByRole('button', { name: /^approve$/i }))
+    expect(screen.getByText('Approve as older or younger?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Younger' }))
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith('req1', {
+        status: 'resolved',
+        age_preference_target: 'younger',
+        staff_touched: true,
+      })
+    )
+  })
+
+  const pickVikram = async () => {
+    const other = { ...asked, id: 'req2', status: 'resolved', source_field: 'bunking_notes' }
+    bunkRequestsFixture = [{ ...asked, requestee_id: 1000003 }, other]
+    const people = [
+      { id: 'p2', cm_id: 1000002, first_name: 'Vikram', last_name: 'Igwe', year: 2026 },
+      { id: 'p3', cm_id: 1000003, first_name: 'Theodore', last_name: 'Winterbourne', year: 2026 },
+    ]
+    personsFixture = people
+    attendeesFixture = people.map((person) => ({ id: `a-${person.id}`, expand: { person } }))
+    renderModal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Theodore Winterbourne' }))
+    // The choice in the list carries his age line; the other card's own name does not.
+    fireEvent.click(await screen.findByRole('button', { name: /^Vikram Igwe ?No birthdate/ }))
+  }
+
+  it('asks when a pick repeats another of the requests, and saves nothing yet', async () => {
+    await pickVikram()
+    expect(await screen.findByText('Conflict Detected')).toBeInTheDocument()
+    expect(updateMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText('Conflict Detected')).toBeNull()
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('saves it when staff say so', async () => {
+    await pickVikram()
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Anyway' }))
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith(
+        'req1',
+        expect.objectContaining({ requestee_id: 1000002, staff_touched: true })
+      )
+    )
+  })
+})
+
 describe('AllCamperRequestsModal status counts', () => {
   it('renders accurate resolved/pending/declined counts in the header', async () => {
     bunkRequestsFixture = [

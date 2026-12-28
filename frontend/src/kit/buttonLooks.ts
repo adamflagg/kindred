@@ -58,8 +58,8 @@ export const BUTTON_LOOK = {
   foldRowIconXs: 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left',
   detailsFoldRow:
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
-  nameLinkCut:
-    'hover:text-primary cursor-pointer truncate text-left font-medium transition-colors hover:underline',
+  nameLinkWrap:
+    'hover:text-primary min-w-0 cursor-pointer text-left font-medium [overflow-wrap:anywhere] transition-colors hover:underline',
   onHeroWhite:
     'text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50',
   dottedNameLink:

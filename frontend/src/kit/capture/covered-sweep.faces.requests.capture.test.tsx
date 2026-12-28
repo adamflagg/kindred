@@ -41,16 +41,11 @@ const requests = [
   },
 ]
 
-const state = vi.hoisted(() => ({ conflicts: [] as unknown[] }))
+const state = vi.hoisted((): { repeated: unknown } => ({ repeated: undefined }))
 
-vi.mock('../../hooks/useOptimisticValidation', () => ({
-  useOptimisticValidation: () => ({
-    conflicts: state.conflicts,
-    hasConflicts: state.conflicts.length > 0,
-    canSubmit: true,
-    validateChange: () => state.conflicts,
-    clearConflicts: () => {},
-  }),
+vi.mock('../../utils/requestRepeats', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/requestRepeats')>()),
+  findRepeatedRequest: () => Promise.resolve(state.repeated),
 }))
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -214,13 +209,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
   })
 
   it('RequestReviewPanel.tsx:1597,:1604 conflict dialog merge and create anyway (solidMdIcon / amberMd)', async () => {
-    state.conflicts = [
-      {
-        conflictingRequestId: 'req-2',
-        conflictingRequest: { ...requests[1], source_field: 'share_bunk_with' },
-        suggestedResolution: 'merge',
-      },
-    ]
+    state.repeated = { ...requests[1], source_field: 'share_bunk_with' }
     try {
       await renderPanel()
       const row = document.querySelector<HTMLElement>('[data-request-row-id]')!
@@ -236,7 +225,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
         snip([screen.getByText('Create Anyway')])
       )
     } finally {
-      state.conflicts = []
+      state.repeated = undefined
     }
   })
 
