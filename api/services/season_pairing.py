@@ -530,12 +530,12 @@ def pair_season(
 
 @dataclass(frozen=True)
 class PickedSessions:
-    """The sessions of another season that a picked session compares with."""
+    """The sessions a picked session counts in a season: in its own, itself; in another, what it compares with there."""
 
     ids: set[int]
     """All of them, each with its all-gender cabins. Empty when that season did not run it."""
     added_in: tuple[int, ...] = ()
-    """The embedded sessions added to its match."""
+    """The embedded sessions added to its match in another season; none in its own."""
     row_of: dict[int, int] = field(default_factory=dict)
     """Each session added in, and its cabins → the matched session it is added to."""
 

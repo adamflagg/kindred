@@ -47,7 +47,7 @@ ANSWERS: list[tuple[str, dict[str, Any], type, str]] = [
     (f"{METRICS}/cancellations", {"year": 2027}, CancellationService, "calculate_cancellations"),
     (
         f"{METRICS}/drilldown",
-        {"year": 2027, "breakdown_type": "city", "breakdown_value": "Oakmere"},
+        {"year": 2027, "breakdown_type": "city", "breakdown_value": "Ambervale"},
         DrilldownService,
         "get_attendees_for_breakdown",
     ),
@@ -59,7 +59,7 @@ ANSWERS: list[tuple[str, dict[str, Any], type, str]] = [
     (f"{METRICS}/session-availability", {"year": 2027}, SessionAvailabilityService, "calculate_availability"),
     (f"{GEO}/gaps", {"category": "city", "year": 2027}, GeoService, "get_gaps"),
     (f"{GEO}/canonicals", {"category": "city", "year": 2027}, GeoService, "search_canonicals"),
-    (f"{GEO}/canonicals/Oakmere/sources", {"category": "city", "year": 2027}, GeoService, "get_sources"),
+    (f"{GEO}/canonicals/Ambervale/sources", {"category": "city", "year": 2027}, GeoService, "get_sources"),
 ]
 IDS = [path.removeprefix("/api/").removeprefix("metrics/") for path, *_ in ANSWERS]
 SIGNATURES = {path: inspect.signature(getattr(service, method)) for path, _needs, service, method in ANSWERS}
@@ -76,7 +76,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     app = FastAPI()
     for router in (metrics.router, session_availability.router, geo.router):
         app.include_router(router)
-    app.dependency_overrides[get_current_user] = lambda: AuthUser("ada", "ada@example.com", "Ada", [], True)
+    app.dependency_overrides[get_current_user] = lambda: AuthUser("staff", "test@example.com", "Staff", [], True)
     for module in (metrics, session_availability):
         monkeypatch.setattr(module, "_create_repository", object)
     metrics_cache.invalidate_all()
