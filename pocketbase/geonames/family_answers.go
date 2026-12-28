@@ -13,15 +13,16 @@ import (
 )
 
 // Some families wrote a sentence about themselves where a synagogue's name belongs. Someone without
-// the Geo Data permission reads "Other answers" for it (owner ruling 219), unless staff settled it as a
-// name on Geographic Data. api/services/other_answers.py does the same for the Analytics pages; change
-// both together. Both run the cases in tests/fixtures/family_answer_cases.json.
+// the Geo Data permission reads "Other answer" for it (owner rulings 219 and 265), unless staff settled it
+// as a name on Geographic Data. api/services/other_answers.py does the same for the Analytics pages, whose
+// one row for many campers says "Other answers"; change both together. Both run the cases in
+// tests/fixtures/family_answer_cases.json.
 
 const (
 	permMetricsGeo   = "metrics.geo"
 	congregationKind = "congregation"
 	synagogueField   = "normalized_congregation"
-	otherAnswers     = "Other answers"
+	otherAnswer      = "Other answer" // a persons row is one camper
 )
 
 // aboutFamily has the words of bunking/geo_normalizer/family_answers.py. No synagogue on Kindred's own
@@ -72,7 +73,7 @@ func hideSentence(app core.App, person *core.Record) {
 		slog.Error("synagogue answer hidden: the saved names could not be read", "person", person.Id, "error", err)
 	}
 	if !settled {
-		person.Set(synagogueField, otherAnswers)
+		person.Set(synagogueField, otherAnswer)
 	}
 }
 

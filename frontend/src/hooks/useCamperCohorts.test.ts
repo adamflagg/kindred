@@ -855,7 +855,7 @@ describe('useCamperCohorts', () => {
   })
 })
 
-describe('useCamperCohorts, "Other answers" (ruling 219)', () => {
+describe('useCamperCohorts, "Other answer" (rulings 219 and 265)', () => {
   it('makes no congregation of families who each wrote something else', async () => {
     mockGetFullList.mockResolvedValue(
       [1000001, 2000001].map((person_id) =>
@@ -864,7 +864,7 @@ describe('useCamperCohorts, "Other answers" (ruling 219)', () => {
           person_id,
           status_id: 2,
           normalizedSchool: 'Oak Valley Middle',
-          normalizedCongregation: 'Other answers',
+          normalizedCongregation: 'Other answer',
         })
       )
     )

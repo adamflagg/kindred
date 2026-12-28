@@ -16,6 +16,8 @@ const (
 	sentence = "We belong to Quillfeather Shul"
 	approved = "Our Oakdale Shul"
 	named    = "Congregation Quillfeather"
+	// One camper has one answer (owner ruling 265); a list of campers says "Other answers".
+	oneAnswer = `"normalized_congregation":"Other answer"`
 )
 
 type familyAnswerCases struct {
@@ -134,8 +136,8 @@ func TestAFamilysSentenceIsReadWithTheGeoDataPermissionOnly(t *testing.T) {
 			if got := strings.Contains(body, sentence); got != words {
 				t.Errorf("%s, %s: the sentence was sent = %v, want %v", who, path, got, words)
 			}
-			if got := strings.Contains(body, otherAnswers); got == words {
-				t.Errorf("%s, %s: %q was sent = %v, want %v", who, path, otherAnswers, got, !words)
+			if got := strings.Contains(body, oneAnswer); got == words {
+				t.Errorf("%s, %s: %s was sent = %v, want %v", who, path, oneAnswer, got, !words)
 			}
 			if all && (!strings.Contains(body, approved) || !strings.Contains(body, named)) {
 				t.Errorf("%s, %s: a synagogue's name is missing: %s", who, path, body)

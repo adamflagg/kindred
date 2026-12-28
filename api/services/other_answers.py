@@ -6,7 +6,8 @@ Geographic Data is shown as it is.
 
 The metrics cache is shared by everybody, so it holds the full answer and each reader's is made after it.
 
-`pocketbase/geonames/family_answers.go` does the same for the `persons` rows the browser reads itself.
+`pocketbase/geonames/family_answers.go` does the same for the `persons` rows the browser reads itself. Such a row is
+one camper, so it says "Other answer".
 """
 
 from __future__ import annotations

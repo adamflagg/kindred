@@ -21,7 +21,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { personLocation } from '../utils/addressUtils'
-import { OTHER_ANSWERS } from '../utils/otherAnswers'
+import { OTHER_ANSWER } from '../utils/otherAnswers'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 
@@ -184,9 +184,9 @@ export function useCamperCohorts(
 
       return {
         school: buildEntry(selfPerson.normalized_school, (p) => p.normalized_school),
-        // "Other answers" is every family that wrote something else, not a congregation they share.
+        // "Other answer" is a family that wrote something else, not a congregation it shares with others.
         congregation:
-          selfPerson.normalized_congregation === OTHER_ANSWERS
+          selfPerson.normalized_congregation === OTHER_ANSWER
             ? null
             : buildEntry(selfPerson.normalized_congregation, (p) => p.normalized_congregation),
         // personLocation (utils/addressUtils.ts, via cityCohortKey above), not
