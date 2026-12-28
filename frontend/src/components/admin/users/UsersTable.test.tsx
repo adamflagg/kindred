@@ -34,8 +34,12 @@ vi.mock('./UserDrawer', () => ({
 
 const { UsersTable } = await import('./UsersTable')
 
-function renderTable(url: Partial<UsersPageProps['url']> = {}) {
+function renderTable(
+  url: Partial<UsersPageProps['url']> = {},
+  mutate?: (props: UsersPageProps) => void
+) {
   const props = makeProps(url)
+  mutate?.(props)
   render(
     <MemoryRouter>
       <UsersTable {...props} />
@@ -84,6 +88,30 @@ describe('UsersTable', () => {
         screen.getByRole('button', { name: new RegExp(`^${label}\\s*${n}$`) })
       ).toBeInTheDocument()
     }
+  })
+
+  it('names the Executive filter as that role is named now', () => {
+    renderTable({}, ({ data }) => {
+      data.roles.find((r) => r.id === 'r-exec')!.name = 'Directors'
+    })
+    const filters = within(screen.getByRole('group', { name: 'Show' }))
+    expect(filters.getByRole('button', { name: /^Directors\s*1$/ })).toBeInTheDocument()
+    expect(filters.queryByRole('button', { name: /^Executive/ })).not.toBeInTheDocument()
+  })
+
+  it('drops the Executive filter with its role, from an old link too', () => {
+    renderTable({ bucket: 'exec' }, ({ data }) => {
+      data.roles = data.roles.filter((r) => r.id !== 'r-exec')
+      const bunking = data.roleLikes.filter((r) => r.id === 'r-bunk')
+      data.held = new Map(data.held).set('u-emma', bunking).set('u-admin', [])
+    })
+    expect(
+      within(screen.getByRole('group', { name: 'Show' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['All 20', 'Admin 1', 'Other roles 2', 'No role 17'])
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('users-toolbar')).toHaveTextContent('1–15 of 20')
   })
 
   it('pages at 15 with the pager in the toolbar', () => {

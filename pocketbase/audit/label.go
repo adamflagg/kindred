@@ -1,6 +1,8 @@
 package audit
 
 import (
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -80,6 +82,29 @@ func userRoleLabel(app core.App, record *core.Record, before map[string]any) (la
 		}
 	}
 	return label, detail
+}
+
+// roleHolders names everybody who holds a role, in name order. A link whose
+// person is gone names nobody. Never nil: an empty list says nobody held it.
+func roleHolders(app core.App, roleID string) ([]string, error) {
+	links, err := app.FindAllRecords("user_roles", dbx.HashExp{"role": roleID})
+	if err != nil {
+		return nil, fmt.Errorf("read who holds the role: %w", err)
+	}
+	ids := make([]string, 0, len(links))
+	for _, link := range links {
+		ids = append(ids, link.GetString("user"))
+	}
+	users, err := app.FindRecordsByIds(usersCollection, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the people who hold the role: %w", err)
+	}
+	names := make([]string, 0, len(users))
+	for _, user := range users {
+		names = append(names, firstNonEmpty(user.GetString("name"), user.Email(), user.Id))
+	}
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	return names, nil
 }
 
 // sessionLabel names a weekend by its camp_sessions row, falling back to its id.

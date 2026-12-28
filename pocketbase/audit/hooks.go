@@ -77,6 +77,15 @@ func auditRecordRequest(e *core.RecordRequestEvent, action string) error {
 		before = snapshot(e.Record.Original())
 	}
 	return inTransaction(e.RequestEvent, func(txApp core.App) error {
+		// Read before the delete: the links to a role go with it.
+		var heldBy []string
+		deletesRole := action == ActionDelete && e.Collection.Name == "roles"
+		if deletesRole {
+			var err error
+			if heldBy, err = roleHolders(txApp, e.Record.Id); err != nil {
+				return auditWriteFailed(err)
+			}
+		}
 		if err := e.Next(); err != nil {
 			return err //nolint:wrapcheck // a refusal from the chain, returned as is
 		}
@@ -91,6 +100,9 @@ func auditRecordRequest(e *core.RecordRequestEvent, action string) error {
 		}
 		actor.apply(&row)
 		row.TargetLabel, row.Detail = targetLabel(txApp, e.Record, before)
+		if deletesRole {
+			row.Detail = map[string]any{"held_by": heldBy}
+		}
 		return writeFailClosed(txApp, &row)
 	})
 }
