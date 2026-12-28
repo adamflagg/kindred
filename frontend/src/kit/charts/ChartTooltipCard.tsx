@@ -3,7 +3,7 @@
  * The words inside stay module code; only the card is the kit's. Class strings are copied from the
  * call sites exactly; the capture changes no pixels.
  */
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 
 const LOOK = {
   /** The Recharts tooltip card (slices, trend, retention and velocity lines). */
@@ -21,6 +21,7 @@ export function ChartTooltipCard({
   variant = 'card',
   tooltip,
   style,
+  ref,
   children,
 }: {
   readonly variant?: ChartTooltipCardVariant
@@ -28,10 +29,12 @@ export function ChartTooltipCard({
   readonly tooltip?: string
   /** Placement only (the cursor card's position). */
   readonly style?: CSSProperties
+  /** To measure the card before placing it. */
+  readonly ref?: Ref<HTMLDivElement>
   readonly children: ReactNode
 }) {
   return (
-    <div data-tooltip={tooltip} className={LOOK[variant]} style={style}>
+    <div ref={ref} data-tooltip={tooltip} className={LOOK[variant]} style={style}>
       {children}
     </div>
   )

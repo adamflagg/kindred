@@ -19,11 +19,8 @@ vi.mock('../../../hooks/useBunkStaff', () => ({
   useBunkStaff: vi.fn(() => ({ data: undefined })),
 }))
 
-// Mock useMetricsSession to provide campSessions
-vi.mock('../../../hooks/useMetricsSession', () => ({
-  useMetricsSession: vi.fn(() => ({
-    campSessions: [],
-  })),
+vi.mock('../../../hooks/useMetricsSessions', () => ({
+  useMetricsSessions: () => ({ data: [], isLoading: false }),
 }))
 
 // Who sees the counselors: BunkRetentionPage.counselors.test.tsx.
