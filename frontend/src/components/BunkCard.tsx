@@ -10,6 +10,7 @@ import { useBunkRequestsFromContext } from '../hooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
 import { ageToMonths, displayCampMinderAge } from '../utils/age'
+import { isAGBunkName } from '../utils/bunkNaming'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { BunkUtilizationBar } from './BunkUtilizationBar'
@@ -215,7 +216,9 @@ function BunkCard({
     const oldest = ages.at(-1)
     if (youngest !== undefined && oldest !== undefined) {
       ageRange = { youngest, oldest }
-      ageGapWarning = ageToMonths(oldest) - ageToMonths(youngest) > 24
+      // All-gender cabins mix ages on purpose; Check Bunking and the optimizer leave them out too.
+      const mixesAges = bunk.gender === 'Mixed' || isAGBunkName(bunk.name)
+      ageGapWarning = !mixesAges && ageToMonths(oldest) - ageToMonths(youngest) > 24
     }
 
     return {
