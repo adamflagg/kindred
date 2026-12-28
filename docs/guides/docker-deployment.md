@@ -111,7 +111,7 @@ superuser does, so it must not be a person's account. People sign in to the Pock
   logged, and PocketBase says so at startup.
 - On a fresh database, init creates the service superuser; the owner creates their own personal
   superuser once, either in the admin UI or with
-  `docker exec kindred-pocketbase /usr/local/bin/pocketbase superuser upsert <email> <password>`.
+  `docker exec kindred-pocketbase /usr/local/bin/pocketbase superuser upsert <email> <password> --dir=/pb_data`.
   One-time-code MFA can be turned on for it in the admin UI.
 
 **Before the audit log goes live** (one-off, owner):
@@ -181,10 +181,14 @@ docker compose logs -f
 
 After first deployment:
 
-1. Run initial data sync (`year` is required; use the primary season, which
-   `/api/custom/sync/status` reports as `_configured_year`):
+1. Run initial data sync, from **Manage › Sync** or with the command below. `year` is required; use
+   the primary season, which `/api/custom/sync/status` reports as `_configured_year`. The command
+   needs the token of an app **user** who is an administrator (a PocketBase superuser's token is
+   refused): sign in to the app as one and copy `token` from the `pocketbase_auth` entry in the
+   browser's local storage.
 ```bash
-curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all"
+TOKEN='<admin user token>'
+curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 ```
 
 2. Access the application:
@@ -225,26 +229,25 @@ Caddy routes requests based on path patterns (see `docker/Caddyfile`):
 
 ### Backup PocketBase Data
 
-```bash
-# Create backup
-docker exec kindred-pocketbase \
-  /usr/local/bin/pocketbase --dir=/pb_data backup create backup-$(date +%Y%m%d).zip
+In the PocketBase admin (`/_/`), open **Settings › Backups** and choose **Initialize new backup**.
+It writes a zip to `/pb_data/backups`. Then copy it to the host:
 
-# Copy backup to host
+```bash
 docker cp kindred-pocketbase:/pb_data/backups/ ./backups/
 ```
 
 ### Sync Schedules
 
-Syncs are managed via Go scheduler in PocketBase. Trigger manually:
+Syncs are managed via Go scheduler in PocketBase. Trigger manually (`TOKEN` is an administrator's
+user token, see "Initial Setup" above):
 
 ```bash
 # Full sync for one season: N or N−1 runs every job; any other year is a historical replay
-curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all"
+curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 
 # Specific sync
-curl -X POST "http://localhost:8080/api/custom/sync/sessions"
-curl -X POST "http://localhost:8080/api/custom/sync/attendees"
+curl -X POST "http://localhost:8080/api/custom/sync/sessions" -H "Authorization: $TOKEN"
+curl -X POST "http://localhost:8080/api/custom/sync/attendees" -H "Authorization: $TOKEN"
 ```
 
 ## Health Checks
