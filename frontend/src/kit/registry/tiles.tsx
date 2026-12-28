@@ -123,7 +123,7 @@ const CARD_ENTRIES: KitEntry[] = [
   card(
     'card.flat-bare',
     'flat-bare',
-    ['frontend/src/components/admin/users/PermissionsTab.tsx'],
+    ['frontend/src/components/admin/users/AccessMapParts.tsx'],
     ['card.flat'],
     'flat without border-border (keeps the default border ink)',
     { surface: 'flat-bare' }

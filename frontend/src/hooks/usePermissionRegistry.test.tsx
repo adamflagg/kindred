@@ -9,7 +9,7 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
 }))
 
-const REGISTRY = { permissions: [], areas: ['Analytics'], admin_only: ['Manage › Sync'], total: 0 }
+const REGISTRY = { permissions: [], areas: ['Analytics'], total: 0 }
 
 describe('usePermissionRegistry', () => {
   afterEach(() => vi.restoreAllMocks())

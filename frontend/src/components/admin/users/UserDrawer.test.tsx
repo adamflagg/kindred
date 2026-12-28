@@ -319,10 +319,10 @@ describe('UserDrawer', () => {
   })
 
   describe('admin-only lock line (R12)', () => {
-    it('is derived from the registry, trimmed at the first " ("', () => {
+    it('names the Admins only rows of the Permissions tab', () => {
       renderDrawer('u-emma')
       expect(screen.getByTestId('can-do')).toHaveTextContent(
-        'Admin-only areas stay locked: Manage › Sync, Manage › Audit log, Summer › Setup, Role editing.'
+        'Admin-only areas stay locked: Edit roles and permissions, View as, Audit log, Syncs, Summer setup, Summer debug.'
       )
     })
 

@@ -270,7 +270,6 @@
     "components/admin/ProcessRequestOptions.tsx": 2,
     "components/admin/ScaleGuideSidebar.tsx": 1,
     "components/admin/SyncTab.tsx": 3,
-    "components/admin/users/PermissionsTab.tsx": 1,
     "components/admin/users/RoleDrawer.tsx": 3,
     "components/admin/users/UserDrawer.tsx": 1,
     "components/AllCamperRequestsModal.tsx": 1,

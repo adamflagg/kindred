@@ -28,7 +28,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 }))
 vi.mock('../../hooks/usePermissionRegistry', () => ({
   usePermissionRegistry: () => ({
-    data: { permissions: [], areas: [], admin_only: [], total: 11 },
+    data: { permissions: [], areas: [], total: 11 },
     isLoading: false,
     error: null,
   }),

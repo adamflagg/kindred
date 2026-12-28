@@ -35,21 +35,23 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(getattr(Permission, attr) for attr i
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.BUNKING_MANAGE: (
         "Place campers and families: edit bunk requests, run scenarios and the solver, edit the summer "
-        "and weekend boards and manage lodging. Both boards are open to every signed-in user; this adds the editing, "
-        "and the notes families and staff wrote."
+        "and weekend boards, manage lodging, and use the Upload and Refresh buttons in the top bar. Both boards are open "
+        "to every signed-in user; this adds the editing, the notes families and staff wrote, and the medical answers."
     ),
     Permission.FINANCIAL_AID_CASEWORK: (
-        "Work a family's aid on the Requests and household pages: move stages, record cancellations, "
+        "Work a family's aid on the Requests, Form intake and household pages: move stages, record cancellations, "
         "set appeal amounts and cost overrides, assign grants and clear the posting worklist. "
         "It only adds editing to the screens that family-detail access opens."
     ),
     Permission.FINANCIAL_AID_GRANTORS: (
         "Decide who pays for outside lines (an outside funder or Not aid), and create, edit, archive and "
         "restore outside funders and their season settings. "
-        "Anyone with family-detail access can already see the funder list."
+        "Anyone with family-detail access can already see the funder list. "
+        "Alone it opens only the Funders page, and no menu leads there."
     ),
     Permission.FINANCIAL_AID_RULES: (
-        "Set the aid rules and budget, approve rounds and use the Season › Scenarios tab. "
+        "Set the aid rules and budget, approve rounds and appeals, and use the Season › Scenarios tab. "
+        "Edit every funder, decide who pays, and change what a posted line counts as. "
         "It only adds these to the Camperships screens that family-detail access opens."
     ),
     Permission.FINANCIAL_AID_SUMMARY: (
@@ -61,7 +63,8 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     ),
     Permission.METRICS_GEO: "See and edit the geographic data behind the maps.",
     Permission.REGISTRATION_MANAGE: (
-        "Set registration dates, budgets and grade eligibility, and link sessions across seasons."
+        "Set a season's registration dates and aid deadline, each session's grades, places, goals and fees, "
+        "and link sessions across seasons."
     ),
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (
@@ -69,7 +72,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     ),
     Permission.USERS_MANAGE: (
         "Give and remove other staff's roles. They can't change their own or an admin's roles, "
-        "or give or remove one that includes user management."
+        "or give or remove one that includes user management. Also see when each person was last active."
     ),
 }
 
@@ -91,6 +94,9 @@ class PermissionInfo:
     tied to routes and to what the code actually gates. Admins may override the
     description and `short`, in PocketBase (`permission_descriptions`); the browser
     puts theirs in, and builds the longer form from it (`permissionNames.ts`).
+
+    Which pages open for whom, and what needs no permission or only an admin, is the
+    frontend's: `config/accessMap.ts`, held to the app by its own test.
     """
 
     label: str
@@ -128,7 +134,7 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         "Camperships: totals only",
         "Totals only",
         "Camperships",
-        (Screen("Camperships › Reports", "/aid/reports"),),
+        (Screen("Camperships", "/aid"), Screen("Camperships › Reports", "/aid/reports")),
     ),
     Permission.FINANCIAL_AID_CASEWORK: PermissionInfo(
         "Camperships: casework",
@@ -146,7 +152,11 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         "Camperships: rules and budget",
         "Rules and budget",
         "Camperships",
-        (Screen("Camperships › Season", "/aid/season"),),
+        (
+            Screen("Camperships › Requests", "/aid/requests"),
+            Screen("Camperships › Money", "/aid/money"),
+            Screen("Camperships › Season", "/aid/season"),
+        ),
     ),
     Permission.METRICS_FINANCIAL: PermissionInfo("Financial projections", "Financial projections", "Analytics", ()),
     Permission.METRICS_GEO: PermissionInfo(
@@ -172,13 +182,3 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
     ),
     Permission.USERS_MANAGE: PermissionInfo("Assign roles", "Assign roles", "People", (Screen("Users", "/users"),)),
 }
-
-ADMIN_ONLY_AREAS: tuple[str, ...] = (
-    "Manage › Sync",
-    "Manage › Audit log",
-    "Summer › Setup",
-    "Summer › Debug",
-    "View as",
-    "Role editing",
-    "Permission names and descriptions",
-)

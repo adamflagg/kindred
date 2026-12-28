@@ -18,7 +18,6 @@ const REG: ApiPermissionRegistry = {
     perm('sheets.export', 'Manage tools', 'Google Sheets export'),
   ],
   areas: ['Summer and Weekend', 'Camperships', 'Manage tools'],
-  admin_only: ['Manage › Sync'],
   total: 4,
 }
 const named = (names: Record<string, string>) =>
@@ -51,7 +50,7 @@ describe('withPermissionNames', () => {
       label: 'Camperships: family detail',
       default_short: 'Family detail',
     })
-    expect(reg).toMatchObject({ areas: REG.areas, admin_only: REG.admin_only, total: 4 })
+    expect(reg).toMatchObject({ areas: REG.areas, total: 4 })
   })
 })
 

@@ -32,7 +32,6 @@ from bunking.config import ConfigLoader
 from bunking.financial_aid.change_log import add_commit_listener
 from bunking.logging_config import configure_logging, get_logger
 from bunking.rbac.permissions import (
-    ADMIN_ONLY_AREAS,
     PERMISSION_AREAS,
     PERMISSION_DESCRIPTIONS,
     PERMISSION_INFO,
@@ -297,7 +296,6 @@ def create_app() -> FastAPI:
                 for code in ordered
             ],
             areas=list(PERMISSION_AREAS),
-            admin_only=list(ADMIN_ONLY_AREAS),
             total=len(ordered),
         )
 

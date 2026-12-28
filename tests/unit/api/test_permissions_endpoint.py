@@ -38,10 +38,11 @@ def test_orders_by_area_then_registry(client):
     assert [p["codename"] for p in body["permissions"]] == expected
 
 
-def test_carries_areas_and_admin_only(client):
+def test_carries_areas_and_only_permissions(client):
+    """What everybody and what admins have is no permission: frontend/src/config/accessMap.ts lists those."""
     body = client.get("/api/permissions").json()
     assert body["areas"] == list(PERMISSION_AREAS)
-    assert body["admin_only"][0] == "Manage › Sync"
+    assert set(body) == {"permissions", "areas", "total"}
 
 
 def test_total_counts_the_permissions_it_returns(client):

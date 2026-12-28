@@ -139,7 +139,6 @@ export const REGISTRY: ApiPermissionRegistry = {
     ),
   ],
   areas: ['Summer and Weekend', 'Camperships', 'Analytics', 'Manage tools', 'People'],
-  admin_only: ['Manage › Sync', 'Manage › Audit log', 'Summer › Setup', 'Role editing'],
   total: 7,
 }
 
@@ -184,11 +183,13 @@ export function makeProps(
       // By role, so the four named people (admin, two role holders, one without) share page 1.
       sort: { key: 'roles', dir: 'asc' },
       focus: null,
+      show: null,
       setTab: vi.fn(),
       setBucket: vi.fn(),
       setRole: vi.fn(),
       toggleSort: vi.fn(),
       setPage: vi.fn(),
+      setShow: vi.fn(),
       ...url,
     },
   }

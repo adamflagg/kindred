@@ -205,7 +205,7 @@ export const entries: KitEntry[] = [
     'permissionsGrid',
     ['table.users', 'table.request-grid'],
     'permissions div grid: small uppercase bold header over carded rows',
-    ['frontend/src/components/admin/users/PermissionsTab.tsx']
+    ['frontend/src/components/admin/users/AccessMapParts.tsx']
   ),
   look('roster', ['table.lodging'], 'weekend roster: uppercase header, forest group band', [
     'frontend/src/components/weekend/HouseholdRosterTable.tsx',

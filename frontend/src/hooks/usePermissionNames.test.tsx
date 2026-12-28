@@ -24,7 +24,6 @@ const REGISTRY = {
     },
   ],
   areas: ['Camperships'],
-  admin_only: [],
   total: 1,
 }
 const refetch = vi.fn()

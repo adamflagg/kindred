@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 
 from bunking.rbac.permissions import (
-    ADMIN_ONLY_AREAS,
     ALL_PERMISSIONS,
     PERMISSION_AREAS,
     PERMISSION_DESCRIPTIONS,
@@ -159,17 +158,6 @@ class TestPermissionInfo:
             assert text.endswith("."), code
             assert text[0].isupper(), code
 
-    def test_admin_only_areas(self):
-        assert ADMIN_ONLY_AREAS == (
-            "Manage › Sync",
-            "Manage › Audit log",
-            "Summer › Setup",
-            "Summer › Debug",
-            "View as",
-            "Role editing",
-            "Permission names and descriptions",
-        )
-
     def test_aid_view_screens_cover_every_view_gated_section(self):
         """Every Camperships section financial_aid.view opens (aidNav.ts) is listed."""
         paths = [s.path for s in PERMISSION_INFO["financial_aid.view"].screens]
@@ -202,3 +190,26 @@ class TestPermissionInfo:
 
     def test_staff_hiring_discloses_admin_only_data(self):
         assert "admin-only" in PERMISSION_DESCRIPTIONS["staff.hiring"]
+
+    def test_descriptions_name_everything_the_permission_does(self):
+        """The Permissions tab is the map of who can do what (owner ruling 261), so a line leaves nothing out."""
+        does = {
+            # Weekend's medical answers, and the top bar's buttons (AppLayout.tsx).
+            "bunking.manage": ("medical answers", "Upload and Refresh"),
+            # AidFormIntakePage.tsx works its rows for casework.
+            "financial_aid.casework": ("Form intake",),
+            # Round 3 approval on a household page, reclassify in To place, every funder in Funders.
+            "financial_aid.rules": ("appeals", "funder", "counts as"),
+            "financial_aid.grantors": ("no menu leads there",),
+            # SeasonSetupCard.tsx.
+            "registration.manage": ("aid deadline", "grades", "places", "goals", "fees"),
+            "users.manage": ("last active",),
+        }
+        for code, words in does.items():
+            for word in words:
+                assert word in PERMISSION_DESCRIPTIONS[code], (code, word)
+
+    def test_the_aid_permissions_link_every_section_they_reach(self):
+        paths = {code: [s.path for s in info.screens] for code, info in PERMISSION_INFO.items()}
+        assert paths["financial_aid.summary"] == ["/aid", "/aid/reports"]
+        assert paths["financial_aid.rules"] == ["/aid/requests", "/aid/money", "/aid/season"]

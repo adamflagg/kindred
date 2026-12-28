@@ -64,7 +64,7 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/admin/audit/AuditLogTab.tsx', looks: ['audit'] },
   { file: 'components/admin/users/UsersTable.tsx', looks: ['users'] },
   { file: 'components/admin/users/RolesMatrix.tsx', looks: ['rolesMatrix'] },
-  { file: 'components/admin/users/PermissionsTab.tsx', looks: ['permissionsGrid'] },
+  { file: 'components/admin/users/AccessMapParts.tsx', looks: ['permissionsGrid'] },
   // Camperships (Task 10)
   { file: 'components/camperships/season/BudgetFoldLines.tsx', looks: ['ruled'] },
   { file: 'components/camperships/season/BudgetTypeLines.tsx', looks: ['ruled'] },
