@@ -330,6 +330,7 @@ describe('who, what kind, and the action words', () => {
         })
       ).lines
     expect(fields('match', { amount: '400' })).toEqual(['Match: $400'])
+    expect(fields('match_removed', { amount: '0' })).toEqual(['Match: $0'])
     expect(fields('match_post', { amount: '400' })).toEqual(['Locked match: $400'])
     expect(fields('lower', { amount: '900' })).toEqual(['Locked amount: $900'])
     expect(fields('award_type', { decision_type: 'full_cost' })).toEqual(['Award type: Full cost'])
@@ -1139,6 +1140,66 @@ describe('the opened row (spec §7.2 D)', () => {
     )
     expect(changeItems(created)).toEqual([])
     expect(created.hidden).toBe(1)
+  })
+
+  /** An intake update as the log diffs it: one change per top-level field. */
+  const intakeUpdate = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+    rowView(
+      row({
+        entity: 'aid_requests',
+        entity_id: 'req000000000001',
+        action: 'update',
+        before,
+        after,
+        changes: Object.keys(after).map((key) => ({
+          path: [key],
+          kind: 'changed' as const,
+          before: before[key],
+          after: after[key],
+        })),
+      }),
+      new Map([[1000002, { name: 'Session 2', session_type: 'main' }]])
+    )
+
+  it('says a flag whose details alone changed did, never the same words twice', () => {
+    const flag = (candidates: number[]) => [{ code: 'unmatched_session', detail: { candidates } }]
+    const view = intakeUpdate({ flags: flag([]) }, { flags: flag([1000002]) })
+    expect(changeItems(view)).toEqual([
+      { label: 'Flags', before: null, after: 'Session unclear (details changed)' },
+    ])
+  })
+
+  it('reads a request with no session as no session, never as session 0', () => {
+    expect(changeItems(intakeUpdate({ session_cm_id: 0 }, { session_cm_id: 1000002 }))).toEqual([
+      { label: 'Session', before: null, after: 'Session 2' },
+    ])
+    expect(changeItems(intakeUpdate({ session_cm_id: 1000002 }, { session_cm_id: 0 }))).toEqual([
+      { label: 'Session', before: 'Session 2', after: '—' },
+    ])
+  })
+
+  it('names answers that arrived or went whole, as it names one changed answer', () => {
+    const view = intakeUpdate(
+      { equity: null, answers: { rent: '1' } },
+      { equity: { bipoc: 'yes' }, answers: null }
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Form answers', before: null, after: 'changed' },
+      { label: 'Equity answers', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
+  })
+
+  it('never prints the id of the request a duplicate waits on, or of a form response (owner O4)', () => {
+    const view = intakeUpdate(
+      { duplicate_of: '', form_response_id: 'resp0001' },
+      { duplicate_of: 'req000000000002', form_response_id: 'resp0002' }
+    )
+    expect(changeItems(view)).toEqual([
+      { label: 'Duplicate of', before: null, after: 'another request' },
+      { label: 'Form response', before: null, after: 'changed' },
+    ])
+    expect(view.hidden).toBe(0)
   })
 
   it('requestHref: a camper links to its request on the household page, keeping the as-of (spec §7.5)', () => {

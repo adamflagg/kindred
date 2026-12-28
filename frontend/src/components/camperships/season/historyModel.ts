@@ -551,13 +551,17 @@ const isFlagList = (value: unknown): value is ReadonlyArray<{ code: string }> =>
   Array.isArray(value) &&
   value.every((f) => typeof f === 'object' && f !== null && typeof f.code === 'string')
 
+/** A form response's own record id: said to have changed, never printed (owner O4: ids only in the CSV). */
+const FORM_RESPONSE = 'form_response_id'
+
 /**
- * What an updated record changed inside a nested value, by name only: History says the family's answers
- * changed, never what they are (no aid page shows the equity ones).
+ * What an updated record changed that reads by name only: History says the family's answers changed,
+ * never what they are (no aid page shows the equity ones).
  */
-const NESTED_LABELS: ReadonlyArray<readonly [string, string]> = [
+const BY_NAME_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['answers', 'Form answers'],
   ['equity', 'Equity answers'],
+  [FORM_RESPONSE, 'Form response'],
 ]
 
 /** A scalar, or a list of words (a source's program families), reads in one line. */
@@ -626,6 +630,10 @@ function fieldValue(
   if (isWordList(value)) return value.length === 0 ? '—' : value.map(codeText).join(', ')
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
   if (CODE_FIELDS.has(field) && typeof value === 'string') return codeWords(value)
+  // The request a duplicate waits on, by its record id (owner O4: ids only in the CSV).
+  if (field === 'duplicate_of') return 'another request'
+  // Intake keeps a request with no session as session 0.
+  if (field === 'session_cm_id' && Number(value) === 0) return '—'
   if (field === 'session_cm_id') return context.sessions?.get(Number(value))?.name ?? String(value)
   if (field === 'household_cm_id') return `Household ${String(value)}`
   if ((field === 'grantor_key' || field === 'field') && typeof value === 'string') {
@@ -673,6 +681,15 @@ function fieldView(entity: string, change: ApiAidFieldChange, context: RowContex
 const flagWords = (value: unknown): string =>
   isFlagList(value) && value.length > 0 ? value.map((f) => codeWords(f.code)).join(', ') : '—'
 
+/** A flags change in words; where only a flag's details moved the codes read the same, so it says that. */
+function flagsView(change: ApiAidFieldChange): FieldView {
+  const before = flagWords(change.before)
+  const after = flagWords(change.after)
+  return before === after
+    ? { label: 'Flags', kind: 'added', before: null, after: `${after} (details changed)` }
+    : { label: 'Flags', kind: 'changed', before, after }
+}
+
 function fieldLine(v: FieldView): string {
   if (v.kind === 'added') return `${v.label}: ${v.after ?? '—'}`
   if (v.kind === 'removed') return `${v.label}: removed (was ${v.before ?? '—'})`
@@ -713,7 +730,7 @@ function amountLabel(row: ApiAidHistoryRow): string | null {
   // A lowering records what the round is locked at now; a late match's tick locks its own amount beside the round's.
   if (row.action === 'post' || row.action === 'lower') return 'Locked amount'
   if (row.action === 'match_post') return 'Locked match'
-  if (row.action === 'match') return 'Match'
+  if (row.action === 'match' || row.action === 'match_removed') return 'Match'
   const round = row.after?.['round'] ?? row.before?.['round']
   return row.action === 'ask' && typeof round === 'number' ? `Round ${String(round)} ask` : null
 }
@@ -795,6 +812,7 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
   const listed = topLevel.filter(
     (change) =>
       !UNLISTED.has(change.path[0] ?? '') &&
+      change.path[0] !== FORM_RESPONSE &&
       !shownByLink(change) &&
       isScalar(change.before) &&
       isScalar(change.after)
@@ -808,18 +826,13 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
       !listed.includes(change) &&
       [change.before ?? [], change.after ?? []].every(isFlagList)
   )
-  const nested = NESTED_LABELS.map(([field, label]) => ({
+  const byName = BY_NAME_LABELS.map(([field, label]) => ({
     label,
-    n: updated.filter((change) => change.path[0] === field && change.path.length > 1).length,
+    n: updated.filter((change) => change.path[0] === field && !listed.includes(change)).length,
   })).filter(({ n }) => n > 0)
   const named: FieldView[] = [
-    ...flags.map((change) => ({
-      label: 'Flags',
-      kind: 'changed' as const,
-      before: flagWords(change.before),
-      after: flagWords(change.after),
-    })),
-    ...nested.map(({ label }) => ({
+    ...flags.map(flagsView),
+    ...byName.map(({ label }) => ({
       label,
       kind: 'added' as const,
       before: null,
@@ -841,7 +854,7 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
       listed.length -
       unlisted.length -
       flags.length -
-      nested.reduce((sum, { n }) => sum + n, 0),
+      byName.reduce((sum, { n }) => sum + n, 0),
     householdCmId,
     householdName:
       householdCmId === null ? null : (row.household_name ?? `Household ${String(householdCmId)}`),
