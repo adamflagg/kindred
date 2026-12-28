@@ -977,7 +977,10 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
     Definition(
         key="today_season_so_far",
         term="The season so far",
-        text="The season so far: every live request by where it stands. Amber is waiting on you.",
+        text=(
+            "The season so far: every live request by where it stands. Amber is waiting on you. "
+            "A request that holds only a match CampMinder posted is not counted here; Requests counts it."
+        ),
         spec="§7.4",
         rulings=("D24",),
     ),

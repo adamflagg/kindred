@@ -6,7 +6,11 @@
 import type { ApiAidGridRow, ApiAidToday } from '../../../types/api-types'
 import { groupRows, parseSort, sortRows } from '../../../kit/table'
 import { attentionFor } from '../requests/attention'
+import { parseOp } from '../requests/opFilter'
+import { parseReportParam, REPORT_CHIPS, reportParam } from '../requests/reportFilter'
 import { figureParam, parseSeasonFigure } from '../requests/seasonFigure'
+import { LISTED_CHIPS, parseTodayLine } from '../requests/todayFilter'
+import type { IdFilters } from '../requests/useIdFilters'
 import {
   columnContext,
   filterRows,
@@ -60,6 +64,8 @@ export function gridFiltersFrom(params: URLSearchParams): {
   filters: GridFilters
   keep: Record<string, string>
   order: WalkOrder
+  /** The filters that name exact requests; their reads give `filters.ids` (useIdFilters). */
+  named: IdFilters
 } {
   const lens = params.get('lens')
   const program = params.get('program')
@@ -71,6 +77,9 @@ export function gridFiltersFrom(params: URLSearchParams): {
   const live = params.get('live') === '1'
   // A Season figure (interim, owner 10-06; seasonFigure.ts) walks the rows it opened.
   const figure = parseSeasonFigure(params)
+  const op = parseOp(params.get('op'))
+  const report = parseReportParam(params.get('report'))
+  const today = parseTodayLine(params.get('today'))
   return {
     filters: { program, pool, round, live, figure, ids: null },
     keep: {
@@ -82,11 +91,25 @@ export function gridFiltersFrom(params: URLSearchParams): {
       ...(figure !== null ? figureParam(figure) : {}),
       ...(live ? { live: '1' } : {}),
       ...(showIds ? { ids: '1' } : {}),
+      ...(op !== null ? { op } : {}),
+      ...(report !== null ? { report: reportParam(report) } : {}),
+      ...(today !== null ? { today } : {}),
       ...(sort !== null ? { sort } : {}),
       ...(group !== null ? { group } : {}),
     },
     order: { sort, group, showIds },
+    named: { op, report, today },
   }
+}
+
+/** What Back and "not in … now" call the list: the queue's name, or on All the short list that narrows it. */
+export function listName(view: RequestView, named: IdFilters): string {
+  if (view.key === 'all') {
+    if (named.today !== null) return LISTED_CHIPS[named.today]
+    if (named.report !== null) return `the ${REPORT_CHIPS[named.report.report]} list`
+    if (named.op !== null) return 'the History list'
+  }
+  return view.label
 }
 
 export function walkStops(
@@ -159,4 +182,27 @@ export function walkPosition(
     previous: stops[at - 1] ?? null,
     next: stops[at + 1] ?? null,
   }
+}
+
+export interface Neighbours {
+  readonly previous: WalkStop | null
+  readonly next: WalkStop | null
+}
+
+/**
+ * The neighbours of a family that has left the list, from the list's order when it was last in it: the nearest before it
+ * and after it that are still there. With none of those, whoever stands beside the other one now (a family that joined).
+ */
+export function neighboursFrom(
+  stops: readonly WalkStop[],
+  order: readonly number[],
+  householdCmId: number
+): Neighbours {
+  const at = order.indexOf(householdCmId)
+  const place = (id: number) => stops.findIndex((stop) => stop.householdCmId === id)
+  const there = (ids: readonly number[]) => ids.map(place).find((index) => index !== -1)
+  const before = there(order.slice(0, Math.max(at, 0)).reverse())
+  const after = there(order.slice(at + 1))
+  const next = after ?? (before ?? -1) + 1
+  return { previous: stops[before ?? next - 1] ?? null, next: stops[next] ?? null }
 }

@@ -18,18 +18,14 @@ import { askDay, askNote } from '../../components/camperships/requests/gridEdito
 import { GridEditorRow } from '../../components/camperships/requests/GridEditorRow'
 import { GridFiltersBar, ShowIdsToggle } from '../../components/camperships/requests/GridFiltersBar'
 import { MarchFileItem } from '../../components/camperships/requests/MarchFileButton'
+import { useIdFilters } from '../../components/camperships/requests/useIdFilters'
 import { useMarchFile } from '../../components/camperships/requests/useMarchFile'
 import {
   RequestsGrid,
   type HouseholdLinks,
 } from '../../components/camperships/requests/RequestsGrid'
-import { opRequestIds } from '../../components/camperships/requests/opFilter'
 import { programGroups } from '../../components/camperships/requests/programLabel'
-import {
-  bothIds,
-  reportParam,
-  reportRequestIds,
-} from '../../components/camperships/requests/reportFilter'
+import { reportParam } from '../../components/camperships/requests/reportFilter'
 import { linkChips } from '../../components/camperships/requests/linkChips'
 import {
   requestsStatus,
@@ -37,7 +33,7 @@ import {
   type TickResult,
 } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
-import { LISTED_CHIPS, todayRequestIds } from '../../components/camperships/requests/todayFilter'
+import { LISTED_CHIPS } from '../../components/camperships/requests/todayFilter'
 import { RequestViewNav } from '../../components/camperships/requests/RequestViewNav'
 import { FIGURE_PARAMS, figureParam } from '../../components/camperships/requests/seasonFigure'
 import {
@@ -74,9 +70,6 @@ import { Permission } from '../../constants/permissions'
 import { aidTinyNamer } from '../../components/camperships/sessions/sessionShort'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useAidGrid } from '../../hooks/camperships/useAidGrid'
-import { useAidHistoryOperation } from '../../hooks/camperships/useAidHistory'
-import { useAidReportRequests } from '../../hooks/camperships/useAidReportRequests'
-import { useAidToday } from '../../hooks/camperships/useAidToday'
 import { useAidDefinitions } from '../../hooks/camperships/useAidDefinitions'
 import { useAidApprovedRules } from '../../hooks/camperships/useAidRules'
 import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
@@ -85,9 +78,6 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { hasStatus } from '../../services/camperships/aidApi'
 import type { ApiAidGridRow, ApiAidPostedIn, ApiAidWriteOut } from '../../types/api-types'
-
-/** The URL's filters that name exact requests; the household page's walk reads none of them. */
-const ID_FILTERS: readonly string[] = ['op', 'report', 'today']
 
 /**
  * `/aid/requests` (§6.1, §6.2): the spine. One read, every view filtered from it in memory (D21,
@@ -124,35 +114,11 @@ export default function AidRequestsPage() {
     () => aidTinyNamer([...(seasonSessions?.values() ?? [])]),
     [seasonSessions]
   )
-  const opRead = useAidHistoryOperation(op ?? '', { enabled: op !== null })
-  // While the operation loads (or failed), an empty set: the grid shows none of its rows rather than all of them.
-  const opIds = useMemo(
-    () => (op === null ? null : (opRequestIds(opRead.data) ?? new Set<string>())),
-    [op, opRead.data]
-  )
-  // A Reports count's requests (slice 4 J): the same empty set while the ids read is out or failed.
-  const reportRead = useAidReportRequests(report)
-  const reportIds = useMemo(
-    () => (report === null ? null : (reportRequestIds(reportRead.data) ?? new Set<string>())),
-    [report, reportRead.data]
-  )
-  // A Today line's requests (Today › Open): the same empty set while Today is out, failed or has no such line.
-  const todayRead = useAidToday({ enabled: todayLine !== null })
-  const todayListed = useMemo(
-    () =>
-      todayLine === null || todayRead.data === undefined
-        ? null
-        : todayRequestIds(todayRead.data, todayLine),
-    [todayLine, todayRead.data]
-  )
-  const ids = useMemo(
-    () =>
-      bothIds(
-        bothIds(opIds, reportIds),
-        todayLine === null ? null : (todayListed ?? new Set<string>())
-      ),
-    [opIds, reportIds, todayLine, todayListed]
-  )
+  const { opRead, opIds, reportRead, todayRead, todayListed, ids } = useIdFilters({
+    op,
+    report,
+    today: todayLine,
+  })
   const reportFailed = reportRead.data === undefined && reportRead.error !== null
   // The chip says the operation is being read, or failed, rather than "The 0 requests" (a 404 has its own words).
   const opFailed =
@@ -488,21 +454,14 @@ export default function AidRequestsPage() {
   // The household page's walk reads the same pair: `from=<stage slug>` (or `all`) and the lens.
   const from = stage?.slug ?? 'all'
 
-  // `op`, `report` and `today` stay out of the household link: the queue walk's filters do not read them, so
-  // a link that carried one would walk every request and Back would drop it anyway.
-  const householdKeep = useMemo(
-    (): Record<string, string> =>
-      Object.fromEntries(Object.entries(keep).filter(([k]) => !ID_FILTERS.includes(k))),
-    [keep]
-  )
-
   const links = useMemo(
     (): HouseholdLinks => ({
       href: (r: ApiAidGridRow) =>
         aidHref(`/aid/households/${String(r.household_cm_id)}`, viewState, {
           from,
           ...lensKeep,
-          ...householdKeep,
+          // Every filter, the ones that name exact requests too: Next stays on the rows this grid shows.
+          ...keep,
           // The table's order, so the walk steps through, and Back restores, what is on screen (I1).
           ...(sort !== null ? { sort } : {}),
           ...(group !== null ? { group } : {}),
@@ -520,7 +479,7 @@ export default function AidRequestsPage() {
         })
       },
     }),
-    [viewState, from, lensKeep, householdKeep, sort, group, setParam, navigate, leaveThen]
+    [viewState, from, lensKeep, keep, sort, group, setParam, navigate, leaveThen]
   )
 
   const csvFilename = stripCsvName(

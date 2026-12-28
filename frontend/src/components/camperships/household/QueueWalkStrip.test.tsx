@@ -11,17 +11,43 @@ import { QueueWalkStrip } from './QueueWalkStrip'
 import { useQueueWalk } from './useQueueWalk'
 
 let rows: typeof GRID_ROWS
+/** A read that failed before it ever landed. */
+const failedRead = { data: undefined, isError: true, error: new Error('503') }
+let gridFailed = false
+const refetched: string[] = []
 const prefetched: Array<number | null> = []
 vi.mock('../../../hooks/camperships/useAidGrid', () => ({
-  useAidGrid: () => ({ data: { year: 2027, rules_version: 1, rows } }),
+  useAidGrid: () => ({
+    ...(gridFailed ? failedRead : { data: { year: 2027, rules_version: 1, rows } }),
+    refetch: () => refetched.push('grid'),
+  }),
+}))
+// The two other id filters a grid link can carry: a Reports count's requests, a History operation's.
+let reportIds: readonly string[] | undefined
+vi.mock('../../../hooks/camperships/useAidReportRequests', () => ({
+  useAidReportRequests: (address: unknown) => ({
+    data: address === null || !reportIds ? undefined : { request_ids: reportIds },
+  }),
+}))
+let opRows: readonly string[] | undefined
+vi.mock('../../../hooks/camperships/useAidHistory', () => ({
+  useAidHistoryOperation: (_id: string, { enabled }: { enabled?: boolean } = {}) => ({
+    data:
+      enabled === true && opRows ? { rows: opRows.map((id) => ({ request_id: id })) } : undefined,
+  }),
 }))
 // Today's read, whose lines carry the order Start Queue Walk steps through.
 let todayData: ApiAidToday | undefined
+let todayFailed = false
 const todayAsked: Array<boolean | undefined> = []
 vi.mock('../../../hooks/camperships/useAidToday', () => ({
   useAidToday: ({ enabled }: { enabled?: boolean } = {}) => {
     todayAsked.push(enabled)
-    return { data: enabled === false ? undefined : todayData }
+    if (enabled === false) return { data: undefined }
+    return {
+      ...(todayFailed ? failedRead : { data: todayData }),
+      refetch: () => refetched.push('today'),
+    }
   },
 }))
 vi.mock('../../../hooks/camperships/useAidHouseholdPage', () => ({
@@ -48,6 +74,9 @@ function Page({ beforeLeave }: { beforeLeave?: ((go: () => void) => void) | unde
       <button type="button" onClick={() => void navigate('/aid/households/9999999?from=all')}>
         jump to a family outside the view
       </button>
+      <button type="button" onClick={() => void navigate(-1)}>
+        the browser&apos;s Back
+      </button>
       {walk && <QueueWalkStrip walk={walk} beforeLeave={beforeLeave} />}
       <Where />
     </>
@@ -72,6 +101,13 @@ beforeEach(() => {
   prefetched.length = 0
   todayData = undefined
   todayAsked.length = 0
+  todayFailed = false
+  gridFailed = false
+  refetched.length = 0
+  reportIds = undefined
+  opRows = undefined
+  // The walk remembers its families for the tab: each test is a tab of its own.
+  window.sessionStorage.clear()
 })
 
 describe("a walk started from Today steps in Today's order, oldest first (owner 2026-12-23)", () => {
@@ -108,7 +144,7 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
     await userEvent.keyboard(']')
     expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(BIRDSONG)}?`)
     expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
-    expect(screen.getByText('end of the list')).toBeInTheDocument()
+    expect(screen.getByText('this is the last one')).toBeInTheDocument()
   })
 
   it("goes Back to the grid with no trace of Today's order, which the grid does not show", () => {
@@ -150,7 +186,7 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
     await userEvent.keyboard(']')
     await userEvent.keyboard(']')
     expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(CASTELLANOS)}?`)
-    expect(screen.getByText('end of the list')).toBeInTheDocument()
+    expect(screen.getByText('this is the last one')).toBeInTheDocument()
   })
 
   it('takes the new order when the family joins the line after the page opened', () => {
@@ -220,7 +256,7 @@ describe('the remembered neighbours (PR 8 review m4-m6)', () => {
     expect(screen.getByRole('link', { name: /The Sam Family.* ›/ })).toBeInTheDocument()
   })
 
-  it('prints no edge words beside "not in X now" once the view is empty', () => {
+  it('prints no start words beside "not in X now" once the view is empty', () => {
     rows = GRID_ROWS.filter((row) => row.household_cm_id === 1000005)
     const { rerender } = render(tree('/aid/households/1000005?from=all'))
     expect(screen.getByText(/1 of 1 families/)).toBeInTheDocument()
@@ -228,7 +264,7 @@ describe('the remembered neighbours (PR 8 review m4-m6)', () => {
     rerender(tree('/aid/households/1000005?from=all'))
     expect(screen.getByText('not in All now')).toBeInTheDocument()
     expect(screen.queryByText('start of the list')).toBeNull()
-    expect(screen.queryByText('end of the list')).toBeNull()
+    expect(screen.queryByText('this is the last one')).toBeNull()
   })
 
   it('returns to its place in the list when the family re-enters the view', () => {
@@ -259,6 +295,180 @@ describe('the remembered neighbours (PR 8 review m4-m6)', () => {
     expect(screen.getByText('not in All now')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^‹/ })).toBeNull()
     expect(screen.getByRole('link', { name: /The Garcia Family.* ›/ })).toBeInTheDocument()
+  })
+})
+
+describe('the walk stays on the short list it came from (release check, walk-forgets-list)', () => {
+  // The grid lists Johnson (1), Garcia (3), Chen (5), Sam (7). The lists below leave Garcia out.
+  const requestOf = (id: number) =>
+    GRID_ROWS.find((row) => row.household_cm_id === id)?.request_id ?? ''
+  const LISTED = [1000001, 1000005, 1000007].map(requestOf)
+  const listedToday = (ids: readonly string[]): ApiAidToday => ({
+    ...REGISTRAR_TODAY,
+    casework: [line('ohc_both', ids.length, { request_ids: [...ids] })],
+  })
+  beforeEach(() => {
+    todayData = listedToday(LISTED)
+  })
+
+  it("steps only through a Today line's families, and Back opens that list", async () => {
+    render(tree('/aid/households/1000001?from=all&today=ohc_both'))
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to Grant + match' })).toHaveAttribute(
+      'href',
+      `/aid/requests?today=ohc_both&row=${requestOf(1000001)}&year=2027`
+    )
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/aid/households/1000005?from=all&today=ohc_both&year=2027'
+    )
+    expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
+  })
+
+  it('steps only through the requests behind a Reports count', async () => {
+    reportIds = LISTED
+    const report = encodeURIComponent('statistics?part=tier&tier=1')
+    render(tree(`/aid/households/1000001?from=all&report=${report}`))
+    expect(screen.getByRole('link', { name: '← Back to the Statistics list' })).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
+    expect(
+      new URLSearchParams(screen.getByTestId('where').textContent?.split('?')[1]).get('report')
+    ).toBe('statistics?part=tier&tier=1')
+  })
+
+  it("steps only through one History operation's requests", () => {
+    opRows = LISTED
+    render(tree('/aid/households/1000005?from=all&op=abcdefghij12345'))
+    expect(screen.getByRole('link', { name: '← Back to the History list' })).toBeInTheDocument()
+    expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
+  })
+
+  it('keeps the name of the queue when a stage is picked too', () => {
+    todayData = listedToday(LISTED)
+    render(tree('/aid/households/1000001?from=needs-offer&today=ohc_both'))
+    expect(screen.getByRole('link', { name: '← Back to Needs an offer' })).toBeInTheDocument()
+  })
+
+  it('claims no place while the list is still being read', () => {
+    todayData = undefined
+    render(tree('/aid/households/1000001?from=all&today=ohc_both'))
+    expect(screen.queryByText(/families/)).toBeNull()
+    expect(screen.queryByText(/ now$/)).toBeNull()
+  })
+
+  it('says so when the list cannot be read, rather than step off it', async () => {
+    todayFailed = true
+    render(tree('/aid/households/1000001?from=all&today=ohc_both'))
+    expect(screen.getByText(/This list couldn't be read, so there is no Next/)).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000001?')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetched).toEqual(['today'])
+  })
+})
+
+describe('Next never vanishes without a word (release check, walk-neighbours-vanish)', () => {
+  it("follows the list's own order when Today's order cannot be read, and says so", async () => {
+    todayFailed = true
+    render(tree('/aid/households/1000001?from=all&walk=oldest'))
+    expect(screen.getByText(/1 of 4 families/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/The oldest-first order couldn't be read, so this is the list's own order/)
+    ).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000003?')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetched).toEqual(['today'])
+  })
+
+  it("keeps Today's order over a reload that cannot read Today, for every family of the walk", async () => {
+    const order = (...ids: number[]): ApiAidToday => ({
+      ...REGISTRAR_TODAY,
+      casework: [line('needs_offer', ids.length, { walk_order: ids })],
+    })
+    rows = [1000011, 1000012, 1000013].map((id) =>
+      gridRow({ request_id: `req${String(id)}`, household_cm_id: id })
+    )
+    todayData = order(1000013, 1000011, 1000012)
+    const start = '/aid/households/1000013?from=needs-offer&walk=oldest'
+    const { unmount } = render(tree(start))
+    unmount()
+    todayFailed = true
+    render(tree(start))
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/The last refresh failed, so this may be out of date/)
+    ).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000011?')
+    expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
+  })
+
+  it("does not call a family the last one in an order that is not the walk's", () => {
+    todayFailed = true
+    render(tree('/aid/households/1000007?from=all&walk=oldest'))
+    expect(screen.getByText('end of the list')).toBeInTheDocument()
+    expect(screen.queryByText('this is the last one')).toBeNull()
+  })
+
+  it('says so when the requests themselves cannot be read', async () => {
+    gridFailed = true
+    render(tree('/aid/households/1000001?from=all'))
+    expect(screen.getByText(/This list couldn't be read, so there is no Next/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetched).toEqual(['grid'])
+  })
+
+  it('goes on from a family that has left the list, after the page was closed and opened again', () => {
+    const { rerender, unmount } = render(tree('/aid/households/1000005?from=all'))
+    rows = without(1000005)
+    rerender(tree('/aid/households/1000005?from=all'))
+    unmount()
+    render(tree('/aid/households/1000005?from=all'))
+    expect(screen.getByText('not in All now')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /‹ The Garcia Family/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /The Sam Family.* ›/ })).toBeInTheDocument()
+  })
+
+  it('goes on from a family dealt with earlier, come back to with the browser', async () => {
+    const { rerender } = render(tree('/aid/households/1000003?from=all'))
+    await userEvent.keyboard(']')
+    rows = GRID_ROWS.filter((row) => ![1000003, 1000005].includes(row.household_cm_id))
+    rerender(tree('/aid/households/1000003?from=all'))
+    await userEvent.click(screen.getByRole('button', { name: "the browser's Back" }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000003?')
+    // Both are done: Garcia's place is still between Johnson and the family now after it.
+    expect(screen.getByRole('link', { name: /‹ The Johnson Family/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /The Sam Family.* ›/ })).toBeInTheDocument()
+  })
+
+  it("does not take another list's place for this one", () => {
+    const { unmount } = render(tree('/aid/households/1000005?from=all'))
+    unmount()
+    rows = without(1000005)
+    render(tree('/aid/households/1000005?from=all&program=summer'))
+    expect(screen.queryByRole('link', { name: /‹|›$/ })).toBeNull()
+  })
+})
+
+describe('the end of the walk says so', () => {
+  it('on the last family, and after it is dealt with', () => {
+    const { rerender } = render(tree('/aid/households/1000007?from=all'))
+    expect(screen.getByText('this is the last one')).toBeInTheDocument()
+    rows = without(1000007)
+    rerender(tree('/aid/households/1000007?from=all'))
+    expect(screen.getByText('that was the last one')).toBeInTheDocument()
+  })
+
+  it('when the whole list is done', () => {
+    rows = GRID_ROWS.filter((row) => row.household_cm_id === 1000005)
+    const { rerender } = render(tree('/aid/households/1000005?from=all'))
+    rows = []
+    rerender(tree('/aid/households/1000005?from=all'))
+    expect(screen.getByText('not in All now')).toBeInTheDocument()
+    expect(screen.getByText('that was the last one')).toBeInTheDocument()
+    expect(screen.queryByText('start of the list')).toBeNull()
   })
 })
 

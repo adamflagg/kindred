@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +20,7 @@ interface RemainingState {
   data?: RemainingData
   isPending: boolean
   error: Error | null
+  refetch?: () => unknown
 }
 let state: RemainingState
 vi.mock('../../../hooks/camperships/useAidRemaining', () => ({ useAidRemaining: () => state }))
@@ -179,5 +180,21 @@ describe('RemainingLine (D48, D75; spec §7.3)', () => {
     state = { isPending: false, error: new Error('boom') }
     renderAt()
     expect(screen.getByTestId('remaining-line')).toHaveTextContent(/^Remaining\s*unavailable$/)
+  })
+
+  it('keeps the last figures when a refresh fails, and says so beside them with Try again (owner 2026-12-27)', async () => {
+    const refetch = vi.fn()
+    state = { data: LIVE, isPending: false, error: new Error('boom'), refetch }
+    renderAt()
+    expect(screen.getByRole('link', { name: 'Pool A $153k' })).toBeInTheDocument()
+    expect(screen.queryByText('unavailable')).toBeNull()
+    expect(screen.getByText(/^Not refreshed\./)).toHaveClass('text-xs', 'flex-none')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('carries no mark while the figures are fresh', () => {
+    renderAt()
+    expect(screen.queryByText(/Not refreshed/)).toBeNull()
   })
 })

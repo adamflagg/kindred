@@ -321,6 +321,14 @@ def test_the_to_dos_note_says_when_a_round_1_request_starts_to_wait() -> None:
     )
 
 
+def test_the_season_so_far_says_which_requests_it_leaves_out() -> None:
+    """Release check 2026-12-27: Requests counts a request that holds only a match CampMinder posted; Today does not."""
+    assert (
+        "A request that holds only a match CampMinder posted is not counted here; Requests counts it."
+        in BY_KEY["today_season_so_far"].text
+    )
+
+
 def test_developments_today_note_explains_campers_helped_not_awards() -> None:
     """CSTATE-CSS-X2 (owner 12-08, A): the headline and the funder keys count campers helped, as mock today-v2's note
     says, so the note explains campers helped rather than awards."""

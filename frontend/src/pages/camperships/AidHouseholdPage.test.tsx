@@ -51,6 +51,14 @@ vi.mock('../../hooks/camperships/useAidGrid', () => ({
 vi.mock('../../hooks/camperships/useAidToday', () => ({
   useAidToday: () => ({ data: undefined }),
 }))
+// The two short lists a grid link can carry (a Reports count's, a History operation's): none of this page's tests walks one.
+vi.mock('../../hooks/camperships/useAidReportRequests', () => ({
+  useAidReportRequests: () => ({ data: undefined }),
+}))
+vi.mock('../../hooks/camperships/useAidHistory', async (original) => ({
+  ...(await original<object>()),
+  useAidHistoryOperation: () => ({ data: undefined }),
+}))
 const NOTES: Record<string, number> = { cost: 1, decided: 2, grants: 3, family_share: 4, posted: 5 }
 vi.mock('../../hooks/camperships/useAidDefinitions', () => ({
   useAidDefinitions: () => ({
