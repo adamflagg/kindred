@@ -152,7 +152,7 @@ export const ADMIN_ROWS: readonly AccessRow[] = [
   {
     key: 'roles',
     name: 'Edit roles and permissions',
-    does: "Make, change and delete roles, rename and reword permissions, change an admin's roles, and give or remove a role that includes assigning roles.",
+    does: 'Make, change and delete roles, rename and reword permissions, and give or remove a role that includes assigning roles.',
     screens: [{ name: 'Users › Roles', path: '/users?tab=roles' }],
     pages: [],
   },

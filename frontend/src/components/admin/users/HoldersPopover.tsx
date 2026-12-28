@@ -15,8 +15,8 @@ const displayName = (u: RecordModel) => String(u['name'] ?? '') || String(u['ema
 
 /**
  * "Who holds it" (owner 2026-10-13, option B): the non-admin holders of one
- * permission, in a card under its "N people" count. Admins are left to the
- * tab's purple strip. Escape, a click outside, picking a name, or a refetch
+ * permission, in a card under its "N people" count. Admins are left out: the
+ * tab says they can do everything on it. Escape, a click outside, picking a name, or a refetch
  * that leaves nobody holding it closes it; it follows the count when the list
  * scrolls and hides while the count is scrolled out of the list.
  */

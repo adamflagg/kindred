@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join, relative, resolve } from 'path'
 import { describe, expect, it } from 'vitest'
-import facts from '../../../scripts/guide/facts.json'
+import { canOpenUserDrawer } from '../components/admin/users/usersPageModel'
 import { Permission, type PermissionValue } from '../constants/permissions'
 import { ADMIN_ROWS, EVERYBODY_ROWS, PERMISSION_PAGES } from './accessMap'
 import { AID_SECTIONS, MONEY_OPEN_PERMISSIONS } from './aidNav'
@@ -16,6 +16,11 @@ import { CAMPERSHIPS_OPEN_PERMISSIONS } from './programAccess'
 const SRC = resolve(__dirname, '..')
 const read = (file: string) => readFileSync(join(SRC, file), 'utf-8')
 const APP = read('App.tsx').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+
+/** Read, not imported: the frontend image type-checks these tests without the rest of the repo. */
+const facts = JSON.parse(read('../../scripts/guide/facts.json')) as {
+  permissions: Record<PermissionValue, { area: string; screens: Array<{ path: string }> }>
+}
 
 const CODES = Object.values(Permission)
 type Opener = 'everybody' | 'admins' | PermissionValue
@@ -300,6 +305,11 @@ describe('every line is true', () => {
       ),
     ]
     expect(links.filter(([, path, who]) => !opens(path, who))).toEqual([])
+  })
+
+  it("promises no change to an admin's roles, which no screen offers", () => {
+    expect(canOpenUserDrawer({ id: 'other', is_admin: true }, 'me', true)).toBe(false)
+    expect(ADMIN_ROWS.find((r) => r.key === 'roles')?.does).not.toMatch(/change an admin's roles/)
   })
 
   it('says what a Camperships permission needs when it opens no menu alone', () => {
