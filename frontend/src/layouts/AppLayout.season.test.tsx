@@ -22,6 +22,8 @@ interface Server {
 }
 let server: Server
 const asked = vi.fn()
+/** Asks the server again for a season's runs. */
+const askAgain = vi.fn()
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -47,9 +49,10 @@ vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
     if (opts.enabled === false) return { data: undefined, isPlaceholderData: false }
     if (opts.year === undefined) return { data: server.any, isPlaceholderData: false }
     asked(opts.year)
+    const refetch = () => askAgain(opts.year)
     return server.onItsWay
-      ? { data: server.any, isPlaceholderData: true }
-      : { data: server.seasons[opts.year], isPlaceholderData: false }
+      ? { data: server.any, isPlaceholderData: true, refetch }
+      : { data: server.seasons[opts.year], isPlaceholderData: false, refetch }
   },
 }))
 vi.mock('../hooks/useTour', () => ({ useTour: () => ({ tourId: null, replay: vi.fn() }) }))
@@ -83,6 +86,7 @@ vi.mock('../components/VersionInfo', () => ({
 vi.mock('../components/FeedbackModal', () => ({ FeedbackModal: () => null }))
 vi.mock('../components/ViewAsSwitcher', () => ({ ViewAsSwitcher: () => null }))
 vi.mock('../hooks/useCanViewAs', () => ({ useCanViewAs: () => false }))
+import { forgetStaleRefetches } from '../hooks/useStaleSync'
 import { AppLayout } from './AppLayout'
 
 function open(route: string) {
@@ -113,6 +117,8 @@ beforeEach(() => {
   isAdmin = false
   year = 2027
   asked.mockClear()
+  askAgain.mockClear()
+  forgetStaleRefetches()
   server = {
     any: { ...SEASONS, bunk_assignments: HOURLY, bunk_requests: HOURLY },
     seasons: {
@@ -155,6 +161,16 @@ describe("Summer's bar is about the season on screen", () => {
     server.seasons[2027] = SEASONS
     open('/summer/sessions')
     expect(screen.queryByText(/Assignments synced/)).toBeNull()
+  })
+
+  // The season's answer is its own cache entry, good for half an hour: back in Summer after the hourly run, it is old.
+  it.each([
+    ['70 minutes', '2026-12-28T18:50:00.000Z', [[2027]]],
+    ['60 minutes', '2026-12-28T19:00:00.000Z', []],
+  ])("asks again when the season's last known run is %s old", (_age, at, asks) => {
+    server.seasons[2027] = { ...SEASONS, bunk_assignments: run(at) }
+    open('/summer/sessions')
+    expect(askAgain.mock.calls).toEqual(asks)
   })
 
   describe("the upload's hover", () => {

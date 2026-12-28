@@ -117,6 +117,21 @@ describe('useStaleSyncRefetch: a sync more than 65 minutes old', () => {
     expect(mockRefetch).toHaveBeenCalledTimes(2)
   })
 
+  it("asks once for each line's own job, though both ran at the same time", () => {
+    const ran = job('success', '2026-12-14T21:30:00Z') // 70 min before 22:40
+    scoped[2027] = { attendees: ran, bunk_assignments: ran }
+    const { rerender } = renderHook(
+      ({ line }: { line: 'attendees' | 'bunk_assignments' }) =>
+        useStaleSyncRefetch(2027, null, useMinuteClock(), line),
+      { initialProps: { line: 'attendees' } }
+    )
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+    rerender({ line: 'bunk_assignments' })
+    expect(mockRefetch).toHaveBeenCalledTimes(2)
+    rerender({ line: 'attendees' })
+    expect(mockRefetch).toHaveBeenCalledTimes(2)
+  })
+
   it('does nothing when no sync time is known', () => {
     renderHook(() => useChipSync(2024))
     expect(mockRefetch).not.toHaveBeenCalled()

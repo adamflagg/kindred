@@ -52,7 +52,7 @@ vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
   // The server names its seasons in every answer, and Summer's bar asks for the viewed one's own runs by them.
   useSyncStatusAPI: (...args: unknown[]) => {
     const { data } = syncStatusSpy(...args)
-    return { data: data && { _configured_year: 2026, ...data } }
+    return { data: data && { _configured_year: 2026, ...data }, refetch: vi.fn() }
   },
 }))
 

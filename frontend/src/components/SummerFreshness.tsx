@@ -1,4 +1,5 @@
 import type { SeasonUpload, SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+import { useMinuteClock, useStaleSyncRefetch } from '../hooks/useStaleSync'
 import { useViewedSeasonSyncStatus } from '../hooks/useViewedSeasonSyncStatus'
 import { SubBarGroup } from '../kit/AppNav'
 import { FreshnessChip } from '../kit/FreshnessChip'
@@ -33,6 +34,8 @@ export function SummerFreshness({
   upload: SeasonUpload | undefined
 }) {
   const season = useViewedSeasonSyncStatus(year)
+  // The season's answer is its own cache entry, good for half an hour and not polled at rest: past an hour, look again.
+  useStaleSyncRefetch(year, null, useMinuteClock(), 'bunk_assignments')
   // A job that has never run for the season is absent from the payload; Partial says so.
   const runs: Partial<SyncStatusResponse> | undefined =
     season.kind === 'synced' ? season.scoped : undefined
