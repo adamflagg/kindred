@@ -3,6 +3,9 @@
 An all-gender cabin's campers are enrolled in a CampMinder session of their own under the main one, and the nightly
 sync declines a Bunk With whose two campers share no session. The verdict here is the sync's own function
 (`compute_target_reconcile_actions`) on requests nobody saved yet, so the two can't drift.
+
+It does not read the requests already stored. Where the two campers share another session, the sync moves the request
+there unless the same one is already filed in it, and then declines this copy. That one case gets no warning.
 """
 
 import asyncio

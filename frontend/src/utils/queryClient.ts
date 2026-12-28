@@ -161,6 +161,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   // Who shares a school, synagogue or town in a session, and who can be picked for a new request: its enrolled campers.
   'camper-cohorts',
   'session-campers',
+  // ...and whom of them the nightly sync will decline a Bunk With for.
+  'nightly-declines',
   // Bunk requests (Tier 2 but sync-dependent). The rest go through invalidateRequestQueries below:
   // listing one here too would start an open list's read over.
   'bunk-request-status',

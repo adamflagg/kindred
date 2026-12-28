@@ -105,6 +105,14 @@ describe('invalidateSyncData', () => {
     )
   })
 
+  it('asks again after a sync whom the nightly sync will decline: enrollment decides it', () => {
+    invalidateSyncData()
+    const invalidatedPrefixes = spy.mock.calls.map(
+      (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
+    )
+    expect(invalidatedPrefixes).toContain(queryKeys.nightlyDeclines(1000001, 1000002, 2027)[0])
+  })
+
   it('looks for a newer CSV upload once its processing completes', () => {
     invalidateSyncData()
     const invalidatedPrefixes = spy.mock.calls.map(
