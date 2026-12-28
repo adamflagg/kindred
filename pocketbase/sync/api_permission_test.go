@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -62,59 +64,40 @@ func TestPermissionCheckExactMatch(t *testing.T) {
 	}
 }
 
-// TestSuperuserDoorIsOnlyOnThePullRoute pins the narrowed bypass FastAPI's Pull now relies on.
-// FastAPI calls the pull route as PocketBase's superuser after gating the person on
-// financial_aid.casework; a superuser has neither is_admin nor cached_permissions. Only
-// requirePermissionOrSuperuser admits it; RequirePermission (every other gated route) refuses
-// it exactly as on main. Non-superuser behavior is the same on both.
-func TestSuperuserDoorIsOnlyOnThePullRoute(t *testing.T) {
-	t.Parallel()
-	newEvent := func(collection string) *core.RequestEvent {
-		e := &core.RequestEvent{}
-		e.Auth = core.NewRecord(core.NewAuthCollection(collection))
-		return e
-	}
-	admin := newEvent("users")
-	admin.Auth.Set("is_admin", true)
-	withPerm := newEvent("users")
-	withPerm.Auth.Set("cached_permissions", []string{"bunking.manage"})
+// syncRoute is one method and path InitializeSyncService registers under /api/custom/sync/.
+type syncRoute struct{ method, path string }
 
-	cases := []struct {
-		name    string
-		wrap    func(string, func(*core.RequestEvent) error) func(*core.RequestEvent) error
-		event   *core.RequestEvent
-		wantRun bool
-	}{
-		{"pull route: superuser runs", requirePermissionOrSuperuser, newEvent(core.CollectionNameSuperusers), true},
-		{"other route: superuser refused", RequirePermission, newEvent(core.CollectionNameSuperusers), false},
-		{"pull route: user without permission refused", requirePermissionOrSuperuser, newEvent("users"), false},
-		{"pull route: no auth refused", requirePermissionOrSuperuser, &core.RequestEvent{}, false},
-		{"pull route: admin runs", requirePermissionOrSuperuser, admin, true},
-		{"pull route: permitted user runs", requirePermissionOrSuperuser, withPerm, true},
-		{"other route: admin runs", RequirePermission, admin, true},
-		{"other route: permitted user runs", RequirePermission, withPerm, true},
-		{"other route: user without permission refused", RequirePermission, newEvent("users"), false},
-		{"other route: no auth refused", RequirePermission, &core.RequestEvent{}, false},
+// allSyncRoutes reads every sync route out of api.go, so a new one is checked without being listed.
+func allSyncRoutes(t *testing.T) []syncRoute {
+	t.Helper()
+	src, err := os.ReadFile("api.go")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			ran := false
-			err := tc.wrap("bunking.manage", func(*core.RequestEvent) error { ran = true; return nil })(tc.event)
-			if ran != tc.wantRun || (err == nil) != tc.wantRun {
-				t.Fatalf("ran=%v err=%v, want run=%v", ran, err, tc.wantRun)
-			}
-		})
+	pattern := regexp.MustCompile(`e\.Router\.(\w+)\(\s*"(/api/custom/sync/[^"]+)"`)
+	found := pattern.FindAllStringSubmatch(string(src), -1)
+	routes := make([]syncRoute, 0, len(found))
+	for _, m := range found {
+		routes = append(routes, syncRoute{m[1], strings.Replace(m[2], "{id}", "none", 1)})
 	}
+	// Every call on the router but Bind registers a route: one written another way fails here
+	// instead of going unchecked.
+	calls := regexp.MustCompile(`e\.Router\.\w+\(`).FindAllString(string(src), -1)
+	calls = slices.DeleteFunc(calls, func(call string) bool { return call == "e.Router.Bind(" })
+	if len(routes) < 40 || len(routes) != len(calls) {
+		t.Fatalf("read %d sync routes out of the %d api.go registers; the pattern misses some", len(routes), len(calls))
+	}
+	return routes
 }
 
-// Naming the export in Run Sync or Run Phase starts the run its own route starts, so it takes the
-// same permission on top of the route's (kindred#2836). Sent through the routes
-// InitializeSyncService really registers.
+// Who may start, stop or queue a sync (owner ruling 280): administrators, and beside them only
+// what a button outside Manage > Sync starts. Every route is sent through the router
+// InitializeSyncService really registers, as each kind of user. ?year=1999 is a season no route
+// takes, so a request that gets past its gate is refused with a 400 and starts nothing.
 //
 // Not parallel: t.Setenv.
-func TestNamingTheExportTakesTheExportPermission(t *testing.T) {
-	// A dev checkout answers 400 to an export that got past the permission, so none starts here.
+func TestWhoMayStartAndStopSyncs(t *testing.T) {
+	// A dev checkout answers 400 to an export that got past the gate, so none starts here.
 	pinSheetsEnv(t, "", "")
 	t.Setenv("CAMPMINDER_SEASON_ID", "2026")
 
@@ -131,6 +114,10 @@ func TestNamingTheExportTakesTheExportPermission(t *testing.T) {
 	if err = app.Save(users); err != nil {
 		t.Fatal(err)
 	}
+	superusers, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	if err != nil {
+		t.Fatal(err)
+	}
 	router, err := apis.NewRouter(app)
 	if err != nil {
 		t.Fatal(err)
@@ -144,16 +131,31 @@ func TestNamingTheExportTakesTheExportPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tokens := map[string]string{}
+	const (
+		bunking     = "bunking"     // Bunking and housing
+		exporter    = "exporter"    // Google Sheets export
+		camperships = "camperships" // every Camperships permission
+		service     = "service"     // the server's own account
+	)
+	aid := []string{
+		"financial_aid.view", "financial_aid.casework", "financial_aid.grantors", "financial_aid.rules",
+		"financial_aid.summary",
+	}
+	tokens := map[string]string{"signed out": ""}
 	for name, perms := range map[string][]string{
-		"bunking": {"bunking.manage"}, "exporter": {"sheets.export"}, "both": {"bunking.manage", "sheets.export"},
-		"admin": nil,
+		"no role": nil, bunking: {"bunking.manage"}, exporter: {"sheets.export"}, camperships: aid,
+		"admin": nil, service: nil,
 	} {
 		user := core.NewRecord(users)
-		user.SetEmail(name + "@example.com")
+		if name == service {
+			user = core.NewRecord(superusers)
+		}
+		user.SetEmail(strings.ReplaceAll(name, " ", "-") + "@example.com")
 		user.SetRandomPassword()
-		user.Set("is_admin", name == "admin")
-		user.Set("cached_permissions", perms)
+		if name != service {
+			user.Set("is_admin", name == "admin")
+			user.Set("cached_permissions", perms)
+		}
 		if err = app.Save(user); err != nil {
 			t.Fatalf("save %s: %v", name, err)
 		}
@@ -161,35 +163,82 @@ func TestNamingTheExportTakesTheExportPermission(t *testing.T) {
 			t.Fatalf("token for %s: %v", name, err)
 		}
 	}
-
-	const (
-		runExport   = "/api/custom/sync/run?year=2026&service=multi_workbook_export"
-		phaseExport = "/api/custom/sync/run-phase?year=2026&phase=export"
-	)
-	for _, c := range []struct {
-		who, target string
-		want        int
-		says        string
-	}{
-		{"bunking", runExport, http.StatusForbidden, "sheets.export"},
-		{"bunking", phaseExport, http.StatusForbidden, "sheets.export"},
-		{"exporter", runExport, http.StatusForbidden, "bunking.manage"},
-		{"exporter", phaseExport, http.StatusForbidden, "bunking.manage"},
-		{"both", runExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
-		{"both", phaseExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
-		{"admin", runExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
-		{"admin", phaseExport, http.StatusBadRequest, "GOOGLE_SHEETS_ALLOW_DEV_EXPORT"},
-		// Any other job or phase takes the route's permission alone. No year, so none starts.
-		{"bunking", "/api/custom/sync/run?service=sessions", http.StatusBadRequest, errMissingYearParam},
-		{"bunking", "/api/custom/sync/run", http.StatusBadRequest, errMissingYearParam},
-		{"bunking", "/api/custom/sync/run-phase?phase=transform", http.StatusBadRequest, errMissingYearParam},
-	} {
-		req := httptest.NewRequest(http.MethodPost, c.target, http.NoBody)
-		req.Header.Set("Authorization", tokens[c.who])
+	send := func(who, method, target string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, http.NoBody)
+		req.Header.Set("Authorization", tokens[who])
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
-		if rec.Code != c.want || !strings.Contains(rec.Body.String(), c.says) {
-			t.Errorf("%s POST %s = %d %s, want %d naming %q", c.who, c.target, rec.Code, rec.Body, c.want, c.says)
+		return rec
+	}
+
+	// Who gets in beside an administrator. A route that is not here is an administrator's alone.
+	alsoOpenTo := map[string]string{
+		"/api/custom/sync/refresh-bunking":           bunking, // Refresh Bunking
+		"/api/custom/sync/refresh-family-camp":       bunking, // Refresh Housing
+		"/api/custom/sync/bunk_requests_upload":      bunking, // Upload Requests
+		"/api/custom/sync/jotform-submissions":       bunking, // Refresh Jotform, and Pull now on Weekend Setup
+		"/api/custom/sync/multi-workbook-export":     exporter,
+		"/api/custom/sync/aid-google-form-responses": service, // Camperships' Pull now, through FastAPI
+	}
+	// Reads any signed-in person's page may make: a button follows its run through status.
+	reads := map[string]bool{
+		"/api/custom/sync/status": true, "/api/custom/sync/phases": true, "/api/custom/sync/years": true,
+	}
+	// These take no year and would really start, or call CampMinder, for somebody let in.
+	startsForReal := map[string]bool{
+		"/api/custom/sync/hourly": true, "/api/custom/sync/weekly": true, "/api/custom/sync/custom-values": true,
+		"/api/custom/sync/test-connection": true,
+	}
+
+	seen := map[string]bool{}
+	for _, r := range allSyncRoutes(t) {
+		seen[r.path] = true
+		target := r.path + "?year=1999"
+		if rec := send("signed out", r.method, target); rec.Code != http.StatusUnauthorized {
+			t.Errorf("signed out: %s %s = %d, want 401", r.method, r.path, rec.Code)
+		}
+		if reads[r.path] {
+			continue
+		}
+		for _, who := range []string{"no role", bunking, exporter, camperships, service} {
+			rec := send(who, r.method, target)
+			if alsoOpenTo[r.path] == who {
+				if rec.Code != http.StatusBadRequest {
+					t.Errorf("%s: %s %s = %d %s, want past the gate", who, r.method, r.path, rec.Code, rec.Body)
+				}
+			} else if rec.Code != http.StatusForbidden {
+				t.Errorf("%s: %s %s = %d %s, want 403", who, r.method, r.path, rec.Code, rec.Body)
+			}
+		}
+		if !startsForReal[r.path] {
+			if rec := send("admin", r.method, target); rec.Code == http.StatusForbidden || rec.Code < 400 {
+				t.Errorf("admin: %s %s = %d %s, want past the gate", r.method, r.path, rec.Code, rec.Body)
+			}
+		}
+	}
+	for path := range alsoOpenTo {
+		if !seen[path] {
+			t.Errorf("%s is not a route of api.go", path)
+		}
+	}
+
+	// Asked for by name, for the season the buttons take: the route decides, not the job.
+	for _, target := range []string{
+		"/api/custom/sync/run?year=2026&service=bunk_assignments",
+		"/api/custom/sync/run?year=2024&service=all",
+		"/api/custom/sync/run?year=2026&service=multi_workbook_export",
+		"/api/custom/sync/process-requests?year=2026",
+		"/api/custom/sync/process-requests?year=2026&force=true",
+	} {
+		rec := send(bunking, http.MethodPost, target)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Only an administrator can") {
+			t.Errorf("%s: POST %s = %d %s, want a plain 403", bunking, target, rec.Code, rec.Body)
+		}
+	}
+	// Following a run stays open to everybody signed in.
+	for _, who := range []string{"no role", bunking, camperships} {
+		if rec := send(who, http.MethodGet, "/api/custom/sync/status?year=1999"); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d %s, want past the gate", who, rec.Code, rec.Body)
 		}
 	}
 }

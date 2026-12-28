@@ -1,7 +1,7 @@
 """Adult aid Google Form routes (adult-aid form design PR 2): Link…, Ignore…, link candidates, Mark Reviewed and
 Pull now. Every one is financial_aid.casework; each write reaches the service with the caller's email and then
 rebuilds the season's intake. Pull now asks PocketBase, as FastAPI's superuser, to run the form job: PocketBase's own
-sync route is bunking.manage-gated, which Camperships staff may not hold.
+sync route is an administrator's for people, which Camperships staff are not.
 
 Also pinned here: no response schema on the Camperships router carries POC, race/ethnicity or gender identity, and
 the respondent email is only on the link-candidates schema.
