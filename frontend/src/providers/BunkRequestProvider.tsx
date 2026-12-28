@@ -12,6 +12,7 @@ import {
 import { type CamperSatisfaction, emptyCamperSatisfaction } from '../types/satisfaction'
 import { queryKeys } from '../utils/queryKeys'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
+import { readFailure } from '../utils/failedReads'
 
 interface BunkRequestProviderProps {
   sessionCmId: number
@@ -51,9 +52,12 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
     isLoading: satisfactionLoading,
     isFetching: satisfactionFetching,
     error: satisfactionError,
+    refetch: refetchSatisfaction,
   } = useSessionSatisfaction(sessionCmId)
 
   const satisfactionBehind = satisfactionFetching || satisfactionError !== null
+  const marksFailed = readFailure({ data: satisfaction, error: satisfactionError })
+  const retryMarks = useCallback(() => void refetchSatisfaction(), [refetchSatisfaction])
 
   // Pre-compute request lookups for hasRequests / getRequestsForCamper
   const requestsByPerson = useMemo(() => {
@@ -87,6 +91,8 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
       getRequestsForCamper,
       getSatisfiedRequestInfo,
       satisfactionBehind,
+      marksFailed,
+      retryMarks,
       isLoading: requestsLoading || satisfactionLoading,
       error: requestsError ?? satisfactionError,
     }),
@@ -96,6 +102,8 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
       getRequestsForCamper,
       getSatisfiedRequestInfo,
       satisfactionBehind,
+      marksFailed,
+      retryMarks,
       requestsLoading,
       satisfactionLoading,
       requestsError,

@@ -4,6 +4,14 @@ interface Read {
   refetch: () => unknown
 }
 
+/** A failed read by what is left to draw: nothing (`unread`), or its last answer (`stale`). Null when it did not fail. */
+export type ReadFailure = 'unread' | 'stale'
+
+export function readFailure({ data, error }: Pick<Read, 'data' | 'error'>): ReadFailure | null {
+  if (!error) return null
+  return data === undefined ? 'unread' : 'stale'
+}
+
 /**
  * What a page that compares two years says in its one line (`FailedLine`), and what that line's Try again asks for:
  * only the reads that failed. The page fails only when `main`, the season on screen, was never read. Another year never

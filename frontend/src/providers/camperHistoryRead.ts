@@ -44,6 +44,8 @@ function chunks<T>(items: T[]): T[][] {
  * A camper with two bunked at-camp rows last year shows the first in
  * `-session,-bunk` order: the order the old read's plan returned them in
  * (it walked the (year, person, session, bunk) index backwards).
+ *
+ * A failed read throws: all null would say nobody was here last year.
  */
 export async function fetchLastYearHistory(
   client: HistoryReadClient,
@@ -62,60 +64,55 @@ export async function fetchLastYearHistory(
     historyRecord[id] = null
   })
 
-  try {
-    const uniqueIds = [...new Set(camperPersonIds)]
-    const persons = (
-      await Promise.all(
-        chunks(uniqueIds).map((chunk) =>
-          client.collection('persons').getFullList<{ id: string; cm_id: number }>({
-            filter: `(${chunk.map((id) => `cm_id = ${id}`).join(' || ')}) && year = ${lastYear}`,
-            fields: 'id,cm_id',
-          })
-        )
+  const uniqueIds = [...new Set(camperPersonIds)]
+  const persons = (
+    await Promise.all(
+      chunks(uniqueIds).map((chunk) =>
+        client.collection('persons').getFullList<{ id: string; cm_id: number }>({
+          filter: `(${chunk.map((id) => `cm_id = ${id}`).join(' || ')}) && year = ${lastYear}`,
+          fields: 'id,cm_id',
+        })
       )
-    ).flat()
-    const cmIdByPersonId = new Map(persons.map((p) => [p.id, p.cm_id]))
-    if (cmIdByPersonId.size === 0) {
-      return historyRecord
-    }
-
-    const assignments = (
-      await Promise.all(
-        chunks([...cmIdByPersonId.keys()]).map((chunk) =>
-          client.collection('bunk_assignments').getFullList<LastYearAssignment>({
-            filter: `(${chunk.map((id) => `person = "${id}"`).join(' || ')}) && year = ${lastYear}`,
-            expand: 'session,bunk',
-            sort: '-session,-bunk',
-          })
-        )
-      )
-    ).flat()
-
-    for (const assignment of assignments) {
-      const personCmId = cmIdByPersonId.get(assignment.person)
-      const session = assignment.expand?.session
-
-      // Only include at-camp session types (main, embedded, ag), with a bunk;
-      // a camper's first such row wins.
-      if (!personCmId || !session || !isAtCampSession(session)) {
-        continue
-      }
-      if (historyRecord[personCmId] || !assignment.expand?.bunk?.name) {
-        continue
-      }
-      historyRecord[personCmId] = {
-        year: assignment.year,
-        sessionName: session.name,
-        sessionType: session.session_type,
-        bunkName: assignment.expand.bunk.name,
-        startDate: session.start_date,
-        endDate: session.end_date,
-      }
-    }
-
-    return historyRecord
-  } catch (error) {
-    console.error('Error batch fetching camper histories:', error)
+    )
+  ).flat()
+  const cmIdByPersonId = new Map(persons.map((p) => [p.id, p.cm_id]))
+  if (cmIdByPersonId.size === 0) {
     return historyRecord
   }
+
+  const assignments = (
+    await Promise.all(
+      chunks([...cmIdByPersonId.keys()]).map((chunk) =>
+        client.collection('bunk_assignments').getFullList<LastYearAssignment>({
+          filter: `(${chunk.map((id) => `person = "${id}"`).join(' || ')}) && year = ${lastYear}`,
+          expand: 'session,bunk',
+          sort: '-session,-bunk',
+        })
+      )
+    )
+  ).flat()
+
+  for (const assignment of assignments) {
+    const personCmId = cmIdByPersonId.get(assignment.person)
+    const session = assignment.expand?.session
+
+    // Only include at-camp session types (main, embedded, ag), with a bunk;
+    // a camper's first such row wins.
+    if (!personCmId || !session || !isAtCampSession(session)) {
+      continue
+    }
+    if (historyRecord[personCmId] || !assignment.expand?.bunk?.name) {
+      continue
+    }
+    historyRecord[personCmId] = {
+      year: assignment.year,
+      sessionName: session.name,
+      sessionType: session.session_type,
+      bunkName: assignment.expand.bunk.name,
+      startDate: session.start_date,
+      endDate: session.end_date,
+    }
+  }
+
+  return historyRecord
 }
