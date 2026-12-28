@@ -14,8 +14,12 @@
 import { describe, it, expect } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 
-import { queryKeys } from './queryKeys'
-import { invalidateAfterLineageEdit, invalidateBunkingQueries } from './queryInvalidation'
+import { invalidateRequestQueries, queryKeys } from './queryKeys'
+import {
+  invalidateAfterLineageEdit,
+  invalidateAssignmentDerivedQueries,
+  invalidateBunkingQueries,
+} from './queryInvalidation'
 
 const YEAR = 2026
 const SESSION_CM_ID = 1000001
@@ -117,5 +121,31 @@ describe('invalidateAfterLineageEdit', () => {
     for (const key of keys) qc.setQueryData(key, {})
     invalidateAfterLineageEdit(qc)
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+})
+
+describe('Compare Scenarios', () => {
+  const scores = queryKeys.scenarioValidation('scn-1', SESSION_CM_ID, YEAR)
+
+  // Every writer of a scenario's cabins calls this: a camper move, Optimize and Clear.
+  it('reads the plan, its scores and the cabins in the camper window again after the plan changes', () => {
+    const qc = new QueryClient()
+    const keys: Array<readonly unknown[]> = [
+      queryKeys.draftAssignments('scn-1', SESSION_CM_ID, YEAR),
+      scores,
+      queryKeys.cohortBunkAssignments('scn-1', SESSION_CM_ID, YEAR, [1, 2]),
+    ]
+    for (const key of keys) qc.setQueryData(key, {})
+    invalidateAssignmentDerivedQueries(qc)
+    for (const key of keys) {
+      expect(qc.getQueryState(key)?.isInvalidated, String(key[0])).toBe(true)
+    }
+  })
+
+  it('reads the scores again after a request is approved, declined, merged or split', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(scores, {})
+    invalidateRequestQueries(qc)
+    expect(qc.getQueryState(scores)?.isInvalidated).toBe(true)
   })
 })

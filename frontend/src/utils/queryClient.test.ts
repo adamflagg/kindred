@@ -3,7 +3,8 @@ import { QueryObserver, type QueryObserverOptions } from '@tanstack/react-query'
 import { clearCache, queryClient, invalidateSyncData } from './queryClient'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
-import { queryKeys } from './queryKeys'
+import { invalidateBunkingQueries } from './queryInvalidation'
+import { invalidateLodgingRegistryQueries, queryKeys } from './queryKeys'
 import { childPlanCountsQuery } from '../hooks/session/boardYearSessions'
 
 // The redirect itself, address and all, is loginRedirect.test.ts's.
@@ -182,10 +183,34 @@ describe('a completed sync and the reads already on file', () => {
     ["the camper's original answers", queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)],
     ["an expanded row's request summary", queryKeys.camperRequestSummary(1000001, 2026)],
     ['the Check Bunking report', queryKeys.postCheck(1000002, 2026, undefined)],
+    ["Compare Scenarios' scenario", queryKeys.draftAssignments('scn-1', 1000002, 2026)],
+    ["Compare Scenarios' scores", queryKeys.scenarioValidation('scn-1', 1000002, 2026)],
+    ["Weekend Setup's unresolved cabin names", queryKeys.lodgingIngestIssues(2026)],
+    ["Weekend Setup's cabins with no clear weekend", queryKeys.sessionAttributionQueue(2026)],
+    ["Registration's session list", queryKeys.adminSessions(2027)],
+    ['who can be picked for a new request', queryKeys.sessionCampers(1000002, 2026)],
+    ['who shares a school or town', queryKeys.camperCohorts(1000001, 1000002, 2026)],
   ])('reads %s again', (_what, key) => {
     queryClient.setQueryData(key, {})
     invalidateSyncData('process_requests')
     expect(stale(key)).toBe(true)
+  })
+
+  // A sync ends with the same tables rewritten as either button, and more.
+  it.each([
+    ['Refresh Bunking', invalidateBunkingQueries],
+    ['Refresh Housing', invalidateLodgingRegistryQueries],
+  ])('reads again at least what %s does', (_button, refresh) => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    const readAgain = (act: () => void) => {
+      spy.mockClear()
+      act()
+      return spy.mock.calls.map(([filters]) => String(filters?.queryKey?.[0]))
+    }
+    const afterButton = readAgain(() => refresh(queryClient))
+    const afterSync = readAgain(() => invalidateSyncData('bunk_assignments'))
+    spy.mockRestore()
+    expect(afterButton.filter((root) => !afterSync.includes(root))).toEqual([])
   })
 
   it('reads each of them once, so an open list does not start over', () => {

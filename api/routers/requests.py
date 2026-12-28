@@ -41,7 +41,7 @@ from bunking.sync.bunk_request_processor.processing.deduplicator import SOURCE_F
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
-from ..dependencies import pb
+from ..dependencies import graph_cache, pb
 
 logger = get_logger(__name__)
 
@@ -290,6 +290,9 @@ async def _save_together(writes: list[BatchRequest], *, would_repeat: str) -> No
     """Send every write as one transaction. ``writes[0]`` is the request that stays live.
 
     ``would_repeat`` is what staff read when that one would become the same as another request.
+
+    The friend graphs are drawn from the requests, so they are dropped, after a failure too: a save nobody confirmed
+    may have landed.
     """
     try:
         await asyncio.to_thread(send_batch, pb, writes)
@@ -299,6 +302,8 @@ async def _save_together(writes: list[BatchRequest], *, would_repeat: str) -> No
         raise batch_error_to_http(error) from error
     except BatchError as error:
         raise batch_error_to_http(error) from error
+    finally:
+        graph_cache.clear()
 
 
 class MergeRequestsRequest(BaseModel):

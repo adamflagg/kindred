@@ -36,9 +36,11 @@ var preUpdateCache sync.Map // map[string]pairCoords
 
 // RegisterHooks wires the reciprocity-recompute hooks, the staff-save hook and the
 // ones that keep a request's words to bunking.manage onto the bunk_requests collection.
+// The friend graphs are cleared last, once a save's partner requests are updated too.
 // A failed recompute is logged via slog and never blocks the write.
 func RegisterHooks(app core.App) {
 	wireHooks(app)
+	clearFriendGraphs(app, tellFastAPI)
 	slog.Info("bunk_requests hooks registered")
 }
 

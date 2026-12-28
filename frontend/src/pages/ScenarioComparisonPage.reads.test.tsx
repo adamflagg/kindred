@@ -39,6 +39,7 @@ vi.mock('../services/solver', () => ({
   solverService: { validateBunking: () => new Promise(() => undefined) },
 }))
 
+import { invalidateAssignmentDerivedQueries } from '../utils/queryInvalidation'
 import ScenarioComparisonPage from './ScenarioComparisonPage'
 
 const pilarIn = (bunk: string) => ({
@@ -207,4 +208,17 @@ it('keeps the comparison under one line when a later refresh of one side fails',
   reads.failing.clear()
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
   await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+})
+
+it.each([
+  ['the after side', DRAFT_A, undefined],
+  ['a before side that is a scenario', DRAFT_B, 'Draft B' as const],
+])('shows what a move just changed on %s', async (_, read, before) => {
+  const client = await compare(before)
+  await expectComparison()
+  data[read] = []
+  act(() => invalidateAssignmentDerivedQueries(client))
+  expect(
+    await screen.findByRole('button', { name: before ? 'New (1)' : 'Gone (1)' })
+  ).toBeInTheDocument()
 })

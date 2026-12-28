@@ -1,4 +1,4 @@
-"""A staff edit of the session lineages clears the caches built from them, and no others."""
+"""A staff edit clears the caches built from the table it writes, and no others."""
 
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ def test_an_edit_clears_the_metrics_cache_and_nothing_else() -> None:
     assert set(EDIT_WRITES) & set(SYNC_JOB_WRITES) == set()
     report = invalidate_server_caches("session_lineages")
     assert set(report) == {"cleared", "metrics"}
+
+
+def test_a_saved_bunk_request_clears_the_friend_graphs_and_nothing_else() -> None:
+    assert set(invalidate_server_caches("bunk_request_edit")) == {"cleared", "graph"}
 
 
 def test_an_edit_writes_only_its_own_table() -> None:

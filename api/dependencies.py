@@ -138,9 +138,11 @@ async def authenticate_task_pb(task_pb: SuperuserPocketBase) -> None:
 
 # Cleared by scenario, solver and position writes, and -- since kindred#2803 --
 # by the cache-invalidate endpoint when a finished sync writes a table the
-# graph is built from (`SocialGraphBuilder.READ_TABLES`). Request edits and
-# drag-drop written straight to PocketBase from the browser still reach it only
-# through the TTL, so do not lengthen it until those writers are covered.
+# graph is built from (`SocialGraphBuilder.READ_TABLES`). A merge or split of
+# requests clears it in its route. Every other staff edit of a request goes from
+# the browser straight to PocketBase, whose hook asks for the same clear
+# (pocketbase/bunk_requests/friend_graph.go) and only logs when it gets no
+# answer: the TTL is what ends that graph.
 graph_cache = GraphCacheManager(ttl_seconds=900, max_cache_size=50)
 
 
