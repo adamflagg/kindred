@@ -1,5 +1,5 @@
 /** The column beside Compare's list: how each side scores, before and after next to each other (owner, 2026-12-26). */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -166,7 +166,7 @@ describe('HowTheyCompare', () => {
   it('judges no share when a side has nobody to count', () => {
     draw({ before: stats() })
     expect(cells('compare-one-request').slice(1)).toEqual([
-      '0%',
+      '—',
       '94%',
       '0 of 0 before, 60 of 64 campers after',
     ])
@@ -178,7 +178,26 @@ describe('HowTheyCompare', () => {
     const old = { field_stats: {} } as unknown as ValidationStatistics
     const { container } = draw({ before: old, after: old })
     expect(container.textContent).not.toMatch(/NaN|undefined/)
-    expect(cells('compare-all-requests').slice(1, 3)).toEqual(['0%', '0%'])
+    expect(cells('compare-all-requests').slice(1, 3)).toEqual(['—', '—'])
+  })
+
+  // The owner, Dec 27 (question 274), as on Check Bunking: 0 of 0 is no rate, and 0% would read as a bad plan.
+  it.each([
+    ['compare-one-request', '0 of 0 before, 0 of 0 campers after'],
+    ['compare-all-requests', '0 of 0 before, 0 of 0 campers after'],
+    ['compare-staff-requests', '0 of 0 before, 0 of 0 after'],
+  ])('shows a grey dash for 0 of 0 on both sides (%s)', (row, counts) => {
+    draw({ before: stats(), after: stats() })
+    expect(cells(row).slice(1)).toEqual(['—', '—', counts])
+    for (const dash of within(screen.getByTestId(row)).getAllByText('—'))
+      expect(dash).toHaveClass('text-muted-foreground')
+  })
+
+  it('keeps a true 0%, where there were requests and none is met', () => {
+    const none = stats({ mp_campers_total: 4, staff_requests: 3 })
+    draw({ before: none, after: none })
+    for (const row of ['compare-one-request', 'compare-all-requests', 'compare-staff-requests'])
+      expect(cells(row).slice(1, 3)).toEqual(['0%', '0%'])
   })
 
   it('leaves the request-level figures out', () => {
