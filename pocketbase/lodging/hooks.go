@@ -883,9 +883,13 @@ func runReplay(deps replayDeps, e *core.RecordEvent, partyScoped bool) {
 		var res sync.ReplayResult
 		res, err = deps.replayIssue(e.App, e.Record.Id)
 		wrote = res.Placed
-		if err == nil && len(res.Blockers) > 0 {
+		switch {
+		case err != nil || res.Placed:
+		case len(res.Blockers) > 0:
 			e.App.Logger().Info("Replay placed nothing; row re-opened",
 				"issue", e.Record.Id, "blockers", res.Blockers)
+		default:
+			e.App.Logger().Info("Replay placed nothing; the party cancelled", "issue", e.Record.Id)
 		}
 	} else {
 		var placed int

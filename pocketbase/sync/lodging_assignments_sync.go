@@ -486,7 +486,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			ConfirmedSessionCMID: s.confirmed.forParty(hhCMID, 0),
 		})
 	}
-	s.valuesRead.households = !read.unknownOwner
+	s.valuesRead.households = len(values) > 0 && !read.unknownOwner
 	// Before the person grain, which compares an Adult Reg adult's cabin with their
 	// family's placement and must not find one that was just cleared.
 	return s.sweepClearedPlacements(year, read, now)
@@ -568,7 +568,7 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 		})
 	}
 	s.personGrainRan = true
-	s.valuesRead.persons = !read.unknownOwner
+	s.valuesRead.persons = len(values) > 0 && !read.unknownOwner
 	return s.sweepClearedPlacements(year, read, now)
 }
 

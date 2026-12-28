@@ -20,9 +20,9 @@ type ReplayResult struct {
 	// ingest leaves it alone (see upsertAssignment).
 	Placed bool
 	// Blockers are the work-queue kinds this pass recorded, in the order
-	// ingestValue recorded them. Empty when Placed, and when the value is
-	// ignored because its party cancelled: nothing is placed, nothing is in the
-	// way, and the row stays resolved.
+	// ingestValue recorded them. Empty when Placed. A value ignored because its
+	// party cancelled is not placed and adds no no_session, so the row stays
+	// resolved; a cabin name no alias covers is still recorded.
 	Blockers []string
 }
 

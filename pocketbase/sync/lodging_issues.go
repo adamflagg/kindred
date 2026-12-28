@@ -645,7 +645,8 @@ func (r *IssueRecorder) CloseClearedConflicts() (int, error) {
 }
 
 // grainsRead says which grain's cabin values this run read, every one of them.
-// Only then does "not recorded" mean "gone" rather than "not read".
+// Only then does "not recorded" mean "gone" rather than "not read". No answers
+// at all is not a read: a cabin emptied in CampMinder leaves a blank one.
 type grainsRead struct{ households, persons bool }
 
 // SettledRows returns the open rows whose reason has gone, writing nothing

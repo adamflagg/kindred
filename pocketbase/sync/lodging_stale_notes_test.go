@@ -331,6 +331,21 @@ func TestStaleNotes_AnIncompleteReadClosesNothing(t *testing.T) {
 		f.assertClosedBySync(t, family)
 		f.assertOpen(t, guest, "no person value was read")
 	})
+	t.Run("the household values are missing altogether", func(t *testing.T) {
+		t.Parallel()
+		f, family, guest := seed(t)
+		// A cabin emptied in CampMinder leaves a blank answer; no answers at all is a failed read.
+		value, err := f.app.FindRecordById("household_custom_values", f.value)
+		if err != nil {
+			t.Fatalf("find the household value: %v", err)
+		}
+		if delErr := f.app.Delete(value); delErr != nil {
+			t.Fatalf("delete the household value: %v", delErr)
+		}
+		runLodgingSync(t, f.app, 2026, false)
+		f.assertOpen(t, family, "no household value was there to read")
+		f.assertClosedBySync(t, guest)
+	})
 	t.Run("a value's owner is unknown", func(t *testing.T) {
 		t.Parallel()
 		f, family, guest := seed(t)
