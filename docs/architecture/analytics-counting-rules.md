@@ -63,6 +63,8 @@ cancellations, or that compares one season with another.
   another counts, for the one they left. `tests/unit/api/test_enrolled_agreement.py` holds every page to it.
 - On a past day this asks who was enrolled on that day: a camper who had left the all-gender cabin by then and joined the other cabins
   later counts as cancelled on the days between, on Registration > Cancellations and Overview.
+- With a length picked, a row holds only the sessions of that length, as on Velocity: a camper who moved to a part of another length
+  counts as cancelled in that view.
 - **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
   camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
 - **A camper who cancelled two sessions has one registration day, the earlier one** (owner, 2026-12-28), in the registration months and

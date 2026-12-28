@@ -366,6 +366,15 @@ class TestCancellationsBySessionBar:
         assert [a.person_id for a in result] == [5]
 
 
+@dataclass
+class Change:
+    """A status change to cancelled."""
+
+    person_id: int
+    old_status: str
+    expand: dict[str, Any]
+
+
 PART_A = Session(9100020, "Program Part A", "tli", "2026-06-20", "2026-07-10")
 PART_B = Session(9100021, "Program Part B", "tli", "2026-07-12", "2026-08-01")
 AG_OF_MAIN = Session(9100022, "AG Cabin", "ag", "2026-06-20", "2026-07-10", parent_id=MAIN.cm_id)
@@ -425,6 +434,35 @@ class TestBySessionBarIsTheWholeRow:
 
         assert [a.person_id for a in bar] == [5]
         assert [a.person_id for a in total] == [5]
+
+    @pytest.mark.asyncio
+    async def test_the_status_before_a_move_is_not_the_status_before_leaving_another_session(self) -> None:
+        """They moved from one part (enrolled) to the other, and left Main off its waitlist: they are on the Was
+        Waitlisted list and not on Was Enrolled's, as those cards count them."""
+        changes = [
+            Change(4, "enrolled", {"session": PART_A}),
+            Change(4, "waitlisted", {"session": MAIN}),
+        ]
+
+        async def fetch_status_history(year: int, old_status: str | None = None, new_statuses: Any = None) -> list[Any]:
+            return [c for c in changes if old_status in (None, c.old_status)]
+
+        cancelled = [_att(4, PART_A, "cancelled"), _att(4, MAIN, "cancelled")]
+        repo = _row_repo({"cancelled": cancelled, "enrolled": [_att(4, PART_B)]}, {4: Person(4)})
+        repo.fetch_status_history.side_effect = fetch_status_history
+        service = DrilldownService(repo)
+
+        listed = {
+            card: [
+                a.person_id
+                for a in await service.get_attendees_for_breakdown(
+                    YEAR, f"cancellation_was_{card}", "true", session_types=ALL_SUMMER
+                )
+            ]
+            for card in ("enrolled", "waitlisted")
+        }
+
+        assert listed == {"enrolled": [], "waitlisted": [4]}
 
     @pytest.mark.asyncio
     async def test_a_move_to_an_ag_cabin_outside_the_types_picked_still_leaves_the_row(self) -> None:
