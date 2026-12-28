@@ -8,6 +8,8 @@ import type { GeoCategory } from '../geoConstants'
 /**
  * How far the names are matched, over the two lists. Its three parts are every name in scope once. A known name that is
  * not on the map is matched already, so that count sits beside the bar, not in it; pressing it goes to those names.
+ * With none left it says each has a spot, not that the map shows it: Analytics' map draws from a shorter list
+ * (`data/schoolGeo.ts`) and says itself how many places it leaves out.
  */
 export function GeoProgress({
   gaps,
@@ -49,7 +51,7 @@ export function GeoProgress({
         ) : gaps.matched > 0 ? (
           <span className="text-muted-foreground flex items-center gap-1.5">
             <MapPin className="h-4 w-4" />
-            Every known {category} is on the map
+            Every known {category} has a spot
           </span>
         ) : null
       }

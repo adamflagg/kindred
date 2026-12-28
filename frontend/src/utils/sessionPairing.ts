@@ -128,6 +128,8 @@ export interface RunSession {
 export interface SessionsRun {
   current: readonly RunSession[]
   prior: readonly RunSession[]
+  /** Both lists are cut to one picked length: only then can a session be missing for its length. */
+  byLength?: boolean
 }
 
 /** One set of by-session rows per season. */
@@ -185,14 +187,15 @@ export function sessionsWithNobody(
 
 /**
  * Whether a prior session left without a match runs this season all the same, at another length than the one picked:
- * both seasons' rows are cut to that length, so a session whose length changed is left without its match.
+ * both seasons' rows are cut to that length, so a session whose length changed is left without its match. With no length
+ * picked it is missing for another reason, such as its type.
  */
 export function otherLengthTest(
   currentRows: readonly PairableSession[],
   { lineages, year, priorYear }: PairingSeasons,
   run: SessionsRun | undefined
 ): (prior: PairableSession) => boolean {
-  if (!run) return () => false
+  if (!run?.byLength) return () => false
   const shown = new Set([
     ...currentRows.map((r) => r.session_cm_id),
     ...run.current.map((s) => s.cm_id),
@@ -206,6 +209,33 @@ export function otherLengthTest(
 /** What Session Details says of a prior session with no match in `year`. */
 export function unmatchedLabel(otherLength: boolean | undefined, year: number): string {
   return `${otherLength ? 'another length' : 'not offered'} in ${String(year)}`
+}
+
+/**
+ * The words a comparison table shows in place of NEW or GONE for a session the other season ran at another length: the
+ * ones Session Details has for it. `current` asks for a row of this season, `prior` for one of last season's. They count
+ * only for a row with no match (`mergeDataForComparison`).
+ */
+export function otherLengthWords(
+  rows: BothSeasons<PairableSession>,
+  seasons: PairingSeasons,
+  run: SessionsRun | undefined
+): Record<'current' | 'prior', (row: PairableSession) => { unmatched?: string }> {
+  const { lineages, year, priorYear } = seasons
+  const words =
+    (test: (row: PairableSession) => boolean, other: number) => (row: PairableSession) =>
+      test(row) ? { unmatched: unmatchedLabel(true, other) } : {}
+  return {
+    current: words(
+      otherLengthTest(
+        rows.prior,
+        { lineages, year: priorYear, priorYear: year },
+        run && { ...run, current: run.prior, prior: run.current }
+      ),
+      priorYear
+    ),
+    prior: words(otherLengthTest(rows.current, seasons, run), year),
+  }
 }
 
 /** One side of a `ComparisonSummaryTable` row; the table pairs rows by `pairKey`. */
@@ -254,8 +284,8 @@ export function uncomparedRows<T extends PairableSession & { session_name: strin
  * `pairSessionsOneToOne`: render with `matchKey="pairKey"`. A current row and its one prior row
  * share a pairKey; values are never added together. A session both seasons `run` with a row in only
  * one of them is paired at 0 (`sessionsWithNobody`, last in its season); a row nothing paired keeps a
- * key of its own and shows as NEW or GONE. Each side keeps its own order. `rows` is the same sessions in the
- * table's order, for the page's Session Details.
+ * key of its own and shows as NEW or GONE, or as `otherLengthWords` has it. Each side keeps its own order.
+ * `rows` is the same sessions in the table's order, for the page's Session Details.
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
   current: readonly T[],
@@ -297,10 +327,12 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
     if (p) pairOfPrior.set(p, i)
   })
 
+  const otherLength = otherLengthWords({ current: currentRows, prior: priorRows }, seasons, run)
   const primaryData = currentRows.map((c, i) => ({
     name: c.session_name,
     value: c.value,
     pairKey: `pair-${i}`,
+    ...otherLength.current(c),
   }))
   const compareData = priorRows.map((p, j) => {
     const i = pairOfPrior.get(p)
@@ -308,6 +340,7 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
       name: p.session_name,
       value: p.value,
       pairKey: i === undefined ? `retired-${j}` : `pair-${i}`,
+      ...otherLength.prior(p),
     }
   })
 

@@ -271,6 +271,10 @@ class RecentSignupsResponse(BaseModel):
     year: int
     since: str = Field(description="The window's first day (YYYY-MM-DD): today and the 6 days before it")
     today: str = Field(description="The camp-time day the window ends on (YYYY-MM-DD)")
+    session_types: dict[str, str] = Field(
+        default_factory=dict,
+        description="Each session's session_type by its name: a line lists its sessions by name alone, and the page prints a name by its type",
+    )
     lines: list[RecentSignupLine] = Field(description="At most 6, newest first")
     enrollments: int = Field(description="Enrollments in scope whose Enrolled on day is in the window")
     waitlist_joins: int = Field(

@@ -983,6 +983,22 @@ class TestRecentSignupsScope:
         assert result.today == "2027-02-09"
 
     @pytest.mark.asyncio
+    async def test_the_type_of_every_session_listed_is_given(self) -> None:
+        """The page prints a name by its type, and a line lists its sessions by name alone."""
+        repo = MagicMock()
+        repo.fetch_sessions = AsyncMock(return_value=_current_2027())
+        repo.fetch_status_history = AsyncMock(return_value=[])
+        repo.fetch_attendees_with_persons = AsyncMock(
+            return_value=[
+                _enrolled(1000001, 1000211, "2027-02-09T18:00:00Z"),
+                _enrolled(1000003, 1000200, "2027-02-09T19:00:00Z", first="Olivia", last="Chen"),
+            ]
+        )
+        result = await TodayService(repo).recent_signups(2027, ["main", "embedded", "ag"], today=TODAY)
+        assert result.session_types["Session 2 AG"] == "ag"
+        assert {name for line in result.lines for name in line.sessions} <= set(result.session_types)
+
+    @pytest.mark.asyncio
     async def test_a_pick_of_one_tli_part_lists_every_part_of_its_season(self) -> None:
         """TLI is one program (2026-10-14 ruling): the pick is (year, cm_id), its lineage reaches every part."""
         sessions = {

@@ -27,6 +27,8 @@ export interface ComparisonMergedItem {
   compareSessions?: string | undefined
   /** With a `matchKey`, the one season that has the row: no item on the other side, not even one at 0 */
   onlyIn?: 'primary' | 'compare' | undefined
+  /** With `onlyIn`, words that say why in place of NEW or GONE ("another length in 2027"), from the item's `unmatched` */
+  unmatched?: string | undefined
 }
 
 export interface DeltaResult {
@@ -63,6 +65,7 @@ export function mergeDataForComparison<
       note?: string
       skipChange?: boolean
       sessions?: string
+      unmatched?: string
     }
   >()
   const compareMap = new Map<
@@ -72,6 +75,7 @@ export function mergeDataForComparison<
       value: number
       parts?: readonly ApiTodayPriorPart[]
       sessions?: string
+      unmatched?: string
     }
   >()
 
@@ -90,6 +94,7 @@ export function mergeDataForComparison<
       ...(typeof note === 'string' ? { note } : {}),
       ...(item['skipChange'] === true ? { skipChange: true } : {}),
       ...(typeof item['sessions'] === 'string' ? { sessions: item['sessions'] } : {}),
+      ...(typeof item['unmatched'] === 'string' ? { unmatched: item['unmatched'] } : {}),
     })
   }
 
@@ -103,6 +108,7 @@ export function mergeDataForComparison<
       value: typeof rawCompareValue === 'number' ? rawCompareValue : 0,
       ...(Array.isArray(parts) ? { parts: parts as readonly ApiTodayPriorPart[] } : {}),
       ...(typeof item['sessions'] === 'string' ? { sessions: item['sessions'] } : {}),
+      ...(typeof item['unmatched'] === 'string' ? { unmatched: item['unmatched'] } : {}),
     })
   }
 
@@ -132,6 +138,7 @@ export function mergeDataForComparison<
     }
     // else cv===0, pv>0 → null (can't calculate percent from zero base)
 
+    const unmatched = pEntry && cEntry ? undefined : (pEntry ?? cEntry)?.unmatched
     const compareName =
       pEntry && cEntry && pEntry.displayName !== cEntry.displayName ? cEntry.displayName : undefined
 
@@ -148,7 +155,7 @@ export function mergeDataForComparison<
       ...(pEntry?.sessions ? { primarySessions: pEntry.sessions } : {}),
       ...(cEntry?.sessions ? { compareSessions: cEntry.sessions } : {}),
       ...(matchKey !== undefined && !(pEntry && cEntry)
-        ? { onlyIn: pEntry ? 'primary' : 'compare' }
+        ? { onlyIn: pEntry ? 'primary' : 'compare', ...(unmatched ? { unmatched } : {}) }
         : {}),
     })
   }

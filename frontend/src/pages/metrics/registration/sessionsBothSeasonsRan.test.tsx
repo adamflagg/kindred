@@ -2,7 +2,7 @@
  * Overview, Cancellations and Waitlist comparing two seasons: a session both seasons ran is one row, 0 on the side
  * where nobody is on it, and only a session one season did not run reads NEW, GONE or "not offered".
  */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import CancellationAnalysis from './CancellationAnalysis'
@@ -59,7 +59,9 @@ const ran = (...ids: number[]) =>
     name: NAMES[cm_id] ?? '',
     session_type: cm_id === 9100005 ? 'scit' : 'main',
   }))
+/** With a length picked: Session 9 is on neither list, as it is at another length that season. */
 const RUN: SessionsRun = {
+  byLength: true,
   current: ran(9100001, 9100002, 9100003, 9100005),
   prior: ran(9100001, 9100002, 9100004, 9100005),
 }
@@ -211,6 +213,31 @@ describe('Registration › Overview', () => {
     expect(copied).toContain('Session 8 (not offered in 2027)')
   })
 
+  it('the comparison table says another length too, each way, in place of GONE and NEW', () => {
+    const TABLE = 'Session Enrollment Comparison'
+    show([enrolled(9100001, 50)], [enrolled(9100006, 7), enrolled(9100004, 3)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['0', '7', 'another length in 2027'])
+    expect(cells(TABLE, 'Session 8').at(-1)).toBe('GONE')
+    cleanup()
+
+    // The other way round: Session 9 runs the picked length this season, and ran another one last season
+    show([enrolled(9100006, 7), enrolled(9100003, 9)], [enrolled(9100001, 40)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['7', '0', 'another length in 2026'])
+    expect(cells(TABLE, 'Session 7').at(-1)).toBe('NEW')
+  })
+
+  // One lineage can hold two types: a session that was a quest last season is off At Camp's list for its type
+  it('says nothing of length with no length picked', () => {
+    scope({ ...RUN, byLength: false })
+    show([enrolled(9100001, 50)], [enrolled(9100006, 7)])
+    expect(cells('Session Enrollment Comparison', 'Session 9').at(-1)).toBe('GONE')
+    expect(rowOf('Session Details', 'Session 9')).toHaveTextContent('not offered in 2027')
+    cleanup()
+
+    show([enrolled(9100006, 7)], [enrolled(9100001, 40)])
+    expect(cells('Session Enrollment Comparison', 'Session 9').at(-1)).toBe('NEW')
+  })
+
   it('keeps the added rows off the session charts', () => {
     show([enrolled(9100001, 50)], [enrolled(9100001, 40), enrolled(9100005, 6)])
     expect(screen.getByText('2027 Session').closest('.card-lodge')).not.toHaveTextContent(
@@ -315,6 +342,17 @@ describe('Registration › Cancellations', () => {
       '−3',
     ])
     expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('the comparison table says another length too, each way, in place of GONE and NEW', () => {
+    show([cancelled(9100001, 4)], [cancelled(9100006, 3), cancelled(9100004, 1)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['0', '3', 'another length in 2027'])
+    expect(cells(TABLE, 'Session 8').at(-1)).toBe('GONE')
+    cleanup()
+
+    show([cancelled(9100006, 3), cancelled(9100003, 2)], [cancelled(9100001, 4)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['3', '0', 'another length in 2026'])
+    expect(cells(TABLE, 'Session 7').at(-1)).toBe('NEW')
   })
 
   it('keeps both session tables when nobody is on any session this season', () => {
@@ -423,6 +461,17 @@ describe('Registration › Waitlist', () => {
       '−3',
     ])
     expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('the comparison table says another length too, each way, in place of GONE and NEW', () => {
+    show([waitlisted(9100001, 4)], [waitlisted(9100006, 3), waitlisted(9100004, 1)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['0', '3', 'another length in 2027'])
+    expect(cells(TABLE, 'Session 8').at(-1)).toBe('GONE')
+    cleanup()
+
+    show([waitlisted(9100006, 3), waitlisted(9100003, 2)], [waitlisted(9100001, 4)])
+    expect(cells(TABLE, 'Session 9').slice(1)).toEqual(['3', '0', 'another length in 2026'])
+    expect(cells(TABLE, 'Session 7').at(-1)).toBe('NEW')
   })
 
   it('keeps both session tables when nobody is on any session this season', () => {

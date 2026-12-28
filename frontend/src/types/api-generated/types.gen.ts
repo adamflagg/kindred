@@ -16463,6 +16463,14 @@ export type RecentSignupsResponse = {
    */
   today: string
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name: a line lists its sessions by name alone, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Lines
    *
    * At most 6, newest first

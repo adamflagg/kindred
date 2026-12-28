@@ -354,7 +354,8 @@ export default function RegistrationOverview() {
           seasons,
           sessionDateLookup,
           sessionTypeLookup,
-          samePairs?.pairs
+          samePairs?.pairs,
+          sessionsRun
         )
       : null
   // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a

@@ -428,6 +428,35 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
     })
   })
 
+  it("a row's own words stand in for GONE, and its place and its change in the file stay", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(
+      <ComparisonSummaryTable
+        title="Cancellations by Session Comparison"
+        primaryYear={2027}
+        compareYear={2026}
+        matchKey="pairKey"
+        sortable
+        primaryData={[{ name: 'Session 3', value: 4, pairKey: 'a' }]}
+        compareData={[
+          { name: 'Session 3', value: 1, pairKey: 'a' },
+          { name: 'Session 4', value: 6, pairKey: 'b', unmatched: 'another length in 2027' },
+        ]}
+      />
+    )
+    expect(screen.getByText('another length in 2027')).toBeInTheDocument()
+    expect(screen.queryByText('GONE')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    const first = screen.getAllByRole('row').map((r) => r.firstElementChild?.textContent)
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(String(writeText.mock.calls[0]?.[0])).toMatch(/Session 4\t0\t6\t-6/)
+    expect(first.slice(1)).toEqual(['Session 4', 'Session 3'])
+  })
+
   describe('a split carried on one row', () => {
     const renderSplit = () =>
       render(

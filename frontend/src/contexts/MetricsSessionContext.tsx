@@ -259,6 +259,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
         (s) => inScope(s) && (selectedSessionCmId === null || s.cm_id === selectedSessionCmId)
       ),
       prior: compareSessions.filter(inScope),
+      byLength: selectedDuration !== null,
     }
   }, [
     compareYear,
