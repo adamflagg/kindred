@@ -60,6 +60,9 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         - Pre-computed lookup dictionaries
         - Efficient edge deduplication
         - Rounded decimal values
+
+        A failed read raises: callers cache what this returns, and a session without
+        campers, requests or cabins would be believed.
         """
         logger.info(
             f"Building optimized social graph for session {session_cm_id}, year {year}"
@@ -72,17 +75,13 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         self.graph = nx.DiGraph()
 
         # Get all attendees for the session (attendees uses session relation)
-        try:
-            attendees = self.pb.collection(ATTENDEES).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year} && status_id = 2 && {LIVE_FILTER}"
-                },
-            )
-            logger.info(f"Found {len(attendees)} active attendees for session {session_cm_id}")
-        except Exception as e:
-            logger.error(f"Error getting attendees: {e}")
-            return self.graph
+        attendees = self.pb.collection(ATTENDEES).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year} && status_id = 2 && {LIVE_FILTER}"
+            },
+        )
+        logger.info(f"Found {len(attendees)} active attendees for session {session_cm_id}")
 
         if not attendees:
             logger.warning(f"No attendees found for session {session_cm_id}, year {year}")
@@ -221,22 +220,17 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         Replaces a `get_first_list_item` per attendee. That returned the first
         matching row, so the first row with a cabin wins here too. A row whose
         bunk relation is empty (a camper parked in Unassigned) maps to None,
-        and a person with no row is absent (the caller reads None). A failed
-        read leaves every node unbunked, as each failed lookup did before.
+        and a person with no row is absent (the caller reads None).
         """
         assignment_collection, scenario_clause = self._assignment_source(scenario_id)
-        try:
-            assignments = self.pb.collection(assignment_collection).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={
-                    "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year}{scenario_clause}",
-                    "expand": "person,bunk",
-                    "fields": "expand.person.cm_id,expand.bunk.cm_id",
-                },
-            )
-        except Exception as e:
-            logger.error(f"Error fetching bunk assignments for sessions {list(session_cm_ids)}: {e}")
-            return {}
+        assignments = self.pb.collection(assignment_collection).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={
+                "filter": f"{any_session('session.cm_id', session_cm_ids)} && year = {year}{scenario_clause}",
+                "expand": "person,bunk",
+                "fields": "expand.person.cm_id,expand.bunk.cm_id",
+            },
+        )
 
         bunk_by_person: dict[int, int | None] = {}
         for assignment in assignments:
@@ -258,16 +252,13 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         for batch_ids in batched(person_cm_ids, batch_size, strict=False):
             filter_str = " || ".join([f"cm_id = {int(pid)}" for pid in batch_ids])
 
-            try:
-                persons = self.pb.collection(PERSONS).get_full_list(
-                    batch=PB_PAGE_SIZE, query_params={"filter": f"({filter_str}) && year = {year}"}
-                )
-                for person in persons:
-                    cm_id = getattr(person, "cm_id", None)
-                    if cm_id is not None:
-                        persons_map[cm_id] = person
-            except Exception as e:
-                logger.error(f"Error fetching persons batch: {e}")
+            persons = self.pb.collection(PERSONS).get_full_list(
+                batch=PB_PAGE_SIZE, query_params={"filter": f"({filter_str}) && year = {year}"}
+            )
+            for person in persons:
+                cm_id = getattr(person, "cm_id", None)
+                if cm_id is not None:
+                    persons_map[cm_id] = person
 
         return persons_map
 
@@ -284,13 +275,9 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             person_filter = " || ".join([f"requester_id = {int(pid)}" for pid in batch_ids])
             filter_str = f'({person_filter}) && {any_session("session_id", session_cm_ids)} && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
 
-            try:
-                requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
-                    batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
-                )
-                all_requests.extend(requests)
-            except Exception as e:
-                logger.error(f"Error fetching requests batch: {e}")
+            all_requests.extend(
+                self.pb.collection(BUNK_REQUESTS).get_full_list(batch=PB_PAGE_SIZE, query_params={"filter": filter_str})
+            )
 
         return all_requests
 

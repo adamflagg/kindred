@@ -32,6 +32,7 @@ from api.services.extractors import (
     is_new_camper,
     is_returning_camper,
 )
+from api.services.reconstruction import who_left
 from api.services.season_pairing import read_picked_sessions, scope_across_seasons
 from api.services.session_lineage_loader import load_lineages_if_picked, load_session_lineages
 from api.services.waitlist_service import DECLINED_STATUSES
@@ -320,16 +321,18 @@ class DrilldownService:
             row.retired_at = retired_at(person)
         return rows
 
-    async def _row_session_ids(
-        self, year: int, sessions: dict[int, Any], row_cm_id: int, scope_session_ids: set[int] | None
-    ) -> set[int]:
+    async def _row_map(self, year: int, sessions: dict[int, Any], scope_session_ids: set[int] | None) -> dict[int, int]:
+        """``lineage_row_map`` over the sessions in scope, as Cancellations, Overview and Waitlist read it."""
+        in_scope = {sid: s for sid, s in sessions.items() if scope_session_ids is None or sid in scope_session_ids}
+        return lineage_row_map(in_scope, await load_session_lineages(self.repo), year)
+
+    @staticmethod
+    def _row_session_ids(sessions: dict[int, Any], row_cm_id: int, row_of: dict[int, int]) -> set[int]:
         """The other sessions on a by-session row of Cancellations or Waitlist, so a bar's list is its row (#3550).
 
-        Those pages put a program's parts on one row and an AG cabin on its parent's (``lineage_row_map``, over the
-        sessions in scope), so a bar's id names the whole row: its AG cabins and every other part with theirs.
+        Those pages put a program's parts on one row and an AG cabin on its parent's (``_row_map``), so a bar's id
+        names the whole row: its AG cabins and every other part with theirs.
         """
-        in_scope = {sid: s for sid, s in sessions.items() if scope_session_ids is None or sid in scope_session_ids}
-        row_of = lineage_row_map(in_scope, await load_session_lineages(self.repo), year)
         return {sid for sid, row in row_of.items() if row == row_cm_id} | find_ag_sessions_for_parent(
             sessions, row_cm_id
         )
@@ -519,9 +522,15 @@ class DrilldownService:
         if compare_year is not None:
             attendees = filter_aged_out_attendees(attendees, persons, effective_pipeline or breakdown_type == "grade")
 
-        filtered_attendees = filter_attendees_by_session(
-            attendees, session_types, session_cm_ids=_within(scope_session_ids, picked_ids)
-        )
+        listed_ids = _within(scope_session_ids, picked_ids)
+        filtered_attendees = filter_attendees_by_session(attendees, session_types, session_cm_ids=listed_ids)
+
+        if cancellations_list:
+            filtered_attendees = who_left(
+                filtered_attendees,
+                await self.repo.fetch_attendees(year, ["enrolled"]),
+                await self._row_map(year, sessions, listed_ids),
+            )
 
         # First Summer Year is read from history, so pre-compute it. Summers at Camp
         # needs nothing extra: it is the person's Years At Camp (decision 36).
@@ -1228,7 +1237,8 @@ class DrilldownService:
             except ValueError:
                 pass
             else:
-                row_ids = await self._row_session_ids(year, sessions, bar_cm_id, scope_session_ids)
+                row_of = await self._row_map(year, sessions, scope_session_ids)
+                row_ids = self._row_session_ids(sessions, bar_cm_id, row_of)
 
         # Build waitlisted groups by person, then filter to summer/requested session types.
         # The "Waitlisted For" column shows all matching sessions a person is waitlisted for,
@@ -1613,23 +1623,21 @@ class DrilldownService:
             picked_ids = await self._picked_by_lineage(year, picked, picked_ids, effective_types)
             scope_session_ids, picked_ids = _within(scope_session_ids, picked_ids), None
 
+        row_of = await self._row_map(year, sessions, scope_session_ids)
+
         # A by-session bar opens cancellation_total with its session as the value (as waitlist_total does)
         bar_cm_id: int | None = None
         row_ids: set[int] = set()
-        moved_within_row: set[int] = set()
         if breakdown_type == "cancellation_total" and breakdown_value != "all":
             try:
                 bar_cm_id = int(breakdown_value)
             except ValueError:
                 pass
             else:
-                row_ids = await self._row_session_ids(year, sessions, bar_cm_id, scope_session_ids)
-                # The bar counts only people who left the row: one still enrolled on any of its sessions moved within
-                # the program, which is no cancellation there (#3550), so the list leaves them out too.
-                for att in enrolled_attendees:
-                    session = get_session_from_expand(att)
-                    if session is not None and int(getattr(session, "cm_id", 0)) in {bar_cm_id, *row_ids}:
-                        moved_within_row.add(int(getattr(att, "person_id", 0)))
+                row_ids = self._row_session_ids(sessions, bar_cm_id, row_of)
+
+        # The cards and the bars count only who left: a move inside a session is no cancellation
+        cancelled_attendees = who_left(cancelled_attendees, enrolled_attendees, row_of)
 
         # Filter cancelled by session: the bar's row, or what is picked
         if bar_cm_id is None:
@@ -1653,7 +1661,11 @@ class DrilldownService:
             prior_status_persons = {
                 int(getattr(record, "person_id", 0))
                 for record in filter_attendees_by_session(
-                    history, session_types, bar_cm_id, row_ids, session_cm_ids=scope_session_ids
+                    who_left(history, enrolled_attendees, row_of),
+                    session_types,
+                    bar_cm_id,
+                    row_ids,
+                    session_cm_ids=scope_session_ids,
                 )
                 if prior_status != "other" or classify_prior_status(getattr(record, "old_status", "") or "") == "other"
             }
@@ -1670,7 +1682,7 @@ class DrilldownService:
 
         for att in cancelled_attendees:
             pid = int(getattr(att, "person_id", 0))
-            if not pid or pid in seen_persons or pid in moved_within_row:
+            if not pid or pid in seen_persons:
                 continue
             seen_persons.add(pid)
 

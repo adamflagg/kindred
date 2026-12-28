@@ -42,6 +42,7 @@ from api.utils.session_metrics import (
     fetch_summer_windows,
     filter_attendees_by_session,
     get_session_from_expand,
+    lineage_row_map,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     session_length,
@@ -65,6 +66,7 @@ from .extractors import (
     is_new_camper,
     summers_at_camp_by_person,
 )
+from .reconstruction import who_left
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
 from .season_pairing import (
     count_campers_once,
@@ -73,6 +75,7 @@ from .season_pairing import (
     season_ran_teens_of_length,
     with_ag,
 )
+from .session_lineage_loader import load_session_lineages
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -177,7 +180,8 @@ class RegistrationService:
         # session, so reuse it rather than issuing an identical second query.
         sessions = await self.repo.fetch_sessions(year, session_types)
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
-        pick = await read_picked_sessions(self.repo, year, sessions_all, session_types, picked)
+        lineages = await load_session_lineages(self.repo)
+        pick = await read_picked_sessions(self.repo, year, sessions_all, session_types, picked, lineages)
         duration_session_ids = resolve_duration_sessions(sessions, picked.duration) if picked.duration else None
 
         # Window-gate the cohort: off-season teens (fall CIT, Feb trips) excluded.
@@ -190,8 +194,12 @@ class RegistrationService:
             restrict_ids = cohort_ids if duration_session_ids is None else cohort_ids & duration_session_ids
         else:
             restrict_ids = duration_session_ids
+        # A move is asked of every session in view: from the picked part of a program to another part is one too
+        rows_ids = restrict_ids
         if pick is not None:
             restrict_ids = pick.ids if restrict_ids is None else restrict_ids & pick.ids
+            if picked.from_another_season(year):
+                rows_ids = restrict_ids
 
         if cutoff is not None:
             # Same point: the records as they stood at the cutoff. Overview's Cancelled counts the
@@ -222,6 +230,13 @@ class RegistrationService:
             cancelled_attendees = cast(list[Any], results[3])
             persons = cast(dict[int, Any], results[4])
             availability_config = cast(list[Any], results[5])
+
+        # Cancelled = left: a move inside a session (its AG cabins, its parts) is none. Asked of every enrolled record,
+        # before the scope below.
+        in_scope = {sid: s for sid, s in sessions.items() if rows_ids is None or sid in rows_ids}
+        cancelled_attendees = who_left(
+            cancelled_attendees, enrolled_attendees, lineage_row_map(in_scope, lineages, year)
+        )
 
         # Filter attendees by session (cohort-gated: off-season teens excluded)
         combined_attendees = filter_attendees_by_session(

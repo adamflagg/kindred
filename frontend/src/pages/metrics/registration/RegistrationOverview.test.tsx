@@ -70,7 +70,9 @@ describe('RegistrationOverview — Total Cancelled note and formatting (decision
     const { container } = render(<RegistrationOverview />)
     const title = screen.getByText('Total Cancelled', { selector: 'p' })
     expect(title.querySelector('sup')?.textContent).toBe('1')
-    expect(screen.getByText(/whose status in CampMinder is Cancelled now/)).toBeInTheDocument()
+    expect(screen.getByText(/whose status in CampMinder is Cancelled now/)).toHaveTextContent(
+      'A camper who only moved inside a session'
+    )
     expect(container.querySelector('sup[title]')).toBeNull()
   })
 

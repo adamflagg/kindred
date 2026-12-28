@@ -25204,7 +25204,7 @@ export type YearMetrics = {
   /**
    * Total Cancelled
    *
-   * Campers whose final status is cancelled this year (same count as Overview)
+   * Campers whose final status is cancelled this year (same count as Overview). One still enrolled in the same session, its all-gender cabin or another part of its program only moved, and is not counted
    */
   total_cancelled?: number
   /**
@@ -25216,7 +25216,7 @@ export type YearMetrics = {
   /**
    * Has Cancellation Data
    *
-   * Whether this year's cancellations were measured. total_cancelled counts campers whose final status is cancelled (decision 10), which every season has, so this is false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%.
+   * Whether this year's cancellations were measured. total_cancelled counts campers whose final status is cancelled and who left (decision 10), which every season has, so this is false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%.
    */
   has_cancellation_data?: boolean
   /**

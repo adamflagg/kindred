@@ -57,21 +57,17 @@ def _fetch_person_labels(cm_ids: list[int], year: int) -> dict[int, Any]:
     a `get_first_list_item` per node. The per-node lookups ran on every
     request, cache hit included, so labelling a cached 356-camper graph cost
     356 sequential round trips. A node with no row is absent, and the caller
-    labels it "Person <id>" exactly as a failed lookup did.
+    labels it "Person <id>". A failed read raises, like the graph's own reads.
 
     Synchronous: callers run it through asyncio.to_thread.
     """
     by_cm_id: dict[int, Any] = {}
     for chunk in batched(cm_ids, 100, strict=False):
         cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk)
-        try:
-            persons = pb.collection(PERSONS).get_full_list(
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"year = {year} && ({cm_id_filter})", "fields": _PERSON_LABEL_FIELDS},
-            )
-        except Exception as e:
-            logger.warning(f"Failed to get person details for {len(chunk)} graph node(s): {e}")
-            continue
+        persons = pb.collection(PERSONS).get_full_list(
+            batch=PB_PAGE_SIZE,
+            query_params={"filter": f"year = {year} && ({cm_id_filter})", "fields": _PERSON_LABEL_FIELDS},
+        )
         for person in persons:
             cm_id = getattr(person, "cm_id", None)
             if cm_id is not None:
@@ -167,18 +163,15 @@ async def get_session_social_graph(
             logger.info(f"Using cached graph for session {session_cm_id}")
             graph = cached_graph
         else:
-            # Check if session has any bunk requests first (bunk_requests uses session_id field)
-            try:
-                requests_check = await asyncio.to_thread(
-                    pb.collection(BUNK_REQUESTS).get_list,
-                    1,
-                    1,  # Just check if any exist
-                    query_params={"filter": f"year = {year} && session_id = {session_cm_id}"},
-                )
-                has_requests = requests_check.total_items > 0
-            except Exception as e:
-                logger.warning(f"Failed to check for bunk requests: {e}")
-                has_requests = False
+            # Check if session has any bunk requests first (bunk_requests uses session_id field).
+            # A failed check is an error like any failed read of the graph, not "no requests".
+            requests_check = await asyncio.to_thread(
+                pb.collection(BUNK_REQUESTS).get_list,
+                1,
+                1,  # Just check if any exist
+                query_params={"filter": f"year = {year} && session_id = {session_cm_id}"},
+            )
+            has_requests = requests_check.total_items > 0
 
             # If no requests exist, return empty graph with explanation
             if not has_requests:

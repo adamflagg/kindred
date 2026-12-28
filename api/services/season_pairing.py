@@ -610,16 +610,24 @@ def picked_in_its_season(
 
 
 async def read_picked_sessions(
-    repo: Any, year: int, season: Mapping[int, Any], session_types: Sequence[str] | None, picked: Picked
+    repo: Any,
+    year: int,
+    season: Mapping[int, Any],
+    session_types: Sequence[str] | None,
+    picked: Picked,
+    lineages: SessionLineages | None = None,
 ) -> PickedSessions | None:
     """The sessions of ``year`` a picked session counts on Overview, Today's headline and Geo, and in the lists behind
     them; None when no session is picked.
 
     Picked in another season, it is what it compares with here (``pick_in_season``). In its own, it is the session
-    itself, and every part of its program when the page asks for them (``all_parts``). ``season`` is all of ``year``.
+    itself, and every part of its program when the page asks for them (``all_parts``). ``season`` is all of ``year``;
+    ``lineages`` are read when they are needed and not given.
     """
-    by_lineage = picked.all_parts or picked.from_another_season(year)
-    lineages = await load_lineages_if_picked(repo, picked) if by_lineage else None
+    if not (picked.all_parts or picked.from_another_season(year)):
+        lineages = None
+    elif lineages is None:
+        lineages = await load_lineages_if_picked(repo, picked)
     pick = picked.made_in(year).session(lineages) if lineages is not None else None
     if pick is not None and pick.year != year:
         return pick_in_season(pick, await repo.fetch_sessions(pick.year, None), season, year)

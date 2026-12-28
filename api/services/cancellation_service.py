@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -27,6 +28,7 @@ from api.services.breakdown_calculator import calculate_percentage, compute_regi
 from api.services.camp_calendar import camp_day, pacific_day
 from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
+from api.services.reconstruction import who_left
 from api.services.same_point import (
     SamePointUnavailableReason,
     read_live_same_point,
@@ -176,17 +178,14 @@ class CancellationService:
         cancelled_attendees = self._filter_to_sessions(cancelled_attendees, valid_session_ids)
         enrolled_attendees = self._filter_to_sessions(enrolled_attendees, enrollment_session_ids)
 
-        # Build enrolled person set, and who holds an enrolled record on each by-session row
-        enrolled_person_ids: set[int] = set()
-        enrolled_on_row: set[tuple[int, int]] = set()
-        for att in enrolled_attendees:
-            pid = getattr(att, "person_id", None)
-            if pid is not None:
-                enrolled_person_ids.add(int(pid))
-                session_info = get_session_from_expand(att)
-                if session_info:
-                    sid = int(getattr(session_info, "cm_id", 0))
-                    enrolled_on_row.add((int(pid), row_of.get(sid, sid)))
+        # Everything below counts who left: a move within a program is no cancellation ("moving within TLI does not count
+        # as a cancel"), on the cards as on the rows. At a same-point cutoff that dates the leaving at their last
+        # cancellation on the row, since until then they still held a part.
+        cancelled_attendees = who_left(cancelled_attendees, enrolled_attendees, row_of)
+
+        enrolled_person_ids = {
+            int(pid) for att in enrolled_attendees if (pid := getattr(att, "person_id", None)) is not None
+        }
 
         # --- Fetch ALL status transitions to cancelled in a single call ---
         # A same-point read uses the changes recorded by the cutoff, and only when the history covers
@@ -206,7 +205,10 @@ class CancellationService:
             )
             # History holds every program's changes. A status before cancelling is one on a session counted here;
             # Re-enrolled is anyone back at a summer or teen session, however they left.
-            all_to_cancelled = self._filter_to_sessions(all_to_cancelled, valid_session_ids)
+            # A move's change is not one: it says nothing about how the camper left another session.
+            all_to_cancelled = who_left(
+                self._filter_to_sessions(all_to_cancelled, valid_session_ids), enrolled_attendees, row_of
+            )
             re_enrolled_history = [
                 r
                 for r in self._filter_to_sessions(back_to_enrolled, enrollment_session_ids)
@@ -263,10 +265,7 @@ class CancellationService:
         cancelled_by_session: dict[int, dict[str, int]] = defaultdict(lambda: dict.fromkeys(session_keys, 0))
 
         # A row counts each person once (#3550), as the summary does: a person cancelled from two parts of one
-        # program, or from an AG cabin and its parent, is one person on that program's row. And only a person who
-        # left the row: one still holding an enrolled record on any of its sessions moved within the program, which is
-        # no cancellation there ("moving within TLI does not count as a cancel"). At a same-point cutoff that dates
-        # the leaving at their last cancellation on the row, since until then they still held a part.
+        # program, or from an AG cabin and its parent, is one person on that program's row.
         seen_per_row: dict[int, set[int]] = defaultdict(set)
         seen_for_summary: set[int] = set()
         summary_has_other: int = 0
@@ -280,7 +279,7 @@ class CancellationService:
             if session_cmid:
                 row = row_of.get(session_cmid, session_cmid)
                 shown = added_to.get(session_cmid, row)
-                if pid not in seen_per_row[shown] and (pid, row) not in enrolled_on_row:
+                if pid not in seen_per_row[shown]:
                     seen_per_row[shown].add(pid)
                     counts = cancelled_by_session[shown]
                     counts["total_cancelled"] += 1
@@ -349,11 +348,12 @@ class CancellationService:
 
         # --- Time-to-cancellation (non-swap records with both dates) ---
         applied_days = await self.applied_days(year, anchor, cancelled_attendees)
-        timing_data = self._compute_timing_stats(cancelled_attendees, seen_for_summary, swap_pids, applied_days)
+        registrations = self._first_registrations(cancelled_attendees, applied_days)
+        timing_data = self._compute_timing_stats([days for pid, days in registrations.items() if pid not in swap_pids])
 
         # --- Registration month breakdown ---
         by_registration_month = self._compute_registration_month_breakdown(
-            cancelled_attendees, seen_for_summary, applied_days
+            applied for applied, _cancelled in registrations.values()
         )
 
         # Re-enrolled follows the session, length and view picked, as its list does: whoever re-enrolled and is
@@ -539,29 +539,33 @@ class CancellationService:
         return (sorted_values[n // 2 - 1] + sorted_values[n // 2]) / 2.0
 
     @classmethod
-    def _compute_timing_stats(
-        cls,
-        cancelled_attendees: list[Any],
-        seen_for_summary: set[int],
-        swap_pids: set[int],
-        applied_days: dict[tuple[int, int], date | None],
-    ) -> dict[str, Any]:
-        """Compute time-to-cancellation statistics for non-swap cancelled records.
+    def _first_registrations(
+        cls, cancelled_attendees: list[Any], applied_days: dict[tuple[int, int], date | None]
+    ) -> dict[int, tuple[date, date | None]]:
+        """Each camper's (day applied, day cancelled). One who cancelled two sessions is read by the registration they
+        sent in first (owner, 2026-12-28), whichever record comes first: the day their row in the camper list shows."""
+        first: dict[int, tuple[date, date | None]] = {}
+        for att in cancelled_attendees:
+            pid = int(getattr(att, "person_id", 0))
+            applied = applied_days.get(cls.application_of(att))
+            if not pid or not applied:
+                continue
+            days = (applied, pacific_day(getattr(att, "enrollment_date", None)))
+            # Two sent in on one day: the one cancelled first
+            if pid not in first or (days[0], days[1] or date.max) < (first[pid][0], first[pid][1] or date.max):
+                first[pid] = days
+        return first
+
+    @classmethod
+    def _compute_timing_stats(cls, registrations: Iterable[tuple[date, date | None]]) -> dict[str, Any]:
+        """Compute time-to-cancellation statistics from each camper's (day applied, day cancelled).
 
         Returns dict with 'avg', 'median', and 'buckets' keys.
         """
         days_list: list[int] = []
-        seen: set[int] = set()
 
-        for att in cancelled_attendees:
-            pid = int(getattr(att, "person_id", 0))
-            if not pid or pid not in seen_for_summary or pid in swap_pids or pid in seen:
-                continue
-            seen.add(pid)
-
-            applied = applied_days.get(cls.application_of(att))
-            cancelled = pacific_day(getattr(att, "enrollment_date", None))
-            if not applied or not cancelled:
+        for applied, cancelled in registrations:
+            if not cancelled:
                 continue
 
             days = (cancelled - applied).days
@@ -596,27 +600,12 @@ class CancellationService:
 
         return {"avg": round(avg_days, 1), "median": round(median_days, 1), "buckets": buckets}
 
-    @classmethod
-    def _compute_registration_month_breakdown(
-        cls,
-        cancelled_attendees: list[Any],
-        seen_for_summary: set[int],
-        applied_days: dict[tuple[int, int], date | None],
-    ) -> list[RegistrationMonthBreakdown]:
-        """Group cancellations by the month the camper applied."""
+    @staticmethod
+    def _compute_registration_month_breakdown(applied_days: Iterable[date]) -> list[RegistrationMonthBreakdown]:
+        """Group cancelled campers by the month they applied."""
         month_counts: dict[str, int] = {}
-        seen: set[int] = set()
 
-        for att in cancelled_attendees:
-            pid = int(getattr(att, "person_id", 0))
-            if not pid or pid not in seen_for_summary or pid in seen:
-                continue
-            seen.add(pid)
-
-            applied = applied_days.get(cls.application_of(att))
-            if not applied:
-                continue
-
+        for applied in applied_days:
             month_key = applied.strftime("%b %Y")
             month_counts[month_key] = month_counts.get(month_key, 0) + 1
 

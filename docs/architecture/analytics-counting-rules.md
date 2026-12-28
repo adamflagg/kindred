@@ -55,6 +55,22 @@ cancellations, or that compares one season with another.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
 - A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
 
+### Cancelled in detail
+
+- **Only a camper who left counts** (owner, 2026-12-28). One still enrolled on the same row (`lineage_row_map`: a session with its
+  all-gender cabins, or the parts of one program) only moved inside it. That is no cancellation on any card, chart, rate or list, in any
+  season, on both sides of a comparison: `who_left` in `api/services/reconstruction.py`. A camper who moved in one session and also left
+  another counts, for the one they left. `tests/unit/api/test_enrolled_agreement.py` holds every page to it.
+- On a past day this asks who was enrolled on that day: a camper who had left the all-gender cabin by then and joined the other cabins
+  later counts as cancelled on the days between, on Registration > Cancellations and Overview.
+- With a length picked, a row holds only the sessions of that length, as on Velocity: a camper who moved to a part of another length
+  counts as cancelled in that view.
+- **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
+  camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
+- **A camper who cancelled two sessions has one registration day, the earlier one** (owner, 2026-12-28), in the registration months and
+  in the days to cancellation, which run to that registration's own cancellation. The camper list shows the same Registered day;
+  its Cancelled day is the first of the two cancellations.
+
 ## Comparing seasons
 
 - **Both sides use the same rule.** Never compare this year's enrolled campers with last year's applicants. The gap is small most of the

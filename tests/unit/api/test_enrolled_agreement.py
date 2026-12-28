@@ -6,6 +6,7 @@ shown, let in off the waitlist, cancelled in the evening, in two sessions, and n
 day and on the day after each opening, where a page of its own would drift first.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -20,7 +21,23 @@ from api.services.retention_service import RetentionService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.utils.session_metrics import Picked
-from tests.unit.api.test_velocity_enrolled import AG, CAMP, S1, S2, SESSIONS, STARTS, Charges, Records, _app, _on, _repo
+from tests.unit.api.test_velocity_enrolled import (
+    AG,
+    CAMP,
+    FIRST,
+    NORTH,
+    S1,
+    S2,
+    SECOND,
+    SESSIONS,
+    SOUTH,
+    STARTS,
+    Charges,
+    Records,
+    _app,
+    _on,
+    _repo,
+)
 
 OPENS = {"priority_reg_date": 0, "early_reg_date": 7, "open_reg_date": 14}
 CANCELLED = 32
@@ -172,9 +189,11 @@ async def test_a_length_is_one_count_on_every_by_length_table(day: int) -> None:
     }
 
 
-async def _cancelled_per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
+async def _cancelled_per_session(
+    year: int, day: int, season: Callable[[int], list[Any]] = _season
+) -> dict[str, dict[int, int | None]]:
     """Each page's cancelled count for ``year``, looked at on 2027's registration day ``day``."""
-    repo, today = _served({2027: _season(2027), 2026: _season(2026)}), STARTS[2027] + timedelta(days=day)
+    repo, today = _served({2027: season(2027), 2026: season(2026)}), STARTS[2027] + timedelta(days=day)
     live = year == 2027
     ask: dict[str, Any] = {"same_point_of": None if live else 2027, "today": today}
     counts: dict[str, dict[int, int | None]] = {page: {} for page in CANCELLED_PAGES}
@@ -210,6 +229,54 @@ async def test_who_had_cancelled_last_year_by_the_same_day_is_one_count(day: int
 @pytest.mark.asyncio
 async def test_who_has_cancelled_this_year_is_one_count() -> None:
     assert await _cancelled_per_session(2027, 21) == {key: {S1: 1, S2: 0} for key in CANCELLED_PAGES}
+
+
+def _season_of_moves(year: int) -> list[Any]:
+    """On day 8 of ``year`` three campers leave Session 2's all-gender cabin, and one leaves half of a session in two."""
+    half, other_half = (NORTH, SOUTH) if year == 2027 else (FIRST, SECOND)
+    apps = [
+        _app(1, 0, 8, sid=AG, year=year, status_id=CANCELLED),
+        _app(1, 0, 8, sid=S2, year=year),  # into its other cabins
+        _app(2, 0, 8, sid=AG, year=year, status_id=CANCELLED),
+        _app(2, 0, 8, sid=S2, year=year),  # the same, and out of Session 1 too
+        _app(2, 0, 8, sid=S1, year=year, status_id=CANCELLED),
+        _app(3, 0, 8, sid=AG, year=year, status_id=CANCELLED),  # gone from camp
+        _app(4, 0, 8, sid=half, year=year, status_id=CANCELLED),
+        _app(4, 0, 8, sid=other_half, year=year),  # into the other half
+    ]
+    for app in apps:
+        app.expand["session"] = SESSIONS[year][app.expand["session"].cm_id]
+    return apps
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("year", "day", "left"), [(2026, 7, 0), (2026, 8, 1), (2026, 21, 1), (2027, 21, 1)])
+async def test_a_move_inside_a_session_is_a_cancellation_on_no_page(year: int, day: int, left: int) -> None:
+    """Session 1 lost one camper and Session 2 one: the two who only changed cabins there are still its campers."""
+    assert await _cancelled_per_session(year, day, _season_of_moves) == {
+        page: {S1: left, S2: left} for page in CANCELLED_PAGES
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", [2026, 2027])
+async def test_the_whole_summer_counts_only_who_left(year: int) -> None:
+    """Four campers hold a cancelled record. Two of them left something: one Session 1, one the summer."""
+    repo = _served({2027: _season_of_moves(2027), 2026: _season_of_moves(2026)})
+    ask: dict[str, Any] = {
+        "same_point_of": None if year == 2027 else 2027,
+        "today": STARTS[2027] + timedelta(days=21),
+    }
+    overview = await RegistrationService(repo).calculate_registration(year, CAMP, **ask)
+    page = await CancellationService(repo).calculate_cancellations(year, CAMP, **ask)
+    trends = (await HistoricalService(repo).calculate_historical_trends([2026, 2027], CAMP)).years
+    season = next(row for row in trends if row.year == year)
+    assert (overview.total_cancelled, page.total_cancelled, season.total_cancelled) == (2, 2, 2)
+    # Enrolled: the two in Session 2's other cabins and the one in the other half. Cancel % is 2 of 5.
+    assert (season.total_enrolled, season.cancellation_rate) == (3, 40.0)
+    assert (page.has_other_sessions, page.no_other_sessions) == (1, 1)
+    assert (page.session_swap_count, page.true_departure_count) == (1, 1)
+    assert sum(row.total_cancelled for row in page.by_session) == 2
 
 
 @pytest.mark.asyncio
