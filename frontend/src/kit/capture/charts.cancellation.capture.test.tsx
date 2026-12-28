@@ -21,8 +21,8 @@ const data = {
   total_re_enrolled: 7,
   session_swap_count: 30,
   true_departure_count: 70,
-  avg_days_to_cancellation: 97.5,
-  median_days_to_cancellation: 102,
+  avg_days_to_cancellation: 59.5,
+  median_days_to_cancellation: 64,
   time_to_cancellation_buckets: [
     { label: '0-7 days', count: 12, percentage: 12 },
     { label: '8-30 days', count: 40, percentage: 40 },
