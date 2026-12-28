@@ -49,7 +49,11 @@ const syncStatusSpy = vi.fn((_opts?: unknown): { data: SyncStatusResponse | null
 // bunk-notes line beside it still does, and so does everything else in the nav.
 vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
   ...(await importActual<typeof import('../hooks/useSyncStatusAPI')>()),
-  useSyncStatusAPI: (...args: unknown[]) => syncStatusSpy(...args),
+  // The server names its seasons in every answer, and Summer's bar asks for the viewed one's own runs by them.
+  useSyncStatusAPI: (...args: unknown[]) => {
+    const { data } = syncStatusSpy(...args)
+    return { data: data && { _configured_year: 2026, ...data }, refetch: vi.fn() }
+  },
 }))
 
 // 0 is the year before the season is known

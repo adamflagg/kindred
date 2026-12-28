@@ -8,8 +8,7 @@
  */
 
 import { useState, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Bug, GitGraph, ArrowLeft, Plus } from 'lucide-react'
 import { DebugTabs } from '../../components/debug/DebugTabs'
 import { PageTitle } from '../../kit/PageTitle'
@@ -34,10 +33,12 @@ import {
 } from '../../components/pipeline-debug/types'
 import { EmptyPanel, StateLine } from '../../kit/States'
 import { KIT_BTN2, KIT_QUIET_LINK_CELL } from '../../kit/tokens'
+import { keepSeason } from '../../utils/programUrls'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
   const navigate = useNavigate()
+  const { search } = useLocation()
   const year = useYear()
 
   // Batch view state
@@ -77,9 +78,9 @@ export default function PipelineDebugPage() {
 
   const handleRowClick = useCallback(
     (clickedTraceId: string) => {
-      void navigate(`/summer/debug/pipeline/${clickedTraceId}`)
+      void navigate(keepSeason(`/summer/debug/pipeline/${clickedTraceId}`, search))
     },
-    [navigate]
+    [navigate, search]
   )
 
   const handleStageSelect = useCallback((stage: PipelineStage) => {
@@ -110,13 +111,13 @@ export default function PipelineDebugPage() {
         {
           onSuccess: (result) => {
             if (result.trace_id) {
-              void navigate(`/summer/debug/pipeline/${result.trace_id}`)
+              void navigate(keepSeason(`/summer/debug/pipeline/${result.trace_id}`, search))
             }
           },
         }
       )
     },
-    [traceId, traceQuery.data, runFromPhase, navigate]
+    [traceId, traceQuery.data, runFromPhase, navigate, search]
   )
 
   /** Run From Here: cascade from phase through remaining phases (dry-run only). */
@@ -139,13 +140,13 @@ export default function PipelineDebugPage() {
         {
           onSuccess: (result) => {
             if (result.trace_id) {
-              void navigate(`/summer/debug/pipeline/${result.trace_id}`)
+              void navigate(keepSeason(`/summer/debug/pipeline/${result.trace_id}`, search))
             }
           },
         }
       )
     },
-    [traceId, traceQuery.data, runFromPhase, navigate]
+    [traceId, traceQuery.data, runFromPhase, navigate, search]
   )
 
   /** New Trace: run the full pipeline for selected original requests. */
@@ -163,13 +164,13 @@ export default function PipelineDebugPage() {
           onSuccess: (result) => {
             setIsNewTraceOpen(false)
             if (result.trace_id) {
-              void navigate(`/summer/debug/pipeline/${result.trace_id}`)
+              void navigate(keepSeason(`/summer/debug/pipeline/${result.trace_id}`, search))
             }
           },
         }
       )
     },
-    [runFullTrace, navigate, year]
+    [runFullTrace, navigate, search, year]
   )
 
   // Drill-down view
@@ -189,7 +190,7 @@ export default function PipelineDebugPage() {
                 <span className="ml-2">
                   {traceQuery.data.source_field} —{' '}
                   <Link
-                    to={`/camper/${traceQuery.data.requester_cm_id}`}
+                    to={keepSeason(`/camper/${traceQuery.data.requester_cm_id}`, search)}
                     className="text-primary hover:underline"
                   >
                     {traceQuery.data.trace_data.pre_phase1.requester_info.name}
@@ -209,7 +210,7 @@ export default function PipelineDebugPage() {
                 onClick={() => {
                   setSelectedStage(STAGE_ORDER[0] as PipelineStage)
                   setStalePhases(new Set())
-                  void navigate('/summer/debug/pipeline')
+                  void navigate(keepSeason('/summer/debug/pipeline', search))
                 }}
                 className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-1.5 px-3`}
               >
@@ -255,7 +256,7 @@ export default function PipelineDebugPage() {
                 activeIntentIndex={activeIntentIndex}
                 onViewAllTraces={() => {
                   setFilters({})
-                  void navigate('/summer/debug/pipeline')
+                  void navigate(keepSeason('/summer/debug/pipeline', search))
                 }}
                 onReprocess={() => {
                   runFullTrace.mutate({

@@ -22,6 +22,7 @@ import { ResolveDialog } from './ResolveDialog'
 import { MergeDialog } from './MergeDialog'
 import { SavedNamesPanel } from './SavedNamesPanel'
 import { useYear } from '../../../hooks/useCurrentYear'
+import { keepSeason } from '../../../utils/programUrls'
 
 interface ResolveDialogState {
   open: boolean
@@ -98,9 +99,9 @@ export function GeoManagementPage() {
   // Default redirect
   useEffect(() => {
     if (location.pathname === basePath || location.pathname === `${basePath}/`) {
-      void navigate(`${basePath}/cities`, { replace: true })
+      void navigate(keepSeason(`${basePath}/cities`, location.search), { replace: true })
     }
-  }, [location.pathname, navigate, basePath])
+  }, [location.pathname, location.search, navigate, basePath])
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col">
@@ -113,7 +114,7 @@ export function GeoManagementPage() {
               <PageTab
                 key={tab.id}
                 look="sub"
-                to={`${basePath}/${tab.slug}`}
+                to={keepSeason(`${basePath}/${tab.slug}`, location.search)}
                 active={isActive}
                 data-active={isActive}
                 icon={tab.icon}

@@ -355,7 +355,7 @@ function App() {
                             <Route path="debug">
                               <Route
                                 index
-                                element={<Navigate to="/summer/debug/pipeline" replace />}
+                                element={<SeasonRedirect to="/summer/debug/pipeline" />}
                               />
                               <Route
                                 path="pipeline"
@@ -383,7 +383,7 @@ function App() {
                               />
                               <Route
                                 path="prompts"
-                                element={<Navigate to="/summer/debug/parse-analysis" replace />}
+                                element={<SeasonRedirect to="/summer/debug/parse-analysis" />}
                               />
                               <Route
                                 path="parse-analysis"

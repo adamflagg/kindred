@@ -183,6 +183,18 @@ describe('ManageLayout tab bar', () => {
     expect(syncLink).not.toHaveClass('bg-primary')
   })
 
+  it('every tab keeps the season of the address', () => {
+    renderAt('/manage/geo?year=2025')
+    expect(screen.getAllByRole('link').map((tab) => tab.getAttribute('href'))).toEqual([
+      '/manage/geo?year=2025',
+      '/manage/registration?year=2025',
+      '/manage/lineage?year=2025',
+      '/manage/sheets?year=2025',
+      '/manage/sync?year=2025',
+      '/manage/audit?year=2025',
+    ])
+  })
+
   it('tab links point at the right paths', () => {
     renderAt('/manage/geo')
     expect(screen.getByRole('link', { name: /Geo Data/i })).toHaveAttribute('href', '/manage/geo')

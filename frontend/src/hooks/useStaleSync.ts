@@ -1,6 +1,6 @@
 /**
  * The minute clock the "Enrollments synced …" chip ages by, and the one re-read of a sync status that has
- * gone stale in the cache (components/metrics/AnalyticsFreshness.tsx).
+ * gone stale in the cache (components/metrics/AnalyticsFreshness.tsx, components/SummerFreshness.tsx).
  */
 import { useEffect, useState } from 'react'
 import { freshnessRun, parseSyncTime } from '../utils/syncFreshness'
@@ -26,8 +26,8 @@ export function useMinuteClock(): number {
 /** Past this age a known sync is old enough that the status in the cache may simply have missed one. */
 const STALE_REFETCH_AFTER_MS = 65 * MINUTE_MS
 
-/** The run time already re-read for, per season: one refetch per stale run time, however many callers. */
-const refetchedFor = new Map<number, string>()
+/** The run time already re-read for, per job and season: one refetch per stale run time, however many callers. */
+const refetchedFor = new Map<string, string>()
 
 /** Tests only. */
 export function forgetStaleRefetches(): void {
@@ -41,16 +41,24 @@ export function forgetStaleRefetches(): void {
  * run. It is dated by the latest finished run, not by `at` (the last success): after a failed run the
  * success time never moves, so a guard on it would pin the tab and the next good run would never reach
  * it. If no run has happened since, the time does not change, so the amber stands and nothing polls.
+ *
+ * `job` is the hourly job the caller's line dates by: Analytics' enrollments, or Summer's assignments.
  */
-export function useStaleSyncRefetch(year: number, at: string | null, now: number): void {
+export function useStaleSyncRefetch(
+  year: number,
+  at: string | null,
+  now: number,
+  job: 'attendees' | 'bunk_assignments' = 'attendees'
+): void {
   const season = useViewedSeasonSyncStatus(year)
   const refetch = season.kind === 'synced' ? season.refetch : null
   const scoped = season.kind === 'synced' ? (season.scoped as Partial<SyncStatusResponse>) : null
-  const lastRun = freshnessRun(scoped?.attendees)?.end_time ?? at
+  const lastRun = freshnessRun(scoped?.[job])?.end_time ?? at
+  const key = `${job}:${year}`
   useEffect(() => {
-    if (lastRun == null || refetch == null || refetchedFor.get(year) === lastRun) return
+    if (lastRun == null || refetch == null || refetchedFor.get(key) === lastRun) return
     if (now - parseSyncTime(lastRun) <= STALE_REFETCH_AFTER_MS) return
-    refetchedFor.set(year, lastRun)
+    refetchedFor.set(key, lastRun)
     refetch()
-  }, [year, lastRun, now, refetch])
+  }, [key, lastRun, now, refetch])
 }

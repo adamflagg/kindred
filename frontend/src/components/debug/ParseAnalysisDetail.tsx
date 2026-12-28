@@ -34,6 +34,8 @@ import { KIT_BAND, KIT_BTN, KIT_CARD_HEADING } from '../../kit/tokens'
 interface ParseAnalysisDetailProps {
   camperName: string | null
   camperCmId: number | null
+  /** The season on screen, which the camper's page opens in. */
+  year?: number
   fields: FieldParseResult[]
   parseResults: Array<DualSourceParseResult | null>
   isLoading?: boolean
@@ -176,6 +178,7 @@ function FieldRow({
 export function ParseAnalysisDetail({
   camperName,
   camperCmId,
+  year,
   fields,
   parseResults,
   isLoading,
@@ -248,7 +251,7 @@ export function ParseAnalysisDetail({
           <h3 className={KIT_CARD_HEADING}>
             {camperCmId ? (
               <a
-                href={`/camper/${camperCmId}`}
+                href={`/camper/${camperCmId}${year === undefined ? '' : `?year=${year}`}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-forest-600 dark:hover:text-forest-400 transition-colors"

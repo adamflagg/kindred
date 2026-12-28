@@ -36,4 +36,22 @@ describe('DebugTabs', () => {
     const solverTab = screen.getByRole('link', { name: /solver stats/i })
     expect(solverTab.textContent?.toLowerCase()).not.toContain('new')
   })
+
+  it.each([
+    ['/summer/debug/pipeline?year=2025', '?year=2025'],
+    ['/summer/debug/pipeline', ''],
+  ])('keeps the season of the address on every tab: %s', (address, season) => {
+    render(
+      <MemoryRouter initialEntries={[address]}>
+        <DebugTabs />
+      </MemoryRouter>
+    )
+    expect(screen.getAllByRole('link').map((tab) => tab.getAttribute('href'))).toEqual([
+      `/summer/debug/parse-analysis${season}`,
+      `/summer/debug/prompt-editor${season}`,
+      `/summer/debug/pipeline${season}`,
+      `/summer/debug/solver${season}`,
+    ])
+    expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('aria-current', 'page')
+  })
 })
