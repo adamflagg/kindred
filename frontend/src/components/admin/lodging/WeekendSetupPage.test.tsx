@@ -6,8 +6,9 @@
  * noticed. Every section now has a case, including `status` (kindred#2092).
  */
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MANAGE_TABS } from '../../../config/manageTabs'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
@@ -60,6 +61,39 @@ describe('who can open it, and where', () => {
     // #1893: lodging left /admin entirely, with no redirect. Nothing in
     // MANAGE_TABS should ever point back under /admin either.
     expect(MANAGE_TABS.some((t) => t.path.startsWith('/admin'))).toBe(false)
+  })
+})
+
+describe('coming from a board that is scrolled down (its tabs and notes stay in view)', () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  beforeEach(() => scrollTo.mockClear())
+
+  const go = async (name: string) => userEvent.click(screen.getByRole('link', { name }))
+  const renderBoard = () =>
+    render(
+      <MemoryRouter initialEntries={['/weekend/1000001/housing']}>
+        <Routes>
+          <Route
+            path="/weekend/1000001/housing"
+            element={<Link to="/weekend/setup/unresolved">3 cabin names need mapping</Link>}
+          />
+          <Route path="/weekend/setup/:section" element={<WeekendSetupPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+  it('opens at the top, and its own tabs leave the page where it is', async () => {
+    renderBoard()
+    await go('3 cabin names need mapping')
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' })
+    await go('Units')
+    expect(scrollTo).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Back, Forward and a reload to the browser', async () => {
+    renderAt('/weekend/setup/unresolved')
+    await go('Units')
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 })
 

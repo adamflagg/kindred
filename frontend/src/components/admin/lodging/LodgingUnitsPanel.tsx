@@ -137,12 +137,10 @@ export function LodgingUnitsPanel({ cabinsToMeasure = NO_CABINS }: LodgingUnitsP
   // Opened for a cabin: bring the first one into view, once per address, so a later read of the list never pulls the
   // page back. After the areas, which decide where each row stands.
   const tableRef = useRef<HTMLTableElement>(null)
-  const shownFor = useRef('')
   const asked = cabinsToMeasure.join('\n')
   const listed = unitsQuery.isSuccess && !areasQuery.isLoading
   useEffect(() => {
-    if (!listed || shownFor.current === asked) return
-    shownFor.current = asked
+    if (!listed || asked === '') return
     tableRef.current?.querySelector('tr[data-to-measure]')?.scrollIntoView({ block: 'center' })
   }, [asked, listed])
 

@@ -403,7 +403,7 @@ export const entries: KitEntry[] = [
     note: 'a note that opens the place where it is put right',
     specimen: () => (
       <TabRowFigure small>
-        <TabRowNoteLink to="/weekend/setup">3 cabin names need mapping</TabRowNoteLink>
+        <TabRowNoteLink to="/">3 cabin names need mapping</TabRowNoteLink>
       </TabRowFigure>
     ),
   },
