@@ -61,8 +61,8 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         - Efficient edge deduplication
         - Rounded decimal values
 
-        A failed read raises, as in ``build_bunk_graph``: callers cache what this returns,
-        and a session without campers, requests or cabins would be believed.
+        A failed read raises: callers cache what this returns, and a session without
+        campers, requests or cabins would be believed.
         """
         logger.info(
             f"Building optimized social graph for session {session_cm_id}, year {year}"

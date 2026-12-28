@@ -365,6 +365,24 @@ def test_friends_in_other_cabins_that_could_not_be_read_are_an_error_not_nobody(
     assert [(n["id"], n["bunk_name"]) for n in graph["cross_scope_nodes"]] == [(QUIANA, "AG-8")]
 
 
+def test_names_that_could_not_be_read_are_an_error_not_person_1(camp: FakeCamp, client: TestClient) -> None:
+    """Names are read again for a graph that is kept already. A failed read drew every camper as "Person 1"."""
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(QUIANA, MAIN, GIRLS_CABIN)
+    camp.ask(PILAR, QUIANA, MAIN)
+    names = {PILAR: "Pilar Birdsong", QUIANA: "Quiana Voss"}
+    reads = [lambda: _tab(client), lambda: _graph(client, bunk=GIRLS_CABIN)]
+    assert [{n["id"]: n["name"] for n in read()["nodes"]} for read in reads] == [names, names]
+
+    camp.unreadable = "persons"
+    for read in reads:
+        with pytest.raises(TimeoutError):
+            read()
+    camp.unreadable = ""
+
+    assert [{n["id"]: n["name"] for n in read()["nodes"]} for read in reads] == [names, names]
+
+
 def test_a_session_nobody_asked_anything_in_still_says_so(camp: FakeCamp, client: TestClient) -> None:
     camp.place(PILAR, MAIN, GIRLS_CABIN)
 
