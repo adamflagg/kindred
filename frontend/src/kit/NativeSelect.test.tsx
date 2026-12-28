@@ -9,7 +9,6 @@ const sorted = (s: string) => s.split(/\s+/).filter(Boolean).sort()
 /** [look, select classes] copied from the call sites as they are today. */
 const LOOKS_TODAY: Array<[NativeSelectLook, string]> = [
   ['field', KIT_FIELD_SELECT],
-  ['chartZoom', 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs'],
   [
     'compareYear',
     'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',
@@ -71,7 +70,7 @@ describe('NativeSelect', () => {
 
   it('renders the select bare, with no wrapper', () => {
     const { container } = render(
-      <NativeSelect look="chartZoom">
+      <NativeSelect look="compareYear">
         <option>a</option>
       </NativeSelect>
     )

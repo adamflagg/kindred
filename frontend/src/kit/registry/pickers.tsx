@@ -228,13 +228,6 @@ export const entries: KitEntry[] = [
     'Every native select beside a field, in the field dress until it is a Picker.'
   ),
   native(
-    'picker.native-chart-zoom',
-    'chartZoom',
-    ['pages/metrics/trends/VelocityPage.tsx', 'pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['picker.native-compare-year'],
-    'Captured native select look chartZoom.'
-  ),
-  native(
     'picker.native-compare-year',
     'compareYear',
     ['components/metrics/CompareYearSelector.tsx'],

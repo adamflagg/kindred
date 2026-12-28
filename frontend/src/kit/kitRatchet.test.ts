@@ -43,7 +43,7 @@ describe('countHits', () => {
   })
 
   it('counts a captured NativeSelect use as a native select', () => {
-    expect(countHits('nativeSelect', '<NativeSelect look="chartZoom">', 'a.tsx')).toBe(1)
+    expect(countHits('nativeSelect', '<NativeSelect look="compareYear">', 'a.tsx')).toBe(1)
     expect(countHits('nativeSelect', '<NativeSelect\n  look="x"/>', 'a.tsx')).toBe(1)
   })
 
