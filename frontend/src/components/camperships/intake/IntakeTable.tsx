@@ -746,6 +746,8 @@ export function IntakeTable({
         header: 'CampMinder aid',
         width: 118,
         align: 'right',
+        // To the cent: staff match it to CampMinder. The asks beside it are the family's own, in whole dollars.
+        totalFormat: 'exact-money',
         mark: marks.campminder,
         value: onRow(
           (r) => ((r.campminder_aid ?? []).length === 0 ? null : allAid(r)),
@@ -764,9 +766,9 @@ export function IntakeTable({
             (r.campminder_aid ?? []).length === 0 ? (
               DASH
             ) : amberAid(r) > 0 && !closed ? (
-              <Money value={amberAid(r)} className={AMBER} />
+              <Money exact value={amberAid(r)} className={AMBER} />
             ) : (
-              <Money value={allAid(r)} />
+              <Money exact value={allAid(r)} />
             ),
           () => DASH
         ),
@@ -781,7 +783,7 @@ export function IntakeTable({
           if (closed) return undefined
           const sum = list.reduce((s, r) => s + Math.round(gridAmberAid(r) * 100), 0) / 100
           return sum > 0
-            ? `${formatMoney(sum)} of CampMinder aid on no request in this list: shown, never counted`
+            ? `${formatExactMoney(sum)} of CampMinder aid on no request in this list: shown, never counted`
             : undefined
         },
       },

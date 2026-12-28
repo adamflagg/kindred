@@ -28,6 +28,7 @@ import type {
   FormResponseOut,
   LinkCandidatesOut,
   LinkCandidateOut,
+  LinkRequestOut,
   MatchSignal,
 } from './intakeTypes'
 import { tinyName, wordsOr, type SessionIndex } from './intakeModel'
@@ -91,8 +92,12 @@ export function LinkResponseEditor({
   /** The page's season: the one the response is matched against and searched in, whenever it was sent. */
   year: number
   names: SessionIndex
-  /** The person, and where their request goes (`request_session_cm_ids`). */
-  onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
+  /** The person, where their request goes (`request_session_cm_ids`), and the one they already had, if any. */
+  onLink: (
+    personCmId: number,
+    requestSessions: readonly number[],
+    has?: LinkRequestOut
+  ) => Promise<unknown>
   onCancel: () => void
   /** Someone else: a name, birthdate or CampMinder id among this season's registrations. */
   search: (query: string) => Promise<readonly LinkCandidateOut[]>
@@ -150,7 +155,11 @@ export function LinkResponseEditor({
     setSaving(true)
     setError(null)
     try {
-      await onLink(picked.person_cm_id, picked.request_session_cm_ids ?? [])
+      await onLink(
+        picked.person_cm_id,
+        picked.request_session_cm_ids ?? [],
+        ...(picked.request == null ? [] : [picked.request])
+      )
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't link the response")
     } finally {

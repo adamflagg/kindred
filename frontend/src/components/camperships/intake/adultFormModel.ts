@@ -17,6 +17,7 @@ import type {
   GoogleFormStatusOut,
   IgnoreKind,
   LinkCandidatesOut,
+  LinkRequestOut,
   MatchSignal,
   SupersededOut,
 } from './intakeTypes'
@@ -610,7 +611,8 @@ export function lastReadWords(
   if (trouble !== null)
     return { text: `⚠ ${trouble.slot}`, title: `${trouble.lead} ${trouble.next}`, tone: 'warn' }
   return {
-    text: `Last read from Google: ${formatCampTime(g.last_pulled_at)}`,
+    // Short, so the time is never cut on the one-row toolbar: the title says from where, and the day.
+    text: `Last read ${formatCampTime(g.last_pulled_at)}`,
     title: `Adult aid form last read from Google ${formatCampDateTime(g.last_pulled_at)}. The dashboard reads it every hour.`,
     tone: 'muted',
   }
@@ -711,8 +713,54 @@ export function preselected(candidates: readonly FormCandidateOut[]): number | n
   return best.length === 1 ? (best[0]?.person_cm_id ?? null) : null
 }
 
+/** "WW request", or "request" while its session is unclear. */
+const requestOf = (r: LinkRequestOut, names: SessionIndex) =>
+  r.session_cm_id === 0 ? 'request' : `${tinyName(r.session_cm_id, names)} request`
+const askWords = (ask: number | null | undefined, money: typeof formatMoney) =>
+  ask == null ? 'an unknown ask' : money(ask)
+
 /**
- * What linking does, one effect per line. The request's session is the server's own answer for this person
+ * What linking does to the request the person already has: the outcome and both amounts are the server's own
+ * (`LinkCandidateOut.request`), read off the rebuild's rules.
+ */
+function secondFormEffect(
+  r: FormResponseOut,
+  name: string,
+  has: LinkRequestOut,
+  names: SessionIndex
+): FormEffect {
+  const theirs = `${name}'s ${requestOf(has, names)}`
+  const money = moneyApart([has.ask, has.ask_after, r.ask])
+  const now = askWords(has.ask, money)
+  switch (has.if_linked) {
+    case 'repriced':
+      return {
+        sym: 'ok',
+        lead:
+          has.ask === has.ask_after
+            ? `${theirs} still asks ${now}`
+            : `Changes ${theirs} from ${now} to ${askWords(has.ask_after, money)}`,
+        then: '→ priced from this form, not their earlier one',
+      }
+    case 'kept':
+      return {
+        sym: 'hand',
+        lead: `Keeps ${theirs} as decided, asking ${now}`,
+        then: `→ this form asks ${askWords(r.ask, money)}: flagged, not applied, until Mark Reviewed`,
+      }
+    case 'unchanged':
+      return { sym: 'info', lead: '', rest: `${theirs} doesn't change: it asks ${now}` }
+    case 'second':
+      return {
+        sym: 'hand',
+        lead: `Makes a second ${requestOf(has, names)} for ${name}, asking ${askWords(r.ask, money)}`,
+        then: `→ the one they have asks ${now}. One of the two waits as a possible duplicate`,
+      }
+  }
+}
+
+/**
+ * What linking does, one effect per line. Someone who already has a request for the weekend reads only what changes. The request's session is the server's own answer for this person
  * (`request_session_cm_ids`, the rule intake's rebuild uses), so the screen never promises one the rebuild won't make.
  */
 export function linkEffects(
@@ -795,6 +843,11 @@ export function linkEffects(
       lead: 'Undoes the ignore',
       then: `→ it leaves Ignored; the log keeps ${who(r.ignored_by)}'s ignore and your link`,
     })
+  if (pick.request != null) {
+    out.push(secondFormEffect(r, wordsOr(pick.camper_name, 'them'), pick.request, names))
+    if (held !== null) out.push(unlinkEffect(r, held))
+    return out
+  }
   out.push({
     sym: 'ok',
     lead: `Links the response to ${wordsOr(pick.camper_name, 'them')}`,
@@ -827,16 +880,39 @@ export function linkEffects(
   return out
 }
 
-/** The toolbar's words once linked: what became of the request, as the effects said (`request_session_cm_ids`). */
-export function linkedWords(r: FormResponseOut, requestSessions: readonly number[]): string {
-  const request =
-    requestSessions.length === 0
-      ? 'its request is made once they enroll'
-      : requestSessions.length === 1
-        ? 'its request is made from its own figures'
-        : 'its request is made, and needs its session settled'
-  return `✓ Linked “${typedName(r)}”'s response: ${request}`
+/** What became of the request, as the effects said. */
+function linkedRequestWords(
+  requestSessions: readonly number[],
+  has: LinkRequestOut | null,
+  names: SessionIndex
+): string {
+  if (has !== null) {
+    const request = requestOf(has, names)
+    switch (has.if_linked) {
+      case 'repriced':
+        return `the ${request} now asks ${askWords(has.ask_after, formatMoney)}`
+      case 'kept':
+        return `the ${request} is kept as decided, and flagged`
+      case 'unchanged':
+        return `the ${request} doesn't change`
+      case 'second':
+        return `there are two ${request}s now, and one waits as a possible duplicate`
+    }
+  }
+  if (requestSessions.length === 0) return 'its request is made once they enroll'
+  return requestSessions.length === 1
+    ? 'its request is made from its own figures'
+    : 'its request is made, and needs its session settled'
 }
+
+/** The toolbar's words once linked (`request_session_cm_ids`; `has`: the request the person already had). */
+export const linkedWords = (
+  r: FormResponseOut,
+  requestSessions: readonly number[],
+  has: LinkRequestOut | null = null,
+  names: SessionIndex = new Map()
+): string =>
+  `✓ Linked “${typedName(r)}”'s response: ${linkedRequestWords(requestSessions, has, names)}`
 
 // ── the grid: Form intake rows and the responses no person holds ───────────────────────────────
 

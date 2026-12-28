@@ -11308,6 +11308,7 @@ export type LinkCandidateOut = {
    * Request Session Cm Ids
    */
   request_session_cm_ids?: Array<number>
+  request?: LinkRequestOut | null
 }
 
 /**
@@ -11349,6 +11350,33 @@ export type LinkCandidatesOut = {
    * Sessions
    */
   sessions?: Array<IntakeSessionOut>
+}
+
+/**
+ * LinkRequestOut
+ *
+ * The request a candidate already has that linking the response touches, and what it does to it
+ * (financial_aid_google_form.if_linked): repriced on this response while nothing is decided, kept as decided and
+ * flagged, unchanged when a newer form of theirs prices it, or a second request beside it on the same session, one
+ * of the two waiting as a possible duplicate.
+ */
+export type LinkRequestOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Ask
+   */
+  ask?: number | null
+  /**
+   * Ask After
+   */
+  ask_after?: number | null
+  /**
+   * If Linked
+   */
+  if_linked: 'repriced' | 'kept' | 'unchanged' | 'second'
 }
 
 /**

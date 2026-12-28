@@ -8,7 +8,12 @@ import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
 import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/tokens'
 import { sessionIndex, type SessionIndex } from './intakeModel'
-import type { FormResponseOut, IntakeSessionOut, LinkCandidateOut } from './intakeTypes'
+import type {
+  FormResponseOut,
+  IntakeSessionOut,
+  LinkCandidateOut,
+  LinkRequestOut,
+} from './intakeTypes'
 import type { Holder } from './linkedForm'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
@@ -28,7 +33,11 @@ export function LinkResponsePanel({
   response: FormResponseOut
   year: number
   names: SessionIndex
-  onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
+  onLink: (
+    personCmId: number,
+    requestSessions: readonly number[],
+    has?: LinkRequestOut
+  ) => Promise<unknown>
   onCancel: () => void
   /** On a form already linked: the person it comes off (Link to Someone Else…). */
   held?: Holder | null

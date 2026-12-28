@@ -265,6 +265,70 @@ describe('Add a Request…', () => {
     expect(amounts()).toEqual(['$400', '$200'])
   })
 
+  // Bug 140: the ask is the session's own, so it never goes with another one.
+  describe('the ask follows the session', () => {
+    const paidOnOne = {
+      ...OKAFOR_HH,
+      campminder_aid: [
+        { session_cm_id: FC2, amount: 458.25, posted_on: '2026-10-04', on_request: false },
+      ],
+      gap_sessions: [
+        { session_cm_id: FC2, program_key: 'family_camp', campminder_amount: 458.25 },
+        { session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null },
+      ],
+    }
+    const pickSession = async (name: string | RegExp) => {
+      await userEvent.click(screen.getByRole('button', { name: /Session/ }))
+      await userEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name }))
+    }
+
+    it("empties on a session with no amount, and takes the session's own back", async () => {
+      renderEditor(paidOnOne)
+      expect(screen.getByLabelText('Ask')).toHaveValue('458.25')
+      await pickSession('WFC')
+      expect(screen.getByLabelText('Ask')).toHaveValue('')
+      expect(screen.getByText('no ask on file: type it')).toBeInTheDocument()
+      await userEvent.type(screen.getByLabelText('Reason'), 'She called')
+      await userEvent.click(screen.getByRole('button', { name: 'Add Request' }))
+      expect(screen.getByText('Enter the Ask')).toBeInTheDocument()
+      expect(posted()).toHaveLength(0)
+      await pickSession(/^FC2/)
+      expect(screen.getByLabelText('Ask')).toHaveValue('458.25')
+    })
+
+    it('keeps an amount typed by hand, on a session with an amount too', async () => {
+      renderEditor(paidOnOne)
+      const ask = screen.getByLabelText('Ask')
+      await userEvent.clear(ask)
+      await userEvent.type(ask, '700')
+      await pickSession('WFC')
+      expect(ask).toHaveValue('700')
+      await pickSession(/^FC2/)
+      expect(ask).toHaveValue('700')
+    })
+
+    it("drops the kids' amount picked for another weekend", async () => {
+      renderEditor({
+        ...paidOnOne,
+        campminder_aid: [],
+        gap_sessions: paidOnOne.gap_sessions.map((g) => ({ ...g, campminder_amount: null })),
+        why_not: 'registration_ask_ambiguous' as const,
+        why_not_detail: 'family_asks_differ' as const,
+        family_asks: [{ session_cm_id: FC2, amounts: [300, 500] }],
+      })
+      await userEvent.click(screen.getByRole('button', { name: '$500' }))
+      expect(screen.getByLabelText('Ask')).toHaveValue('500')
+      await pickSession('WFC')
+      expect(screen.getByLabelText('Ask')).toHaveValue('')
+    })
+
+    it('stays the amount entered at registration, which names no session', async () => {
+      renderEditor({ ...paidOnOne, registration_ask: { amount: 600, on: '2026-10-01' } })
+      await pickSession('WFC')
+      expect(screen.getByLabelText('Ask')).toHaveValue('600')
+    })
+  })
+
   it('shows no choice when there is nothing to choose between', () => {
     renderEditor()
     expect(screen.queryByRole('group', { name: 'The kids entered' })).toBeNull()

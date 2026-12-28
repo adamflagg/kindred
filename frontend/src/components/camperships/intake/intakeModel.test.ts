@@ -347,6 +347,15 @@ describe('Add a Request… (the editor)', () => {
     expect(startDraft(targetFromLine(read.lines[1]!, OKAFOR_HH)).session).toBe(FC2)
   })
 
+  it("a D170 line whose session takes no request starts on the next one, never with the first one's amount", () => {
+    const line = aidOnNoRequestRead().lines[1]!
+    const target = targetFromLine(
+      { ...line, gap_sessions: line.gap_sessions!.filter((g) => g.session_cm_id === WFC) },
+      undefined
+    )
+    expect(startDraft(target)).toMatchObject({ session: WFC, ask: '' })
+  })
+
   it('refuses as the kit does: one problem at a time', () => {
     const draft = {
       session: TWR,

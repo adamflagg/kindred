@@ -533,6 +533,22 @@ function heldOf(row: FormIntakeRowOut): AddTarget['held'] {
 }
 
 /**
+ * The ask Add a Request… fills in on a session: what the family entered at registration (it names no session), else
+ * what CampMinder posted on this very session. Null, an empty box, where there is neither, or where the kids'
+ * amounts differ and staff pick one.
+ */
+export function askFor(
+  target: Pick<AddTarget, 'registration_ask' | 'campminder' | 'askChoicesBy'>,
+  session: number | null
+): number | null {
+  if (session !== null && (target.askChoicesBy.get(session)?.length ?? 0) >= 2) return null
+  return (
+    target.registration_ask?.amount ??
+    (session === null ? null : (target.campminder.get(session) ?? null))
+  )
+}
+
+/**
  * `sessionCmId` (B4): the session a chip asked for, picked when it is one of the row's gaps; else the row's own first
  * pick (a session CampMinder paid, else the first gap).
  */
@@ -552,6 +568,7 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
       if (amounts.length >= 2) askChoicesBy.set(f.session_cm_id, amounts)
     }
   const askChoices = (startSession === null ? undefined : askChoicesBy.get(startSession)) ?? []
+  const from = { registration_ask: reg, campminder, askChoicesBy }
   return {
     key: row.key,
     household_cm_id: row.household_cm_id,
@@ -569,10 +586,7 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
         .map((a) => [a.session_cm_id, a.posted_on ?? ''] as const)
     ),
     startSession,
-    startAsk:
-      askChoices.length >= 2
-        ? null
-        : (reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null))),
+    startAsk: askFor(from, startSession),
     askChoices,
     askChoicesBy,
   }
@@ -603,6 +617,9 @@ export function targetFromLine(
   const gap = line.gap_sessions ?? []
   const base = row === undefined ? null : targetFromRow(row)
   const suggested = line.prefill.session_cm_id
+  const campminder = cmMap(gap)
+  const registration_ask = base?.registration_ask ?? null
+  const askChoicesBy: AddTarget['askChoicesBy'] = new Map()
   const startSession =
     suggested > 0 && gap.some((g) => g.session_cm_id === suggested)
       ? suggested
@@ -615,16 +632,20 @@ export function targetFromLine(
     household_label: line.household_label ?? '',
     gap,
     held: base?.held ?? [],
-    registration_ask: base?.registration_ask ?? null,
+    registration_ask,
     noForm: base?.noForm ?? false,
-    campminder: cmMap(gap),
+    campminder,
     campminderOn: line.posted_on
       ? new Map([...(base?.campminderOn ?? []), [line.session_cm_id, line.posted_on]])
       : (base?.campminderOn ?? new Map()),
     startSession,
-    startAsk: base?.registration_ask?.amount ?? line.prefill.ask,
+    // The line's own amount goes with the session it suggests (or with none, when CampMinder names none).
+    startAsk:
+      suggested > 0 && startSession !== suggested
+        ? askFor({ registration_ask, campminder, askChoicesBy }, startSession)
+        : (registration_ask?.amount ?? line.prefill.ask),
     askChoices: [],
-    askChoicesBy: new Map(),
+    askChoicesBy,
   }
 }
 
@@ -636,10 +657,13 @@ export interface AddDraft {
   readonly recordRound1: boolean
 }
 
+/** An amount as the Ask box holds it: empty for none. */
+export const askText = (amount: number | null): string => (amount === null ? '' : String(amount))
+
 export function startDraft(target: AddTarget): AddDraft {
   return {
     session: target.startSession,
-    ask: target.startAsk === null ? '' : String(target.startAsk),
+    ask: askText(target.startAsk),
     reason: '',
     recordRound1: true,
   }

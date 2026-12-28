@@ -502,7 +502,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
             names={names}
             held={held}
             onCancel={onCancelEdit}
-            onLink={(personCmId, requestSessions) =>
+            onLink={(personCmId, requestSessions, has) =>
               linkWrite
                 .mutateAsync({ year: view.year, id: r.id, personCmId, repicks })
                 .catch((caught: unknown) => {
@@ -518,7 +518,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
                   if (held !== null) keep(key)
                   setEditing(null)
                   if (held === null) setHighlighted(null)
-                  setStatus(ok(`${linkedWords(r, requestSessions)}${taken}`))
+                  setStatus(ok(`${linkedWords(r, requestSessions, has ?? null, names)}${taken}`))
                 })
             }
           />

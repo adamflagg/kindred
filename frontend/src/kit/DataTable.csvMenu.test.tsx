@@ -105,6 +105,30 @@ describe('DataTable csvMenu', () => {
     expect(screen.queryByTestId('csv-menu')).toBeNull()
   })
 
+  it('Escape closes only the menu: the opened row stays, and the next Escape closes it', async () => {
+    render(
+      <MemoryRouter>
+        <DataTable
+          rows={ROWS}
+          columns={COLUMNS}
+          rowKey={rowKey}
+          csvFilename="x.csv"
+          csvMenu={<span>Menu Extra</span>}
+          arrowKeys
+          renderDetail={(r) => <span>{`Detail of ${r.name}`}</span>}
+        />
+      </MemoryRouter>
+    )
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByText(/^Detail of/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'More downloads' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('csv-menu')).toBeNull()
+    expect(screen.getByText(/^Detail of/)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByText(/^Detail of/)).toBeNull()
+  })
+
   it('the main part and the menu item both download the CSV, and the menu then closes', async () => {
     downloaded.length = 0
     renderTable(true)

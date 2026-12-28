@@ -296,6 +296,18 @@ class FormCandidateOut(BaseModel):
     registration_status: Literal["", "enrolled", "applied", "waitlisted", "incomplete"] = ""
 
 
+class LinkRequestOut(BaseModel):
+    """The request a candidate already has that linking the response touches, and what it does to it
+    (financial_aid_google_form.if_linked): repriced on this response while nothing is decided, kept as decided and
+    flagged, unchanged when a newer form of theirs prices it, or a second request beside it on the same session, one
+    of the two waiting as a possible duplicate."""
+
+    session_cm_id: int  # 0 while the session is unclear
+    ask: float | None = None  # what the request asks now, staff's correction included; null when it is unknown
+    ask_after: float | None = None  # what it asks once linked: a correction staff made to the ask stands
+    if_linked: Literal["repriced", "kept", "unchanged", "second"]
+
+
 class LinkCandidateOut(FormCandidateOut):
     """A candidate on Link…'s dialog: as the list names them, plus their CampMinder birthdate and email beside the
     response's own (this read only; the Form intake list never carries them). Someone the "Someone else" search found
@@ -306,6 +318,8 @@ class LinkCandidateOut(FormCandidateOut):
     # Where intake would put the request once linked: one session, two or more staff must choose between (Settle
     # Session…), or none while they are enrolled for no weekend of the response's kind (no request until they are).
     request_session_cm_ids: list[int] = Field(default_factory=list)
+    # Null when linking touches no request they have: it makes their first for the weekend.
+    request: LinkRequestOut | None = None
 
 
 class SupersededOut(BaseModel):

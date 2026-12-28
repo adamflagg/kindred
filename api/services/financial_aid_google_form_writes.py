@@ -18,6 +18,7 @@ leaves a staff or ignored row's match alone. The caller rebuilds the season's in
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
 
@@ -28,7 +29,9 @@ from api.schemas.financial_aid_form_intake import (
     FormResponseActionOut,
     LinkCandidateOut,
     LinkCandidatesOut,
+    LinkRequestOut,
 )
+from api.services.financial_aid_calc_inputs import effective_ask
 from api.services.financial_aid_casework_service import CaseworkNotFoundError, CaseworkValidationError
 from api.services.financial_aid_form_intake import candidate_out, registration_status, sessions_out
 from api.services.financial_aid_form_match import PersonEvidence, match_signals
@@ -38,6 +41,7 @@ from api.services.financial_aid_google_form import (
     MATCH_IGNORED,
     MATCH_STAFF,
     FormResponseRow,
+    if_linked,
     is_form_request,
     response_session,
 )
@@ -45,7 +49,9 @@ from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     PROGRAM_ADULT_WEEKEND,
     PROGRAM_FAMILY_CAMP,
+    STATUS_WITHDRAWN,
     AttendeeRow,
+    CorrectionRecord,
     RequestRecord,
     SessionRow,
 )
@@ -77,6 +83,10 @@ class FormResponseStore(Protocol):
     async def fetch_sessions(self, year: int) -> list[SessionRow]: ...
     async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, PersonEvidence]: ...
     async def fetch_request(self, record_id: str) -> RequestRecord | None: ...
+    async def fetch_form_response_rows(self, year: int) -> list[FormResponseRow]: ...
+    async def fetch_requests(self, year: int, application_id: str | None = None) -> list[RequestRecord]: ...
+    async def fetch_decided_request_ids(self, year: int) -> frozenset[str]: ...
+    async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
     async def fetch_names(
         self, year: int, household_cm_ids: Collection[int], person_cm_ids: Collection[int]
     ) -> tuple[dict[int, str], dict[int, str]]: ...
@@ -212,6 +222,43 @@ class FormResponseCaseworkService:
         await self._write(row, fields, ACTION_LINK, actor=actor, reason=reason.strip(), required=False)
         return _action_out(row, fields)
 
+    async def _touched(
+        self,
+        row: FormResponseRow,
+        candidates: Sequence[LinkCandidateOut],
+        sessions: Sequence[SessionRow],
+        attendees: Sequence[AttendeeRow],
+    ) -> dict[int, LinkRequestOut]:
+        """Per candidate with a request linking would touch, what it does to it (if_linked). The decisions, the other
+        forms and the corrections are read only when one of them has a request at all: most have none."""
+        people = {c.person_cm_id for c in candidates}
+        requests = [
+            r
+            for r in await self._store.fetch_requests(row.year)
+            if r.person_cm_id in people and r.status != STATUS_WITHDRAWN
+        ]
+        if not requests:
+            return {}
+        responses = await self._store.fetch_form_response_rows(row.year)
+        decided = await self._store.fetch_decided_request_ids(row.year)
+        corrections = await self._store.fetch_corrections(row.year, None)
+
+        def ask_of(request: RequestRecord) -> float | None:
+            effective = effective_ask(request, corrections).effective
+            return float(effective) if effective else None
+
+        out: dict[int, LinkRequestOut] = {}
+        for c in candidates:
+            found = if_linked(row, c.person_cm_id, c.household_cm_id, responses, requests, decided, sessions, attendees)
+            if found is None:
+                continue
+            request, outcome = found
+            after = replace(request, ask=row.ask) if outcome == "repriced" else request
+            out[c.person_cm_id] = LinkRequestOut(
+                session_cm_id=request.session_cm_id, ask=ask_of(request), ask_after=ask_of(after), if_linked=outcome
+            )
+        return out
+
     async def ignore(self, year: int, record_id: str, kind: str, reason: str, actor: str) -> FormResponseActionOut:
         """Ignore…: a test, a duplicate, someone not asking for aid, or (with a reason) something else."""
         if kind not in IGNORE_KINDS:
@@ -261,6 +308,7 @@ class FormResponseCaseworkService:
             year, {c.household_cm_id for c in candidates if c.household_cm_id > 0}, set(people)
         )
         contacts = await self._store.fetch_person_contacts(year, people)
+        touched = await self._touched(row, candidates, sessions, attendees)
 
         def evidence(c: LinkCandidateOut) -> dict[str, Any]:
             person = contacts.get(c.person_cm_id)
@@ -277,6 +325,7 @@ class FormResponseCaseworkService:
                     "household_label": households.get(c.household_cm_id, ""),
                     "registration_status": registration_status(registered.get(c.person_cm_id, []), c.session_cm_ids),
                     "request_session_cm_ids": _request_sessions(row, registered.get(c.person_cm_id, []), sessions),
+                    "request": touched.get(c.person_cm_id),
                     **evidence(c),
                 }
             )
@@ -292,7 +341,16 @@ class FormResponseCaseworkService:
             candidates=named,
             sessions=sessions_out(
                 {s.cm_id: s for s in sessions},
-                {sid for c in named for sid in (*c.session_cm_ids, *c.request_session_cm_ids)},
+                {
+                    sid
+                    for c in named
+                    for sid in (
+                        *c.session_cm_ids,
+                        *c.request_session_cm_ids,
+                        *([c.request.session_cm_id] if c.request is not None else []),
+                    )
+                    if sid > 0
+                },
             ),
         )
 

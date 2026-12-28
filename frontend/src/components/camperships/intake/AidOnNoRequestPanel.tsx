@@ -131,10 +131,12 @@ function Lines({
         header: 'CampMinder aid',
         width: 120,
         align: 'right',
+        // To the cent, as on Form intake: staff match it to CampMinder.
+        totalFormat: 'exact-money',
         value: (l) => l.amount,
         title: (l) =>
           `CampMinder posted ${formatExactMoney(l.amount)} of camp aid on this family, and no request holds it. Shown, never counted.`,
-        render: (l) => <Money value={l.amount} className={AMBER} />,
+        render: (l) => <Money exact value={l.amount} className={AMBER} />,
         total: (list) => sumOf(list),
         totalClassName: AMBER,
       },

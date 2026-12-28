@@ -2,6 +2,7 @@ import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { DefRef } from './DefinitionNotes'
+import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
 import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE, KIT_GLYPH_BTN } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
@@ -46,17 +47,22 @@ export function CsvButton({
   if (!hasMenu && open) setOpen(false)
   useEffect(() => {
     if (!open) return
+    // The open menu takes Esc for itself, before the page's own listener: the row opened under it stays (bug 106).
+    const token = acquireOverlayToken()
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape' || !isTopOverlay(token)) return
+      event.stopPropagation()
+      setOpen(false)
     }
     const onPress = (event: MouseEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false)
     }
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     document.addEventListener('mousedown', onPress)
     return () => {
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       document.removeEventListener('mousedown', onPress)
+      releaseOverlayToken(token)
     }
   }, [open])
 
