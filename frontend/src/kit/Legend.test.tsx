@@ -183,7 +183,6 @@ const SHAPES: Record<KeySwatchShape, { tag: string; cls: string; style: string |
     cls: 'inline-block h-3 w-5 rounded-sm',
     style: 'background-color: red; opacity: 0.25;',
   },
-  line: { tag: 'SPAN', cls: 'inline-block w-5 border-t', style: 'border-color: red;' },
   dot: { tag: 'SPAN', cls: 'h-2 w-2 shrink-0 rounded-full T', style: null },
   pip: { tag: 'SPAN', cls: 'h-2 w-2 rounded-full T', style: null },
   key: { tag: 'I', cls: 'mr-1.5 inline-block size-[9px] rounded-[2px] T', style: null },

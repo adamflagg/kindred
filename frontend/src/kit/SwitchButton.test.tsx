@@ -26,11 +26,6 @@ const LOOKS: readonly LookRow[] = [
     off: `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${WELL_OFF}`,
   },
   {
-    look: 'joined',
-    on: 'px-3 py-1.5 text-xs font-medium transition-colors bg-primary text-primary-foreground',
-    off: 'px-3 py-1.5 text-xs font-medium transition-colors bg-card text-muted-foreground hover:bg-muted/50',
-  },
-  {
     look: 'check',
     on: `rounded-full border px-3 py-1 text-xs font-medium transition-all ${CHECK_ON}`,
     off: `rounded-full border px-3 py-1 text-xs font-medium transition-all ${CHECK_OFF}`,
@@ -45,7 +40,6 @@ const LOOKS: readonly LookRow[] = [
 const WELLS: Readonly<Record<SwitchWellLook, string>> = {
   'well-wrap':
     'bg-muted/50 dark:bg-muted/30 border-border/50 flex flex-wrap items-center gap-1 rounded-xl border p-1',
-  joined: 'border-border flex overflow-hidden rounded-lg border',
 }
 
 function sw(look: SwitchLook, on: boolean) {
@@ -58,7 +52,7 @@ function sw(look: SwitchLook, on: boolean) {
 
 describe('SwitchButton', () => {
   it('covers every look that stays', () => {
-    expect(LOOKS).toHaveLength(4)
+    expect(LOOKS).toHaveLength(3)
   })
 
   it.each(LOOKS)("$look draws today's on and off classes", ({ look, on, off }) => {
@@ -69,14 +63,14 @@ describe('SwitchButton', () => {
   })
 
   it('adds no attribute it was not given', () => {
-    const { rerender } = render(sw('joined', true))
+    const { rerender } = render(sw('check', true))
     let b = screen.getByTestId('sw')
     expect(b.tagName).toBe('BUTTON')
     for (const a of ['type', 'aria-pressed', 'title', 'disabled', 'data-tour'])
       expect(b.hasAttribute(a), a).toBe(false)
     rerender(
       <SwitchButton
-        look="joined"
+        look="check"
         on
         type="button"
         aria-pressed

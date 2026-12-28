@@ -131,8 +131,7 @@ export function KeyRow({
   return variant === 'icons' ? <div className="flex justify-center px-4">{row}</div> : row
 }
 
-export type KeySwatchShape =
-  'heat' | 'box' | 'band' | 'line' | 'dot' | 'pip' | 'key' | 'dash' | 'icon'
+export type KeySwatchShape = 'heat' | 'box' | 'band' | 'dot' | 'pip' | 'key' | 'dash' | 'icon'
 
 export function KeySwatch({
   shape,
@@ -157,8 +156,6 @@ export function KeySwatch({
           style={{ backgroundColor: color, opacity: 0.25 }}
         />
       )
-    case 'line':
-      return <span className="inline-block w-5 border-t" style={{ borderColor: color }} />
     case 'dot':
       return <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} />
     case 'pip':

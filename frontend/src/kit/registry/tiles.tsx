@@ -21,7 +21,6 @@ import type { KitEntry } from './types'
 // The figure tiles: provisional (C1) but for the standard tile and the loud card, settled in C2. Specimens pass no className and use fictional data.
 
 const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
-const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const SUMMER_FIGURES = 'frontend/src/components/session/AreaFilterBar.tsx'
@@ -33,7 +32,7 @@ const HOUSEHOLD_TOTALS = 'frontend/src/components/camperships/household/Househol
 const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
 const CHART_CARD = 'frontend/src/components/metrics/ChartCard.tsx'
 const CSS_BARS = 'frontend/src/kit/charts/VerticalBarChart.tsx'
-const PACE_CARD = 'frontend/src/components/velocity/VelocityPaceCard.tsx'
+const VELOCITY_SEASONS = 'frontend/src/components/velocity/VelocitySeasons.tsx'
 
 function make(
   id: string,
@@ -386,7 +385,7 @@ export const entries: KitEntry[] = [
   make(
     'tile.compact',
     'compact',
-    [VELOCITY, CANCEL_VELOCITY],
+    [CANCEL_VELOCITY],
     ['tile.metric'],
     'p-3, 12px label, 20px figure, ink from the page',
     () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
@@ -534,7 +533,7 @@ export const entries: KitEntry[] = [
     export: 'ChartFrame',
     variant: 'tight',
     status: 'provisional',
-    origin: [VELOCITY, CANCEL_VELOCITY, CSS_BARS],
+    origin: [CANCEL_VELOCITY, CSS_BARS],
     nearest: ['chart-frame.stack'],
     note: 'h3 mb-2',
     specimen: () => (
@@ -565,7 +564,7 @@ export const entries: KitEntry[] = [
     variant: 'baseline',
     status: 'provisional',
     origin: [CSS_BARS],
-    nearest: ['chart-frame.split', 'chart-frame.pace'],
+    nearest: ['chart-frame.split'],
     note: 'baseline row, right pushed by a span',
     specimen: () => (
       <ChartFrame head="baseline" body="column" title="Campers by grade" right={<span>2026</span>}>
@@ -574,16 +573,16 @@ export const entries: KitEntry[] = [
     ),
   },
   {
-    id: 'chart-frame.pace',
+    id: 'chart-frame.headline',
     family: 'chart-frame',
     export: 'ChartFrame',
-    variant: 'pace',
-    status: 'provisional',
-    origin: [PACE_CARD],
-    nearest: ['chart-frame.baseline'],
-    note: 'mb-3.5 baseline row',
+    variant: 'headline',
+    status: 'final',
+    origin: [VELOCITY_SEASONS],
+    nearest: ['chart-frame.tight'],
+    note: 'what the chart says, in words: 19px bold in the sans face',
     specimen: () => (
-      <ChartFrame head="pace" title="Pace vs last year" right={<span>same day</span>}>
+      <ChartFrame head="headline" title="96 campers have applied, 6 more than 2026">
         <div>Chart</div>
       </ChartFrame>
     ),

@@ -43,6 +43,9 @@ import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
 import { RankList } from '../RankList'
 import { ChangeBars } from '../ChangeBars'
+import { SeasonTotalChart, SeasonWeekChart } from '../charts/SeasonCharts'
+import { SeasonTable } from '../charts/SeasonTable'
+import { seasonColor } from '../charts/seasonLook'
 import { RegStatusMark } from '../RegStatusMark'
 import { RetiredMark } from '../RetiredMark'
 import { RowAction } from '../RowAction'
@@ -96,6 +99,13 @@ const SEGMENTS: HeroSegment[] = [
 ]
 
 const noop = () => {}
+
+/** Five weeks of two made-up seasons: this one has reached its fourth. */
+const SEASON_DAYS = Array.from({ length: 35 }, (_, day) => ({
+  day_offset: day,
+  now: day <= 24 ? 40 + day * 2 + (day >= 14 ? 20 : 0) : null,
+  then: 36 + day * 2 + (day >= 21 ? 18 : 0),
+}))
 
 function ModalSpecimen() {
   const [open, setOpen] = useState(false)
@@ -346,6 +356,95 @@ export const entries: KitEntry[] = [
         onPick={noop}
         selected="Hillcrest, OR"
       />
+    )
+  ),
+  make(
+    'chart.season-total',
+    'chart',
+    'SeasonTotalChart',
+    'seasons laid over each other by registration day: openings and today flagged, each named at its end; drag to zoom',
+    [],
+    () => (
+      <div>
+        <SeasonTotalChart
+          rows={SEASON_DAYS}
+          lines={[
+            { key: 'now', year: 2027, label: '2027', color: seasonColor(0), now: true },
+            {
+              key: 'then',
+              year: 2026,
+              label: '2026',
+              color: seasonColor(1),
+              now: false,
+              lead: true,
+            },
+          ]}
+          start="2026-11-04"
+          range={[0, 34]}
+          marks={[{ at: 14, text: 'Open to all', color: 'var(--opening-open)' }]}
+          height={260}
+        />
+      </div>
+    )
+  ),
+  make(
+    'chart.season-week',
+    'chart',
+    'SeasonWeekChart',
+    'each week on its own: this season as columns, the others as a tick over the same week',
+    ['chart.season-total'],
+    () => (
+      <div>
+        <SeasonWeekChart
+          rows={[1, 2, 3, 4].map((week) => ({
+            week_number: week,
+            now: 40 - week * 6,
+            then: 30 - week * 3,
+            is_partial: week === 4,
+          }))}
+          now={[{ key: 'now', year: 2027, label: '2027', color: seasonColor(0), now: true }]}
+          priors={[{ key: 'then', year: 2026, label: '2026', color: seasonColor(1), now: false }]}
+          start="2026-11-04"
+          range={[1, 4]}
+          marks={[]}
+          height={260}
+        />
+      </div>
+    )
+  ),
+  make(
+    'chart.season-table',
+    'chart',
+    'SeasonTable',
+    'the seasons beside a season chart: its key, picker, figures and hover card in one',
+    ['legend.chart'],
+    () => (
+      <div style={{ width: 340 }}>
+        <SeasonTable
+          title="Day 53, week 8, today"
+          caption="By that day of each season"
+          columns={['That day', '2027 vs it']}
+          rows={[
+            {
+              id: '2027',
+              name: '2027',
+              date: 'Dec 26',
+              color: seasonColor(0),
+              strong: true,
+              cells: ['96', ''],
+            },
+            {
+              id: '2026',
+              name: '2026',
+              date: 'Jan 3',
+              color: seasonColor(1),
+              cells: ['90', '+6'],
+              pick: { label: '2026', onRemove: noop },
+            },
+          ]}
+          add={{ options: [{ label: '2025' }], onAdd: noop }}
+        />
+      </div>
     )
   ),
   make(

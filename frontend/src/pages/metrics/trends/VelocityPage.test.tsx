@@ -1,9 +1,7 @@
 /**
- * Tests for VelocityPage chart remount behavior.
- *
- * Verifies that the component renders correctly and that year changes
- * trigger a full remount via the key prop, preventing duplicate <Line>
- * components from accumulating across year transitions (#752).
+ * Trends > Velocity as owner's pick A draws it (2026-12-26): one chart with the seasons beside it in a table that is its
+ * key, its picker and its figures, then By session with the change as a bar, then week by week. The charts are stubs
+ * here (`SeasonCharts.test.tsx` draws them): what they are given is the page's part.
  */
 
 import { afterEach, describe, it, expect, vi } from 'vitest'
@@ -13,6 +11,7 @@ import type {
   VelocityResponse,
   WeeklyDataPoint,
 } from '../../../types/velocity'
+import type { ChartRange, SeasonChartRow, SeasonLine } from '../../../kit/charts/seasonChartTypes'
 
 // Mock data that passes the component's loading/empty guards
 const mockWeeklyPoint = {
@@ -96,15 +95,19 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 const mockControls = {
   splitByGender: false,
   selectedPriorYears: [] as number[],
+  togglePriorYear: vi.fn(),
+  handleGenderToggle: vi.fn(),
 }
 
 vi.mock('../../../hooks/useVelocityControls', () => ({
   useVelocityControls: () => ({
     splitByGender: mockControls.splitByGender,
     selectedPriorYears: mockControls.selectedPriorYears,
-    toggleGender: vi.fn(),
-    togglePriorYear: vi.fn(),
-    availablePriorYears: [],
+    genderBasis: 'field',
+    setGenderBasis: vi.fn(),
+    togglePriorYear: mockControls.togglePriorYear,
+    handleGenderToggle: mockControls.handleGenderToggle,
+    priorYearOptions: [2025, 2024, 2023],
   }),
 }))
 
@@ -126,80 +129,66 @@ const mockChart = {
   priorSessionMap: new Map<number, PriorYearSessionSummary>(),
   priorWeekMap: null as Map<number, WeeklyDataPoint> | null,
   phaseLines: [] as Array<{ phase: string; label: string; weekNumber: number }>,
+  daily: [{ day_offset: 0 }, { day_offset: 6 }] as SeasonChartRow[],
+  weekly: [{ week_number: 1 }] as SeasonChartRow[],
 }
 
 vi.mock('../../../hooks/useVelocityChartData', () => ({
   useVelocityChartData: () => ({
-    weeklyChartData: [{ week_number: 1, label: 'Jan 5' }],
-    dailyChartData: [{ day_offset: 0, date: '2026-01-01' }],
+    weeklyChartData: mockChart.weekly,
+    dailyChartData: mockChart.daily,
     sortedBySession: mockChart.sortedBySession,
-    weekLabelMap: new Map([[1, 'Jan 5']]),
     phaseLines: mockChart.phaseLines,
-    phaseDayOffsets: [],
-    dailyTickFormatter: () => '',
-    dailyZoomMilestones: [],
     priorSessionMap: mockChart.priorSessionMap,
     priorWeekMap: mockChart.priorWeekMap,
     comparisonYear: mockChart.comparisonYear,
   }),
 }))
 
-vi.mock('../../../hooks/useChartZoom', () => ({
-  useChartZoom: () => ({
-    zoomRange: null,
-    handleBrushChange: vi.fn(),
-    resetZoom: vi.fn(),
-    setZoomRange: vi.fn(),
-    isZoomedIn: false,
-  }),
-}))
-
-// The real tables render, so the column headers and cells the page builds are visible.
-vi.mock('../../../components/velocity', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../components/velocity')>()),
-  VelocityControls: ({ extraControls }: { extraControls?: React.ReactNode }) => (
-    <div data-testid="velocity-controls">{extraControls}</div>
-  ),
-}))
-
-vi.mock('recharts', () => ({
-  LineChart: ({ children, ...props }: Record<string, unknown>) => (
-    <div data-testid="line-chart" {...props}>
-      {children as React.ReactNode}
+/** What a chart was given, on its node, and a button for each thing the pointer does. */
+vi.mock('../../../kit/charts/SeasonCharts', () => {
+  const keys = (lines: readonly SeasonLine[] = []) => lines.map((line) => line.key).join(' ')
+  interface StubProps {
+    lines?: readonly SeasonLine[]
+    now?: readonly SeasonLine[]
+    priors?: readonly SeasonLine[]
+    nowCancelled?: readonly SeasonLine[]
+    priorsCancelled?: readonly SeasonLine[]
+    marks: ReadonlyArray<{ text: string; at: number }>
+    rings?: ReadonlyArray<{ text: string }>
+    range: ChartRange
+    fit?: boolean
+    onRange: (range: ChartRange) => void
+  }
+  const Stub = ({
+    kind,
+    onAt,
+    ...p
+  }: StubProps & { kind: string; onAt: (at: number | null) => void }) => (
+    <div
+      data-testid="season-chart"
+      data-kind={kind}
+      data-lines={keys(p.lines ?? [...(p.now ?? []), ...(p.priors ?? [])])}
+      data-cancelled={keys([...(p.nowCancelled ?? []), ...(p.priorsCancelled ?? [])])}
+      data-marks={p.marks.map((m) => `${m.text} ${String(m.at)}`).join(', ')}
+      data-rings={(p.rings ?? []).map((r) => r.text).join(', ')}
+      data-range={p.range.join(' ')}
+      data-fit={String(p.fit ?? false)}
+    >
+      <button onClick={() => onAt(0)}>point at 0</button>
+      <button onClick={() => onAt(null)}>point away</button>
+      <button onClick={() => p.onRange([1, 5])}>drag 1 to 5</button>
     </div>
-  ),
-  Line: ({ name, dataKey }: { name?: string; dataKey?: string }) => (
-    <div data-testid="chart-line" data-name={name} data-series={dataKey} />
-  ),
-  XAxis: () => <div />,
-  YAxis: ({ label }: { label?: { value?: string; style?: { textAnchor?: string } } }) => (
-    <div data-testid="y-axis" data-anchor={label?.style?.textAnchor}>
-      {label?.value}
-    </div>
-  ),
-  CartesianGrid: () => <div />,
-  Tooltip: () => <div />,
-  // Renders what the page's formatter makes of the combined series names.
-  Legend: ({ formatter }: { formatter?: (name: string) => React.ReactNode }) => (
-    <div data-testid="legend">
-      {formatter && ['2026', '2025'].map((name) => <span key={name}>{formatter(name)}</span>)}
-    </div>
-  ),
-  ResponsiveContainer: ({ children }: Record<string, unknown>) => (
-    <div data-testid="responsive-container">{children as React.ReactNode}</div>
-  ),
-  ReferenceLine: ({ x, label }: { x?: number; label?: { value?: string } }) => (
-    <div data-testid="reference-line" data-x={x}>
-      {label?.value}
-    </div>
-  ),
-  ReferenceArea: () => <div />,
-  Brush: () => <div />,
-}))
-
-vi.mock('./PartialWeekDot', () => ({
-  default: () => <div />,
-}))
+  )
+  return {
+    SeasonTotalChart: (p: StubProps & { gap?: unknown; onDay: (at: number | null) => void }) => (
+      <Stub kind={p.gap ? 'gap' : 'total'} onAt={p.onDay} {...p} />
+    ),
+    SeasonWeekChart: (p: StubProps & { onWeek: (at: number | null) => void }) => (
+      <Stub kind="weekly" onAt={p.onWeek} {...p} />
+    ),
+  }
+})
 
 vi.mock('./phaseColors', () => ({
   PHASE_COLORS: { priority: 'hsl(270, 70%, 60%)', early: 'hsl(200, 70%, 50%)' } as Record<
@@ -208,46 +197,31 @@ vi.mock('./phaseColors', () => ({
   >,
 }))
 
-vi.mock('../../../utils/chartFormatters', () => ({
-  formatDateShort: (s: string) => s,
-  priorYearDailyDateLabel: () => null,
-}))
-
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import VelocityPage from './VelocityPage'
 
-describe('VelocityPage chart remount on year change (#752)', () => {
-  it('renders chart containers successfully', () => {
-    render(<VelocityPage />)
+const chart = () => screen.getByTestId('season-chart')
+const controls = () =>
+  within(document.querySelector<HTMLElement>('[data-tour="velocity-controls"]')!)
+const seasons = () => within(document.querySelector<HTMLElement>('[data-tour="velocity-seasons"]')!)
+const saysFirst = () =>
+  document.querySelector('[data-tour="velocity-chart"] h3')?.firstChild?.textContent
 
-    const containers = screen.getAllByTestId('responsive-container')
-    expect(containers.length).toBeGreaterThan(0)
-  })
+/** A figure of the table beside the chart: the season's row, the column's heading. */
+function figure(season: string, column: string): string | undefined {
+  const table = seasons().getByRole('table')
+  const at = within(table)
+    .getAllByRole('columnheader')
+    .findIndex((h) => h.textContent.replace(/\d$/, '') === column || h.textContent === column)
+  const row = within(table).getByText(season).closest('tr')!
+  return within(row).getAllByRole('cell')[at]?.textContent
+}
 
-  it('remounts chart container when year changes (key-prop mechanism)', () => {
-    // Render at year 2026 and capture the container DOM node
-    const { rerender } = render(<VelocityPage />)
-    const containerBefore = screen.getAllByTestId('responsive-container')[0]
-
-    // Change year and rerender in-place — React reconciliation will see the
-    // key change from "velocity-chart-2026" to "velocity-chart-2025" and
-    // fully remount the ResponsiveContainer, preventing stale Line components
-    mockCurrentYear.currentYear = 2025
-    rerender(<VelocityPage />)
-    const containerAfter = screen.getAllByTestId('responsive-container')[0]
-
-    // A new DOM node confirms React remounted rather than reconciled in-place
-    expect(containerAfter).not.toBe(containerBefore)
-
-    // Reset for other tests
-    mockCurrentYear.currentYear = 2026
-  })
-})
-
+const bySession = () => screen.getByRole('heading', { name: /^By session/ })
 const ENROLLED = 'Enrolled'
 
 function openView(name: string): void {
-  fireEvent.click(within(screen.getByTestId('velocity-controls')).getByRole('button', { name }))
+  fireEvent.click(controls().getByRole('button', { name }))
 }
 
 /** The page opens on Applications; these tests read the Enrolled view. */
@@ -257,15 +231,30 @@ function renderEnrolled() {
   return view
 }
 
-describe('VelocityPage cards when the prior year has no matching session', () => {
-  it('labels the cards with the ticked prior year and shows dashes, never "null"', () => {
+describe('VelocityPage chart remount on year change (#752)', () => {
+  it('draws another season on a new chart, so no line of the last one stays', () => {
+    const { rerender } = render(<VelocityPage />)
+    const before = chart()
+    mockCurrentYear.currentYear = 2025
+    mockState.data = { ...mockVelocityData, year: 2025 }
+    try {
+      rerender(<VelocityPage />)
+      expect(chart()).not.toBe(before)
+    } finally {
+      mockCurrentYear.currentYear = 2026
+      mockState.data = mockVelocityData
+    }
+  })
+})
+
+describe('VelocityPage when the prior year has no matching session', () => {
+  it('keeps the ticked season in the table with dashes, never "null"', () => {
     mockControls.selectedPriorYears = [2025]
     try {
       render(<VelocityPage />)
-      expect(screen.getByText('2025 at Wk 1')).toBeInTheDocument()
-      expect(screen.getByText('vs 2025')).toBeInTheDocument()
-      expect(screen.getByText('2025 Final')).toBeInTheDocument()
-      expect(screen.getByText('2025 Cancelled at Wk 1')).toBeInTheDocument()
+      for (const column of ['That day', '2026 vs it', 'Cancelled', 'Final'])
+        expect(figure('2025', column)).toBe('—')
+      expect(seasons().getByRole('checkbox', { name: '2025' })).toBeChecked()
       expect(document.body.textContent).not.toMatch(/null/)
     } finally {
       mockControls.selectedPriorYears = []
@@ -338,11 +327,6 @@ function compareWith(selected: number[], comparisonYear: number | null) {
   mockState.data = comparedData
 }
 
-function cardValue(label: string | RegExp): string | null | undefined {
-  // The cards come first; a table below heads its columns with the same words
-  return screen.getAllByText(label)[0]?.nextElementSibling?.textContent
-}
-
 describe('VelocityPage compares with one year at the same point (#3209)', () => {
   afterEach(() => {
     mockControls.selectedPriorYears = []
@@ -352,52 +336,50 @@ describe('VelocityPage compares with one year at the same point (#3209)', () => 
     mockState.data = mockVelocityData
   })
 
-  it('cards read the comparison year, at the same registration day', () => {
-    // Ticked 2024 and 2025; the response lists 2024 first. Cards must follow 2025.
+  it('every ticked season has the figures the boxes had for one, at the same registration day', () => {
+    // Ticked 2024 and 2025; the response lists 2024 first.
     compareWith([2024, 2025], 2025)
+    mockState.data = {
+      ...comparedData,
+      cancelled_to_date: 7,
+      prior_year_cancelled_to_date: [
+        { year: 2024, cancelled_at_current_week: 3, cancelled_final: 20 },
+        { year: 2025, cancelled_at_current_week: 9, cancelled_final: 31 },
+      ],
+    }
     renderEnrolled()
-    expect(cardValue('2025 at Wk 1')).toBe('95')
-    expect(cardValue('vs 2025')).toBe('+5')
-    expect(cardValue('2025 Final')).toBe('130')
+    const row = (season: string) =>
+      ['That day', '2026 vs it', 'Cancelled', 'Final'].map((column) => figure(season, column))
+    expect(row('2026')).toEqual(['100', '', '7', ''])
+    expect(row('2025')).toEqual(['95', '+5', '9', '130'])
+    expect(row('2024')).toEqual(['55', '+45', '3', '70'])
   })
 
-  it('each view says what it counts: applications each camper once, enrolled in camper-sessions', () => {
+  it('says first how many, and against the one year every other "vs" compares with', () => {
+    compareWith([2024, 2025], 2025)
+    render(<VelocityPage />)
+    expect(saysFirst()).toBe(
+      '110 campers have applied, 13 more than 2025 on the same registration day'
+    )
+    openView(ENROLLED)
+    expect(saysFirst()).toBe(
+      '100 camper-sessions enrolled, 5 more than 2025 on the same registration day'
+    )
+  })
+
+  it('each view says what it counts: campers once, or camper-sessions', () => {
     compareWith([2025], 2025)
     render(<VelocityPage />)
-    const applications = screen.getByText(/^Applications \(2026, Wk 1\)/).parentElement
-    expect(applications?.lastChild).toHaveTextContent(/^campers$/)
+    const caption = () => seasons().getByRole('table').previousElementSibling?.textContent
+    expect(caption()).toBe(
+      'Campers who had applied by that day of each season. Cancelled is camper-sessions.'
+    )
+    openView('Week by week')
+    expect(caption()).toBe('Campers who first applied in that week of each season')
     openView(ENROLLED)
-    const enrolled = screen.getByText(/^Enrolled \(2026, Wk 1\)/).parentElement
-    expect(enrolled?.lastChild).toHaveTextContent(/^camper-sessions$/)
-  })
-
-  it('the chart names its unit with no year to compare with', () => {
-    render(<VelocityPage />)
-    const axis = () => screen.getByTestId('y-axis').textContent
-    expect(axis()).toBe('Applications (campers)')
-    openView('Weekly Delta')
-    expect(axis()).toBe('New applications (campers)')
-    openView(ENROLLED)
-    expect(axis()).toBe('Weekly change (camper-sessions)')
+    expect(caption()).toBe('Camper-sessions enrolled and cancelled in that week of each season')
     openView('Running total')
-    expect(axis()).toBe('Enrolled (camper-sessions)')
-  })
-
-  it('centres the axis title, so the longer Enrolled one is not cut off at the top', () => {
-    render(<VelocityPage />)
-    const anchor = () => screen.getByTestId('y-axis').getAttribute('data-anchor')
-    expect(anchor()).toBe('middle')
-    openView('Weekly Delta')
-    expect(anchor()).toBe('middle')
-  })
-
-  it('cancelled is camper-sessions in both views', () => {
-    compareWith([2025], 2025)
-    render(<VelocityPage />)
-    const unit = () => screen.getByText('Cancelled to Date').parentElement?.lastChild
-    expect(unit()).toHaveTextContent(/^camper-sessions$/)
-    openView(ENROLLED)
-    expect(unit()).toHaveTextContent(/^camper-sessions$/)
+    expect(caption()).toBe('Camper-sessions enrolled on that day of each season')
   })
 
   it('By Session names the year and compares with the prior same point', () => {
@@ -430,43 +412,147 @@ describe('VelocityPage compares with one year at the same point (#3209)', () => 
     expect(within(unmatched).getAllByText('—')).toHaveLength(2)
   })
 
-  it('draws a TODAY line at the day offset on the daily chart while live', () => {
+  it('marks today on the chart while live: its day, or its week', () => {
     compareWith([2025], 2025)
     renderEnrolled()
-    expect(screen.getByText('TODAY')).toHaveAttribute('data-x', '80')
+    expect(chart()).toHaveAttribute('data-marks', 'Today 80')
+    openView('Week by week')
+    expect(chart()).toHaveAttribute('data-marks', 'Today 12')
   })
 
-  it('draws the TODAY line at the week number on the Weekly Delta chart', () => {
-    compareWith([2025], 2025)
-    renderEnrolled()
-    openView('Weekly Delta')
-    expect(screen.getByText('TODAY')).toHaveAttribute('data-x', '12')
-  })
-
-  it('draws no TODAY line once the season is over', () => {
+  it('marks no today once the season is over', () => {
     compareWith([2025], 2025)
     mockState.data = { ...comparedData, today_day_offset: null }
     renderEnrolled()
-    expect(screen.queryByText('TODAY')).not.toBeInTheDocument()
+    expect(chart()).toHaveAttribute('data-marks', '')
   })
 
-  it('legend totals follow the line mode, "at Wk N" while live', () => {
+  it('calls this season final only once it is over, never before it opens (bug 192)', () => {
     compareWith([2025], 2025)
+    mockState.data = { ...comparedData, today_day_offset: null, prior_basis: 'same_point' }
+    const { unmount } = renderEnrolled()
+    expect(figure('2026', 'Final')).toBe('')
+    unmount()
+    mockState.data = { ...comparedData, today_day_offset: null, prior_basis: 'final' }
     renderEnrolled()
-    const legend = screen.getByTestId('legend')
-    expect(legend).toHaveTextContent('2026 (100 at Wk 1)')
-    expect(legend).toHaveTextContent('2025 (130 final)')
+    expect(figure('2026', 'Final')).toBe('100')
+  })
+})
 
-    openView('Applications')
-    expect(screen.getByTestId('legend')).toHaveTextContent('2026 (110 at Wk 1)')
-    expect(screen.getByTestId('legend')).toHaveTextContent('2025 (150 final)')
+describe('VelocityPage: the seasons beside the chart', () => {
+  afterEach(() => {
+    mockControls.selectedPriorYears = []
+    mockControls.splitByGender = false
+    mockControls.togglePriorYear.mockClear()
+    mockControls.handleGenderToggle.mockClear()
+    mockChart.comparisonYear = null
+    mockChart.daily = [{ day_offset: 0 }, { day_offset: 6 }]
+    mockChart.weekly = [{ week_number: 1 }]
+    mockState.data = mockVelocityData
+  })
+  function show(over: Partial<VelocityResponse> = {}) {
+    compareWith([2025], 2025)
+    mockChart.daily = [
+      { day_offset: 0, gross_enrolled: 40, gross_enrolled_2025: 30 },
+      { day_offset: 6, gross_enrolled: 110, gross_enrolled_2025: 97 },
+      { day_offset: 286, gross_enrolled: null, gross_enrolled_2025: 150 },
+    ]
+    mockState.data = {
+      ...comparedData,
+      today_day_offset: 6,
+      prior_year_season_starts: { 2025: '2025-01-03' },
+      ...over,
+    }
+    return render(<VelocityPage />)
+  }
+
+  it('reads the day the pointer is on, and today again when it leaves', () => {
+    show()
+    const title = () => seasons().getByRole('table').previousElementSibling?.previousElementSibling
+    expect(title()).toHaveTextContent(/^Day 7, week 1, today$/)
+    fireEvent.click(within(chart()).getByRole('button', { name: 'point at 0' }))
+    expect(title()).toHaveTextContent(/^Day 1, week 1$/)
+    expect(figure('2026', 'That day')).toBe('40')
+    expect(figure('2025', '2026 vs it')).toBe('+10')
+    expect(seasons().getByText('Jan 3')).toBeInTheDocument()
+    fireEvent.click(within(chart()).getByRole('button', { name: 'point away' }))
+    expect(figure('2026', 'That day')).toBe('110')
   })
 
-  it('legend reads "final" for the current year once the season is over', () => {
-    compareWith([2025], 2025)
-    mockState.data = { ...comparedData, today_day_offset: null }
-    renderEnrolled()
-    expect(screen.getByTestId('legend')).toHaveTextContent('2026 (100 final)')
+  it('is where seasons are ticked: on by the row under them, off by their own box', () => {
+    show()
+    fireEvent.click(seasons().getByRole('checkbox', { name: '2024' }))
+    expect(mockControls.togglePriorYear).toHaveBeenLastCalledWith(2024)
+    fireEvent.click(seasons().getByRole('checkbox', { name: '2025' }))
+    expect(mockControls.togglePriorYear).toHaveBeenLastCalledWith(2025)
+  })
+
+  it('by gender one other season is the most, and it says so', () => {
+    mockControls.splitByGender = true
+    show()
+    expect(seasons().getByRole('checkbox', { name: '2024' })).toBeDisabled()
+    expect(seasons().getByText(/Limited to 1 prior year/)).toBeInTheDocument()
+  })
+
+  it('shows this season alone with nothing ticked, and a way to add one', () => {
+    show()
+    mockControls.selectedPriorYears = []
+    mockChart.comparisonYear = null
+    openView(ENROLLED)
+    expect(figure('2026', 'That day')).toBe('100')
+    expect(seasons().getAllByRole('checkbox')).toHaveLength(3)
+  })
+
+  it('says when the two seasons opened on different days, and rings it on the line', () => {
+    mockChart.daily = []
+    show({
+      phase_markers: [
+        { phase: 'open', date: '2026-01-15', label: 'Open Registration', week_number: 3 },
+      ],
+      prior_year_phase_markers: {
+        2025: [{ phase: 'open', date: '2025-01-10', label: 'Open Registration', week_number: 2 }],
+      },
+    })
+    expect(chart()).toHaveAttribute('data-marks', 'Open to all 14, Today 6')
+    expect(chart()).toHaveAttribute('data-rings', '2025 opens to all, day 8')
+    expect(seasons().getByText('Different calendars.').parentElement).toHaveTextContent(
+      '2026 opened to all 7 days later than 2025'
+    )
+    openView('Week by week')
+    expect(seasons().queryByText('Different calendars.')).toBeNull()
+  })
+
+  it('"Ahead or behind" is there while a season is compared', () => {
+    show()
+    openView('Ahead or behind')
+    expect(chart()).toHaveAttribute('data-kind', 'gap')
+    expect(screen.getByText(/The line at 0 is 2025 on the same registration day/)).toBeVisible()
+    expect(figure('2025', '2026 vs it')).toBe('+13')
+    // Its season taken off: back to the running total
+    mockControls.selectedPriorYears = []
+    mockChart.comparisonYear = null
+    openView(ENROLLED)
+    expect(chart()).toHaveAttribute('data-kind', 'total')
+    expect(controls().queryByRole('button', { name: 'Ahead or behind' })).toBeNull()
+  })
+
+  it('opens on the weeks so far; a drag says what it shows and is undone', () => {
+    show()
+    expect(chart()).toHaveAttribute('data-range', '0 20')
+    fireEvent.click(within(chart()).getByRole('button', { name: 'drag 1 to 5' }))
+    expect(chart()).toHaveAttribute('data-range', '1 5')
+    expect(controls().getByText('Jan 2 to Jan 6, axis not from 0')).toBeInTheDocument()
+    fireEvent.click(controls().getByRole('button', { name: 'Undo zoom' }))
+    expect(chart()).toHaveAttribute('data-range', '0 20')
+    fireEvent.click(controls().getByRole('button', { name: 'Whole season' }))
+    expect(chart()).toHaveAttribute('data-range', '0 286')
+  })
+
+  it('a zoom goes when the count or the chart changes', () => {
+    show()
+    fireEvent.click(within(chart()).getByRole('button', { name: 'drag 1 to 5' }))
+    openView(ENROLLED)
+    expect(chart()).toHaveAttribute('data-range', '0 20')
   })
 })
 
@@ -527,11 +613,10 @@ describe('VelocityPage week-by-week table says who is ahead', () => {
     expect(cells('Wk 1').slice(-2)).toEqual(['110', '▼ −10'])
   })
 
-  it('the week in progress compares at the same day, as the top card does', () => {
+  it('the week in progress compares at the same day, as the seasons table does', () => {
     showWeeks()
     expect(cells('Wk 2').slice(-2)).toEqual(['105', '▲ +15'])
-    // The first "vs 2025" is the card's
-    expect(screen.getAllByText('vs 2025')[0]?.nextElementSibling?.textContent).toBe('+15')
+    expect(figure('2025', '2026 vs it')).toBe('+15')
   })
 
   it('copies the comparison as numbers', async () => {
@@ -594,23 +679,16 @@ describe('VelocityPage number format', () => {
     mockState.data = mockVelocityData
   })
 
-  it('separates the card counts and writes the delta with a true minus', () => {
+  it('separates the counts and writes the change with a true minus', () => {
     mockControls.selectedPriorYears = [2025]
     mockChart.comparisonYear = 2025
     mockState.data = bigData
     renderEnrolled()
-    expect(cardValue(/^Enrolled \(2026, Wk 1\)/)).toBe('1,293')
-    expect(cardValue('2025 at Wk 1')).toBe('1,543')
-    expect(cardValue('vs 2025')).toBe('−250')
-  })
-
-  it('separates the legend totals', () => {
-    mockControls.selectedPriorYears = [2025]
-    mockChart.comparisonYear = 2025
-    mockState.data = bigData
-    renderEnrolled()
-    expect(screen.getByTestId('legend')).toHaveTextContent('2026 (1,293 at Wk 1)')
-    expect(screen.getByTestId('legend')).toHaveTextContent('2025 (1,543 final)')
+    expect(figure('2026', 'That day')).toBe('1,293')
+    expect(figure('2025', 'That day')).toBe('1,543')
+    expect(figure('2025', '2026 vs it')).toBe('−250')
+    expect(figure('2025', 'Final')).toBe('1,543')
+    expect(saysFirst()).toMatch(/^1,293 camper-sessions enrolled, 250 fewer than 2025/)
   })
 
   it('writes the weekly delta table counts with separators and true minus signs', () => {
@@ -629,10 +707,6 @@ describe('VelocityPage number format', () => {
     ).toEqual(expect.arrayContaining(['+1,234', '2,345', '−1,200', '1,293', '1,543', '▼ −250']))
   })
 })
-
-// ---------------------------------------------------------------------------
-// #3207 PR 12: the pace card (rulings #92–#102)
-// ---------------------------------------------------------------------------
 
 describe('VelocityPage opens on Applications, and the page follows the view', () => {
   afterEach(() => {
@@ -678,29 +752,32 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
       .getAllByRole('cell')
       .map((c) => c.textContent)
 
-  it.each(['Running total', 'Weekly Delta'])('%s opens on everyone who applied', (chart) => {
+  it('opens on everyone who applied', () => {
     show()
-    openView(chart)
-    expect(cardValue(/^Applications \(2026, Wk 1\)/)).toBe('110')
-    expect(cardValue('2025 at Wk 1')).toBe('97')
-    expect(cardValue('vs 2025')).toBe('+13')
-    expect(cardValue('2025 Final')).toBe('150')
-    // By Session: now, at the same day, final, vs
+    expect(figure('2026', 'That day')).toBe('110')
+    expect(figure('2025', 'That day')).toBe('97')
+    expect(figure('2025', '2026 vs it')).toBe('+13')
+    expect(figure('2025', 'Final')).toBe('150')
+    // By session: now, at the same day, final, vs
     expect(rowOf('Session 1').slice(1, 5)).toEqual(['32', '26', '44', '+6'])
-    // The pace card reads the table's numbers
-    expect(document.querySelector('[data-pace-row] small')).toHaveTextContent('32 vs 26')
     expect(rowOf('Jan 5').slice(-2)).toEqual(['97', '▲ +13'])
   })
 
-  it.each(['Running total', 'Weekly Delta'])('Enrolled moves every one of them, on %s', (chart) => {
+  it('Enrolled moves every one of them', () => {
     show()
-    openView(chart)
     openView(ENROLLED)
-    expect(cardValue(/^Enrolled \(2026, Wk 1\)/)).toBe('100')
-    expect(cardValue('2025 at Wk 1')).toBe('95')
+    expect(figure('2026', 'That day')).toBe('100')
+    expect(figure('2025', 'That day')).toBe('95')
+    expect(figure('2025', 'Final')).toBe('130')
     expect(rowOf('Session 1').slice(1, 5)).toEqual(['30', '25', '40', '+5'])
-    expect(document.querySelector('[data-pace-row] small')).toHaveTextContent('30 vs 25')
     expect(rowOf('Jan 5').slice(-2)).toEqual(['95', '▲ +5'])
+  })
+
+  it('the tables under the chart do not change with how it is drawn', () => {
+    show()
+    openView('Week by week')
+    expect(rowOf('Session 1').slice(1, 5)).toEqual(['32', '26', '44', '+6'])
+    expect(saysFirst()).toMatch(/^110 campers have applied, 13 more/)
   })
 
   it('the gender columns follow it too', () => {
@@ -713,17 +790,19 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
 
   it('a note for each count, and the open view is marked with its own', () => {
     show()
-    const mark = (card: RegExp) => screen.getByText(card).querySelector('sup')
+    const mark = () => document.querySelector('[data-tour="velocity-chart"] h3 sup')
     expect(
       screen.getByText(/^Applications: everyone who applied, each camper once/)
     ).toHaveTextContent(/waitlisted.*not approved yet/)
     expect(screen.getByText(/^Enrolled: camper-sessions with a confirmed spot/)).toHaveTextContent(
       /A camper in two sessions counts twice/
     )
-    expect(mark(/^Applications \(2026, Wk 1\)/)).toHaveTextContent('1')
-    expect(mark(/^Cancelled to Date/)).toHaveTextContent('2')
+    expect(mark()).toHaveTextContent('1')
+    expect(seasons().getByRole('columnheader', { name: /^Cancelled/ })).toHaveTextContent(
+      'Cancelled2'
+    )
     openView(ENROLLED)
-    expect(mark(/^Enrolled \(2026, Wk 1\)/)).toHaveTextContent('2')
+    expect(mark()).toHaveTextContent('2')
     expect(document.body.textContent).not.toMatch(
       /updates tomorrow|3 a\.m\.|rebuilt|each night|net of cancellations/i
     )
@@ -750,16 +829,17 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
       }
     }
     const heads = () =>
-      within(screen.getByText('Week-over-Week Changes').closest<HTMLElement>('.card-lodge')!)
+      within(
+        screen.getByRole('heading', { name: 'Week by week' }).closest<HTMLElement>('.card-lodge')!
+      )
         .getAllByRole('columnheader')
         .map((h) => h.textContent)
-    const drawn = () =>
-      [...document.querySelectorAll('[data-series]')].map((el) => el.getAttribute('data-series'))
+    const drawn = () => chart().getAttribute('data-lines')?.split(' ')
 
     it('Applications: new is applications, and nothing is taken off', () => {
       weeks()
       render(<VelocityPage />)
-      openView('Weekly Delta')
+      openView('Week by week')
       expect(heads()).toEqual([
         'Week',
         'New',
@@ -768,13 +848,14 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
         'vs 2025',
       ])
       expect(rowOf('Jan 5').slice(1, 3)).toEqual(['+60', '60'])
-      expect(drawn()).toEqual(['weekly_new', 'weekly_new_2024', 'weekly_new_2025'])
+      expect(drawn()).toEqual(['weekly_new', 'weekly_new_2025'])
+      expect(chart()).toHaveAttribute('data-cancelled', '')
     })
 
     it('Enrolled: new is newly enrolled, with cancellations taken off', () => {
       weeks()
       renderEnrolled()
-      openView('Weekly Delta')
+      openView('Week by week')
       expect(heads()).toEqual([
         'Week',
         'New',
@@ -785,14 +866,8 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
         'vs 2025',
       ])
       expect(rowOf('Jan 5').slice(1, 5)).toEqual(['+44', '3', '+41', '41'])
-      expect(drawn()).toEqual([
-        'weekly_enrolled',
-        'weekly_cancelled',
-        'weekly_enrolled_2024',
-        'weekly_cancelled_2024',
-        'weekly_enrolled_2025',
-        'weekly_cancelled_2025',
-      ])
+      expect(drawn()).toEqual(['weekly_enrolled', 'weekly_enrolled_2025'])
+      expect(chart()).toHaveAttribute('data-cancelled', 'weekly_cancelled weekly_cancelled_2025')
     })
   })
 
@@ -800,11 +875,11 @@ describe('VelocityPage opens on Applications, and the page follows the view', ()
     compareWith([2025], 2025)
     mockState.data = { ...comparedData, today_day_offset: 0, current_day_offset: 0 }
     render(<VelocityPage />)
-    expect(cardValue('vs 2025')).toBe('+13')
+    expect(figure('2025', '2026 vs it')).toBe('+13')
   })
 })
 
-describe('VelocityPage pace card (PR 12)', () => {
+describe('VelocityPage: By session shows who is ahead (PR 12, rulings #92 to #102)', () => {
   afterEach(() => {
     mockControls.selectedPriorYears = []
     mockChart.comparisonYear = null
@@ -861,116 +936,94 @@ describe('VelocityPage pace card (PR 12)', () => {
     ])
   }
 
-  function byHeading(name: string): HTMLElement {
-    return screen.getByRole('heading', { name }).closest('.card-lodge') as HTMLElement
-  }
+  const card = () => bySession().closest('.card-lodge') as HTMLElement
+  const cellOf = (name: string) =>
+    within(within(card()).getByText(name).closest('tr')!).getAllByRole('cell')[4]!
+  const bars = () =>
+    [...card().querySelectorAll<HTMLElement>('[data-pace-bar]')].map((bar) => [
+      bar.closest('tr')?.firstElementChild?.textContent,
+      bar.style.width,
+    ])
 
-  /** The By Session table's own cells for a session, by column header. */
-  function tableCells(name: string): Record<string, string> {
-    const table = within(byHeading('By Session')).getByRole('table')
-    const headers = within(table).getAllByRole('columnheader')
-    const tr = within(table).getByText(name).closest('tr')!
-    const cells = within(tr).getAllByRole('cell')
-    const out: Record<string, string> = {}
-    for (const header of [ENROLLED, '2025 (Wk 1)', '2025 Final', 'vs 2025']) {
-      const at = headers.indexOf(within(table).getByRole('columnheader', { name: header }))
-      out[header] = cells[at]?.textContent ?? ''
-    }
-    return out
-  }
-
-  function cardRows(): string[] {
-    return [...byHeading('Pace vs last year').querySelectorAll('[data-pace-row]')].map(
-      (row) => row.querySelector('b')?.textContent ?? ''
-    )
-  }
-
-  function cardSub(name: string): string {
-    const row = [...byHeading('Pace vs last year').querySelectorAll('[data-pace-row]')].find(
-      (r) => r.querySelector('b')?.textContent === name
-    )
-    return row?.querySelector('small')?.textContent ?? ''
-  }
-
-  it('sits after the curves and before By Session (#92)', () => {
+  it('draws each change as a bar to one scale, and none for a level session (#93, #94)', () => {
     usePace('same_point')
     renderEnrolled()
-    const chart = screen.getByTestId('responsive-container')
-    const pace = byHeading('Pace vs last year')
-    const table = byHeading('By Session')
-    expect(chart.compareDocumentPosition(pace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(pace.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Session 2 is 8 behind, the largest, so half the track; Session 3 is 1 behind, level; Session 4 is new
+    expect(bars()).toEqual([
+      ['Session 1', '31.25%'],
+      ['Session 2', '50%'],
+    ])
+    expect(cellOf('Session 2')).toHaveTextContent('−8')
+    expect(cellOf('Session 3')).toHaveTextContent('−1')
+    expect(cellOf('Session 4')).toHaveTextContent('new')
   })
 
-  it('agrees with By Session while live: its count vs the same-point column', () => {
+  it('counts them beside its heading, and says what level and new are', () => {
     usePace('same_point')
     renderEnrolled()
-    expect(cardRows()).toEqual(['Session 2', 'Session 3', 'Session 1'])
-    for (const name of cardRows()) {
-      const cells = tableCells(name)
-      expect(cardSub(name)).toBe(`${cells[ENROLLED]} vs ${cells['2025 (Wk 1)']}`)
-    }
-    // The change the card ranks is the table's own "vs 2025".
-    expect(tableCells('Session 1')['vs 2025']).toBe('+5')
-    expect(screen.getByTestId('pace-legend')).toHaveTextContent('1 behind1 level1 ahead1 new')
+    expect(bySession()).toHaveTextContent('By session, against 2025')
+    expect(bySession().nextElementSibling).toHaveTextContent('1 behind1 level1 ahead1 new')
+    expect(within(card()).getByText(/^Both on the same registration day\./)).toHaveTextContent(
+      'Both on the same registration day. Level: within 2 campers of 2025, no bar. New: didn’t run in 2025. Bars share one scale: the largest change here, at least 5.'
+    )
   })
 
-  it('agrees with By Session once the season is over: its count vs the final column', () => {
+  it('a season that is over compares final with final (#98)', () => {
     usePace('final')
     renderEnrolled()
-    for (const name of cardRows()) {
-      const cells = tableCells(name)
-      expect(cardSub(name)).toBe(`${cells[ENROLLED]} vs ${cells['2025 Final']}`)
-    }
-    expect(screen.getByText(/2026 final vs 2025 final/)).toBeInTheDocument()
+    expect(within(card()).getByText(/^Both seasons’ final counts\./)).toBeInTheDocument()
+    // 12 now against the 15 it ended on, not the 20 of the same day
+    expect(cellOf('Session 2')).toHaveTextContent('−3')
   })
 
-  it("drops the card and says why when the season's dates could not be read (MG-8)", () => {
+  it('the copy has the change the page shows', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    usePace('final')
+    renderEnrolled()
+    fireEvent.click(within(card()).getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
+    const rows = vi
+      .mocked(navigator.clipboard.writeText)
+      .mock.calls[0]![0].split(/\r?\n/)
+      .map((l) => l.split('\t')[4])
+    expect(rows.slice(0, 3)).toEqual(['vs 2025', '-10', '-3'])
+  })
+
+  it("draws no bars and says why when the season's dates could not be read (MG-8)", () => {
     usePace('unavailable', 'season_dates_unreadable')
     renderEnrolled()
-    expect(screen.queryByRole('heading', { name: 'Pace vs last year' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText("No comparison: 2026's registration dates couldn't be read.")
-    ).toBeInTheDocument()
+    expect(bars()).toEqual([])
+    expect(card()).toHaveTextContent("No comparison: 2026's registration dates couldn't be read.")
+    expect(card()).not.toHaveTextContent(/behind|Level:/)
   })
 
   it('says when the season has no registration dates set (MG-8)', () => {
     usePace('unavailable', 'no_registration_anchor')
     renderEnrolled()
-    expect(screen.queryByRole('heading', { name: 'Pace vs last year' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText('No comparison: 2026 has no registration dates set.')
-    ).toBeInTheDocument()
+    expect(card()).toHaveTextContent('No comparison: 2026 has no registration dates set.')
   })
 
-  it('shows no line while the season is live', () => {
+  it('says no such thing while the season is live', () => {
     usePace('same_point')
     renderEnrolled()
     expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
   })
 
-  it('lists only a session with nothing to be added to as not offered', () => {
+  it('lists only a session with nothing to be added to as not offered (#96)', () => {
     usePace('same_point')
     renderEnrolled()
-    expect(screen.getByText(/^Not offered this year/)).toHaveTextContent('Session 5 (9 last year).')
+    expect(screen.getByText(/^Not offered in 2026/)).toHaveTextContent(
+      'Not offered in 2026, so not compared: Session 5 (9 in 2025).'
+    )
   })
 
-  it('numbers its notes after the page notes', () => {
-    usePace('same_point')
-    renderEnrolled()
-    const notes = within(byHeading('Pace vs last year'))
-      .getAllByRole('listitem')
-      .map((li) => li.textContent)
-    expect(notes[0]).toMatch(/^3\. Level:/)
-    expect(notes[1]).toMatch(/^4\. Same registration day:/)
-  })
-
-  it('is absent without a comparison year', () => {
+  it('compares nothing without a comparison year', () => {
     usePace('same_point')
     mockChart.comparisonYear = null
     mockControls.selectedPriorYears = []
     renderEnrolled()
-    expect(screen.queryByRole('heading', { name: /^Pace vs/ })).toBeNull()
+    expect(bySession().textContent).toBe('By session')
+    expect(bars()).toEqual([])
   })
 })
 
@@ -1044,10 +1097,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     mockState.data = mockVelocityData
   })
 
-  const table = () =>
-    within(
-      screen.getByRole('heading', { name: 'By Session' }).closest('.card-lodge') as HTMLElement
-    )
+  const table = () => within(bySession().closest('.card-lodge') as HTMLElement)
   const headers = () =>
     table()
       .getAllByRole('columnheader')
@@ -1066,9 +1116,8 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
       '2025 Final',
       'vs 2025',
       'Enrolled',
-      'Weeks Tracked',
     ])
-    expect(cells(1)).toEqual(['Session 2', '32', '44', '74', '−12', '30', '1'])
+    expect(cells(1)).toEqual(['Session 2', '32', '44', '74', '−12', '30'])
   })
 
   it('Enrolled: the first figure is already Enrolled, so there is one', () => {
@@ -1076,13 +1125,13 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     openView(ENROLLED)
     expect(headers().filter((h) => h === ENROLLED)).toHaveLength(1)
     expect(headers().indexOf(ENROLLED)).toBe(1)
-    expect(cells(1)).toEqual(['Session 2', '30', '33', '48', '−3', '1'])
+    expect(cells(1)).toEqual(['Session 2', '30', '33', '48', '−3'])
   })
 
   it('split by gender, Enrolled is one total after the comparison', () => {
     mockControls.splitByGender = true
     show()
-    expect(headers().slice(-4)).toEqual(['2025 Final', 'vs 2025', 'Enrolled', 'Weeks Tracked'])
+    expect(headers().slice(-3)).toEqual(['2025 Final', 'vs 2025', 'Enrolled'])
     expect(headers().filter((h) => h === ENROLLED)).toHaveLength(1)
   })
 
@@ -1092,10 +1141,10 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     mockChart.comparisonYear = null
     openView(ENROLLED)
     openView('Applications')
-    expect(headers()).toEqual(['Session', 'Applications', 'Enrolled', 'Weeks Tracked'])
+    expect(headers()).toEqual(['Session', 'Applications', 'Enrolled'])
   })
 
-  it('the copy carries Enrolled and the summed figures', async () => {
+  it('the copy carries Enrolled, the summed figures and the weeks tracked, which the page leaves out', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
     show()
     fireEvent.click(table().getByRole('button', { name: /^copy/i }))
@@ -1116,18 +1165,16 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     )
   })
 
-  it('names the sessions added in under the table and on the pace card, in the view’s count', () => {
+  it('names the sessions added in under the table, once, in the view’s count', () => {
     show()
     const lines = () => screen.getAllByText(/^To compare fairly,/).map((p) => p.textContent)
     const applied =
       'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
-    expect(lines()).toEqual([applied, applied])
+    expect(lines()).toEqual([applied])
     openView(ENROLLED)
     expect(lines()[0]).toBe(
       'To compare fairly, 2025’s Session 2 also counts Session 2a (10) and Starter Camp 2 (5). They ran during the same dates and aren’t offered in 2026.'
     )
-    const subs = [...document.querySelectorAll('[data-pace-row] small')].map((e) => e.textContent)
-    expect(subs).toEqual(['20 vs 25', '30 vs 33 · incl. added'])
   })
 
   it('a figure with sessions added in is the shared dotted one, day and final', () => {
@@ -1141,13 +1188,13 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     expect(within(table().getAllByRole('row')[2]!).queryByRole('button')).toBeNull()
   })
 
-  it('one session picked has no table, so the cards say what they add in', () => {
+  it('one session picked has no By session, so the seasons table says what last year adds in', () => {
     show({}, 1)
-    expect(screen.queryByRole('heading', { name: 'By Session' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^By session/ })).toBeNull()
     expect(screen.getByText(/^Applications: everyone who applied/).textContent).not.toMatch(
       /Enrolled there/
     )
-    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent('Session 2a (14)')
+    expect(seasons().getByText(/^To compare fairly,/)).toHaveTextContent('Session 2a (14)')
   })
 
   it('a picked session nobody has applied to yet still says what last year adds in', () => {
@@ -1178,32 +1225,31 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
       return view
     }
 
-    it('shows each session with no last year, and one total that compares as the cards do', () => {
+    it('shows each session with no last year, and one total that compares as the seasons do', () => {
       mockChart.priorSessionMap = new Map()
       showLength()
-      expect(headers()).toEqual(['Session', 'Applications', 'Enrolled', 'Weeks Tracked'])
-      expect(cells(1)).toEqual(['Session 2', '32', '30', '1'])
+      expect(headers()).toEqual(['Session', 'Applications', 'Enrolled'])
+      expect(cells(1)).toEqual(['Session 2', '32', '30'])
       expect(cells(2)).toEqual([
         'All 2-week sessions110 vs 97 in 2025 at Wk 1 · +13 · 2025 Final 150',
         '110',
         '100',
-        '',
       ])
-      expect(cardValue('2025 at Wk 1')).toBe('97')
-      expect(cardValue('vs 2025')).toBe('+13')
-      expect(cardValue('2025 Final')).toBe('150')
+      expect(figure('2025', 'That day')).toBe('97')
+      expect(figure('2025', '2026 vs it')).toBe('+13')
+      expect(figure('2025', 'Final')).toBe('150')
     })
 
     it('names last year’s sessions of the length, and never one as not offered or new', () => {
       showLength({}, 2)
       const lines = screen.getAllByText(/only the total compares/).map((p) => p.textContent)
-      expect(lines).toHaveLength(2)
-      expect(new Set(lines)).toEqual(
-        new Set([
-          'A session can change length from one year to the next, so only the total compares. 2025’s 2-week sessions: 2a (40), 4 (60).',
-        ])
-      )
-      expect(document.body.textContent).not.toMatch(/Not offered|Added in|incl\. added/)
+      expect(lines).toEqual([
+        'A session can change length from one year to the next, so only the total compares. 2025’s 2-week sessions: 2a (40), 4 (60).',
+      ])
+      expect(document.body.textContent).not.toMatch(/Not offered|New:/)
+      // No session compares, so the heading names no year and counts nobody ahead
+      expect(bySession().textContent).toBe('By session')
+      expect(bySession().nextElementSibling).toBeNull()
       expect(table().queryByText('new')).toBeNull()
     })
 
@@ -1223,7 +1269,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     it('compares even when nobody has applied to a session of it yet', () => {
       showLength({}, 0)
       expect(cells(1)[0]).toMatch(/^All 2-week sessions110 vs 97 in 2025/)
-      expect(screen.getAllByText(/only the total compares/)).toHaveLength(2)
+      expect(screen.getAllByText(/only the total compares/)).toHaveLength(1)
     })
 
     it('names every compared year that ran none of it', () => {
@@ -1238,18 +1284,6 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
       )
     })
 
-    it('the pace card is the one total', () => {
-      showLength()
-      const rows = [...document.querySelectorAll('[data-pace-row]')]
-      expect(rows.map((r) => r.querySelector('b')?.textContent)).toEqual(['All 2-week sessions'])
-      expect(rows[0]?.querySelector('small')?.textContent).toBe('110 vs 97')
-    })
-
-    it('a season that is over paces final against final', () => {
-      showLength({ prior_basis: 'final' })
-      expect(document.querySelector('[data-pace-row] small')?.textContent).toBe('110 vs 150')
-    })
-
     it('says so when last year ran no session that long, with no gain from nothing', () => {
       showLength({
         prior_year_session_summaries: [],
@@ -1257,20 +1291,19 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
       })
       expect(screen.getByText('No 2-week program in 2025.')).toBeInTheDocument()
       expect(cells(2)[0]).toBe('All 2-week sessions')
-      expect(cardValue('vs 2025')).toBe('—')
-      expect(document.querySelector('[data-pace-row]')).toBeNull()
+      expect(figure('2025', '2026 vs it')).toBe('—')
     })
   })
 })
 
 describe('VelocityPage: a refresh that fails after the page is up', () => {
-  it('keeps the charts under one line, and Try again refetches', () => {
+  it('keeps the chart under one line, and Try again refetches', () => {
     refresh.error = new Error('boom')
     try {
       render(<VelocityPage />)
       expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
       expect(screen.queryByText(/Failed to load/)).toBeNull()
-      expect(screen.getAllByTestId('responsive-container').length).toBeGreaterThan(0)
+      expect(chart()).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
       expect(refresh.refetch).toHaveBeenCalledTimes(1)
     } finally {

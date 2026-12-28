@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
-import { PACE_LEVEL_CAMPERS, buildLengthPace, buildPaceModel, paceColumns } from './velocityPace'
+import { PACE_LEVEL_CAMPERS, buildPaceModel } from './velocityPace'
 import { sessionPriorOf } from './velocityCompare'
 
 function curve(cmId: number, name: string, now: number): VelocityCurve {
@@ -61,7 +61,7 @@ function mapOf(summaries: PriorYearSessionSummary[]) {
 const sessions = [
   curve(1, 'Session 1', 200), // 200 vs 230: ▼ 30
   curve(2, 'Session 2', 251), // 251 vs 250: level (+1)
-  curve(3, 'Session 2a', 108), // 108 vs 78: ▲ 30, embedded
+  curve(3, 'Session 2a', 108), // 108 vs 78: ▲ 30, one that ran inside another
   curve(4, 'Session 3', 90), // 90 vs 92: level (−2), the edge of level
   curve(5, 'Quest', 12), // 12 vs 9: ▲ 3, just outside level
   curve(6, 'Junior Session', 38), // no match last year: new
@@ -88,7 +88,6 @@ const base = {
   summaries,
   basis: 'same_point' as const,
   count: 'enrolled' as const,
-  embeddedIds: new Set([3]),
 }
 
 describe('buildPaceModel', () => {
@@ -117,7 +116,6 @@ describe('buildPaceModel', () => {
       ['Quest', 12, 9, 3, false],
       ['Session 2a', 108, 78, 30, false],
     ])
-    expect(model.rows.find((r) => r.name === 'Session 2a')?.embedded).toBe(true)
   })
 
   it('counts behind, level, ahead and new; new sessions are counted, not drawn', () => {
@@ -160,7 +158,7 @@ describe('buildPaceModel', () => {
     expect(model.notOffered).toContainEqual({ name: 'Session 5', prior: 44 })
   })
 
-  it('paces a session with what was added in, names it, and never calls that not offered', () => {
+  it('paces a session with what was added in, and never calls that not offered', () => {
     const withAdded = [addedIn, ...summaries.slice(1)]
     const at = (basis: 'same_point' | 'final') =>
       buildPaceModel({
@@ -170,12 +168,8 @@ describe('buildPaceModel', () => {
         basis,
       })
     const s1 = at('same_point').rows.find((r) => r.name === 'Session 1')
-    expect([s1?.prior, s1?.change, s1?.addedIn]).toEqual([250, -50, true])
-    expect(at('same_point').rows.filter((r) => r.addedIn)).toHaveLength(1)
-    expect(at('same_point').addedIn).toEqual([
-      { cmId: 1, name: 'Session 1', added: [{ name: 'Session 1b', prior: 20 }] },
-    ])
-    expect(at('final').addedIn[0]?.added).toEqual([{ name: 'Session 1b', prior: 29 }])
+    expect([s1?.prior, s1?.change]).toEqual([250, -50])
+    expect(at('final').rows.find((r) => r.name === 'Session 1')?.prior).toBe(289)
     expect(at('same_point').notOffered).toEqual([{ name: 'Session 5', prior: 40 }])
   })
 
@@ -186,27 +180,5 @@ describe('buildPaceModel', () => {
       expect(row.prior).toBe(sessionPriorOf(session, map)?.enrolled_at_current_week)
       expect(row.now).toBe(session.weekly.at(-1)?.enrolled)
     }
-  })
-})
-
-describe('buildLengthPace', () => {
-  it('is one row: the whole length this year beside the whole length last year', () => {
-    const sessions = [{ name: 'Session 2a', prior: 30 }]
-    const model = buildLengthPace({ duration: '2-week', now: 120, prior: 140, sessions })
-    expect(model.rows.map((r) => [r.name, r.now, r.prior, r.change, r.level])).toEqual([
-      ['All 2-week sessions', 120, 140, -20, false],
-    ])
-    expect([model.scale, model.notOffered, model.addedIn]).toEqual([20, [], []])
-    expect(model.length).toEqual({ duration: '2-week', sessions })
-  })
-})
-
-describe('paceColumns', () => {
-  it('cuts the ranked list in half, the first column taking the odd one', () => {
-    expect(paceColumns([1, 2, 3, 4, 5])).toEqual([
-      [1, 2, 3],
-      [4, 5],
-    ])
-    expect(paceColumns([1, 2])).toEqual([[1], [2]])
   })
 })

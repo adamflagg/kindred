@@ -234,7 +234,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
 - **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`kit/Pills.tsx`, `STRIP_BADGE_CLOSED` in `kit/kitStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
 - **Jump chips are neither.** Chips that jump within a page (Rules' chapters) are not filters, so neither rule applies.
-- Captured, provisional (C1): what is left in `SwitchButton` and `SWITCH_WELL` (`kit/SwitchButton.tsx`): the filters where several can be ticked (`check`, `check-caps`, `well-icon`) and Velocity's `joined` pair. New code does not use them.
+- Captured, provisional (C1): what is left in `SwitchButton` and `SWITCH_WELL` (`kit/SwitchButton.tsx`): the filters where several can be ticked (`check`, `check-caps`, `well-icon`). New code does not use them.
 
 ## 10. Scroll boxes
 
@@ -410,6 +410,10 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 - Captured, provisional (C1): `VerticalBarChart`, `VerticalGroupedBarChart`, `VerticalStackedBarChart`, `HorizontalBarChart`, `StackedHorizontalBarChart`, the axis, gridline, hover and tooltip parts of `kit/charts/chartUtils.ts`, `ChartTooltipCard`, the bars in `kit/charts/Bars.tsx` (`TrackBar`, `RatioBar`, `FillMeter`, `DivergingBar`, `SpendMeter`), `ChartLegend`, `KeyRow`, `KeySwatch`, `HeroKeyRow`, `HeroKeyButton` (`kit/Legend.tsx`), and `LegendGuideButton`, `LegendGuideEntry` (`kit/LegendGuide.tsx`); new code uses `SwatchLegend` and `HeroBar`, the final pieces, where they fit.
 - Every colour a module hands a chart comes from `kit/charts/chartLook.ts` (`CHART_HUE`, `CHART_INK`, the palettes and tones), held there by the `chartColor` ratchet. Recharts compositions stay module code that reads those values; the kit charts' own default colours are left for C2. Consolidation is C2.
+
+- **Seasons laid over each other are `SeasonTotalChart` and `SeasonWeekChart` with a `SeasonTable` beside them** (`kit/charts/SeasonCharts.tsx`, `SeasonTable.tsx`; owner, 2026-12-26). The first draws a running total by registration day, or with `gap` how far one season is ahead of another; the second draws this season's weeks as columns and the others as a short line over the same week. There is no card at the pointer: the chart says which day it is on and the table shows that day. A drag across zooms.
+  - A season's colour goes by how many seasons back it is (`seasonColor`, the `--season-*` tokens in `index.css`), so ticking another season moves no colour. A dash means an earlier season, and is used only where the colour already means a gender.
+  - The card's first line is what the chart says, in words: `ChartFrame head="headline"`.
 
 ## States (loading, empty, failed)
 

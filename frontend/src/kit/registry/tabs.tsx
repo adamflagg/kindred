@@ -248,7 +248,6 @@ export const entries: KitEntry[] = [
 /** The well a look's call sites draw around it; none where the group sits in a toolbar row. */
 const WELL_OF: Readonly<Record<SwitchLook, SwitchWellLook | null>> = {
   'well-icon': 'well-wrap',
-  joined: 'joined',
   check: null,
   'check-caps': null,
 }
@@ -300,10 +299,10 @@ function swWell(key: SwitchWellLook, origin: string[], nearest: string[], note: 
       createElement(
         'div',
         { className: SWITCH_WELL[key] },
-        <SwitchButton look="joined" on onClick={noop}>
+        <SwitchButton look="check" on onClick={noop}>
           {`Well ${key}`}
         </SwitchButton>,
-        <SwitchButton look="joined" on={false} onClick={noop}>
+        <SwitchButton look="check" on={false} onClick={noop}>
           Other
         </SwitchButton>
       ),
@@ -317,12 +316,6 @@ export const switchEntries: KitEntry[] = [
     ['components/weekend/HouseholdRosterTable.tsx'],
     ['switch.segmented'],
     'several can be ticked, each with a leading icon'
-  ),
-  swLook(
-    'joined',
-    ['pages/metrics/trends/VelocityPage.tsx'],
-    ['switch.segmented'],
-    'joined bordered buttons; the page is out of the switch pass'
   ),
   swLook(
     'check',
@@ -341,12 +334,6 @@ export const switchEntries: KitEntry[] = [
     ['components/weekend/HouseholdRosterTable.tsx'],
     ['switch.segmented'],
     'muted well that wraps'
-  ),
-  swWell(
-    'joined',
-    ['pages/metrics/trends/VelocityPage.tsx'],
-    ['switch.segmented'],
-    'bordered strip of joined buttons'
   ),
 ]
 

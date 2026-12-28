@@ -57,7 +57,7 @@ const EXEMPT_FILES = new Set([
 
 /** Buttons and links that are controls, named by their words. */
 const NAMED: ReadonlyArray<{ file: string; tag: string; text: string }> = [
-  { file: 'pages/metrics/trends/VelocityPage.tsx', tag: 'button', text: 'Reset' },
+  { file: 'components/velocity/VelocitySeasons.tsx', tag: 'button', text: 'Undo zoom' },
   { file: 'pages/metrics/trends/CancellationVelocityPage.tsx', tag: 'button', text: 'Reset' },
   { file: 'pages/metrics/today/RecentSignupsCard.tsx', tag: 'button', text: 'less' },
   { file: 'pages/metrics/today/RecentSignupsCard.tsx', tag: 'button', text: 'View all' },

@@ -26,6 +26,22 @@ describe('Segmented', () => {
     expect(screen.getByRole('button', { name: 'No funder yet' })).toBeInTheDocument()
   })
 
+  it('gives a choice its tour name, for a tour that opens it', () => {
+    render(
+      <Segmented
+        label="Show"
+        value="a"
+        options={[
+          { value: 'a', label: 'A', tour: 'show-a' },
+          { value: 'b', label: 'B' },
+        ]}
+        onChange={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'A' })).toHaveAttribute('data-tour', 'show-a')
+    expect(screen.getByRole('button', { name: 'B' })).not.toHaveAttribute('data-tour')
+  })
+
   it('writes a count over a thousand with its comma, as every count in the app', () => {
     render(
       <Segmented

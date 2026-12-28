@@ -689,6 +689,7 @@ class VelocityService:
         prior_year_cancelled_to_date: list[PriorYearCancelledSummary] = []
         prior_year_session_summaries: list[PriorYearSessionSummary] = []
         prior_year_season_starts: dict[int, str] = {}
+        prior_year_phase_markers: dict[int, list[PhaseMarker]] = {}
 
         # Prior years are read on the same registration DAY, on an opening date too (owner, 2026-12-22): both sides
         # count the same way on it.
@@ -715,6 +716,7 @@ class VelocityService:
                     )
                     continue
                 prior_year_season_starts[prior_year] = prior_season_start.strftime("%Y-%m-%d")
+                prior_year_phase_markers[prior_year] = self._build_phase_markers(prior_reg_dates, prior_season_start)
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
                 prior_scope = resolve_scope_ids(prior_all, session_types, None, duration)
@@ -880,6 +882,7 @@ class VelocityService:
             prior_year_cancelled_to_date=prior_year_cancelled_to_date,
             prior_year_session_summaries=prior_year_session_summaries,
             prior_year_season_starts=prior_year_season_starts,
+            prior_year_phase_markers=prior_year_phase_markers,
             session_swap_count=session_swap_count,
             departed_camper_count=departed_camper_count,
             warnings=warnings,

@@ -6,83 +6,45 @@
  * figure on the page reads the view that is open, and neither count is ever taken from the other. The chart draws
  * either one as a running total or week by week (Weekly Delta).
  *
- * Shows:
- * - Cumulative line chart (current year + optional prior year overlays)
- * - Optional gender split (boys/girls lines instead of combined)
- * - Brush zoom/scrub for inspecting specific time periods
- * - Week-range dropdown selectors synced with brush
- * - Vertical phase markers for priority/early/open registration dates
- * - Color-coded phase marker legend below chart title
- * - Summary comparison cards (current vs prior year + cancellations)
- * - Per-session breakdown table with prior-year comparison columns
- * - Week-over-week delta table with prior-year columns
+ * Shows (owner's pick A, 2026-12-26):
+ * - The seasons (`VelocitySeasons`): what the page says first, one chart (running total, ahead or behind, week by week)
+ *   and a table beside it with every ticked season's figures on the day pointed at
+ * - By session, with the change against the comparison year as a bar (rulings #92 to #102, DELTA-PACE)
+ * - Week by week, a table of every week
  */
 
-import { formatDateLook } from '../../../kit/dateFormats'
-import { StatTile } from '../../../kit/Tiles'
-import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
-import { Fragment, useMemo, useState } from 'react'
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  ReferenceLine,
-  ReferenceArea,
-  Brush,
-} from 'recharts'
+import { useMemo, useState } from 'react'
 import { useVelocity } from '../../../hooks/useVelocity'
-import { useChartZoom } from '../../../hooks/useChartZoom'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useVelocityControls } from '../../../hooks/useVelocityControls'
 import { useVelocityChartData } from '../../../hooks/useVelocityChartData'
 import type { SessionColumnDef, DeltaColumnDef, VelocityCount } from '../../../components/velocity'
 import {
-  VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
   countOf,
   priorSessionCount,
   vsPriorSamePoint,
   priorSameWeek,
-  todayWeekNumber,
-  buildLegendLabels,
 } from '../../../components/velocity'
 import type {
   PriorYearSessionSummary,
   VelocityCurve,
   WeeklyDataPoint,
 } from '../../../types/velocity'
-import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
-import { PHASE_COLORS } from './phaseColors'
-import {
-  CHART_BORDER,
-  CHART_GRID,
-  CHART_HUE,
-  CHART_INK,
-  CHART_PRIMARY,
-  PRIOR_YEAR_FALLBACK,
-  PRIOR_YEAR_PALETTE,
-} from '../../../kit/charts/chartLook'
-import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
-import { formatDateShort, priorYearDailyDateLabel } from '../../../utils/chartFormatters'
-import PartialWeekDot from './PartialWeekDot'
 import {
-  cancelledShade,
   sessionGenderCount,
   velocityFallbackSeasons,
   velocityGenderSeries,
 } from '../../../components/velocity/velocityGenderSeries'
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
-import { VelocityPaceCard } from '../../../components/velocity/VelocityPaceCard'
+import { VelocitySeasons } from '../../../components/velocity/VelocitySeasons'
+import { PaceChips, PaceLines, SessionChange } from '../../../components/velocity/SessionPace'
+import type { SeasonView } from '../../../components/velocity/seasonView'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { AddedInLine } from '../../../components/metrics/AddedInLine'
 import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
@@ -96,39 +58,21 @@ import { Chip } from '../../../kit/Chip'
 import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
 import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
-import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
-import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { KIT_SMALL } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
-import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
-type VelocityChart = 'total' | 'weekly'
-
-const CHART_LABELS: Record<VelocityChart, string> = {
-  total: 'Running total',
-  weekly: 'Weekly Delta',
-}
-
-const COUNTS: Record<
-  VelocityCount,
-  { label: string; unit: string; weekly: string; note: DefinitionNote }
-> = {
+const COUNTS: Record<VelocityCount, { label: string; note: DefinitionNote }> = {
   applications: {
     label: 'Applications',
-    unit: 'campers',
-    weekly: 'New applications',
     note: {
       n: 1,
-      text: "Applications: everyone who applied, each camper once, from the day the family sent the application in. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By Session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
+      text: "Applications: everyone who applied, each camper once, from the day the family sent the application in. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
     },
   },
   enrolled: {
     label: 'Enrolled',
-    unit: 'camper-sessions',
-    weekly: 'Weekly change',
     note: {
       n: 2,
       text: 'Enrolled: camper-sessions with a confirmed spot, from the day the office enrolled them until the day they cancelled, as Session fill and Forecast count them. A camper in two sessions counts twice. Waitlisted campers and campers not approved yet are not in it. Cancelled counts the spots given up, as the Cancellations page does.',
@@ -140,27 +84,13 @@ function deltaColorClass(value: number | null): string {
   return deltaInk(value ?? 0, 'up-good')
 }
 
-/** Compute the calendar date for a prior year at a given week offset from its season start. */
-function priorYearDateLabel(
-  seasonStarts: Record<number, string> | undefined,
-  year: number,
-  weekNum: number
-): string | null {
-  const seasonStart = seasonStarts?.[year]
-  if (!seasonStart) return null
-  const d = new Date(seasonStart + 'T00:00:00')
-  d.setDate(d.getDate() + (weekNum - 1) * 7)
-  return formatDateLook(d, 'usMonthDay')
-}
-
 export default function VelocityPage() {
   const { selectedSessionCmId, sessionTypesParam, sessions, durationParam } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
   const controls = useVelocityControls(availableYears, currentYear)
   const [count, setCount] = useState<VelocityCount>('applications')
-  const [chart, setChart] = useState<VelocityChart>('total')
   const enrolledView = count === 'enrolled'
-  const { label: countLabel, unit, note: countNote } = COUNTS[count]
+  const { label: countLabel, note: countNote } = COUNTS[count]
 
   const { data, isLoading, error, refetch, isPlaceholderData } = useVelocity(currentYear, {
     sessionCmId: selectedSessionCmId,
@@ -177,25 +107,48 @@ export default function VelocityPage() {
     selectedPriorYears: controls.selectedPriorYears,
   })
   const { phaseLines, comparisonYear } = chartData
-  // Separate zoom state per chart to avoid cross-contamination (#510)
-  // A zoom belongs to one season's weeks: it clears when either changes (while a new season loads, the page
-  // still holds the last one's rows, so both years count), and stays when the split by gender redraws them.
-  const zoomKey = `${currentYear}:${data?.year ?? ''}:${chartData.weeklyChartData.length}`
-  const weeklyZoom = useChartZoom(chartData.weeklyChartData.length, zoomKey)
-  const dailyZoom = useChartZoom(chartData.dailyChartData.length, zoomKey)
-
-  // #3207 PR 12: the pace card reads the By Session table's own rows and prior lookup
+  // #3207 PR 12: who is ahead, from the By session table's own rows and prior lookup
   const pace = useVelocityPace(
     data,
     chartData.sortedBySession,
     chartData.priorSessionMap,
     comparisonYear,
-    sessions,
     durationParam,
     count
   )
-  // MG-8: dates that can't be used are no comparison, said in one line where the pace card would be
+  // MG-8: dates that can't be used are no comparison, said in one line under By session
   const paceUnavailableLine = samePointUnavailableLine(currentYear, data)
+
+  // #2898 answer #78: Boys / Girls on the Gender field, one line and column per identity group on identity,
+  // as the response was built (never ahead of it while a new basis loads).
+  const genderSeries = useMemo(() => velocityGenderSeries(data), [data])
+  const { dailyChartData, weeklyChartData } = chartData
+  const { selectedPriorYears, splitByGender } = controls
+  const seasonView = useMemo<SeasonView | null>(
+    () =>
+      data
+        ? {
+            data,
+            count,
+            selectedYears: selectedPriorYears,
+            comparisonYear,
+            split: splitByGender,
+            genderSeries,
+            daily: dailyChartData,
+            weekly: weeklyChartData,
+          }
+        : null,
+    [
+      data,
+      count,
+      selectedPriorYears,
+      comparisonYear,
+      splitByGender,
+      genderSeries,
+      dailyChartData,
+      weeklyChartData,
+    ]
+  )
 
   // Map week_number -> its PhaseMarkers for table badge lookup (page-specific): two can open in one week
   const phaseByWeek = useMemo(() => {
@@ -206,7 +159,7 @@ export default function VelocityPage() {
     return map
   }, [phaseLines])
 
-  // Summary card values
+  // The comparison year's figures for the tables, the ones the seasons table shows at rest
   const summaryCards = useMemo(() => {
     if (!data) return null
     const currentWeekly = data.combined.weekly
@@ -217,7 +170,7 @@ export default function VelocityPage() {
     const currentMaxWeek = currentLatest.week_number
     const current = countOf(currentLatest, count)
 
-    // One comparison year for every card (#3209). The backend omits a prior year that has no
+    // One comparison year for every figure (#3209). The backend omits a prior year that has no
     // matching session; the label still names the most recent year the user ticked, and the
     // values stay '—'.
     const priorYear: number | null =
@@ -232,9 +185,6 @@ export default function VelocityPage() {
 
     const delta = vsPriorSamePoint(current, priorAtWeek)
 
-    const cancelledToDate = data.cancelled_to_date
-    const priorCancelled = data.prior_year_cancelled_to_date.find((c) => c.year === priorYear)
-
     return {
       current,
       currentWeekNumber: currentMaxWeek,
@@ -242,9 +192,6 @@ export default function VelocityPage() {
       priorFinal,
       priorYear,
       delta,
-      cancelledToDate,
-      priorCancelledAtWeek: priorCancelled?.cancelled_at_current_week ?? null,
-      priorCancelledFinal: priorCancelled?.cancelled_final ?? null,
     }
   }, [data, comparisonYear, controls.selectedPriorYears, count])
 
@@ -256,7 +203,7 @@ export default function VelocityPage() {
     return <LoadError label="velocity" error={error} onRetry={() => void refetch()} />
   }
 
-  if (!data || data.combined.weekly.length === 0) {
+  if (!data || !seasonView || data.combined.weekly.length === 0) {
     return (
       <EmptyPanel
         title="No velocity data available."
@@ -267,9 +214,6 @@ export default function VelocityPage() {
 
   // Build gender breakdown lookup for session table
   const genderBreakdownMap = new Map(data.session_gender_breakdown.map((b) => [b.session_cm_id, b]))
-  // #2898 answer #78: Boys / Girls on the Gender field, one line and column per identity group on identity,
-  // as the response was built (never ahead of it while a new basis loads).
-  const genderSeries = velocityGenderSeries(data)
   const genderBasis = data.gender_basis ?? 'field'
   const fallbackSeasons = velocityFallbackSeasons(data)
 
@@ -277,32 +221,7 @@ export default function VelocityPage() {
   // Headers name the comparison year (#3209 row 20)
   const priorLabel = summaryCards?.priorYear != null ? String(summaryCards.priorYear) : null
   const todayDayOffset = data.today_day_offset ?? null
-  const todayLine = (x: number) => (
-    <ReferenceLine
-      x={x}
-      stroke={CHART_INK}
-      strokeOpacity={0.7}
-      label={{
-        value: 'TODAY',
-        position: 'top',
-        fill: CHART_INK,
-        fontSize: 10,
-      }}
-    />
-  )
-
-  // Legend totals for the combined lines, in the view's count
   const latestWeek = data.combined.weekly.at(-1)
-  const legendLabels = buildLegendLabels({
-    currentYear,
-    currentValue: latestWeek && countOf(latestWeek, count),
-    currentWeekNumber: latestWeek?.week_number,
-    isLive: todayDayOffset != null,
-    priors: data.prior_years.map((py) => {
-      const last = py.weekly.at(-1)
-      return { year: py.year, final: last && countOf(last, count) }
-    }),
-  })
 
   // Ruling 58: on gender identity, campers with no answer count by the Gender field; say how many (never at 0).
   const genderNoteN =
@@ -328,48 +247,6 @@ export default function VelocityPage() {
     ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
   ]
 
-  const resetZoom = () => {
-    weeklyZoom.resetZoom()
-    dailyZoom.resetZoom()
-  }
-  // What the page counts, then how the chart draws it (passed as extraControls to VelocityControls)
-  const viewSwitches = (
-    <>
-      <div className={SWITCH_WELL.joined}>
-        {(['applications', 'enrolled'] as const).map((option) => (
-          <SwitchButton
-            key={option}
-            look="joined"
-            on={count === option}
-            data-tour={`velocity-count-${option}`}
-            onClick={() => {
-              setCount(option)
-              resetZoom()
-            }}
-          >
-            {COUNTS[option].label}
-          </SwitchButton>
-        ))}
-      </div>
-      <div className={SWITCH_WELL.joined}>
-        {(['total', 'weekly'] as const).map((option) => (
-          <SwitchButton
-            key={option}
-            look="joined"
-            on={chart === option}
-            data-tour={`velocity-chart-${option}`}
-            onClick={() => {
-              setChart(option)
-              resetZoom()
-            }}
-          >
-            {CHART_LABELS[option]}
-          </SwitchButton>
-        ))}
-      </div>
-    </>
-  )
-
   const sessionNow = (session: VelocityCurve) => {
     const latest = session.weekly.at(-1)
     return latest && countOf(latest, count)
@@ -387,6 +264,11 @@ export default function VelocityPage() {
       </FoldedFigure>
     </span>
   )
+  // The same registration day while the season runs, final with final once it is over (#98)
+  const paceOf = (session: VelocityCurve) =>
+    pace?.rows.find((row) => row.cmId === session.session_cm_id)
+  const changeOf = (session: VelocityCurve, prior: PriorYearSessionSummary | undefined) =>
+    paceOf(session)?.change ?? vsPriorSamePoint(sessionNow(session), sessionPrior(prior))
   const sessionEnrolled = (session: VelocityCurve) => session.weekly.at(-1)?.enrolled ?? 0
 
   // A session compares with its match and what ran inside it; a length compares as one total (owner, 2026-12-22)
@@ -480,26 +362,26 @@ export default function VelocityPage() {
           } satisfies SessionColumnDef,
           {
             header: priorLabel ? `vs ${priorLabel}` : 'vs Prior',
-            value: (session, priorSession) =>
-              vsPriorSamePoint(sessionNow(session), sessionPrior(priorSession)),
+            value: (session, priorSession) => changeOf(session, priorSession),
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data
               if (!priorSession && comparisonYear != null) {
                 return (
-                  <Chip shape="pill" tone="stone" className="ml-1.5">
+                  <Chip shape="pill" tone="stone">
                     new
                   </Chip>
                 )
               }
-              // Same point last year, not last year's final (#3209 row 19)
-              const vsPrior = vsPriorSamePoint(sessionNow(session), sessionPrior(priorSession))
+              const row = paceOf(session)
+              if (pace && row) return <SessionChange row={row} scale={pace.scale} />
+              const change = changeOf(session, priorSession)
               return (
-                <span className={deltaColorClass(vsPrior)}>
-                  {vsPrior != null ? formatSignedCount(vsPrior) : '—'}
+                <span className={deltaColorClass(change)}>
+                  {change != null ? formatSignedCount(change) : '—'}
                 </span>
               )
             },
-            className: 'text-right',
+            className: pace ? 'text-left w-[250px]' : 'text-right',
           } satisfies SessionColumnDef,
         ]
       : []),
@@ -519,13 +401,13 @@ export default function VelocityPage() {
     {
       header: 'Weeks Tracked',
       value: (session) => session.weekly.length,
-      accessor: (session) => <span className="text-muted-foreground">{session.weekly.length}</span>,
-      className: 'text-right',
+      accessor: () => null,
+      exportOnly: true,
     },
   ]
 
   // Column definitions for weekly delta table. The prior year's figure is the same week's; the latest week, which
-  // may still be running, reads the same registration day as the cards.
+  // may still be running, reads the same registration day as the seasons table.
   const { priorWeekMap } = chartData
   const priorOf = (week: WeeklyDataPoint) =>
     priorWeekMap &&
@@ -534,8 +416,6 @@ export default function VelocityPage() {
   // Nothing comes off applications: only an enrolled camper-session can be cancelled
   const newInWeek = (week: WeeklyDataPoint) =>
     enrolledView ? week.weekly_enrolled : week.weekly_new
-  const totalKey = enrolledView ? 'enrolled' : 'gross_enrolled'
-  const newKey = enrolledView ? 'weekly_enrolled' : 'weekly_new'
   const deltaColumns: DeltaColumnDef[] = [
     {
       header: 'New',
@@ -612,667 +492,62 @@ export default function VelocityPage() {
       onRetry={() => void refetch()}
     >
       <div className="space-y-6">
-        {/* Controls */}
-        <div data-tour="velocity-controls" data-app-chrome>
-          <VelocityControls
-            priorYearOptions={controls.priorYearOptions}
-            selectedPriorYears={controls.selectedPriorYears}
-            splitByGender={controls.splitByGender}
-            onTogglePriorYear={controls.togglePriorYear}
-            onToggleGender={controls.handleGenderToggle}
-            genderBasis={controls.genderBasis}
-            onGenderBasisChange={controls.setGenderBasis}
-            extraControls={viewSwitches}
-          />
-        </div>
-
-        {/* Summary Comparison Cards */}
-        {summaryCards && hasPriorYear && (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-            <StatTile
-              variant="compact"
-              label={
-                <>
-                  {countLabel} ({currentYear}, Wk {summaryCards.currentWeekNumber})
-                  <DefRef n={countNote.n} />
-                </>
-              }
-              value={formatCount(summaryCards.current)}
-              sub={unit}
-            />
-            <StatTile
-              variant="compact"
-              label={
-                <>
-                  {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
-                </>
-              }
-              value={formatCount(summaryCards.priorAtWeek)}
-            />
-            <StatTile
-              variant="compact"
-              label={<>vs {summaryCards.priorYear}</>}
-              valueInk={deltaColorClass(summaryCards.delta)}
-              value={summaryCards.delta != null ? formatSignedCount(summaryCards.delta) : '—'}
-            />
-            <StatTile
-              variant="compact"
-              label={<>{summaryCards.priorYear} Final</>}
-              value={formatCount(summaryCards.priorFinal)}
-            />
-            <StatTile
-              variant="compact"
-              label={
-                <>
-                  Cancelled to Date
-                  <DefRef n={COUNTS.enrolled.note.n} />
-                </>
-              }
-              value={formatCount(summaryCards.cancelledToDate)}
-              sub={COUNTS.enrolled.unit}
-            />
-            <StatTile
-              variant="compact"
-              label={
-                <>
-                  {summaryCards.priorYear} Cancelled at Wk {summaryCards.currentWeekNumber}
-                </>
-              }
-              value={formatCount(summaryCards.priorCancelledAtWeek)}
-            />
-          </div>
-        )}
-
-        {comparisonYear != null && !showBySession && (
-          <AddedInLine rows={addedIn} year={currentYear} priorYear={comparisonYear} className="" />
-        )}
-
-        <DefinitionNotes notes={pageNotes} />
-
-        {/* Velocity Chart */}
-        <ChartFrame
-          body="block"
-          head="tight"
-          tour="velocity-chart"
-          title={
-            <>
-              {countLabel}
-              {chart === 'weekly' && ', week by week'} - {currentYear}
-              <DefRef n={countNote.n} />
-              {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
-            </>
+        <VelocitySeasons
+          view={seasonView}
+          controls={controls}
+          onCount={setCount}
+          drawnKey={`${String(currentYear)}:${String(data.year)}:${String(weeklyChartData.length)}`}
+          notes={pageNotes}
+          countNoteN={countNote.n}
+          cancelledNoteN={COUNTS.enrolled.note.n}
+          genderNoteN={genderNoteN}
+          genderNotes={
+            controls.splitByGender && (
+              <VelocityGenderNotes
+                basis={genderBasis}
+                metric="enrollment"
+                noteN={genderNoteN}
+                seasons={fallbackSeasons}
+              />
+            )
           }
-        >
-          {/* Phase marker legend */}
-          {chartData.phaseLines.length > 0 && (
-            <KeyRow
-              variant="phase"
-              items={chartData.phaseLines.map((p) => ({
-                key: p.phase,
-                label: p.label,
-                swatch: (
-                  <KeySwatch
-                    shape={chart === 'weekly' ? 'line' : 'band'}
-                    color={PHASE_COLORS[p.phase] ?? CHART_INK}
-                  />
-                ),
-              }))}
-            />
-          )}
+          addedIn={
+            comparisonYear != null && !showBySession && addedIn.length > 0 ? (
+              <AddedInLine
+                rows={addedIn}
+                year={currentYear}
+                priorYear={comparisonYear}
+                className=""
+              />
+            ) : null
+          }
+        />
 
-          {/* X-axis date context note when comparing years */}
-          {controls.selectedPriorYears.length > 0 && (
-            <p className="text-muted-foreground mb-3 text-xs italic">
-              X-axis dates are for {currentYear}. Hover for prior year dates.
-            </p>
-          )}
-
-          {/* Zoom range selectors */}
-          {chart === 'weekly'
-            ? chartData.weeklyChartData.length > 0 && (
-                <ToolbarRow variant="zoom" data-app-chrome>
-                  <ToolbarText variant="controlLabelXs" htmlFor="velocity-weekly-zoom-start">
-                    Zoom:
-                  </ToolbarText>
-                  <NativeSelect
-                    id="velocity-weekly-zoom-start"
-                    look="chartZoom"
-                    value={weeklyZoom.zoomRange?.[0] ?? 0}
-                    onChange={(e) => {
-                      const start = Number(e.target.value)
-                      const end = weeklyZoom.zoomRange?.[1] ?? chartData.weeklyChartData.length - 1
-                      weeklyZoom.setZoomRange([start, Math.max(start, end)])
-                    }}
-                  >
-                    {chartData.weeklyChartData.map((pt, i) => (
-                      <option key={i} value={i}>
-                        Wk {pt['week_number']} - {pt['label']}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <ToolbarText variant="muted">to</ToolbarText>
-                  <NativeSelect
-                    look="chartZoom"
-                    value={weeklyZoom.zoomRange?.[1] ?? chartData.weeklyChartData.length - 1}
-                    onChange={(e) => {
-                      const end = Number(e.target.value)
-                      const start = weeklyZoom.zoomRange?.[0] ?? 0
-                      weeklyZoom.setZoomRange([Math.min(start, end), end])
-                    }}
-                  >
-                    {chartData.weeklyChartData.map((pt, i) => (
-                      <option key={i} value={i}>
-                        Wk {pt['week_number']} - {pt['label']}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  {weeklyZoom.isZoomedIn && (
-                    <button
-                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
-                      onClick={weeklyZoom.resetZoom}
-                    >
-                      Reset
-                    </button>
-                  )}
-                </ToolbarRow>
-              )
-            : chartData.dailyZoomMilestones.length > 0 && (
-                <ToolbarRow variant="zoom" data-app-chrome>
-                  <ToolbarText variant="controlLabelXs" htmlFor="velocity-daily-zoom-start">
-                    Zoom:
-                  </ToolbarText>
-                  <NativeSelect
-                    id="velocity-daily-zoom-start"
-                    look="chartZoom"
-                    value={dailyZoom.zoomRange?.[0] ?? 0}
-                    onChange={(e) => {
-                      const start = Number(e.target.value)
-                      const end = dailyZoom.zoomRange?.[1] ?? chartData.dailyChartData.length - 1
-                      dailyZoom.setZoomRange([start, Math.max(start, end)])
-                    }}
-                  >
-                    {chartData.dailyZoomMilestones.map((m) => (
-                      <option key={m.index} value={m.index}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <ToolbarText variant="muted">to</ToolbarText>
-                  <NativeSelect
-                    look="chartZoom"
-                    value={dailyZoom.zoomRange?.[1] ?? chartData.dailyChartData.length - 1}
-                    onChange={(e) => {
-                      const end = Number(e.target.value)
-                      const start = dailyZoom.zoomRange?.[0] ?? 0
-                      dailyZoom.setZoomRange([Math.min(start, end), end])
-                    }}
-                  >
-                    {chartData.dailyZoomMilestones.map((m) => (
-                      <option key={m.index} value={m.index}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  {dailyZoom.isZoomedIn && (
-                    <button
-                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
-                      onClick={dailyZoom.resetZoom}
-                    >
-                      Reset
-                    </button>
-                  )}
-                </ToolbarRow>
-              )}
-
-          <ResponsiveContainer width="100%" height={380} key={`velocity-chart-${currentYear}`}>
-            {chart === 'weekly' ? (
-              <LineChart
-                data={chartData.weeklyChartData}
-                margin={{ top: 20, right: 30, left: 20, bottom: 35 }}
-              >
-                <CartesianGrid {...CHART_GRID} />
-                <XAxis
-                  dataKey="week_number"
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  className="text-xs"
-                  tick={{ fill: CHART_INK }}
-                  tickFormatter={(wn: number) => chartData.weekLabelMap.get(wn) ?? `Wk${wn}`}
-                  interval="preserveStartEnd"
-                />
-                <YAxis
-                  className="text-xs"
-                  tickFormatter={(v: number) => formatCount(v)}
-                  tick={{ fill: CHART_INK }}
-                  label={{
-                    value: `${COUNTS[count].weekly} (${unit})`,
-                    angle: -90,
-                    position: 'insideLeft',
-                    style: { fill: CHART_INK, fontSize: 12, textAnchor: 'middle' },
-                  }}
-                />
-                <Tooltip
-                  content={({ active, payload, label }) => {
-                    if (!active || !payload.length) return null
-                    const validPayload = payload.filter((entry) => entry.value != null)
-                    if (!validPayload.length) return null
-                    const displayLabel =
-                      chartData.weekLabelMap.get(label as number) ?? `Week ${label}`
-                    const row = chartData.weeklyChartData.find((d) => d['week_number'] === label)
-                    const weekStart = row?.['week_start']
-                    const isPartial = row?.['is_partial'] as boolean
-                    const daysInWeek = row?.['days_in_week'] as number
-                    return (
-                      <ChartTooltipCard>
-                        <p className="text-foreground mb-1 font-medium">{displayLabel}</p>
-                        {weekStart && (
-                          <p className="text-muted-foreground mb-1 text-xs">
-                            {weekStart as string}
-                          </p>
-                        )}
-                        {isPartial && (
-                          <p className="mb-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                            Partial week ({daysInWeek}/7 days)
-                          </p>
-                        )}
-                        {validPayload.map((entry) => {
-                          const yearMatch = String(entry.name ?? '').match(/\b(\d{4})\b/)
-                          const priorDate =
-                            yearMatch && label != null
-                              ? priorYearDateLabel(
-                                  data.prior_year_season_starts,
-                                  Number(yearMatch[1]),
-                                  label as number
-                                )
-                              : null
-                          return (
-                            <p key={entry.name} className="text-sm" style={{ color: entry.color }}>
-                              {entry.name}: {formatCount(Number(entry.value))}
-                              {priorDate && (
-                                <span className="text-muted-foreground ml-1 text-xs">
-                                  ({priorDate})
-                                </span>
-                              )}
-                            </p>
-                          )
-                        })}
-                      </ChartTooltipCard>
-                    )
-                  }}
-                />
-                <Legend />
-                <ReferenceLine y={0} stroke={CHART_BORDER} />
-                {todayDayOffset != null && todayLine(todayWeekNumber(todayDayOffset))}
-
-                {/* Brush for zoom/scrub */}
-                <Brush
-                  dataKey="week_number"
-                  height={20}
-                  stroke={CHART_PRIMARY}
-                  onChange={weeklyZoom.handleBrushChange}
-                  {...(weeklyZoom.zoomRange
-                    ? {
-                        startIndex: Math.min(
-                          weeklyZoom.zoomRange[0],
-                          Math.max(0, chartData.weeklyChartData.length - 1)
-                        ),
-                        endIndex: Math.min(
-                          weeklyZoom.zoomRange[1],
-                          Math.max(0, chartData.weeklyChartData.length - 1)
-                        ),
-                      }
-                    : {})}
-                  tickFormatter={(wn: number) => chartData.weekLabelMap.get(wn) ?? `Wk${wn}`}
-                />
-
-                {/* Phase marker vertical lines */}
-                {chartData.phaseLines.map((phase) => (
-                  <ReferenceLine
-                    key={phase.phase}
-                    x={phase.weekNumber}
-                    stroke={PHASE_COLORS[phase.phase] ?? CHART_INK}
-                    strokeWidth={1}
-                  />
-                ))}
-
-                {controls.splitByGender ? (
-                  <>
-                    {/* Gender split delta: new and cancelled lines per gender (#78) */}
-                    {genderSeries.map((series) => (
-                      <Fragment key={series.key}>
-                        <Line
-                          type="monotone"
-                          dataKey={`${newKey}_${series.key}`}
-                          name={`New ${series.label} ${currentYear}`}
-                          stroke={series.color}
-                          strokeWidth={3}
-                          dot={<PartialWeekDot />}
-                          activeDot={{ r: 5 }}
-                          connectNulls={false}
-                        />
-                        {enrolledView && (
-                          <Line
-                            type="monotone"
-                            dataKey={`weekly_cancelled_${series.key}`}
-                            name={`Cancelled ${series.label} ${currentYear}`}
-                            stroke={cancelledShade(series.color)}
-                            strokeWidth={2}
-                            dot={<PartialWeekDot />}
-                            activeDot={{ r: 5 }}
-                            connectNulls={false}
-                          />
-                        )}
-                      </Fragment>
-                    ))}
-                    {/* Prior year gender delta (first prior year only) */}
-                    {controls.selectedPriorYears.slice(0, 1).map((year) =>
-                      genderSeries.map((series) => (
-                        <Fragment key={`${year}-${series.key}`}>
-                          <Line
-                            type="monotone"
-                            dataKey={`${newKey}_${series.key}_${year}`}
-                            name={`New ${series.label} ${year}`}
-                            stroke={series.color}
-                            strokeWidth={2}
-                            strokeDasharray="5 5"
-                            dot={false}
-                            opacity={0.5}
-                            connectNulls={false}
-                          />
-                          {enrolledView && (
-                            <Line
-                              type="monotone"
-                              dataKey={`weekly_cancelled_${series.key}_${year}`}
-                              name={`Cancelled ${series.label} ${year}`}
-                              stroke={cancelledShade(series.color)}
-                              strokeWidth={1}
-                              strokeDasharray="6 3"
-                              dot={false}
-                              opacity={0.5}
-                              connectNulls={false}
-                            />
-                          )}
-                        </Fragment>
-                      ))
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {/* Current year lines */}
-                    <Line
-                      type="monotone"
-                      dataKey={newKey}
-                      name={`New ${currentYear}`}
-                      stroke={CHART_HUE.mint}
-                      strokeWidth={3}
-                      dot={<PartialWeekDot />}
-                      activeDot={{ r: 5 }}
-                      connectNulls={false}
-                    />
-                    {enrolledView && (
-                      <Line
-                        type="monotone"
-                        dataKey="weekly_cancelled"
-                        name={`Cancelled ${currentYear}`}
-                        stroke={CHART_HUE.coral}
-                        strokeWidth={3}
-                        dot={<PartialWeekDot />}
-                        activeDot={{ r: 5 }}
-                        connectNulls={false}
-                      />
-                    )}
-
-                    {/* Prior year lines (dashed) */}
-                    {data.prior_years.map((py) => (
-                      <Fragment key={py.year}>
-                        <Line
-                          type="monotone"
-                          dataKey={`${newKey}_${py.year}`}
-                          name={`New ${py.year}`}
-                          stroke={CHART_HUE.mintSoft}
-                          strokeWidth={2}
-                          strokeDasharray="5 5"
-                          dot={false}
-                          opacity={0.7}
-                          connectNulls={false}
-                        />
-                        {enrolledView && (
-                          <Line
-                            type="monotone"
-                            dataKey={`weekly_cancelled_${py.year}`}
-                            name={`Cancelled ${py.year}`}
-                            stroke={CHART_HUE.coralSoft}
-                            strokeWidth={2}
-                            strokeDasharray="5 5"
-                            dot={false}
-                            opacity={0.7}
-                            connectNulls={false}
-                          />
-                        )}
-                      </Fragment>
-                    ))}
-                  </>
-                )}
-              </LineChart>
-            ) : (
-              <LineChart
-                data={chartData.dailyChartData}
-                margin={{ top: 20, right: 30, left: 20, bottom: 35 }}
-              >
-                <CartesianGrid {...CHART_GRID} />
-                <XAxis
-                  dataKey="day_offset"
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  className="text-xs"
-                  tick={{ fill: CHART_INK }}
-                  tickFormatter={(offset: number) => {
-                    // Show date labels every 7 days
-                    if (offset % 7 !== 0) return ''
-                    return chartData.dailyTickFormatter(offset)
-                  }}
-                  interval={0}
-                  minTickGap={40}
-                />
-                <YAxis
-                  className="text-xs"
-                  tickFormatter={(v: number) => formatCount(v)}
-                  tick={{ fill: CHART_INK }}
-                  label={{
-                    value: `${countLabel} (${unit})`,
-                    angle: -90,
-                    position: 'insideLeft',
-                    style: { fill: CHART_INK, fontSize: 12, textAnchor: 'middle' },
-                  }}
-                />
-                <Tooltip
-                  content={({ active, payload, label }) => {
-                    if (!active || !payload.length) return null
-                    const validPayload = payload.filter((entry) => entry.value != null)
-                    if (!validPayload.length) return null
-                    const dayOffset = label as number
-                    const row = chartData.dailyChartData.find((d) => d['day_offset'] === dayOffset)
-                    const dateStr = row?.['date'] as string
-                    const weekNum = Math.floor(dayOffset / 7) + 1
-                    const dateLabel = dateStr
-                      ? formatDateShort(dateStr)
-                      : chartData.dailyTickFormatter(dayOffset)
-                    return (
-                      <ChartTooltipCard>
-                        <p className="text-foreground mb-1 font-medium">{dateLabel}</p>
-                        <p className="text-muted-foreground mb-1 text-xs">
-                          Day {dayOffset + 1} (Week {weekNum})
-                        </p>
-                        {validPayload.map((entry) => {
-                          const yearMatch = String(entry.name ?? '').match(/\b(\d{4})\b/)
-                          const priorDate = yearMatch
-                            ? priorYearDailyDateLabel(
-                                data.prior_year_season_starts,
-                                Number(yearMatch[1]),
-                                dayOffset
-                              )
-                            : null
-                          return (
-                            <p key={entry.name} className="text-sm" style={{ color: entry.color }}>
-                              {entry.name}: {formatCount(Number(entry.value))}
-                              {priorDate && (
-                                <span className="text-muted-foreground ml-1 text-xs">
-                                  ({priorDate})
-                                </span>
-                              )}
-                            </p>
-                          )
-                        })}
-                      </ChartTooltipCard>
-                    )
-                  }}
-                />
-                <Legend
-                  {...(controls.splitByGender
-                    ? {}
-                    : { formatter: (value: string) => legendLabels[value] ?? value })}
-                />
-                {todayDayOffset != null && todayLine(todayDayOffset)}
-
-                {/* Brush for zoom/scrub */}
-                <Brush
-                  dataKey="day_offset"
-                  height={20}
-                  stroke={CHART_PRIMARY}
-                  onChange={dailyZoom.handleBrushChange}
-                  {...(dailyZoom.zoomRange
-                    ? {
-                        startIndex: Math.min(
-                          dailyZoom.zoomRange[0],
-                          Math.max(0, chartData.dailyChartData.length - 1)
-                        ),
-                        endIndex: Math.min(
-                          dailyZoom.zoomRange[1],
-                          Math.max(0, chartData.dailyChartData.length - 1)
-                        ),
-                      }
-                    : {})}
-                  tickFormatter={(offset: number) => chartData.dailyTickFormatter(offset)}
-                />
-
-                {/* Phase marker bands (ReferenceArea) */}
-                {chartData.phaseDayOffsets.map((phase) => (
-                  <ReferenceArea
-                    key={phase.phase}
-                    x1={phase.dayOffset}
-                    x2={phase.dayOffset + 1}
-                    fill={PHASE_COLORS[phase.phase] ?? CHART_INK}
-                    fillOpacity={0.15}
-                    strokeOpacity={0}
-                  />
-                ))}
-
-                {controls.splitByGender ? (
-                  <>
-                    {/* Gender split: one line per gender (#78); Another identity solid, told apart by colour (PM-10 B) */}
-                    {genderSeries.map((series) => (
-                      <Line
-                        key={series.key}
-                        type="monotone"
-                        dataKey={`${totalKey}_${series.key}`}
-                        name={`${series.label} ${currentYear}`}
-                        stroke={series.color}
-                        strokeWidth={3}
-                        dot={false}
-                        activeDot={{ r: 4 }}
-                        connectNulls={false}
-                      />
-                    ))}
-                    {/* Prior year gender lines (dashed) */}
-                    {controls.selectedPriorYears
-                      .slice(0, 1)
-                      .map((year) =>
-                        genderSeries.map((series) => (
-                          <Line
-                            key={`${year}-${series.key}`}
-                            type="monotone"
-                            dataKey={`${totalKey}_${series.key}_${year}`}
-                            name={`${series.label} ${year}`}
-                            stroke={series.color}
-                            strokeWidth={2}
-                            strokeDasharray="5 5"
-                            dot={false}
-                            opacity={0.6}
-                            connectNulls={false}
-                          />
-                        ))
-                      )}
-                  </>
-                ) : (
-                  <>
-                    {/* Combined: one line */}
-                    <Line
-                      type="monotone"
-                      dataKey={totalKey}
-                      name={String(currentYear)}
-                      stroke={CHART_HUE.green}
-                      strokeWidth={3}
-                      dot={false}
-                      activeDot={{ r: 5 }}
-                      connectNulls={false}
-                    />
-                    {/* Prior year lines */}
-                    {data.prior_years.map((py, i) => (
-                      <Line
-                        key={py.year}
-                        type="monotone"
-                        dataKey={`${totalKey}_${py.year}`}
-                        name={String(py.year)}
-                        stroke={
-                          PRIOR_YEAR_PALETTE[i % PRIOR_YEAR_PALETTE.length] ?? PRIOR_YEAR_FALLBACK
-                        }
-                        strokeWidth={2}
-                        strokeDasharray="5 5"
-                        dot={false}
-                        opacity={0.7}
-                        connectNulls={false}
-                      />
-                    ))}
-                  </>
-                )}
-              </LineChart>
-            )}
-          </ResponsiveContainer>
-          {controls.splitByGender && (
-            <VelocityGenderNotes
-              basis={genderBasis}
-              metric="enrollment"
-              noteN={genderNoteN}
-              seasons={fallbackSeasons}
-            />
-          )}
-        </ChartFrame>
-
-        {paceUnavailableLine && comparisonYear != null && showBySession && (
-          <p className="text-muted-foreground text-sm">{paceUnavailableLine}</p>
-        )}
-
-        {pace && comparisonYear != null && showBySession && (
-          <VelocityPaceCard
-            model={pace}
-            year={currentYear}
-            priorYear={comparisonYear}
-            basis={data.prior_basis === 'final' ? 'final' : 'same_point'}
-            firstNoteN={pageNotes.length + 1}
-            count={count}
-          />
-        )}
-
-        {/* Per-Session Breakdown */}
         {showBySession && (
           <Card pad="4">
-            <h3 className="text-foreground mb-4 text-base font-semibold">By Session</h3>
+            <div className="mb-1 flex flex-wrap items-baseline gap-3">
+              <h3 className="text-foreground text-base font-semibold">
+                By session{comparesSessions && priorLabel ? `, against ${priorLabel}` : ''}
+              </h3>
+              {pace && <PaceChips counts={pace.counts} />}
+            </div>
             <SessionBreakdownTable
               sortedBySession={chartData.sortedBySession}
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
               exportFile={csvFilename(currentYear, 'Trends velocity by session')}
             />
+            {paceUnavailableLine && comparisonYear != null && (
+              <p className={`${KIT_SMALL} mt-2`}>{paceUnavailableLine}</p>
+            )}
+            {pace && comparisonYear != null && (
+              <PaceLines
+                model={pace}
+                year={currentYear}
+                priorYear={comparisonYear}
+                over={seasonOver}
+              />
+            )}
             <ComparedWithLine
               data={data}
               comparisonYear={comparisonYear}
@@ -1284,10 +559,10 @@ export default function VelocityPage() {
           </Card>
         )}
 
-        {/* Week-over-Week Delta Table */}
+        {/* Every week, the season's own */}
         <Card className="overflow-hidden">
           <div className={TABLE_LOOK.report.headBar}>
-            <h3 className="text-foreground text-base font-semibold">Week-over-Week Changes</h3>
+            <h3 className="text-foreground text-base font-semibold">Week by week</h3>
           </div>
           <WeeklyDeltaTable
             weeks={data.combined.weekly}

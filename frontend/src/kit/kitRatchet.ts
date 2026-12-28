@@ -116,6 +116,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/DataTable.tsx': { rawTable: 2, nativeCheck: 2 },
   // the kit's table for rows under bands with cells that run over columns, which DataTable cannot draw
   'kit/BandTable.tsx': { rawTable: 1 },
+  // the seasons beside a season chart: its key and picker as much as a table, redrawn as the pointer moves
+  'kit/charts/SeasonTable.tsx': { rawTable: 1 },
   'kit/Picker.tsx': { listboxImport: 1 },
   // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
   'kit/NativeSelect.tsx': { nativeSelect: 1 },

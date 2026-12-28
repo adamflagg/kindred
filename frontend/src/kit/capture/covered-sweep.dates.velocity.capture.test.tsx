@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useVelocityChartData } from '../../hooks/useVelocityChartData'
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
-import VelocityPage from '../../pages/metrics/trends/VelocityPage'
 import type {
   DailyDataPoint,
   VelocityCurve,
@@ -234,19 +233,6 @@ describe.each(ZONES)('velocity dates in %s', (zone, tag) => {
     vi.setSystemTime(NOW)
   })
 
-  it('VelocityPage ticks and tooltips', () => {
-    tooltips.contents.length = 0
-    state.split = false
-    state.priors = [2025, 2024]
-    state.data = response()
-    const { container, unmount } = render(<VelocityPage />)
-    const axis = container.querySelector('.recharts-xAxis')
-    if (!axis) throw new Error('x axis not drawn')
-    expectFixture('date', `velocity-page-142-axis-${tag}`, normalisedOuterHtml(axis))
-    expectFixture('date', `velocity-page-142-tooltip-${tag}`, lastTooltip(NET, 5))
-    unmount()
-  })
-
   it('CancellationVelocityPage ticks and tooltips', () => {
     tooltips.contents.length = 0
     state.split = false
@@ -257,17 +243,6 @@ describe.each(ZONES)('velocity dates in %s', (zone, tag) => {
     if (!axis) throw new Error('x axis not drawn')
     expectFixture('date', `cancellation-velocity-page-104-axis-${tag}`, normalisedOuterHtml(axis))
     expectFixture('date', `cancellation-velocity-page-104-tooltip-${tag}`, lastTooltip(NET, 5))
-    unmount()
-  })
-
-  it('weekly view', () => {
-    tooltips.contents.length = 0
-    state.priors = [2025, 2024]
-    state.data = response({ noDaily: true })
-    const { container, unmount } = render(<VelocityPage />)
-    const axis = container.querySelector('.recharts-xAxis')
-    if (!axis) throw new Error('x axis not drawn')
-    expectFixture('date', `velocity-page-weekly-axis-${tag}`, normalisedOuterHtml(axis))
     unmount()
   })
 

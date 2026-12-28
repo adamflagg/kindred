@@ -11,6 +11,7 @@ import {
   CHART_HUE,
   CHART_INK,
   CHART_INK_FAINT,
+  CHART_MUTED,
   CHART_PRIMARY,
   DIVERGING_TONE,
   FOREST_FILL,
@@ -57,6 +58,7 @@ describe('chartLook', () => {
     expect(CHART_FOREGROUND).toBe('hsl(var(--foreground))')
     expect(CHART_BORDER).toBe('hsl(var(--border))')
     expect(CHART_GREY).toBe('hsl(0, 0%, 50%)')
+    expect(CHART_MUTED).toBe('hsl(var(--muted))')
     expect(CHART_INK_FAINT).toBe('hsl(var(--muted-foreground) / 0.45)')
   })
 

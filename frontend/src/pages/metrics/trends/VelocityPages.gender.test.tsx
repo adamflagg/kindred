@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import VelocityPage from './VelocityPage'
 import CancellationVelocityPage from './CancellationVelocityPage'
 import type { VelocityCurve, VelocityResponse, WeeklyDataPoint } from '../../../types/velocity'
+import type { SeasonLine } from '../../../kit/charts/seasonChartTypes'
 
 const point = (over: Partial<WeeklyDataPoint> = {}): WeeklyDataPoint => ({
   week_start: '2026-01-05',
@@ -80,6 +81,13 @@ function response(basis: 'field' | 'identity', fallback = 3): VelocityResponse {
     prior_year_gender_fallback_counts: {},
   }
 }
+
+/** The answer with 2025 beside this season, which is what makes a chart draw it. */
+const withLastYear = (): VelocityResponse => ({
+  ...response('identity'),
+  today_day_offset: 20,
+  prior_years: [{ year: 2025, weekly: [point()], daily: [] }],
+})
 
 const state = {
   data: response('field'),
@@ -166,6 +174,30 @@ vi.mock('recharts', () => {
     ReferenceDot: () => null,
     Brush: () => null,
   }
+})
+// Velocity's charts say what they are given: `SeasonCharts.test.tsx` draws them
+vi.mock('../../../kit/charts/SeasonCharts', () => {
+  const Lines = ({ of = [] }: { of?: readonly SeasonLine[] | undefined }) =>
+    of.map((line) => (
+      <div key={line.key} data-line={line.key} data-dash={line.dash ?? ''} data-stroke={line.color}>
+        {line.label}
+      </div>
+    ))
+  const SeasonTotalChart = ({ lines }: { lines: readonly SeasonLine[] }) => <Lines of={lines} />
+  const SeasonWeekChart = (props: {
+    now: readonly SeasonLine[]
+    priors: readonly SeasonLine[]
+    nowCancelled?: readonly SeasonLine[]
+    priorsCancelled?: readonly SeasonLine[]
+  }) => (
+    <>
+      <Lines of={props.now} />
+      <Lines of={props.priors} />
+      <Lines of={props.nowCancelled} />
+      <Lines of={props.priorsCancelled} />
+    </>
+  )
+  return { SeasonTotalChart, SeasonWeekChart }
 })
 vi.mock('./PartialWeekDot', () => ({ default: () => null }))
 
@@ -264,6 +296,7 @@ describe.each([
 })
 
 // PM-10 = B (owner, 2026-12-08): a dash means an earlier year. Every other line is solid: TODAY, the phase lines, this year's Cancelled, Another identity.
+// Velocity's own flags (TODAY, the openings) are drawn by `SeasonCharts`, whose test holds them to the same.
 describe.each([
   ['Velocity', () => <VelocityPage />, true],
   ['Cancellation Velocity', () => <CancellationVelocityPage />, false],
@@ -279,8 +312,7 @@ describe.each([
     state.genderBasis = 'identity'
     state.priors = [2025]
     state.data = {
-      ...response('identity'),
-      today_day_offset: 20,
+      ...withLastYear(),
       phase_markers: [
         { phase: 'priority', date: '2026-01-05', label: 'Priority Registration', week_number: 1 },
       ],
@@ -296,7 +328,7 @@ describe.each([
     const earlier = all.filter(([key]) => key?.endsWith('_2025') === true)
     expect(earlier.length).toBeGreaterThan(0)
     expect(earlier.every(([, d]) => d !== '')).toBe(true)
-    expect(thisSeason.map(([key]) => key)).toContain('TODAY')
+    if (!hasDelta) expect(thisSeason.map(([key]) => key)).toContain('TODAY')
     expect(thisSeason.some(([key]) => key?.includes('another_identity'))).toBe(true)
     if (delta) expect(thisSeason.map(([key]) => key)).toContain('weekly_cancelled_girl_woman')
     expect(thisSeason.filter(([, d]) => d !== '')).toEqual([])
@@ -321,20 +353,19 @@ describe.each([
       return
     }
     fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Week by week' }))
     expectOnlyEarlierYearsDashed(true)
-    expectPhaseLinesSolid()
   })
 })
 
-// Owner, 2026-12-08 (#3455 call 4): on Weekly Delta by gender, Cancelled has its own shade of the gender's
+// Owner, 2026-12-08 (#3455 call 4): week by week by gender, Cancelled has its own shade of the gender's
 // colour, so it is never told from New by line width alone.
-describe('Velocity › Weekly Delta by gender gives Cancelled its own shade', () => {
+describe('Velocity › Week by week by gender gives Cancelled its own shade', () => {
   beforeEach(() => {
     state.splitByGender = true
     state.genderBasis = 'identity'
     state.priors = [2025]
-    state.data = { ...response('identity'), today_day_offset: 20 }
+    state.data = withLastYear()
   })
   afterEach(() => {
     state.priors = []
@@ -347,7 +378,7 @@ describe('Velocity › Weekly Delta by gender gives Cancelled its own shade', ()
       </MemoryRouter>
     )
     fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Week by week' }))
     const stroke = (key: string) =>
       document.querySelector(`[data-line="${key}"]`)?.getAttribute('data-stroke') ?? null
     for (const suffix of ['', '_2025']) {

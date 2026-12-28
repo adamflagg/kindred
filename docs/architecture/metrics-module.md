@@ -207,7 +207,7 @@ the season, prior seasons are compared at their final. Two questions, one place 
   (`today_day_offset`) ends on the same day the comparison does, the day the last
   summer session starts (`same_point.season_end`), not `SEASON_WEEKS` after the anchor.
   In the week-by-week table "`<prior>` same week" is that whole prior week, except on the latest row, which
-  reads the same registration day as the cards (`priorSameWeek`), so the two always agree.
+  reads the same registration day as the seasons table at rest (`priorSameWeek`), so the two always agree.
 
 **Applicants: who counts, and the day they applied.** Day 1 and Velocity's Applications view count applicants (owner,
 2026-12-22), and both read `api/services/applications.py`, so they can't drift:
@@ -236,7 +236,15 @@ the season, prior seasons are compared at their final. Two questions, one place 
 
 **Velocity has two counts, never one taken from the other** (owner, 2026-12-22). Both come from one read of the camper
 records, for every season, the current one included; neither reads `enrollment_snapshots` (the nightly job keeps writing
-them, as the record). The page's cards, legend, tables, Weekly Delta and pace card follow the count that is picked.
+them, as the record). Everything on the page follows the count that is picked.
+
+**Velocity is one chart with the seasons beside it** (owner's pick, 2026-12-26; `components/velocity/VelocitySeasons.tsx`).
+The table is the chart's key, its season picker, the figures and the hover card in one: it reads the day the pointer is
+on, and rests on `current_day_offset`. `seasonView.ts` holds the model. At rest every figure is the answer's own
+same-day one (`at_current_point`, `applications_at_current_point`, `prior_year_cancelled_to_date`), never a chart row; on
+another day it is that day of each season's line. A ticked season the answer left out keeps its row, with dashes. Seasons
+are laid over each other by registration day, so `prior_year_phase_markers` gives each compared season's own openings: the
+page marks the days on which one season was open to all and the other not yet.
 
 - **Applications** (`gross_enrolled`, the default): each camper once, from their first application in scope. Nothing
   comes off it. A session row counts a camper once in each session they applied to, so the rows can add up to more than
@@ -263,15 +271,15 @@ them, as the record). The page's cards, legend, tables, Weekly Delta and pace ca
   session's own four figures. A split's or a merge's row counts a camper once, the added sessions included, as Today's
   does, and a last part ("in more than one") takes the repeats off; its cancellations still add up. An added session has no summary of its own. A last-year session nothing continues and
   nothing contains keeps one, with `current_session_cm_id` null: "Not offered this year".
-- **A picked session** reads the same sessions for the prior curve, the cards, the week table and the cancelled figures
-  (`picked_sessions_in`, with their all-gender cabins). Applications counts a camper once across them, so the cards can
+- **A picked session** reads the same sessions for the prior curve, the seasons table, the week table and the cancelled figures
+  (`picked_sessions_in`, with their all-gender cabins). Applications counts a camper once across them, so the total can
   be a little under the row's sum; Enrolled counts places and equals it. Today's Pace reads this curve, so it follows.
 - **A picked length** matches and adds nothing: `current_session_cm_id` is always null, and the summaries only name what
-  the total counts. By Session shows this year's sessions alone and one total row that compares by the cards' own
-  figures; the pace card is that one row.
+  the total counts. By Session shows this year's sessions alone and one total row that compares by the seasons table's own
+  figures.
 - **On the page**, a figure with sessions added in is the shared dotted `FoldedFigure`, and one line under By Session,
-  the pace card and (with one session picked) the cards names them (`components/metrics/AddedInLine.tsx`), so nothing
-  is only on hover. The pace card always adds them in; its old switch and `retired=fold` link parameter are gone.
+  or with one session picked under the seasons table, names them (`components/metrics/AddedInLine.tsx`), so nothing is
+  only on hover. By Session's change bars (`buildPaceModel`) always add them in.
 - **By Session shows Enrolled beside Applications**, after "vs", because the comparison is of applications. The Enrolled
   view has the one column.
 

@@ -35,6 +35,8 @@ export interface SegmentedOption<V extends string> {
   readonly iconOnly?: boolean
   /** A choice of several parts ("Round 1 as posted", then its date and total): the label turns bold. */
   readonly details?: readonly string[]
+  /** Becomes the choice's `data-tour`, for a tour that opens it. */
+  readonly tour?: string
 }
 
 function Choice<V extends string>({
@@ -114,6 +116,7 @@ export function Segmented<V extends string>({
             aria-pressed={on}
             aria-label={option.icon ? option.label : undefined}
             title={option.title}
+            data-tour={option.tour}
             disabled={option.disabled ?? false}
             className={`${option.iconOnly ? KIT_SEG_BUTTON_ICON : KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF} ${option.disabled ? (on ? 'disabled:cursor-not-allowed' : 'opacity-45 disabled:cursor-not-allowed') : ''}`}
             onClick={() => onChange(option.value)}

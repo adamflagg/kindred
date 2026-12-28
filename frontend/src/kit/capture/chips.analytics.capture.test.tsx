@@ -7,8 +7,6 @@ import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
 import { OutlierSection } from '../../components/metrics/RetentionNotableOutliers'
 import { SessionDetailsTable } from '../../components/metrics/SessionDetailsTable'
-import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
-import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { PhaseBadge } from '../../pages/metrics/trends/PhaseBadge'
 import { PHASE_COLORS } from '../../pages/metrics/trends/phaseColors'
 import type { SessionBreakdown } from '../../types/metrics'
@@ -46,43 +44,6 @@ describe('chip capture 03b: analytics', () => {
       </div>
     )
     expectFixture('chip', 'phase-badge-every-phase', normalisedHtml(container))
-  })
-
-  it('components/velocity/VelocityPaceCard.tsx:89 pace chips', () => {
-    let nextCmId = 1000001
-    function row(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
-      const change = now - prior
-      return {
-        cmId: nextCmId++,
-        name,
-        now,
-        prior,
-        change,
-        level: Math.abs(change) <= 2,
-        embedded: false,
-        addedIn: false,
-        ...more,
-      }
-    }
-    const model: PaceModel = {
-      rows: [row('Session 1', 200, 230), row('Session 2', 250, 250), row('Quest', 1212, 1209)],
-      counts: { behind: 1, level: 2, ahead: 2, new: 1 },
-      scale: 30,
-      notOffered: [{ name: 'Session 5', prior: 40 }],
-      addedIn: [],
-      length: null,
-    }
-    const { container } = render(
-      <VelocityPaceCard
-        model={model}
-        year={2026}
-        priorYear={2025}
-        basis="same_point"
-        firstNoteN={2}
-        count="applications"
-      />
-    )
-    expectFixture('chip', 'velocity-pace-card-chips', normalisedHtml(container))
   })
 
   it('components/metrics/RetentionNotableOutliers.tsx:42 above and below', () => {

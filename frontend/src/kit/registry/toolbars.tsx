@@ -126,10 +126,7 @@ const ROWS: ReadonlyArray<
   ],
   [
     'zoom',
-    [
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ],
+    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
     [],
     'Velocity zoom row: mb-3, text-sm, keeps data-app-chrome at the call site',
   ],
@@ -265,10 +262,7 @@ const TEXTS: ReadonlyArray<
   ],
   [
     'controlLabelXs',
-    [
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ],
+    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
     ['toolbar.text-chip-group-label'],
     'xs medium control label, a real label element',
   ],
@@ -292,10 +286,7 @@ const TEXTS: ReadonlyArray<
   ],
   [
     'muted',
-    [
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ],
+    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
     ['toolbar.text-muted-sm'],
     'muted words at the inherited size ("to")',
   ],

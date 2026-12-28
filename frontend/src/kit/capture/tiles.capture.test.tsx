@@ -7,8 +7,6 @@ import { ChartCard } from '../../components/metrics/ChartCard'
 import { MetricCard } from '../../components/metrics/MetricCard'
 import { SessionFlowSankey } from '../../components/metrics/SessionFlowSankey'
 import AreaFilterBar from '../../components/session/AreaFilterBar'
-import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
-import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { WeekendStatsBar } from '../../components/weekend/WeekendStatsBar'
 import type { Bunk, Camper } from '../../types/app-types'
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
@@ -388,7 +386,7 @@ describe('chart-frame capture: CSS bar charts', () => {
   })
 })
 
-describe('chart-frame capture: Sankey and pace card', () => {
+describe('chart-frame capture: Sankey', () => {
   const sankey: SankeyData = {
     nodes: [
       { name: 'Session 1 (from)', cmId: 1000 },
@@ -404,42 +402,5 @@ describe('chart-frame capture: Sankey and pace card', () => {
   it('sankey', () => {
     const { container } = render(<SessionFlowSankey data={sankey} title="Session Flow" />)
     expectFixture('chart-frame', 'sankey', normalisedHtml(container))
-  })
-
-  function paceRow(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
-    const change = now - prior
-    return {
-      cmId: name.length,
-      name,
-      now,
-      prior,
-      change,
-      level: Math.abs(change) <= 2,
-      embedded: false,
-      addedIn: false,
-      ...more,
-    }
-  }
-
-  it('velocity-pace', () => {
-    const model: PaceModel = {
-      rows: [paceRow('Session 1', 200, 230), paceRow('Session 2', 250, 250)],
-      counts: { behind: 1, level: 1, ahead: 0, new: 0 },
-      scale: 30,
-      notOffered: [{ name: 'Session 5', prior: 40 }],
-      addedIn: [],
-      length: null,
-    }
-    const { container } = render(
-      <VelocityPaceCard
-        model={model}
-        year={2026}
-        priorYear={2025}
-        basis="same_point"
-        firstNoteN={2}
-        count="applications"
-      />
-    )
-    expectFixture('chart-frame', 'velocity-pace', normalisedHtml(container))
   })
 })

@@ -76,12 +76,9 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'phase',
-    origin: [
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ],
+    origin: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
     nearest: ['legend.chart'],
-    note: 'phase bands and lines, muted labels',
+    note: 'phase bands, muted labels',
     specimen: () => (
       <KeyRow
         variant="phase"
@@ -92,9 +89,9 @@ const KEY_ROWS: ReadonlyArray<{
             label: 'Early',
           },
           {
-            key: 'line',
-            swatch: <KeySwatch shape="line" color={CHART_HUE.rose} />,
-            label: 'Deadline',
+            key: 'open',
+            swatch: <KeySwatch shape="band" color={CHART_HUE.rose} />,
+            label: 'Open',
           },
         ]}
       />
@@ -157,7 +154,6 @@ const KEY_SWATCHES: ReadonlyArray<{
   { shape: 'heat', tone: HEAT_TONE.mid },
   { shape: 'box', tone: AVAIL_TONE.limited },
   { shape: 'band', color: CHART_HUE.blue },
-  { shape: 'line', color: CHART_HUE.rose },
   { shape: 'dot', tone: 'bg-emerald-500' },
   { shape: 'pip', tone: 'bg-emerald-500' },
   { shape: 'key', tone: HERO_KEY_TONE.done },
@@ -171,11 +167,7 @@ const SWATCH_ORIGIN: Record<KeySwatchShape, string[]> = {
     'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',
   ],
   box: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
-  band: [
-    'frontend/src/pages/metrics/trends/VelocityPage.tsx',
-    'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-  ],
-  line: ['frontend/src/pages/metrics/trends/VelocityPage.tsx'],
+  band: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
   dot: ['frontend/src/components/PostValidationResultsModal.tsx'],
   pip: ['frontend/src/components/admin/users/UsersTable.tsx'],
   key: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
@@ -187,7 +179,6 @@ const SWATCH_NEAREST: Record<KeySwatchShape, string[]> = {
   heat: ['legend.swatch-box'],
   box: ['legend.swatch-heat'],
   band: ['legend.chart'],
-  line: [],
   dot: ['legend.swatch-pip'],
   pip: ['legend.swatch-dot'],
   key: ['legend.hero-keys'],
@@ -363,7 +354,7 @@ export const entries: KitEntry[] = [
     family: 'chart',
     export: 'DivergingBar',
     status: 'provisional',
-    origin: ['frontend/src/components/velocity/VelocityPaceCard.tsx'],
+    origin: ['frontend/src/components/velocity/SessionPace.tsx'],
     nearest: [],
     note: 'centre-zero pace bar',
     specimen: () => <DivergingBar value={8} scale={20} show />,
@@ -571,7 +562,6 @@ export const entries: KitEntry[] = [
       'frontend/src/components/metrics/BreakdownChart.tsx',
       'frontend/src/components/metrics/RetentionRateLine.tsx',
       'frontend/src/components/metrics/RetentionRateLineChart.tsx',
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
       'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ],
     nearest: ['chart.tooltip-shell', 'chart.tooltip-card-popover'],
@@ -644,7 +634,6 @@ export const entries: KitEntry[] = [
       'frontend/src/utils/yearColors.ts',
       'frontend/src/utils/chartFormatters.ts',
       'frontend/src/pages/metrics/trends/phaseColors.ts',
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
     ],
     nearest: [],
     note: 'every series hue and palette the charts draw with, named by hue',
