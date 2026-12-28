@@ -1,9 +1,10 @@
 """What ``evaluate_objective`` scores: requests, slots, multipliers, penalties.
 
-This is the score staff see for a scenario. The mutual-request boost and the
-slot an unsatisfied first pick keeps are pinned in
-``tests/unit/bunking/solver/test_mutual_request_boost.py``; the under-occupancy
-charge point by point in ``test_occupancy_formula.py``.
+``tests/unit/bunking/solver/test_score_matches_the_solver.py`` compares whole
+sessions with the solver itself. The mutual-request boost and the slot an
+unsatisfied first pick keeps are pinned in ``test_mutual_request_boost.py``
+beside it; the under-occupancy charge point by point in
+``test_occupancy_formula.py``.
 """
 
 from collections.abc import Iterator

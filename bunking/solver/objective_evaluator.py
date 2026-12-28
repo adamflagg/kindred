@@ -1,32 +1,47 @@
-"""Objective Evaluator - Calculate EXACT solver objective scores for existing assignments.
+"""Objective Evaluator - the solver's objective score of an existing placement, without solving.
 
-This module provides read-only evaluation that produces the EXACT same score
-the solver would report. It replicates all components of the solver's objective
-function for comparing scenarios.
+``evaluate_solver_input`` takes the same input the solver takes and scores the placement in it. Its parts:
 
-Components evaluated:
-1. Request satisfaction (bunk_with, not_bunk_with) with:
-   - First-pick boost (is_first_requested → 10x slot-0 multiplier)
-   - Source field multipliers
-   - Mutual-request boost for reciprocated bunk_with (Stream 4 / #1382)
-   - Diminishing returns (always-on, module constants)
-2. Age/grade flow bonuses (target grade distribution)
-3. Cabin capacity penalties (soft constraint)
-4. Minimum occupancy penalties
+1. Request satisfaction (bunk_with, not_bunk_with), possible requests only: first-pick boost, source multipliers,
+   mutual-request boost, diminishing returns.
+2. Age/grade flow bonus (target grade distribution).
+3. Under-occupancy charge, all-gender cabins excepted.
+4. Soft rules: grade ratio, age range of the lowest and highest cabin, step down from last year's cabin, and the bonus
+   for cabins close in age.
 
-Grade spread is enforced as a hard solver constraint (see
-``MAX_UNIQUE_GRADES_PER_BUNK``); there is no soft-path penalty to mirror.
+``tests/unit/bunking/solver/test_score_matches_the_solver.py`` compares every part with the solver's own model. The
+solver's hard rules (capacity, grade spread, ...) have no price in its objective, so breaking one changes nothing here.
 """
 
-from collections import defaultdict
-from dataclasses import dataclass, field
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
+from bunking.models_v2 import DirectSolverInput
 from bunking.satisfaction import weight_for
 from bunking.solver.bunk_ordering import get_bunk_rank
-from bunking.solver.constants import AGE_GRADE_FLOW_WEIGHT, PREFERRED_BUNK_OCCUPANCY
+from bunking.solver.constants import (
+    AGE_GRADE_FLOW_WEIGHT,
+    DEFAULT_BUNK_CAPACITY,
+    EDGE_AGE_OVERFLOW_PENALTY,
+    GRADE_RATIO_PENALTY,
+    MAX_AGE_SPREAD_MONTHS,
+    MAX_SINGLE_GRADE_PERCENTAGE,
+    PREFERRED_AGE_SPREAD_MONTHS,
+    PREFERRED_BUNK_OCCUPANCY,
+)
+from bunking.solver.constraints.helpers import (
+    age_to_months,
+    extract_bunk_level,
+    get_level_order,
+    is_ag_cabin,
+    is_ag_session_bunk,
+    is_edge_bunk_for_grades,
+    is_eligible_for_bunk,
+    should_exempt_edge_bunk_from_ratio,
+)
 from bunking.solver.direct_solver import (
     BASE_REQUEST_WEIGHT,
     FIRST_REQUEST_MULTIPLIER,
@@ -34,6 +49,7 @@ from bunking.solver.direct_solver import (
     THIRD_PLUS_REQUEST_MULTIPLIER,
     find_mutual_pairs,
 )
+from bunking.solver.impossibility import validate_impossibility
 from bunking.solver.penalties import (
     min_occupancy_penalty,
     min_occupancy_threshold,  # noqa: F401 — re-exported for centralization-invariant tests
@@ -46,9 +62,9 @@ logger = get_logger(__name__)
 
 @dataclass
 class ObjectiveBreakdown:
-    """Complete breakdown matching solver's objective calculation."""
+    """The objective score and its parts."""
 
-    # Final score (same as solver.ObjectiveValue())
+    # Final score
     total_score: int
 
     # Component scores
@@ -70,11 +86,15 @@ class ObjectiveBreakdown:
     # Age/grade flow details
     grade_flow_details: dict[str, Any] = field(default_factory=dict)
 
+    # Bonus for cabins whose campers are close in age
+    age_spread_bonus: int = 0
+
 
 class ObjectiveEvaluator:
-    """Evaluates solver objective for existing assignments.
+    """Scores requests, age/grade flow and under-occupancy of existing assignments.
 
-    Produces the EXACT same score the solver would report.
+    It scores every request it is given; ``evaluate_solver_input`` drops the impossible ones first and adds the soft
+    rules.
     """
 
     def __init__(
@@ -324,13 +344,12 @@ class ObjectiveEvaluator:
             if len(session_bunks) < 2:
                 continue
 
-            # Get campers for this group, sorted by grade
+            # Every camper of the group, with a cabin or without: the solver shares the cabins out over all of them
             group_campers = sorted(
                 [
                     p
                     for p in persons
-                    if p.get("cm_id") in assignments
-                    and p.get("gender") == gender
+                    if p.get("gender") == gender
                     and p.get("session_cm_id") == session_cm_id
                     and p.get("grade") is not None
                 ],
@@ -436,7 +455,10 @@ class ObjectiveEvaluator:
 
         total_penalty = 0
 
-        for person_ids in bunk_to_persons.values():
+        for bunk_cm_id, person_ids in bunk_to_persons.items():
+            bunk = bunk_by_cm_id.get(bunk_cm_id, {})
+            if is_ag_cabin(bunk.get("gender"), bunk.get("name") or ""):
+                continue
             occupancy = len(person_ids)
             if 0 < occupancy < PREFERRED_BUNK_OCCUPANCY:
                 deficit = PREFERRED_BUNK_OCCUPANCY - occupancy
@@ -482,3 +504,116 @@ def evaluate_objective(
     """
     evaluator = ObjectiveEvaluator(config=config)
     return evaluator.evaluate(assignments, requests, persons, bunks)
+
+
+def _soft_rules(
+    solver_input: DirectSolverInput, assignments: dict[int, int], config: ConfigLoader
+) -> tuple[dict[str, int], int]:
+    """What the soft rules in ``solver/constraints/`` add to the solver's objective: (charges by rule, bonus).
+
+    A rule the solver holds as hard costs nothing here: it never places against one, so it has no price for it.
+    """
+    charges: dict[str, int] = defaultdict(int)
+    age_bonus = 0
+    preferred_age_bonus = config.get_constraint("age_spread", "preferred_bonus")
+    max_ratio = MAX_SINGLE_GRADE_PERCENTAGE / 100.0
+
+    for bunk in solver_input.bunks:
+        if is_ag_session_bunk(bunk):
+            continue
+        eligible = [p for p in solver_input.persons if is_eligible_for_bunk(p, bunk)]
+        inside = [p for p in eligible if assignments.get(p.campminder_person_id) == bunk.campminder_id]
+
+        # constraints/grade_ratio.py
+        exempt, _ = should_exempt_edge_bunk_from_ratio(
+            bunk, solver_input.bunks, eligible, DEFAULT_BUNK_CAPACITY, max_ratio
+        )
+        grades = Counter(p.grade for p in inside)
+        if bunk.capacity >= 3 and not exempt and len(grades) > 1:
+            too_many = sum(count * 100 > MAX_SINGLE_GRADE_PERCENTAGE * len(inside) for count in grades.values())
+            charges["grade_ratio"] += too_many * GRADE_RATIO_PENALTY
+
+        # constraints/age_spread.py
+        ages = [age_to_months(p.age) for p in inside if p.age is not None]
+        if ages and sum(p.age is not None for p in eligible) >= 2:
+            spread = max(ages) - min(ages)
+            if spread > MAX_AGE_SPREAD_MONTHS and is_edge_bunk_for_grades(bunk, solver_input.bunks)[0]:
+                charges["edge_age_overflow"] += EDGE_AGE_OVERFLOW_PENALTY
+            if spread <= PREFERRED_AGE_SPREAD_MONTHS and preferred_age_bonus > 0:
+                age_bonus += preferred_age_bonus
+
+    # constraints/level_progression.py
+    if config.get_constraint("level_progression", "no_regression", default=True):
+        regression_penalty = config.get_constraint("level_progression", "no_regression_penalty", default=800)
+        levels = get_level_order()
+        last_bunk = {record.person_cm_id: record.bunk_name for record in solver_input.historical_bunking}
+        # By session too: an all-gender cabin planned under two sessions is in ``bunks`` once for each.
+        bunk_by_plan = {(b.campminder_id, b.session_cm_id): b for b in solver_input.bunks}
+        for person in solver_input.persons:
+            bunk_now = bunk_by_plan.get((assignments.get(person.campminder_person_id, 0), person.session_cm_id))
+            if bunk_now is None or not is_eligible_for_bunk(person, bunk_now):
+                continue
+            before = levels.get(extract_bunk_level(last_bunk.get(person.campminder_person_id, "")) or "")
+            now = levels.get(extract_bunk_level(bunk_now.name) or "")
+            if before is not None and now is not None and now < before:
+                charges["level_regression"] += regression_penalty
+
+    return {rule: charge for rule, charge in charges.items() if charge}, age_bonus
+
+
+def evaluate_solver_input(solver_input: DirectSolverInput, config: ConfigLoader | None = None) -> ObjectiveBreakdown:
+    """Score the placement in ``solver_input.existing_assignments`` the way the solver scores its own.
+
+    Requests the solver leaves out of its objective are left out here: those it rules out as impossible, and a
+    keep-apart from someone not in the session. They take no place in a camper's order and make no pair mutual.
+
+    Not in the score: the charges of the solver's fallback passes (a 13th camper in a cabin, a must-have request given
+    up), which it adds only when no placement within its rules exists.
+    """
+    config = config or ConfigLoader.get_instance()
+    # In the solver's order: of two cabins on one level, the list order says which is the edge.
+    solver_input = solver_input.model_copy(update={"bunks": sorted(solver_input.bunks, key=lambda b: b.name)})
+    assignments = {a.person_cm_id: a.bunk_cm_id for a in solver_input.existing_assignments}
+    impossible_ids = {item.request_id for item in validate_impossibility(solver_input, config).flat}
+    roster = {p.campminder_person_id for p in solver_input.persons}
+
+    score = evaluate_objective(
+        assignments,
+        [
+            {
+                "id": r.id,
+                "requester_id": r.requester_person_cm_id,
+                "requestee_id": r.requested_person_cm_id,
+                "request_type": r.request_type,
+                "is_first_requested": r.is_first_requested,
+                "source_field": r.source_field,
+            }
+            for r in solver_input.requests
+            if r.id not in impossible_ids and {r.requester_person_cm_id, r.requested_person_cm_id} <= roster
+        ],
+        [
+            {
+                "cm_id": p.campminder_person_id,
+                "grade": p.grade,
+                "gender": p.gender,
+                "age": p.age or 0.0,
+                "session_cm_id": p.session_cm_id,
+            }
+            for p in solver_input.persons
+        ],
+        [
+            {"cm_id": b.campminder_id, "name": b.name, "gender": b.gender, "session_cm_id": b.session_cm_id}
+            for b in solver_input.bunks
+        ],
+        config,
+    )
+
+    charges, age_bonus = _soft_rules(solver_input, assignments, config)
+    charged = sum(charges.values())
+    return replace(
+        score,
+        total_score=score.total_score - charged + age_bonus,
+        penalty_score=score.penalty_score + charged,
+        penalties=score.penalties | charges,
+        age_spread_bonus=age_bonus,
+    )

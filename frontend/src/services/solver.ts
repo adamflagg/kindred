@@ -308,20 +308,6 @@ interface BunkingValidationResult {
   }
 }
 
-export interface SolverScoreResult {
-  scenario_id: string | null
-  session_id: number
-  year: number
-  total_score: number
-  request_satisfaction_score: number
-  soft_penalty_score: number
-  total_requests: number
-  satisfied_requests: number
-  satisfaction_rate: number
-  field_scores: Record<string, { total: number; satisfied: number; raw_score: number }>
-  penalties: Record<string, number>
-}
-
 // Get the Solver API URL prefix (internal only)
 // All solver endpoints are now under /api/*
 const getSolverApiUrl = () => {
@@ -599,31 +585,6 @@ export const solverService = {
       return result
     } catch (error) {
       console.error('Pre-validation error:', error)
-      throw error
-    }
-  },
-
-  // Get solver optimization score for a scenario
-  async getScenarioScore(
-    sessionCmId: number,
-    year: number,
-    scenarioId: string | null,
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-  ): Promise<SolverScoreResult> {
-    try {
-      const scenarioParam = scenarioId ? `&scenario_id=${scenarioId}` : ''
-      const response = await fetchWithAuth(
-        `${SOLVER_API_URL}/scenarios/score?session_id=${sessionCmId}&year=${year}${scenarioParam}`
-      )
-
-      if (!response.ok) {
-        const error = await response.text()
-        throw new Error(`Scenario score API error: ${error}`)
-      }
-
-      return response.json()
-    } catch (error) {
-      console.error('Scenario score error:', error)
       throw error
     }
   },

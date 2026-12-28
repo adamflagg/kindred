@@ -78,7 +78,7 @@ An admin can create and update any row except the aid application deadline, whic
 ### For Administrators
 1. **Test changes in a scenario**: run the solver on a scenario before relying on a new value
 2. **Document changes**: note why a value was changed
-3. **Compare scores**: `GET /api/scenarios/score` gives the objective score of a scenario or production, so two settings can be compared
+3. **Compare placements under the same settings**: `GET /api/scenarios/score` (for developers, no page shows it) gives the solver's objective score of a scenario or production. The score uses the settings in force when it is asked for. To compare two settings, save each run's result as a scenario, then score both under one setting; scores taken under different settings are not on the same scale
 4. **Change one thing at a time**
 
 ### Configuration Guidelines
