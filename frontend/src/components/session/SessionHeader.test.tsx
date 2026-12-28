@@ -13,7 +13,9 @@ import { MemoryRouter } from 'react-router'
 vi.mock('../PreValidateRequestsButton', () => ({
   // Pressing it fails, as a server that is down would.
   default: ({ onFailed }: { onFailed: (words: string | null) => void }) => (
-    <button onClick={() => onFailed('Pre-validation failed: 500')}>Pre-check</button>
+    <button onClick={() => onFailed("Pre-Check couldn't run. Try again in a minute.")}>
+      Pre-check
+    </button>
   ),
 }))
 vi.mock('../ValidateBunkingButton', () => ({
@@ -21,7 +23,7 @@ vi.mock('../ValidateBunkingButton', () => ({
   default: ({ onFailed }: { onFailed: (words: string | null) => void }) => (
     <button
       onMouseDown={() => onFailed(null)}
-      onClick={() => onFailed('Check Bunking failed: 500')}
+      onClick={() => onFailed("Check Bunking couldn't run. Try again in a minute.")}
     >
       Validate Bunking
     </button>
@@ -556,7 +558,9 @@ describe('a check that failed', () => {
   it('says so under the band, and for this session only', () => {
     const { rerender } = renderSessionHeader()
     fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Pre-validation failed: 500')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Pre-Check couldn't run. Try again in a minute."
+    )
     expect(screen.getByRole('alert').closest('[data-step-strip]')).toBeNull()
 
     rerender(
@@ -571,11 +575,17 @@ describe('a check that failed', () => {
     renderSessionHeader()
     fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
     fireEvent.click(screen.getByRole('button', { name: /validate bunking/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Pre-validation failed: 500')
-    expect(screen.getByRole('alert')).toHaveTextContent('Check Bunking failed: 500')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Pre-Check couldn't run. Try again in a minute."
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Check Bunking couldn't run. Try again in a minute."
+    )
 
     fireEvent.mouseDown(screen.getByRole('button', { name: /validate bunking/i }))
-    expect(screen.getByRole('alert').textContent).toBe('Pre-validation failed: 500')
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Pre-Check couldn't run. Try again in a minute."
+    )
   })
 
   it('goes when another scenario is opened, where no check has run', () => {

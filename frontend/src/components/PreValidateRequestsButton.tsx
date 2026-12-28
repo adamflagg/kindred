@@ -5,6 +5,7 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { useSessionList } from '../hooks/useSessionList'
 import { solverService } from '../services/solver'
 import type { ImpossibilityReport, PreCheckCacheValue } from '../services/solver'
+import { checkFailureWords } from '../utils/checkFailure'
 import { queryKeys } from '../utils/queryKeys'
 import PreValidationResultsModal from './PreValidationResultsModal'
 import { Step, StepButton } from '../kit/StepStrip'
@@ -15,7 +16,7 @@ interface PreValidateRequestsButtonProps {
   /** The board on screen, as Optimize would get it. */
   scenarioId?: string | null
   lockedBunkCmIds?: number[]
-  /** Why the last check failed; null when a new one starts. */
+  /** Why the last check failed, in words for staff; null when a new one starts. */
   onFailed: (words: string | null) => void
 }
 
@@ -71,7 +72,7 @@ export default function PreValidateRequestsButton({
       queryClient.setQueryData<PreCheckCacheValue>(queryKeys.preCheck(sessionCmId, year), results)
     } catch (err) {
       console.error('Pre-validation failed:', err)
-      onFailed(err instanceof Error ? err.message : 'Pre-validation failed')
+      onFailed(checkFailureWords('Pre-Check', year, err))
     } finally {
       setIsValidating(false)
     }

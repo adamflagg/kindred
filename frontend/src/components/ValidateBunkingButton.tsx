@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useScenario } from '../hooks/useScenario'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { solverService, type PreCheckCacheValue } from '../services/solver'
+import { checkFailureWords } from '../utils/checkFailure'
 import { queryKeys } from '../utils/queryKeys'
 import PostValidationResultsModal from './PostValidationResultsModal'
 import { Step, StepButton } from '../kit/StepStrip'
@@ -42,7 +43,7 @@ interface ValidateBunkingButtonProps {
   sessionCmId: number
   year: number
   sessionName?: string
-  /** Why the last check failed; null when a new one starts. */
+  /** Why the last check failed, in words for staff; null when a new one starts. */
   onFailed: (words: string | null) => void
 }
 
@@ -122,7 +123,7 @@ export default function ValidateBunkingButton({
       setShowResults(true)
     } catch (err) {
       console.error('Validation failed:', err)
-      onFailed(err instanceof Error ? err.message : 'Validation failed')
+      onFailed(checkFailureWords('Check Bunking', year, err))
     } finally {
       setIsValidating(false)
     }

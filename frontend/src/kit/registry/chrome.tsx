@@ -546,7 +546,7 @@ export const entries: KitEntry[] = [
         title={SWITCHER}
         line={<BandPlace live icon={Package} label="Viewing CampMinder data" name="CampMinder" />}
         actions={STRIP}
-        alert="The check did not run"
+        alert="Pre-Check couldn't run. Try again in a minute."
       />
     ),
   },

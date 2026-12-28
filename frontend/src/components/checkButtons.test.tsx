@@ -10,6 +10,7 @@ vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAu
 vi.mock('../hooks/useSessionList', () => ({ useSessionList: () => ({ data: [] }) }))
 vi.mock('../hooks/useScenario', () => ({ useScenario: () => ({ currentScenario: null }) }))
 
+import { ApiError } from '../services/apiError'
 import PreValidateRequestsButton from './PreValidateRequestsButton'
 import ValidateBunkingButton from './ValidateBunkingButton'
 
@@ -35,13 +36,58 @@ describe.each([
     expect(button().parentElement).toHaveClass(colour)
   })
 
-  it('tells what failed, clears it on the next try, and draws no box between the buttons', async () => {
+  const api = (status: number, detail: string) =>
+    new ApiError(`Validation API error: ${JSON.stringify({ detail })}`, status)
+
+  it.each([
+    ['a server fault', api(500, 'Internal server error'), "couldn't run. Try again in a minute."],
+    [
+      'a restart',
+      new ApiError('<html>Bad Gateway</html>', 502),
+      "couldn't run. Try again in a minute.",
+    ],
+    [
+      'the database refusing the server',
+      api(403, 'Forbidden'),
+      "couldn't run. Try again in a minute.",
+    ],
+    [
+      'a dropped connection',
+      new TypeError('Failed to fetch'),
+      "couldn't run: the server did not answer. Check your connection and try again.",
+    ],
+    [
+      'an ended sign-in',
+      api(401, 'Authentication required'),
+      "couldn't run: you are signed out. Sign in and try again.",
+    ],
+    [
+      'a permission taken away',
+      api(403, 'Permission required: bunking.manage'),
+      "couldn't run: you don't have permission to run it. Ask an admin.",
+    ],
+    [
+      'a session that is gone',
+      api(404, 'Session with CampMinder ID 1000001 not found for year 2026'),
+      "couldn't run: this session is no longer in the 2026 data. Pick another session.",
+    ],
+  ])('says in plain words, with its name, why it failed: %s', async (_why, error, words) => {
+    call.mockRejectedValue(error)
+    const onFailed = vi.fn()
+    draw(onFailed)
+    await userEvent.click(button())
+    await waitFor(() => expect(onFailed).toHaveBeenLastCalledWith(`${name} ${words}`))
+    // What the server really said is for the console.
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), error)
+  })
+
+  it('clears it on the next try, and draws no box between the buttons', async () => {
     call.mockRejectedValue(new Error('The server is down'))
     const onFailed = vi.fn()
     const { container } = draw(onFailed)
     await userEvent.click(button())
-    await waitFor(() => expect(onFailed).toHaveBeenLastCalledWith('The server is down'))
-    expect(container).not.toHaveTextContent('The server is down')
+    await waitFor(() => expect(onFailed).toHaveBeenLastCalledWith(expect.any(String)))
+    expect(container).not.toHaveTextContent("couldn't run")
     expect(button()).toBeEnabled()
 
     call.mockReturnValue(new Promise(() => undefined))
