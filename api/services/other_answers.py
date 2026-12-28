@@ -71,7 +71,7 @@ async def synagogues_shown(pb: PocketBase, seasons: Iterable[int]) -> dict[int, 
     rows: list[Any] = await asyncio.to_thread(
         pb.collection(GEO_OVERRIDES).get_full_list,
         query_params={
-            "filter": f'category = "{GeoCategory.CONGREGATION}" && year <= {max(wanted) + 1}',
+            "filter": f'category = "congregation" && year <= {int(max(wanted) + 1)}',
             "sort": "updated",
         },
     )
