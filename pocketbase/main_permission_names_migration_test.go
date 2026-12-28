@@ -16,7 +16,8 @@ import (
 // detector)" step.
 const permissionNamesMigration = "1500000294_permission_names.js"
 
-func permissionNamesMigrationOf(t *testing.T, app core.App) *core.Migration {
+// migrationNamed is one file of pb_migrations, to run up and down by itself.
+func migrationNamed(t *testing.T, app core.App, file string) *core.Migration {
 	t.Helper()
 	saved := core.AppMigrations
 	core.AppMigrations = core.MigrationsList{}
@@ -25,11 +26,11 @@ func permissionNamesMigrationOf(t *testing.T, app core.App) *core.Migration {
 		t.Fatalf("register jsvm migrations: %v", err)
 	}
 	for _, m := range core.AppMigrations.Items() {
-		if filepath.Base(m.File) == permissionNamesMigration {
+		if filepath.Base(m.File) == file {
 			return m
 		}
 	}
-	t.Fatalf("%s is not among the registered migrations", permissionNamesMigration)
+	t.Fatalf("%s is not among the registered migrations", file)
 	return nil
 }
 
@@ -48,7 +49,7 @@ func savePermissionWording(t *testing.T, app core.App, values map[string]any) (*
 // as it was: here, one description as long as the field allows, written before the change.
 func TestPermissionNamesMigrationKeepsEveryDescription(t *testing.T) {
 	app := newMigratedTestApp(t)
-	migration := permissionNamesMigrationOf(t, app)
+	migration := migrationNamed(t, app, permissionNamesMigration)
 	if err := migration.Down(app); err != nil {
 		t.Fatalf("back to the old table: %v", err)
 	}
