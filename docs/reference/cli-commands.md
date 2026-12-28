@@ -134,11 +134,9 @@ Analyzes the test suite and categorizes tests by CI suitability.
 ```bash
 ./scripts/full_reset.sh
 ```
-**WARNING**: Complete system reset including:
-- Database deletion
-- Migration reset
-- Cache clearing
-- State file removal
+**WARNING**: Stops the dev services and deletes the database (a copy goes to `backups/` first), then
+starts PocketBase on an empty one with every migration applied. Run `./scripts/start_dev.sh` next: it
+creates the admin user.
 
 ### Force WAL Checkpoint
 ```bash

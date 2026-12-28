@@ -3,6 +3,7 @@ package testlog
 
 import (
 	"io"
+	"log"
 	"log/slog"
 	"testing"
 )
@@ -16,7 +17,9 @@ import (
 // parallel.
 func Capture(tb testing.TB, w io.Writer) {
 	tb.Helper()
-	prev := slog.Default()
+	// SetDefault points the log package at the new handler too, and does not point
+	// it back when prev is Go's built-in default.
+	prev, prevWriter, prevFlags := slog.Default(), log.Writer(), log.Flags()
 	slog.SetDefault(slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
 		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
@@ -26,5 +29,9 @@ func Capture(tb testing.TB, w io.Writer) {
 			return a
 		},
 	})))
-	tb.Cleanup(func() { slog.SetDefault(prev) })
+	tb.Cleanup(func() {
+		slog.SetDefault(prev)
+		log.SetOutput(prevWriter)
+		log.SetFlags(prevFlags)
+	})
 }

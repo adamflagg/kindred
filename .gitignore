@@ -21,9 +21,6 @@ secrets.json
 # Google Sheets service account credentials
 google_sheets.json
 
-# CampMinder token cache
-.campminder_token_cache.json
-
 # CSV history tracking backups
 csv_history/*.backup.*
 

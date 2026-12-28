@@ -4,9 +4,9 @@ Common issues and solutions for Kindred.
 
 > **Partly obsolete (checked 2026-10-15).** Several sections predate the Go sync layer and the
 > uv toolchain, and name scripts and paths that no longer exist: `scripts/check/*`, `scripts/fix*`,
-> `scripts/diagnostic_tool_v2.py`, `scripts/restore_from_scenario.py`, `scripts/backup.sh`, `state/` and `logs/*.log`. CampMinder sync runs in PocketBase
-> (`pocketbase/sync/`), triggered from Manage › Sync or `/api/custom/sync/*`, and logs to the
-> container's stdout. The sections below that still name those files are kept as history.
+> `scripts/diagnostic_tool_v2.py`, `scripts/restore_from_scenario.py`, `scripts/backup.sh` and
+> `logs/*.log`. CampMinder sync runs in PocketBase (`pocketbase/sync/`), triggered from
+> Manage › Sync or `/api/custom/sync/*`, and logs to the container's stdout. The sections below that still name those files are kept as history.
 
 ## Quick Fixes
 
