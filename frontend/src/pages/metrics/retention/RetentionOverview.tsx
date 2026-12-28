@@ -339,9 +339,9 @@ export default function RetentionOverview() {
             title="Overall Retention Rate"
             value={formatRate(data.overall_retention_rate)}
             subtitle={`${priorYear} → ${currentYear}`}
-            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads
+            // #84 / #85: the change replaces Good / Low, in both states; nothing while it loads, or with nobody to follow
             badge={
-              compare && prior ? (
+              compare && prior && data.base_year_total > 0 ? (
                 <>
                   <RetentionChange
                     rate={data.overall_retention_rate}

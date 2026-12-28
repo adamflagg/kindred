@@ -249,6 +249,20 @@ describe('with one session picked (owner, 2026-12-26: the same sessions as every
     )
   })
 
+  it('shows no change for a session last year did not run, whatever the year before did', () => {
+    // A quest that runs every other summer: nobody to follow into this year, so no rate to compare
+    pick()
+    const { base_year_total, returned_count, overall_retention_rate } = current
+    Object.assign(current, { base_year_total: 0, returned_count: 0, overall_retention_rate: 0 })
+    prior = { ...priorFinal, base_year_total: 12, returned_count: 8, overall_retention_rate: 0.67 }
+    try {
+      render(<RetentionOverview />)
+      expect(within(card(/^Overall Retention Rate$/)).queryByText(/pts/)).not.toBeInTheDocument()
+    } finally {
+      Object.assign(current, { base_year_total, returned_count, overall_retention_rate })
+    }
+  })
+
   it('says nothing when nothing was added', () => {
     pick()
     render(<RetentionOverview />)
