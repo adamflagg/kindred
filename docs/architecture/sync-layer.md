@@ -667,8 +667,10 @@ nightly sync stops deleting what CampMinder stops returning.
 
 When a season's list comes back empty or far shorter than what is stored, the sweep deletes nothing
 (`OrphanSweepGuard`) and the job ends as failed: Manage › Sync shows "orphan sweep refused" with the
-counts. The rows the run did receive are written. A sweep, or a pass that links rows, whose own database
-read or write fails counts as a failed database operation and fails the run too. Refresh Bunking and
+counts. The rows the run did receive are written. Two jobs still end as successful on a wholly empty
+list, with nothing swept: `bunk_plans` and `bunk_assignments`. A sweep, or a pass that links rows after
+they are written, whose own database read or write fails also fails the run: a guarded sweep under the
+same "orphan sweep refused" heading, the rest as a failed database operation. Refresh Bunking and
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
 sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
 

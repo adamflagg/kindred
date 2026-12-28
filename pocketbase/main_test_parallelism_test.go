@@ -188,6 +188,8 @@ var serialGroups = []struct {
 			"TestAnUnreadableSweepFailsTheRun",
 			"TestARefusedDivisionParentWriteFailsTheRun",
 			"TestASessionThatLosesItsParentLosesItInKindredToo",
+			"TestAnUnreadableSessionLookupFailsTheAttendeesSweep",
+			"TestAnAmbiguousWeekendKeepsTheStoredParent",
 			"TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered",
 			"TestTheDefinitionSweepKeepsAnUncollectedQuestion",
 			"TestTheDefinitionsSyncRemembersARename",

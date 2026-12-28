@@ -63,30 +63,27 @@ func TestARefusedSweepFailsTheRun(t *testing.T) {
 
 	for _, tc := range []struct {
 		collection string
+		note       string // set where a collection has a second case
 		build      func(t *testing.T) (core.App, fakeCampMinder)
 		service    func(app core.App, t *testing.T) quietSync
 	}{
 		{
 			collection: attendeesCollection,
+			note:       ", an empty list",
 			build: func(t *testing.T) (core.App, fakeCampMinder) {
-				app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
-				t.Cleanup(app.Cleanup)
-				session := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 5601, "year": quietTestYear})
-				for i := range stored {
-					saveRecord(t, app, "persons", map[string]any{"cm_id": 9300001 + i, "year": quietTestYear})
-					saveRecord(t, app, attendeesCollection, map[string]any{
-						"person_id": 9300001 + i, "session": session, "status": "enrolled", "status_id": 2,
-						"year": quietTestYear,
-					})
-				}
-				return app, fakeCampMinder{"sessions/attendees": {{
+				return storedAttendees(t, stored), fakeCampMinder{"sessions/attendees": {}}
+			},
+			service: newQuietAttendees,
+		},
+		{
+			collection: attendeesCollection,
+			build: func(t *testing.T) (core.App, fakeCampMinder) {
+				return storedAttendees(t, stored), fakeCampMinder{"sessions/attendees": {{
 					"PersonID":             9300001,
 					"SessionProgramStatus": []map[string]any{{"SessionID": 5601, "StatusID": 2, "PostDate": "2026-01-05T00:00:00Z"}},
 				}}}
 			},
-			service: func(app core.App, t *testing.T) quietSync {
-				return NewAttendeesSync(app, newTestCampMinderClient(t, quietTestYear))
-			},
+			service: newQuietAttendees,
 		},
 		{
 			collection: "bunk_plans",
@@ -140,7 +137,7 @@ func TestARefusedSweepFailsTheRun(t *testing.T) {
 			},
 		},
 	} {
-		t.Run(tc.collection, func(t *testing.T) {
+		t.Run(tc.collection+tc.note, func(t *testing.T) {
 			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
 			app, replies := tc.build(t)
 			serveCampMinder(t, replies)
@@ -158,6 +155,25 @@ func TestARefusedSweepFailsTheRun(t *testing.T) {
 			}
 		})
 	}
+}
+
+// storedAttendees is one session with n people enrolled in it.
+func storedAttendees(t *testing.T, n int) core.App {
+	t.Helper()
+	app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
+	t.Cleanup(app.Cleanup)
+	session := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 5601, "year": quietTestYear})
+	for i := range n {
+		saveRecord(t, app, "persons", map[string]any{"cm_id": 9300001 + i, "year": quietTestYear})
+		saveRecord(t, app, attendeesCollection, map[string]any{
+			"person_id": 9300001 + i, "session": session, "status": "enrolled", "status_id": 2, "year": quietTestYear,
+		})
+	}
+	return app
+}
+
+func newQuietAttendees(app core.App, t *testing.T) quietSync {
+	return NewAttendeesSync(app, newTestCampMinderClient(t, quietTestYear))
 }
 
 // storedAnswers is newUncollectedFixture with n more answers stored for its first owner.
@@ -340,6 +356,103 @@ func TestAnUnreadableRelationPassFailsThePersonsRun(t *testing.T) {
 			}
 			if totalInfrastructureErrors(&stats) != 1 {
 				t.Errorf("a failed read must fail the run; stats = %+v", stats)
+			}
+		})
+	}
+}
+
+// The same pass looks each person up. A lookup that fails is not a person Kindred lacks: the link is
+// missing because of the database, and the run must say so.
+func TestAnUnreadablePersonLookupIsCounted(t *testing.T) {
+	t.Parallel()
+	app := &failingReadApp{App: storedAttendees(t, 2),
+		fail: func(collection, _, _ string) bool { return collection == "persons" }}
+	s := &PersonsSync{BaseSyncService: BaseSyncService{App: app}}
+
+	if err := s.updateAttendeeRelations(quietTestYear); err != nil {
+		t.Fatalf("updateAttendeeRelations: %v", err)
+	}
+
+	if app.refused != 2 || s.attendeeRelationStats.Errors != 2 {
+		t.Errorf("Errors = %d after %d refused lookups, want 2 of 2", s.attendeeRelationStats.Errors, app.refused)
+	}
+}
+
+// The attendees sweep looks up each row's session first. A row whose lookup failed has no key and
+// is passed over, so a run that could not read them has not cleaned up.
+//
+// Not parallel: t.Setenv for the client, and serveCampMinder swaps a global.
+func TestAnUnreadableSessionLookupFailsTheAttendeesSweep(t *testing.T) {
+	const people = 2
+	answer := make([]map[string]any, 0, people)
+	for i := range people {
+		answer = append(answer, map[string]any{
+			"PersonID":             9300001 + i,
+			"SessionProgramStatus": []map[string]any{{"SessionID": 5601, "StatusID": 2, "PostDate": "2026-01-05T00:00:00Z"}},
+		})
+	}
+	serveCampMinder(t, fakeCampMinder{"sessions/attendees": answer})
+	lookups := 0
+	app := &failingReadApp{App: storedAttendees(t, people), fail: func(collection, filter, _ string) bool {
+		if collection != "camp_sessions" || filter != "id = {:id}" {
+			return false
+		}
+		lookups++ // the first of each row is the preload's, the second the sweep's
+		return lookups > people
+	}}
+
+	status := quietVerdict(newQuietAttendees(app, t))
+
+	if app.refused == 0 {
+		t.Fatal("the sweep's lookup was never refused")
+	}
+	if status.Status != statusFailed {
+		t.Errorf("status = %q, want %q", status.Status, statusFailed)
+	}
+}
+
+// Two weekends that fit an Adult Reg session equally well say nothing about which one it left. The
+// stored link is still one of the two, so it stays; without one stored, neither is guessed.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestAnAmbiguousWeekendKeepsTheStoredParent(t *testing.T) {
+	session := func(id int, name, start, end string) map[string]any {
+		return map[string]any{
+			"ID": id, "Name": name, "StartDate": start + "T00:00:00", "EndDate": end + "T00:00:00", "SeasonID": quietTestYear,
+		}
+	}
+	weekend := session(1, "Family Camp 1: Spring", "2026-05-22", "2026-05-25")
+	twin := session(3, "Family Camp 1: Spring (copy)", "2026-05-22", "2026-05-25")
+	moved := session(3, "Family Camp 2: Fall", "2026-09-04", "2026-09-07")
+	movedTwin := session(4, "Family Camp 2: Fall (copy)", "2026-09-04", "2026-09-07")
+	adults := session(2, "Adult Reg: Family Camp 1", "2026-05-22", "2026-05-25")
+
+	for _, tc := range []struct {
+		name    string
+		answers [][]map[string]any
+		want    int
+	}{
+		{"the weekend is copied", [][]map[string]any{{weekend, adults}, {weekend, twin, adults}}, 1},
+		{"the copy comes first in the list", [][]map[string]any{{weekend, adults}, {twin, weekend, adults}}, 1},
+		{"no link was stored", [][]map[string]any{{weekend, twin, adults}}, 0},
+		{"the stored weekend is not one of the two", [][]map[string]any{{weekend, adults},
+			{weekend, moved, movedTwin, session(2, "Adult Reg: Family Camp 2", "2026-09-04", "2026-09-07")}}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+			app := newQuietLookupsApp(t)
+			for _, answer := range tc.answers {
+				serveCampMinder(t, fakeCampMinder{"sessions": answer})
+				if err := NewSessionsSync(app, newTestCampMinderClient(t, quietTestYear)).Sync(context.Background()); err != nil {
+					t.Fatalf("Sync: %v", err)
+				}
+			}
+			rec, err := app.FindFirstRecordByFilter("camp_sessions", "cm_id = 2")
+			if err != nil {
+				t.Fatalf("find the session: %v", err)
+			}
+			if got := rec.GetInt("parent_id"); got != tc.want {
+				t.Errorf("parent = %d, want %d", got, tc.want)
 			}
 		})
 	}
