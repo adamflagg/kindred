@@ -241,7 +241,6 @@ class Camper(Person):
 
     session: Session | None = None
     grade_completed: int | None = None  # Grade they just completed
-    campminder_age: Any | None = None
     bunk: str | None = None
 
 

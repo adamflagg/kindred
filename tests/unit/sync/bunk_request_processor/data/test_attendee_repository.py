@@ -16,6 +16,7 @@ test_dir = Path(__file__).resolve().parent
 project_root = test_dir.parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
+from api.utils.retired import LIVE_FILTER
 from bunking.sync.bunk_request_processor.data.repositories.attendee_repository import AttendeeRepository
 
 
@@ -62,6 +63,16 @@ class TestAttendeeRepository:
         if birth_date:
             mock.birth_date = birth_date
         return mock
+
+    def test_person_session_mappings_read_only_the_season_asked_for(self, repository, mock_pb_client):
+        """Nothing uses last season's sessions, so they are not read"""
+        _, attendees, _ = mock_pb_client
+        attendees.get_full_list.return_value = []
+
+        repository.build_person_session_mappings(2025, {1000001})
+
+        filter_str = attendees.get_full_list.call_args[1]["query_params"]["filter"]
+        assert filter_str == f"year = 2025 && status = 'enrolled' && {LIVE_FILTER}"
 
     def test_get_by_person_and_year(self, repository, mock_pb_client):
         """Test getting attendee record by person CM ID and year"""

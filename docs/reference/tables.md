@@ -517,7 +517,7 @@ Junction table linking bunk_requests to their source original_bunk_requests.
 
 **Unique**: `(bunk_request, original_request)`
 
-**Purpose**: Enables cross-run deduplication and partial invalidation when sources change.
+**Purpose**: Shows which original answers stand behind a request, so a merge or a split can be tracked.
 
 ### bunk_assignments
 

@@ -487,24 +487,22 @@ class AttendeeRepository:
         self, year: int, valid_session_ids: set[int], current_session_cm_ids: list[int] | None = None
     ) -> dict[str, Any]:
         """
-        Build person-to-session mappings for current and previous year.
+        Build person-to-session mappings for one year.
 
-        Loads attendees for both current and previous year in a single query,
-        then builds mappings that support multi-session enrollments.
+        Loads the year's attendees in a single query, then builds mappings
+        that support multi-session enrollments.
 
         Args:
             year: Current year to process
             valid_session_ids: Set of valid bunking session CM IDs
             current_session_cm_ids: Optional filter for current year sessions.
-                If provided, only these sessions are included for current year.
-                Previous year includes all valid sessions.
+                If provided, person_sessions holds only these.
 
         Returns:
             Dict with:
                 - person_sessions: Dict[int, List[int]] - current year person → session mapping
                 - all_person_sessions: the same for every bunking session, whatever current_session_cm_ids says
                 - sessions_over: set[int] - which of the current year's sessions have ended
-                - person_previous_year_sessions: Dict[int, List[int]] - previous year mapping
                 - stats: Dict with filtering/enrollment statistics
 
         Raises:
@@ -519,15 +517,12 @@ class AttendeeRepository:
                     "person_sessions": {},
                     "all_person_sessions": {},
                     "sessions_over": set(),
-                    "person_previous_year_sessions": {},
                     "stats": {"error": "No valid bunking sessions in requested IDs"},
                 }
         else:
             current_year_valid = valid_session_ids
 
-        # Load attendees for current AND previous year
-        previous_year = year - 1
-        filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}"
+        filter_str = f"year = {year} && status = 'enrolled' && {LIVE_FILTER}"
 
         attendees = self.pb.collection("attendees").get_full_list(
             query_params={"filter": filter_str, "expand": "person,session"}
@@ -538,10 +533,8 @@ class AttendeeRepository:
         all_person_sessions: dict[int, list[int]] = {}
         sessions_over: set[int] = set()
         today = pacific_today()
-        person_previous_year_sessions: dict[int, list[int]] = {}
         multi_session_count = 0
         filtered_count = 0
-        prev_year_count = 0
 
         for attendee in attendees:
             person = get_person_from_expand(attendee)
@@ -552,10 +545,9 @@ class AttendeeRepository:
 
             person_cm_id = getattr(person, "cm_id", None)
             session_cm_id = getattr(session, "cm_id", None)
-            attendee_year = getattr(attendee, "year", None)
 
             # Skip if any required field is missing
-            if person_cm_id is None or session_cm_id is None or attendee_year is None:
+            if person_cm_id is None or session_cm_id is None:
                 continue
 
             # Filter by valid session CM IDs (all bunking sessions)
@@ -563,52 +555,38 @@ class AttendeeRepository:
                 filtered_count += 1
                 continue
 
-            if attendee_year == year:
-                every_session = all_person_sessions.setdefault(person_cm_id, [])
-                if session_cm_id not in every_session:
-                    every_session.append(session_cm_id)
-                if session_is_over(session, today):
-                    sessions_over.add(session_cm_id)
+            every_session = all_person_sessions.setdefault(person_cm_id, [])
+            if session_cm_id not in every_session:
+                every_session.append(session_cm_id)
+            if session_is_over(session, today):
+                sessions_over.add(session_cm_id)
 
-                # Current year - also filter by requested sessions
-                if session_cm_id not in current_year_valid:
-                    filtered_count += 1
-                    continue
+            # Current year - also filter by requested sessions
+            if session_cm_id not in current_year_valid:
+                filtered_count += 1
+                continue
 
-                if person_cm_id not in person_sessions:
-                    person_sessions[person_cm_id] = []
+            if person_cm_id not in person_sessions:
+                person_sessions[person_cm_id] = []
 
-                if session_cm_id not in person_sessions[person_cm_id]:
-                    person_sessions[person_cm_id].append(session_cm_id)
+            if session_cm_id not in person_sessions[person_cm_id]:
+                person_sessions[person_cm_id].append(session_cm_id)
 
-                if len(person_sessions[person_cm_id]) > 1:
-                    multi_session_count += 1
-
-            elif attendee_year == previous_year:
-                # Previous year - for disambiguation
-                if person_cm_id not in person_previous_year_sessions:
-                    person_previous_year_sessions[person_cm_id] = []
-
-                if session_cm_id not in person_previous_year_sessions[person_cm_id]:
-                    person_previous_year_sessions[person_cm_id].append(session_cm_id)
-                    prev_year_count += 1
+            if len(person_sessions[person_cm_id]) > 1:
+                multi_session_count += 1
 
         # Build stats
         unique_persons = len(person_sessions)
         total_enrollments = sum(len(s) for s in person_sessions.values())
-        prev_year_persons = len(person_previous_year_sessions)
 
         return {
             "person_sessions": person_sessions,
             "all_person_sessions": all_person_sessions,
             "sessions_over": sessions_over,
-            "person_previous_year_sessions": person_previous_year_sessions,
             "stats": {
                 "unique_persons": unique_persons,
                 "total_enrollments": total_enrollments,
                 "multi_session_count": multi_session_count,
                 "filtered_count": filtered_count,
-                "prev_year_persons": prev_year_persons,
-                "prev_year_count": prev_year_count,
             },
         }

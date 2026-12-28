@@ -54,20 +54,6 @@ class SpreadFilter:
             months = round((age - years) * 100)
             return years * 12 + months
 
-        # V1 Camper compatibility
-        if hasattr(person, "campminder_age") and person.campminder_age is not None:
-            try:
-                # campminder_age might have years/months attributes
-                if hasattr(person.campminder_age, "total_months"):
-                    total_months: int | None = person.campminder_age.total_months
-                    return total_months
-                elif hasattr(person.campminder_age, "years"):
-                    years = int(person.campminder_age.years)
-                    months = getattr(person.campminder_age, "months", 0)
-                    return years * 12 + months
-            except AttributeError, ValueError, TypeError:
-                pass
-
         return None
 
     def filter_candidates(self, requester: Camper | Person, candidates: list[Camper | Person]) -> list[Camper | Person]:

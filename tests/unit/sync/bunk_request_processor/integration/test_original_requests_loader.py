@@ -10,6 +10,7 @@ Tests cover:
 from datetime import datetime
 from unittest.mock import Mock, patch
 
+from api.utils.retired import LIVE_FILTER
 from bunking.sync.bunk_request_processor.integration.original_requests_loader import (
     OriginalRequest,
     OriginalRequestsLoader,
@@ -169,33 +170,20 @@ class TestOriginalRequestsLoader:
         assert 12345 in loader._person_sessions
         assert 9876543 in loader._person_sessions[12345]
 
-    def test_load_persons_cache_tracks_previous_year_sessions(self):
-        """Should track previous year sessions for disambiguation"""
+    def test_load_persons_cache_reads_only_its_own_season(self):
+        """Nothing uses last season's sessions, so they are not read"""
         mock_pb, mock_collection = self._create_mock_pocketbase()
-
-        # Create mock attendee for previous year
-        mock_person = Mock()
-        mock_person.cm_id = 12345
-
-        mock_session = Mock()
-        mock_session.cm_id = 9876543
-
-        mock_attendee = Mock()
-        mock_attendee.year = 2024  # Previous year
-        mock_attendee.expand = {"person": mock_person, "session": mock_session}
-
-        mock_collection.get_full_list = Mock(return_value=[mock_attendee])
+        mock_collection.get_full_list = Mock(return_value=[])
 
         with patch(
             "bunking.sync.bunk_request_processor.integration.original_requests_loader.SessionRepository"
         ) as mock_session_repo:
             mock_session_repo.return_value.get_valid_bunking_session_ids.return_value = {9876543}
 
-            loader = OriginalRequestsLoader(mock_pb, year=2025)
-            loader.load_persons_cache()
+            OriginalRequestsLoader(mock_pb, year=2025).load_persons_cache()
 
-        assert 12345 in loader._person_previous_year_sessions
-        assert 9876543 in loader._person_previous_year_sessions[12345]
+        filter_str = mock_collection.get_full_list.call_args[1]["query_params"]["filter"]
+        assert filter_str == f"year = 2025 && status = 'enrolled' && {LIVE_FILTER}"
 
     def test_fetch_requests_filters_by_year_and_unprocessed(self):
         """Should filter for year and processed = ''"""

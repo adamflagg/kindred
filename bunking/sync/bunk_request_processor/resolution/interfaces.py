@@ -53,12 +53,7 @@ class ResolutionResult:
     @property
     def needs_review(self) -> bool:
         """Check if manual review is needed"""
-        metadata = self.metadata or {}
-        return (
-            self.is_ambiguous
-            or (self.is_resolved and self.confidence < 0.8)
-            or bool(metadata.get("below_threshold", False))
-        )
+        return self.is_ambiguous or (self.is_resolved and self.confidence < 0.8)
 
 
 class ResolutionStrategy(ABC):

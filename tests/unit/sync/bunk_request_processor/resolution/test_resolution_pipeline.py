@@ -144,22 +144,6 @@ class TestResolutionPipeline:
         assert len(final_result.candidates) == 2
         assert final_result.metadata["ambiguity_reason"] == "multiple_matches"
 
-    def test_confidence_threshold(self, pipeline):
-        """Test minimum confidence threshold"""
-        # Low confidence result
-        person = Person(cm_id=12345, first_name="John", last_name="Doe")
-        low_conf_result = ResolutionResult(person=person, confidence=0.4, method="fuzzy_match")
-
-        pipeline.add_strategy(MockStrategy("fuzzy", low_conf_result))
-        pipeline.minimum_confidence = 0.6
-
-        # Test resolution
-        final_result = pipeline.batch_resolve([("John Doe", 67890, None, 2025)])[0]
-
-        # Should not be considered resolved due to low confidence
-        assert not final_result.is_resolved
-        assert final_result.needs_review
-
     def test_cache_integration(self, pipeline, mock_repositories):
         """Test that pipeline uses cache when available"""
         person_repo, _ = mock_repositories

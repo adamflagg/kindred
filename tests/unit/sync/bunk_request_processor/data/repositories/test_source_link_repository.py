@@ -1,7 +1,6 @@
 """Test-Driven Development for SourceLinkRepository
 
 Tests the junction table access layer for linking bunk_requests to original_bunk_requests.
-This enables cross-run deduplication and partial invalidation.
 
 Schema: bunk_request_sources
 - bunk_request (relation): FK to bunk_requests

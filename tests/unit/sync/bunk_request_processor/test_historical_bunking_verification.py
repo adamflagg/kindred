@@ -2,9 +2,8 @@
 
 These tests define the expected behavior for:
 1. verify_bunk_together() - Verify multiple campers were in same bunk
-2. was_bunkmate flag population - Mark attendees who were prior bunkmates
-3. "Last year" keyword detection during resolution
-4. Group verification with confidence boost
+2. "Last year" keyword detection during resolution
+3. Group verification with confidence boost
 """
 
 from unittest.mock import Mock
@@ -15,7 +14,6 @@ from bunking.sync.bunk_request_processor.core.models import ParsedRequest, Reque
 
 # Import modules under test
 from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import TemporalNameCache
-from bunking.sync.bunk_request_processor.data.repositories.attendee_repository import AttendeeRepository
 
 
 class TestVerifyBunkTogether:
@@ -124,50 +122,6 @@ class TestVerifyBunkTogether:
         # Vacuously true - all (zero) targets were in same bunk
         assert were_together is True
         assert bunk_name == "B-3"
-
-
-class TestWasBunkmateFlag:
-    """Tests for was_bunkmate flag population in attendee data.
-
-    Parity tracker: Line 220 - "was_bunkmate flag is NEVER POPULATED"
-    """
-
-    @pytest.fixture
-    def mock_pb(self):
-        """Mock PocketBase client"""
-        pb = Mock()
-        pb.collection = Mock(return_value=Mock())
-        return pb
-
-    @pytest.fixture
-    def attendee_repo(self, mock_pb):
-        """Create AttendeeRepository instance"""
-        return AttendeeRepository(mock_pb)
-
-    def test_find_prior_year_bunkmates_includes_was_bunkmate_flag(self, attendee_repo, mock_pb):
-        """find_prior_year_bunkmates should mark returned attendees with was_bunkmate=True."""
-        # Setup mock for bunk_assignments query
-        mock_assignment = Mock()
-        mock_assignment.expand = {"bunk": Mock(name="B-3", id="bunk-id"), "person": Mock(cm_id=1002)}
-        mock_assignment.year = 2024
-
-        # Mock the query to return bunkmates
-        mock_collection = Mock()
-        mock_collection.get_full_list = Mock(return_value=[mock_assignment])
-        mock_pb.collection = Mock(return_value=mock_collection)
-
-        # Call the method
-        result = attendee_repo.find_prior_year_bunkmates(requester_cm_id=1001, year=2025)
-
-        # Verify was_bunkmate flag is set
-        assert result is not None
-        if result.get("cm_ids"):
-            # If returns dict with cm_ids list, check structure
-            assert "was_bunkmate" not in result or result.get("was_bunkmate") is True
-        # Or if returns list of attendee dicts:
-        if isinstance(result, list):
-            for attendee in result:
-                assert attendee.get("was_bunkmate") is True
 
 
 class TestLastYearKeywordDetection:

@@ -29,7 +29,6 @@ class ResolutionPipeline:
         self.attendee_repo = attendee_repository
         self.strategies: list[ResolutionStrategy] = []
         self.cache = None
-        self.minimum_confidence = 0.0
         self.spread_filter: SpreadFilter | None = None
         self._person_sessions: dict[int, list[int]] | None = None
         self._sessions_over: Collection[int] = ()
@@ -292,7 +291,7 @@ class ResolutionPipeline:
                     )
 
                     # If we got a definitive match with high confidence, use it
-                    if result.is_resolved and result.confidence >= max(0.8, self.minimum_confidence):
+                    if result.is_resolved and result.confidence >= 0.8:
                         best_result = result
                         logger.debug(f"Using high-confidence result from {strategy.name}")
                         break
@@ -337,14 +336,6 @@ class ResolutionPipeline:
                 f"confidence={best_result.confidence:.2f}, "
                 f"candidates={len(best_result.candidates) if best_result.candidates else 0}"
             )
-
-            # Apply minimum confidence threshold
-            if best_result.is_resolved and best_result.confidence < self.minimum_confidence:
-                # Convert to unresolved if below threshold
-                best_result.person = None
-                if best_result.metadata is None:
-                    best_result.metadata = {}
-                best_result.metadata["below_threshold"] = True
 
             # Cache the result
             if self.cache and best_result.confidence > 0:

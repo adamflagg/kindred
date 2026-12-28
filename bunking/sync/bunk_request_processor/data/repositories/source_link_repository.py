@@ -1,10 +1,7 @@
 """Source Link Repository for managing bunk_request_sources junction table.
 
 Handles all database operations for linking bunk_requests to their contributing
-original_bunk_requests. Enables:
-- Cross-run deduplication (Field B matches existing Field A)
-- Partial invalidation (when source changes, find affected requests)
-- Merge/split tracking (multi-source requests)
+original_bunk_requests, so a merge or a split of requests can be tracked.
 """
 
 from __future__ import annotations

@@ -225,11 +225,9 @@ Go process_requests.go
 OriginalRequestsLoader(pb, year, session_cm_ids)
     │
     ├─ load_persons_cache()
-    │   ├─ Query attendees for current year AND year-1
+    │   ├─ Query attendees for the year
     │   ├─ Filter by valid bunking sessions
-    │   └─ Build two caches:
-    │       ├─ _person_sessions[cm_id] → [session_cm_ids] (current year)
-    │       └─ _person_previous_year_sessions[cm_id] → [session_cm_ids]
+    │   └─ Build _person_sessions[cm_id] → [session_cm_ids]
     │
     ├─ IF force=true:
     │   └─ clear_processed_flags() — reset processed="" on matching records
@@ -367,8 +365,7 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   │       └─ auto_satisfied (cross-session NOT_BUNK_WITH) → RESOLVED
     │   ├─ _apply_validation_pipeline()
     │   │   ├─ Self-Reference: Detect A→A requests, flag for staff review
-    │   │   ├─ Deduplication: Remove duplicates, keep highest priority
-    │   │   └─ Reciprocal Detection: A→B + B→A gets confidence boost (+0.10)
+    │   │   └─ Deduplication: Remove duplicates, keep highest priority
     │   └─ _save_bunk_requests() → PocketBase bunk_requests table
     │       ├─ created → counted in `created`
     │       ├─ already there (unique index 400) → skipped, counted in `skipped`

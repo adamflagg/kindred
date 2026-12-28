@@ -251,7 +251,6 @@ class RequestOrchestrator:
         # The same for every bunking session of the season, for a run of only some of them
         self._enrolled_sessions: dict[int, list[int]] = {}
         self._sessions_over: set[int] = set()
-        self._person_previous_year_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] previous year
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(self.pb)
@@ -835,17 +834,9 @@ class RequestOrchestrator:
     def _load_person_sessions(self) -> None:
         """Load person_cm_id to session_cm_id mapping from attendees table.
 
-        Loads BOTH current year and previous year data:
-        - _person_sessions: current year sessions (for filtering/processing)
-        - _person_previous_year_sessions: previous year sessions (for disambiguation)
-
-        Session continuity is a strong signal - kids often return to the same session
-        year after year, and knowing prior session helps disambiguate names like
-        "Sarah from last year" to "Sarah who was in Session 2 last year".
-
         Raises:
             EnrollmentLoadError: If the sessions or attendees could not be read. A season with no
-                sessions or no enrollments is not a failure: both mappings stay empty.
+                sessions or no enrollments is not a failure: the mappings stay empty.
         """
         try:
             # Use DB-based session lookup for valid bunking sessions
@@ -860,7 +851,6 @@ class RequestOrchestrator:
             self._person_sessions = result["person_sessions"]
             self._enrolled_sessions = result["all_person_sessions"]
             self._sessions_over = result["sessions_over"]
-            self._person_previous_year_sessions = result["person_previous_year_sessions"]
             stats = result["stats"]
 
             # None of the requested sessions is a bunking session this season
@@ -874,13 +864,6 @@ class RequestOrchestrator:
                 f"{stats['total_enrollments']} current year enrollments "
                 f"(skipped {stats['filtered_count']} non-bunking)"
             )
-
-            if stats["prev_year_persons"] > 0:
-                logger.info(
-                    f"Loaded {stats['prev_year_persons']} persons with "
-                    f"{stats['prev_year_count']} previous year enrollments "
-                    f"(for session-based disambiguation)"
-                )
 
             if stats["multi_session_count"] > 0:
                 logger.info(
@@ -1258,7 +1241,6 @@ class RequestOrchestrator:
                             all_candidates=candidates_trace,
                             pipeline_strategies_tried=list(rr_meta.get("pipeline_strategies_tried", [])),
                             staff_filtered=rr.method == "staff_filtered",
-                            hallucination_detected=bool(rr_meta.get("below_threshold")),
                             final_result=Phase2FinalResult(
                                 person_cm_id=rr.person.cm_id if rr.person else None,
                                 person_name=rr.person.full_name if rr.person else None,
