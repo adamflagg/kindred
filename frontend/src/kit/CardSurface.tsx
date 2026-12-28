@@ -23,7 +23,7 @@ export type CardSurface =
   | 'stone-xl'
   | 'household'
   | 'sandbox'
-export type CardPad = 'none' | '2' | '3' | '3-4' | '4' | '4-5' | '4-6' | '5-6' | '6' | '8-10'
+export type CardPad = 'none' | '2' | '3' | '4' | '4-5' | '4-6' | '5-6' | '6' | '8-10'
 export type CardTint = 'parchment' | 'rose'
 
 const SURFACE: Record<CardSurface, string> = {
@@ -47,7 +47,6 @@ const PAD: Record<CardPad, string> = {
   none: '',
   '2': 'p-2',
   '3': 'p-3',
-  '3-4': 'p-3 sm:p-4',
   '4': 'p-4',
   '4-5': 'p-4 sm:p-5',
   '4-6': 'p-4 sm:p-6',

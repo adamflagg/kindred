@@ -1076,7 +1076,7 @@ describe('AppLayout weekend freshness stack', () => {
   it.each(['/weekend/fc4', '/summer/sessions'])(
     'draws the upload in the season bar look on %s',
     (path) => {
-      // Owner question 120: Weekend's bar keeps its buttons until the Summer board header's look is picked.
+      // Question 287 picked the look of the boards' headers, not of the season bar.
       renderAppLayout(path)
       expect(screen.getByTestId('bunk-requests-upload').getAttribute('data-look')).toBe('seasonBar')
     }

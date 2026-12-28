@@ -163,6 +163,7 @@ export default function OptimizeBunksButton({
   const [isOpen, setIsOpen] = useState(false)
   const [selectedLevelId, setSelectedLevelId] = useState(getStoredLevel)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const arrowRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const [dropdownPosition, setDropdownPosition] = useState({
     top: 0,
@@ -192,8 +193,9 @@ export default function OptimizeBunksButton({
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(event.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target as Node)
+        !buttonRef.current?.contains(event.target as Node) &&
+        // Its own click closes the menu; closed here first, that click would open it again.
+        !arrowRef.current?.contains(event.target as Node)
       ) {
         setIsOpen(false)
       }
@@ -277,6 +279,7 @@ export default function OptimizeBunksButton({
         </StepButton>
         <StepButton
           part="more"
+          ref={arrowRef}
           onClick={handleDropdownToggle}
           disabled={isDisabled}
           aria-expanded={isOpen}

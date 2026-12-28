@@ -17,7 +17,15 @@ vi.mock('../PreValidateRequestsButton', () => ({
   ),
 }))
 vi.mock('../ValidateBunkingButton', () => ({
-  default: () => <button>Validate Bunking</button>,
+  // Pressing it fails too; holding it down is a check that has only started.
+  default: ({ onFailed }: { onFailed: (words: string | null) => void }) => (
+    <button
+      onMouseDown={() => onFailed(null)}
+      onClick={() => onFailed('Check Bunking failed: 500')}
+    >
+      Validate Bunking
+    </button>
+  ),
 }))
 vi.mock('../BunkingLegend', () => ({
   BunkingLegendButton: () => <button>Legend</button>,
@@ -554,6 +562,28 @@ describe('a check that failed', () => {
     rerender(
       <MemoryRouter>
         <SessionHeader {...defaultProps} session={{ ...defaultProps.session, cm_id: 2002 }} />
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps what one check said when the other one starts or fails', () => {
+    renderSessionHeader()
+    fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
+    fireEvent.click(screen.getByRole('button', { name: /validate bunking/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Pre-validation failed: 500')
+    expect(screen.getByRole('alert')).toHaveTextContent('Check Bunking failed: 500')
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: /validate bunking/i }))
+    expect(screen.getByRole('alert').textContent).toBe('Pre-validation failed: 500')
+  })
+
+  it('goes when another scenario is opened, where no check has run', () => {
+    const { rerender } = renderSessionHeader()
+    fireEvent.click(screen.getByRole('button', { name: /pre-check/i }))
+    rerender(
+      <MemoryRouter>
+        <SessionHeader {...defaultProps} isProductionMode currentScenario={null} />
       </MemoryRouter>
     )
     expect(screen.queryByRole('alert')).toBeNull()

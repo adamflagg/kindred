@@ -142,7 +142,7 @@ export function ListPickerButton({
   children,
 }: {
   readonly face: ListPickerFace
-  /** Layout only (max-w-40, max-w-[130px] min-w-[130px], min-w-[80px], w-56). */
+  /** Layout only (max-w-40, min-w-[80px], w-56). */
   readonly className?: string | undefined
   /** Mutes the words (the `compare` face's empty "Select a scenario..."). */
   readonly muted?: boolean | undefined

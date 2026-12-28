@@ -107,10 +107,16 @@ export default function SessionHeader({
   )
   const showPulse = (isSolving || isApplyingResults) && capturedScenarioId !== null
 
-  /** Why a check failed, and for which session: on another one the words would be untrue. */
-  const [failure, setFailure] = useState<{ sessionCmId: number; words: string } | null>(null)
-  const onFailed = (words: string | null) => {
-    setFailure(words === null ? null : { sessionCmId: session.cm_id, words })
+  /** Why each check failed, and on which board: on another session or scenario the words would be untrue. */
+  const board = `${session.cm_id}/${currentScenario?.id ?? ''}`
+  const [failures, setFailures] = useState<
+    Partial<Record<'preCheck' | 'check', { board: string; words: string }>>
+  >({})
+  const failedHere = Object.entries(failures).filter(([, failure]) => failure.board === board)
+  const onFailed = (which: 'preCheck' | 'check') => (words: string | null) => {
+    setFailures(({ [which]: _old, ...other }) =>
+      words === null ? other : { ...other, [which]: { board, words } }
+    )
   }
 
   return (
@@ -148,7 +154,15 @@ export default function SessionHeader({
           }
         />
       }
-      alert={failure?.sessionCmId === session.cm_id ? failure.words : undefined}
+      alert={
+        failedHere.length > 0
+          ? failedHere.map(([which, { words }]) => (
+              <span key={which} className="block">
+                {words}
+              </span>
+            ))
+          : undefined
+      }
       actions={
         <>
           {/* OD-59 (owner 12-08): validating needs BUNKING_MANAGE on the server, so only a manager sees it. */}
@@ -159,7 +173,7 @@ export default function SessionHeader({
                 year={currentYear}
                 scenarioId={currentScenario?.id ?? null}
                 {...(lockedBunkCmIds && { lockedBunkCmIds })}
-                onFailed={onFailed}
+                onFailed={onFailed('preCheck')}
               />
               {!isProductionMode && (
                 <OptimizeBunksButton
@@ -176,7 +190,7 @@ export default function SessionHeader({
                 sessionCmId={session.cm_id}
                 year={currentYear}
                 sessionName={session.name}
-                onFailed={onFailed}
+                onFailed={onFailed('check')}
               />
             </StepStrip>
           )}

@@ -57,7 +57,6 @@ function make(
 
 const CARD_SITES = [
   'frontend/src/pages/LoginPage.tsx',
-  'frontend/src/components/session/SessionHeader.tsx',
   'frontend/src/pages/metrics/trends/VelocityPage.tsx',
 ]
 const CARD_SITES_FLAT = [
@@ -107,7 +106,7 @@ const CARD_ENTRIES: KitEntry[] = [
     'lodge',
     CARD_SITES,
     ['card.flat', 'card.kit', 'card.fold-card'],
-    'card-lodge; pad 4 on most, 3-4 on headers (kit/SessionHead draws it for summer and the weekend), 4-6 on My Account (kit/PageTitle account), 8-10 on login',
+    'card-lodge; pad 4 on most, 4-6 on My Account (kit/PageTitle account), 8-10 on login',
     { surface: 'lodge', pad: '4' }
   ),
   card(

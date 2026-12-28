@@ -234,7 +234,7 @@ describe('BunkingLegend', () => {
  */
 describe('WeekendLegendButton', () => {
   it("wears the Summer board header's guide button", () => {
-    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    // Owner, 2026-12-28, question 287: both boards have the green band.
     render(<WeekendLegendButton />)
     expect(screen.getByTitle('Show visual guide').className).toBe(KIT_GLYPH_BTN_ON_GREEN)
   })
