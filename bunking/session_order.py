@@ -1,8 +1,8 @@
 """The one order Camperships lists several sessions in (owner Q8, 2026-10-09, then app-wide).
 
-Owner, verbatim: "taste is a main, think of it as session 1 ... starter camp 2 is actually an embedded. i suggest
-listing them by start date, longer before shorter, just how the summer session dashboard does? AG can be listed below
-its parent session. Quest next, then TLI, then SCIT (SIT and CIT) and, then FC by number."
+The owner's rule: Starter Camp is a main session (think of it as Session 1), Starter Camp 2 an embedded one. List them
+by start date, longer before shorter, as the summer session dashboard does. An AG session sits below its parent. Quest
+next, then TLI, then SCIT (SIT and CIT), then Family Camp by number.
 
   summer      main, embedded and AG sessions by start date, a longer session before a shorter one starting the same
               day (the sync's own priority, pocketbase/sync/sessions.go sortSessionsByPriority: duration desc, then

@@ -120,7 +120,7 @@ const mockItems: PipelineSummaryItem[] = [
     original_request_id: 'orig-003',
     bunk_request_id: null,
     requester_cm_id: 12347,
-    requester_name: 'Sophia Martinez',
+    requester_name: 'Tamsin Kobayashi',
     target_name: 'Unknown Person',
     source_field: 'bunk_request_form',
     session_cm_id: 1000002,
@@ -171,7 +171,7 @@ describe('PipelineBatchList', () => {
 
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
-      expect(screen.getByText('Sophia Martinez')).toBeInTheDocument()
+      expect(screen.getByText('Tamsin Kobayashi')).toBeInTheDocument()
     })
 
     it('shows target names in rows', () => {
@@ -549,7 +549,7 @@ describe('PipelineBatchList', () => {
       // All 3 rows visible at start
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
-      expect(screen.getByText('Sophia Martinez')).toBeInTheDocument()
+      expect(screen.getByText('Tamsin Kobayashi')).toBeInTheDocument()
 
       const searchInput = screen.getByPlaceholderText(/search/i)
       await user.type(searchInput, 'Emma')
@@ -557,7 +557,7 @@ describe('PipelineBatchList', () => {
       // Only Emma's row should remain visible
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       expect(screen.queryByText('Olivia Chen')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
 
     it('filters the visible list by target_name as the user types', async () => {
@@ -570,7 +570,7 @@ describe('PipelineBatchList', () => {
       // Noah Williams is the target of Olivia Chen's request
       expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
       expect(screen.queryByText('Emma Johnson')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
 
     it('is case-insensitive', async () => {
@@ -601,10 +601,12 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const searchInput = screen.getByPlaceholderText(/search/i)
-      await user.type(searchInput, 'E')
+      await user.type(searchInput, 'J')
 
-      // Single char still filters; "E" matches "Emma" (requester) only (O/S are upper but 'E' not in Olivia/Sophia)
+      // The search reads both names, in either case: only Emma Johnson's row has a "j"
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
+      expect(screen.queryByText('Olivia Chen')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
   })
 
@@ -614,7 +616,7 @@ describe('PipelineBatchList', () => {
 
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       expect(screen.queryByText('Olivia Chen')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
 
     it('filters rows by source_field from filters prop', () => {
@@ -624,7 +626,7 @@ describe('PipelineBatchList', () => {
 
       expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
       expect(screen.queryByText('Emma Johnson')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
 
     it('filters rows by phase3_triggered from filters prop', () => {
@@ -633,16 +635,16 @@ describe('PipelineBatchList', () => {
       // Only Olivia's row has phase3_triggered=true
       expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
       expect(screen.queryByText('Emma Johnson')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
 
     it('filters rows by min_confidence from filters prop', () => {
       render(<PipelineBatchList {...defaultProps} filters={{ min_confidence: 0.8 }} />)
 
-      // Only Emma (0.95) meets >= 0.80 — Olivia (0.72) and Sophia (0.35) excluded
+      // Only Emma (0.95) meets >= 0.80 — Olivia (0.72) and Tamsin (0.35) excluded
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       expect(screen.queryByText('Olivia Chen')).not.toBeInTheDocument()
-      expect(screen.queryByText('Sophia Martinez')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tamsin Kobayashi')).not.toBeInTheDocument()
     })
   })
 
@@ -657,7 +659,7 @@ describe('PipelineBatchList', () => {
       const rows = document.querySelectorAll('[role="rowgroup"] [role="row"]')
       expect((rows[0] as Element).textContent).toContain('Emma Johnson')
       expect((rows[1] as Element).textContent).toContain('Olivia Chen')
-      expect((rows[2] as Element).textContent).toContain('Sophia Martinez')
+      expect((rows[2] as Element).textContent).toContain('Tamsin Kobayashi')
     })
   })
 })

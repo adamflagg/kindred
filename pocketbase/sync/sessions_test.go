@@ -198,7 +198,7 @@ func TestReclassifyOverlappingSessions_SharedStartDate(t *testing.T) {
 	t.Parallel()
 	s := &SessionsSync{}
 
-	// Session 2 (June 15 - July 13) and Taste of Camp 2 (June 15 - June 20)
+	// Session 2 (June 15 - July 13) and Starter Camp 2 (June 15 - June 20)
 	// Both share start date June 15, Session 2 is longer
 	sessions := []map[string]any{
 		{
@@ -209,7 +209,7 @@ func TestReclassifyOverlappingSessions_SharedStartDate(t *testing.T) {
 		},
 		{
 			"ID":        float64(1002),
-			"Name":      "Taste of Camp 2",
+			"Name":      "Starter Camp 2",
 			"StartDate": "2025-06-15T00:00:00Z",
 			"EndDate":   "2025-06-20T00:00:00Z",
 		},
@@ -218,7 +218,7 @@ func TestReclassifyOverlappingSessions_SharedStartDate(t *testing.T) {
 	// Initial types from name-based classification
 	initialTypes := map[int]string{
 		1001: sessionTypeMain, // Session 2
-		1002: sessionTypeMain, // Taste of Camp 2 matches "taste of camp" -> main
+		1002: sessionTypeMain, // Starter Camp 2: main until the dates are compared
 	}
 
 	correctedTypes, parentIDs := s.reclassifyOverlappingSessions(sessions, initialTypes)
@@ -228,14 +228,14 @@ func TestReclassifyOverlappingSessions_SharedStartDate(t *testing.T) {
 		t.Errorf("Session 2 type = %q, want %q", correctedTypes[1001], sessionTypeMain)
 	}
 
-	// Taste of Camp 2 should become embedded
+	// Starter Camp 2 should become embedded
 	if correctedTypes[1002] != sessionTypeEmbedded {
-		t.Errorf("Taste of Camp 2 type = %q, want %q", correctedTypes[1002], sessionTypeEmbedded)
+		t.Errorf("Starter Camp 2 type = %q, want %q", correctedTypes[1002], sessionTypeEmbedded)
 	}
 
-	// Taste of Camp 2 should have parent_id = Session 2's cm_id
+	// Starter Camp 2 should have parent_id = Session 2's cm_id
 	if parentIDs[1002] != 1001 {
-		t.Errorf("Taste of Camp 2 parent_id = %d, want %d", parentIDs[1002], 1001)
+		t.Errorf("Starter Camp 2 parent_id = %d, want %d", parentIDs[1002], 1001)
 	}
 
 	// Session 2 should have no parent
@@ -387,7 +387,7 @@ func TestReclassifyOverlappingSessions_MultipleOverlaps(t *testing.T) {
 	t.Parallel()
 	s := &SessionsSync{}
 
-	// Session 2, ToC2, and Session 2b all share June 15 start
+	// Session 2, Starter Camp 2, and Session 2b all share June 15 start
 	sessions := []map[string]any{
 		{
 			"ID":        float64(5001),
@@ -397,7 +397,7 @@ func TestReclassifyOverlappingSessions_MultipleOverlaps(t *testing.T) {
 		},
 		{
 			"ID":        float64(5002),
-			"Name":      "Taste of Camp 2",
+			"Name":      "Starter Camp 2",
 			"StartDate": "2025-06-15T00:00:00Z",
 			"EndDate":   "2025-06-20T00:00:00Z", // 5 days
 		},
@@ -411,7 +411,7 @@ func TestReclassifyOverlappingSessions_MultipleOverlaps(t *testing.T) {
 
 	initialTypes := map[int]string{
 		5001: sessionTypeMain,     // Session 2
-		5002: sessionTypeMain,     // Taste of Camp 2 (name pattern -> main)
+		5002: sessionTypeMain,     // Starter Camp 2: main until the dates are compared
 		5003: sessionTypeEmbedded, // Session 2b (name pattern -> embedded)
 	}
 
@@ -422,9 +422,9 @@ func TestReclassifyOverlappingSessions_MultipleOverlaps(t *testing.T) {
 		t.Errorf("Session 2 type = %q, want %q", correctedTypes[5001], sessionTypeMain)
 	}
 
-	// Taste of Camp 2 becomes embedded
+	// Starter Camp 2 becomes embedded
 	if correctedTypes[5002] != sessionTypeEmbedded {
-		t.Errorf("Taste of Camp 2 type = %q, want %q", correctedTypes[5002], sessionTypeEmbedded)
+		t.Errorf("Starter Camp 2 type = %q, want %q", correctedTypes[5002], sessionTypeEmbedded)
 	}
 
 	// Session 2b stays embedded (already was)
@@ -434,7 +434,7 @@ func TestReclassifyOverlappingSessions_MultipleOverlaps(t *testing.T) {
 
 	// Both embedded sessions should have Session 2 as parent
 	if parentIDs[5002] != 5001 {
-		t.Errorf("Taste of Camp 2 parent_id = %d, want %d", parentIDs[5002], 5001)
+		t.Errorf("Starter Camp 2 parent_id = %d, want %d", parentIDs[5002], 5001)
 	}
 	if parentIDs[5003] != 5001 {
 		t.Errorf("Session 2b parent_id = %d, want %d", parentIDs[5003], 5001)
@@ -1012,9 +1012,9 @@ func TestRefineSummerSessionType(t *testing.T) {
 		// 2022-style naming with grade suffixes
 		{cmID: 3001, name: "Session 4", startDate: "2022-07-24", endDate: "2022-08-13"},
 		{cmID: 3002, name: "Session 4 (All-Gender Cabin)-6th & 7th grades", startDate: "2022-07-24", endDate: "2022-08-13"},
-		// Taste of Camp with AG
-		{cmID: 4001, name: "A Taste of Camp 2021", startDate: "2021-06-15", endDate: "2021-06-19"},
-		{cmID: 4002, name: "A Taste of Camp 2021 (All-Gender Cabin)", startDate: "2021-06-15", endDate: "2021-06-19"},
+		// Starter Camp with AG
+		{cmID: 4001, name: "A Starter Camp 2021", startDate: "2021-06-15", endDate: "2021-06-19"},
+		{cmID: 4002, name: "A Starter Camp 2021 (All-Gender Cabin)", startDate: "2021-06-15", endDate: "2021-06-19"},
 	}
 
 	tests := []struct {
@@ -1074,16 +1074,16 @@ func TestRefineSummerSessionType(t *testing.T) {
 			},
 			expected: "ag",
 		},
-		// Taste of Camp variations
+		// Starter Camp variations
 		{
-			name:     "A Taste of Camp 2021 is main",
-			session:  sessionInfo{cmID: 4001, name: "A Taste of Camp 2021", startDate: "2021-06-15", endDate: "2021-06-19"},
+			name:     "A Starter Camp 2021 is main",
+			session:  sessionInfo{cmID: 4001, name: "A Starter Camp 2021", startDate: "2021-06-15", endDate: "2021-06-19"},
 			expected: "main",
 		},
 		{
-			name: "A Taste of Camp 2021 (All-Gender Cabin) is ag",
+			name: "A Starter Camp 2021 (All-Gender Cabin) is ag",
 			session: sessionInfo{
-				cmID: 4002, name: "A Taste of Camp 2021 (All-Gender Cabin)",
+				cmID: 4002, name: "A Starter Camp 2021 (All-Gender Cabin)",
 				startDate: "2021-06-15", endDate: "2021-06-19",
 			},
 			expected: "ag",
@@ -1110,7 +1110,7 @@ func TestIsAGSession(t *testing.T) {
 	allSessions := []sessionInfo{
 		{cmID: 1001, name: "Session 2", startDate: "2025-06-15", endDate: "2025-07-13"},
 		{cmID: 1002, name: "Session B", startDate: "2021-07-12", endDate: "2021-08-01"},
-		{cmID: 1003, name: "Taste of Camp", startDate: "2025-06-15", endDate: "2025-06-20"},
+		{cmID: 1003, name: "Starter Camp", startDate: "2025-06-15", endDate: "2025-06-20"},
 	}
 
 	tests := []struct {
@@ -1144,8 +1144,8 @@ func TestIsAGSession(t *testing.T) {
 			expected: false,
 		},
 		{
-			name:     "Taste of Camp is not AG",
-			session:  sessionInfo{name: "Taste of Camp", startDate: "2025-06-15", endDate: "2025-06-20"},
+			name:     "Starter Camp is not AG",
+			session:  sessionInfo{name: "Starter Camp", startDate: "2025-06-15", endDate: "2025-06-20"},
 			expected: false,
 		},
 		// Not AG - has "gender" but no matching dates with another session

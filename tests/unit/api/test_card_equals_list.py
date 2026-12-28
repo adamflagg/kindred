@@ -36,7 +36,7 @@ LAST, THIS = 2026, 2027
 CAMP = ["main", "embedded", "ag"]
 QUEST, TEENS = ["quest"], ["scit", "tli"]
 CANCELLED = ["cancelled", "withdrawn", "dismissed"]
-ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY, STARTER = range(1, 13)
+ONE, TWO, CABIN, TWO_A, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY, STARTER = range(1, 13)
 IN_BOTH = 1  # this camper holds a spot in Session 2 and in its all-gender cabin, in both seasons
 MOVED = {2: (CABIN, TWO), 3: (NORTH, SOUTH)}  # camper: (left, now in). They only moved inside a session
 
@@ -47,7 +47,7 @@ def _sessions(year: int) -> dict[int, Any]:
         (ONE, "Session 1", "main", "06-13", "06-19", None),
         (TWO, "Session 2", "main", "06-20", "07-03", None),
         (CABIN, "All-Gender Cabin", "ag", "06-20", "07-03", TWO),
-        (TASTE, "Session 2a", "embedded", "06-20", "06-26", None),
+        (TWO_A, "Session 2a", "embedded", "06-20", "06-26", None),
         (NORTH, "Session 3 North", "main", "07-04", "07-17", None),
         (SOUTH, "Session 3 South", "main", "07-18", "07-31", None),
         (TRIP, "Rock Quest", "quest", "06-20", "07-03", None),
@@ -81,7 +81,7 @@ SESSIONS = {year: _sessions(year) for year in (LAST, THIS)}
 LINEAGES = [
     LineageRow(year, _sid(year, n), f"SUM:{'three' if n in (NORTH, SOUTH) else n}", role=role)
     for year in (LAST, THIS)
-    for n in (ONE, TWO, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF)
+    for n in (ONE, TWO, TWO_A, NORTH, SOUTH, TRIP, LEADERS, STAFF)
     for role in ["part" if n in (NORTH, SOUTH) else "member"]
 ]
 
@@ -350,7 +350,7 @@ PICKS: dict[str, dict[str, Any]] = {
     "one week": {"session_types": CAMP, "picked": Picked(duration="1-week")},
     "two weeks": {"session_types": CAMP, "picked": Picked(duration="2-week")},
     "a session with an all-gender cabin": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TWO))},
-    "an embedded session": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TASTE))},
+    "an embedded session": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TWO_A))},
     "one part of a session in two": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, NORTH))},
 }
 PAGES = {
@@ -413,7 +413,7 @@ async def test_the_cancelled_list_holds_only_campers_who_left_a_session(
     ("pick", "bars", "group"),
     [
         ("a session with an all-gender cabin", {TWO, STARTER}, {TWO, CABIN, STARTER}),
-        ("an embedded session", {TASTE}, {TASTE}),
+        ("an embedded session", {TWO_A}, {TWO_A}),
     ],
 )
 async def test_a_session_picked_on_retention_reads_as_its_own_bars(

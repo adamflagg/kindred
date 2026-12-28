@@ -66,7 +66,7 @@ const summerRow = (over: Partial<SessionForecast>): SessionForecast => ({
 })
 const SUMMER_ROWS = [
   summerRow({}),
-  summerRow({ session_cm_id: 1009, session_name: 'Rock and River Quest', session_type: 'quest' }),
+  summerRow({ session_cm_id: 1009, session_name: 'Pine and Creek Quest', session_type: 'quest' }),
 ]
 const SUMMER: ForecastResponse = {
   year: 2027,

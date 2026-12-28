@@ -238,7 +238,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   enrolled_no_request:
     "<Camper> is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it.",
   registration_ask_ambiguous:
-    "The family entered $X at registration, but <camper> is in Taste 1 and FC3, so we can't tell which it's for. Add the request to the right one.",
+    "The family entered $X at registration, but <camper> is in S3a and FC3, so we can't tell which it's for. Add the request to the right one.",
   family_asks_differ:
     'The kids entered different amounts for FC6 at registration ($1,200 and $800). Add one request with the right amount.',
   registration_ask_unattributed:

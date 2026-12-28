@@ -160,7 +160,7 @@ class ContextBuilder:
 
             # Add parent/guardian names if available
             # This helps AI disambiguate when requests use parent surnames
-            # Format: "Mother: Sarah Katz, Father: David Smith"
+            # Format: "Mother: Sarah Popescu, Father: David Smith"
             parent_names = candidate.parent_names_formatted
             if parent_names:
                 candidate_data["parents"] = parent_names

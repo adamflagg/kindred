@@ -29,7 +29,7 @@ from api.services.financial_aid_past_seasons import (
 )
 
 CLEMENTINE, BARNABY = 1000001, 1000002
-S2, TASTE, YEAR_1, WEEKEND = 700002, 700001, 700010, 800004
+S2, STARTER, YEAR_1, WEEKEND = 700002, 700001, 700010, 800004
 
 
 def d(value: float) -> Decimal:
@@ -48,10 +48,10 @@ def of(program: PastProgramKey, person: int, amount: float) -> CamperAmount:
     return CamperAmount(program, person, d(amount))
 
 
-TWO_CAMPERS = (Stay("summer", CLEMENTINE, S2), Stay("summer", BARNABY, TASTE))
+TWO_CAMPERS = (Stay("summer", CLEMENTINE, S2), Stay("summer", BARNABY, STARTER))
 FEES: Mapping[tuple[int, int], Fee] = {
     (CLEMENTINE, S2): Fee(d(6000)),
-    (BARNABY, TASTE): Fee(d(2000)),
+    (BARNABY, STARTER): Fee(d(2000)),
     (CLEMENTINE, YEAR_1): Fee(d(4000)),
     (FAMILY, WEEKEND): Fee(d(2500), 4),
 }
@@ -171,8 +171,8 @@ def test_a_season_without_an_ask_says_none_and_a_season_without_aid_says_zero() 
 
 
 def test_a_camper_in_two_sessions_is_one_line_at_both_prices() -> None:
-    stays = [Stay("summer", CLEMENTINE, S2), Stay("summer", CLEMENTINE, TASTE)]
-    got = summer(past(stays, fees={(CLEMENTINE, S2): Fee(d(6000)), (CLEMENTINE, TASTE): Fee(d(2000))}))
+    stays = [Stay("summer", CLEMENTINE, S2), Stay("summer", CLEMENTINE, STARTER)]
+    got = summer(past(stays, fees={(CLEMENTINE, S2): Fee(d(6000)), (CLEMENTINE, STARTER): Fee(d(2000))}))
     assert len(got.campers) == 1
     assert got.totals.price == 8000
 
@@ -181,7 +181,7 @@ def test_a_session_with_no_fee_leaves_the_price_and_the_shares_unknown() -> None
     got = summer(past(TWO_CAMPERS, [camp(1000, person=CLEMENTINE)], fees={(CLEMENTINE, S2): Fee(d(6000))}))
     assert (got.totals.price, got.totals.family_share, got.totals.shares, got.totals.camp) == (None, None, None, 1000)
     assert camper(got, CLEMENTINE).figures.family_share == 5000
-    assert camper(got, BARNABY).sessions == ((TASTE, None),)
+    assert camper(got, BARNABY).sessions == ((STARTER, None),)
 
 
 def test_a_split_nobody_recorded_shows_the_total_only() -> None:
@@ -293,7 +293,7 @@ def test_aid_in_a_season_nobody_was_enrolled_still_shows() -> None:
 
 def test_rounds_add_up_to_the_camps_aid() -> None:
     lines = [camp(3200, person=CLEMENTINE), camp(850, person=BARNABY), grant(500, person=CLEMENTINE)]
-    requests = [request(CLEMENTINE, S2, 6690, 2400, 500, 300), request(BARNABY, TASTE, 2180, 850)]
+    requests = [request(CLEMENTINE, S2, 6690, 2400, 500, 300), request(BARNABY, STARTER, 2180, 850)]
     got = summer(priced(requests, stays=TWO_CAMPERS, lines=lines))
     assert got.totals.rounds == (3250, 500, 300)
     assert (got.totals.price, got.totals.camp, got.totals.outside) == (8870, 4050, 500)
@@ -335,7 +335,7 @@ def test_extra_camp_money_on_no_camper_stays_on_the_total() -> None:
 
 def test_camp_money_beyond_the_rounds_is_said_on_the_total_and_on_its_camper() -> None:
     """A season's total that its rounds don't add up to says by how much, and for whom when CampMinder says so."""
-    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, TASTE, 2000, 850)]
+    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, STARTER, 2000, 850)]
     on_a_camper = [camp(2300, person=CLEMENTINE), camp(850, person=BARNABY)]
     got = summer(priced(requests, stays=TWO_CAMPERS, lines=on_a_camper))
     assert got.totals.camp_beyond_rounds == 300
@@ -356,7 +356,7 @@ def test_a_season_whose_rounds_add_up_or_were_never_recorded_has_nothing_beyond_
 
 
 def test_a_grant_on_no_camper_does_not_hide_the_campers_own_rounds() -> None:
-    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, TASTE, 2000, 850)]
+    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, STARTER, 2000, 850)]
     got = summer(priced(requests, stays=TWO_CAMPERS, lines=[grant(500)]))
     assert [c.figures.camp for c in got.campers] == [2000, 850]
     assert [c.figures.outside for c in got.campers] == [None, None]
@@ -450,7 +450,7 @@ def test_a_season_that_is_over_reads_no_award_as_zero() -> None:
 
 
 def test_a_season_so_far_totals_what_is_posted() -> None:
-    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, TASTE, 2000)]
+    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, STARTER, 2000)]
     got = summer(priced(requests, stays=TWO_CAMPERS, so_far=True))
     assert (got.totals.camp, got.totals.family_share) == (2000, 6000)
     assert camper(got, BARNABY).figures.camp is None

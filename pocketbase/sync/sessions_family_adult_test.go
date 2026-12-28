@@ -62,7 +62,7 @@ func TestPairFamilyAdultParents(t *testing.T) {
 		weekendInfo(103, "Family Camp 6", "2027-09-16", "2027-09-19"),
 		weekendInfo(104, "Prospective Families Weekend", "2027-09-24", "2027-09-26"),
 		weekendInfo(105, "Winter Family Camp", "2027-12-26", "2027-12-28"),
-		weekendInfo(106, "Spring Family Retreat", "2027-04-02", "2027-04-04"),
+		weekendInfo(106, "Spring Meadow Retreat", "2027-04-02", "2027-04-04"),
 		weekendInfo(107, "Spring Family Gathering", "2027-04-02", "2027-04-04"),
 
 		// Adult Reg sessions.

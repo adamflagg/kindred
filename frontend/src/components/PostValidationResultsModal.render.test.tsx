@@ -512,7 +512,7 @@ describe('PostValidationResultsModal — Impossibility by reason section (TG-4.6
                 reason_code: 'cross_session',
                 reason_message: 'different session',
                 request_type: 'bunk_with',
-                requester: { cm_id: 5, name: 'Sophia Martinez', grade: 6, gender: 'F' },
+                requester: { cm_id: 5, name: 'Tamsin Kobayashi', grade: 6, gender: 'F' },
                 requestee: null,
                 detail: {},
                 bucket: null,
@@ -1038,7 +1038,7 @@ describe('PostValidationResultsModal — Families to contact', () => {
         {
           requester_cm_id: '1005',
           target_cm_id: '1006',
-          requester_name: 'Sophia Martinez',
+          requester_name: 'Tamsin Kobayashi',
           target_name: 'Mia Wilson',
           raw_text: 'top priority',
           session_cm_id: '1000001',
@@ -1059,13 +1059,13 @@ describe('PostValidationResultsModal — Families to contact', () => {
     expect(screen.getAllByText(/families to contact/i).length).toBeGreaterThanOrEqual(1)
     // Rows are now flat divs with always-visible sub-lines (no expand toggle).
     // Verify grade-first ordering by DOM position of each name span.
-    // Grades: Olivia=4, Riley=4, Emma=5, Sophia=5 → grade-first, name tiebreak
+    // Grades: Olivia=4, Riley=4, Emma=5, Tamsin=5 → grade-first, name tiebreak
     const allText = document.body.textContent ?? ''
     const indexOf = (name: string) => allText.indexOf(name)
-    // Grade 4 rows (Olivia, Riley) appear before grade 5 rows (Emma, Sophia)
+    // Grade 4 rows (Olivia, Riley) appear before grade 5 rows (Emma, Tamsin)
     expect(indexOf('Olivia Chen')).toBeLessThan(indexOf('Emma Johnson'))
     expect(indexOf('Riley Sam')).toBeLessThan(indexOf('Emma Johnson'))
-    expect(indexOf('Emma Johnson')).toBeLessThan(indexOf('Sophia Martinez'))
+    expect(indexOf('Emma Johnson')).toBeLessThan(indexOf('Tamsin Kobayashi'))
     expect(screen.getAllByText(/got nothing/i).length).toBe(2)
     expect(screen.getByText(/not-bunk-with violated/i)).toBeInTheDocument()
     expect(screen.getByText(/priority unmet/i)).toBeInTheDocument()
@@ -1086,7 +1086,7 @@ describe('PostValidationResultsModal — Families to contact', () => {
             {
               requester_cm_id: '1005',
               target_cm_id: '1006',
-              requester_name: 'Sophia Martinez',
+              requester_name: 'Tamsin Kobayashi',
               target_name: 'Mia Wilson',
               raw_text: words,
               session_cm_id: '1000001',

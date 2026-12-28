@@ -107,7 +107,7 @@ const mockItems: PipelineSummaryItem[] = [
     original_request_id: 'orig-003',
     bunk_request_id: null,
     requester_cm_id: 12347,
-    requester_name: 'Sophia Martinez',
+    requester_name: 'Tamsin Kobayashi',
     target_name: 'Unknown Person',
     source_field: 'bunk_request_form',
     session_cm_id: 1000002,

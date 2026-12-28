@@ -75,13 +75,13 @@ class TestPerson:
             cm_id=12345,
             first_name="Emma",
             last_name="Johnson",
-            parent_names='[{"first": "Sarah", "last": "Katz", "relationship": "Mother", "is_primary": true}, {"first": "David", "last": "Johnson", "relationship": "Father", "is_primary": false}]',
+            parent_names='[{"first": "Sarah", "last": "Popescu", "relationship": "Mother", "is_primary": true}, {"first": "David", "last": "Johnson", "relationship": "Father", "is_primary": false}]',
         )
 
         parents = person.parents
         assert len(parents) == 2
         assert parents[0]["first"] == "Sarah"
-        assert parents[0]["last"] == "Katz"
+        assert parents[0]["last"] == "Popescu"
         assert parents[0]["relationship"] == "Mother"
         assert parents[0]["is_primary"] is True
         assert parents[1]["first"] == "David"
@@ -119,12 +119,12 @@ class TestPerson:
             cm_id=12345,
             first_name="Emma",
             last_name="Johnson",
-            parent_names='[{"first": "Sarah", "last": "Katz", "relationship": "Mother"}, {"first": "David", "last": "Johnson", "relationship": "Father"}]',
+            parent_names='[{"first": "Sarah", "last": "Popescu", "relationship": "Mother"}, {"first": "David", "last": "Johnson", "relationship": "Father"}]',
         )
 
         last_names = person.parent_last_names
         assert len(last_names) == 2
-        assert "Katz" in last_names
+        assert "Popescu" in last_names
         assert "Johnson" in last_names
 
     def test_person_parent_last_names_unique(self):
@@ -135,13 +135,13 @@ class TestPerson:
         person = Person(
             cm_id=12345,
             first_name="Emma",
-            last_name="Katz",
-            parent_names='[{"first": "Sarah", "last": "Katz", "relationship": "Mother"}, {"first": "David", "last": "Katz", "relationship": "Father"}]',
+            last_name="Popescu",
+            parent_names='[{"first": "Sarah", "last": "Popescu", "relationship": "Mother"}, {"first": "David", "last": "Popescu", "relationship": "Father"}]',
         )
 
         last_names = person.parent_last_names
         assert len(last_names) == 1
-        assert "Katz" in last_names
+        assert "Popescu" in last_names
 
     def test_person_parent_names_formatted(self):
         """Test formatted parent names string for AI disambiguation context."""
@@ -151,11 +151,11 @@ class TestPerson:
             cm_id=12345,
             first_name="Emma",
             last_name="Johnson",
-            parent_names='[{"first": "Sarah", "last": "Katz", "relationship": "Mother"}, {"first": "David", "last": "Johnson", "relationship": "Father"}]',
+            parent_names='[{"first": "Sarah", "last": "Popescu", "relationship": "Mother"}, {"first": "David", "last": "Johnson", "relationship": "Father"}]',
         )
 
         formatted = person.parent_names_formatted
-        assert formatted == "Mother: Sarah Katz, Father: David Johnson"
+        assert formatted == "Mother: Sarah Popescu, Father: David Johnson"
 
     def test_person_parent_names_formatted_none_when_no_parents(self):
         """Test that parent_names_formatted returns None when no parent data."""
@@ -170,12 +170,12 @@ class TestPerson:
         from bunking.sync.bunk_request_processor.core.models import Person
 
         person = Person(
-            cm_id=12345, first_name="Emma", last_name="Johnson", parent_names='[{"first": "Sarah", "last": "Katz"}]'
+            cm_id=12345, first_name="Emma", last_name="Johnson", parent_names='[{"first": "Sarah", "last": "Popescu"}]'
         )
 
         formatted = person.parent_names_formatted
         # Should default to "Guardian" when relationship is missing
-        assert formatted == "Guardian: Sarah Katz"
+        assert formatted == "Guardian: Sarah Popescu"
 
 
 class TestParsedRequest:

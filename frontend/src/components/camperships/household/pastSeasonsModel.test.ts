@@ -116,7 +116,7 @@ describe('who was there', () => {
     expect(two).toMatchObject({ name: { who: '2 campers', where: '' }, total: true })
     expect(two.lines.map((l) => `${l.name.who} · ${l.name.where}`)).toEqual([
       'Clementine · Session 2 · 19 nights',
-      'Barnaby · Taste of Camp 1 · 5 nights',
+      'Barnaby · Starter Camp 1 · 5 nights',
     ])
   })
 
@@ -164,11 +164,11 @@ describe('who was there', () => {
     const twice = camper(
       1000001,
       'Emma',
-      [stay('Taste of Camp', 5, 2000), stay('Session 3', 19, 6000)],
+      [stay('Starter Camp', 5, 2000), stay('Session 3', 19, 6000)],
       figures(8000, null, 0, 0, [0, 0, 100])
     )
     expect(only(season(2025, [twice], twice)).name.where).toBe(
-      'Taste of Camp (5 nights), Session 3 (19 nights)'
+      'Starter Camp (5 nights), Session 3 (19 nights)'
     )
     const allYear = camper(
       1000001,
@@ -190,7 +190,7 @@ describe('what changed, and what is not known', () => {
     expect(entry(THORNQUIST, 2027).notes).toEqual([
       'Session 2 is 12 nights this year, down from 19 in 2026.',
     ])
-    expect(entry(THORNQUIST, 2023).notes[0]).toBe('Taste of Camp was 5 nights, up from 4 in 2022.')
+    expect(entry(THORNQUIST, 2023).notes[0]).toBe('Starter Camp was 5 nights, up from 4 in 2022.')
   })
 
   it.each([

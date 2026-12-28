@@ -73,7 +73,7 @@ def sample_persons_2026() -> list[Mock]:
         create_mock_person(102, "Liam", "Garcia", "M", 7, 3, year=2026, last_year_attended=2026),
         create_mock_person(104, "Noah", "Williams", "M", 8, 4, year=2026, last_year_attended=2026),
         # New campers in 2026
-        create_mock_person(201, "Sophia", "Martinez", "F", 5, 1, year=2026, last_year_attended=2026),
+        create_mock_person(201, "Tamsin", "Kobayashi", "F", 5, 1, year=2026, last_year_attended=2026),
         create_mock_person(202, "Jackson", "Lee", "M", 6, 1, year=2026, last_year_attended=2026),
     ]
 
@@ -99,7 +99,7 @@ def sample_attendees_2026(sample_sessions_2026: list[Mock]) -> list[Mock]:
         create_mock_attendee(102, 2002, 2026),  # Liam in Session 3
         create_mock_attendee(104, 2002, 2026),  # Noah in Session 3
         # New in 2026
-        create_mock_attendee(201, 2001, 2026),  # Sophia in Session 2 (new)
+        create_mock_attendee(201, 2001, 2026),  # Tamsin in Session 2 (new)
         create_mock_attendee(202, 2004, 2026),  # Jackson in Starter Camp (new)
     ]
 
@@ -125,7 +125,7 @@ class TestRetentionMetrics:
         Expected retention rate: 3/5 = 60%
         """
         # 2025 had: Emma (101), Liam (102), Olivia (103), Noah (104), Ava (105)
-        # 2026 has: Emma (101), Liam (102), Noah (104), Sophia (201), Jackson (202)
+        # 2026 has: Emma (101), Liam (102), Noah (104), Tamsin (201), Jackson (202)
         # Returned: Emma, Liam, Noah = 3 out of 5 = 60%
 
         # Extract unique person IDs from each year's attendees
@@ -302,7 +302,7 @@ class TestRegistrationMetrics:
     ) -> None:
         """Test enrollment breakdown by gender.
 
-        2026: Emma (F), Liam (M), Noah (M), Sophia (F), Jackson (M)
+        2026: Emma (F), Liam (M), Noah (M), Tamsin (F), Jackson (M)
         Females: 2, Males: 3
         """
         persons_by_id = {p.cm_id: p for p in sample_persons_2026}
@@ -323,7 +323,7 @@ class TestRegistrationMetrics:
     ) -> None:
         """Test enrollment breakdown by grade.
 
-        2026 grades: Emma (6), Liam (7), Noah (8), Sophia (5), Jackson (6)
+        2026 grades: Emma (6), Liam (7), Noah (8), Tamsin (5), Jackson (6)
         Grade 5: 1, Grade 6: 2, Grade 7: 1, Grade 8: 1
         """
         persons_by_id = {p.cm_id: p for p in sample_persons_2026}
@@ -346,7 +346,7 @@ class TestRegistrationMetrics:
     ) -> None:
         """Test enrollment breakdown by session.
 
-        Session 2 (2001): Emma, Sophia = 2
+        Session 2 (2001): Emma, Tamsin = 2
         Session 3 (2002): Liam, Noah = 2
         Starter Camp 1 (2004): Jackson = 1
         """
@@ -366,7 +366,7 @@ class TestRegistrationMetrics:
     ) -> None:
         """Test new vs returning camper breakdown.
 
-        New (years_at_camp == 1): Sophia, Jackson = 2
+        New (years_at_camp == 1): Tamsin, Jackson = 2
         Returning (years_at_camp > 1): Emma, Liam, Noah = 3
         """
         persons_by_id = {p.cm_id: p for p in sample_persons_2026}
@@ -390,7 +390,7 @@ class TestRegistrationMetrics:
     ) -> None:
         """Test enrollment breakdown by years at camp.
 
-        1 year: Sophia, Jackson = 2
+        1 year: Tamsin, Jackson = 2
         2 years: Emma = 1
         3 years: Liam = 1
         4 years: Noah = 1

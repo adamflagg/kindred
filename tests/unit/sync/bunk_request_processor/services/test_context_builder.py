@@ -401,21 +401,21 @@ class TestContextBuilderHelperMethods:
 
         builder = ContextBuilder()
         parent_data = [
-            {"first": "David", "last": "Katz", "relationship": "Father", "is_primary": True},
+            {"first": "David", "last": "Popescu", "relationship": "Father", "is_primary": True},
             {"first": "Sarah", "last": "Cohen", "relationship": "Mother", "is_primary": False},
         ]
         candidate = _create_person(
             first_name="Emma",
-            last_name="Katz",
+            last_name="Popescu",
             parent_names=json.dumps(parent_data),
         )
 
         formatted = builder._format_candidates([candidate])
 
-        assert formatted[0]["name"] == "Emma Katz"
+        assert formatted[0]["name"] == "Emma Popescu"
         assert "parents" in formatted[0]
-        # Should be formatted as "Father: David Katz, Mother: Sarah Cohen"
-        assert "David Katz" in formatted[0]["parents"]
+        # Should be formatted as "Father: David Popescu, Mother: Sarah Cohen"
+        assert "David Popescu" in formatted[0]["parents"]
         assert "Sarah Cohen" in formatted[0]["parents"]
         assert "Father" in formatted[0]["parents"]
         assert "Mother" in formatted[0]["parents"]
