@@ -452,7 +452,8 @@ def test_last_seasons_ask_is_capped_when_its_award_cannot_be_worked_out_today() 
     rounds = {"req-a": {1: _lock(1, "3000", tier=2)}}
     no_income = app(prior_year_gross=None, current_year_gross=None)
     priced = _priced("req-a", 1000001, 60000, application=no_income, rounds=rounds["req-a"], r1_ask=Decimal(9000))
-    assert priced.result is not None and priced.result.cost is None
+    assert priced.result is not None
+    assert priced.result.cost is None
     assert [t.asked for t in posted_season([priced], rounds, RULES).by_tier] == [Decimal(4000)]
 
 

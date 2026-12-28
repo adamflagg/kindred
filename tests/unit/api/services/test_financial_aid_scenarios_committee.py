@@ -218,6 +218,7 @@ async def test_figures_stored_before_asks_counted_at_the_cost_are_priced_again()
         assert column.committee is not None
         assert [r.asked for r in column.committee.round1_by_tier if r.table is None] == [Decimal(2000), Decimal(2000)]
     draft = (await world.service.workspace(YEAR, FINANCE)).draft
+    assert draft is not None
     assert draft.results is not None
     assert [t.asked for t in draft.results.by_tier] == [Decimal(2000), Decimal(2000)]
 
