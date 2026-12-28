@@ -9,7 +9,10 @@ This script tests each component of the bunk request processor
 to identify where hangs occur.
 
 Usage:
-    uv run python tests/unit/sync/bunk_request_processor/test_processor_flow.py"""
+    uv run --env-file .env python tests/unit/sync/bunk_request_processor/test_processor_flow.py
+
+Steps 2, 5 and 6 fail whatever the state of the app: they use names the processor no longer has.
+"""
 
 import asyncio
 import sys
