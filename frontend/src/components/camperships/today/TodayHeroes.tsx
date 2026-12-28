@@ -42,9 +42,12 @@ function useRevealOnce(): boolean {
 export function RegistrarHero({
   stages,
   view,
+  recorded = true,
 }: {
   readonly stages: ApiAidTodayStages
   readonly view: AidView
+  /** False: the season's awards were never recorded by request, so with no request here either, 0 is unknown (owner 267). */
+  readonly recorded?: boolean
 }) {
   const reveal = useRevealOnce()
   const closed = stages.closed ?? 0
@@ -56,7 +59,11 @@ export function RegistrarHero({
   return (
     <HeroCard
       title="The season so far"
-      description={`${String(total)} requests from ${String(stages.families)} families · click any part to open it in Requests`}
+      description={
+        recorded || total > 0
+          ? `${String(total)} requests from ${String(stages.families)} families · click any part to open it in Requests`
+          : '— requests from — families'
+      }
       figure={share === null ? '—' : `${String(share)}%`}
       figureLabel="of live requests have an offer"
     >

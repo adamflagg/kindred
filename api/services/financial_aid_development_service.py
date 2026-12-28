@@ -1252,8 +1252,9 @@ class FinancialAidDevelopmentService:
             sources=with_past,
             past_sources=past_sources,
             not_built=not_built,
-            campers_helped=_campers_helped(natives.get(year)),
-            families_helped=_families_helped(natives.get(year)),
+            # Counted from the year's own column, which starts in 2026: before it, unknown, never 0 (owner 267).
+            campers_helped=_campers_helped(natives.get(year)) if year >= FIRST_REQUEST_SEASON else None,
+            families_helped=_families_helped(natives.get(year)) if year >= FIRST_REQUEST_SEASON else None,
             other_funders=other_funders(listed, helped),
         )
 

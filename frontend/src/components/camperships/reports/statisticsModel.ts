@@ -537,7 +537,7 @@ export function statisticsHeading(
   withDecided = true,
   notes?: readonly string[]
 ): ReportHeading {
-  const unrecorded = awardsNotRecordedWords(stats)
+  const unrecorded = awardsNotRecordedWords(stats, stats.cancelled_applicants === null)
   const lines = [...(unrecorded === null ? [] : [unrecorded]), ...(notes ?? [])]
   return {
     title,

@@ -714,6 +714,26 @@ describe('a closed season (CLOSED-SEASONS-DONE)', () => {
     expect(screen.queryByTestId('hero-flag')).toBeNull()
   })
 
+  it('counts no request where none was recorded: a dash, never "0 requests from 0 families" (owner 267)', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    todayData = {
+      ...CLOSED_TODAY,
+      awards_recorded: false,
+      stages: { ...CLOSED_STAGES, closed: 0 },
+    }
+    renderPage()
+    await screen.findByText(/Nothing waits on you/)
+    expect(screen.getByText('— requests from — families')).toBeInTheDocument()
+  })
+
+  it('keeps a true zero on a closed season whose requests are recorded', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    todayData = { ...CLOSED_TODAY, stages: { ...CLOSED_STAGES, closed: 0 } }
+    renderPage()
+    await screen.findByText(/Nothing waits on you/)
+    expect(screen.getByText(/^0 requests from 0 families/)).toBeInTheDocument()
+  })
+
   it('offers no link to an open season it does not know yet', async () => {
     granted = ['financial_aid.view', 'financial_aid.casework']
     configuredYear = undefined

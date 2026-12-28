@@ -272,6 +272,31 @@ const NOT_RECORDED = {
   pct_of_ask_with_grants: null,
 }
 
+const NO_REQUEST = {
+  apps: null,
+  cancelled: null,
+  asked: null,
+  asked_as_typed: null,
+  asks: null,
+  average_ask: null,
+  live_asked: null,
+  grants: null,
+}
+
+/** A season with no request in Kindred at all, as every one before 2025 (owner 267): nothing but dashes. */
+export function noRequestStatistics(): ApiAidStatistics {
+  return {
+    ...STATISTICS_UNRECORDED,
+    year: 2023,
+    rows: [],
+    total: { ...STATISTICS_UNRECORDED.total, ...NO_REQUEST },
+    cancelled_applicants: null,
+    tier_appeals: STATISTICS_UNRECORDED.tier_appeals
+      .slice(-1)
+      .map((row) => ({ ...row, round1_apps: null })),
+  }
+}
+
 /** A season whose awards were never recorded by request (owner 232): the asks stay, what was given is null. */
 export const STATISTICS_UNRECORDED: ApiAidStatistics = {
   ...STATISTICS,

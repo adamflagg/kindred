@@ -284,7 +284,11 @@ export function StatisticsTab({ view }: { view: AidView }) {
             data-stale={stale ? '' : undefined}
             className={`space-y-4 ${stale ? 'opacity-60' : ''}`}
           >
-            <AwardsNotRecorded read={stat} view={view} />
+            <AwardsNotRecorded
+              read={stat}
+              view={view}
+              noRequests={stat.cancelled_applicants === null}
+            />
             {bySession ? (
               <QueryGuard
                 isLoading={programs.isLoading}
