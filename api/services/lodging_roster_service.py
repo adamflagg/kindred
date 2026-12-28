@@ -645,8 +645,9 @@ def _person_display_name(person: Any) -> str:
 def _person_first_name(person: Any) -> str:
     """The name in front of the last name: the nickname when there is one, else the first name.
 
-    Some families type the last name into the nickname too ("Livvy Chen", or only "Chen"). It is taken off here,
-    because every caller adds the last name itself; a nickname that was nothing else gives way to the first name.
+    Some families type the last name into the nickname too ("Teddy Winterbourne", or only "Winterbourne"). It is taken
+    off here, because every caller adds the last name itself; a nickname that was nothing else gives way to the first
+    name.
     """
     first = _s(person, "first_name")
     preferred = _s(person, "preferred_name")

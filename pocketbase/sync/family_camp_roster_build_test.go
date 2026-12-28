@@ -577,9 +577,9 @@ func TestBuildFamilyCampRosterPastSeasonUsesTheFirstDayForAges(t *testing.T) {
 	f := newRosterFixture(t)
 	household := f.addHousehold(9001)
 	// 7 on the first day (2026-08-20), 8 the next day; an infant; and no birthdate at all.
-	f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson", Birthdate: "2018-08-21"})
-	f.addCamper(household, &rosterTestPerson{CMID: 2, First: "Liam", Last: "Johnson", Birthdate: "2025-12-20"})
-	f.addCamper(household, &rosterTestPerson{CMID: 3, First: "Olivia", Last: "Johnson"})
+	f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Juniper", Last: "Papadakis", Birthdate: "2018-08-21"})
+	f.addCamper(household, &rosterTestPerson{CMID: 2, First: "Cormac", Last: "Papadakis", Birthdate: "2025-12-20"})
+	f.addCamper(household, &rosterTestPerson{CMID: 3, First: "Keiko", Last: "Papadakis"})
 
 	ages := func(on time.Time) map[string]string {
 		t.Helper()
@@ -601,11 +601,11 @@ func TestBuildFamilyCampRosterPastSeasonUsesTheFirstDayForAges(t *testing.T) {
 	}{
 		{
 			"the last minute of the season's year", time.Date(2026, time.December, 31, 23, 59, 0, 0, campLocation()),
-			map[string]string{"Emma Johnson": "8", "Liam Johnson": "1", "Olivia Johnson": ""},
+			map[string]string{"Juniper Papadakis": "8", "Cormac Papadakis": "1", "Keiko Papadakis": ""},
 		},
 		{
 			"the first minute of the next", time.Date(2027, time.January, 1, 0, 0, 0, 0, campLocation()),
-			map[string]string{"Emma Johnson": "7", "Liam Johnson": "8 mos", "Olivia Johnson": ""},
+			map[string]string{"Juniper Papadakis": "7", "Cormac Papadakis": "8 mos", "Keiko Papadakis": ""},
 		},
 	} {
 		if got := ages(tc.on); !maps.Equal(got, tc.want) {

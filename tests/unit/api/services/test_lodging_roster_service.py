@@ -11769,11 +11769,11 @@ class TestPastWeekendAges:
         """The four places an Adult Reg adult can stand: matched to a typed slot, added to their family's card, on a
         household's own card, and on a card alone."""
         adult_reg = [
-            _adult_reg(1000050, "Olivia", "Johnson", "hh_1", 2000001),
-            _adult_reg(1000051, "Grace", "Johnson", "hh_1", 2000001),
-            _adult_reg(1000052, "Ava", "Okafor", "hh_9", 2000009),
-            _adult_reg(1000053, "Tomas", "Okafor", "hh_9", 2000009),
-            _adult_reg(1000054, "Mia", "Garcia", "hh_7", 2000007),
+            _adult_reg(1000050, "Greta", "Nakagawa", "hh_1", 2000001),
+            _adult_reg(1000051, "Pablo", "Nakagawa", "hh_1", 2000001),
+            _adult_reg(1000052, "Celeste", "Balogun", "hh_9", 2000009),
+            _adult_reg(1000053, "Ephraim", "Balogun", "hh_9", 2000009),
+            _adult_reg(1000054, "Hector", "Mirzoyan", "hh_7", 2000007),
         ]
         for row in adult_reg:
             row.expand["person"].birthdate = "1958-12-01"
@@ -11785,7 +11785,7 @@ class TestPastWeekendAges:
                 "hh_9": _household(pb_id="hh_9", cm_id=2000009),
             },
             fetch_attendees_for_session=[_child(birthdate="2018-11-02")],
-            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson")]},
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Greta Nakagawa")]},
             fetch_adult_reg_attendees=adult_reg,
         )
 
@@ -11830,12 +11830,17 @@ class TestANicknameThatHoldsTheLastName:
     @pytest.mark.parametrize(
         ("first", "last", "preferred", "shown"),
         [
-            ("Samuel", "Garcia", "Garcia", "Samuel Garcia"),  # the nickname IS the last name
-            ("Olivia", "Chen", "Olivia Chen", "Olivia Chen"),  # the whole name again
-            ("Olivia", "Chen", "Livvy chen ", "Livvy Chen"),  # a real nickname, with the last name after it
-            ("Emma", "Van Der Berg", "Emmy van der Berg", "Emmy Van Der Berg"),  # a last name of several words
-            ("Samuel", "Chen", "Sammy", "Sammy Chen"),  # an ordinary nickname is untouched
-            ("Samuel", "Lee", "Ashlee", "Ashlee Lee"),  # only whole words count
+            ("Marcus", "Adeyemi", "Adeyemi", "Marcus Adeyemi"),  # the nickname IS the last name
+            ("Fiona", "Lindqvist", "Fiona Lindqvist", "Fiona Lindqvist"),  # the whole name again
+            (
+                "Theodore",
+                "Winterbourne",
+                "Teddy winterbourne ",
+                "Teddy Winterbourne",
+            ),  # a real nickname, with the last name after it
+            ("Pieter", "Van Der Zwaan", "Piet van der Zwaan", "Piet Van Der Zwaan"),  # a last name of several words
+            ("Theodore", "Winterbourne", "Teddy", "Teddy Winterbourne"),  # an ordinary nickname is untouched
+            ("Bruno", "Rook", "Brook", "Brook Rook"),  # only whole words count
         ],
     )
     async def test_the_last_name_is_written_once(self, first: str, last: str, preferred: str, shown: str) -> None:
@@ -11847,9 +11852,9 @@ class TestANicknameThatHoldsTheLastName:
             fetch_session=FAMILY_SESSION,
             fetch_households={"hh_9": _household(pb_id="hh_9", cm_id=2000009)},
             fetch_adult_reg_attendees=[
-                _adult_reg(1000050, "Grace", "Okafor", "hh_9", 2000009, preferred="Grace Okafor"),
-                _adult_reg(1000051, "Tomas", "Okafor", "hh_9", 2000009),
+                _adult_reg(1000050, "Imogen", "Chakraborty", "hh_9", 2000009, preferred="Imogen Chakraborty"),
+                _adult_reg(1000051, "Yusuf", "Chakraborty", "hh_9", 2000009),
             ],
         )
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
-        assert roster.parties[0].display_name == "Grace · Tomas Okafor"
+        assert roster.parties[0].display_name == "Imogen · Yusuf Chakraborty"
