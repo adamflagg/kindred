@@ -212,6 +212,7 @@ describe('ViewAsSwitcher', () => {
       mockNames = { data: undefined, isLoading: true }
       renderAs({ isAdmin: true })
       openMenu()
+      expect(screen.getByRole('button', { name: /^Registrar/ }).getAttribute('title')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: /Custom/ }))
       expect(screen.getByText('Loading permissions…')).toBeTruthy()
       expect(screen.queryByLabelText('sheets.export')).toBeNull()

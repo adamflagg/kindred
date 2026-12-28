@@ -79,8 +79,8 @@ function PermissionsBody({
   const { user: currentUser } = useAuth()
   const overrides = usePermissionDescriptions()
   const save = useSaveDescription()
-  // A failed overrides query shows the defaults and offers no editing at all.
-  const canEdit = isAdmin && !overrides.isError
+  // An overrides query that failed, or is being asked again, shows the defaults and offers no editing at all.
+  const canEdit = isAdmin && !overrides.isError && overrides.data !== undefined
   const merged = mergeDescriptions(reg.permissions, overrides.data ?? [])
 
   // One field of one permission at a time.
@@ -135,11 +135,11 @@ function PermissionsBody({
     onSuccess?: () => void
   ) => {
     const change = overrideWriteFor(m, field, text)
+    setRowError(null)
     if (change.kind === 'none') {
       onSuccess?.()
       return
     }
-    setRowError(null)
     save.mutate(change, {
       ...(onSuccess && { onSuccess }),
       onError: (e: Error) =>
@@ -156,7 +156,11 @@ function PermissionsBody({
       field,
       draft,
       (why) => `Couldn't save: ${why}. Your wording is still here.`,
-      () => setEditing(null)
+      // Another edit may have been opened while this one was saving.
+      () =>
+        setEditing((open) =>
+          open?.code === m.entry.codename && open.field === field ? null : open
+        )
     )
   // Another edit may be open, so a reset closes nothing.
   const reset = (m: MergedPermission<Entry>, field: Field) =>

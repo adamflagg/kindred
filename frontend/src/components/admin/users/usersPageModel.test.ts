@@ -297,20 +297,29 @@ describe('an admin’s own words and names for permissions', () => {
       })
       expect(write('name', 'Map data', both)).toEqual({ kind: 'update', id: 'o1', values })
     })
-    it('blank or default words go back to the default; the row goes with its last override', () => {
-      expect(write('description', '   ', reworded)).toEqual({ kind: 'delete', id: 'o1' })
-      expect(write('description', geo.description, reworded)).toEqual({ kind: 'delete', id: 'o1' })
+    // Never a delete, even of the last one: another admin may have filled the other half since this list was read.
+    it('blank or default words go back to the default', () => {
+      const values = { description: '', base_description: '', base_name: 'Geographic data' }
+      expect(write('description', '   ', reworded)).toEqual({ kind: 'update', id: 'o1', values })
+      expect(write('description', geo.description, reworded)).toEqual({
+        kind: 'update',
+        id: 'o1',
+        values,
+      })
       expect(write('description', '', both)).toEqual({
         kind: 'update',
         id: 'o1',
         values: { description: '', base_description: '' },
       })
-      expect(write('name', 'Geographic data', renamed)).toEqual({ kind: 'delete', id: 'o1' })
-      expect(write('name', 'Geographic data', both)).toEqual({
+    })
+    it('the default name goes back to the default', () => {
+      const back = {
         kind: 'update',
         id: 'o1',
         values: { name: '', base_name: 'Geographic data' },
-      })
+      }
+      expect(write('name', 'Geographic data', renamed)).toEqual(back)
+      expect(write('name', 'Geographic data', both)).toEqual(back)
     })
     it('the default typed over the default writes nothing', () => {
       expect(write('description', geo.description)).toEqual({ kind: 'none' })

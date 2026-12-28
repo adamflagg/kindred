@@ -192,9 +192,11 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                     }
                     className={menuItemClass('view-as')}
                     title={
-                      role.permissions.length > 0
-                        ? role.permissions.map(nameOf).join(' · ')
-                        : 'No permissions'
+                      role.permissions.length === 0
+                        ? 'No permissions'
+                        : names.isLoading
+                          ? undefined
+                          : role.permissions.map(nameOf).join(' · ')
                     }
                   >
                     <NavMenuCheck on={viewAs?.source === 'role' && viewAs.roleId === role.id} />

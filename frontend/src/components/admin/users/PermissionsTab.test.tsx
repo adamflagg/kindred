@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { ClientResponseError } from 'pocketbase'
@@ -17,6 +17,7 @@ let mockOverrides: Array<{
   base_description?: string
 }> = []
 let mockOverridesError = false
+let mockOverridesUnread = false
 let mockPending = false
 let mockCurrentUserId = 'u-admin'
 let mockCanManageUsers = false
@@ -32,7 +33,7 @@ vi.mock('../../../hooks/usePermissions', () => ({
 }))
 vi.mock('../../../hooks/usePermissionDescriptions', () => ({
   usePermissionDescriptions: () => ({
-    data: mockOverridesError ? undefined : mockOverrides,
+    data: mockOverridesError || mockOverridesUnread ? undefined : mockOverrides,
     isError: mockOverridesError,
   }),
   useSaveDescription: () => ({ mutate, isPending: mockPending }),
@@ -75,6 +76,7 @@ beforeEach(() => {
   mockIsAdmin = true
   mockOverrides = []
   mockOverridesError = false
+  mockOverridesUnread = false
   mockPending = false
   mockCurrentUserId = 'u-admin'
   mockCanManageUsers = false
@@ -186,7 +188,14 @@ describe('PermissionsTab', () => {
     await userEvent.clear(box)
     await userEvent.type(box, '   ')
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }))
-    expect(mutate).toHaveBeenCalledWith({ kind: 'delete', id: 'o1' }, expect.anything())
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        kind: 'update',
+        id: 'o1',
+        values: { description: '', base_description: '', base_name: 'Geographic data' },
+      },
+      expect.anything()
+    )
   })
 
   it('saving an unchanged default with no override skips the write but closes the editor', async () => {
@@ -241,6 +250,44 @@ describe('PermissionsTab', () => {
     expect(row).not.toHaveTextContent("Couldn't reset")
   })
 
+  it('a save that ends after another edit was opened leaves that one open', async () => {
+    let done = () => {}
+    mutate.mockImplementation((_w, opts) => {
+      done = opts.onSuccess
+    })
+    renderPerms()
+    const geo = screen.getByTestId('perm-metrics.geo')
+    await userEvent.click(within(geo).getByRole('button', { name: 'Edit description' }))
+    await userEvent.type(within(geo).getByRole('textbox'), ' And more.')
+    await userEvent.click(within(geo).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(geo).getByRole('button', { name: 'Rename' }))
+    act(() => done())
+    expect(within(geo).getByRole('textbox', { name: 'Name' })).toHaveValue('Geographic data')
+  })
+
+  it('an error goes when the next save has nothing to write', async () => {
+    mutate.mockImplementation((_w, opts) => opts.onError(new Error('boom')))
+    renderPerms()
+    const row = screen.getByTestId('perm-metrics.geo')
+    await userEvent.click(within(row).getByRole('button', { name: 'Edit description' }))
+    const box = within(row).getByRole('textbox')
+    await userEvent.type(box, ' And more.')
+    await userEvent.click(within(row).getByRole('button', { name: 'Save' }))
+    expect(row).toHaveTextContent("Couldn't save: boom.")
+    await userEvent.clear(box)
+    await userEvent.click(within(row).getByRole('button', { name: 'Save' }))
+    expect(within(row).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(row).not.toHaveTextContent("Couldn't save")
+  })
+
+  it('offers no editing until the changed names and words are read', () => {
+    renderPerms({}, undefined, () => {
+      mockOverridesUnread = true
+    })
+    expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument()
+  })
+
   it('opening the editor clears a row error', async () => {
     mutate.mockImplementation((_w, opts) => opts.onError(new Error('boom')))
     renderPerms({}, [
@@ -280,7 +327,14 @@ describe('PermissionsTab', () => {
         name: 'Reset to default',
       })
     )
-    expect(mutate).toHaveBeenCalledWith({ kind: 'delete', id: 'o1' }, expect.anything())
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        kind: 'update',
+        id: 'o1',
+        values: { description: '', base_description: '', base_name: 'Geographic data' },
+      },
+      expect.anything()
+    )
   })
 
   it('non-admins see only the text (M7)', () => {

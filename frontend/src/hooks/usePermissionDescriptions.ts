@@ -23,8 +23,6 @@ export function useSaveDescription() {
         await col.create({ codename: write.codename, ...write.values })
       } else if (write.kind === 'update') {
         await col.update(write.id, write.values)
-      } else if (write.kind === 'delete') {
-        await col.delete(write.id)
       }
     },
     // After a refusal too: another admin's change is the likely reason, and the page must show it.

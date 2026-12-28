@@ -32,6 +32,7 @@ const read = (over: object) => ({
   data: undefined,
   isLoading: false,
   error: null,
+  errorUpdateCount: 0,
   refetch,
   ...over,
 })

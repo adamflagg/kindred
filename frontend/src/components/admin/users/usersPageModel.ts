@@ -289,12 +289,12 @@ type OverrideValues = Partial<Omit<OverrideRow, 'id' | 'codename'>>
 export type OverrideWrite =
   | { kind: 'create'; codename: string; values: OverrideValues }
   | { kind: 'update'; id: string; values: OverrideValues }
-  | { kind: 'delete'; id: string }
   | { kind: 'none' }
 
 /**
  * One edit of a permission's name or its description. Blank, or the default itself, goes back to the
- * default (Review Focus 2). The other field is left alone, and the row goes with its last override.
+ * default (Review Focus 2). The other field is left alone. The row is never deleted: this list can be
+ * old, and another admin may have filled the other field since.
  */
 export function overrideWriteFor(
   { entry, override }: Pick<MergedPermission<RegistryEntry>, 'entry' | 'override'>,
@@ -304,11 +304,7 @@ export function overrideWriteFor(
   const base = field === 'name' ? entry.default_short : entry.description
   const typed = field === 'name' ? tidyName(text) : text.trim()
   const value = typed === base ? '' : typed
-  if (!value) {
-    if (!override?.[field]) return { kind: 'none' }
-    if (!override[field === 'name' ? 'description' : 'name'])
-      return { kind: 'delete', id: override.id }
-  }
+  if (!value && !override?.[field]) return { kind: 'none' }
   const values: OverrideValues = { [field]: value, [`base_${field}`]: value && base }
   // The default name goes with every write but one that would clear the name's own "Default
   // changed": the audit log names the permission by it, and only the page knows it.
