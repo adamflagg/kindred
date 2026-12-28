@@ -2,7 +2,7 @@ import { Home, ListFilter } from 'lucide-react'
 import { useCallback, useMemo, type ReactNode } from 'react'
 
 import type { SessionNamer } from '../../../utils/sessionName'
-import type { ApiAidGridRow } from '../../../types/api-types'
+import type { ApiAidGrid, ApiAidGridRow } from '../../../types/api-types'
 import {
   DataTable,
   type DataColumn,
@@ -16,6 +16,7 @@ import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
 import { OriginMark } from '../marks/RequestMarks'
+import { notRecordedCsv } from '../shell/AwardsNotRecorded'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
@@ -40,6 +41,7 @@ import { acceptedTarget, type TickAction } from './ticks'
 import {
   cmChip,
   countWords,
+  FOOTER_NOT_RECORDED,
   footerWords,
   GRID_COLUMNS,
   moneyTotal,
@@ -123,6 +125,8 @@ interface RequestsGridProps {
   readonly figure?: SeasonFigure | null | undefined
   /** The Round filter the rows are narrowed to (ColumnContext.round). */
   readonly round?: RoundFilter | null | undefined
+  /** The read, for a season whose requests were never recorded (question 286): the footer counts "—", the file says why. */
+  readonly notRecorded?: Pick<ApiAidGrid, 'year' | 'requests_recorded'> | undefined
   /** Names the season's sessions (`aidTinyNamer`), so two that share a tiny name read apart. Stable (useMemo). */
   readonly sessionOf?: SessionNamer | undefined
 }
@@ -131,6 +135,7 @@ const requestKey = (row: ApiAidGridRow) => row.request_id
 /** Searched beside the shown names (D27; Q-L2): the family name, though no column shows it, and the ids. */
 const searchExtra = (row: ApiAidGridRow) => [row.family_name, row.household_cm_id, row.person_cm_id]
 const footer = (rows: readonly ApiAidGridRow[]) => footerWords(viewCount(rows))
+const footerNotRecorded = () => FOOTER_NOT_RECORDED
 const groupCount = (rows: readonly ApiAidGridRow[]) => countWords(viewCount(rows))
 const asMoney = (value: CellValue) => (typeof value === 'number' ? value : null)
 /** The amber "pending $450" drawn in R3, as its own CSV column (M16; §11). */
@@ -538,7 +543,9 @@ export function RequestsGrid({
   figure,
   round = null,
   sessionOf,
+  notRecorded,
 }: RequestsGridProps) {
+  const footerWordsOf = notRecorded === undefined ? footer : footerNotRecorded
   const columns = useMemo(
     () =>
       buildColumns(
@@ -613,7 +620,7 @@ export function RequestsGrid({
       searchWidth={searchWidth}
       nowrapHeaders
       footerSpan={columns.findIndex((c) => c.key === 'session') + 1}
-      footerTitle={footer}
+      footerTitle={footerWordsOf}
       csvMenu={csvMenu}
       toolbarStatus={toolbarStatus}
       onCsvDownload={onCsvDownload}
@@ -633,9 +640,14 @@ export function RequestsGrid({
       onSelectedChange={onSelectedChange}
       onMatchingChange={onMatchingChange}
       onFoldedChange={onFoldedChange}
-      footerLabel={footer}
+      footerLabel={footerWordsOf}
       groupCount={groupCount}
-      emptyText="No requests in this view."
+      csvAppend={notRecorded === undefined ? undefined : notRecordedCsv(notRecorded)}
+      emptyText={
+        notRecorded === undefined
+          ? 'No requests in this view.'
+          : `Not recorded for ${String(notRecorded.year)}.`
+      }
     />
   )
 }

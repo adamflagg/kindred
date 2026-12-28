@@ -13,6 +13,7 @@ import { downloadCsv } from '../../../utils/csvExport'
 import { GRID_ROWS } from '../requests/gridFixtures'
 import {
   GRANTS,
+  LIAM_SOLE_CAMPER,
   NEVER_APPLIED_HOUSEHOLD,
   RILEY_APPLIED_ELSEWHERE,
   RILEY_COMMITMENT,
@@ -637,6 +638,75 @@ describe('Grants › Register (§8.2)', () => {
       'title',
       '9 grants shown · 3 not counted (1 reversed, 1 waiting for its camper, 1 a commitment whose camper cancelled)'
     )
+  })
+
+  describe("a season whose requests were never recorded (question 286): nobody can say who didn't apply", () => {
+    const LINE =
+      "Applications and awards for 2023 weren't recorded request by request, so they show as — here."
+
+    beforeEach(() => {
+      shownYear = 2023
+      served = {
+        ...GRANTS,
+        year: 2023,
+        grants: [LIAM_SOLE_CAMPER, NEVER_APPLIED_HOUSEHOLD],
+        needs_camper: [],
+        requests_recorded: false,
+      }
+      vi.mocked(downloadCsv).mockClear()
+    })
+
+    it('draws a dash with the line that explains it, and the total stays', async () => {
+      renderTab()
+      expect(await screen.findByTestId('awards-not-recorded')).toHaveTextContent(LINE)
+      expect(screen.getByRole('link', { name: 'Year over year ›' })).toBeInTheDocument()
+      expect(within(table()).queryByText(/didn't apply/)).toBeNull()
+      for (const row of Array.from(document.querySelectorAll('tbody tr')))
+        expect(within(row as HTMLElement).getAllByRole('cell')[4]).toHaveTextContent('—')
+      // $900 and $900: the household-level line counts as before, and the note still says so.
+      expect(footerCells()).toContain('$1,800')
+      const note = screen.getByText('incl. $900 household')
+      expect(note.closest('td')).toHaveAttribute(
+        'title',
+        'The total counts 1 household-level line ($900)'
+      )
+    })
+
+    it('neither counts nor offers "Didn\'t apply", and an old link to it shows every grant', async () => {
+      renderTab('/aid/grants/register?show=didnt-apply')
+      const choice = await screen.findByRole('button', { name: "Didn't apply —" })
+      expect(choice).toBeDisabled()
+      expect(choice).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true')
+      expect(footerCells()[0]).toBe('2 grants')
+    })
+
+    it('says in the opened row that nobody knows, not that the family has no request', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText('Liam Garcia'))
+      expect(
+        await screen.findByText(
+          "This season's aid requests weren't recorded, so nobody can say whether the family applied: the grant counts."
+        )
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/has no aid request this season/)).toBeNull()
+    })
+
+    it('downloads the dash and the line', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByRole('button', { name: /^Download CSV/ }))
+      const [content] = vi.mocked(downloadCsv).mock.calls[0] ?? []
+      expect(String(content)).not.toContain("didn't apply")
+      expect(String(content)).toContain(LINE)
+      expect(String(content).split('\n')[1]).toContain(',—,')
+    })
+  })
+
+  it('adds no line to a season whose requests are recorded (question 286)', async () => {
+    served = { ...GRANTS, requests_recorded: true }
+    renderTab()
+    expect(await screen.findByRole('button', { name: "Didn't apply 1" })).toBeEnabled()
+    expect(screen.queryByTestId('awards-not-recorded')).toBeNull()
   })
 
   it('puts "Aid request it offsets" just before Amount, and names the program from program_label', async () => {

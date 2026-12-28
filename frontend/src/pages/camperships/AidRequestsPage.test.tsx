@@ -26,6 +26,11 @@ import type {
 } from '../../types/api-types'
 import AidRequestsPage from './AidRequestsPage'
 
+const download = vi.fn()
+vi.mock('../../utils/csvExport', async (importActual) => ({
+  ...(await importActual<typeof import('../../utils/csvExport')>()),
+  downloadCsv: (...args: unknown[]) => download(...args),
+}))
 interface GridResult {
   data: ApiAidGrid | undefined
   isLoading: boolean
@@ -2097,5 +2102,51 @@ describe('a closed season reads as history (CLOSED-SEASONS-DONE)', () => {
     grid = { data: LIVE, isLoading: false, error: null }
     renderAt('/aid/requests')
     expect(screen.queryByTestId('closed-chip')).toBeNull()
+  })
+})
+
+// Question 286: Kindred holds no request of 2018 to 2024, so 0 would be untrue there.
+describe('a season whose requests were never recorded', () => {
+  const LINE =
+    "Applications and awards for 2023 weren't recorded request by request, so they show as — here."
+  const EMPTY: ApiAidGrid = { ...LIVE, year: 2023, rows: [], season_done: true }
+
+  beforeEach(() => {
+    download.mockClear()
+    grid = { data: { ...EMPTY, requests_recorded: false }, isLoading: false, error: null }
+  })
+
+  it('counts nothing: every count in the strip and the footer is a dash, with the line that explains it', () => {
+    renderAt('/aid/requests')
+    expect(screen.getByTestId('awards-not-recorded')).toHaveTextContent(LINE)
+    expect(screen.getByRole('link', { name: 'All —' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Appeals —' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Needs an offer —' })).toBeInTheDocument()
+    expect(screen.getByTestId('closed-chip')).toHaveTextContent('Closed —')
+    expect(screen.getByRole('table').querySelector('tfoot')).toHaveTextContent(
+      '— requests · — families'
+    )
+    expect(screen.getByText('Not recorded for 2023.')).toBeInTheDocument()
+    expect(screen.queryByText('No requests in this view.')).toBeNull()
+  })
+
+  it('downloads the line too', async () => {
+    renderAt('/aid/requests')
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV/ }))
+    expect(String(download.mock.calls[0]?.[0])).toContain(LINE)
+  })
+
+  it('keeps 0 for a season nobody has applied for yet', async () => {
+    grid = {
+      data: { ...EMPTY, season_done: false, requests_recorded: true },
+      isLoading: false,
+      error: null,
+    }
+    renderAt('/aid/requests')
+    expect(screen.getByRole('link', { name: 'All 0' })).toBeInTheDocument()
+    expect(screen.getByText('0 requests · 0 families')).toBeInTheDocument()
+    expect(screen.queryByTestId('awards-not-recorded')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV/ }))
+    expect(String(download.mock.calls[0]?.[0])).not.toContain('recorded')
   })
 })

@@ -81,7 +81,8 @@ export function RequestViewNav({
   lens: RequestLens
   /** The chevron or badge picked; null: the lens alone. */
   stage: RequestViewKey | null
-  /** Each stage's count under the lens; null while the grid loads. */
+  /** Each stage's count under the lens; null while the grid loads, and where the season's requests were never
+   *  recorded (question 286): every count then reads "—", the Closed chip's too. */
   counts: ReadonlyMap<RequestViewKey, ViewCount> | null
   lensCounts: ReadonlyMap<RequestLens, ViewCount> | null
   hrefOf: (view: RequestView) => string
@@ -181,7 +182,9 @@ export function RequestViewNav({
         </span>
         <span ref={groupRef} className={REQUEST_STRIP.exceptions} data-testid="strip-exceptions">
           {onLine.map(badge)}
-          {closed !== null && <ClosedChip count={closed} title={CLOSED_CHIP_TITLE} />}
+          {closed !== null && (
+            <ClosedChip count={counts === null ? null : closed} title={CLOSED_CHIP_TITLE} />
+          )}
           {folded.length > 0 && (
             <FoldedBadges
               count={folded.length}

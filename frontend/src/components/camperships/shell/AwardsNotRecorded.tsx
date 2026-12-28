@@ -21,6 +21,23 @@ export function awardsNotRecordedWords(read: AwardsRead, noRequests = false): st
     : null
 }
 
+/**
+ * Grants' and Requests' answers, as the line above reads them (owner 286): their `requests_recorded` is false only
+ * for a season whose awards were never recorded either. Pass `noRequests` with it.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- the same words, for the lists
+export const requestsRead = (read: {
+  readonly year: number
+  readonly requests_recorded?: boolean | undefined
+}): AwardsRead => ({ year: read.year, awards_recorded: read.requests_recorded })
+
+/** The line at the end of a list's CSV, after a blank one; none where the requests are recorded. */
+// eslint-disable-next-line react-refresh/only-export-components -- the same words, for the lists' files
+export function notRecordedCsv(read: Parameters<typeof requestsRead>[0]): string[][] {
+  const words = awardsNotRecordedWords(requestsRead(read), true)
+  return words === null ? [] : [[], [words]]
+}
+
 /** One line over the figures: why what was given reads "—", and the page that has the season's totals. */
 export function AwardsNotRecorded({
   read,

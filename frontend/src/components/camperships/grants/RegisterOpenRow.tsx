@@ -17,6 +17,7 @@ import {
   APPLIED_ELSEWHERE,
   appliedElsewhere,
   didntApply,
+  didntApplyWhy,
   funderLink,
   sessionWords,
   shareWords,
@@ -36,12 +37,11 @@ const NO_UNMAPPED: ReadonlyArray<{ source_id: string; description: string }> = [
 function noShareWords(
   row: ApiAidGrantRow,
   needsCamper: ReadonlySet<number>,
-  view: AidView
+  view: AidView,
+  recorded: boolean
 ): ReactNode {
   if (appliedElsewhere(row)) return `${APPLIED_ELSEWHERE}.`
-  if (didntApply(row, needsCamper)) {
-    return 'The family has no aid request this season: the grant counts, and offsets nothing.'
-  }
+  if (didntApply(row, needsCamper)) return `${didntApplyWhy(recorded)}.`
   if (row.is_reversed) return 'A reversed line offsets nothing.'
   if (row.kind === 'commitment' && row.cancelled) {
     return 'The camper cancelled: it offsets nothing while the enrollment stays cancelled.'
@@ -74,6 +74,7 @@ export function RegisterOpenRow({
   view,
   needsCamper,
   unmapped = NO_UNMAPPED,
+  recorded = true,
   actions,
   editor,
 }: {
@@ -82,6 +83,8 @@ export function RegisterOpenRow({
   needsCamper: ReadonlySet<number>
   /** The read's unmapped descriptions: where a grantor-less line's description lives in Funders. */
   unmapped?: ReadonlyArray<{ source_id: string; description: string }>
+  /** False: the season's aid requests were never recorded (question 286). */
+  recorded?: boolean
   actions?: ReactNode
   editor?: ReactNode
 }) {
@@ -131,7 +134,7 @@ export function RegisterOpenRow({
         <div className={MIDDLE} data-panel="offsets">
           <div className={KIT_PANEL_HEAD}>Aid request it offsets</div>
           {row.requests.length === 0 ? (
-            <div className={KIT_PMETA}>{noShareWords(row, needsCamper, view)}</div>
+            <div className={KIT_PMETA}>{noShareWords(row, needsCamper, view, recorded)}</div>
           ) : (
             row.requests.map((share) => (
               <div key={share.request_id}>

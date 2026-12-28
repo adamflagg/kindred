@@ -62,6 +62,10 @@ import {
 import { camperLabel } from '../../components/camperships/requests/cells'
 import { listOutside, OUTSIDE_FOOTNOTE } from '../../components/camperships/requests/outside'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
+import {
+  AwardsNotRecorded,
+  requestsRead,
+} from '../../components/camperships/shell/AwardsNotRecorded'
 import { LINE_WORDS } from '../../components/camperships/today/todayModel'
 import { PageHead } from '../../kit/PageHead'
 import { EmptyPanel } from '../../kit/States'
@@ -158,6 +162,8 @@ export default function AidRequestsPage() {
   // CLOSED-SEASONS-DONE (owner ruling NG-01): a closed season is history. The server says so (`season_done`) and
   // refuses its writes; here nothing that works is offered, and the strip counts its requests in one Closed chip.
   const closed = grid.data?.season_done === true
+  // Question 286: a season with no request in Kindred, because none was recorded. Its counts are unknown, never 0.
+  const recorded = grid.data?.requests_recorded !== false
   const closedCount = useMemo(
     () => (closed ? (rows ?? []).filter((r) => r.stage?.code === 'closed').length : null),
     [closed, rows]
@@ -201,12 +207,12 @@ export default function AidRequestsPage() {
     [notesListed, definitions.notes.length]
   )
   const counts = useMemo(
-    () => (lensed ? viewCounts(lensed, filters, live) : null),
-    [lensed, filters, live]
+    () => (lensed && recorded ? viewCounts(lensed, filters, live) : null),
+    [lensed, filters, live, recorded]
   )
   const countsByLens = useMemo(
-    () => (rows ? lensCounts(rows, filters, live) : null),
-    [rows, filters, live]
+    () => (rows && recorded ? lensCounts(rows, filters, live) : null),
+    [rows, filters, live, recorded]
   )
   // T6: one Program dropdown, each budget pool a heading over its programs.
   const groups = useMemo(
@@ -645,6 +651,9 @@ export default function AidRequestsPage() {
           />
         }
       />
+      {grid.data !== undefined && (
+        <AwardsNotRecorded read={requestsRead(grid.data)} view={viewState} noRequests />
+      )}
       <RequestViewNav
         lens={lens}
         stage={stage?.key ?? null}
@@ -698,6 +707,7 @@ export default function AidRequestsPage() {
               figure={figure}
               round={round}
               sessionOf={sessionOf}
+              notRecorded={recorded ? undefined : data}
               csvFilename={csvFilename}
               highlighted={highlighted}
               onHighlight={canWork ? walk.onHighlight : onHighlight}
