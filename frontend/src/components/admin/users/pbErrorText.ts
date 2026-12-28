@@ -12,7 +12,7 @@ const text = (v: unknown): string | null =>
  * A refused batch is a 400 "Batch transaction failed." whose real reason (a
  * rule or hook message such as "You can't change your own roles. Ask an
  * admin.") sits at data.requests[i].response.message, and a validation failure
- * (a duplicate slug) at data.<field>.message. Both beat the generic top-level
+ * (a duplicate name) at data.<field>.message. Both beat the generic top-level
  * message.
  */
 export function pbErrorText(err: unknown): string {

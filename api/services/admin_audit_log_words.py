@@ -97,11 +97,14 @@ def _access(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     return f"edited the account {target}"
 
 
-def _roles(entry: AuditLogEntry) -> str:
+def _roles(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     target = entry.target_label or entry.record_id
     if entry.collection == "permission_descriptions":
         return f"{'reset' if entry.action == 'delete' else 'reworded'} the description of {target}"
-    return f"{_DEFINITION.get(entry.action, entry.action)} the {target} role"
+    # Only a deletion lists its holders, and only since the server began to.
+    held_by = detail.get("held_by")
+    held = f", held by {', '.join(_said(name) for name in held_by) or 'no one'}" if isinstance(held_by, list) else ""
+    return f"{_DEFINITION.get(entry.action, entry.action)} the {target} role{held}"
 
 
 def _view_as(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
@@ -220,7 +223,7 @@ def _sentence(entry: AuditLogEntry) -> str:
         case "access":
             return _access(entry, detail)
         case "roles":
-            return _roles(entry)
+            return _roles(entry, detail)
         case "view_as":
             return _view_as(entry, detail)
         case "settings":

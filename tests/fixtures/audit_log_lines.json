@@ -21,6 +21,8 @@
     {"name": "role created", "row": {"type": "roles", "action": "create", "collection": "roles", "target_label": "Development"}, "sentence": "created the Development role"},
     {"name": "role edited", "row": {"type": "roles", "action": "update", "collection": "roles", "target_label": "Development"}, "sentence": "edited the Development role"},
     {"name": "role deleted", "row": {"type": "roles", "action": "delete", "collection": "roles", "target_label": "Development"}, "sentence": "deleted the Development role"},
+    {"name": "role deleted, with its holders", "row": {"type": "roles", "action": "delete", "collection": "roles", "target_label": "Development", "detail": {"held_by": ["Greta Nakagawa", "Jasper Delacroix"]}}, "sentence": "deleted the Development role, held by Greta Nakagawa, Jasper Delacroix"},
+    {"name": "role deleted, held by nobody", "row": {"type": "roles", "action": "delete", "collection": "roles", "target_label": "Development", "detail": {"held_by": []}}, "sentence": "deleted the Development role, held by no one"},
     {"name": "description reworded (create)", "row": {"type": "roles", "action": "create", "collection": "permission_descriptions", "target_label": "financial_aid.view"}, "sentence": "reworded the description of financial_aid.view"},
     {"name": "description reworded (update)", "row": {"type": "roles", "action": "update", "collection": "permission_descriptions", "target_label": "financial_aid.view"}, "sentence": "reworded the description of financial_aid.view"},
     {"name": "description reset (delete)", "row": {"type": "roles", "action": "delete", "collection": "permission_descriptions", "target_label": "financial_aid.view"}, "sentence": "reset the description of financial_aid.view"},

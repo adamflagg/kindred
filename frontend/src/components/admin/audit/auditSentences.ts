@@ -124,7 +124,13 @@ function rolesSentence(entry: AuditEntry): SentencePart[] {
       chip(target),
     ]
   }
-  return [t(`${verb(VERB_DEFINITION, entry.action)} the `), chip(target), t(' role')]
+  const sentence = [t(`${verb(VERB_DEFINITION, entry.action)} the `), chip(target), t(' role')]
+  // Only a deletion lists its holders, and only since the server began to.
+  const heldBy = detailOf(entry)['held_by']
+  if (!Array.isArray(heldBy)) return sentence
+  return heldBy.length
+    ? [...sentence, t(', held by '), b(heldBy.map(str).join(', '))]
+    : [...sentence, t(', held by no one')]
 }
 
 function viewAsSentence(entry: AuditEntry): SentencePart[] {

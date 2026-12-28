@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -290,6 +291,45 @@ func TestRecordWritesAreAudited(t *testing.T) {
 				expect(t, row, map[string]string{"action": "delete", "target_label": "Registrar"})
 				if before := audittest.JSON(t, row, "before"); before["name"] != "Registrar" || before["permissions"] == nil {
 					t.Errorf("before = %v, want the whole role", before)
+				}
+			},
+		},
+		{
+			// The links go with the role and get no rows of their own, so this is
+			// the only place that says who had it.
+			Name: "deleting a role names everybody who held it", Method: http.MethodDelete,
+			URL: "/api/collections/roles/records/" + registrar,
+			TestAppFactory: func(t testing.TB) *tests.TestApp {
+				app := factory(t)
+				createUser(t, app, taylorID, "taylor.kim@example.com", "", false, nil)
+				pilar := createUser(t, app, "", "pilar.birdsong@example.com", "Pilar Birdsong", false, nil)
+				for _, userID := range []string{samID, taylorID, pilar.Id} {
+					saveRecord(t, app, "user_roles", "", map[string]any{"user": userID, "role": registrar})
+				}
+				return app
+			},
+			BeforeTestFunc: as("admin"), Headers: headers,
+			ExpectedStatus: 204,
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				row := onlyRow(t, app, audit.TypeRoles)
+				want := []any{"Pilar Birdsong", "Sam Patel", "taylor.kim@example.com"}
+				if detail := audittest.JSON(t, row, "detail"); !reflect.DeepEqual(detail["held_by"], want) {
+					t.Errorf("held_by = %v, want %v", detail["held_by"], want)
+				}
+				if links, _ := app.FindAllRecords("user_roles"); len(links) != 0 {
+					t.Errorf("%d links are left, want none", len(links))
+				}
+			},
+		},
+		{
+			Name: "deleting a role nobody held says so", Method: http.MethodDelete,
+			URL:            "/api/collections/roles/records/" + registrar,
+			TestAppFactory: factory, BeforeTestFunc: as("admin"), Headers: headers,
+			ExpectedStatus: 204,
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				detail := audittest.JSON(t, onlyRow(t, app, audit.TypeRoles), "detail")
+				if held, ok := detail["held_by"].([]any); !ok || len(held) != 0 {
+					t.Errorf("held_by = %v, want an empty list", detail["held_by"])
 				}
 			},
 		},

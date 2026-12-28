@@ -67,7 +67,7 @@ func isViewAsStandIn(record *core.Record) bool {
 var accessCollections = map[string]string{
 	usersCollection:               TypeAccess,
 	core.CollectionNameSuperusers: TypeAccess,
-	"roles":                       TypeRoles,
+	rolesCollection:               TypeRoles,
 	"user_roles":                  TypeAccess,
 	"permission_descriptions":     TypeRoles,
 }

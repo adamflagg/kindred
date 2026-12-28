@@ -195,15 +195,38 @@ describe('RoleDrawer', () => {
     expect(screen.queryByText(/^System$/)).not.toBeInTheDocument()
   })
 
-  it('locks a system role slug and offers no delete', async () => {
+  it('lets every role be deleted, after naming who loses it', async () => {
     renderRoleDrawer('r-bunk')
     await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
-    expect(screen.getByLabelText('Slug')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /Delete this role/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/System roles can be edited but not deleted/)).toBeInTheDocument()
+    expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/system/i)
+    await userEvent.click(screen.getByRole('button', { name: /Delete this role/ }))
+    expect(
+      screen.getByText('Delete Bunking Staff? Emma Johnson, Liam Garcia will lose it.')
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete role' }))
+    expect(remove).toHaveBeenCalledWith('r-bunk')
   })
 
-  it('asks before deleting a non-system role, inside the drawer', async () => {
+  it.each(['r-bunk', 'r-exec', null])('shows no slug to type (%s)', async (roleId) => {
+    renderRoleDrawer(roleId)
+    if (roleId) await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    expect(screen.getByTestId('role-drawer')).not.toHaveTextContent(/slug/i)
+  })
+
+  it('a renamed role keeps the slug it was made with', async () => {
+    renderRoleDrawer('r-bunk')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
+    await userEvent.type(screen.getByLabelText('Name'), ' Team')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(update).toHaveBeenCalledTimes(1)
+    const [id, form] = update.mock.calls[0] as [string, Record<string, unknown>]
+    expect(id).toBe('r-bunk')
+    expect(form).toMatchObject({ name: 'Bunking Staff Team' })
+    expect(form).not.toHaveProperty('slug')
+  })
+
+  it('asks before deleting a role, inside the drawer', async () => {
     const { invalidate, onClose } = renderRoleDrawer('r-fin')
     await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
     await userEvent.click(screen.getByRole('button', { name: /Delete this role/ }))
@@ -233,26 +256,38 @@ describe('RoleDrawer', () => {
     expect(remove).not.toHaveBeenCalled()
   })
 
-  it('new role derives the slug from the name until edited, then creates', async () => {
+  it('a new role takes its slug from the name', async () => {
     const { onCreated } = renderRoleDrawer(null)
     expect(screen.getByRole('button', { name: 'Create role' })).toBeDisabled()
+    expect(screen.getByTestId('role-footer')).toHaveTextContent('Give it a name')
     await userEvent.type(screen.getByLabelText('Name'), 'Office Staff')
-    expect(screen.getByLabelText('Slug')).toHaveValue('office-staff')
-    expect(screen.getByRole('button', { name: 'Create role' })).toBeEnabled()
-    await userEvent.type(screen.getByLabelText('Slug'), 'x')
-    await userEvent.type(screen.getByLabelText('Name'), 's')
-    expect(screen.getByLabelText('Slug')).toHaveValue('office-staffx')
     await userEvent.click(screen.getByRole('checkbox', { name: /Google Sheets export/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Office Staffs',
-        slug: 'office-staffx',
-        permissions: ['sheets.export'],
-        is_system: false,
-      })
-    )
+    expect(create).toHaveBeenCalledWith({
+      name: 'Office Staff',
+      slug: 'office-staff',
+      description: '',
+      permissions: ['sheets.export'],
+      is_system: false,
+    })
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('r-new'))
+  })
+
+  // Nobody sees the slug, so an error about it would be one nobody could fix.
+  it.each([
+    ['Hiring Team', 'hiring-team-2'], // free as a name: the role that had it was renamed
+    ['Finance', 'finance-3'],
+    ['日本', 'role'],
+  ])('gives a new role "%s" a slug no other role has', async (name, slug) => {
+    renderRoleDrawer(null, {
+      mutate: (p) => {
+        p.data.roles.find((r) => r.id === 'r-empty')!.name = 'Recruiters'
+        p.data.roles.push({ ...p.data.roles[2]!, id: 'r-fin2', name: 'Money', slug: 'finance-2' })
+      },
+    })
+    await userEvent.type(screen.getByLabelText('Name'), name)
+    await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name, slug }))
   })
 
   it('keeps the editor and says so when a save fails', async () => {
