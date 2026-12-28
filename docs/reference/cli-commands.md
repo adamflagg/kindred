@@ -69,12 +69,6 @@ Three-phase AI pipeline, run directly for debugging. The Go sync does not call t
 FastAPI's `POST /api/internal/process-requests` (guarded by the shared `INTERNAL_API_SECRET`), which runs the same pipeline. Processes the
 AI-assisted fields (bunk_with, not_bunk_with, bunking_notes, internal_notes).
 
-### Sync Sibling Relationships
-```bash
-uv run python scripts/sync/sync_sibling_relationships.py
-```
-Syncs sibling data from CampMinder to establish family relationships.
-
 ### Refill a Development Database
 ```bash
 uv run python scripts/setup/seed_from_prod.py
@@ -135,18 +129,6 @@ uv run python tests/unit/sync/audit_tests.py
 Analyzes the test suite and categorizes tests by CI suitability.
 
 ## Database Management
-
-### Reset and Migrate
-```bash
-./scripts/reset_and_migrate.sh
-```
-Resets database to clean state and runs all migrations.
-
-### Reset Migrations Only
-```bash
-./scripts/reset_migrations.sh
-```
-Clears migration history (useful for consolidating migrations).
 
 ### Full System Reset
 ```bash
@@ -289,9 +271,6 @@ docker compose logs -f
 ```bash
 # Regular maintenance
 uv run python scripts/db/force_wal_checkpoint.py
-
-# After major changes
-./scripts/reset_and_migrate.sh
 ```
 
 ## Environment Variables

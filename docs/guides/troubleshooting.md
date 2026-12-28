@@ -3,10 +3,8 @@
 Common issues and solutions for Kindred.
 
 > **Partly obsolete (checked 2026-10-15).** Several sections predate the Go sync layer and the
-> uv toolchain, and name scripts and paths that no longer exist: `scripts/sync/sync_01_*.py`,
-> `scripts/sync/sync_all_layers.py`, `scripts/sync/sync_bunk_requests.py`, `scripts/check/*`,
-> `scripts/fix*`, `scripts/diagnostic_tool_v2.py`, `scripts/restore_from_scenario.py`,
-> `scripts/backup.sh`, `state/` and `logs/*.log`. CampMinder sync runs in PocketBase
+> uv toolchain, and name scripts and paths that no longer exist: `scripts/check/*`, `scripts/fix*`,
+> `scripts/diagnostic_tool_v2.py`, `scripts/restore_from_scenario.py`, `scripts/backup.sh`, `state/` and `logs/*.log`. CampMinder sync runs in PocketBase
 > (`pocketbase/sync/`), triggered from Manage › Sync or `/api/custom/sync/*`, and logs to the
 > container's stdout. The sections below that still name those files are kept as history.
 
@@ -49,9 +47,6 @@ uv sync
 ```bash
 # Check .env file exists and has credentials
 grep CAMPMINDER .env
-
-# Clear cached token
-rm ~/.campminder_token_cache.json
 
 # Test the Go sync's CampMinder connection (a user token with bunking.manage)
 curl "http://localhost:8090/api/custom/sync/test-connection" -H "Authorization: $TOKEN"
@@ -173,14 +168,6 @@ tail -f logs/solver.log
 
 ## Common Error Messages
 
-### "Token validation failed"
-**Cause**: Expired or invalid CampMinder token  
-**Fix**: 
-```bash
-rm ~/.campminder_token_cache.json
-uv run python scripts/sync/sync_01_persons.py
-```
-
 ### "UNIQUE constraint failed"
 **Cause**: Trying to insert duplicate record  
 **Fix**: 
@@ -251,18 +238,6 @@ cp -r backups/latest/pb_data/* pocketbase/pb_data/
 docker compose up -d
 ```
 
-### Fix Corrupted State
-```bash
-# Backup current state
-cp -r state/ state_backup_$(date +%Y%m%d)
-
-# Remove corrupted state files
-rm state/sync_*.json
-
-# Re-run sync from beginning
-uv run python scripts/sync/sync_all_layers.py
-```
-
 ### Recover Lost Assignments
 ```bash
 # Check audit log
@@ -279,7 +254,6 @@ uv run python scripts/restore_from_scenario.py --scenario-id [ID]
 ```bash
 # Standard debugging (AI prompts, resolution details)
 export LOG_LEVEL=DEBUG
-uv run python scripts/sync/sync_01_persons.py
 
 # Very verbose debugging (API params, SDK internals). --dry-run writes nothing, but still calls the
 # paid AI for every unprocessed answer; add --test-limit N to read only a few
@@ -349,18 +323,6 @@ df -h
 - Docker logs: `docker compose logs [service]`
 
 ## Enhanced Request System Issues
-
-### Bunk Requests Sync Errors
-
-#### Missing Methods Error
-```text
-ERROR - Failed to collect requests from row: 'BunkRequestsSync' object has no attribute 'has_prior_year_continuity'
-```
-**Solution**: Update sync script to latest version with all required methods:
-```bash
-git pull
-uv run python scripts/sync/sync_bunk_requests.py
-```
 
 ### Request Review Issues
 

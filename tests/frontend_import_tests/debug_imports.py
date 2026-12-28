@@ -163,8 +163,6 @@ class ImportTracer:
         mock_modules = {
             "pocketbase": Mock(),
             "pocketbase.Client": Mock(),
-            "campminder": Mock(),
-            "campminder.client": Mock(CampMinderClient=Mock, load_config_from_file=Mock(return_value=Mock())),
             "openai": Mock(),
             "anthropic": Mock(),
             "ollama": Mock(),

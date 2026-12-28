@@ -87,7 +87,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["bunking*", "campminder*", "config*", "scripts*"]
+include = ["bunking*", "config*", "scripts*"]
 exclude = ["tests*", "docs*", "htmlcov*"]
 
 [tool.ruff]
@@ -145,7 +145,7 @@ markers = [
 # Note: Performance profiling scripts should be excluded with --ignore when needed
 
 [tool.coverage.run]
-source = ["scripts/sync", "bunking"]
+source = ["bunking"]
 omit = [
     "*/test/*",
     "*/tests/*",
