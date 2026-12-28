@@ -55,6 +55,7 @@ from .breakdown_calculator import calculate_percentage, compute_registration_bre
 from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
     AGE_BAND_KEYS,
+    abroad_towns,
     count_binary_fallbacks,
     extract_age_band,
     extract_city,
@@ -554,14 +555,15 @@ class RegistrationService:
     ) -> list[CityBreakdown]:
         """Compute city breakdown from enrolled persons.
 
-        Uses persons.normalized_city (set by normalize_geographic sync)
-        with fallback to raw persons.address_city. Counts unique enrolled
+        Uses persons.normalized_city (set by normalize_geographic sync, and by
+        home_towns.py for a camper it hasn't named yet). Counts unique enrolled
         persons instead of per-session rows from normalized_mappings.
         Returns all cities sorted by count (descending).
         """
         stats = compute_registration_breakdown(person_ids, persons, extract_city)
+        abroad = abroad_towns(person_ids, persons)
         return [
-            CityBreakdown(city=c, count=st.count, percentage=calculate_percentage(st.count, total))
+            CityBreakdown(city=c, count=st.count, percentage=calculate_percentage(st.count, total), abroad=c in abroad)
             for c, st in sorted(((k, v) for k, v in stats.items() if k), key=lambda x: -x[1].count)
         ]
 

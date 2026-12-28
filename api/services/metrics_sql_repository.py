@@ -25,6 +25,7 @@ from bunking.session_fees import (
 )
 from bunking.session_lineage import SCOPE_TYPES
 
+from .home_towns import HouseholdAddress, NamedTown, has_no_name_yet, name_towns, set_countries
 from .metrics_repository import (
     ADDITIONAL_ADULTS_FIELD,
     APPLICATION_FORM_FIELDS,
@@ -229,11 +230,26 @@ class MetricsSQLRepository:
         preferred_name, age and address_state feed the drill-down list and CSV; so do
         birthdate (Age), primary_childhood_household (Zip) and parent_names
         (Caregivers, parsed from its stored JSON). Blank strings read as None so the
-        drill-down's ``??`` fallbacks apply.
+        drill-down's ``??`` fallbacks apply. Each also has `address_country`, and a town
+        for a camper the nightly hasn't named yet (home_towns.py).
         """
         # PERSON_FIELDS is a constant of column names, never input.
         rows = self._query(f"SELECT {', '.join(PERSON_FIELDS)} FROM persons WHERE year = ?", (year,))
-        return {int(r["cm_id"]): SimpleNamespace(**_person_fields(r)) for r in rows}
+        persons = {int(r["cm_id"]): SimpleNamespace(**_person_fields(r)) for r in rows}
+        households = self._query("SELECT id, billing_city, billing_country FROM households WHERE year = ?", (year,))
+        set_countries(
+            persons.values(),
+            {h["id"]: HouseholdAddress(h["billing_city"] or "", h["billing_country"] or "") for h in households},
+        )
+        if any(has_no_name_yet(p) for p in persons.values()):
+            towns = self._query(
+                """SELECT DISTINCT original_value, address_state, address_country, normalized_value
+                   FROM normalized_mappings WHERE year = ? AND category = 'city'
+                   ORDER BY original_value, normalized_value""",
+                (year,),
+            )
+            name_towns(persons.values(), [NamedTown(*(value or "" for value in town)) for town in towns])
+        return persons
 
     async def fetch_drilldown_households(self, year: int) -> dict[str, DrilldownHousehold]:
         """Each household's CampMinder id and billing postal code this season, keyed by its PocketBase id.

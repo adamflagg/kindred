@@ -80,6 +80,8 @@ export interface CityBreakdown {
   city: string
   count: number
   percentage: number
+  /** Every camper of this town lives outside the US */
+  abroad?: boolean
 }
 
 export interface SynagogueBreakdown {
@@ -166,6 +168,8 @@ export interface RetentionByCity {
   base_count: number
   returned_count: number
   retention_rate: number
+  /** Every camper of this town lives outside the US */
+  abroad?: boolean
 }
 
 export interface RetentionBySynagogue {
@@ -356,6 +360,8 @@ export interface FirstSummerYearEnrollment {
 export interface CityEnrollment {
   city: string
   count: number
+  /** Every camper of this town lives outside the US */
+  abroad?: boolean
 }
 
 export interface SchoolEnrollment {

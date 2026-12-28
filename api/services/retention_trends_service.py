@@ -40,6 +40,7 @@ from .breakdown_calculator import compute_breakdown, compute_registration_breakd
 from .camp_calendar import get_camp_today
 from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
+    abroad_towns,
     count_binary_fallbacks,
     exclude_aged_out_persons,
     extract_city,
@@ -442,8 +443,9 @@ class RetentionTrendsService:
             ]
 
             city_stats = compute_registration_breakdown(person_ids, persons, extract_city)
+            abroad = abroad_towns(person_ids, persons)
             city_breakdown = [
-                CityEnrollment(city=c, count=s.count)
+                CityEnrollment(city=c, count=s.count, abroad=c in abroad)
                 for c, s in sorted(((k, v) for k, v in city_stats.items() if k), key=lambda x: -x[1].count)
             ]
 

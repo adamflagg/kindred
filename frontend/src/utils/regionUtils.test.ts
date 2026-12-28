@@ -106,6 +106,33 @@ describe('classifyCity', () => {
   })
 })
 
+describe('a town abroad that shares a California name', () => {
+  // The server says so: by its name alone, Dublin in Ireland is the Dublin in the East Bay
+  const share = { percentage: 50 }
+
+  it('is International, and the one in California keeps its region', () => {
+    expect(
+      aggregateCityCountsByRegion([
+        { city: 'Dublin', count: 2, ...share, abroad: true },
+        { city: 'Dublin, CA', count: 1, ...share, abroad: false },
+      ]).map(({ region, count }) => [region, count])
+    ).toEqual([
+      ['International', 2],
+      ['eastBay', 1],
+    ])
+  })
+
+  it('is International on Retention and in the Trends too', () => {
+    const [retained] = aggregateCityRetentionByRegion([
+      { city: 'Dublin', base_count: 2, returned_count: 1, retention_rate: 0.5, abroad: true },
+    ])
+    const [enrolled] = aggregateCityEnrollmentByRegion([{ city: 'Fresno', count: 1, abroad: true }])
+
+    expect(retained?.region).toBe('International')
+    expect(enrolled?.region).toBe('International')
+  })
+})
+
 describe('REGION_DISPLAY_NAMES', () => {
   it('should have display names for all Bay Area regions', () => {
     expect(REGION_DISPLAY_NAMES['marin']).toBe('Marin')

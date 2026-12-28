@@ -8,7 +8,7 @@
 
 import { getCityRegion, CA_CITY_COORDS } from '../data/californiaGeo'
 import { US_CITY_STATES, getLowerStatesMap } from '../data/cityGeo'
-import type { CityBreakdown, RetentionByCity } from '../types/metrics'
+import type { CityBreakdown, CityEnrollment, RetentionByCity } from '../types/metrics'
 
 /** Maps region keys to human-readable display names. */
 export const REGION_DISPLAY_NAMES: Record<string, string> = {
@@ -104,9 +104,12 @@ function parseCityState(city: string): [string, string] {
  *
  * Handles both bare names ("Oakland") and "City, ST" format ("Oakland, CA").
  * Priority: Bay Area sub-region > Other CA > Rest of US > International
+ *
+ * @param abroad - The server says every camper of this town lives abroad. Its name alone can't:
+ *   Dublin in Ireland has the name of the one in the East Bay.
  */
-export function classifyCity(city: string): string {
-  if (!city) return 'International'
+export function classifyCity(city: string, abroad = false): string {
+  if (!city || abroad) return 'International'
 
   const [bareName, stateFromName] = parseCityState(city)
 
@@ -145,7 +148,7 @@ export function aggregateCityCountsByRegion(
 
   const regionCounts = new Map<string, number>()
   for (const item of byCity) {
-    const region = classifyCity(item.city)
+    const region = classifyCity(item.city, item.abroad)
     regionCounts.set(region, (regionCounts.get(region) ?? 0) + item.count)
   }
 
@@ -171,7 +174,7 @@ export function aggregateCityRetentionByRegion(
 
   const regionData = new Map<string, { base: number; returned: number }>()
   for (const item of byCity) {
-    const region = classifyCity(item.city)
+    const region = classifyCity(item.city, item.abroad)
     const existing = regionData.get(region) ?? { base: 0, returned: 0 }
     existing.base += item.base_count
     existing.returned += item.returned_count
@@ -192,13 +195,13 @@ export function aggregateCityRetentionByRegion(
  * Aggregate city enrollment data by region for trends charts.
  */
 export function aggregateCityEnrollmentByRegion(
-  byCity: Array<{ city: string; count: number }>
+  byCity: CityEnrollment[]
 ): Array<{ region: string; count: number }> {
   if (byCity.length === 0) return []
 
   const regionCounts = new Map<string, number>()
   for (const item of byCity) {
-    const region = classifyCity(item.city)
+    const region = classifyCity(item.city, item.abroad)
     regionCounts.set(region, (regionCounts.get(region) ?? 0) + item.count)
   }
 

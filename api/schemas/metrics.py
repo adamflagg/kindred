@@ -107,6 +107,7 @@ class CityBreakdown(BaseModel):
     city: str = Field(description="City name")
     count: int = Field(description="Number of campers")
     percentage: float = Field(description="Percentage of total")
+    abroad: bool = Field(default=False, description="Every camper of this town lives outside the US")
 
 
 class SynagogueBreakdown(BaseModel):
@@ -255,6 +256,7 @@ class RetentionByCity(BaseModel):
     base_count: int = Field(description="Count in base year")
     returned_count: int = Field(description="Count that returned in compare year")
     retention_rate: float = Field(description="Retention rate (0-1)")
+    abroad: bool = Field(default=False, description="Every camper of this town lives outside the US")
 
 
 class RetentionBySynagogue(BaseModel):
@@ -643,6 +645,7 @@ class CityEnrollment(BaseModel):
 
     city: str = Field(description="City name")
     count: int = Field(description="Number of campers")
+    abroad: bool = Field(default=False, description="Every camper of this town lives outside the US")
 
 
 class SchoolEnrollment(BaseModel):

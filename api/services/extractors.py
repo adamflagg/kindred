@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from bunking.gender_identity import NOT_GIVEN, gender_label, has_identity_answer
-from bunking.geo_normalizer.normalizer import is_no_answer
+from bunking.geo_normalizer.normalizer import is_no_answer, is_us
 
 # Grade boundaries for retention aged-out logic (spec §8).
 # RETENTION_AGED_OUT_GRADE is the main-camp ceiling (the 10th-grade -> teen bridge);
@@ -102,11 +102,29 @@ def extract_school(person: Any) -> str:
 
 
 def extract_city(person: Any) -> str:
-    """Extract city from person, preferring normalized_city. "TBA" and the like are no town."""
+    """Extract city from person, preferring normalized_city. "TBA" and the like are no town.
+
+    Both metrics repositories fill normalized_city for a camper the nightly hasn't named yet (home_towns.py), so a US
+    town has its state here from the first hour.
+    """
     if normalized := getattr(person, "normalized_city", None):
         return str(normalized)
     typed = getattr(person, "address_city", None) or ""
     return "" if is_no_answer(typed) else typed
+
+
+def abroad_towns(person_ids: Iterable[int], persons: Mapping[int, Any]) -> set[str]:
+    """The towns whose every camper lives abroad, by the name extract_city gives them.
+
+    A town abroad has its bare name ("Dublin"), which California may have too. A name shared with a US camper isn't
+    listed: only a season that never ran through today's Normalize Geo holds a US town without its state.
+    """
+    abroad: set[str] = set()
+    here: set[str] = set()
+    for pid in person_ids:
+        if (person := persons.get(pid)) is not None:
+            (here if is_us(_text(person, "address_country")) else abroad).add(extract_city(person))
+    return abroad - here - {""}
 
 
 def extract_synagogue(person: Any) -> str:
