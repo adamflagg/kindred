@@ -185,6 +185,20 @@ describe('when the session has ended', () => {
     expect(goToLogin).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a new sign-in when the answer refuses the one before it', async () => {
+    const signedInAgain = tokenExpiring(7200)
+    globalThis.fetch = () => {
+      pb.authStore.save(signedInAgain, null) // another tab, while this answer was on its way
+      return Promise.resolve(new Response('{}', { status: 401 }))
+    }
+    pb.authStore.save(tokenExpiring(3600), null)
+
+    await expect(pb.collection('persons').getFullList()).rejects.toMatchObject({ status: 401 })
+
+    expect(pb.authStore.token).toBe(signedInAgain)
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
   // What the server answers a sign-in ended early (pocketbase/rbac/dead_token.go).
   describe('says whether a change was cut off', () => {
     const persons = () => pb.collection('persons')

@@ -29,6 +29,10 @@ export const pb = new PocketBase(getApiUrl()) as TypedPocketBase
 // PocketBase's collection-level cancellation conflicts with refetch behavior
 pb.autoCancellation(false)
 
+// The SDK would sign out on every 401. afterSend below decides instead: a late answer to an
+// earlier sign-in must not end the one another tab has made since.
+pb.autoClearAuthStore(DISABLE_AUTH)
+
 // Function to authenticate as admin in bypass mode
 // Uses _superusers collection (PocketBase 0.23.0+ pattern, replacing deprecated pb.admins)
 export async function authenticateBypassMode(): Promise<boolean> {
@@ -172,6 +176,8 @@ pb.authStore.onChange((token) => {
 pb.afterSend = function (response: Response, data: unknown, options?: SendOptions) {
   if (!DISABLE_AUTH && response.status === 401) {
     if (!isSignInUrl(response.url)) noteUnsavedChange(options?.method)
+    const sentToken = options?.headers?.['Authorization'] ?? ''
+    if (pb.authStore.token && pb.authStore.token !== sentToken) return data
     // Clear auth and redirect
     pb.authStore.clear()
     goToLogin()
