@@ -94,8 +94,8 @@ def _served() -> AsyncMock:
     repo.fetch_persons.return_value = {
         pid: SimpleNamespace(
             cm_id=pid,
-            first_name="Emma",
-            last_name="Johnson",
+            first_name="Pilar",
+            last_name="Birdsong",
             grade=5,
             gender="F",
             gender_identity_name="",
@@ -185,6 +185,19 @@ async def test_a_failed_read_of_the_charges_is_an_error_as_on_the_page() -> None
         await DrilldownService(repo).get_attendees_for_breakdown(
             OLDER, "cancellation_total", "all", session_types=CAMP, status_filter=CANCELLED_STATUSES
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("breakdown", ["cancellation_was_applied", "cancellation_re_enrolled"])
+async def test_a_list_with_nobody_on_it_needs_no_charges(breakdown: str) -> None:
+    """Others in the season cancelled or are enrolled, but none of them is on this list."""
+    repo = _served()
+    repo.fetch_status_history.side_effect = lambda year, old_status=None, new_statuses=(): []
+    repo.fetch_first_charges.side_effect = RuntimeError("charges unavailable")
+    rows = await DrilldownService(repo).get_attendees_for_breakdown(
+        OLDER, breakdown, "true", session_types=CAMP, status_filter=CANCELLED_STATUSES
+    )
+    assert rows == []
 
 
 @pytest.mark.asyncio

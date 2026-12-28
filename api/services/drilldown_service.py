@@ -592,7 +592,9 @@ class DrilldownService:
             season_year=year,
         )
 
-        applied_days = await self._applied_days(year, filtered_attendees) if cancellations_list else None
+        applied_days = (
+            await self._applied_days(year, filtered_attendees, filtered_attendees) if cancellations_list else None
+        )
 
         # Deduplicate for person-level breakdowns
         person_attendee_groups: dict[int, list[Any]] | None = None
@@ -635,8 +637,11 @@ class DrilldownService:
             applied_days=applied_days,
         )
 
-    async def _applied_days(self, year: int, records: list[Any]) -> AppliedDays:
-        """The day the Cancellations page counts each of these records from, so its lists show that day."""
+    async def _applied_days(self, year: int, records: list[Any], rows: list[Any]) -> AppliedDays:
+        """The day the Cancellations page counts from, for every one of ``records`` whose camper is in ``rows``, so its
+        lists show that day. A list with nobody on it reads nothing."""
+        people = {row.person_id for row in rows}
+        records = [record for record in records if record.person_id in people]
         if not records:
             return {}
         page = CancellationService(self.repo)
@@ -1749,7 +1754,7 @@ class DrilldownService:
             sessions,
             person_attendee_groups=cancelled_groups,
             enrolled_attendee_groups=enrolled_attendee_groups,
-            applied_days=await self._applied_days(year, cancelled_attendees),
+            applied_days=await self._applied_days(year, cancelled_attendees, matching),
         )
 
     async def _handle_cancellation_re_enrolled(
@@ -1815,5 +1820,5 @@ class DrilldownService:
             persons,
             sessions,
             person_attendee_groups=enrolled_groups,
-            applied_days=await self._applied_days(year, filtered_enrolled),
+            applied_days=await self._applied_days(year, filtered_enrolled, matching),
         )
