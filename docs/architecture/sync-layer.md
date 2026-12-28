@@ -340,8 +340,8 @@ Unified processor for all 5 bunk request field types:
 **Entry point**: `process_requests.py`
 
 ```bash
-# Run via Go API (recommended - handles auth)
-curl -X POST "http://localhost:8090/api/custom/sync/process-requests?session=1"
+# Run via Go API (recommended; TOKEN is an administrator's user token)
+curl -X POST "http://localhost:8090/api/custom/sync/process-requests?session=1" -H "Authorization: $TOKEN"
 
 # Run directly via Python (for debugging)
 uv run python -m bunking.sync.bunk_request_processor.process_requests \

@@ -74,14 +74,18 @@ func allSyncRoutes(t *testing.T) []syncRoute {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pattern := regexp.MustCompile(`e\.Router\.([A-Z]+)\("(/api/custom/sync/[^"]+)"`)
+	pattern := regexp.MustCompile(`e\.Router\.(\w+)\(\s*"(/api/custom/sync/[^"]+)"`)
 	found := pattern.FindAllStringSubmatch(string(src), -1)
 	routes := make([]syncRoute, 0, len(found))
 	for _, m := range found {
 		routes = append(routes, syncRoute{m[1], strings.Replace(m[2], "{id}", "none", 1)})
 	}
-	if len(routes) < 40 {
-		t.Fatalf("found only %d sync routes in api.go; the pattern no longer matches", len(routes))
+	// Every call on the router but Bind registers a route: one written another way fails here
+	// instead of going unchecked.
+	calls := regexp.MustCompile(`e\.Router\.\w+\(`).FindAllString(string(src), -1)
+	calls = slices.DeleteFunc(calls, func(call string) bool { return call == "e.Router.Bind(" })
+	if len(routes) < 40 || len(routes) != len(calls) {
+		t.Fatalf("read %d sync routes out of the %d api.go registers; the pattern misses some", len(routes), len(calls))
 	}
 	return routes
 }

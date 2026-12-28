@@ -148,7 +148,7 @@ describe('plainSyncRefusal', () => {
     'Google Sheets export is not enabled',
     'Queued sync not found',
     'No sync currently running',
-    'Only an administrator can force a rebuild of bunk requests.',
+    'Only an administrator can start or stop this sync.',
     "The requested resource wasn't found.",
     'Hourly sync already in progress',
     'CSV file exceeds maximum size of 50MB',
