@@ -76,8 +76,8 @@ Input: "Neg request: Sofia Petrov. They are still friends. Maya has a harder tim
 Output: 1 not_bunk_with "Sofia Petrov", parse_notes: "friendship dynamics - harder to make new friends when together"
 
 Example 3 - Staff recommendation for separation:
-Input: "Counselors recommend he NOT be bunked with Lucas Wright or Ben Goldstein and would greatly benefit from being bunked with a younger and different group"
-Output: 3 requests - 2 not_bunk_with (Lucas Wright, Ben Goldstein), 1 age_preference (age_direction="younger")
+Input: "Counselors recommend he NOT be bunked with Lucas Wright or Felix Gyamfi and would greatly benefit from being bunked with a younger and different group"
+Output: 3 requests - 2 not_bunk_with (Lucas Wright, Felix Gyamfi), 1 age_preference (age_direction="younger")
 
 Example 4 - Multi-year progression:
 Input: "'25 bunking - continue to bunk separately from Ava Collins. See '24 notes."
