@@ -116,8 +116,9 @@ const SYNC_DEPENDENT_PREFIXES = [
   'session-stats',
   'session-groups',
   'session-programs',
-  // Manage › Registration's list of the season's sessions.
+  // Manage › Registration's list of the season's sessions, and the same rows as its Copy from last year reads them.
   'admin-sessions',
+  'populate-sessions',
   // Camperships' session-name picker (useAidSessionNames) reads camp_sessions under this prefix.
   'camp-sessions',
   // Campers (Tier 1)

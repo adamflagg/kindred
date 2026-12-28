@@ -51,6 +51,8 @@ function buildQueryClient(sessionCmId = 1001, year = 2025) {
   // Scan-it round 3 #4: PR #1158 added satisfactionPrefix() invalidation;
   // the contract test must seed and assert it so future regressions are caught.
   qc.setQueryData(['satisfaction', sessionCmId, year, null], {})
+  // Compare Scenarios' scores count the resolved requests.
+  qc.setQueryData(['scenario-validation', 'scn-1', sessionCmId, year], {})
   return qc
 }
 
@@ -80,6 +82,12 @@ function isNewSatisfactionStale(qc: QueryClient, sessionCmId = 1001, year = 2025
   // ['satisfaction', sessionCmId, year, scenarioId] via satisfactionPrefix().
   const state = qc.getQueryState(['satisfaction', sessionCmId, year, null])
   return state?.isInvalidated === true
+}
+
+function isCompareScoresStale(qc: QueryClient, sessionCmId = 1001, year = 2025) {
+  return (
+    qc.getQueryState(['scenario-validation', 'scn-1', sessionCmId, year])?.isInvalidated === true
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +184,7 @@ describe('Stage 3a status mutations — must invalidate all-bunk-requests', () =
     expect(isPersonAllBunkRequestsStale(queryClient)).toBe(true)
     expect(isSatisfactionStale(queryClient)).toBe(true)
     expect(isNewSatisfactionStale(queryClient)).toBe(true)
+    expect(isCompareScoresStale(queryClient)).toBe(true)
   })
 
   it('AllCamperRequestsModal status update invalidates all-bunk-requests', () => {
@@ -186,6 +195,7 @@ describe('Stage 3a status mutations — must invalidate all-bunk-requests', () =
     expect(isPersonAllBunkRequestsStale(queryClient)).toBe(true)
     expect(isSatisfactionStale(queryClient)).toBe(true)
     expect(isNewSatisfactionStale(queryClient)).toBe(true)
+    expect(isCompareScoresStale(queryClient)).toBe(true)
   })
 
   it('CreateRequestModal create invalidates all-bunk-requests', () => {
@@ -196,6 +206,7 @@ describe('Stage 3a status mutations — must invalidate all-bunk-requests', () =
     expect(isPersonAllBunkRequestsStale(queryClient)).toBe(true)
     expect(isSatisfactionStale(queryClient)).toBe(true)
     expect(isNewSatisfactionStale(queryClient)).toBe(true)
+    expect(isCompareScoresStale(queryClient)).toBe(true)
   })
 })
 

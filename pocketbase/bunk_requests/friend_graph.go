@@ -3,6 +3,7 @@ package bunkrequests
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 
@@ -10,8 +11,14 @@ import (
 )
 
 // editName is what a staff save of a request is called when it asks FastAPI to clear its caches:
-// EDIT_WRITES in api/constants/sync_job_writes.py, which answers with the friend graphs only.
+// EDIT_WRITES in api/constants/sync_job_writes.py, which clears the friend graphs. Geo's list of
+// who is enrolled goes too, as on every such call, and is read again when next asked for.
 const editName = "bunk_request_edit"
+
+// clearWait is how long one save waits for FastAPI, which answers in milliseconds. Shorter than a
+// finished sync's wait (fastapi.InvalidateTimeout), because staff wait on it, and on every row of a
+// bulk approve.
+const clearWait = time.Second
 
 // staffSaveKey marks, on the record being saved, that staff save it. It is no field of the
 // collection, so PocketBase neither stores it nor sends it.
@@ -25,6 +32,7 @@ const staffSaveKey = "@staff_save"
 // soon as it is. A failed clear is logged and the save stands: the graph is then old until its 15
 // minutes are up. Kindred's own services sign in as a superuser and are left out: Process Requests
 // saves thousands of rows and clears once at its end, and a merge or split clears in its own route.
+// The browser is a superuser too under AUTH_MODE=bypass (local only), so there the 15 minutes apply.
 func clearFriendGraphs(app core.App, clearGraphs func() error) {
 	mark := func(e *core.RecordRequestEvent) error {
 		if !e.HasSuperuserAuth() {
@@ -51,7 +59,7 @@ func clearFriendGraphs(app core.App, clearGraphs func() error) {
 }
 
 func tellFastAPI() error {
-	ctx, cancel := context.WithTimeout(context.Background(), fastapi.InvalidateTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), clearWait)
 	defer cancel()
 	return fastapi.InvalidateCaches(ctx, fastapi.BaseURL(), editName) //nolint:wrapcheck // names the call itself
 }

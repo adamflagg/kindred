@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
@@ -109,5 +110,22 @@ func TestTellFastAPINamesTheEdit(t *testing.T) {
 	}
 	if want := "/api/internal/metrics/cache/invalidate?sync_type=bunk_request_edit"; asked != want {
 		t.Errorf("asked %q, want %q", asked, want)
+	}
+}
+
+// A bulk approve waits for the clear on every row, so an API that hangs must not hold each for long.
+func TestTellFastAPIGivesUpSoon(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer server.Close()
+	defer close(release)
+	t.Setenv("API_URL", server.URL)
+
+	start := time.Now()
+	if err := tellFastAPI(); err == nil {
+		t.Error("no error from an API that never answered")
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("waited %v for an API that hangs, want about %v", took, clearWait)
 	}
 }

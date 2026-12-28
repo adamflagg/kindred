@@ -188,6 +188,7 @@ describe('a completed sync and the reads already on file', () => {
     ["Weekend Setup's unresolved cabin names", queryKeys.lodgingIngestIssues(2026)],
     ["Weekend Setup's cabins with no clear weekend", queryKeys.sessionAttributionQueue(2026)],
     ["Registration's session list", queryKeys.adminSessions(2027)],
+    ["Registration's Copy from last year", ['populate-sessions', 2027]],
     ['who can be picked for a new request', queryKeys.sessionCampers(1000002, 2026)],
     ['who shares a school or town', queryKeys.camperCohorts(1000001, 1000002, 2026)],
   ])('reads %s again', (_what, key) => {
