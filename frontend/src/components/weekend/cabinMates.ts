@@ -10,7 +10,12 @@
  * Whatever plan the caller's roster is for (a scenario or the live one) is the plan this answers for.
  */
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
-import { boardPlacementNamer, cardCodeResolver, occupiedCodes } from './boardLayout'
+import {
+  boardPlacementNamer,
+  cardCodeResolver,
+  occupiedCodes,
+  placementUnitNamer,
+} from './boardLayout'
 import { partyKey } from './partyKey'
 import { indexUnitsByCode } from './unitLevel'
 import { adultWriteInGuests, writeInEntries, writeInOccupantLabel } from './writeIn'
@@ -34,14 +39,19 @@ export interface CabinWriteIn {
   people: number
 }
 
-/** The cabin these codes put someone in, as the board names it; `fallback` when it draws no card for them. */
+/**
+ * Where a write-in is, as its panel says it: the room it was put in and the part of camp, worded as a guest's panel
+ * words theirs. Not the card's name: a house drawn as one card would not say which room. `fallback` when the list
+ * holds no such unit.
+ */
 export function cabinOnBoard(
   codes: readonly string[],
   fallback: string,
   units: LodgingUnitRow[]
 ): string {
-  const boardName = boardPlacementNamer(units)(codes)
-  return boardName === '' ? fallback : boardName
+  const room = placementUnitNamer(units)(codes) || fallback
+  const area = units.find((unit) => codes.includes(unit.code))?.area_name ?? ''
+  return area === '' ? room : `${room} · ${area}`
 }
 
 /** `null` for a guest with no cabin: there is nobody to share with. */
@@ -82,7 +92,7 @@ export function cabinMates(
   }
 
   return {
-    cabin: cabinOnBoard(occupiedCodes(party), unitName, units),
+    cabin: boardPlacementNamer(units)(occupiedCodes(party)) || unitName,
     guests,
     writeIns: [...writeIns.values()],
     people: [...writeIns.values()].reduce((sum, entry) => sum + entry.people, guests.length),

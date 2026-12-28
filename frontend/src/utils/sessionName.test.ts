@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 
 import { namesApart } from './namesApart'
 import { SESSION_NAME_FORMS, seasonSessionNames, sessionName } from './sessionName'
-import type { SessionNameForm } from './sessionName'
+import type { SessionNameForm, TypedSessionName } from './sessionName'
 
 type Row = Readonly<Record<SessionNameForm, string>>
 
@@ -290,6 +290,15 @@ describe('seasonSessionNames', () => {
       'AG 2 (5-6)',
       'AG 2 (7-8)',
     ])
+  })
+
+  it('tells a weekend with a year in front of its name from the plain one', () => {
+    const [dated, plain] = ['2021 Family Camp 6', 'Family Camp 6'].map((name) => ({
+      name,
+      session_type: 'family',
+    })) as [TypedSessionName, TypedSessionName]
+    expect(seasonSessionNames([dated], 'tiny')).toEqual(['FC6'])
+    expect(seasonSessionNames([dated, plain], 'tiny')).toEqual([dated.name, plain.name])
   })
 
   it('goes on to the full name when the short ones are the same too', () => {

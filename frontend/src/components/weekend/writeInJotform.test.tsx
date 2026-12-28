@@ -512,7 +512,7 @@ describe('LodgingBoard — linked write-ins', () => {
     )
   })
 
-  it('names the card the write-in is on: the whole house when it is drawn as one', async () => {
+  it('names the room the write-in is in, as a guest’s panel does, when the house is one card', async () => {
     const written = writtenInto(REQUEST)
     const room = {
       ...unit({ unit_id: 'r1', code: 'juniper-1', name: 'Juniper 1' }),
@@ -532,7 +532,7 @@ describe('LodgingBoard — linked write-ins', () => {
     }
     adultBoard([house, room])
     await userEvent.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
-    expect(screen.getByTestId('write-in-strip').textContent).toBe('Juniper House')
+    expect(screen.getByTestId('write-in-strip').textContent).toBe('Juniper 1 · Cedar Grove')
   })
 
   it('moves the not-placed button off the panel, as a guest’s does', async () => {

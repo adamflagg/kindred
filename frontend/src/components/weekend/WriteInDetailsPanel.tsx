@@ -24,7 +24,7 @@ import { BunkingRequestFold, HousingNeedsFold } from './PartyRequestSections'
 export interface WriteInDetailsPanelProps {
   /** The write-in's occupant name, as the board shows it. */
   name: string
-  /** The cabin it is in, as the board names it. */
+  /** The room it is in and the part of camp (`cabinOnBoard`). */
   cabin: string
   request: BunkingRequest
   requestClose?: boolean
