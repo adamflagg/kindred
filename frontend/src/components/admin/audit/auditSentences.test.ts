@@ -674,6 +674,7 @@ describe('the lines the search is held to', () => {
     sync_names: Record<string, string>
     sync_phases: Record<string, string>
     field_words: Record<string, string>
+    lodging_field_words: Record<string, string>
     base: Partial<AuditEntry>
     lines: Line[]
   }
@@ -713,6 +714,24 @@ describe('the lines the search is held to', () => {
     })
     expect(fieldChanges(line).map((change) => change.field)).toEqual([words])
   })
+
+  it.each(Object.entries(shared.lodging_field_words))(
+    'the lodging field %s reads "%s", in the sentence and beside the values',
+    (field, words) => {
+      const line = entry({
+        collection: 'lodging_units',
+        target_label: 'Ridge A',
+        fields: [field],
+        before: { [field]: 'one' },
+        after: { [field]: 'two' },
+      })
+      expect(sentenceText(describeEntry(line))).toBe(`edited lodging unit Ridge A: ${words}`)
+      expect(fieldChanges(line).map((change) => change.field)).toEqual([words])
+      // Behind the app it keeps the table's own name.
+      const behind = { ...line, type: 'pb_admin' as const }
+      expect(fieldChanges(behind).map((change) => change.field)).toEqual([field])
+    }
+  )
 })
 
 describe('fieldChanges', () => {
@@ -830,6 +849,72 @@ describe('fieldChanges', () => {
         after: 'Google Sheets exports, later.permission',
       },
     ])
+  })
+
+  it('shows a record by its name where the log holds its id', () => {
+    const detail = {
+      record_names: { unit0000000000a: 'Ridge A', unit0000000000b: 'a removed unit' },
+    }
+    const alias = entry({
+      collection: 'lodging_unit_aliases',
+      fields: ['member_units'],
+      before: { member_units: ['unit0000000000a', 'unit0000000000b'] },
+      after: { member_units: ['unit0000000000a'] },
+      detail,
+    })
+    expect(fieldChanges(alias)).toEqual([
+      { field: 'units', before: 'Ridge A, a removed unit', after: 'Ridge A' },
+    ])
+    const moved = entry({
+      collection: 'lodging_units',
+      fields: ['parent_unit'],
+      before: { parent_unit: '' },
+      after: { parent_unit: 'unit0000000000a' },
+      detail,
+    })
+    expect(fieldChanges(moved)).toEqual([{ field: 'parent unit', before: null, after: 'Ridge A' }])
+  })
+
+  it('shows a word that every object has a property of', () => {
+    const note = entry({
+      collection: 'lodging_units',
+      fields: ['notes'],
+      before: { notes: 'constructor' },
+      after: { notes: 'toString' },
+    })
+    expect(fieldChanges(note)).toEqual([
+      { field: 'note', before: 'constructor', after: 'toString' },
+    ])
+  })
+
+  it.each([
+    [1, 0, 'on', 'off'],
+    ['0', '1', 'off', 'on'],
+    [true, false, 'on', 'off'],
+    [null, 1, null, 'on'],
+    // Not a switch's value, so neither side is worded as one.
+    [1, 5, '1', '5'],
+  ])('a setting that is a switch reads on and off: %s to %s', (from, to, before, after) => {
+    const flip = entry({
+      collection: 'config',
+      target_label: 'solver.auto_apply_enabled',
+      fields: ['value'],
+      before: { value: from },
+      after: { value: to },
+      detail: { on_off: true },
+    })
+    expect(fieldChanges(flip)).toEqual([{ field: 'value', before, after }])
+  })
+
+  it('a setting that is a number keeps its 1 and 0', () => {
+    const count = entry({
+      collection: 'config',
+      target_label: 'solver.spare_beds',
+      fields: ['value'],
+      before: { value: 1 },
+      after: { value: 0 },
+    })
+    expect(fieldChanges(count)).toEqual([{ field: 'value', before: '1', after: '0' }])
   })
 
   it('reads the changed fields in the server order', () => {

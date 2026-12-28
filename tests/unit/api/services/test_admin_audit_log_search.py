@@ -29,6 +29,8 @@ from tests.fixtures.pb_projection import project
 SHARED = json.loads((Path(__file__).parents[3] / "fixtures" / "audit_log_lines.json").read_text())
 LINES: list[dict[str, Any]] = SHARED["lines"]
 
+LODGING_TABLES = ("lodging_areas", "lodging_units", "lodging_unit_aliases")
+
 _BLANK: dict[str, Any] = {
     "collection": "",
     "record_id": "",
@@ -87,12 +89,14 @@ class FakePB:
         rows: list[dict[str, Any]],
         sessions: list[dict[str, Any]] | None = None,
         settings: list[dict[str, Any]] | None = None,
+        **lodging: list[dict[str, Any]],
     ) -> None:
         self.tables = {
             "admin_audit_log": FakeTable(rows),
             "camp_sessions": FakeTable(sessions or []),
             "config": FakeTable(settings or []),
             "permission_descriptions": FakeTable([]),
+            **{name: FakeTable(lodging.get(name, [])) for name in LODGING_TABLES},
         }
 
     def collection(self, name: str) -> FakeTable:
@@ -311,6 +315,101 @@ async def test_a_field_is_found_by_the_words_on_screen_and_by_its_own_name(field
     assert await _found(field, FakePB([row | {"fields": field}])) == ["row"]
     # PB Admin lines show the table's own name.
     assert await _found(words, FakePB([row | {"fields": field, "type": "pb_admin", "detail": None}])) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("field", "words"), SHARED["lodging_field_words"].items())
+async def test_a_lodging_field_is_found_by_the_words_on_screen_and_by_its_own_name(field: str, words: str) -> None:
+    [row] = _stored(next(line for line in LINES if line["name"] == "one field of a lodging unit"), "row")
+    for fields in (field, f"{field} sleeps"):
+        assert await _found(words, FakePB([row | {"fields": fields}])) == ["row"]
+        assert await _found(field, FakePB([row | {"fields": fields}])) == ["row"]
+    assert await _found(f"ridge a: {words}", FakePB([row | {"fields": field}])) == ["row"]
+    if words not in field:
+        assert await _found(words, FakePB([row | {"fields": field, "type": "pb_admin"}])) == []
+
+
+def _lodging(collection: str, before: dict[str, Any], after: dict[str, Any], **more: Any) -> dict[str, Any]:
+    line = {"type": "settings", "action": "update", "collection": collection, "fields": " ".join(before)}
+    [row] = _stored({"row": line | {"before": before, "after": after} | more}, "row")
+    return row
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("row", "names"),
+    [
+        (
+            _lodging("lodging_units", {"area": "area0000000000a"}, {"area": "area0000000000b"}),
+            {"area0000000000a": "Ridge", "area0000000000b": "a removed area"},
+        ),
+        (
+            _lodging("lodging_units", {"parent_unit": ""}, {"parent_unit": "unit0000000000a"}),
+            {"unit0000000000a": "Ridge A"},
+        ),
+        (
+            _lodging(
+                "lodging_unit_aliases",
+                {"member_units": ["unit0000000000a", "unit0000000000z"]},
+                {"member_units": ["unit0000000000a", "unit0000000000b"]},
+            ),
+            {"unit0000000000a": "Ridge A", "unit0000000000b": "Ridge B", "unit0000000000z": "a removed unit"},
+        ),
+        (
+            _lodging("lodging_ingest_issues", {"resolved_alias": "alias000000000z"}, {"resolved_alias": ""}),
+            {"alias000000000z": "a removed alias"},
+        ),
+        # A list too long for the log is a note, not an id.
+        (_lodging("lodging_unit_aliases", {"member_units": "[truncated: 5000 bytes]"}, {"member_units": []}), None),
+        (_lodging("lodging_units", {"sleeps": 4}, {"sleeps": 5}), None),
+        # Behind the app a line stays as the table has it.
+        (_lodging("lodging_units", {"area": "area0000000000a"}, {"area": ""}, type="pb_admin"), None),
+    ],
+    ids=["area", "parent", "alias units", "alias of an issue", "cut short", "no id", "PB Admin"],
+)
+async def test_a_lodging_line_comes_with_the_names_of_the_records_it_holds(
+    row: dict[str, Any], names: dict[str, str] | None
+) -> None:
+    pb = FakePB(
+        [row],
+        lodging_areas=[{"id": "area0000000000a", "name": "Ridge"}],
+        lodging_units=[{"id": "unit0000000000a", "name": "Ridge A"}, {"id": "unit0000000000b", "name": "Ridge B"}],
+    )
+    [item] = (await _page(pb, None)).items
+    assert (item.detail or {}).get("record_names") == names
+    if names is None:
+        assert not any(pb.tables[name].calls for name in LODGING_TABLES)
+
+
+@pytest.mark.asyncio
+async def test_many_units_stay_inside_pocketbases_filter_limits() -> None:
+    units = [{"id": f"unit{n:011}", "name": f"Ridge {n}"} for n in range(250)]
+    pb = FakePB(
+        [_lodging("lodging_unit_aliases", {"member_units": [unit["id"] for unit in units]}, {"member_units": []})],
+        lodging_units=units,
+    )
+    [item] = (await _page(pb, None)).items
+    assert (item.detail or {})["record_names"] == {unit["id"]: unit["name"] for unit in units}
+    for query in pb.tables["lodging_units"].calls:
+        assert len(query["filter"]) <= 3500
+        assert len(_CLAUSE.findall(query["filter"])) <= 200
+
+
+@pytest.mark.asyncio
+async def test_a_setting_that_is_a_switch_says_so() -> None:
+    def setting(key: str, control: str) -> dict[str, Any]:
+        metadata = {"component_type": control}
+        return {"category": "solver", "subcategory": "", "config_key": key, "metadata": metadata}
+
+    line = next(line for line in LINES if line["name"] == "setting changed")
+    rows = [_stored(line, key)[0] | {"target_label": f"solver.{key}"} for key in ("auto_apply", "spare_beds", "gone")]
+    pb = FakePB(rows, settings=[setting("auto_apply", "toggle"), setting("spare_beds", "number")])
+    items = (await _page(pb, None)).items
+    assert {item.id: (item.detail or {}).get("on_off") for item in items} == {
+        "auto_apply": True,
+        "spare_beds": None,
+        "gone": None,
+    }
 
 
 def test_the_sync_names_are_the_cards_names() -> None:

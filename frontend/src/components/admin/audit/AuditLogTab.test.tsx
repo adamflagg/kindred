@@ -253,6 +253,19 @@ describe('AuditLogTab', () => {
     expect(screen.getByRole('heading').textContent).toContain('changed the setting')
   })
 
+  it('names the field once in the title where the sentence says it already', () => {
+    const note = { collection: 'lodging_units', target_label: 'Ridge A', fields: ['notes'] }
+    page = {
+      items: [longValueEntry({ ...note, before: { notes: '' }, after: { notes: LONG_SENTENCE } })],
+      page: 1,
+      per_page: 10,
+      total: 1,
+    }
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: 'full value' }))
+    expect(screen.getByRole('heading').textContent).toBe('edited lodging unit Ridge A: note')
+  })
+
   it('JSON pretty-prints in the full view', () => {
     const obj = { threshold: 4, note: 'x'.repeat(150) }
     page = {

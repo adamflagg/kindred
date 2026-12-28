@@ -420,7 +420,10 @@ function settingsSentence(entry: AuditEntry): SentencePart[] {
   if (entry.collection === 'lodging_session_status')
     return [t('set the weekend status of '), b(target)]
   const noun = LODGING_NOUN[entry.collection ?? ''] ?? entry.collection ?? 'record'
-  return [t(`${verb(VERB_MEMBER, entry.action)} ${noun} `), b(target)]
+  // The Before and After cells leave a line's only field out, so the sentence says which it is.
+  const [only, ...others] = entry.action === 'update' ? (entry.fields ?? []) : []
+  const which = only && others.length === 0 ? [t(`: ${fieldWords(entry, only)}`)] : []
+  return [t(`${verb(VERB_MEMBER, entry.action)} ${noun} `), b(target), ...which]
 }
 
 function pbAdminSentence(entry: AuditEntry): SentencePart[] {
@@ -533,8 +536,33 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   base_name: 'default name',
   base_description: 'default description',
 }
-const fieldWords = (entry: AuditEntry, field: string) =>
-  entry.type === 'pb_admin' ? field : (FIELD_WORDS[field] ?? humanize(field))
+/** What the cabin, area and alias forms call a field whose own name is not in their words. */
+const LODGING_FIELD_WORDS: Readonly<Record<string, string>> = {
+  alias_string: 'cabin string',
+  default_combined: 'assigned as a whole building',
+  has_ac: 'has A/C',
+  has_pack_play_space: 'pack-n-play space',
+  has_shared_fridge: 'fridge is shared',
+  inventory_class: 'allocation',
+  is_active: 'in use',
+  is_confirmed: 'amenities confirmed',
+  is_container: 'building with bedrooms',
+  member_units: 'units',
+  notes: 'note',
+  shareability: 'sharing',
+  sort_order: 'order',
+}
+function fieldWords(entry: AuditEntry, field: string): string {
+  if (entry.type === 'pb_admin') return field
+  const words = (entry.collection ?? '') in LODGING_NOUN ? LODGING_FIELD_WORDS : FIELD_WORDS
+  return words[field] ?? humanize(field)
+}
+
+/** A switch's value as `ToggleSwitch` (ConfigInputs.tsx) reads it, null when it is no switch's. */
+function switchWord(value: unknown): string | null {
+  if ([true, 1, '1', 'true'].includes(value as never)) return 'on'
+  return [false, 0, '0', 'false'].includes(value as never) ? 'off' : null
+}
 
 /** `detail[key]` when it resolved to a name, else the raw stored value —
  * covers rows written before this resolution existed (no `role_before`/
@@ -554,6 +582,8 @@ function resolvedOrRaw(detail: Record<string, unknown>, key: string, raw: unknow
  * follow-up), falling back to the raw id only when a name is missing.
  *
  * A role's `permissions` are stored as codes; the server names them in `detail.permission_names`.
+ * A lodging row holds other records' ids (a cabin's area, an alias's units), named in `detail.record_names`.
+ * `detail.on_off` marks a setting that is a switch.
  */
 export function fieldChanges(entry: AuditEntry): FieldChange[] {
   if (entry.collection === 'user_roles' && entry.action !== 'update') {
@@ -571,7 +601,13 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'
   const detail = detailOf(entry)
   const sameName = GEO_ACTIONS.has(entry.action) && keepsName(entry)
-  const permissionNames = (detail['permission_names'] ?? {}) as Record<string, string>
+  const names = (detail[entry.collection === 'roles' ? 'permission_names' : 'record_names'] ??
+    {}) as Record<string, string>
+  const isSwitch =
+    detail['on_off'] === true &&
+    [before['value'], after['value']].every(
+      (value) => formatValue(value) === null || switchWord(value) !== null
+    )
   const isSetting = entry.type === 'settings' && entry.collection === 'config'
   const onlyValue = isSetting && (entry.fields ?? []).includes('value')
   const logged = (entry.fields ?? []).filter(
@@ -597,9 +633,9 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
     }
     const words = (side: Record<string, unknown>) => {
       const value = side[field]
-      if (entry.collection !== 'roles' || field !== 'permissions' || !Array.isArray(value))
-        return formatValue(value)
-      return formatValue(value.map((code) => permissionNames[str(code)] ?? code))
+      if (isSwitch && field === 'value') return switchWord(value)
+      const named = (one: unknown) => (Object.hasOwn(names, str(one)) ? names[str(one)] : one)
+      return formatValue(Array.isArray(value) ? value.map(named) : named(value))
     }
     return { field: fieldWords(entry, field), before: words(before), after: words(after) }
   })

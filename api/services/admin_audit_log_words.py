@@ -132,6 +132,22 @@ _SYNC_BUTTON = {"refresh_bunking": "Refresh Bunking", "refresh_family_camp": "Re
 
 # A field's words under Before and After that its own name does not hold (`FIELD_WORDS` in auditSentences.ts).
 _FIELD_WORDS = {"base_name": "default name", "base_description": "default description"}
+# What the cabin, area and alias forms call a field whose own name is not in their words.
+_LODGING_FIELD_WORDS = {
+    "alias_string": "cabin string",
+    "default_combined": "assigned as a whole building",
+    "has_ac": "has A/C",
+    "has_pack_play_space": "pack-n-play space",
+    "has_shared_fridge": "fridge is shared",
+    "inventory_class": "allocation",
+    "is_active": "in use",
+    "is_confirmed": "amenities confirmed",
+    "is_container": "building with bedrooms",
+    "member_units": "units",
+    "notes": "note",
+    "shareability": "sharing",
+    "sort_order": "order",
+}
 
 
 def _said(value: Any) -> str:
@@ -145,10 +161,18 @@ def _sync_name(job: str) -> str:
     return _SYNC_BUTTON.get(job_id) or SYNC_NAME.get(job_id) or job_id.replace("_", " ")
 
 
+def _own_words(entry: AuditLogEntry) -> dict[str, str]:
+    """The fields of this line that go by other words than their names. Behind the app (PB Admin) none does."""
+    if entry.type == "pb_admin":
+        return {}
+    return _LODGING_FIELD_WORDS if entry.collection in _LODGING_NOUN else _FIELD_WORDS
+
+
 def other_names(entry: AuditLogEntry) -> list[str]:
     """What search finds this line by besides its sentence and its row's own columns: a sync's code, which the card's
     name stands in for, as stored and in words, and a field's words under Before and After."""
-    names = [] if entry.type == "pb_admin" else [_FIELD_WORDS[field] for field in entry.fields if field in _FIELD_WORDS]
+    own_words = _own_words(entry)
+    names = [own_words[field] for field in entry.fields if field in own_words]
     if entry.action == "sync_run":
         detail = entry.detail or {}
         code = _said(detail.get("service")) or _said(detail.get("phase")) or _said(detail.get("route"))
@@ -327,7 +351,10 @@ def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     if entry.collection == "lodging_session_status":
         return f"set the weekend status of {target}"
     noun = _LODGING_NOUN.get(entry.collection, entry.collection)
-    return f"{_MEMBER.get(entry.action, entry.action)} {noun} {target}"
+    # The Before and After cells leave a line's only field out, so the sentence says which it is.
+    only = entry.fields[0] if entry.action == "update" and len(entry.fields) == 1 else ""
+    which = f": {_own_words(entry).get(only, only.replace('_', ' '))}" if only else ""
+    return f"{_MEMBER.get(entry.action, entry.action)} {noun} {target}{which}"
 
 
 def _pb_admin(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:

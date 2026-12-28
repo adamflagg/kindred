@@ -1,5 +1,5 @@
 {
-  "about": "One stored admin_audit_log row per kind of line and the sentence Manage > Audit Log shows for it. auditSentences.test.ts holds the screen to it; tests/unit/api/services/test_admin_audit_log_search.py holds the search to it. `row` leaves out what `base` gives. `values` are the before/after values inside a sentence, which search never reads. `called` is the name the server looks up for the row and puts in its detail. `sync_names` and `sync_phases` are the cards' own names (syncTypes.ts). Fictional people only.",
+  "about": "One stored admin_audit_log row per kind of line and the sentence Manage > Audit Log shows for it. auditSentences.test.ts holds the screen to it; tests/unit/api/services/test_admin_audit_log_search.py holds the search to it. `row` leaves out what `base` gives. `values` are the before/after values inside a sentence, which search never reads. `called` is the name the server looks up for the row and puts in its detail. `sync_names` and `sync_phases` are the cards' own names (syncTypes.ts). `lodging_field_words` are what the cabin, area and alias forms call a field. Fictional people only.",
   "type_labels": {"access": "Access", "roles": "Roles", "view_as": "View as", "settings": "Settings", "pb_admin": "PB Admin", "sign_in": "Sign-in"},
   "sync_names": {
     "person_tag_defs": "Tag Definitions",
@@ -50,6 +50,7 @@
     "export": "Export"
   },
   "field_words": {"base_name": "default name", "base_description": "default description"},
+  "lodging_field_words": {"notes": "note", "sort_order": "order", "member_units": "units", "alias_string": "cabin string", "inventory_class": "allocation", "shareability": "sharing", "is_active": "in use", "is_confirmed": "amenities confirmed", "is_container": "building with bedrooms", "default_combined": "assigned as a whole building", "has_ac": "has A/C", "has_shared_fridge": "fridge is shared", "has_pack_play_space": "pack-n-play space"},
   "base": {"created": "2026-09-25T16:20:07Z", "actor_kind": "user", "actor_id": "user00000000001", "actor_email": "pilar.birdsong@example.com", "actor_name": "Pilar Birdsong"},
   "lines": [
     {"name": "first sign-in", "row": {"type": "access", "action": "create", "collection": "users", "detail": {"via": "first_sign_in"}}, "sentence": "account created at first sign-in"},
@@ -123,6 +124,11 @@
     {"name": "setting changed", "row": {"type": "settings", "action": "update", "collection": "config", "target_label": "solver.max_cabin_size"}, "sentence": "changed the setting solver.max_cabin_size"},
     {"name": "setting removed", "row": {"type": "settings", "action": "delete", "collection": "config", "target_label": "solver.max_cabin_size"}, "sentence": "removed the setting solver.max_cabin_size"},
     {"name": "lodging unit edited", "row": {"type": "settings", "action": "update", "collection": "lodging_units", "target_label": "Cabin 14"}, "sentence": "edited lodging unit Cabin 14"},
+    {"name": "one field of a lodging unit", "row": {"type": "settings", "action": "update", "collection": "lodging_units", "target_label": "Ridge A", "fields": "notes"}, "sentence": "edited lodging unit Ridge A: note"},
+    {"name": "a lodging unit moved", "row": {"type": "settings", "action": "update", "collection": "lodging_units", "target_label": "Ridge A", "fields": "parent_unit"}, "sentence": "edited lodging unit Ridge A: parent unit"},
+    {"name": "two fields of a lodging unit", "row": {"type": "settings", "action": "update", "collection": "lodging_units", "target_label": "Ridge A", "fields": "has_power sleeps"}, "sentence": "edited lodging unit Ridge A"},
+    {"name": "one field of a lodging area", "row": {"type": "settings", "action": "update", "collection": "lodging_areas", "target_label": "North Meadow", "fields": "sort_order"}, "sentence": "edited lodging area North Meadow: order"},
+    {"name": "a cabin alias's units", "row": {"type": "settings", "action": "update", "collection": "lodging_unit_aliases", "target_label": "C14", "fields": "member_units"}, "sentence": "edited cabin alias C14: units"},
     {"name": "lodging area added", "row": {"type": "settings", "action": "create", "collection": "lodging_areas", "target_label": "North Meadow"}, "sentence": "added lodging area North Meadow"},
     {"name": "cabin alias removed", "row": {"type": "settings", "action": "delete", "collection": "lodging_unit_aliases", "target_label": "C14"}, "sentence": "removed cabin alias C14"},
     {"name": "import issue edited", "row": {"type": "settings", "action": "update", "collection": "lodging_ingest_issues", "target_label": "Cabn 14"}, "sentence": "edited import issue Cabn 14"},
