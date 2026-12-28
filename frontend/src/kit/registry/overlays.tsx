@@ -231,7 +231,7 @@ export const entries: KitEntry[] = [
   ),
   frame(
     'conflict',
-    [`${COMPONENTS}/RequestReviewPanel.tsx`],
+    [`${COMPONENTS}/RepeatedRequestDialog.tsx`],
     ['dialog.frame-bulk'],
     'bg-background card, z-[100]'
   ),

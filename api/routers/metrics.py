@@ -29,6 +29,13 @@ from api.services.lodging_cache_warm import schedule_lodging_warm, sync_invalida
 from api.services.metrics_repository import METRICS_READ_TABLES, MetricsRepository
 from api.services.metrics_sql_connection import run_in_metrics_thread
 from api.services.metrics_sql_repository import MetricsSQLRepository
+from api.services.other_answers import (
+    reads_every_answer,
+    registration_for,
+    retention_for,
+    synagogues_shown,
+    trends_for,
+)
 from api.services.overview_pairs_service import overview_pairs
 from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
@@ -149,7 +156,7 @@ async def get_retention_metrics(
     }
     cached: RetentionMetricsResponse | None = metrics_cache.get("retention", **cache_params)
     if cached is not None:
-        return cached
+        return await retention_for(user, pb, cached)
 
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
@@ -168,7 +175,7 @@ async def get_retention_metrics(
         ),
     )
     metrics_cache.set("retention", result, **cache_params)
-    return result
+    return await retention_for(user, pb, result)
 
 
 # ============================================================================
@@ -262,7 +269,7 @@ async def get_registration_metrics(
     }
     cached: RegistrationMetricsResponse | None = metrics_cache.get("registration", **cache_params)
     if cached is not None:
-        return cached
+        return await registration_for(user, pb, cached)
 
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
@@ -283,7 +290,7 @@ async def get_registration_metrics(
         ),
     )
     metrics_cache.set("registration", result, **cache_params)
-    return result
+    return await registration_for(user, pb, result)
 
 
 # ============================================================================
@@ -395,7 +402,7 @@ async def get_retention_trends(
     }
     cached: RetentionTrendsResponse | None = metrics_cache.get("retention_trends", **cache_params)
     if cached is not None:
-        return cached
+        return await trends_for(user, pb, cached)
 
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
@@ -414,7 +421,7 @@ async def get_retention_trends(
         ),
     )
     metrics_cache.set("retention_trends", result, **cache_params)
-    return result
+    return await trends_for(user, pb, result)
 
 
 # ============================================================================
@@ -646,8 +653,12 @@ async def get_drilldown_attendees(
     if as_of is not None and (compare_year is not None or status_list not in (None, ["enrolled"])):
         raise HTTPException(status_code=422, detail="as_of lists enrolled campers only")
 
+    synagogue_shown = None
+    if breakdown_type == "synagogue" and not reads_every_answer(user):
+        synagogue_shown = (await synagogues_shown(pb, [year]))[year]
+
     repository = _create_repository()
-    service = DrilldownService(repository)
+    service = DrilldownService(repository, synagogue_shown=synagogue_shown)
 
     return await compute_off_loop(
         repository,

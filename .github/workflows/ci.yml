@@ -280,6 +280,7 @@ jobs:
             - 'frontend/Caddyfile'
             - 'config/session_lineages.example.json'
             - 'tests/fixtures/geo_saved_name_cases.json'
+            - 'tests/fixtures/family_answer_cases.json'
             - 'api/services/lodging_repository.py'
             - 'api/services/metrics_repository.py'
             - 'frontend/src/components/admin/syncTypes.ts'
@@ -2026,7 +2027,7 @@ jobs:
       working-directory: ./pocketbase
       run: |
         set -o pipefail
-        TESTS="TestMirrorTextCapsHoldTheLongestMeasuredAnswer TestMirrorTextCapsCoverEverySiblingColumn TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean TestBunkRequestWordsNeedBunkingManage TestBunkingStaffStillSaveARequestsWords TestPermissionNamesMigrationKeepsEveryDescription TestPermissionNameCanChangeAloneAndIsHeldByOnePermission"
+        TESTS="TestMirrorTextCapsHoldTheLongestMeasuredAnswer TestMirrorTextCapsCoverEverySiblingColumn TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean TestBunkRequestWordsNeedBunkingManage TestBunkingStaffStillSaveARequestsWords TestPermissionNamesMigrationKeepsEveryDescription TestPermissionNameCanChangeAloneAndIsHeldByOnePermission TestRolesDropIsSystemKeepsEveryRoleAndEverybodysRoles TestRolesDropIsSystemWayBackMarksTheRolesTheMigrationsMade"
         go test -count=1 . -run "^($(echo "$TESTS" | tr ' ' '|'))\$" -v 2>&1 \
           | tee "$RUNNER_TEMP/migrated-schema.log"
         for t in $TESTS; do

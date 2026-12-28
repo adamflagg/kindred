@@ -37,32 +37,27 @@ way round: a calendar day stored as midnight UTC, so read its first ten characte
 - Any modification to the CampMinder record updates this
 - Not used in reconstruction — too broad (includes memo edits, etc.)
 - Notable: for waitlisted records, this diverges significantly from PostDate
-  (mean 183 days later) due to background system updates
+  (often months later) due to background system updates
 
-## Date Field Behavior Per Status (Verified Against Full Dataset)
+## Date Field Behavior Per Status
 
-Data verified against 3,780 enrollment records across 2024/2025/2026.
+Checked against every enrollment record of three seasons. ED is `effective_date`, PD is PostDate (`enrollment_date`).
 
-| Status | n | `effective_date` | `enrollment_date` (PostDate) | `last_updated_utc` |
-|--------|---|------------------|------------------------------|---------------------|
-| **Enrolled (2)** | 2562 | Original reg date | ~Same as ED (median 0d gap; 53% same-day, 30% +1d) | ~Same as PD (68%) |
-| **Cancelled (32)** | 791 | **Original reg date** (stable) | **Cancellation date** (median 108d after ED) | ~Same as PD (68%) |
-| **Withdrawn (256)** | 5 | **Original reg date** (stable) | **Withdrawal date** (median 79d after ED) | ~Same as PD |
-| **Waitlisted (8)** | 247 | Application/waitlist date | ~Same as ED (median 1d gap) | Diverges! Only 3% same as PD, mean 183d later |
-| **None (1)** | 92 | Original action date | Status-change date or same (37% same-day) | 57% same as PD |
-| **Incomplete (512)** | 83 | Application date | ~Same as ED (66% same-day) | ~Same as PD |
-| **Applied (4)** | ~0 | Application date | ~Same as ED | ~Same as PD |
+| Status | `effective_date` | `enrollment_date` (PostDate) | `last_updated_utc` |
+|--------|------------------|------------------------------|---------------------|
+| **Enrolled (2)** | Original reg date | Usually the same day as ED, or the day after | Usually the same as PD |
+| **Cancelled (32)** | **Original reg date** (stable) | **Cancellation date**, usually months after ED | Usually the same as PD |
+| **Withdrawn (256)** | **Original reg date** (stable) | **Withdrawal date**, usually months after ED | ~Same as PD |
+| **Waitlisted (8)** | Application/waitlist date | Usually within a day of ED | Diverges! Rarely the same as PD, usually months later |
+| **None (1)** | Original action date | The day the status changed; sometimes the same as ED | Often the same as PD, but not reliably |
+| **Incomplete (512)** | Application date | Usually the same day as ED | ~Same as PD |
+| **Applied (4)** | Application date | ~Same as ED | ~Same as PD |
 
 ## Cancellation Analysis
 
-33% of cancellations are session swaps (cancel Session A + enroll Session B same day),
-not true departures. 401 are pure cancellations (no enrolled records for that person).
-
-| Category | Count | Description |
-|----------|-------|-------------|
-| Pure cancellations | 401 | Person has no enrolled records at all |
-| Session swaps | 261 (33%) | Cancel Session A + Enroll Session B same day |
-| Mixed | 129 | Has enrollments on different days |
+A cancelled record is not always a camper who left. About a third are **session swaps**: the camper cancels
+one session and enrolls in another on the same day. The largest group is **pure cancellations**, a person with
+no enrolled record at all. The rest are **mixed**: enrolled in something else, on a different day.
 
 ## Velocity Reference
 

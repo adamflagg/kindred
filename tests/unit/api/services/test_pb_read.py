@@ -14,24 +14,25 @@ from api.services.pb_read import PB_BACKGROUND_READS, PB_READ_CONCURRENCY, backg
 _WRITE_CALLEES = {"commit_aid_writes", "record_change"}
 
 
+def bare_to_thread_calls(path: str | Path) -> list[tuple[int, str]]:
+    """Each `asyncio.to_thread` in the file: its line, and what it runs."""
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(ast.parse(Path(path).read_text())):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr == "to_thread"):
+            continue
+        if not (isinstance(func.value, ast.Name) and func.value.id == "asyncio"):
+            continue
+        found.append((node.lineno, ast.unparse(node.args[0]) if node.args else ""))
+    return found
+
+
 def _bare_to_thread_reads(root: Path, pattern: str) -> list[str]:
     paths = sorted(root.glob(pattern))
     assert paths, f"no {pattern} under {root}: the scan would pass vacuously"
-    offenders: list[str] = []
-    for path in paths:
-        for node in ast.walk(ast.parse(path.read_text())):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            if not (isinstance(func, ast.Attribute) and func.attr == "to_thread"):
-                continue
-            if not (isinstance(func.value, ast.Name) and func.value.id == "asyncio"):
-                continue
-            first = node.args[0] if node.args else None
-            if isinstance(first, ast.Name) and first.id in _WRITE_CALLEES:
-                continue
-            offenders.append(f"{path}:{node.lineno}")
-    return offenders
+    return [f"{p}:{line}" for p in paths for line, first in bare_to_thread_calls(p) if first not in _WRITE_CALLEES]
 
 
 @pytest.mark.asyncio

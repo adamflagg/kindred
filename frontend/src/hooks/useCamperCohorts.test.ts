@@ -854,3 +854,24 @@ describe('useCamperCohorts', () => {
     })
   })
 })
+
+describe('useCamperCohorts, "Other answer" (rulings 219 and 265)', () => {
+  it('makes no congregation of families who each wrote something else', async () => {
+    mockGetFullList.mockResolvedValue(
+      [1000001, 2000001].map((person_id) =>
+        makeAttendee({
+          id: `a${String(person_id)}`,
+          person_id,
+          status_id: 2,
+          normalizedSchool: 'Oak Valley Middle',
+          normalizedCongregation: 'Other answer',
+        })
+      )
+    )
+    const { result } = renderHook(() => useCamperCohorts(1000001, 201, 2025), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.cohorts?.school?.count).toBe(1))
+    expect(result.current.cohorts?.congregation).toBeNull()
+  })
+})

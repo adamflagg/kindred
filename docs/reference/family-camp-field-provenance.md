@@ -7,7 +7,7 @@ Companion to `docs/reference/sync-id-conventions.md` (ID conventions),
 `docs/architecture/sync-layer.md` (job order) and `docs/reference/lodging-registry.md`.
 
 **Why this file exists.** None of it is discoverable from the CampMinder API. See
-[The API ceiling](#the-api-ceiling) — the API returns a field's internal admin label and
+[The API ceiling](#2-the-api-ceiling) — the API returns a field's internal admin label and
 nothing else. Question text, answer options, conditional logic and form membership exist
 only here and in the heads of the staff who built the forms. Treat this file as the
 system of record for those, and correct it in place when it is wrong.
@@ -97,7 +97,7 @@ Near-miss, so nobody re-investigates: `Family Camp-Camper 1-7 Bunk With` / `Bunk
 but hold **zero values in every year from 2023 on**. Dead legacy fields.
 
 The CSV export is the only route. The fixable part is the **report definition** — it is
-summer-scoped, which is why 73% of family-camp children with a staff bunking note are
+summer-scoped, which is why most family-camp children with a staff bunking note are
 invisible to Kindred — not the transport.
 
 ---
@@ -146,18 +146,18 @@ were friendly-labeled backwards from the sound of those names ("Reg Form Bunk No
 wrong surfaces, corrected on kindred#2544). Write timestamps settle the attribution, and
 they agree with this file's §3/§3b placement:
 
-- **`Shared-request` (274133) is REGISTRATION-time.** Of 94 people (2026) holding the
-  radio, the multi and 274133: **93 wrote 274133 in the radio's sitting** (median gap
-  0.00d) and a median **181 days** before the multi. It is the registration form's
+- **`Shared-request` (274133) is REGISTRATION-time.** Of the people (2026) holding the
+  radio, the multi and 274133, **all but one wrote 274133 in the radio's sitting**, and
+  about half a year before the multi. It is the registration form's
   *"or can note your request(s) below in the comments"* box, rendered only on radio
   Yes/Maybe — which is also why it never rendered on the §3b confirmation PDF.
-- **`COVID-19 Bunking Requests` (206286) is INFORMATION-form-time.** Its writes land a
-  median **0.0d** from the multi's across 252 people. It is the *"please include names
+- **`COVID-19 Bunking Requests` (206286) is INFORMATION-form-time.** Its writes land in the
+  same sitting as the multi's. It is the *"please include names
   below"* box under the shared-cabin checkboxes, exactly where §3 row 2 places it.
 - **`FAM CAMP-Share Comments` (240598) is the REGISTRATION form's comments box before
   `Shared-request`** (measured 2026-12-23). It holds answers for 2024 and 2025 only,
   `Shared-request` from 2026 on, and no season has both. In both seasons nearly everyone
-  wrote it within an hour of the radio (median gap 0.00d) and about half a year before
+  wrote it within an hour of the radio and about half a year before
   the Information form's names box, the same pattern `Shared-request` shows. One
   difference: families who answered "No" to the radio wrote in it too, so it was not
   gated the way `Shared-request` is.
@@ -175,11 +175,10 @@ Two corrections that have both bitten already:
 - **It does not depend on the shared-cabin answer.** An internal working sheet annotated
   it "If FAM CAMP-Shared Cabin is anything". That is wrong, and this one is **fully
   settled** — both fields sit on the Family Camp Information form, the form that has been
-  read, and staff confirm no gating. The data agrees: people who answered the
-  housing-request box while leaving the shared-cabin question blank number **39 of 412
-  (9.5%) in 2025** and **38 of 249 (15.3%) in 2026**. Under a real gate that is
-  impossible. (2024 reads 356 of 356 because 263379 carries no values that year — ignore
-  it.)
+  read, and staff confirm no gating. The data agrees: in 2025 and
+  2026 a clear share of the people who answered the housing-request box left the
+  shared-cabin question blank. Under a real gate that is impossible. (2024 can't be
+  used for this: 263379 carries no values that year.)
 
   **The transform correctly ignores the claimed dependency, and that is what preserves
   those households' requests.** Anyone who "fixes" the code to honour that note will
@@ -227,7 +226,7 @@ Two corrections that have both bitten already:
 >   *History, so nobody re-derives it:* the original derived-tables work (#91) also stored
 >   the Yes pole as `opt_out_vip`; #1878 added the explicit blocker column after
 >   kindred#1874 showed that reading the Yes pole's OR as a blocker inverts a sibling's
->   "cannot attend" into "will cope" (~3 households/year), and the vestigial Yes-pole
+>   "cannot attend" into "will cope" for a few households a year, and the vestigial Yes-pole
 >   column was retired by the same PR that first tried to surface it (#2535).
 >
 > **4. The share gate's three options, verbatim** — `FAM CAMP-Share Cabins` (240877) is a
@@ -354,11 +353,11 @@ Camp Information form**, and CampMinder vendor staff transpose *from there* into
 
 | Symptom | Explanation |
 |---|---|
-| Stated vs listed adult counts disagree (18 of 380 households in 2026) | The count was stated at one moment; the slots were transposed at another |
-| ~45% of households naming additional adults have no slot 3-5 | Updates landing after transposition, and nothing comparing 36525 with the slots |
+| Stated vs listed adult counts disagree for a small share of households | The count was stated at one moment; the slots were transposed at another |
+| Nearly half of the households naming additional adults have no slot 3-5 | Updates landing after transposition, and nothing comparing 36525 with the slots |
 | Siblings disagree on family-level answers | The form was filled more than once, on different children |
 | Siblings are merely *sparse* rather than conflicting | The form was filled once — the intended behaviour |
-| `Total Adults-FC` sibling disagreement (52.2% in 2024, ~1% after) | See the 2024 caveat in [§7](#7-standing-traps) |
+| `Total Adults-FC` sibling disagreement (about half in 2024, almost none after) | See the 2024 caveat in [§7](#7-standing-traps) |
 
 **Consequences for design.** Three, and they are not obvious from the data alone:
 
@@ -382,9 +381,9 @@ that is what distinguishes a single sitting from a genuine re-submission (2026):
 
 | Field | Siblings agree | Siblings differ |
 |---|---|---|
-| **Total Adults-FC** | n=192, median **0.00d**, 174 within a day | n=9, median **133 days**, **none** within a day |
-| Additional Adults | n=8, all within a day | n=12, median 2.05d, max 264d |
-| P1 First Name | n=199, median 0.01d, 120 within a day | n=28, median 0.01d, **19 within a day** |
+| **Total Adults-FC** | Same sitting, nearly always within a day | Rare. Written **months** apart, **none** within a day |
+| Additional Adults | All within a day | From days to months apart |
+| P1 First Name | Mostly within a day | **Mostly within a day too** |
 
 Read the top row first: when a household's adult counts agree, the writes are minutes or
 hours apart — one sitting, fanned across the children. When they **disagree**, they are a
@@ -395,7 +394,7 @@ the drift, visible in the data exactly as staff describe it.
 
 - **Re-submission** (`Total Adults-FC`, most of `Additional Adults`): months apart, a real
   update. **The later answer is the right one** — recency is the correct rule.
-- **Same-sitting variance** (`P1 First Name`: 19 of 28 divergences within a day): the
+- **Same-sitting variance** (`P1 First Name`: most divergences within a day): the
   family typed the same adult's name slightly differently on each child's page in one
   sitting. Recency is meaningless here; these want **normalisation and dedup**, because
   the two values denote one person.
@@ -440,7 +439,7 @@ Known pairs — housing plus the medical forms that use the same convention:
 
 ### The splice: a gate and its explanation can survive from different children
 
-**Historical, and fixed — the table below measures the code as it stood before
+**Historical, and fixed — this describes the code as it stood before
 2026-08-19.** `processRegistrations` and `processMedical` then collapsed each field to
 household grain **independently**, taking the first non-empty value over an id-sorted list
 of person values; because the two halves of a pair are separate fields, their winners could
@@ -455,17 +454,12 @@ picks a winner any more, so there is no id-min row for either half to be spliced
 `processRegistrations` was never the splice risk: it stores its gates as household-wide OR
 booleans.
 
-Measured share of households (where both halves have a value) whose **id-min gate row and
-id-min explain row belonged to different children**, on the pre-#2450 code:
+On the pre-#2450 code, the **id-min gate row and id-min explain row belonged to different
+children** in a real share of households (where both halves have a value): a small one for
+Special Needs, up to a third for CPAP in its worst year, and more than a third for Housing
+Accommodation and Bathroom.
 
-| Pair | 2024 | 2025 | 2026 |
-|------|------|------|------|
-| Special Needs | 7 / 66 · 10.6% | 11 / 66 · 16.7% | 2 / 40 · 5.0% |
-| CPAP | 9 / 36 · 25.0% | 13 / 39 · 33.3% | 2 / 20 · 10.0% |
-| Housing Accommodation | — | — | 11 / 30 · 36.7% |
-| Bathroom | — | — | 17 / 45 · 37.8% |
-
-**Of the four rows above, this was worse than losing a sibling's text for Special Needs and
+**Of those four pairs, this was worse than losing a sibling's text for Special Needs and
 CPAP only.** Those two pairs concatenated a **stored gate string** with a stored explanation
 in `processMedical`, so the two halves of one question got spliced across two children and
 the explanation staff read did not necessarily describe the need that raised the flag. Since
@@ -473,26 +467,20 @@ kindred#2542 no gate string is stored in a narrative column at all: `special_nee
 `cpap_info` hold the family's own words, and the gate sits beside them in
 `special_needs_gate` / `cpap_gate` as an OR across the household.
 
-**Housing Accommodation and Bathroom are not the same claim, and their rows should not be
+**Housing Accommodation and Bathroom are not the same claim, and should not be
 read against the other two.** Both gates are stored as household-wide OR booleans by
 `processRegistrations`, and `family_camp_medical` stores no gate string for either — there
-is no second *stored* half to splice against, so their rows above measure winner provenance
-only, exactly as the heading says: the id-min gate row and the id-min explain row belong to
+is no second *stored* half to splice against, so for them this measures winner provenance
+only: the id-min gate row and the id-min explain row belong to
 different children.
 
 **That is a different quantity from harm, and the second does not replace the first.**
-Winner provenance is the 11 / 30 and 17 / 45 in the table. *Harm* — households whose stored
-explanation came from a child who did not themselves answer the gate Yes — is **0 of 30**
-and **0 of 45** for 2026, and is zero structurally, because the gate is an OR across the
-whole household and no gate string is stored for it to disagree with. Re-running the first
-measurement will keep giving 11 / 30; that is not a contradiction of the zero. Their
+*Harm* — households whose stored explanation came from a child who did not themselves answer
+the gate Yes — is **zero** for both, and is zero structurally, because the gate is an OR
+across the whole household and no gate string is stored for it to disagree with. Measuring
+winner provenance again will not give zero; that is not a contradiction. Their
 residual defect is narrative **loss** — an answering child's explanation can still be
 dropped in favor of another answering child's — not splice; the loss is kindred#2255.
-
-**The highest measured stored splice is CPAP 2025 at 33.3% (13 of 39), not the ~38% the
-Bathroom row implies if all four rows are read as one measurement.** Housing Accommodation
-and Bathroom have 2026-only rows because their derived columns have only ever been computed
-for 2026.
 
 **Design rule that follows:** a gate and its explain must stay bound to the same person
 through any transform. In a per-answer layer that is automatic. In any household rollup it
@@ -522,21 +510,19 @@ own columns. Special Needs, CPAP, Allergies, Dietary Needs and `Family Camp-Phys
 one class and were fixed as one: none of them collapses independently any more, and none
 concatenates a stored gate string with a stored explanation. Housing Accommodation and
 Bathroom never stored a gate string — their gates are `processRegistrations` booleans, as
-above. The last three are not measured in the table above, which is why its ceiling is stated
-as the highest *measured* one. Adult-Bathroom's collapse behavior has not been measured here
-either.
+above. Adult-Bathroom's collapse behavior has not been measured here.
 
 ---
 
 ## 5. Inferred option vocabularies
 
 The API supplies no option list, so these are observed from stored values and must be
-re-derived when a form changes. Counts are lifetime unless noted.
+re-derived when a form changes.
 
 **`Family Camp-Special Needs` (182696)** — pure binary, matching the stated type:
-`No` 5,379 · `Yes` 784.
+`No` / `Yes`.
 
-**`Family Camp-CPAP` (171577)** — pure binary: `No` 3,279 · `Yes` 223.
+**`Family Camp-CPAP` (171577)** — pure binary: `No` / `Yes`.
 
 **`FAM CAMP-CPAP` (256582), Registration form — a different question, multi-option:**
 
@@ -557,9 +543,9 @@ re-derived when a form changes. Counts are lifetime unless noted.
 > SPLIT.** The live Registration form asks *"Is anyone in your family bringing a CPAP machine to
 > Camp **that requires an outlet**?"* as a plain boolean. The multi-option vocabulary below is
 > **historical**: it ran in 2025, when 256582 was one combined question covering CPAP *and*
-> bathroom *and* accommodation. Measured by year — 2025: 56 "outlet needed", 51 "bathroom or
-> other housing accommodation", 12 "outlet AND bathroom", 757 `No`. 2026: 623 `No`, 44 plain
-> `Yes`, and one residual of each multi-option string. The bathroom and accommodation gates were
+> bathroom *and* accommodation. The stored values show it: 2025 holds
+> every multi-option string and `No`; 2026 holds `No` and plain `Yes`, with one residual of
+> each multi-option string. The bathroom and accommodation gates were
 > split out into `FAM CAMP-bathroom` (274056) and `Housing Accommodation` (274057), whose first
 > values are 2025, with their explain twins arriving in 2026.
 >
@@ -573,8 +559,8 @@ re-derived when a form changes. Counts are lifetime unless noted.
 > been located (see [§3](#3-the-family-camp-information-form)). Two observations settle
 > the precedence anyway, without it:
 >
-> - **They co-occur at scale.** Same person, same year, both answered: 12 (2024), **619
->   (2025)**, **343 (2026)**. Sequential generations would show ~0. 171577 also has values
+> - **They co-occur at scale.** In 2025 and 2026 many people answered both in the
+>   same year. Sequential generations would show almost none. 171577 also has values
 >   back to 2021 while 256582 starts in 2024, so they run concurrently, not in series.
 > - **Their scopes differ, provably.** One of 256582's options reads *"bathroom or other
 >   housing accommodation for a medical (**not CPAP related**) or accessibility-related
@@ -607,9 +593,9 @@ per-child (Camper partition)                      household (Family partition)
 
 Facts worth not rediscovering:
 
-- `Family Camp-P1/P2 Last Name` (216785 / 216786) died after 2022 — 445 values that year,
-  then 1 / 3 / 2 / 0. Post-2022 the only camper-level source is the "First Name" field,
-  which in practice holds a **full typed name** (773 of 788 2026 values contain a space).
+- `Family Camp-P1/P2 Last Name` (216785 / 216786) died after 2022: almost no
+  values since. Post-2022 the only camper-level source is the "First Name" field,
+  which in practice holds a **full typed name** (nearly every value contains a space).
 - `Family Camp Name 3` (34162) has **zero values in every year**, so there is no
   camper-level source for adults 3+ except the free-text `Additional Adults`.
 - `Family Camp-Additional Adults` (36525) is stored as typed in
@@ -618,7 +604,7 @@ Facts worth not rediscovering:
   from it: hand-transcription is still the *only* path from it to an adult slot, and nothing
   compares source to target.
 - **Slot number is not an identity.** Roughly one adult in five occupies a different
-  `adult_number` between consecutive years, and slot 1 holds a different person in 25-34%
+  `adult_number` between consecutive years, and slot 1 holds a different person in a quarter to a third
   of returning households. Never join on `adult_number` across years.
 - **Within one year, slot 1 of the two lists can be two people.** Camp staff type
   `Family Camp Adult 1`/`2`; a parent types P1/P2, and may start with the other parent.
@@ -628,8 +614,7 @@ Facts worth not rediscovering:
   other way round. A form that does not name both parents (often the second child's) follows the
   sibling whose answers it repeats. Equal first names, or a name spelled another way, leave the
   form as typed; the run's log counts them.
-- Wrong *dedup* is essentially absent — one household-year in three years has the same
-  name in two slots. The defect is **under-transcription**: ~45% of households naming
+- Wrong *dedup* is essentially absent: the same name in two slots almost never happens. The defect is **under-transcription**: nearly half of the households naming
   additional adults end up with no slot 3-5 at all.
 
 ---
@@ -654,5 +639,5 @@ Facts worth not rediscovering:
 - **The registration and information forms ask overlapping questions.** Where both are
   answered, precedence must be deliberate and documented, not incidental to load order.
 - **Adult-partition answers have no child row**, so a per-child report structurally cannot
-  show them. 18 of 63 households flagged for a private bathroom in 2026 are flagged only
+  show them. A good share of the households flagged for a bathroom are flagged only
   because of an adult.

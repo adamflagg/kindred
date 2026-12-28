@@ -37,6 +37,7 @@ import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompare
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import { EmptyPanel } from '../../../kit/States'
 import { noProgramIn } from '../../../utils/noProgramIn'
+import { otherAnswersLast } from '../../../utils/otherAnswers'
 
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
@@ -145,13 +146,16 @@ export default function GeoAnalysis() {
           percentage: s.percentage,
         }))
         .sort(sortByCount),
-      synagogue: (data.by_synagogue ?? [])
-        .map((s) => ({
-          name: s.synagogue,
-          count: s.count,
-          percentage: s.percentage,
-        }))
-        .sort(sortByCount),
+      synagogue: otherAnswersLast(
+        (data.by_synagogue ?? [])
+          .map((s) => ({
+            name: s.synagogue,
+            count: s.count,
+            percentage: s.percentage,
+          }))
+          .sort(sortByCount),
+        (s) => s.name
+      ),
       region: regionData,
     }
   }, [data])

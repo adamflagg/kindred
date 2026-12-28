@@ -392,6 +392,24 @@ describe('the weekend tabs', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'FC1', 'FC4'])
   })
 
+  it('writes two weekends out longer when both tabs would read the same', () => {
+    open(
+      _twoWeekendRow({
+        sessions: [
+          { ...FC1, name: '2021 Family Camp 6' },
+          { ...FC4, name: 'Family Camp 6' },
+        ],
+      })
+    )
+
+    const tabs = within(screen.getByTestId('year-members-weekend-tabs')).getAllByRole('button')
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'All',
+      '2021 Family Camp 6',
+      'Family Camp 6',
+    ])
+  })
+
   it('opens on All, showing the whole year rather than one weekend of it', () => {
     // Both halves matter. The strip must SAY All is on — a mutation that
     // opened on the first weekend passed a names-only assertion, because

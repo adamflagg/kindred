@@ -109,6 +109,10 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
         ? 'Not Bunk With'
         : 'Age Preference'
 
+  const isAge = request.request_type === 'age_preference'
+  const direction = request.age_preference_target
+  const target = isAge ? direction && `${direction} campers` : request.requestedPersonName
+
   const typeIcon =
     request.request_type === 'bunk_with'
       ? '+'
@@ -136,12 +140,15 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-foreground font-medium">{typeLabel}</span>
-            {request.requestedPersonName && (
+            {target && (
               <span className="text-muted-foreground">
-                → <span className="text-foreground font-medium">{request.requestedPersonName}</span>
+                → <span className="text-foreground font-medium">{target}</span>
               </span>
             )}
-            {request.requestee_id && request.requestee_id < 0 && (
+            {isAge && !direction && (
+              <span className="text-muted-foreground">Older or younger not chosen</span>
+            )}
+            {(request.requestee_id ?? 0) < 0 && (
               <Chip shape="pill" tone="amber">
                 Unresolved
               </Chip>
@@ -150,7 +157,7 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
           <div className="text-muted-foreground mt-1 flex items-center gap-3 text-xs">
             <FirstPickBadge isFirstRequested={request.is_first_requested ?? false} />
             <StatusBadge status={request.status} />
-            {request.confidence_score && <ConfidenceBadge score={request.confidence_score} />}
+            {!!request.confidence_score && <ConfidenceBadge score={request.confidence_score} />}
             <SourceFieldBadge sourceField={sourceField} />
             {request.is_reciprocal && (
               <span className="text-forest-600 dark:text-forest-400">Reciprocal</span>

@@ -160,9 +160,7 @@ function DrawerBody({
     mutationFn: (form: RoleForm) =>
       role
         ? pb.collection('roles').update(role.id, form)
-        : pb
-            .collection('roles')
-            .create({ ...form, slug: newSlug(form.name, data.roles), is_system: false }),
+        : pb.collection('roles').create({ ...form, slug: newSlug(form.name, data.roles) }),
     onSuccess: async (rec) => {
       // Await the refetch: the drawer renders nothing until the new role is in data.roles.
       await invalidateRoles()

@@ -29,6 +29,7 @@ import { trendDirection } from '../../../utils/trendDirection'
 import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
+import { otherAnswersLast } from '../../../utils/otherAnswers'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
 import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { trendChange } from './trendChange'
@@ -97,10 +98,11 @@ function buildGroupedChartData(
     }
   }
 
-  let topCategories = Array.from(categoryTotals.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, topN)
-    .map(([key]) => key)
+  let topCategories = otherAnswersLast(
+    Array.from(categoryTotals.entries()).sort((a, b) => b[1] - a[1]),
+    ([key]) => key,
+    topN
+  ).map(([key]) => key)
 
   if (sortCategories) {
     const dir = sortCategories === 'asc' ? 1 : -1

@@ -30,17 +30,21 @@ analysis in `bunking/satisfaction/`. The orchestrator is
 
 Camp policy: every camper with at least one possible Material-Parent (MP)
 request must have one honored. This is enforced as a **hard** constraint in
-CP-SAT, not a soft penalty.
+CP-SAT, not a soft penalty. When the hard rules can't all hold, a second
+break-glass pass softens this one and the staff separations and reports what it
+gave up (`constraint_classification.py`,
+`constraints/break_glass_minimization.py`). It places every camper unless the
+remaining rules conflict too or time runs out; then the run returns no
+assignments and says why.
 
 ### Why hard, not high-weighted soft
 
 A soft penalty fires once globally per camper when their entire MP-request
 set fails. Each local solver move only sees the immediate trade — moving a
-popular kid out of a cluster trips multiple grade-spread / grade-ratio /
-age-grade-flow penalties (~15K–25K of *local* cost). A 287K *global* threat
-doesn't propagate strongly into local moves, so a stable cohort of
-single-MP-request kids never gets their request honored regardless of
-penalty magnitude.
+popular kid out of a cluster trips several grade and level penalties at once
+(*local* cost). A much larger *global* threat doesn't propagate strongly into
+local moves, so a stable cohort of single-MP-request kids never gets their
+request honored regardless of penalty magnitude.
 
 A hard constraint is a structural property of CP-SAT's feasible region. The
 LP relaxation prunes friend-X-elsewhere branches at every node. There is no
@@ -92,10 +96,11 @@ rather than a parallel code path.
 
 ### Out of scope
 
-- Promoting other soft constraints (`grade_spread`, `cabin_occupancy`)
-  to hard. Those are tunable trade-offs by design. `age_spread` is the
-  exception — its 24-month cap is a hard ceiling with an edge-bunk escape
-  hatch via `must_satisfy_one`.
+- Promoting the remaining soft constraints (`grade_ratio`,
+  `level_progression`, the preferred minimum occupancy) to hard. Those are
+  trade-offs by design. `grade_spread` is already a hard ceiling, and so is
+  `age_spread`'s 24-month cap, except that an edge bunk may exceed it at a
+  penalty (`EDGE_AGE_OVERFLOW_PENALTY`).
 - Multi-MP minimum (≥2 MP honored per camper). Camp policy is ≥1.
 
 ### Code references
@@ -131,9 +136,10 @@ the historical drift where the two surfaces disagreed.
 
 ### Drift defense
 
-`tests/unit/solver/impossibility/test_registry.py` asserts every constraint
-module marked `hard=True` has a matching predicate registered. Adding a new
-hard constraint without one fails CI.
+`tests/unit/solver/impossibility/test_registry.py` asserts that every predicate
+named in its `EXPECTED_HARD_PREDICATES` list is registered. The list is kept by
+hand: a new hard constraint that one request can break needs its predicate and
+its name added there, and nothing fails if both are forgotten.
 
 ### Predicate inventory
 
@@ -325,7 +331,7 @@ size accounting; Tier 2 is plateau-diagnostic signal for distinguishing
 |---|---|---|
 | `num_booleans` / `num_integer_variables` / `model_num_variables` / `model_num_constraints` | CP-SAT response proto (`observability.py`) | Raw model size |
 | Reified linear constraint count | `model.Proto().constraints[i].enforcement_literal` non-empty | Direct measure of model complexity |
-| Soft constraint count (by module) | `len(ctx.soft_constraint_violations)` grouped by key prefix | Per-bucket attribution of soft-constraint pressure (`must_satisfy_*`, `grade_ratio_*`, `level_regression_*`, `age_spread_b*`) |
+| Soft constraint count (by module) | `len(ctx.soft_constraint_violations)` grouped by key prefix | Per-bucket attribution of soft-constraint pressure (`grade_ratio`, `level_regression`, `age_spread`, `other`) |
 | `soft_constraint_penalty_by_module` | `solver.Value(var) * weight` summed per bucket | Weighted penalty actually paid, not just count of fires-honored |
 | Max linear coefficient (big-M proxy) | Scan `model.Proto().constraints[*].linear.coeffs` | Values >100K signal big-M modeling weakness |
 | Request density histogram (per `RequestBucket`) | Precompute from `requests_by_person` | "How many MP requests per camper" distribution; single-MP-request kids are the cohort hardest to satisfy |
@@ -366,10 +372,10 @@ existing observability harness:
 
 ## Variable-count surface
 
-For a typical S2-sized session (≈200 persons × 17 bunks), the live model is
-roughly 5,000 boolean variables and 12,000 constraints post-`#1427` sat-var
-unification. Presolve eliminates ~6% of booleans — the model is already
-tight; the historical 40%+ compression headroom is gone.
+Since the `#1427` sat-var unification the model is about half its former size,
+and presolve removes only a few percent of the booleans — it is already tight;
+the large compression headroom it once had is gone. Read
+`presolve_compression_ratio` on a current run before arguing from size.
 
 ### Where the variables come from
 
@@ -385,10 +391,10 @@ If a future need pushes for more compression:
 
 - **Sparse `person_in_bunk` — gender filter at model-build time.** Skip
   cross-gender (person, bunk) pairs at variable creation rather than
-  letting the gender constraint force them to zero. Estimated −1,640
-  BoolVars on S2 (≈50% of the assignment matrix). Foundational; touches 11
-  constraint modules that consume `ctx.assignments[(p, b)]` directly and
-  would all need either a `.get(...)` guard or a range-filter update. New
+  letting the gender constraint force them to zero. About half of the
+  assignment matrix. Foundational; touches every constraint module that
+  consumes `ctx.assignments[(p, b)]` directly, and
+  each would need either a `.get(...)` guard or a range-filter update. New
   test fixtures needed for gender-mismatch paths (today's tests pass
   trivially against the dense-then-forced-zero encoding).
 - **Pre-solve fixed-assignment pass** for 1-bunk-eligible campers (AG-only,
@@ -410,17 +416,16 @@ Two model dataclass sets are alive against different surfaces.
 | Surface | Live models source |
 |---|---|
 | `DirectBunkingSolver` (production solver) | **V2** (`bunking/models_v2.py`) — `DirectBunkRequest`, `DirectPerson`, `DirectBunk`, `DirectBunkAssignment`, `DirectSolverInput`, `DirectSolverOutput`, `HistoricalBunkingRecord` |
-| `POST /api/validate-bunking` | **V1** (`bunking/models.py`) via `bunking_validator.BunkingValidator` |
-| `POST /api/scenarios` + its sibling `/api/scenarios/*` routes | **V1** (same model set) |
-| `RequestType` enum (shared symbol) | V1 — re-used by sync tests, solver constraint tests, frontend test mocks |
-| `HistoricalBunkingRecord` | Defined three ways — V1 dataclass at `bunking_validator.py:53`, V2 pydantic at `models_v2.py:98`, plus V1 module surface |
+| `POST /api/validate-bunking` | **V1** (`bunking/models.py`: `Person`, `Bunk`, `BunkAssignment`, `BunkRequest`, `Session`) via `bunking_validator.BunkingValidator` |
+| `POST /api/scenarios` + its sibling `/api/scenarios/*` routes | Request shapes from `bunking/models.py` (`CreateScenarioRequest`, `ScenarioAssignmentMove`, …). They have no V2 twin |
+| `RequestType` enum (shared symbol) | `bunking/models.py` — re-used by solver tests |
+| `HistoricalBunkingRecord` | Defined twice — a dataclass in `bunking_validator.py` and a pydantic model in `models_v2.py` |
 
 ### Why parked, not migrated
 
-The migration path is plausible (validator-only types stay near the
-validator; scenario routes likely re-export V2 shapes through their own API
-schemas), but it's a multi-PR refactor touching three live surfaces —
-solver, validator endpoint, scenarios endpoints — and **there is no
+The migration path is plausible (the scenario routes only need their request
+shapes to stay importable), but it changes what the live validator reads,
+and **there is no
 integration-level "solver pass"** (full validator + scenarios + solve
 round-trip against a snapshotted input) that would catch silent regressions
 from a model swap. Pydantic field-constraint drift is exactly the failure

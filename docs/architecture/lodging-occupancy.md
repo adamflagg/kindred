@@ -56,9 +56,8 @@ is the only adult program, and no person can hold two adult sessions in one
 season. 2026 had no Women's/Men's Weekend overlap. The code quietly relies on
 that, and the precondition is worth knowing about if it changes:
 
-- **It has happened before.** One person attended two adult programs in the same
-  season 10 times across 2022–2025. In 2025, for example, 3 people did so across
-  Grown-Ups Offline, Women's Weekend and Renewal & Reflection.
+- **It has happened before.** In recent seasons with several adult programs, a
+  few people attended two of them.
 - **The cabin value is one per season.** `Reportable Family Camp Cabin` (field
   223823) holds one person-grain value per season, so the ingest must attribute
   it to each weekend. The captured value-history rule (kindred#2784) does this
@@ -149,8 +148,8 @@ rule: it blocks legitimate work and teaches staff to ignore warnings.
   actually made (owner ruling, 2026-08-07). Two households on one container is a
   legitimate share, not a violation: they occupy different rooms beneath it, and
   CampMinder has no sub-room concept for every building, so staff assign at
-  container level for some buildings and will keep doing so. Measured over
-  2022-2025, resolving down to leaves instead raises 36 false alarms.
+  container level for some buildings and will keep doing so. Resolving
+  down to leaves instead raises false alarms on past seasons that were fine.
 
   **Still not modelled: the enforcement itself.** The column makes the question
   answerable; nothing yet blocks or warns on a second party being dropped into a

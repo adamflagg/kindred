@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const can = vi.hoisted(() => ({ manage: true }))
+const board = vi.hoisted(() => ({ campers: [] as unknown[], seeds: [] as unknown[] }))
 const getSessionSocialGraph = vi.hoisted(() => vi.fn(() => Promise.resolve(null)))
 
 const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
@@ -51,7 +52,7 @@ vi.mock('../hooks/session', () => ({
   }),
   useCamperMovement: () => ({ moveCamper: vi.fn() }),
   useSessionBunks: () => ({ data: [] }),
-  useSessionCampers: () => ({ data: [] }),
+  useSessionCampers: () => ({ data: board.campers }),
   useBunkRequestsCount: () => ({ data: 3 }),
   useLockedBunks: () => ({
     lockedBunkCmIds: new Set<number>(),
@@ -76,7 +77,12 @@ vi.mock('./SolverProgressModal', () => ({
 }))
 vi.mock('./SolverDiagnosticsModal', () => ({ default: () => null }))
 vi.mock('./BunkingBoardByArea', () => ({ default: () => null }))
-vi.mock('./RequestReviewPanel', () => ({ default: () => null }))
+vi.mock('./RequestReviewPanel', () => ({
+  default: ({ seedPersons }: { seedPersons: unknown[] }) => {
+    board.seeds = seedPersons
+    return null
+  },
+}))
 vi.mock('./CampersView', () => ({ default: () => null }))
 vi.mock('./FriendGroupsView', () => ({ default: () => null }))
 vi.mock('./NewScenarioModal', () => ({ default: () => null }))
@@ -149,4 +155,22 @@ describe('SessionView keeps the linked season', () => {
 it('asks for the session graph when the board opens, so the first cabin graph is quick', () => {
   renderAt('/summer/session/1/bunks')
   expect(getSessionSocialGraph).toHaveBeenCalledWith(1001, 2026, expect.anything(), null)
+})
+
+// The Requests tab's search reads these before it has fetched anybody itself, so a nickname has to be in them.
+it("hands the Requests tab its campers' nicknames with their names", () => {
+  board.campers = [
+    {
+      person_cm_id: 7,
+      first_name: 'Theodore',
+      last_name: 'Winterbourne',
+      preferred_name: 'Teddy',
+      grade: 6,
+    },
+  ]
+  renderAt('/summer/session/1/requests?year=2026')
+  board.campers = []
+  expect(board.seeds).toEqual([
+    expect.objectContaining({ cm_id: 7, first_name: 'Theodore', preferred_name: 'Teddy' }),
+  ])
 })

@@ -698,11 +698,7 @@ column fails `TestBunkRequestWordsNeedBunkingManage` until it is hidden or liste
 | `internal_notes` | Staff notes | Yes | AI extracts names + context | BUNK_WITH or NOT_BUNK_WITH |
 | `socialize_with` | Parent dropdown | No | Direct mapping | AGE_PREFERENCE (OLDER/YOUNGER) |
 
-**Production data (2026, v3.11 March 26 — 1226 source OBRs → 1630 output requests):**
-
-`bunk_with` dominates at 78% of source OBRs (958/1226). AI-parsed age preferences from `bunk_with` outnumber the `socialize_with` dropdown by ~5:1. `bunk_with` also produces NOT_BUNK_WITH requests when parents express negative preferences in free text. `bunking_notes` generates both BUNK_WITH and NOT_BUNK_WITH from staff notes. The `not_bunk_with` field has only 2 source records — parents overwhelmingly express negative requests within `bunk_with` text rather than using the separate field.
-
-**Note:** The v3.11 output count (1630) is lower than expected (~1830) due to OpenAI transient failures (30+ server 500 errors, 2 read timeouts) that silently dropped ~145 OBRs. See "Known Issues" section.
+**What real seasons show:** most source rows are `bunk_with`. Age preferences that the AI reads out of `bunk_with` text far outnumber the `socialize_with` dropdown. `bunk_with` also produces NOT_BUNK_WITH requests, because parents write negative wishes there rather than in the separate `not_bunk_with` field, which is almost empty. `bunking_notes` generates both BUNK_WITH and NOT_BUNK_WITH from staff notes.
 
 ---
 
@@ -740,93 +736,46 @@ VALID_BUNKING_SESSION_TYPES = {"main", "embedded", "ag"}
 | `embedded` | 3 | Session 2a, Session 3a, Starter Camp 2 |
 | `ag` | 3 | All-Gender Cabin sessions |
 
-Non-bunking types (35 sessions): `family`, `quest`, `bmitzvah`, `hebrew`, `teen`, `tli`, `training`, `adult`, `school`, `other`.
+Non-bunking types: `family`, `quest`, `bmitzvah`, `hebrew`, `teen`, `tli`, `training`, `adult`, `school`, `other`.
 
-**Multi-enrollment stats (2026):** 1643 campers in 1 session, 291 in 2, 63 in 3, 8 in 4.
+**Multi-enrollment is common:** most campers are in one session, but a real share are in two, and some are in three or four.
 
 `bulk_get_sessions_for_persons()` in `AttendeeRepository` must use `get_full_list` (not `get_list`) to handle multi-enrolled campers, and filter results to `VALID_BUNKING_SESSION_TYPES` so that family camp enrollments don't corrupt session matching.
 
 ---
 
-## Per-Stage Production Effectiveness
+## What Each Stage Contributed (March 2026 Runs)
 
-### Run History
+Three full runs in March 2026 were compared stage by stage. This repo is public, so the results are given in words. The pipeline has changed since: `disposition/disposition_rules.py` now decides the status, and group expansion was removed (PR #891).
 
-| Run | Version | Date | Source OBRs | Output BRs | Resolved | Pending | Declined | Notes |
-|---|---|---|---|---|---|---|---|---|
-| March 18 | v3.7.1 | 2026-03-18 | 1014 | 1908 | 293 (15.4%) | 1364 (71.5%) | 251 (13.2%) | Session matching bug caused mass misclassification |
-| March 25 | v3.9 | 2026-03-25 | ~1014 | ~1576 | 1157 (73.5%) | 354 (22.5%) | 65 (4.1%) | Session bug fixed, cross-session detection added |
-| March 26 | v3.11 | 2026-03-26 | 1226 | 1630 | 1109 (68.0%) | 408 (25.0%) | 113 (6.9%) | Newer CSV, ~145 OBRs lost to OpenAI failures. Phase 3 broken by code bug. |
+- **Session matching decides most of the outcome.** One bug there left most requests pending; fixing it made most of them resolve without staff.
+- **Exact matching carries the pipeline.** It resolved the large majority of names. Fuzzy, phonetic, single-name and school matches almost never resolved by themselves and mostly went to staff review. Matches among last year's bunkmates were few, and all of them resolved.
+- **A drop in the resolved share can be a failed AI call.** The last run looked worse only because OpenAI errors silently dropped requests (fixed in PR #794).
 
-**v3.11 note:** The lower resolved percentage vs March 25 is misleading — the newer CSV has more registrations (1226 vs ~1014 OBRs), and ~145 OBRs with real content were never processed due to OpenAI 500/timeout errors. The actual auto-resolve rate for successfully-processed requests is comparable.
+| Stage | What it did |
+|---|---|
+| No-preference detection | Useful. Skips "n/a" and "none", all in `bunk_with` |
+| NA prefix stripping | Useful. Keeps an age preference after an "N/A;" prefix. **Gap:** text like "None. Preference for own grade/older" is caught by no-preference detection first, which drops the preference |
+| Type validation | Safety net. Enforces not_bunk_with → NOT_BUNK_WITH and rejects group references with no name |
+| Reciprocal detection | High value. A large share of requests are reciprocal |
+| Unit name validation, hallucination detection | Rare, and correct when they fired |
+| Temporal conflict filter | Never fired. Relevant only for the notes fields |
+| Self-reference detection | Never fired. A free safety net |
+| Staff name detection | Mostly false positives: it matched sentence fragments such as "Also add" and "I just" |
 
-### v3.11 Resolution Method Distribution
+### Unresolved Names
 
-| Method | Count | Resolved | Pending | Declined | Avg Conf |
-|---|---|---|---|---|---|
-| exact_match | 1021 | 891 | 39 | 91 | 0.931 |
-| *(age_preference, no method)* | 213 | 198 | 15 | 0 | 0.879 |
-| fuzzy_match | 161 | 1 | 143 | 17 | 0.721 |
-| unknown (unresolved) | 159 | 0 | 159 | 0 | 0.000 |
-| single_name_candidates | 37 | 0 | 37 | 0 | 0.300 |
-| prior_bunkmate_exact | 13 | 13 | 0 | 0 | 0.958 |
-| phonetic_match | 13 | 0 | 11 | 2 | 0.724 |
-| prior_bunkmate_first_name | 5 | 5 | 0 | 0 | 0.960 |
-| school_disambiguation | 4 | 0 | 1 | 3 | 0.698 |
-
-(Note: `placeholder_expansion_failed`, `sibling_household_lookup`, and `prior_year_bunkmate` rows from v3.11 are omitted — the group-expansion feature that produced them was removed in PR #891.)
-
-### v3.11 Confidence Value Clusters (exact_match)
-
-| Confidence | Status | Count | Explanation |
-|---|---|---|---|
-| 1.0000 | resolved | 538 | Same-session exact match (0.9075) + reciprocal boost (+0.1), capped at 1.0 |
-| 0.9075 | resolved | 277 | Same-session exact match, no reciprocal pair |
-| 0.9275 | resolved | 59 | Same-session + social signal bonuses |
-| 0.6975 | declined | 90 | Cross-session — declined by ConflictDetector. Low confidence due to `> 0.9` bug but irrelevant since declined. |
-| 0.6975 | pending | 30 | No-session-info exact matches stuck by `> 0.9` threshold bug |
-| 0.7975 | pending | 8 | Same as above + reciprocal boost (+0.1), still below 0.85 threshold |
-
-### Stages with production impact (v3.11)
-
-| Stage | Fires | Useful | Notes |
-|---|---|---|---|
-| No-preference detection | ~50× | ~50× | All in `bunk_with`. Correctly skips "n/a", "none", etc. |
-| NA prefix stripping | ~7× | ~7× | All in `bunk_with`. Preserves age preferences after "N/A;" prefix. **Gap:** 3 ambiguous entries like "None. Preference for own grade/older" are currently caught by no-preference detection, dropping the trailing age preference. |
-| Phase 1 text dedup | ~24× | ~24× | Saved ~24 AI calls (mostly sibling pairs). **Not in today's pipeline:** the parse no longer called it, and the code is deleted. |
-| Type validation | All | Safety net | Enforces not_bunk_with → NOT_BUNK_WITH. 46 invalid requests rejected (group refs with empty target_name). |
-| Reciprocal detection | 620× (310 pairs) | 543 resolved | 38% of requests are reciprocal. 543/620 boosted past threshold. 77 still pending (base 0.6975 from `> 0.9` bug). |
-| Unit name validation | All | **2 rejections** | Nitzanim and Carmel correctly caught. Previously reported as 0 — now working. |
-| Hallucination detection | All | **2 rejections** | Safety net working. |
-
-### Stages with low/zero production impact (v3.11)
-
-| Stage | Fires | Useful | Notes |
-|---|---|---|---|
-| Temporal conflict filter | All | **0×** | Zero `is_superseded` or `temporal_date` in 2026 data. Only relevant for notes fields. |
-| Phase 2.5 historical verification | All resolved | **6 failures, 0 boosts** | `historical_year=0` in bunk_request metadata despite 6 verification attempts logged. AI may be setting it inconsistently. |
-| Self-reference detection | All | **0 hits** | Free safety net, no production matches. |
-| Staff name detection | All rows | **1 hit + false positives** | Detected "Maya" as staff. Also matched sentence fragments: 'Also add', 'Director', 'Eve to', 'I just', 'This was'. Heuristic needs tightening. |
-
-### Phase 3 AI Disambiguation (v3.11)
-
-**0% success — completely broken.** All 14 disambiguation cases failed with `'dict' object has no attribute 'request_text'` — a dataclass/dict mismatch bug in the batch processor's disambiguation path. This is a code bug, not an AI quality issue. See "Known Issues".
-
-Prior run (March 25, v3.9): 513 sent to Phase 3, 207 resolved (40.3% success rate).
-
-### Unresolved Names (159 "unknown" + 37 "single_name_candidates" in v3.11)
-
-159 names don't match any person — misspellings, not-yet-enrolled, or non-camper references. 37 first-name-only targets generated candidate lists at confidence 0.3 for Phase 3 (which then failed due to the dict bug).
+Names that match nobody are misspellings, children not enrolled yet, and people who are not campers. A first name alone gives a candidate list for Phase 3.
 
 Known resolution gaps (unchanged from prior analysis):
 
 - **Nickname-to-full-name prefix matching**: "Liv Garcia" → Olivia Garcia exists but `preferred_name` is "Olivia" not "Liv". No prefix matching strategy.
 - **Parenthetical nicknames**: "Liam (Nickname)" — nickname in parentheses not stripped before matching.
-- **Single-letter spelling variations**: "Emma Kniffen" vs "Emma Kniffin" — close enough for fuzzy but not always caught.
+- **Single-letter spelling variations**: "Emma Johnson" vs "Emma Johnsen" — close enough for fuzzy but not always caught.
 - **Input normalization**: " Noah Johnson" (leading whitespace), "EMMA CHEN" (all-caps).
 - **AI misparses from notes**: "AG-identified campers" — staff shorthand parsed as person names.
 - **NOT_BUNK_WITH misparses**: categorical exclusions (demographic or trait references) parsed as person target names from bunking_notes. These are category references, not individuals. Addressed by PR #891: now emitted as a single PENDING staff-review record with `ambiguity_reason="no_named_individual"` rather than an invented target name.
-- **Parent surname index empty**: 0 unique surnames loaded in v3.11 run. The parent surname fallback path in ExactMatchStrategy is effectively dead code. Likely a cache initialization bug.
+- **Parent surname index empty**: no surnames were loaded in the v3.11 run. The parent surname fallback path in ExactMatchStrategy is effectively dead code. Likely a cache initialization bug.
 
 ---
 
@@ -842,7 +791,7 @@ Identified from production data analysis (2026-03-18). Pending implementation.
 6. **Guard staff detection** on `source_fields` filter (no-op when processing non-notes fields).
 7. ~~**Conditional post-expansion conflict filter**~~ — Superseded: group-expansion feature removed entirely in PR #891.
 8. **Fix Phase 3 string contract.** Phase 3 exclusion uses `rr.method != "age_preference"` (fragile string). Use `RequestType.AGE_PREFERENCE` enum.
-9. ~~**Improve Phase 2 resolution**~~ — Partially addressed by PR #780: jellyfish Jaro-Winkler matching catches close name variants (Zoey/Zoe, Kiefer/Kieffer), `nicknames` library provides broader nickname coverage (Rob→Robert), and preferred_name matching in exact strategy. Remaining gap: prefix matching (Liv→Olivia) not yet implemented.
+9. ~~**Improve Phase 2 resolution**~~ — Partially addressed by PR #780: jellyfish Jaro-Winkler matching catches close name variants (one letter more or less), `nicknames` library provides broader nickname coverage (Rob→Robert), and preferred_name matching in exact strategy. Remaining gap: prefix matching (Liv→Olivia) not yet implemented.
 10. ~~**Expand conflict detection**~~ — Addressed: ConflictDetector now receives AttendeeRepository for full session visibility. BUNK_WITH cross-session → auto-DECLINED, NOT_BUNK_WITH cross-session → auto-RESOLVED.
 11. ~~**Method-aware auto-resolve thresholds**~~ — Superseded by cross-session auto-decline. The 0.6975 PENDING cases are now correctly DECLINED (BUNK_WITH) or RESOLVED (NOT_BUNK_WITH) based on session enrollment data.
 13. **Extract shared strategy methods to BaseMatchStrategy.** `_apply_session_adjustment_simple()`, `_calculate_confidence()`, and `_disambiguate_with_session()` are duplicated across `FuzzyMatchStrategy` and `PhoneticMatchStrategy`. Extract to base class to reduce ~160 lines of duplication.
@@ -999,13 +948,13 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 ### P0: Critical
 
-**PB Go-side timeout shorter than API processing time.** The Go sync caller (`process_requests.go`) used a 35-minute timeout (now 120 minutes by default, `PROCESS_REQUESTS_TIMEOUT_MINUTES`). The v3.11 full-force run took ~2.3 hours. PocketBase logs `context deadline exceeded` and thinks the run failed, but the FastAPI API continues processing as an orphan and completes successfully. Data is written but the Go caller doesn't know.
+**PB Go-side timeout shorter than API processing time.** The Go sync caller (`process_requests.go`) used a 35-minute timeout (now 120 minutes by default, `PROCESS_REQUESTS_TIMEOUT_MINUTES`). A full-force run took longer than two hours. PocketBase logs `context deadline exceeded` and thinks the run failed, but the FastAPI API continues processing as an orphan and completes successfully. Data is written but the Go caller doesn't know.
 
 ### P1: High
 
 **~~OpenAI transient failures silently drop requests.~~** Fixed in PR #794. `BatchProcessor` now retries all transient errors (timeout, 500, rate limit, connection) with exponential backoff at the batch level (up to 5 retries). `openai_provider.parse_request()` re-raises transient errors for callers to retry. Individual item failures within a batch are tagged and the batch continues. Phase 1 adds up to 3 retry rounds (30s/60s/60s) with reconciliation logging showing transient vs permanent failures.
 
-**~~Confidence threshold `> 0.9` should be `>= 0.9`.~~** Obsolete: #823 deleted `confidence_scorer.py` and an exact match now resolves by rule (`exact_match`). As found: `confidence_scorer.py:198` uses strictly greater than. ExactMatchStrategy returns 0.90 for no-session-info and parent-surname matches. These get classified as "partial" (name_score=0.7) instead of "exact" (name_score=1.0), producing confidence 0.6975 instead of 0.9075. **39 exact matches stuck pending** in v3.11, plus 8 reciprocal-boosted at 0.7975 (still below 0.85 threshold).
+**~~Confidence threshold `> 0.9` should be `>= 0.9`.~~** Obsolete: #823 deleted `confidence_scorer.py` and an exact match now resolves by rule (`exact_match`). As found: `confidence_scorer.py:198` uses strictly greater than. ExactMatchStrategy returns 0.90 for no-session-info and parent-surname matches. These get classified as "partial" (name_score=0.7) instead of "exact" (name_score=1.0), producing confidence 0.6975 instead of 0.9075. Those exact matches stayed pending, even with the reciprocal boost.
 
 **PocketBase 400 on large IN clause.** Bulk person lookup with ~240 IDs exceeds PocketBase's URL/filter length limit. Need to chunk bulk lookups into smaller batches.
 
@@ -1015,7 +964,7 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 **AI response logging at INFO.** Every AI response with full request text and parsed output (~800+ lines per run). Single biggest log noise source. Should be DEBUG.
 
-**API key partially logged.** `AI config: provider=openai, model=gpt-5-nano, api_key=sk-svcac...yUsA` at INFO level. Even truncated, should be masked entirely.
+**API key partially logged.** `process_requests.py` logs the first eight and last four characters at INFO level. Even truncated, should be masked entirely.
 
 **Staff name detection false positives.** Heuristic matches sentence fragments as staff names: 'Also add', 'Director', 'Eve to', 'I just', 'This was'. Needs tighter matching (minimum word count, name-like pattern check).
 
@@ -1032,10 +981,10 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 ### P3: Low
 
-**32 records escape force-clear.** Force mode cleared 802 processed flags but 32 already-processed records were skipped. These have a different field pattern that escapes the clear filter.
+**Some records escape force-clear.** Force mode skipped a few already-processed records. These have a different field pattern that escapes the clear filter.
 
 **~~Reciprocal formula slot dead.~~** Obsolete: #823 deleted the formula; reciprocity is now a disposition input (`batch_signals.py`). As found: `reciprocal_score = 0.0` hardcoded in `confidence_scorer.py:321` with 0.05 weight. The actual reciprocal boost (+0.1) is applied separately by `reciprocal_detector.apply_reciprocal_boost()`. The formula slot should be removed or unified with the detector.
 
 **Log level audit needed.** Multiple INFO-level messages should be DEBUG: "Processing batch request X/Y", "AI parsed RequestType.AGE_PREFERENCE from bunk_with field", "Created unresolved request for...", "Invalid RequestType.BUNK_WITH request without target name", session graph build stats, cache building details, individual name resolution matches.
 
-**Fuzzy matches near threshold.** 12 fuzzy matches at confidence 0.8175, just below the 0.85 auto-resolve threshold. Method-aware thresholds (e.g., exact_match at 0.82 trusted more than phonetic at 0.87) would rescue these.
+**Fuzzy matches near threshold.** Some fuzzy matches sit at confidence 0.8175, just below the 0.85 auto-resolve threshold. Method-aware thresholds (e.g., exact_match at 0.82 trusted more than phonetic at 0.87) would rescue these.

@@ -21,7 +21,7 @@ vi.mock('../contexts/AuthContext', () => ({
 
 import RequestReviewPanel from './RequestReviewPanel'
 
-const KEY = 'kindred-requests-filters-1000002'
+const KEY = 'kindred-requests-filters-1000002-2026'
 const REMEMBERED = {
   requestTypes: ['not_bunk_with'],
   statuses: ['resolved'],
@@ -31,14 +31,18 @@ const Search = () => <div data-testid="search">{useLocation().search}</div>
 
 let stored: Map<string, string>
 function open(at: string) {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const page = (sessionId: number, year: number) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
-        <RequestReviewPanel sessionId={1000002} year={2026} />
+        <RequestReviewPanel sessionId={sessionId} year={year} />
         <Search />
       </MemoryRouter>
     </QueryClientProvider>
   )
+  const client = new QueryClient()
+  const { rerender } = render(page(1000002, 2026))
+  /** The tab stays on the page while the season or session under it changes. */
+  return (sessionId: number, year: number) => rerender(page(sessionId, year))
 }
 
 beforeEach(() => {
@@ -70,4 +74,24 @@ it('opens on the filters last used when it is reached any other way', async () =
   await waitFor(() => expect(asked.filters).not.toEqual([]))
   expect(asked.filters[0]).toContain("(status = 'resolved') && (request_type = 'not_bunk_with')")
   expect(screen.getByPlaceholderText(/search/i)).toHaveValue('voss')
+})
+
+// CampMinder uses a session's number again every season.
+it.each([
+  ['season', 1000002, 2027],
+  ['session', 1000003, 2026],
+])('keeps the filters and the search with their %s', async (_what, sessionId, year) => {
+  const goTo = open('/summer/session/2/requests?year=2026')
+  await waitFor(() => expect(asked.filters).not.toEqual([]))
+  asked.filters = []
+
+  goTo(sessionId, year)
+  await waitFor(() => expect(asked.filters).not.toEqual([]))
+  expect(asked.filters.at(-1)).toContain(`year = ${year}`)
+  expect(asked.filters.at(-1)).toMatch(/&& \(status = 'pending'\)$/)
+  expect(screen.getByPlaceholderText(/search/i)).toHaveValue('')
+
+  goTo(1000002, 2026)
+  await waitFor(() => expect(screen.getByPlaceholderText(/search/i)).toHaveValue('voss'))
+  expect(JSON.parse(stored.get(KEY)!)).toEqual({ filters: REMEMBERED })
 })

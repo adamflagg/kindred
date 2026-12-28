@@ -18,6 +18,7 @@ describe('formatSourceField', () => {
     it.each([
       ['bunk_request_form', 'Bunk Request Form'],
       ['staff_not_bunk_with', 'Do NOT Share Bunk With'],
+      ['manual', 'Added by staff'],
     ])('maps %s -> %s', (input, expected) => {
       expect(formatSourceField(input)).toBe(expected)
     })

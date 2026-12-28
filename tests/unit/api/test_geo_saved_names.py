@@ -91,12 +91,12 @@ async def saved_names(
 ) -> list[SavedNameItem]:
     table: list[Any] = in_order(*rows)
 
-    def read(query_params: dict[str, str]) -> list[Record]:
+    def read(batch: int, query_params: dict[str, str]) -> list[Record]:
         assert query_params["sort"] == "updated"
         up_to = int(query_params["filter"].rpartition("year <= ")[2])
         return [r for r in table if r.year <= up_to]
 
-    def read_log(query_params: dict[str, str]) -> list[Record]:
+    def read_log(batch: int, query_params: dict[str, str]) -> list[Record]:
         assert query_params["filter"] == 'action = "geo_save"'
         assert query_params["sort"] == "created"
         return list(log)

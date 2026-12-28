@@ -106,14 +106,8 @@ if [ ! -f "$INITIALIZED_MARKER" ]; then
     # Ensure required environment variables are set with defaults
     POCKETBASE_ADMIN_EMAIL="${POCKETBASE_ADMIN_EMAIL:-admin@camp.local}"
 
-    # Security: Require password from .env or use a generated one
-    if [ -z "$POCKETBASE_ADMIN_PASSWORD" ]; then
-        # Generate a random password for first-time setup
-        POCKETBASE_ADMIN_PASSWORD=$(openssl rand -base64 16 | tr -dc 'a-zA-Z0-9' | head -c 16)
-        echo -e "${RED}SECURITY WARNING: No POCKETBASE_ADMIN_PASSWORD set in .env${NC}"
-        echo -e "${YELLOW}Generated temporary password: $POCKETBASE_ADMIN_PASSWORD${NC}"
-        echo -e "${YELLOW}Add to your .env file: POCKETBASE_ADMIN_PASSWORD=$POCKETBASE_ADMIN_PASSWORD${NC}"
-    fi
+    # Security: Require password from .env, or generate one into it (never printed)
+    ensure_admin_password "$PROJECT_ROOT"
 
     echo -e "${YELLOW}Using admin credentials: $POCKETBASE_ADMIN_EMAIL${NC}"
 

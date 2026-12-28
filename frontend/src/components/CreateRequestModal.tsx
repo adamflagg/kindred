@@ -3,10 +3,21 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
 import { Search } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
-import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+import {
+  BunkRequestsRequestTypeOptions,
+  BunkRequestsStatusOptions,
+  type BunkRequestsResponse,
+  type PersonsResponse,
+} from '../types/pocketbase-types'
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
-import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { useStillShown } from '../hooks/useStillShown'
+import { useSessionCamperPersons, type SessionCamperPerson } from '../hooks/useSessionCamperPersons'
+import { matchesPersonName, nameWithNickname } from '../utils/nickname'
+import { findRepeatedRequest, saveRefusedWords } from '../utils/requestRepeats'
+import { requestTypeLabel } from '../utils/requestTypeLabel'
+import { RepeatedRequestDialog } from './RepeatedRequestDialog'
+import { inAllGenderCabin } from './requestEditableHelpers'
 import { FailedLine } from '../kit/QueryGuard'
 import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
@@ -54,11 +65,17 @@ export default function CreateRequestModal({
   const [requestType, setRequestType] = useState<RequestType>('bunk_with')
   const [requesterSearch, setRequesterSearch] = useState('')
   const [targetSearch, setTargetSearch] = useState('')
-  const [selectedRequester, setSelectedRequester] = useState<PersonsResponse | null>(null)
+  const [selectedRequester, setSelectedRequester] = useState<SessionCamperPerson | null>(null)
   const [selectedTarget, setSelectedTarget] = useState<PersonsResponse | null>(null)
   const [agePreferenceTarget, setAgePreferenceTarget] = useState<'older' | 'younger'>('older')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  /** The new request, held while staff decide about the one it would repeat. */
+  const [held, setHeld] = useState<{
+    request: Partial<BunkRequestsResponse>
+    existing: BunkRequestsResponse
+  } | null>(null)
+  const stillShown = useStillShown(`${isOpen}-${nonce}-${sessionId}-${year}`)
 
   // kindred#2538's per-open reset, as a RENDER-TIME CORRECTION rather than
   // NewScenarioModal's `key={nonce}` on a split-out form body. The split does
@@ -92,6 +109,7 @@ export default function CreateRequestModal({
     setAgePreferenceTarget('older')
     setNotes('')
     setIsSubmitting(false)
+    setHeld(null)
   }
 
   // Fetch campers for this session.
@@ -110,56 +128,50 @@ export default function CreateRequestModal({
 
   // Filter campers based on search
   const filteredRequesters = campers.filter((camper) => {
-    if (!requesterSearch) return true
-    const searchLower = requesterSearch.toLowerCase()
-    const fullName = `${camper.first_name} ${camper.last_name}`.toLowerCase()
-    return fullName.includes(searchLower)
+    return matchesPersonName(camper, requesterSearch)
   })
 
   const filteredTargets = campers.filter((camper) => {
     if (!targetSearch) return true
     if (selectedRequester && camper.id === selectedRequester.id) return false // Can't request with self
-    const searchLower = targetSearch.toLowerCase()
-    const fullName = `${camper.first_name} ${camper.last_name}`.toLowerCase()
-    return fullName.includes(searchLower)
+    return matchesPersonName(camper, targetSearch)
   })
+  const rowText = (camper: SessionCamperPerson) =>
+    nameWithNickname(camper) + (inAllGenderCabin(camper, sessionId) ? ' • All-gender' : '')
+
+  // The requester's own session: an all-gender camper's is not the page's, and the nightly sync declines a request
+  // filed in a session its camper isn't in.
+  const requestSessionId = selectedRequester?.session_cm_id ?? sessionId
+
+  /** What the form asks for now, or null while somebody still has to be picked. */
+  const requestAsked = (): Partial<BunkRequestsResponse> | null => {
+    if (!selectedRequester) return null
+    const request: Partial<BunkRequestsResponse> = {
+      session_id: requestSessionId,
+      year: year,
+      requester_id: selectedRequester.cm_id,
+      request_type: BunkRequestsRequestTypeOptions[requestType],
+      status: BunkRequestsStatusOptions.resolved, // Manually created requests go directly to resolved
+      confidence_score: 1.0, // Full confidence for manual entries
+      source_field: 'manual', // Required field - identifies this as a staff-created request
+      original_text: `Manually created ${requestTypeLabel(requestType)} request`,
+      parse_notes: notes || 'Created through admin interface',
+      is_active: true, // Manually created requests are active
+    }
+    if (requestType === 'age_preference') {
+      return {
+        ...request,
+        age_preference_target: agePreferenceTarget,
+        metadata: { target: agePreferenceTarget },
+      }
+    }
+    return selectedTarget && { ...request, requestee_id: selectedTarget.cm_id }
+  }
 
   // Create request mutation
   const createRequestMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedRequester) {
-        throw new Error('Please select a requester')
-      }
-
-      if (requestType !== 'age_preference' && !selectedTarget) {
-        throw new Error('Please select a target person')
-      }
-
-      const newRequest: Partial<BunkRequestsResponse> = {
-        session_id: sessionId,
-        year: year,
-        requester_id: selectedRequester.cm_id,
-        request_type: requestType,
-        status: 'resolved', // Manually created requests go directly to resolved
-        confidence_score: 1.0, // Full confidence for manual entries
-        source_field: 'manual', // Required field - identifies this as a staff-created request
-        original_text: `Manually created ${requestType} request`,
-        parse_notes: notes || 'Created through admin interface',
-        is_active: true, // Manually created requests are active
-      }
-
-      if (requestType === 'age_preference') {
-        newRequest.age_preference_target = agePreferenceTarget
-        newRequest.metadata = { target: agePreferenceTarget }
-      } else {
-        if (!selectedTarget) {
-          throw new Error('No target selected')
-        }
-        newRequest.requestee_id = selectedTarget.cm_id
-      }
-
-      return pb.collection<BunkRequestsResponse>('bunk_requests').create(newRequest)
-    },
+    mutationFn: (request: Partial<BunkRequestsResponse>) =>
+      pb.collection<BunkRequestsResponse>('bunk_requests').create(request),
     onSuccess: () => {
       invalidateRequestQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessionCampers(sessionId, year) })
@@ -168,17 +180,53 @@ export default function CreateRequestModal({
     },
     onError: (error) => {
       console.error('Failed to create request:', error)
-      toast.error(error instanceof Error ? error.message : 'Failed to create request')
+      toast.error(
+        saveRefusedWords(error, error instanceof Error ? error.message : 'Failed to create request')
+      )
     },
   })
 
-  const handleSubmit = async () => {
+  const create = async (request: Partial<BunkRequestsResponse>) => {
+    setHeld(null)
     setIsSubmitting(true)
     try {
-      await createRequestMutation.mutateAsync()
+      await createRequestMutation.mutateAsync(request)
+    } catch {
+      // Said by the mutation's own onError.
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const handleSubmit = async () => {
+    // Read once: the form and Cancel stay live while the server looks, and what it looked for is what is saved.
+    const request = requestAsked()
+    if (!request) return
+    if (requestType !== 'age_preference' && selectedRequester) {
+      setIsSubmitting(true)
+      try {
+        const existing = await findRepeatedRequest({
+          requesterId: selectedRequester.cm_id,
+          requesteeId: request.requestee_id,
+          type: BunkRequestsRequestTypeOptions[requestType],
+          sessionId: requestSessionId,
+          year,
+        })
+        if (!stillShown()) return // closed since, so nothing is wanted any more
+        if (existing) {
+          setHeld({ request, existing })
+          return
+        }
+      } catch (error) {
+        // Not known to be the only one, so not saved.
+        console.error('Failed to look for a repeated request', error)
+        toast.error('Failed to create request')
+        return
+      } finally {
+        if (stillShown()) setIsSubmitting(false)
+      }
+    }
+    await create(request)
   }
 
   const headerContent = (
@@ -218,6 +266,14 @@ export default function CreateRequestModal({
       noPadding
       scrollable
     >
+      {held && (
+        <RepeatedRequestDialog
+          existing={held.existing}
+          sourceField="manual"
+          onCancel={() => setHeld(null)}
+          onProceed={() => void create(held.request)}
+        />
+      )}
       <div className="p-6">
         {campersLoading ? (
           <LoadingBlock />
@@ -281,7 +337,7 @@ export default function CreateRequestModal({
                         }}
                         picked={selectedRequester?.id === camper.id}
                       >
-                        {camper.first_name} {camper.last_name}
+                        {rowText(camper)}
                       </SearchResultsRow>
                     ))
                   )}
@@ -325,7 +381,7 @@ export default function CreateRequestModal({
                           }}
                           picked={selectedTarget?.id === camper.id}
                         >
-                          {camper.first_name} {camper.last_name}
+                          {rowText(camper)}
                         </SearchResultsRow>
                       ))
                     )}

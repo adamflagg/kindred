@@ -152,4 +152,22 @@ describe('GeoChanges', () => {
     )
     expect(screen.getAllByRole('listitem')).toHaveLength(14)
   })
+
+  it.each(['Largest change', '2027', '2026', 'Name'])(
+    'ends the list on "Other answers" in the order %s',
+    async (label) => {
+      show({
+        category: 'synagogue',
+        now: { ...NONE, synagogue: places({ 'Other answers': 9, 'Temple Oak': 2 }) },
+        before: { ...NONE, synagogue: places({ 'Other answers': 1, 'Temple Oak': 1 }) },
+      })
+      await order(label)
+      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+      const [csv] = downloads.mock.calls[0] as [string]
+      expect(csv.trim().split(/\r?\n/).slice(1)).toEqual([
+        'Temple Oak,2,1,1',
+        'Other answers,9,1,8',
+      ])
+    }
+  )
 })

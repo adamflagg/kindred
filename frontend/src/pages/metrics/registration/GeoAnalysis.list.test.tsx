@@ -338,3 +338,24 @@ describe('the Geographic tour', () => {
     expect(words).toMatch(/losses to the left and gains to the right/)
   })
 })
+
+describe('GeoAnalysis, "Other answers" (ruling 219)', () => {
+  const synagogues = (counts: Record<string, number>) =>
+    Object.entries(counts).map(([synagogue, count]) => ({ synagogue, count, percentage: count }))
+  const SYNAGOGUES = {
+    ...DATA,
+    by_synagogue: synagogues({ 'Temple Oak': 1, 'Other answers': 9, 'Beth Test': 3 }),
+  } as unknown as Geo
+
+  it('is the last row beside the map however many it holds, and opens its campers', async () => {
+    show(query(SYNAGOGUES))
+    await userEvent.click(screen.getByRole('button', { name: 'Synagogues 3' }))
+    expect(rows()).toEqual(['Beth Test33.0%', 'Temple Oak11.0%', 'Other answers99.0%'])
+    await userEvent.click(screen.getByRole('button', { name: /Other answers/ }))
+    expect(setFilter).toHaveBeenCalledExactlyOnceWith({
+      type: 'synagogue',
+      value: 'Other answers',
+      label: 'Other answers',
+    })
+  })
+})

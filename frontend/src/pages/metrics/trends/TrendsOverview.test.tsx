@@ -712,3 +712,35 @@ describe('TrendsOverview — summary cards for a length that did not run in ever
     expect(card('Avg. Annual Growth')).toHaveTextContent('+25')
   })
 })
+
+describe('TrendsOverview, "Other answers" (ruling 219)', () => {
+  it('is the last group of the synagogue chart, after the fifteen largest names', () => {
+    const year = (y: number) => ({
+      year: y,
+      total: 90,
+      by_gender: [],
+      by_grade: [],
+      by_city: [],
+      by_school: [],
+      by_summer_years: [],
+      by_first_summer_year: [],
+      by_synagogue: [
+        { synagogue: 'Other answers', count: 40 },
+        ...Array.from({ length: 17 }, (_, i) => ({
+          synagogue: `Shul ${String(i + 1)}`,
+          count: 30 - i,
+        })),
+      ],
+    })
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      ...mockRetentionTrends,
+      data: { ...mockRetentionTrends.data, enrollment_by_year: [year(2025), year(2026)] },
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+
+    renderWithClient()
+
+    const names = screen.getAllByText(/^(Shul \d+|Other answers)$/).map((el) => el.textContent)
+    expect(names).toHaveLength(16)
+    expect(names.slice(-2)).toEqual(['Shul 15', 'Other answers'])
+  })
+})

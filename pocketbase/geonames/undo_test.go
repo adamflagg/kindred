@@ -33,6 +33,7 @@ func newServer(t *testing.T) *server {
 	t.Cleanup(app.Cleanup)
 	app.Settings().TrustedProxy.Headers = []string{"X-Real-IP"}
 	audit.Register(app, audit.Config{ServiceEmail: audittest.ServiceEmail})
+	RegisterHooks(app)
 
 	s := &server{t: t, app: app, tokens: map[string]string{}}
 	s.account("editor", "users", editorEmail, map[string]any{
@@ -63,7 +64,7 @@ func buildTable(t *testing.T, app core.App) {
 		&core.TextField{Name: "canonical_name"}, &core.TextField{Name: "city"}, &core.TextField{Name: "state"},
 		&core.TextField{Name: "address_country"}, &core.NumberField{Name: "lat"}, &core.NumberField{Name: "lng"},
 		&core.TextField{Name: "merged_into"}, &core.TextField{Name: "notes"}, &core.NumberField{Name: "year"},
-		&core.TextField{Name: "nominatim_status"},
+		&core.TextField{Name: "nominatim_status"}, &core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
 	)
 	must(t, app.Save(overrides))
 	mappings := core.NewBaseCollection("normalized_mappings")

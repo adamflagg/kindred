@@ -334,7 +334,7 @@ const NEAREST_KIND: ReadonlyArray<
       'primaryLinkXsCancellationVelocity',
       'plainTextXs',
       'detailsFoldRow',
-      'nameLinkCut',
+      'nameLinkWrap',
       'dottedNameLink',
       'inkLink',
       'holdersCount',
@@ -510,7 +510,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('PostValidationResultsModal.tsx'), c('PreValidationResultsModal.tsx')],
     note: 'text or link face drawn in Summer (PostValidationResultsModal and 1 more)',
   },
-  nameLinkCut: {
+  nameLinkWrap: {
     origin: [c('RequestRowDesktop.tsx')],
     note: 'text or link face drawn in Summer (RequestRowDesktop)',
   },

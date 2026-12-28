@@ -2505,7 +2505,6 @@ export type RolesRecord<Tpermissions = unknown> = {
   created: IsoAutoDateString
   description?: string
   id: string
-  is_system?: boolean
   name: string
   permissions: null | Tpermissions
   slug: string

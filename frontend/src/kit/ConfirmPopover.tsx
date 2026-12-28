@@ -16,6 +16,8 @@ export interface ConfirmPopoverProps {
   items?: readonly string[]
   /** What the items are, on a line of its own above them: "This also changes:". */
   itemsLabel?: string
+  /** One button per answer in place of the confirm button, for a question that isn't yes or no. Cancel then has the focus. */
+  choices?: ReadonlyArray<{ readonly label: string; readonly onPick: () => void }>
   onConfirm: () => void
   onCancel: () => void
 }
@@ -28,6 +30,7 @@ export function ConfirmPopover({
   tone,
   items = [],
   itemsLabel,
+  choices = [],
   onConfirm,
   onCancel,
 }: ConfirmPopoverProps): ReactElement | null {
@@ -38,13 +41,14 @@ export function ConfirmPopover({
     // The old arithmetic's padding, kept so placement does not move.
     edge: 10,
   })
-  const confirmButtonRef = useRef<HTMLButtonElement>(null)
+  // Confirm, or Cancel when there are choices: Enter must not pick one of them by itself.
+  const firstFocusRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!isOpen) return
 
     const previouslyFocused = document.activeElement as HTMLElement | null
-    confirmButtonRef.current?.focus()
+    firstFocusRef.current?.focus()
     // kindred#2205: this popover portals independently of `ui/Modal`, so a
     // host rendering `<Modal><ConfirmPopover /></Modal>`
     // (`AllCamperRequestsModal.tsx`, `RequestReviewPanel.tsx`) has two
@@ -101,7 +105,7 @@ export function ConfirmPopover({
       style={{
         top: `${String(position?.top ?? -9999)}px`,
         left: `${String(position?.left ?? -9999)}px`,
-        width: items.length > 0 ? '300px' : '220px',
+        width: items.length > 0 ? '300px' : choices.length > 0 ? '250px' : '220px',
       }}
     >
       <p
@@ -124,18 +128,36 @@ export function ConfirmPopover({
         </ul>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" aria-label="Cancel" onClick={onCancel} className={KIT_BTN2}>
+        <button
+          ref={choices.length > 0 ? firstFocusRef : undefined}
+          type="button"
+          aria-label="Cancel"
+          onClick={onCancel}
+          className={KIT_BTN2}
+        >
           Cancel
         </button>
-        <button
-          ref={confirmButtonRef}
-          type="button"
-          aria-label="Confirm"
-          onClick={onConfirm}
-          className={tone === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
-        >
-          {confirmLabel}
-        </button>
+        {choices.map((choice) => (
+          <button
+            key={choice.label}
+            type="button"
+            onClick={choice.onPick}
+            className={tone === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
+          >
+            {choice.label}
+          </button>
+        ))}
+        {choices.length === 0 && (
+          <button
+            ref={firstFocusRef}
+            type="button"
+            aria-label="Confirm"
+            onClick={onConfirm}
+            className={tone === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
+          >
+            {confirmLabel}
+          </button>
+        )}
       </div>
     </div>,
     document.body

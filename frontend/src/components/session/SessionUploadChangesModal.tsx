@@ -41,7 +41,8 @@ const lastName = (change: UploadChange, camper: Camper | undefined) =>
 
 function Asked({ request, target }: { request: UploadedRequest; target: string }) {
   if (request.request_type === 'age_preference') {
-    return <>Prefers {request.age_preference_target || 'older or younger'} campers</>
+    if (!request.age_preference_target) return <>Older or younger not chosen</>
+    return <>Prefers {request.age_preference_target} campers</>
   }
   return (
     <>
