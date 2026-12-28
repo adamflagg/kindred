@@ -263,6 +263,16 @@ describe('weekendLabel', () => {
     expect(weekendLabel('Family Camp 1')).toBe('FC1')
   })
 
+  it('leaves out a year CampMinder put in front of the name', () => {
+    expect(weekendLabel('2021 Family Camp 6')).toBe('FC6')
+    expect(weekendLabel('2021 Family Camp 1: Keshet LGBTQ Weekend')).toBe('FC1')
+    // The address keeps it: links staff already have still open the same weekend.
+    expect(weekendSlug('2021 Family Camp 6')).toBe('2fc6')
+    // Only a year in front of a numbered weekend: the rest still print whole.
+    expect(weekendLabel('2021 Harvest Family Gathering')).toBe('2021 Harvest Family Gathering')
+    expect(weekendLabel('2021 10')).toBe('2021 10')
+  })
+
   it('prints an UNMAPPED weekend by its own name, never by invented initials', () => {
     // ⚠️ THE LICENCE IS FOR `FCx` AND FOR THE EXPLICIT MAP. Nothing else may
     // be abbreviated. CampMinder's number is safe because the number IS the

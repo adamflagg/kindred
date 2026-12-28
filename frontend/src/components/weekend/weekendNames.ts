@@ -250,15 +250,20 @@ const NAMED_WEEKEND_LABELS: Readonly<Record<string, string>> = {
   'Spring Family Retreat': 'Spring FR',
 }
 
+/** Only the label drops it: the slug keeps it, so a link staff already have still opens the same weekend. */
+const LEADING_YEAR = /^20\d{2}\s+/
+
 export function weekendLabel(name: string): string {
   const mapped = NAMED_WEEKEND_LABELS[name.trim()]
   if (mapped !== undefined) return mapped
-  const words = identityWords(name)
+  // CampMinder put the year in front of one season's names ("2021 Family Camp 6"): that is FC6, not "2FC6".
+  const undated = name.trim().replace(LEADING_YEAR, '')
+  const words = identityWords(undated)
   // The SAME final word `weekendSlug`'s trailing-number rule keeps whole. A
   // lone number is not a numbered weekend, it is a year ("2026"), and there is
   // no identity in front of it to abbreviate.
   const isNumbered = words.length > 1 && DIGITS_ONLY.test(words[words.length - 1] ?? '')
-  const slug = isNumbered ? weekendSlug(name) : ''
+  const slug = isNumbered ? weekendSlug(undated) : ''
   return slug.length > 0 ? slug.toUpperCase() : shortWeekendName(name)
 }
 

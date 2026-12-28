@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { LodgingUnitRow, RosterPartyRow, WriteInCoverRow } from '../../types/lodging'
-import { cabinMates } from './cabinMates'
+import { cabinMates, cabinOnBoard } from './cabinMates'
 
 function unit(code: string, overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
   return {
@@ -172,5 +172,31 @@ describe('cabinMates', () => {
       cabin: 'Old Barn',
       guests: [other],
     })
+  })
+})
+
+describe('cabinOnBoard: where a write-in’s panel says they are', () => {
+  const house = (combined: boolean) => [
+    unit('House', { is_container: true, is_combined: combined }),
+    unit('Front', { parent_code: 'House' }),
+    unit('Back', { parent_code: 'House' }),
+  ]
+
+  it.each([true, false])(
+    'is their own room and the part of camp (drawn as one card: %s)',
+    (one) => {
+      expect(cabinOnBoard(['Back'], 'Back', house(one))).toBe('Back · Ridge')
+    }
+  )
+
+  it('is the house for somebody written into the whole house', () => {
+    expect(cabinOnBoard(['House'], 'House', house(true))).toBe('House · Ridge')
+  })
+
+  it('leaves the part of camp out when the cabin has none, or is not in the list', () => {
+    expect(cabinOnBoard(['Cabin 1'], 'Cabin 1', [unit('Cabin 1', { area_name: '' })])).toBe(
+      'Cabin 1'
+    )
+    expect(cabinOnBoard(['gone'], 'Old Barn', [])).toBe('Old Barn')
   })
 })

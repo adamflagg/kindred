@@ -3,7 +3,7 @@
  * owner ruling F; money-v2.html Ledger). Pure. Every figure is the server's; the filters and the
  * day go to the server, and the lines read gets exactly the family read's.
  */
-import { sessionName } from '../../../utils/sessionName'
+import { seasonSessionNames, type TypedSessionName } from '../../../utils/sessionName'
 import type { ApiAidLedgerLevel, ApiAidLedgerTotal } from '../../../types/api-types'
 import { asOfQuery, type AidAsOf } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
@@ -217,15 +217,15 @@ export function linesHeading(
   }
 }
 
-/** A household request's session in the tiny form ("FC4"), the one entry point for session names (#2763). */
-export const householdSessionTiny = (s: { name: string; session_type: string }): string =>
-  sessionName(s.name, s.session_type, 'tiny')
+/** A household's sessions in the tiny form, once each: "FC4, FC5". Two that would read the same go longer (#2790). */
+export const householdSessionsTiny = (sessions: readonly TypedSessionName[]): string =>
+  [...new Set(seasonSessionNames(sessions, 'tiny'))].join(', ')
 
 /** Family Camp household rows' Campers cell (mock `campersCell`): the campers, then "FC4, WW · household". */
 export function householdCampersWords(
   campers: readonly string[],
-  sessions: ReadonlyArray<{ name: string; session_type: string }>
+  sessions: readonly TypedSessionName[]
 ): string {
-  const tiny = [...new Set(sessions.map(householdSessionTiny))].join(', ')
+  const tiny = householdSessionsTiny(sessions)
   return [...(campers.length > 0 ? [campers.join(', ')] : []), `${tiny} · household`].join(' · ')
 }
