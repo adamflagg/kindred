@@ -362,7 +362,9 @@ class TestWeeksToTheLastProgram:
     ANCHOR = date(2025, 11, 12)
     RETREAT = "2026-12-20 08:00:00.000Z"  # week 58, December 16 to 22
 
-    async def options(self, service, repo, today: date, *people: SimpleNamespace) -> list[WeekOption]:
+    async def options(
+        self, service: ForecastService, repo: AsyncMock, today: date, *people: SimpleNamespace
+    ) -> list[WeekOption]:
         repo.fetch_registration_dates.return_value = {"priority_reg_date": self.ANCHOR.isoformat()}
         repo.fetch_attendees.return_value = list(people)
         return await service.get_week_options(year=2026, today=today)
@@ -416,7 +418,7 @@ class TestWeeksToTheLastProgram:
 class TestMenuHints:
     """The openings the menu keeps in view, and the month each week is listed under."""
 
-    async def options(self, service, repo, today: date) -> list[WeekOption]:
+    async def options(self, service: ForecastService, repo: AsyncMock, today: date) -> list[WeekOption]:
         repo.fetch_registration_dates.return_value = {
             "priority_reg_date": "2025-11-12",
             "early_reg_date": "2025-12-03",
