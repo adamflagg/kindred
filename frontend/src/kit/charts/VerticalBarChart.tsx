@@ -138,7 +138,7 @@ export function VerticalBarChart({
           {/* Bars area */}
           <div
             ref={chartRef}
-            className={`border-foreground/40 relative flex flex-1 items-end border-l ${columnSizing.mode === 'sparse' ? 'justify-center' : ''}`}
+            className={`border-foreground/40 relative flex min-w-0 flex-1 items-end border-l ${columnSizing.mode === 'sparse' ? 'justify-center' : ''}`}
             style={{ height: barsHeight }}
           >
             <HorizontalGridlines ticks={ticks} axisMax={axisMax} drawingHeight={drawingHeight} />
@@ -151,8 +151,9 @@ export function VerticalBarChart({
                 columnSizing.mode === 'sparse'
                   ? `rounded transition-colors duration-150 ${hoveredIndex === index ? 'bg-foreground/[0.06]' : ''}`
                   : ''
+              // min-w-0, here and on the row: a wide label must not widen its column, or the bars leave the names' equal columns
               const columnClass = [
-                'relative flex h-full flex-col items-center justify-end',
+                'relative flex h-full min-w-0 flex-col items-center justify-end',
                 columnSizing.maxWidth ? '' : 'flex-1',
                 isClickable && 'cursor-pointer',
                 sparseHoverClass,

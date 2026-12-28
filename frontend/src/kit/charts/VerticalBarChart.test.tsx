@@ -23,6 +23,33 @@ const sampleData: VerticalBarItem[] = [
 const singleItem: VerticalBarItem[] = [{ name: 'Solo', value: 50 }]
 
 // ---------------------------------------------------------------------------
+// Every column stays over its own name
+// ---------------------------------------------------------------------------
+describe('VerticalBarChart column widths', () => {
+  // A flex item is never narrower than its content unless told so: a wide label pushed the bars out of the names'
+  // equal columns, and on out of the card (Retention with All Summer picked).
+  const many = Array.from({ length: 14 }, (_, i) => ({ name: `Bar ${i + 1}`, value: i + 1 }))
+  const column = (el: HTMLElement) => el.closest<HTMLElement>('.h-full')
+
+  it.each([
+    ['plain', undefined],
+    ['clickable', vi.fn()],
+  ])('lets a %s column be narrower than its label', (_kind, onBarClick) => {
+    render(
+      <VerticalBarChart
+        data={many}
+        labelFormat={(d) => `rate of ${d.name}`}
+        onBarClick={onBarClick}
+      />
+    )
+    for (const { name } of many)
+      expect(column(screen.getByText(`rate of ${name}`))).toHaveClass('min-w-0', 'flex-1')
+    // And the row of bars narrower than all its labels together
+    expect(column(screen.getByText('rate of Bar 1'))?.parentElement).toHaveClass('min-w-0')
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
 describe('VerticalBarChart rendering', () => {

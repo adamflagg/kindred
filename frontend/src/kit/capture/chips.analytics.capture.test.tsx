@@ -46,7 +46,7 @@ describe('chip capture 03b: analytics', () => {
     expectFixture('chip', 'phase-badge-every-phase', normalisedHtml(container))
   })
 
-  it('components/metrics/RetentionNotableOutliers.tsx:42 above and below', () => {
+  it('components/metrics/RetentionNotableOutliers.tsx above and below', () => {
     const outliers = [
       {
         name: 'Springfield',
@@ -65,7 +65,7 @@ describe('chip capture 03b: analytics', () => {
         impact: 4.3,
       },
     ] as RetentionOutlier[]
-    const { container } = render(<OutlierSection outliers={outliers} max={5} />)
+    const { container } = render(<OutlierSection outliers={outliers} max={5} overallRate={0.463} />)
     expectFixture('chip', 'retention-notable-outliers-above-below', normalisedHtml(container))
   })
 

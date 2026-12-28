@@ -120,14 +120,16 @@ vi.mock('../../../components/metrics/CssVerticalRetentionBarChart', () => ({
     axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[]
   }) => {
     retentionChartProps.set(props.title, props)
-    return null
+    return <div>{props.title}</div>
   },
 }))
 vi.mock('../../../components/metrics/RetentionRateLineChart', () => ({
   RetentionRateLineChart: () => null,
 }))
 vi.mock('../../../components/metrics/RetentionNotableOutliers', () => ({
-  OutlierSection: () => null,
+  OutlierSection: ({ overallRate }: { overallRate: number }) => (
+    <div>{`beside ${overallRate}`}</div>
+  ),
 }))
 
 describe('RetentionOverview teen-pipeline flag from context', () => {
@@ -468,5 +470,63 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     expect(retentionChartProps.get('Retention by City (Top 15)')).toBeDefined()
     expect(retentionChartProps.get('Retention by City (Top 15)')?.axisNames).toBeUndefined()
     expect(retentionChartProps.get('Retention by Region')?.axisNames).toBeUndefined()
+  })
+})
+
+describe('RetentionOverview session charts with many sessions', () => {
+  const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
+  const sessions = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      session_cm_id: 1001 + i,
+      session_name: `Session ${i + 1}`,
+      session_type: 'main',
+      ...row,
+    }))
+  const priorSessions = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      prior_session: `Session ${i + 1}`,
+      session_type: 'main',
+      ...row,
+    }))
+  const showWith = (now: number, before: number) => {
+    useRetentionMetricsMock.mockReturnValue({
+      data: { ...mockData, by_session: sessions(now), by_prior_session: priorSessions(before) },
+      isLoading: false,
+      error: null,
+    })
+    render(<RetentionOverview />)
+    return screen.getByText('Retention by 2026 Session').parentElement
+  }
+
+  it.each([
+    [10, 3],
+    [3, 10],
+  ])('gives each chart its own row with %i and %i sessions', (now, before) => {
+    const grid = showWith(now, before)
+    expect(grid).toHaveClass('grid')
+    expect(grid).not.toHaveClass('lg:grid-cols-2')
+  })
+
+  it('keeps the two side by side while every bar has room for its figures', () => {
+    expect(showWith(9, 9)).toHaveClass('grid', 'lg:grid-cols-2')
+  })
+})
+
+describe('RetentionOverview places well above or below the overall rate', () => {
+  it('tells each box the overall rate its places are measured against', () => {
+    const row = { base_count: 20, returned_count: 12, retention_rate: 0.6 }
+    useRetentionMetricsMock.mockReturnValue({
+      data: {
+        ...mockData,
+        overall_retention_rate: 0.4634,
+        by_city: [{ city: 'Springfield', ...row }],
+        by_school: [{ school: 'Harbor School', ...row }],
+        by_synagogue: [{ synagogue: 'Temple Emet', ...row }],
+      },
+      isLoading: false,
+      error: null,
+    })
+    render(<RetentionOverview />)
+    expect(screen.getAllByText('beside 0.4634')).toHaveLength(4)
   })
 })

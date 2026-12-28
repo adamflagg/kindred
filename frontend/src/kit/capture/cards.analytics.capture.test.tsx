@@ -5,10 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
-import {
-  OutlierSection,
-  RetentionNotableOutliers,
-} from '../../components/metrics/RetentionNotableOutliers'
+import { OutlierSection } from '../../components/metrics/RetentionNotableOutliers'
 import { SessionBunkHeatmap } from '../../components/metrics/SessionBunkHeatmap'
 import { YearByYearTable } from '../../components/metrics/YearByYearTable'
 import type { RetentionMetrics, YearMetrics } from '../../types/metrics'
@@ -123,23 +120,16 @@ describe('card surfaces: analytics components', () => {
     expectFixture('card', 'year-by-year-table-215', normalisedOuterHtml(surface(container)))
   })
 
-  it('card-retention-notable-changes', () => {
+  it('card-retention-above-or-below', () => {
     const { container } = render(
-      <OutlierSection outliers={[outlier('Rivertown', 8), outlier('Lakeside', -9)]} max={5} />
+      <OutlierSection
+        outliers={[outlier('Rivertown', 8), outlier('Lakeside', -9)]}
+        max={5}
+        overallRate={0.6}
+      />
     )
     expect(container.querySelector('.card-lodge')).not.toBeNull()
     expectFixture('card', 'retention-notable-outliers-22', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-retention-notable-outliers', () => {
-    const { container } = render(
-      <RetentionNotableOutliers
-        cityOutliers={[outlier('Rivertown', 8)]}
-        schoolOutliers={[outlier('Elm Academy', -9)]}
-        synagogueOutliers={[]}
-      />
-    )
-    expectFixture('card', 'retention-notable-outliers-70', normalisedOuterHtml(surface(container)))
   })
 
   it('card-session-bunk-heatmap', () => {

@@ -71,6 +71,9 @@ import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 // shorter names on the axis; a session name the angled axis would still cut off
 // writes its tiny form (OD-51). City and region names are left as they are.
 
+/** A half row draws 9 columns of about 55px; a bar's figures ("+71.4 · 12") need about 50. */
+const HALF_ROW_MAX_SESSIONS = 9
+
 export default function RetentionOverview() {
   const { currentYear } = useCurrentYear()
   const {
@@ -470,8 +473,14 @@ export default function RetentionOverview() {
           />
         )}
 
-        {/* Row 2: Session charts side by side */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Row 2: Session charts side by side, or one under the other when a half row is too narrow for their figures */}
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            Math.max(sessionBars.length, priorSessionBars.length) > HALF_ROW_MAX_SESSIONS
+              ? ''
+              : 'lg:grid-cols-2'
+          }`}
+        >
           {sessionBars.length > 0 && (
             <CssVerticalRetentionBarChart
               data={sessionBars}
@@ -536,7 +545,11 @@ export default function RetentionOverview() {
                 onBarClick={(item) => setFilter(makeRetentionFilter('city', item))}
               />
             </div>
-            <OutlierSection outliers={cityOutliers} max={5} />
+            <OutlierSection
+              outliers={cityOutliers}
+              max={5}
+              overallRate={data.overall_retention_rate}
+            />
           </div>
         )}
 
@@ -555,7 +568,11 @@ export default function RetentionOverview() {
                 onBarClick={(item) => setFilter(makeRetentionFilter('school', item))}
               />
             </div>
-            <OutlierSection outliers={schoolOutliers} max={5} />
+            <OutlierSection
+              outliers={schoolOutliers}
+              max={5}
+              overallRate={data.overall_retention_rate}
+            />
           </div>
         )}
 
@@ -574,7 +591,11 @@ export default function RetentionOverview() {
                 onBarClick={(item) => setFilter(makeRetentionFilter('synagogue', item))}
               />
             </div>
-            <OutlierSection outliers={synagogueOutliers} max={5} />
+            <OutlierSection
+              outliers={synagogueOutliers}
+              max={5}
+              overallRate={data.overall_retention_rate}
+            />
           </div>
         )}
 
@@ -590,7 +611,11 @@ export default function RetentionOverview() {
                 compare={compare}
               />
             </div>
-            <OutlierSection outliers={regionOutliers} max={5} />
+            <OutlierSection
+              outliers={regionOutliers}
+              max={5}
+              overallRate={data.overall_retention_rate}
+            />
           </div>
         )}
 

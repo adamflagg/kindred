@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DELTA_CHIP_TONE, DELTA_INK, deltaInk } from './deltaTokens'
+import { DELTA_INK, deltaInk } from './deltaTokens'
 
 /**
  * #3207 PR 8 (owner, 2026-10-14; rulings #16–#18 2026-10-15): one app-wide set of change colours.
@@ -31,12 +31,6 @@ describe('delta tokens', () => {
   it('keeps no change grey', () => {
     expect(deltaInk(0, 'up-good')).toBe(DELTA_INK.neutral)
     expect(deltaInk(0, 'up-bad')).toBe(DELTA_INK.neutral)
-  })
-})
-
-describe('DELTA_CHIP_TONE', () => {
-  it("draws a change chip as the kit's green and red pills (Retention's outlier chips)", () => {
-    expect(DELTA_CHIP_TONE).toEqual({ good: 'ok', bad: 'red' })
   })
 })
 

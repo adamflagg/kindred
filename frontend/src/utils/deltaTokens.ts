@@ -1,5 +1,3 @@
-import type { ChipTone } from '../kit/chipLooks'
-
 /**
  * The app-wide change colours (#3207 PR 8; owner 2026-10-14, "kit centralization opp"; rulings #16–#18,
  * 2026-10-15). One set for every change figure in Analytics:
@@ -19,15 +17,6 @@ export const DELTA_INK = {
 } as const
 
 export type DeltaTone = keyof typeof DELTA_INK
-
-/**
- * A change drawn as a kit chip: `DELTA_INK`'s good or bad ink over a soft fill of the same hue, as
- * `ChipTone` keys (Retention's notable outliers). The tests hold each key to its `DELTA_INK` ink.
- */
-export const DELTA_CHIP_TONE = {
-  good: 'ok',
-  bad: 'red',
-} as const satisfies Record<Exclude<DeltaTone, 'neutral'>, ChipTone>
 
 /** How a figure's rise reads: more is better, more is worse, or neither. */
 export type DeltaKind = 'up-good' | 'up-bad' | 'neutral'

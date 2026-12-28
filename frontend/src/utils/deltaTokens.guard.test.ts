@@ -20,7 +20,6 @@ const ALL_CHANGE_FIGURES = [
   'components/metrics/MetricCard.tsx',
   'components/metrics/ComparisonSummaryTable.tsx',
   'kit/ChangeBars.tsx',
-  'components/metrics/RetentionNotableOutliers.tsx',
   'pages/metrics/trends/VelocityPage.tsx',
   'pages/metrics/trends/CancellationVelocityPage.tsx',
 ]
