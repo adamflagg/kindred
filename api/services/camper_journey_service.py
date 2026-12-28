@@ -5,8 +5,10 @@ Lists every prior year a person was ENROLLED on a journey session type
 when known: the bunk for a summer session; the household's cabin for a family
 weekend (never the CampMinder day group, kindred#2466); the attributed cabin
 for an adult weekend; the registry-resolved cabin for TLI/SCIT (Q9). Sourcing
-from attendees rather than bunk assignments is what surfaces 2022 (a
-CampMinder export gap), teens and family camp uniformly.
+from attendees rather than bunk assignments is what surfaces teens, family camp
+and a season with no stored bunk assignments uniformly. 2022 was such a season
+because our sync's request was too long for CampMinder, not because CampMinder
+lacks its assignments.
 
 This is a PORT, not a redesign. The rules below were `fetchCamperJourney` and
 `personJourneyFacts` on the client until kindred#2776, and their tests moved

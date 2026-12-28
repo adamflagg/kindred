@@ -198,6 +198,7 @@ var serialGroups = []struct {
 			"TestADeletedSessionIsForgottenByTheNextBunkPlansRun",
 			"TestAStatusChangeIsKeptOnceWhenItsSaveFails",
 			"TestABunkPlanSentTwiceIsNotTakenForAnotherPlan",
+			"TestBunkAssignmentsSync_SendsEachPlanNumberOnce",
 			"TestAFailedLookupAndARefusedSweepAreBothNamed",
 			"TestADivisionThatLosesItsParentLosesItInKindredToo",
 			"TestADivisionThatMovesIsCountedOnce",
