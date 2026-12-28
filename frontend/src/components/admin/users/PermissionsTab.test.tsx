@@ -178,7 +178,7 @@ describe('PermissionsTab', () => {
         'Needs Aid details too'
       )
       expect(screen.getByTestId('perm-financial_aid.grantors')).toHaveTextContent(
-        'Needs Aid details or Totals only'
+        /Needs Aid details\s*or Totals only/
       )
       expect(screen.getByTestId('perm-financial_aid.summary')).not.toHaveTextContent('Needs')
       expect(screen.getByTestId('perm-metrics.geo')).not.toHaveTextContent('Needs')

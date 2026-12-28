@@ -159,7 +159,7 @@ export const ADMIN_ROWS: readonly AccessRow[] = [
   {
     key: 'view-as',
     name: 'View as',
-    does: 'See Kindred as somebody with another role, or with any mix of permissions, sees it. In the menu under your name.',
+    does: 'See Kindred as another role, or any mix of permissions, sees it. In the menu under your name.',
     screens: [],
     pages: [],
   },

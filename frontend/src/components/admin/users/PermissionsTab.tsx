@@ -40,15 +40,15 @@ import { KIT_FIELD, KIT_FIELD_AREA } from '../../../kit/tokens'
 type Entry = NamedPermission
 type Field = 'name' | 'description'
 
-/** "Needs Family detail too": what a permission that is no use alone takes beside it, by the names on the page. */
-function needsLabel(code: string, permissions: Entry[]): string | null {
+/** What a permission that is no use alone takes beside it, a chip each: "Needs Family detail too", or "Needs … " "or …". */
+function needsLabels(code: string, permissions: Entry[]): string[] {
   // The server may already know a permission this page doesn't.
   const known: Partial<Record<string, { needs: readonly string[] }>> = PERMISSION_PAGES
   const names = (known[code]?.needs ?? []).map(
     (need) => permissions.find((p) => p.codename === need)?.short ?? need
   )
-  if (names.length === 0) return null
-  return names.length === 1 ? `Needs ${names.join()} too` : `Needs ${names.join(' or ')}`
+  if (names.length === 1) return names.map((name) => `Needs ${name} too`)
+  return names.map((name, i) => (i === 0 ? `Needs ${name}` : `or ${name}`))
 }
 
 /** What a refused save says about each field. */
@@ -226,7 +226,7 @@ function PermissionsBody({
               {rows.map((m) => {
                 const code = m.entry.codename
                 const focused = focus === code
-                const needs = needsLabel(code, reg.permissions)
+                const needs = needsLabels(code, reg.permissions)
                 const roles = grantedVia(code, data.roleLikes)
                 const holders = permissionHolders(code, data.users, data.held)
                 const isEditing = (field: Field) =>
@@ -284,10 +284,14 @@ function PermissionsBody({
                             Default changed
                           </Chip>
                         )}
-                        {needs !== null && (
-                          <Chip shape="pill" tone="amber" className="mt-1">
-                            {needs}
-                          </Chip>
+                        {needs.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {needs.map((label) => (
+                              <Chip key={label} shape="pill" tone="amber" title={label}>
+                                {label}
+                              </Chip>
+                            ))}
+                          </div>
                         )}
                         {m.entry.screens.length === 0 && (
                           <Chip shape="pill" tone="red" className="mt-1">

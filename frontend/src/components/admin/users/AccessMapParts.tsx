@@ -120,7 +120,7 @@ export function AccessRowsCard({
           testId={`access-${row.key}`}
           name={
             <>
-              <span className="text-sm font-semibold">{row.name}</span>
+              <span className="block text-sm font-semibold">{row.name}</span>
               {row.note && (
                 <span className="text-muted-foreground block text-[12px]">{row.note}</span>
               )}
