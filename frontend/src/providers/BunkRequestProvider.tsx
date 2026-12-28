@@ -51,12 +51,17 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
     data: satisfaction,
     isLoading: satisfactionLoading,
     isFetching: satisfactionFetching,
+    isFetched: satisfactionFetched,
     error: satisfactionError,
     refetch: refetchSatisfaction,
   } = useSessionSatisfaction(sessionCmId)
 
   const satisfactionBehind = satisfactionFetching || satisfactionError !== null
-  const marksFailed = readFailure({ data: satisfaction, error: satisfactionError })
+  const marksFailed = readFailure({
+    data: satisfaction,
+    error: satisfactionError,
+    isFetched: satisfactionFetched,
+  })
   const retryMarks = useCallback(() => void refetchSatisfaction(), [refetchSatisfaction])
 
   // Pre-compute request lookups for hasRequests / getRequestsForCamper

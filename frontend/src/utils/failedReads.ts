@@ -4,12 +4,19 @@ interface Read {
   refetch: () => unknown
 }
 
-/** A failed read by what is left to draw: nothing (`unread`), or its last answer (`stale`). Null when it did not fail. */
+/**
+ * A failed read by what is left to draw: nothing (`unread`), or its last answer (`stale`). Null when it did not fail.
+ * A read with no data loses its error while it is asked again, so `unread` goes by "asked, and nothing came".
+ */
 export type ReadFailure = 'unread' | 'stale'
 
-export function readFailure({ data, error }: Pick<Read, 'data' | 'error'>): ReadFailure | null {
-  if (!error) return null
-  return data === undefined ? 'unread' : 'stale'
+export function readFailure({
+  data,
+  error,
+  isFetched,
+}: Pick<Read, 'data' | 'error'> & { isFetched: boolean }): ReadFailure | null {
+  if (data === undefined) return isFetched ? 'unread' : null
+  return error ? 'stale' : null
 }
 
 /**

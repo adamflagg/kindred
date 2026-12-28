@@ -18,13 +18,16 @@ vi.mock('../hooks/useScenario', () => ({ useScenario: () => ({ currentScenario: 
 const EMMA = 1000001
 const down = vi.hoisted(() => ({ marks: false, history: false, requests: false }))
 const asked = vi.hoisted(() => ({ marks: 0, history: 0 }))
+/** While set, a read waits for it before it answers. */
+const wait = vi.hoisted(() => ({ until: null as Promise<void> | null }))
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth }) }))
 vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
-      getFullList: () => {
+      getFullList: async () => {
+        await wait.until
         if (name === 'bunk_requests') {
           return down.requests ? Promise.reject(new Error('server error')) : Promise.resolve([])
         }
@@ -74,12 +77,14 @@ function renderBoard() {
 beforeEach(() => {
   Object.assign(down, { marks: false, history: false, requests: false })
   Object.assign(asked, { marks: 0, history: 0 })
-  fetchWithAuth.mockImplementation(() => {
+  wait.until = null
+  fetchWithAuth.mockImplementation(async () => {
     asked.marks += 1
-    if (down.marks) return Promise.resolve(new Response('', { status: 500 }))
+    await wait.until
+    if (down.marks) return new Response('', { status: 500 })
     const emma = emptyCamperSatisfaction(EMMA)
     emma.flags.parent_min_one_violation = true
-    return Promise.resolve(new Response(JSON.stringify({ campers: { [EMMA]: emma } })))
+    return new Response(JSON.stringify({ campers: { [EMMA]: emma } }))
   })
 })
 
@@ -126,6 +131,30 @@ describe('BoardMarksFailed', () => {
     fireEvent.click(again)
     expect(await screen.findByText('Emma unmet G-4')).toBeInTheDocument()
     expect(asked).toEqual({ marks: 1, history: 2 })
+  })
+
+  it.each([
+    [{ marks: true }, /Couldn't load the request marks/],
+    [{ history: true }, /Couldn't load last year's cabins/],
+  ])('stays while it asks again, and goes with the answer: %o', async (failing, words) => {
+    Object.assign(down, failing)
+    const qc = renderBoard()
+    const again = await screen.findByRole('button', { name: 'Try again' })
+
+    let answer = () => {}
+    wait.until = new Promise((resolve) => {
+      answer = resolve
+    })
+    fireEvent.click(again)
+    await waitFor(() => expect(qc.isFetching()).toBe(1))
+    // What the running read changed is drawn by now.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByText(words)).toBeInTheDocument()
+
+    Object.assign(down, { marks: false, history: false })
+    answer()
+    expect(await screen.findByText('Emma unmet G-4')).toBeInTheDocument()
+    expect(screen.queryByText(words)).not.toBeInTheDocument()
   })
 
   it('keeps the marks it had when a later refresh fails, and says they may be old', async () => {

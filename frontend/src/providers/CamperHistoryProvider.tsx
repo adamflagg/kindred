@@ -24,7 +24,9 @@ export function CamperHistoryProvider({
   const { user } = useAuth()
 
   // Batch fetch historical data for all campers in the session
-  const { data, isLoading, error, refetch } = useQuery<Record<number, CamperHistory | null>>({
+  const { data, isLoading, error, isFetched, refetch } = useQuery<
+    Record<number, CamperHistory | null>
+  >({
     queryKey: ['batch-camper-history', sessionCmId, camperPersonIds.sort().join(','), lastYear],
     // Last year's bunks, read by id (kindred#3198): see camperHistoryRead.ts.
     queryFn: () => fetchLastYearHistory(pb, camperPersonIds, currentYear),
@@ -46,7 +48,7 @@ export function CamperHistoryProvider({
     getLastYearHistory,
     isLoading,
     error: error,
-    historyFailed: readFailure({ data, error }),
+    historyFailed: readFailure({ data, error, isFetched }),
     retryHistory: () => void refetch(),
   }
 
