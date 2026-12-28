@@ -660,21 +660,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 		resolver.SetCMIDLookupData("session_groups", sessionGroupCMIDs)
 	}
 
-	// Load financial categories (names and CM IDs)
-	categoryLookup, categoryCMIDs, err := m.loadLookupWithCMID("financial_categories", "name", "")
-	if err == nil {
-		resolver.SetLookupData("financial_categories", categoryLookup)
-		resolver.SetCMIDLookupData("financial_categories", categoryCMIDs)
-	}
-
-	// Load households (mailing_title and CM IDs, year-scoped)
-	householdFilter := fmt.Sprintf("year = %d", year)
-	householdLookup, householdCMIDs, err := m.loadLookupWithCMID("households", "mailing_title", householdFilter)
-	if err == nil {
-		resolver.SetLookupData("households", householdLookup)
-		resolver.SetCMIDLookupData("households", householdCMIDs)
-	}
-
 	return nil
 }
 

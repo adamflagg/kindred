@@ -66,8 +66,8 @@ func TestCustomValuesAreNeverExportedToSheets(t *testing.T) {
 }
 
 // TestHouseholdDemographicsAreNeverExportedToSheets: that tab held what families answered about
-// their home and background, and no page in Kindred shows those answers to anyone (owner ruling
-// 2026-12-26, kindred#2836). They stay stored in Kindred.
+// their home and background, and no page in Kindred reads that table (owner ruling 2026-12-26,
+// kindred#2836). The answers stay stored in Kindred.
 func TestHouseholdDemographicsAreNeverExportedToSheets(t *testing.T) {
 	t.Parallel()
 	assertNeverExported(t, "household_demographics", "Household Demographics")
