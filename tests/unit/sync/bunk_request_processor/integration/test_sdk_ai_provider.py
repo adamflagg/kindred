@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx2 as httpx  # the openai SDK's HTTP client; its Request/Response build the SDK's error objects
 import pytest
 from openai import APIConnectionError, AuthenticationError, NotFoundError, PermissionDeniedError
+from pydantic import ValidationError
 
 from bunking.sync.bunk_request_processor.core.models import (
     ParsedRequest,
@@ -1251,3 +1252,56 @@ class TestRefusedKeyStaysOutOfTheLog:
         assert result.metadata["error"] == "bad schema"
         assert "bad schema" in caplog.text
         assert "Traceback" in caplog.text
+
+
+class TestUnreadableAnswerStaysOutOfTheLog:
+    """Pydantic's error quotes the model's answer, which holds a camper's name, so only what failed is logged or kept."""
+
+    @staticmethod
+    def _provider(response_model, answer):
+        with pytest.raises(ValidationError) as caught:
+            response_model.model_validate_json(answer)
+        assert "Olivia" in str(caught.value)
+        provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
+        provider.client = MagicMock(**{"responses.parse": AsyncMock(side_effect=caught.value)})
+        return provider
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("answer", "said"),
+        [
+            ('{"requests":[{"target_name":"Olivia Chen","req', "json_invalid"),
+            ('{"requests":["Olivia Chen"]}', "requests.0: model_type"),
+        ],
+        ids=["cut short", "wrong shape"],
+    )
+    async def test_parsing(self, caplog, answer, said):
+        with caplog.at_level("INFO"):
+            result = await self._provider(AIParseResponse, answer).parse_request(
+                "Olivia", TestRefusedKeyStaysOutOfTheLog.CONTEXT
+            )
+
+        for text in (caplog.text, str(result.metadata)):
+            assert "Olivia" not in text
+            assert said in text
+        assert result.metadata["error_type"] == "ValidationError"
+
+    @pytest.mark.asyncio
+    async def test_disambiguation(self, caplog):
+        parsed = ParsedRequest(
+            raw_text="Olivia",
+            request_type=RequestType.BUNK_WITH,
+            target_name="Olivia",
+            age_preference=None,
+            source_field="bunk_with",
+            confidence=0.9,
+            csv_position=1,
+            metadata={},
+        )
+        provider = self._provider(AIDisambiguationResponse, '{"reason":"Olivia Chen is in the same gr')
+        with caplog.at_level("INFO"):
+            result = await provider.disambiguate(parsed, TestRefusedKeyStaysOutOfTheLog.CONTEXT)
+
+        for text in (caplog.text, str(result.metadata)):
+            assert "Olivia" not in text
+            assert "json_invalid" in text

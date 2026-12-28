@@ -71,7 +71,7 @@ def _run_admin(root: Path, env_value: str | None) -> tuple[str, str]:
         [
             "bash",
             "-c",
-            f'{preset} source "{SCRIPT}"; ensure_admin_password "{root}"; '
+            f'umask 022; {preset} source "{SCRIPT}"; ensure_admin_password "{root}"; '
             f'printenv POCKETBASE_ADMIN_PASSWORD > "{kept}"',
         ],
         capture_output=True,
@@ -88,6 +88,19 @@ def test_a_generated_admin_password_is_saved_in_env_and_never_printed(tmp_path):
     assert (tmp_path / ".env").read_text() == f"FOO=bar\nPOCKETBASE_ADMIN_PASSWORD={password}\n"
     assert ".env" in printed
     assert [password[i : i + 4] for i in range(29) if password[i : i + 4] in printed] == []
+
+
+def test_a_new_env_file_is_readable_only_by_its_owner(tmp_path):
+    _run_admin(tmp_path, None)
+    assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
+
+
+def test_an_env_file_that_exists_keeps_its_permissions(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("FOO=bar\n")
+    env_file.chmod(0o640)
+    _run_admin(tmp_path, None)
+    assert env_file.stat().st_mode & 0o777 == 0o640
 
 
 def test_an_admin_password_already_set_is_left_alone(tmp_path):

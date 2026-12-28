@@ -21,6 +21,8 @@ _save_env_value() {
         # A blank line (copied from .env.example): fill it in rather than leave two keys to disagree.
         sed -i -E "s/^$name=[[:space:]]*$/$name=$value/" "$env_file"
     else
+        # A new .env holds a password, so only its owner may read it.
+        [ -e "$env_file" ] || (umask 077 && : > "$env_file")
         # Start on a fresh line when the file lacks a trailing newline.
         if [ -s "$env_file" ] && [ -n "$(tail -c1 "$env_file")" ]; then
             echo >> "$env_file"

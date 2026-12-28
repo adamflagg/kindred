@@ -20,6 +20,7 @@ from openai import (
     RateLimitError,
 )
 from openai.types.shared_params import Reasoning, ReasoningEffort
+from pydantic import ValidationError
 
 from bunking.logging_config import TRACE, get_logger
 
@@ -67,11 +68,17 @@ def is_transient_error_string(error_str: str) -> bool:
 # OpenAI's answer to a refused key can quote part of that key, so its text is never logged or passed on.
 KEY_REFUSED_ERRORS = (AuthenticationError, PermissionDeniedError)
 
+# Errors whose own text, and so whose traceback, must not be logged. Pydantic's quotes the model's answer, names included.
+QUOTING_ERRORS = (*KEY_REFUSED_ERRORS, ValidationError)
+
 
 def _error_text(error: Exception) -> str:
-    """The error as it may be logged and kept: a refused key gives only the error's type."""
+    """The error as it may be logged and kept, with no part of a key or of the model's answer in it."""
     if isinstance(error, KEY_REFUSED_ERRORS):
         return f"OpenAI refused the API key: {type(error).__name__}"
+    if isinstance(error, ValidationError):
+        faults = [f"{'.'.join(map(str, f['loc'])) or 'answer'}: {f['type']}" for f in error.errors(include_input=False)]
+        return f"The AI's answer did not fit the schema ({', '.join(faults)})"
     return str(error)
 
 
@@ -200,8 +207,8 @@ class OpenAIProvider(AIProvider):
             raise
 
         except Exception as e:
-            # A traceback ends with the error's own text, so a refused key gets none.
-            details = "" if isinstance(e, KEY_REFUSED_ERRORS) else f"\n{traceback.format_exc()}"
+            # A traceback ends with the error's own text, so an error that quotes gets none.
+            details = "" if isinstance(e, QUOTING_ERRORS) else f"\n{traceback.format_exc()}"
             logger.error(f"V2 AI provider error: {_error_text(e)}{details}")
             return ParsedResponse(
                 requests=[],
