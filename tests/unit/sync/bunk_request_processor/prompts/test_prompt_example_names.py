@@ -20,18 +20,18 @@ FIRST_NAMES = {row[0] for row in _PEOPLE}
 SURNAMES = {row[1] for row in _PEOPLE}
 
 STOCK_NAMES = {
-    *("Ava Collins", "Ava Parker", "Bella Torres", "Chloe Bennett", "Chloe Davis", "Daniel Garcia-Lopez"),
+    *("Ava Parker", "Bella Torres", "Chloe Bennett", "Daniel Garcia-Lopez"),
     *("Emma Chen", "Emma Garcia", "Emma Johnson", "Emma Smith", "Emma Wilson", "Harper Collins"),
-    *("Isla Reyes-Kim", "Jane Garcia", "Jordan Parker", "Kai Williams", "Leo Nakamura", "Liam Chen"),
-    *("Liam Patel", "Lily Chen", "Lily Parker", "Lily Thompson", "Lucas Wright", "Marco Silva"),
+    *("Jane Garcia", "Jordan Parker", "Kai Williams", "Liam Chen"),
+    *("Liam Patel", "Lily Parker", "Marco Silva"),
     *("Max Thompson", "Maya Anderson", "Maya Chen", "Mia Chen", "Nico Park", "Noah Chen", "Noah Garcia"),
     *("Nora Kim", "Olivia Chen", "Olivia Patel", "Olivia Rose Thompson", "Riley Brooks", "Riley Cooper"),
-    *("Riley Sam", "Ryan Murphy", "Sofia Petrov", "Zoe Parker"),
+    *("Riley Sam", "Ryan Murphy"),
 }
 KNOWN_WORDS = FIRST_NAMES | SURNAMES | {word for name in STOCK_NAMES for word in name.split()}
 
 # Two capitalised words in a row that are no person.
-NOT_A_PERSON = {"Family Camp", "From Session", "If Zoe", "The Parker"}
+NOT_A_PERSON = {"Family Camp", "From Session", "The Parker"}
 
 _PART = r"(?:Ma?c|[A-Z]['’])?[A-ZÀ-Þ][a-zß-ÿ]+"
 _WORD = rf"{_PART}(?:-{_PART})?"
@@ -39,6 +39,14 @@ _FULL_NAME = re.compile(rf"\b{_WORD}(?: {_WORD})+\b")
 _NAME_LIST = re.compile(rf"\b{_WORD}(?:(?:, and |, | & | and |/){_WORD}\b)+")
 
 PROMPT_FILES = sorted(PROMPTS_DIR.rglob("*.txt"))
+
+# An example: the text on one line, then its answer up to the next blank line.
+_EXAMPLE = re.compile(r'^(?:Input|Example): "(.+)".*\n((?:.+\n)+)', re.MULTILINE)
+EXAMPLES = [
+    pytest.param(text, answer, id=f"{path.stem}-{text[:30]}")
+    for path in PROMPT_FILES
+    for text, answer in _EXAMPLE.findall(path.read_text(encoding="utf-8"))
+]
 
 
 def _is_fictional(name: str) -> bool:
@@ -57,6 +65,12 @@ def test_example_names_are_made_up(path: Path) -> None:
     assert _unknown_names(path.read_text(encoding="utf-8")) == set()
 
 
+@pytest.mark.parametrize(("text", "answer"), EXAMPLES)
+def test_an_example_answers_with_the_people_in_its_own_text(text: str, answer: str) -> None:
+    """A text reworded without its answer would teach the AI to return somebody nobody asked for."""
+    assert set(re.findall(_WORD, answer)) & KNOWN_WORDS <= set(re.findall(_WORD, text))
+
+
 @pytest.mark.parametrize(
     ("text", "unknown"),
     [
@@ -73,7 +87,8 @@ def test_the_scan_reads_every_shape_of_name(text: str, unknown: set[str]) -> Non
 
 
 def test_the_scan_sees_the_examples() -> None:
-    """Guards the first test against passing because it read nothing."""
+    """Guards the tests above against passing because they read nothing."""
     text = "\n".join(path.read_text(encoding="utf-8") for path in PROMPT_FILES)
     assert STOCK_NAMES & set(_FULL_NAME.findall(text))
     assert _NAME_LIST.search(text)
+    assert len(EXAMPLES) == len(re.findall(r'^(?:Input|Example): "', text, re.MULTILINE))

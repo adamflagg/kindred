@@ -69,8 +69,8 @@ Input: "Nora Kim (Ses 3)"
 Output: 1 bunk_with "Nora Kim", parse_notes: "Session 3"
 
 Example 6 - Priority first choice:
-Input: "Zoe Parker is her first choice but she might have to cancel. If Zoe cancels - MUST be with Lily Chen"
-Output: 2 bunk_with requests - "Zoe Parker" (conditional), "Lily Chen" with "must" keyword
+Input: "First choice is Juniper Papadakis, who may not come this summer - if Juniper drops out, MUST be with Keiko Chukwu"
+Output: 2 bunk_with requests - "Juniper Papadakis" (conditional), "Keiko Chukwu" with "must" keyword
 
 Example 7 - Unit placement (NOT a bunk request):
 Input: "Same unit as twin Max Thompson"
