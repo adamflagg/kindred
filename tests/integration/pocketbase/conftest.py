@@ -2,8 +2,10 @@
 
 It is started here on a free port in a temporary folder, with none of the caller's environment, and stopped at the
 end. It never reads POCKETBASE_URL, so these tests cannot reach a dev or production database. They need the binary
-(`cd pocketbase && go build -o pocketbase .`) and skip without it, and under SKIP_POCKETBASE_TESTS, so they run on
-a developer's machine and not in CI.
+(`cd pocketbase && go build -o pocketbase .`) and skip without it, and under SKIP_POCKETBASE_TESTS=true.
+
+CI's tests-pocketbase job builds the binary and sets SKIP_POCKETBASE_TESTS=false. With that said, a missing binary is a
+failure: a run asked for these tests must not pass by skipping all of them.
 """
 
 import os
@@ -38,12 +40,20 @@ class ScratchPocketBase:
             connection.execute(statement)
 
 
+def require_binary() -> None:
+    if _BINARY.exists():
+        return
+    missing = f"no PocketBase binary at {_BINARY}"
+    if os.environ.get("SKIP_POCKETBASE_TESTS"):
+        pytest.fail(missing)
+    pytest.skip(missing)
+
+
 @pytest.fixture(scope="session")
 def scratch_pocketbase(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPocketBase]:
     if is_truthy_env("SKIP_POCKETBASE_TESTS"):
         pytest.skip("SKIP_POCKETBASE_TESTS is set")
-    if not _BINARY.exists():
-        pytest.skip(f"no PocketBase binary at {_BINARY}")
+    require_binary()
 
     home = tmp_path_factory.mktemp("pocketbase")
     data = home / "pb_data"

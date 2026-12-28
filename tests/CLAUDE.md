@@ -13,11 +13,12 @@ What actually gates a test out of CI and pre-push is the `SKIP_POCKETBASE_TESTS`
 | Gate | Effect |
 |------|--------|
 | `tests/integration/sync/` | Ignored when `SKIP_POCKETBASE_TESTS` is set (`tests/integration/conftest.py`). `integration/solver/` is pure Python and **always runs**. |
+| `tests/integration/pocketbase/` | Skipped when `SKIP_POCKETBASE_TESTS` is true, so not in pre-push or the main Python job. CI runs it in a job of its own, `tests-pocketbase`, which builds the server. Locally it needs `cd pocketbase && go build -o pocketbase .`; without it, it skips, or fails if you set `SKIP_POCKETBASE_TESTS=false`. |
 | `tests/e2e/`, `tests/performance/` | Ignored when `SKIP_POCKETBASE_TESTS` is set; they run in CD against the booted stack. |
 | `requires_pb_db` (`tests/markers.py`) | A `skipif` on the same env var. Hits PocketBase's SQLite directly, so it needs a real `data.db`. Runs locally and in CD. |
 | `ai_required`, `pocketbase_required` | Registered in `pyproject.toml` as labels (`pocketbase_required` is used once, in `tests/unit/sync/test_schema_validation.py`; `ai_required` by nothing yet). Neither skips anything by itself, so do not rely on them to keep a test out of CI. Run those tests locally with `AI_API_KEY` set / `./scripts/start_dev.sh` up. |
 
-**CI passing does not mean these tests passed.** Verify locally before merging features that touch AI or DB paths.
+**CI passing does not mean these tests passed**, except `integration/pocketbase/`, which CI Gate reads. Verify locally before merging features that touch AI or DB paths.
 
 ## No live servers, no public network
 
