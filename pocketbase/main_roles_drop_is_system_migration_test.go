@@ -154,7 +154,9 @@ func TestRolesDropIsSystemWayBackMarksTheRolesTheMigrationsMade(t *testing.T) {
 		marks[row["slug"]] = row["is_system"]
 		delete(row, "is_system")
 	}
-	want := map[string]string{"bunking-staff": "1", "registrar": "1", "finance": "1", "development": "1", "hiring-team": "0"}
+	want := map[string]string{
+		"bunking-staff": "1", "registrar": "1", "finance": "1", "development": "1", "hiring-team": "0",
+	}
 	if !maps.Equal(marks, want) {
 		t.Errorf("is_system by role = %v, want %v", marks, want)
 	}
