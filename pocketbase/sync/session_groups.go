@@ -35,6 +35,11 @@ func (s *SessionGroupsSync) SetDryRun(dryRun bool) {
 
 // Sync performs the session groups sync
 func (s *SessionGroupsSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart(serviceNameSessionGroups)
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	year := s.Client.GetSeasonID()
 	filter := fmt.Sprintf("year = %d", year)
 
@@ -48,11 +53,6 @@ func (s *SessionGroupsSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Start the sync process
-	s.LogSyncStart(serviceNameSessionGroups)
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()

@@ -868,9 +868,8 @@ func (b *BaseSyncService) PreloadRecords(
 
 	allRecords, err := b.App.FindRecordsByFilter(collection, filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading existing records", "collection", collection, "error", err)
-		// Return empty map instead of error to allow fallback to individual checks
-		return existingRecords, nil
+		// Not an empty map: the run would take every stored row for a new one.
+		return nil, fmt.Errorf("loading existing %s: %w", collection, err)
 	}
 
 	// Build map using composite keys (id|year) for year isolation
@@ -913,9 +912,8 @@ func (b *BaseSyncService) PreloadRecordsGlobal(
 
 	allRecords, err := b.App.FindRecordsByFilter(collection, filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading existing records", "collection", collection, "error", err)
-		// Return empty map instead of error to allow fallback to individual checks
-		return existingRecords, nil
+		// Not an empty map: the run would take every stored row for a new one.
+		return nil, fmt.Errorf("loading existing %s: %w", collection, err)
 	}
 
 	// Build map using direct keys (no year component for global entities)
@@ -1148,9 +1146,8 @@ func (b *BaseSyncService) PreloadCompositeRecords(
 
 	allRecords, err := b.App.FindRecordsByFilter(collection, filter, "", 0, 0)
 	if err != nil {
-		slog.Warn("Error loading existing records", "collection", collection, "error", err)
-		// Return empty map to allow fallback
-		return existingRecords, nil
+		// Not an empty map: the run would take every stored row for a new one.
+		return nil, fmt.Errorf("loading existing %s: %w", collection, err)
 	}
 
 	// Build map using composite keys with year appended for isolation
@@ -1800,20 +1797,24 @@ func (b *BaseSyncService) LookupRelation(collection string, cmID int, fieldName 
 
 // LookupCMIDByPBID finds a record by PocketBase ID and returns its CampMinder ID
 // This is the reverse of LookupRelation - given a PB ID, get the CM ID
-func (b *BaseSyncService) LookupCMIDByPBID(collection, pbID string) (int, bool) {
+// An error is a failed read, which says nothing about whether the record exists.
+func (b *BaseSyncService) LookupCMIDByPBID(collection, pbID string) (cmID int, found bool, err error) {
 	if pbID == "" {
-		return 0, false
+		return 0, false, nil
 	}
 
 	records, err := b.App.FindRecordsByFilter(collection, "id = {:id}", "", 1, 0, dbx.Params{"id": pbID})
-	if err != nil || len(records) == 0 {
-		return 0, false
+	if err != nil {
+		return 0, false, fmt.Errorf("looking up %s %s: %w", collection, pbID, err)
+	}
+	if len(records) == 0 {
+		return 0, false, nil
 	}
 
-	if cmID, ok := records[0].Get("cm_id").(float64); ok {
-		return int(cmID), true
+	if id, ok := records[0].Get("cm_id").(float64); ok {
+		return int(id), true, nil
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 // BuildRecordCMIDMappings builds a mapping of PocketBase IDs to CampMinder IDs for related records
@@ -1831,7 +1832,11 @@ func (b *BaseSyncService) BuildRecordCMIDMappings(
 
 		for fieldName, relCollection := range relations {
 			if relID := record.GetString(fieldName); relID != "" {
-				if cmID, ok := b.LookupCMIDByPBID(relCollection, relID); ok {
+				cmID, ok, err := b.LookupCMIDByPBID(relCollection, relID)
+				if err != nil {
+					return err
+				}
+				if ok {
 					mapping[fieldName+"CMID"] = cmID
 				}
 			}

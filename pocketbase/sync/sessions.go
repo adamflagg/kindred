@@ -68,6 +68,11 @@ func (s *SessionsSync) SetDryRun(dryRun bool) {
 
 // Sync performs the session sync
 func (s *SessionsSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart(serviceNameSessions)
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	// Use custom implementation like bunks for idempotency
 	year := s.Client.GetSeasonID()
 	filter := fmt.Sprintf("year = %d", year)
@@ -94,16 +99,9 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		return nil, false
 	})
 	if err != nil {
-		slog.Warn("Failed to preload session_groups", "error", err)
-		// Continue without group resolution - groups will be nil
-	} else {
-		slog.Info("Preloaded session_groups for relation resolution", "count", len(groupRecords))
+		return err // a new session would be stored without its group
 	}
-
-	// Start the sync process
-	s.LogSyncStart(serviceNameSessions)
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
+	slog.Info("Preloaded session_groups for relation resolution", "count", len(groupRecords))
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()

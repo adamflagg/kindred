@@ -95,7 +95,10 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 		if sessionID := record.GetString("session"); sessionID != "" {
 			sessions, err := s.App.FindRecordsByFilter("camp_sessions", "id = {:id}", "", 1, 0,
 				dbx.Params{"id": sessionID})
-			if err == nil && len(sessions) > 0 {
+			if err != nil {
+				return fmt.Errorf("looking up session %s: %w", sessionID, err)
+			}
+			if len(sessions) > 0 {
 				if cmID, ok := sessions[0].Get("cm_id").(float64); ok {
 					sessionMappings[sessionID] = int(cmID)
 				}
@@ -181,6 +184,9 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 // loadSessionIDs loads all session CampMinder IDs for validation
 func (s *AttendeesSync) loadSessionIDs() error {
 	slog.Info("Loading session CampMinder IDs")
+
+	// Afresh: the server keeps this service between runs, and a session may be deleted meanwhile.
+	s.sessionCMIDs = make(map[string]bool)
 
 	// Use PaginateRecords which will automatically add year filtering
 	// for the camp_sessions collection

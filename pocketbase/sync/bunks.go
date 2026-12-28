@@ -33,6 +33,11 @@ func (s *BunksSync) SetDryRun(dryRun bool) {
 
 // Sync performs the bunks synchronization
 func (s *BunksSync) Sync(ctx context.Context) error {
+	// Start the sync process. First, so a read that fails below is not reported with the last run's counts.
+	s.LogSyncStart("bunks")
+	s.Stats = Stats{}
+	s.SyncSuccessful = false
+
 	// Use StandardSync with a custom preload filter for current year
 	year := s.Client.GetSeasonID()
 	filter := fmt.Sprintf("year = %d", year)
@@ -47,11 +52,6 @@ func (s *BunksSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	// Start the sync process
-	s.LogSyncStart("bunks")
-	s.Stats = Stats{}
-	s.SyncSuccessful = false
 
 	// Clear processed tracker
 	s.ClearProcessedKeys()

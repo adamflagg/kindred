@@ -14,8 +14,8 @@ import (
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
-// newTransactionsTestApp builds camp_sessions and a financial_transactions collection
-// shaped like production after migration 1500000183, including its (cm_id, amount, year)
+// newTransactionsTestApp builds the tables a transaction links to and a financial_transactions
+// collection shaped like production after migration 1500000183, including its (cm_id, amount, year)
 // unique index. Dates and relations are text: the sync compares them as strings.
 func newTransactionsTestApp(t *testing.T) core.App {
 	t.Helper()
@@ -25,11 +25,14 @@ func newTransactionsTestApp(t *testing.T) core.App {
 	}
 	t.Cleanup(app.Cleanup)
 
-	sessions := core.NewBaseCollection("camp_sessions")
-	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
-	sessions.Fields.Add(&core.NumberField{Name: "year"})
-	if err := app.Save(sessions); err != nil {
-		t.Fatalf("save camp_sessions: %v", err)
+	for _, name := range []string{
+		"camp_sessions", "financial_categories", "payment_methods", "session_groups", "divisions", "persons", "households",
+	} {
+		linked := core.NewBaseCollection(name)
+		linked.Fields.Add(&core.NumberField{Name: "cm_id"}, &core.NumberField{Name: "year"})
+		if err := app.Save(linked); err != nil {
+			t.Fatalf("save %s: %v", name, err)
+		}
 	}
 
 	col := core.NewBaseCollection("financial_transactions")

@@ -2,6 +2,8 @@ package sync
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -134,10 +136,11 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 	slog.Info("Found sessions for enrollment snapshots", "count", len(sessions), "year", year)
 
 	// Build person gender map for gender counting
-	personGenderMap, err := buildPersonGenderMap(s.App, year)
-	if err != nil {
-		slog.Warn("Could not build person gender map, gender counts will be zero", "error", err)
-		personGenderMap = make(map[int]string)
+	personGenderMap, genderErr := buildPersonGenderMap(s.App, year)
+	if genderErr != nil {
+		// The totals are right without it, and tomorrow cannot count today's, so they are kept.
+		slog.Error("Could not build person gender map, gender counts are not written", "error", genderErr)
+		s.Stats.Errors++
 	}
 
 	// Get the enrollment_snapshots collection
@@ -222,10 +225,15 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 			sessionCMID, year,
 		)
 		var record *core.Record
-		// FindFirstRecordByFilter returns sql.ErrNoRows when no match exists,
-		// so we ignore the error — nil existing means "create new record".
-		existing, _ := s.App.FindFirstRecordByFilter("enrollment_snapshots", existingFilter,
+		// sql.ErrNoRows means no match: nil existing, so create a new record. Any other error says
+		// nothing about whether there is one, and a second row for the day would be stored beside it.
+		existing, err := s.App.FindFirstRecordByFilter("enrollment_snapshots", existingFilter,
 			dbx.Params{"datePrefix": datePrefix})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			slog.Error("Error looking up today's enrollment snapshot", "session_cm_id", sessionCMID, "error", err)
+			s.Stats.Errors++
+			continue
+		}
 		if existing != nil {
 			record = existing
 		} else {
@@ -239,12 +247,14 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 		record.Set("enrolled_count", enrolledCount)
 		record.Set("waitlisted_count", waitlistedCount)
 		record.Set("cancelled_count", cancelledCount)
-		record.Set("enrolled_male_count", enrolledMale)
-		record.Set("enrolled_female_count", enrolledFemale)
-		record.Set("waitlisted_male_count", waitlistedMale)
-		record.Set("waitlisted_female_count", waitlistedFemale)
-		record.Set("cancelled_male_count", cancelledMale)
-		record.Set("cancelled_female_count", cancelledFemale)
+		if genderErr == nil { // else the counts an earlier run of the day stored stay
+			record.Set("enrolled_male_count", enrolledMale)
+			record.Set("enrolled_female_count", enrolledFemale)
+			record.Set("waitlisted_male_count", waitlistedMale)
+			record.Set("waitlisted_female_count", waitlistedFemale)
+			record.Set("cancelled_male_count", cancelledMale)
+			record.Set("cancelled_female_count", cancelledFemale)
+		}
 
 		if err := s.App.Save(record); err != nil {
 			slog.Error("Error saving enrollment snapshot",

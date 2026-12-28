@@ -472,7 +472,10 @@ func (s *StaffSkillsSync) loadSkillValues(
 			} else {
 				persons, err := s.App.FindRecordsByFilter("persons", "id = {:id}", "", 1, 0,
 					dbx.Params{"id": personPBID})
-				if err == nil && len(persons) > 0 {
+				if err != nil {
+					return nil, fmt.Errorf("looking up person %s: %w", personPBID, err)
+				}
+				if len(persons) > 0 {
 					if cmID, ok := persons[0].Get("cm_id").(float64); ok {
 						personCMID = int(cmID)
 						personCache[personPBID] = struct{ cmID int }{personCMID}
@@ -572,8 +575,7 @@ func (s *StaffSkillsSync) loadStaffDemographics(
 
 		records, err := s.App.FindRecordsByFilter("persons", filter, "", 0, 0)
 		if err != nil {
-			slog.Warn("Error loading persons batch", "error", err)
-			continue
+			return nil, fmt.Errorf("loading persons: %w", err)
 		}
 
 		for _, record := range records {
