@@ -6,6 +6,7 @@ from api.services.session_availability_service import SessionAvailabilityService
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import parse_summer_session_types, read_picked
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 
 from ..schemas.session_availability import SessionAvailabilityResponse
@@ -46,5 +47,6 @@ async def get_session_availability(
             year=year,
             session_types=type_filter,
             picked=picked,
+            today=pacific_today(),
         ),
     )
