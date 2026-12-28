@@ -28,8 +28,13 @@ const DEBOUNCE_MS = 300
 const NO_EDITS: ReadonlyMap<string, string> = new Map()
 const STARTS = new Set(['rules', 'rules_draft', 'last_rules'])
 
-const message = (caught: unknown, fallback: string) =>
-  caught instanceof Error && caught.message !== '' ? caught.message : fallback
+/** What fetch itself throws when there is no answer (Chrome, Firefox, Safari): the browser's words, not staff's. */
+const NO_ANSWER = /^(Failed to fetch|NetworkError|Load failed)/
+
+const message = (caught: unknown, fallback: string) => {
+  if (!(caught instanceof Error) || caught.message === '') return fallback
+  return NO_ANSWER.test(caught.message) ? "The dashboard couldn't be reached" : caught.message
+}
 
 /** What a season's sandbox had typed when a write failed after it was left, and the server's words. */
 interface Unsaved {

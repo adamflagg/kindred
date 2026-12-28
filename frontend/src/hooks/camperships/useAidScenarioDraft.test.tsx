@@ -172,6 +172,17 @@ describe('useAidScenarioDraft', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('says in plain words that the dashboard gave no answer, not the browser’s "Failed to fetch"', async () => {
+    save.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const { result } = setup()
+    act(() => result.current.type('awards.minimum', '125'))
+    await act(async () => {
+      await result.current.release()
+    })
+    expect(result.current.error).toBe("The dashboard couldn't be reached")
+    expect(result.current.edits.get('awards.minimum')).toBe('125')
+  })
+
   /** A save the server has not answered yet, refused when the test says so. */
   const slowRefusal = () => {
     const { promise, reject } = Promise.withResolvers<never>()
