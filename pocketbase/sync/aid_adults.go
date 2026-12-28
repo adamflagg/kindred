@@ -15,7 +15,7 @@ import (
 // field is hidden, the audit log drops it, and the anonymizer fakes it.
 const aidAdultsField = "aid_adults"
 
-// aidAdultsBatchSize is GetPersons' request bound, as in processPersonBatches.
+// aidAdultsBatchSize is how many relatives one GetPersons call asks for, as in processPersonBatches.
 const aidAdultsBatchSize = 500
 
 // CampMinder FamilyPersons roles that make a person a household's adult.

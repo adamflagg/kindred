@@ -675,6 +675,13 @@ same "orphan sweep refused" heading, the rest as a failed database operation. Re
 Refresh Housing stop at the first failed job, so a refused clean-up stops them. The hourly run doesn't
 sweep, so its next success replaces a failure of `attendees` on the page; `sync_runs` keeps both.
 
+### A refused CampMinder request stops `persons` and `bunk_assignments` before they write
+
+Both ask for a list of ids, in several requests when one address can't hold it
+(`docs/reference/go-sync-patterns.md` § "Asking CampMinder for a List of IDs"). They write after the last
+answer is in. A refused request stores nothing, sweeps nothing and fails the run, with CampMinder's
+answer as the error.
+
 ### A read that fails before the writes stops the run
 
 A job reads what it needs from Kindred's own tables before it writes: the rows it already holds, and

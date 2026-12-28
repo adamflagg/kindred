@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
@@ -95,20 +94,19 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		return nil
 	}
 
-	// Load all bunk plan IDs, each once and lowest first. A plan has one bunk_plans row per
-	// bunk and session, and a number per row makes the request too long for CampMinder.
+	// Load all bunk plan IDs. A plan has one bunk_plans row per bunk and session, so its number is
+	// here many times; GetBunkAssignments sends each once.
 	bunkPlanIDs := make([]int, 0)
 	bpFilter := fmt.Sprintf("year = %d", year)
-	if err := s.PaginateRecords("bunk_plans", bpFilter, func(record *core.Record) error {
+	err = s.PaginateRecords("bunk_plans", bpFilter, func(record *core.Record) error {
 		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
 			bunkPlanIDs = append(bunkPlanIDs, int(cmID))
 		}
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return fmt.Errorf("loading bunk plans: %w", err)
 	}
-	slices.Sort(bunkPlanIDs)
-	bunkPlanIDs = slices.Compact(bunkPlanIDs)
 
 	if len(bunkPlanIDs) == 0 {
 		slog.Info("No bunk plans found for current year")
@@ -117,45 +115,21 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 
 	slog.Info("Loaded bunk plans and bunks", "bunkPlans", len(bunkPlanIDs), "bunks", len(bunkIDs))
 
-	// Fetch assignments for all bunk plans and bunks
-	page := 1
-	pageSize := LargePageSize
-	totalAssignments := 0
-
-	for {
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("bunk assignments sync cancelled: %w", ctx.Err())
-		default:
-		}
-
-		slog.Info("Fetching bunk assignments page", "page", page)
-		assignments, err := s.Client.GetBunkAssignments(ctx, bunkPlanIDs, bunkIDs, page, pageSize)
-		if err != nil {
-			return fmt.Errorf("fetching bunk assignments page %d: %w", page, err)
-		}
-
-		if len(assignments) == 0 {
-			break
-		}
-
-		totalAssignments += len(assignments)
-		slog.Info("Processing assignments from page", "count", len(assignments), "page", page)
-
-		// Mark sync as successful once we've successfully fetched data
-		if page == 1 && len(assignments) > 0 {
-			s.SyncSuccessful = true
-		}
-
-		// Process each result
-		for _, result := range assignments {
-			s.processResultGroup(result, existingAssignments, existingByPersonBunk, year)
-		}
-
-		page++
+	// Fetch every assignment before writing any: a run with a refused request stores nothing and
+	// sweeps nothing.
+	groups, err := s.Client.GetBunkAssignments(ctx, bunkPlanIDs, bunkIDs, LargePageSize)
+	if err != nil {
+		return fmt.Errorf("fetching bunk assignments: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("bunk assignments sync cancelled: %w", err)
+	}
+	slog.Info("Fetched bunk assignments from CampMinder", "count", len(groups))
+	s.SyncSuccessful = len(groups) > 0
 
-	slog.Info("Fetched bunk assignments from CampMinder", "count", totalAssignments)
+	for _, group := range groups {
+		s.processResultGroup(group, existingAssignments, existingByPersonBunk, year)
+	}
 
 	// Protect bunk_assignments for non-active staff from orphan deletion, then
 	// sweep orphans -- in that order, and only if protection succeeded. See
@@ -179,7 +153,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 	// alone: it is the counter an operator watches to know kindred#2465 has not
 	// come back, and LogSyncComplete's own stats string cannot show it.
 	s.LogSyncComplete("Bunk assignments", fmt.Sprintf("fetched=%d assignments, unresolved_session=%d",
-		totalAssignments, s.Stats.UnresolvedSession))
+		len(groups), s.Stats.UnresolvedSession))
 
 	return s.failedRunError(sweepErr)
 }

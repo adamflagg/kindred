@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -393,32 +394,32 @@ func (s *PersonsSync) processPersonBatches(
 		personHouseholdMap:    make(map[int]personHouseholdIDs),
 	}
 
-	// batchSize bounds CampMinder GetPersons API calls — CM enforces a request
-	// size limit, so keep at 500. Different from the smaller PocketBase filter
-	// batches used elsewhere in this package.
+	// Fetch everyone before writing anyone: a person's household is written after the last batch, so a
+	// run that stopped at a refused one would leave the people before it without theirs. A batch may
+	// still be more than one request: GetPersons splits what is too long for one address.
 	const batchSize = 500
-	processed := 0
-	for batch := range slices.Chunk(personIDs, batchSize) {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		default:
+	batches := slices.Collect(slices.Chunk(personIDs, batchSize))
+	fetched := make([][]map[string]any, 0, len(batches))
+	for i, batch := range batches {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-
-		slog.Info("Processing persons batch", "start", processed+1, "end", processed+len(batch), "total", len(personIDs))
-
+		slog.Info("Fetching persons batch", "batch", i+1, "batches", len(batches), "total", len(personIDs))
 		persons, err := s.Client.GetPersons(ctx, batch)
 		if err != nil {
 			return nil, fmt.Errorf("fetching persons batch: %w", err)
 		}
+		fetched = append(fetched, persons)
+	}
 
-		if processed == 0 && len(persons) > 0 {
-			s.SyncSuccessful = true
+	s.SyncSuccessful = len(fetched) > 0 && len(fetched[0]) > 0
+	for i, persons := range fetched {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-
-		s.recordNotReturned(batch, persons, camperIDsSet, year)
+		s.recordNotReturned(batches[i], persons, camperIDsSet, year)
 		s.processBatchPersons(persons, camperIDsSet, existingPersons, tagDefsByName, divisionsByID, year, result)
-		processed += len(batch)
+		fetched[i] = nil // written: free it before the next batch
 	}
 
 	slog.Info("Extracted unique households from persons", "count", len(result.extractedHouseholds))
@@ -2120,13 +2121,8 @@ func (s *PersonsSync) mergePersonIDs(attendeeIDs, staffIDs []int) []int {
 		personIDMap[id] = true
 	}
 
-	// Convert map to slice
-	merged := make([]int, 0, len(personIDMap))
-	for id := range personIDMap {
-		merged = append(merged, id)
-	}
-
-	return merged
+	// Lowest first, so every run asks CampMinder for the same people together.
+	return slices.Sorted(maps.Keys(personIDMap))
 }
 
 // personRelative is one entry of persons.relatives.

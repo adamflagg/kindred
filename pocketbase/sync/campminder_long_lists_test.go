@@ -1,0 +1,199 @@
+package sync
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/pocketbase/pocketbase/core"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
+)
+
+// longListCampMinder answers persons by id and bunk assignments by plan and bunk, one page each,
+// and like CampMinder answers HTTP 500 to an address that is too long. refuse picks more to refuse.
+type longListCampMinder struct {
+	groups   []map[string]any
+	refuse   func(url.Values) bool
+	answered int // people and groups sent so far
+	refused  int
+}
+
+func (f *longListCampMinder) RoundTrip(req *http.Request) (*http.Response, error) {
+	q := req.URL.Query()
+	status, body := http.StatusOK, any(map[string]any{"Token": "test-token"})
+	path := strings.TrimPrefix(req.URL.Path, "/")
+	rows := []map[string]any{}
+	switch path {
+	case "auth/apikey", "staff":
+	case "persons":
+		for _, id := range q["id"] {
+			n, _ := strconv.Atoi(id)
+			rows = append(rows, map[string]any{"ID": n, "CamperDetails": map[string]any{},
+				"Name": map[string]any{"First": "Emma", "Last": "Johnson"}})
+		}
+	case "bunks/assignments":
+		for _, g := range f.groups {
+			if slices.Contains(q["bunkplanids"], fmt.Sprint(g["BunkPlanID"])) &&
+				slices.Contains(q["bunkids"], fmt.Sprint(g["BunkID"])) {
+				rows = append(rows, g)
+			}
+		}
+	default:
+		return nil, fmt.Errorf("unexpected CampMinder request: %s", path)
+	}
+	if path != "auth/apikey" {
+		if q.Get("pagenumber") != "1" {
+			rows = rows[:0]
+		}
+		body = map[string]any{"TotalCount": len(rows), "Results": rows}
+		if len(req.URL.String()) > 6500 || (f.refuse != nil && f.refuse(q)) {
+			status, body = http.StatusInternalServerError, map[string]any{"code": 500}
+			f.refused++
+		} else {
+			f.answered += len(rows)
+		}
+	}
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encoding the reply to %s: %w", path, err)
+	}
+	return &http.Response{
+		StatusCode: status, Header: http.Header{}, Request: req,
+		Body: io.NopCloser(strings.NewReader(string(encoded))),
+	}, nil
+}
+
+// serve points every request at f for the test's duration, as serveCampMinder does: the caller
+// MUST NOT be parallel.
+func (f *longListCampMinder) serve(t *testing.T) {
+	t.Helper()
+	prev := http.DefaultTransport
+	http.DefaultTransport = f
+	t.Cleanup(func() { http.DefaultTransport = prev })
+}
+
+const longListPlans = 600
+
+// newPlansFixture is a season with that many bunk plans: three campers CampMinder has placed (in the
+// first, a middle and the last plan), and one stored placement it no longer has.
+func newPlansFixture(t *testing.T, plans int) (core.App, *longListCampMinder) {
+	t.Helper()
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
+	t.Cleanup(app.Cleanup)
+	session := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 5601, "year": quietTestYear})
+	bunk := saveRecord(t, app, "bunks", map[string]any{"cm_id": 7101, "name": "Cabin 1", "year": quietTestYear})
+	for i := range plans {
+		saveRecord(t, app, "bunk_plans", map[string]any{
+			"cm_id": 1_000_001 + i, "bunk": bunk, "session": session, "year": quietTestYear})
+	}
+	campMinder := &longListCampMinder{}
+	for i, plan := range []int{1_000_001, 1_000_000 + (plans+1)/2, 1_000_000 + plans} {
+		person := 9300001 + i
+		saveRecord(t, app, "persons", map[string]any{"cm_id": person, "year": quietTestYear})
+		saveRecord(t, app, attendeesCollection, map[string]any{
+			"person_id": person, "session": session, "status_id": 2, "year": quietTestYear})
+		campMinder.groups = append(campMinder.groups, map[string]any{
+			"BunkID": 7101, "BunkPlanID": plan,
+			"Assignments": []map[string]any{{"ID": 8201 + i, "PersonID": person}}})
+	}
+	gone := saveRecord(t, app, "persons", map[string]any{"cm_id": 9300009, "year": quietTestYear})
+	saveRecord(t, app, "bunk_assignments", map[string]any{
+		"cm_id": 8209, "person": gone, "session": session, "bunk": bunk, "year": quietTestYear})
+	return app, campMinder
+}
+
+// The same rows whether the plans fit in one request or not.
+//
+// Not parallel: t.Setenv for the client, and serve swaps a global.
+func TestBunkAssignmentsSync_StoresTheSameHoweverManyPlansTheSeasonHas(t *testing.T) {
+	for _, plans := range []int{3, longListPlans} {
+		t.Run(fmt.Sprintf("%d plans", plans), func(t *testing.T) {
+			app, campMinder := newPlansFixture(t, plans)
+			campMinder.serve(t)
+
+			status := quietVerdict(NewBunkAssignmentsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+			if status.Status != statusSuccess {
+				t.Fatalf("status = %q, error = %q; want %q", status.Status, status.Error, statusSuccess)
+			}
+			got := assignmentCMIDsForYear(t, app, quietTestYear)
+			if len(got) != 3 || !got[8201] || !got[8202] || !got[8203] {
+				t.Errorf("stored placements %v, want the three CampMinder has and no other", got)
+			}
+		})
+	}
+}
+
+// A refused request is not "CampMinder has none of these": nothing new is stored, nothing stored is
+// swept, and the run is failed with CampMinder's answer.
+//
+// Not parallel: t.Setenv for the client, and serve swaps a global.
+func TestBunkAssignmentsSync_ARefusedRequestStoresAndSweepsNothing(t *testing.T) {
+	for name, tc := range map[string]struct {
+		plans  int
+		refuse func(url.Values) bool
+	}{
+		"the last part of the list": {longListPlans, func(q url.Values) bool {
+			return slices.Contains(q["bunkplanids"], strconv.Itoa(1_000_000+longListPlans))
+		}},
+		"the second page": {3, func(q url.Values) bool { return q.Get("pagenumber") == "2" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, campMinder := newPlansFixture(t, tc.plans)
+			campMinder.refuse = tc.refuse
+			campMinder.serve(t)
+
+			status := quietVerdict(NewBunkAssignmentsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+			if campMinder.answered == 0 || campMinder.refused != 1 {
+				t.Fatalf("%d groups sent and %d requests refused, want some sent and then one refused",
+					campMinder.answered, campMinder.refused)
+			}
+			if status.Status != statusFailed || !strings.Contains(status.Error, "API error 500") {
+				t.Errorf("status = %q, error = %q; want %q with CampMinder's 500",
+					status.Status, status.Error, statusFailed)
+			}
+			if got := assignmentCMIDsForYear(t, app, quietTestYear); len(got) != 1 || !got[8209] {
+				t.Errorf("stored placements %v, want only the one stored before the run", got)
+			}
+		})
+	}
+}
+
+// The persons job asks for a season's people in parts. With one refused it stores nobody: a person
+// stored by such a run would have no household, since those are written after the last part.
+//
+// Not parallel: t.Setenv for the client and the season, and serve swaps a global.
+func TestPersonsSync_ARefusedRequestStoresAndSweepsNobody(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear-1)) // the aid step is not run
+	app := newUnreadableReadsApp(t)
+	for i := range 700 {
+		saveRecord(t, app, attendeesCollection,
+			map[string]any{"person_id": 10_000_001 + i, "status_id": 2, "year": quietTestYear})
+	}
+	saveRecord(t, app, "persons", map[string]any{"cm_id": 9300009, "year": quietTestYear})
+	campMinder := &longListCampMinder{}
+	campMinder.refuse = func(q url.Values) bool { return len(q["id"]) > 0 && campMinder.answered >= 500 }
+	campMinder.serve(t)
+
+	status := quietVerdict(NewPersonsSync(app, newTestCampMinderClient(t, quietTestYear)))
+
+	if campMinder.answered != 500 || campMinder.refused != 1 {
+		t.Fatalf("%d people sent and %d requests refused, want 500 and then one refused",
+			campMinder.answered, campMinder.refused)
+	}
+	if status.Status != statusFailed || !strings.Contains(status.Error, "API error 500") {
+		t.Errorf("status = %q, error = %q; want %q with CampMinder's 500", status.Status, status.Error, statusFailed)
+	}
+	if all, before := countRows(t, app, "persons", "id != ''"),
+		countRows(t, app, "persons", "cm_id = 9300009 && retired_at = ''"); all != 1 || before != 1 {
+		t.Errorf("%d persons stored, %d of them from before the run; want only that one", all, before)
+	}
+}
