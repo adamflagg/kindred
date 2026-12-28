@@ -109,11 +109,11 @@ Output: 2 bunk_with requests for "Emma" and "Olivia", each with historical_year 
 the year before the current camp season
 
 Example 5 - Twin context for a named separation:
-Input: "Would prefer to be separate from Ava if possible. Not because they aren't thick as thieves, but precisely b/c they are! As twins, they have to do everything together"
-Output: 1 not_bunk_with request for "Ava" (specific named individual). The twin commentary is rationale, in parse_notes.
+Input: "We'd like a separate cabin from Clementine if it works out. It isn't that they don't adore each other, it's that they do! Being twins, they share every minute at home already"
+Output: 1 not_bunk_with request for "Clementine" (specific named individual). The twin commentary is rationale, in parse_notes.
 
 Example 6 - Directional age preference:
-Input: "Better with younger kids who are a little gentler. Ethan is citizenship oriented"
+Input: "Kids a bit younger and calmer would suit him best. Tobias cares a lot about fairness"
 Output: 1 age_preference request with age_direction="younger" (target_name null; no person named, just preference)
 
 Example 7 - Own grade beside a name (own grade is not a request):
@@ -133,9 +133,9 @@ SIGNALS: "then changed", "now wants", "changed minds", "previously wanted", date
 
 RULE: The EARLIER/FIRST request is SUPERSEDED. The LATER/CURRENT one survives.
 
-Example: "Wanted to be without Zoe and then changed to bunk together"
-- Request 1: not_bunk_with "Zoe", temporal_info: {{is_superseded: true, supersedes_reason: "then changed to bunk together"}}
-- Request 2: bunk_with "Zoe", temporal_info: {{is_superseded: false}}
+Example: "First asked for a cabin without Freya, then changed it to the same cabin"
+- Request 1: not_bunk_with "Freya", temporal_info: {{is_superseded: true, supersedes_reason: "then changed it to the same cabin"}}
+- Request 2: bunk_with "Freya", temporal_info: {{is_superseded: false}}
 
 === FAMILY CAMP (SKIP) ===
 

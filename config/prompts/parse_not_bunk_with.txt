@@ -74,29 +74,29 @@ Input: "Riley Brooks, Nora Kim, Maya & Emma Chen"
 Output: 4 not_bunk_with requests - "Riley Brooks", "Nora Kim", "Maya Chen", "Emma Chen"
 
 Example 5 - Name with staff rationale:
-Input: "Emma Johnson (neg relationship together at hebrew school) - ok if together but Jordan call if so"
-Output: 1 not_bunk_with for "Emma Johnson", parse_notes: "neg relationship at hebrew school; ok if together with staff call"
+Input: "Odette Ivanchuk (they clash on the same soccer team) - fine to share but Jordan calls home if they do"
+Output: 1 not_bunk_with for "Odette Ivanchuk", parse_notes: "clash on the same soccer team; fine to share with staff call"
 
 Example 6 - Session-specific qualifier:
 Input: "Neg req Harper Collins in Ses 3"
 Output: 1 not_bunk_with for "Harper Collins", parse_notes: "Session 3 specific"
 
 Example 7 - Multiple with uncertainty markers:
-Input: "Kai Williams (Ses 4), Daniel Garcia-Lopez (?) Ryan Murphy (Ses 2) Marco Silva (?)"
+Input: "Cormac Kowalczyk (?), Paxton Echeverria (Ses 3) Wendell Dunwoody - Ses 1, Amadou Quimby (?)"
 Output: 4 not_bunk_with requests, (?) entries noted as uncertain in reasoning, session info in parse_notes
 
 Example 8 - Flexibility note:
-Input: "Isla Reyes-Kim, Leo Nakamura (ideal if all 3 are in separate cabins but ok if not)"
+Input: "Rosamund Thistlewood-Igwe, Hector Mirzoyan (best to spread the three over different cabins, not a must)"
 Output: 2 not_bunk_with requests with "flexibility noted" in parse_notes
 
 Example 9 - Staff friendship note (still negative intent):
-Input: "Sofia Petrov (mom understands that they will be together)"
-Output: 1 not_bunk_with for "Sofia Petrov", parse_notes: "low priority - mom understands if bunked together"
+Input: "Celeste Balogun (dad knows they may end up sharing a cabin)"
+Output: 1 not_bunk_with for "Celeste Balogun", parse_notes: "low priority - dad knows they may share a cabin"
 
 Example 10 - Historical session reference with multiple names:
-Input: "Ses 3 G4 '24 - Riley Brooks, Nora Kim, Ava Collins, Maya & Emma Chen"
-Output: 5 not_bunk_with requests for each named person (Riley Brooks, Nora Kim, Ava Collins, Maya Chen, Emma Chen)
-parse_notes: "From Session 3 G4 2024"
+Input: "From G5, Ses 2 of '23: Yolanda Wadsworth, Gloria Mwangi, Ursula Bellweather, Clementine & Fiona Thornquist"
+Output: 5 not_bunk_with requests for each named person (Yolanda Wadsworth, Gloria Mwangi, Ursula Bellweather, Clementine Thornquist, Fiona Thornquist)
+parse_notes: "From Session 2 G5 2023"
 
 === TEMPORAL CONFLICTS ===
 

@@ -371,7 +371,7 @@ class OpenAIProvider(AIProvider):
 
         Each field type has its own prompt template with:
         - Field-specific source attribution (family vs staff)
-        - Tailored examples from actual data
+        - Tailored examples
         - Appropriate request type restrictions
 
         Falls back to 'parse_request' for unknown field types.

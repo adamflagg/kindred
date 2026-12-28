@@ -68,37 +68,37 @@ parse_notes as today.
 === FIELD-SPECIFIC PATTERNS ===
 
 Example 1 - Age preference from old note:
-Input: "2019 - Bunk with younger kids (emotionally immature)"
-Output: 1 age_preference request with age_direction="younger", parse_notes: "Staff note from 2019 - emotional maturity concern"
+Input: "2018 - Place with younger campers (still shy in groups)"
+Output: 1 age_preference request with age_direction="younger", parse_notes: "Staff note from 2018 - shy in groups"
 
 Example 2 - Negative with context:
-Input: "Neg request: Sofia Petrov. They are still friends. Maya has a harder time making new friends when with Sofia"
-Output: 1 not_bunk_with "Sofia Petrov", parse_notes: "friendship dynamics - harder to make new friends when together"
+Input: "Neg request: Leila Crowhurst. No falling out, the two get along. Greta meets fewer new kids if Leila is around"
+Output: 1 not_bunk_with "Leila Crowhurst", parse_notes: "friendship dynamics - meets fewer new kids when together"
 
 Example 3 - Staff recommendation for separation:
-Input: "Counselors recommend he NOT be bunked with Lucas Wright or Felix Gyamfi and would greatly benefit from being bunked with a younger and different group"
-Output: 3 requests - 2 not_bunk_with (Lucas Wright, Felix Gyamfi), 1 age_preference (age_direction="younger")
+Input: "His counselors advise he NOT be put in with Rupert Jankowski or Felix Gyamfi. A new set of younger kids, they think, would do him a lot of good"
+Output: 3 requests - 2 not_bunk_with (Rupert Jankowski, Felix Gyamfi), 1 age_preference (age_direction="younger")
 
 Example 4 - Multi-year progression:
-Input: "'25 bunking - continue to bunk separately from Ava Collins. See '24 notes."
-Output: 1 not_bunk_with "Ava Collins", parse_notes: "continuing from 2024"
+Input: "For '25: still keep in a different cabin than Imogen Chakraborty. More in the '24 notes."
+Output: 1 not_bunk_with "Imogen Chakraborty", parse_notes: "continuing from 2024"
 
 Example 5 - Mixed requests in narrative:
-Input: "Tough relationship with Chloe Davis and wants to not be with her. Mom shared that it'll be fine if she can be with Mia as well."
-Output: 2 requests - not_bunk_with "Chloe Davis", bunk_with "Mia"
+Input: "Does not get along with Renata Fairweather and would rather be apart. Dad says sharing a cabin is okay so long as Tamsin is there too."
+Output: 2 requests - not_bunk_with "Renata Fairweather", bunk_with "Tamsin"
 
 Example 6 - Behavioral context (no request):
-Input: "Emma is very sensitive and last year needed a lot of support. Be aware of her sensitivity."
+Input: "Priya gets homesick easily and leaned on her counselors often last summer. Check in with her now and then."
 Output: 0 requests (behavioral observation only, no bunking action)
 
 Example 7 - Superseded request:
-Input: "Wanted to be without Zoe and then changed a day later in June to say bunk together"
+Input: "Asked in May for a cabin without Freya, then changed it the next week to the same cabin as her"
 Output: 2 requests:
-- not_bunk_with "Zoe", temporal_info: {{is_superseded: true, supersedes_reason: "changed to bunk together"}}
-- bunk_with "Zoe", temporal_info: {{is_superseded: false}}
+- not_bunk_with "Freya", temporal_info: {{is_superseded: true, supersedes_reason: "changed to the same cabin"}}
+- bunk_with "Freya", temporal_info: {{is_superseded: false}}
 
 Example 8 - Unit placement (not bunk request):
-Input: "Same unit as twin Lily Thompson if possible"
+Input: "Would like the same unit as twin Clementine Thornquist"
 Output: 0 requests (unit placement, not cabin assignment - note in parse_notes if helpful)
 
 Example 9 - Own age or grade (not a request):
