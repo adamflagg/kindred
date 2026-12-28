@@ -43,6 +43,11 @@ class _Table:
                 rows = [r for r in rows if r["requester_id"] == int(who[1])]
             if fields := re.findall(r"source_field = '(\w+)'", text):
                 rows = [r for r in rows if r["source_field"] in fields]
+        if self.name == "attendees":
+            if "status = 'enrolled'" in text:
+                rows = [r for r in rows if r["status_id"] == 2]
+            if people := re.findall(r"person_id = (\d+)", text):
+                rows = [r for r in rows if str(r["person_id"]) in people]
         return [SimpleNamespace(**r) for r in rows]
 
     def get_full_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
@@ -170,8 +175,7 @@ async def _nightly(store: _Store, **kwargs: Any) -> dict[str, Any]:
         result: dict[str, Any] = await process_bunk_requests(
             data_source="database",
             year=YEAR,
-            session_cm_ids=[SESSION],
-            **{"clear_existing": False, "trigger": "scheduled", **kwargs},
+            **{"session_cm_ids": [SESSION], "clear_existing": False, "trigger": "scheduled", **kwargs},
         )
     return result
 

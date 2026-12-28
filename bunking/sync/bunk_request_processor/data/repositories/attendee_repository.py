@@ -11,12 +11,14 @@ from typing import Any
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
+from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from ...core.models import EnrollmentInfo, Person
 from ...shared import parse_date
 from ...shared.constants import ACTIVE_ENROLLMENT_STATUSES, ENROLLED_STATUS_ID, PENDING_ENROLLMENT_STATUSES
+from ...shared.request_session import session_is_over
 from ..pocketbase_wrapper import PocketBaseWrapper
 from .person_repository import PersonRepository
 from .session_repository import VALID_BUNKING_SESSION_TYPES
@@ -631,6 +633,8 @@ class AttendeeRepository:
         Returns:
             Dict with:
                 - person_sessions: Dict[int, List[int]] - current year person → session mapping
+                - all_person_sessions: the same for every bunking session, whatever current_session_cm_ids says
+                - sessions_over: set[int] - which of the current year's sessions have ended
                 - person_previous_year_sessions: Dict[int, List[int]] - previous year mapping
                 - stats: Dict with filtering/enrollment statistics
 
@@ -644,6 +648,8 @@ class AttendeeRepository:
             if not current_year_valid:
                 return {
                     "person_sessions": {},
+                    "all_person_sessions": {},
+                    "sessions_over": set(),
                     "person_previous_year_sessions": {},
                     "stats": {"error": "No valid bunking sessions in requested IDs"},
                 }
@@ -660,6 +666,9 @@ class AttendeeRepository:
 
         # Build mappings
         person_sessions: dict[int, list[int]] = {}
+        all_person_sessions: dict[int, list[int]] = {}
+        sessions_over: set[int] = set()
+        today = pacific_today()
         person_previous_year_sessions: dict[int, list[int]] = {}
         multi_session_count = 0
         filtered_count = 0
@@ -686,6 +695,12 @@ class AttendeeRepository:
                 continue
 
             if attendee_year == year:
+                every_session = all_person_sessions.setdefault(person_cm_id, [])
+                if session_cm_id not in every_session:
+                    every_session.append(session_cm_id)
+                if session_is_over(session, today):
+                    sessions_over.add(session_cm_id)
+
                 # Current year - also filter by requested sessions
                 if session_cm_id not in current_year_valid:
                     filtered_count += 1
@@ -716,6 +731,8 @@ class AttendeeRepository:
 
         return {
             "person_sessions": person_sessions,
+            "all_person_sessions": all_person_sessions,
+            "sessions_over": sessions_over,
             "person_previous_year_sessions": person_previous_year_sessions,
             "stats": {
                 "unique_persons": unique_persons,

@@ -89,6 +89,7 @@ class ConflictDetector:
         self.config = config or {}
         self.attendee_repo = attendee_repo
         self.year = year
+        self._enrolled_sessions: dict[int, list[int]] = {}
 
         # Statistics
         self._stats = {
@@ -99,6 +100,21 @@ class ConflictDetector:
             "target_not_attending": 0,
             "requester_not_attending": 0,
         }
+
+    def set_enrolled_sessions(self, enrolled_sessions: dict[int, list[int]]) -> None:
+        """Set every bunking session each camper is enrolled in this season.
+
+        The lookups below keep one session a person, so without this a friend in two sessions could read as
+        being only in the other one.
+        """
+        self._enrolled_sessions = enrolled_sessions
+
+    def _in_another_session(self, target: int, requester_session: int, target_session: int | None) -> bool:
+        return (
+            bool(target_session)
+            and requester_session != target_session
+            and requester_session not in self._enrolled_sessions.get(target, ())
+        )
 
     def detect_conflicts(self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]) -> V2ConflictResult:
         """Detect conflicts in resolved requests.
@@ -377,7 +393,7 @@ class ConflictDetector:
             requester_session = session_info["requester_session"]
             target_session = maps["person_to_session"].get(target)
 
-            if target_session and requester_session != target_session:
+            if self._in_another_session(target, requester_session, target_session):
                 conflict = V2Conflict(
                     conflict_type=ConflictType.SESSION_MISMATCH,
                     person_a_cm_id=requester,
@@ -417,7 +433,7 @@ class ConflictDetector:
                 continue
             target_session = maps["person_to_session"].get(target)
 
-            if target_session and requester_session != target_session:
+            if self._in_another_session(target, requester_session, target_session):
                 conflict = V2Conflict(
                     conflict_type=ConflictType.CROSS_SESSION_SATISFIED,
                     person_a_cm_id=requester,

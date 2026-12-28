@@ -25,6 +25,7 @@ from ..core.models import (
     ParsedRequest,
     ParseRequest,
     ParseResult,
+    Person,
     RequestStatus,
     RequestType,
 )
@@ -81,6 +82,7 @@ from ..shared.constants import (
     is_no_preference,
     strip_na_prefix,
 )
+from ..shared.request_session import session_to_count_in
 from ..social.adapters import SocialGraphSignalsAdapter
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
@@ -247,6 +249,9 @@ class RequestOrchestrator:
         self.year = year
         self.session_cm_ids = session_cm_ids or []
         self._person_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] current year
+        # The same for every bunking session of the season, for a run of only some of them
+        self._enrolled_sessions: dict[int, list[int]] = {}
+        self._sessions_over: set[int] = set()
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # person_cm_id -> [session_cm_ids] previous year
 
         # Session repository for DB-based session queries
@@ -661,7 +666,8 @@ class RequestOrchestrator:
 
         # Load person-session mapping and pass to resolution pipeline
         self._load_person_sessions()
-        self.resolution_pipeline.set_person_sessions(self._person_sessions)
+        self.resolution_pipeline.set_person_sessions(self._person_sessions, self._sessions_over)
+        self.conflict_detector.set_enrolled_sessions(self._enrolled_sessions)
 
         logger.info(
             f"Initialized RequestOrchestrator for year {self.year}, "
@@ -870,6 +876,8 @@ class RequestOrchestrator:
 
             # Extract mappings
             self._person_sessions = result["person_sessions"]
+            self._enrolled_sessions = result["all_person_sessions"]
+            self._sessions_over = result["sessions_over"]
             self._person_previous_year_sessions = result["person_previous_year_sessions"]
             stats = result["stats"]
 
@@ -899,6 +907,18 @@ class RequestOrchestrator:
 
         except Exception as e:
             raise EnrollmentLoadError(self.year, e) from e
+
+    def _session_for_request(self, parse_request: ParseRequest, friend: Person | None) -> int:
+        """The session to save a request under: the one its answer was read for, or one shared with the friend."""
+        filed = parse_request.session_cm_id
+        if friend is None:
+            return filed
+        return session_to_count_in(
+            filed,
+            self._enrolled_sessions.get(parse_request.requester_cm_id, []),
+            self._enrolled_sessions.get(friend.cm_id, []),
+            self._sessions_over,
+        )
 
     def get_previous_year_session(self, person_cm_id: int) -> int | None:
         """Get the session a person attended in the previous year.
@@ -1368,7 +1388,7 @@ class RequestOrchestrator:
                             requester_cm_id=pr.parse_request.requester_cm_id,
                             target_cm_id=rr.person.cm_id,
                             request_type=req_type,
-                            session_cm_id=pr.parse_request.session_cm_id,
+                            session_cm_id=self._session_for_request(pr.parse_request, rr.person),
                             household_id=requester_household_id,
                         )
                     )
@@ -1381,7 +1401,8 @@ class RequestOrchestrator:
                 continue
             for rr in resolution_list:
                 if rr.is_resolved and rr.person:
-                    key = (pr.parse_request.requester_cm_id, rr.person.cm_id, pr.parse_request.session_cm_id)
+                    session = self._session_for_request(pr.parse_request, rr.person)
+                    key = (pr.parse_request.requester_cm_id, rr.person.cm_id, session)
                     if key in batch_signals:
                         if rr.metadata is None:
                             rr.metadata = {}
@@ -2095,6 +2116,9 @@ class RequestOrchestrator:
                 }
 
                 if resolution_result and resolution_result.is_resolved and resolution_result.person:
+                    resolution_info["session_cm_id"] = self._session_for_request(
+                        parse_result.parse_request, resolution_result.person
+                    )
                     resolution_info["person_cm_id"] = resolution_result.person.cm_id
                     resolution_info["person_name"] = resolution_result.person.full_name
                     resolution_info["resolution_method"] = resolution_result.method

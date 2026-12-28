@@ -17,6 +17,10 @@ today's enrollment of the camper it names:
     Other declines (self_referential, requester_not_attending, a manual decline) stay declined, and so
     does one reconcile_request_lifecycle is holding for a requester who left the session.
 
+"The session" is the one the request is filed under. When the other camper is not in it but shares
+another with the requester, who can be in two, the request moves there first (owner ruling, 2026-12-23),
+unless that session has ended.
+
 Active enrollment is keyed per-session: a person can be enrolled in
 multiple sessions in the same year, and a separate cancelled/withdrawn row
 on another session does not invalidate their active enrollments. Phase C
@@ -36,16 +40,19 @@ silently leave stale `resolved` rows in `bunk_requests` between CSV uploads.
 """
 
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
+from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 
 from ..data.repositories.session_repository import VALID_BUNKING_SESSION_TYPES
 from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD
 from ..shared.constants import ENROLLED_STATUS_ID
+from ..shared.request_session import session_is_over, session_to_count_in
 
 logger = get_logger(__name__)
 
@@ -69,13 +76,15 @@ class TargetReconcileAction:
 
     action="decline": flip to declined with the given enrollment-state reason.
     action="reopen":  a declined row comes back as `status`.
-    action="update":  a resolved separation gets the reason that now fits it.
+    action="update":  a resolved separation gets the reason that now fits it, or a request moves as it is.
+    `session_id`:     the session it moves to, None to stay.
     """
 
     bunk_request_id: str
     action: Literal["decline", "reopen", "update"]
     reason: str
-    status: Literal["pending", "resolved"] = "pending"  # not read for a decline
+    status: str = "pending"  # not read for a decline
+    session_id: int | None = None
 
 
 # sync_runs columns that say an attendee sync may have dropped someone who is still enrolled.
@@ -96,6 +105,7 @@ def compute_target_reconcile_actions(
     bunk_requests: list[dict[str, Any]],
     active_sessions_by_cm_id: dict[int, set[int]],
     bunking_session_ids: set[int] | None = None,
+    sessions_over: Collection[int] = (),
 ) -> list[TargetReconcileAction]:
     """Pure-function decision: which BRs need to change, and to what.
 
@@ -108,6 +118,7 @@ def compute_target_reconcile_actions(
             map has no active enrollment and is treated as not attending.
         bunking_session_ids: which of those sessions have cabins to request (main, embedded, ag).
             A family weekend is not a session two campers can be apart in.
+        sessions_over: which of them have ended. No request moves into one.
 
     Returns:
         One `TargetReconcileAction` per BR whose status or reason should change; a BR that
@@ -119,16 +130,28 @@ def compute_target_reconcile_actions(
     """
     bunking = bunking_session_ids or set()
     actions: list[TargetReconcileAction] = []
+    stored = {_unique_key(br, br.get("session_id")) for br in bunk_requests}
     for br in bunk_requests:
         requestee = br.get("requestee_id")
         if not requestee or requestee < 0:
             continue
         requester = br.get("requester_id")
-        requester_here = not requester or br.get("session_id") in active_sessions_by_cm_id.get(requester, set())
+        filed = br["session_id"]
+        requester_in = active_sessions_by_cm_id.get(requester, set()) if requester else set()
+        requester_here = not requester or filed in requester_in
         enrolled = active_sessions_by_cm_id.get(requestee, set())
-        here = br.get("session_id") in enrolled
+        session = session_to_count_in(filed, requester_in & bunking, enrolled, sessions_over)
+        if session != filed and (not requester_here or _unique_key(br, session) in stored):
+            session = filed
+        here = session in enrolled
         target = _TargetEnrollment(here=here, elsewhere=not here and bool(enrolled & bunking), anywhere=bool(enrolled))
         action = _action_for_declined(br, target) if br.get("status") == "declined" else _action_for_live(br, target)
+        if session != filed and (action or br.get("status") != "declined"):
+            action = action or TargetReconcileAction(
+                br["id"], "update", br.get("disposition_reason") or "", br.get("status") or "pending"
+            )
+            action = replace(action, session_id=session)
+            stored.add(_unique_key(br, session))
         # A requester who left the session took the request with them: reconcile_request_lifecycle
         # declines it and notes what it was, so nothing here brings it back or changes it first.
         if action and (requester_here or action.action == "decline"):
@@ -136,9 +159,14 @@ def compute_target_reconcile_actions(
     return actions
 
 
+def _unique_key(br: dict[str, Any], session_id: int | None) -> tuple[Any, ...]:
+    """What the table's unique index would hold for this request in that session (the rows are of one year)."""
+    return (br.get("requester_id"), br.get("requestee_id"), br.get("request_type"), session_id, br.get("source_field"))
+
+
 @dataclass(frozen=True)
 class _TargetEnrollment:
-    """Where the named camper is enrolled, seen from the request's session."""
+    """Where the named camper is enrolled, seen from the request's session (the one it moves to, if it does)."""
 
     here: bool  # in the session
     elsewhere: bool  # not in it, but in another summer session
@@ -238,6 +266,8 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
 
     active_sessions_by_cm_id: dict[int, set[int]] = {}
     bunking_session_ids: set[int] = set()
+    sessions_over: set[int] = set()
+    today = pacific_today()
     for a in attendees:
         person_id = getattr(a, "person_id", None)
         if getattr(a, "status_id", None) != ENROLLED_STATUS_ID:
@@ -248,6 +278,8 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
         if _session_field(a, "session_type") in VALID_BUNKING_SESSION_TYPES:
             bunking_session_ids.add(session_cm_id)
+            if session_is_over(_session(a), today):
+                sessions_over.add(session_cm_id)
 
     try:
         brs = pb_client.collection("bunk_requests").get_full_list(
@@ -269,6 +301,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
             "confidence_score": getattr(br, "confidence_score", None),
             "staff_touched": getattr(br, "staff_touched", None),
             "metadata": getattr(br, "metadata", None),
+            "source_field": getattr(br, "source_field", None),
         }
         for br in brs
     ]
@@ -277,11 +310,15 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         bunk_requests=br_dicts,
         active_sessions_by_cm_id=active_sessions_by_cm_id,
         bunking_session_ids=bunking_session_ids,
+        sessions_over=sessions_over,
     )
-    declines = sum(a.action == "decline" for a in actions)
-    if declines and (hold := _decline_hold_reason(pb_client, year)):
-        logger.warning(f"target_reconcile: {declines} declines wait for a complete attendee sync (year={year}): {hold}")
-        actions = [a for a in actions if a.action != "decline"]
+    # A move says "not in the request's own session" off the same table a decline does.
+    held = [a for a in actions if a.action == "decline" or a.session_id]
+    if held and (hold := _decline_hold_reason(pb_client, year)):
+        logger.warning(
+            f"target_reconcile: {len(held)} declines and moves wait for a complete attendee sync (year={year}): {hold}"
+        )
+        actions = [a for a in actions if a not in held]
     if not actions:
         logger.debug(f"target_reconcile: no actions for year={year}")
         return _no_changes()
@@ -340,10 +377,14 @@ def _attendee_session_cm_id(attendee: Any) -> int | None:
     return None if cm_id is None else int(cm_id)
 
 
+def _session(attendee: Any) -> Any:
+    expand = getattr(attendee, "expand", None)
+    return expand.get("session") if isinstance(expand, dict) else getattr(expand, "session", None)
+
+
 def _session_field(attendee: Any, field: str) -> Any:
     """A field of the attendee's expanded session, or None. Either level can be a dict or an object."""
-    expand = getattr(attendee, "expand", None)
-    session = expand.get("session") if isinstance(expand, dict) else getattr(expand, "session", None)
+    session = _session(attendee)
     return session.get(field) if isinstance(session, dict) else getattr(session, field, None)
 
 
@@ -370,10 +411,12 @@ def apply_target_reconcile(
 
     collection = pb_client.collection("bunk_requests")
     for action in actions:
-        payload = {
+        payload: dict[str, Any] = {
             "status": "declined" if action.action == "decline" else action.status,
             "disposition_reason": action.reason,
         }
+        if action.session_id:
+            payload["session_id"] = action.session_id
         try:
             collection.update(action.bunk_request_id, payload)
             stats[_STAT_KEY[action.action]] += 1
