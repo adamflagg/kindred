@@ -112,10 +112,10 @@ describe('CompareTable (§S5 H)', () => {
     expect(body).not.toHaveTextContent('735,000.50')
   })
 
-  it('draws the corner as the header cell: 12px/600 muted in the fill, never regular on white (scenarios-10)', () => {
+  it('draws the corner as the header cell: 12px/600 in a heading grey on the fill, never regular on white (scenarios-10)', () => {
     table()
     const corner = screen.getByText('Priced on 420 applications held').closest('th')
-    expect(corner).toHaveClass('bg-muted', 'text-muted-foreground', 'font-semibold', 'text-xs')
+    expect(corner).toHaveClass('bg-muted', 'text-table-head', 'font-semibold', 'text-xs')
     expect(corner).not.toHaveClass('font-normal')
   })
 
