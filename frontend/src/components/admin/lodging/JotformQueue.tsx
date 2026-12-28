@@ -34,6 +34,7 @@ import type { LodgingUnitRow, RosterPartyRow } from '../../../types/lodging'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Tooltip } from '../../../kit/Tooltip'
+import { sameNameKey } from '../../../utils/nickname'
 import { shortDate } from '../../weekend/bunkingRequest'
 import { writeInRooms, type WriteInRoom } from '../../weekend/writeInRooms'
 import { NewWriteInLine, type WriteInScope } from './NewWriteInLine'
@@ -252,7 +253,8 @@ function UnmatchedItem({
           choices={sessionGuests.map((guest) => ({
             value: String(guest.person_cm_id),
             label: guest.display_name,
-            alsoMatch: [guest.legal_name ?? ''],
+            // A name is one name with or without its spaces: AnnaLise finds Anna Lise
+            alsoMatch: [guest.legal_name ?? '', sameNameKey(guest.display_name)],
             mark: guest.has_submission === true && <FormMark note="Already has a Jotform form" />,
           }))}
           onChange={setChosen}

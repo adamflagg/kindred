@@ -100,6 +100,49 @@ func TestBuildFamilyCampRosterListsATypedAdultRegAdultOnce(t *testing.T) {
 	}
 }
 
+// The sheet prints neither spelling, but the family's form may hold the nickname
+// as CampMinder stores it.
+func TestBuildFamilyCampRosterMatchesANicknameTypedAsItIsStored(t *testing.T) {
+	t.Parallel()
+	for stored, typed := range map[string]string{
+		"AnnaLise":      "AnnaLise Rook",
+		"AnnaLise Rook": "AnnaLise Rook",
+		"\"Annie\"":     "\"Annie\" Rook",
+	} {
+		t.Run(stored, func(t *testing.T) {
+			t.Parallel()
+			f := newRosterFixture(t)
+			adultReg := f.addAdultRegSession(cmIDFamilyCamp2, cmIDFamilyCamp1)
+			household := f.addHousehold(9001)
+			f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson", Birthdate: "2014-03-02"})
+			f.addAdult(household, &rosterTestAdult{Number: 1, Name: typed})
+			f.addAdultReg(household, adultReg, &rosterTestPerson{
+				CMID: 2, First: "Anna Lise", Preferred: stored, Last: "Rook", Email: "annalise@example.com",
+			})
+
+			assertRows(t, f.mustBuild().Blocks[0], []string{
+				"Emma Johnson|Camper|12|", typed + "|Adult 1||annalise@example.com",
+			})
+		})
+	}
+}
+
+// A row with only the last name is nobody in particular, also for an adult without
+// a nickname.
+func TestBuildFamilyCampRosterMatchesNobodyToALastNameAlone(t *testing.T) {
+	t.Parallel()
+	f := newRosterFixture(t)
+	adultReg := f.addAdultRegSession(cmIDFamilyCamp2, cmIDFamilyCamp1)
+	household := f.addHousehold(9001)
+	f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson", Birthdate: "2014-03-02"})
+	f.addAdult(household, &rosterTestAdult{Number: 1, Name: "Rook"})
+	f.addAdultReg(household, adultReg, &rosterTestPerson{CMID: 2, First: "Bruno", Last: "Rook"})
+
+	assertRows(t, f.mustBuild().Blocks[0], []string{
+		"Emma Johnson|Camper|12|", "Rook|Adult 1||", "Bruno Rook|Adult||",
+	})
+}
+
 // Two adults of one name (Sr and Jr) are two people: one typed name answers for
 // one of them.
 func TestBuildFamilyCampRosterMatchesATypedNameToOneAdult(t *testing.T) {

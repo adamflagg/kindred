@@ -680,6 +680,14 @@ def _name_key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
+def _stored_nickname_key(person: Any) -> str:
+    """The nickname as CampMinder stores it, with the last name: a form may hold the spelling the card does not print
+    ("AnnaLise" of Anna Lise, or one in quotes). The first name stands in when there is none."""
+    nickname = _name_key(_s(person, "preferred_name") or _s(person, "first_name"))
+    last = _name_key(_s(person, "last_name"))
+    return nickname if nickname.endswith(f" {last}") else _name_key(f"{nickname} {last}")
+
+
 def _slot_is_nickname_of(slot: PartyAdult, person: Any) -> bool:
     """The typed slot is this person under a nickname: the SAME last name, and
     a first name that is the person's legal first name's nickname, or the
@@ -708,7 +716,7 @@ def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]
 
     A matched adult is ONE bed, flagged; an unmatched one is added. Two passes:
 
-    1. Exact name, preferred or legal. A slot is claimed once, so two adults
+    1. Exact name, preferred (as printed or as stored) or legal. A slot is claimed once, so two adults
        of one name (Sr/Jr) never share it -- the second is added.
     2. Nickname (`_slot_is_nickname_of`), ONLY when it is unambiguous both
        ways: the adult fits exactly one open slot, and no other joining adult
@@ -722,6 +730,7 @@ def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]
         keys = {
             _name_key(_person_display_name(person)),
             _name_key(f"{_s(person, 'first_name')} {_s(person, 'last_name')}"),
+            _stored_nickname_key(person),
         }
         slot = next((s for s in open_slots if _name_key(s.display_name) in keys), None)
         if slot is not None:

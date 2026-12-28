@@ -1,7 +1,7 @@
 import { matchesSearch } from '../kit/table'
 
 /** `Anna Lise`, `anna lise` and `AnnaLise` are one name. */
-const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
+export const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
 
 const withoutOuterQuotes = (name: string) =>
   name

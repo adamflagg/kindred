@@ -1493,6 +1493,26 @@ class TestAdultRegOnFamilyBoard:
         assert party.party_size == 3
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("stored", "typed"),
+        [("AnnaLise", "AnnaLise Rook"), ("AnnaLise Rook", "AnnaLise Rook"), ('"Annie"', '"Annie" Rook')],
+    )
+    async def test_adult_reg_adult_typed_as_the_nickname_is_stored_counts_once(self, stored: str, typed: str) -> None:
+        # The card prints neither spelling, but the family's form may hold it.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, typed)]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Anna Lise", "Rook", "hh_1", 2000001, preferred=stored)],
+        )
+
+        party = (await LodgingRosterService(repo).build_roster(2026, 1000001)).parties[0]
+
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
     async def test_slot_typed_by_nickname_counts_the_adult_once(self) -> None:
         # The form says "Sam", CampMinder says "Samuel": one adult, one bed.
         repo = _repo(

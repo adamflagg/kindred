@@ -171,6 +171,21 @@ describe('JotformQueue — the Requests tab queue', () => {
     expect(screen.getByRole('option')).toHaveTextContent('Rook Rook')
   })
 
+  it('finds a guest typed without the space in the first name', async () => {
+    const data = queue.data as { guests: unknown[] }
+    data.guests.push({
+      person_cm_id: 1000007,
+      display_name: 'Anna Lise Rook',
+      session_cm_id: 1000002,
+      has_submission: false,
+    })
+    renderQueue()
+    const item = screen.getByTestId('jotform-unmatched-6600000000000000002')
+    await userEvent.click(within(item).getByRole('button', { name: 'Guest for Emma Ohnson' }))
+    await userEvent.keyboard('annalise rook')
+    expect(screen.getByRole('option')).toHaveTextContent('Anna Lise Rook')
+  })
+
   it('offers no Link for a suggestion that points at another submission, not a guest', () => {
     // A "likely duplicate" can name another UNMATCHED submission: there is no
     // person to link to, so the label shows and no Link button does.

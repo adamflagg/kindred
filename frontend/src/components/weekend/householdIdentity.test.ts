@@ -18,6 +18,7 @@ import {
   partyFamilyLabel,
   partyHeadcount,
   partyIdentityLabel,
+  partyMatches,
   partySearchText,
 } from './householdIdentity'
 
@@ -740,6 +741,18 @@ describe('partySearchText', () => {
     )
     expect(text).toContain('Bruno Rook')
     expect(text).toContain('Imogen Rook')
+  })
+
+  it('finds a name typed without the space the card shows', () => {
+    // First name Anna Lise, nickname AnnaLise: one name, so the card shows only the first.
+    const annaLise = party({
+      adults: [{ adult_number: 1, display_name: 'Anna Lise Rook' }],
+      children: [{ person_cm_id: 9001, display_name: 'Immy Rook', legal_name: 'Imogen Rook' }],
+    })
+    expect(partyMatches(annaLise, 'annalise')).toBe(true)
+    expect(partyMatches(annaLise, 'AnnaLise Rook')).toBe(true)
+    // Two people's names never run together.
+    expect(partyMatches(annaLise, 'rookimmy')).toBe(false)
   })
 
   it('leads with the identity the card shows, not CampMinder salutation', () => {
