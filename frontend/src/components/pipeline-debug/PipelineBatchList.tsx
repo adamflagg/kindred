@@ -56,10 +56,11 @@ const LOOK = TABLE_LOOK.grid
  *  Small screens: 8 columns (Reasoning cell uses `hidden`, removed from flow).
  *  lg+: 9 columns including Reasoning.
  *  Method is as wide as the longest method the pipeline writes (`ai_candidate_disambiguated`). Its room comes from
- *  Reasoning, a sentence that is cut at any width; pointing at it shows all of it. */
+ *  Reasoning, a sentence that is cut at any width; pointing at it shows all of it. In a window under about 1240px
+ *  Method gives way too, so the list does not scroll sideways sooner. */
 const PIPELINE_GRID_COLS =
-  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_204px_56px] ' +
-  'lg:grid-cols-[minmax(150px,1.5fr)_minmax(150px,1.5fr)_150px_98px_188px_80px_204px_56px_minmax(120px,1fr)]'
+  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,204px)_56px] ' +
+  'lg:grid-cols-[minmax(130px,1.5fr)_minmax(130px,1.5fr)_150px_98px_188px_80px_minmax(110px,204px)_56px_minmax(120px,1fr)]'
 
 /** Local sort state: field + direction. */
 type SortState = { field: keyof PipelineSummaryItem; desc: boolean } | null

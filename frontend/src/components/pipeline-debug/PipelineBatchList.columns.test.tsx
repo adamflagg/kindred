@@ -9,14 +9,22 @@ import { PipelineBatchList } from './PipelineBatchList'
  */
 const LONGEST_METHOD = 204
 
-/** The column template of one breakpoint, as widths. A `minmax()` counts as its least. */
-function tracks(className: string, prefix: string): number[] {
+/** The list's own width in a 1280px window: 1204px, less the 10px scrollbar it gets past about 22 rows. */
+const LIST_AT_1280 = 1194
+
+/** The column template of one breakpoint: the least and the most of each column. A share of the rest has no most. */
+function tracks(className: string, prefix: string): { least: number; most: number }[] {
   const template = className
     .split(' ')
     .find((c) => c.startsWith(`${prefix}grid-cols-[`))!
     .slice(`${prefix}grid-cols-[`.length, -1)
-  return template.split('_').map((t) => Number(/(\d+)px/.exec(t)![1]))
+  return template.split('_').map((t) => {
+    const px = [...t.matchAll(/(\d+)px/g)].map((m) => Number(m[1]))
+    return { least: px[0]!, most: t.includes('fr') ? Infinity : px.at(-1)! }
+  })
 }
+
+const least = (columns: { least: number }[]) => columns.reduce((sum, c) => sum + c.least, 0)
 
 describe('PipelineBatchList columns', () => {
   it('has room for every method in full, and still for the names', () => {
@@ -30,8 +38,8 @@ describe('PipelineBatchList columns', () => {
             original_request_id: 'orig-1',
             bunk_request_id: null,
             requester_cm_id: 12345,
-            requester_name: 'Emma Johnson',
-            target_name: 'Liam Garcia',
+            requester_name: 'Tamsin Kobayashi',
+            target_name: 'Quentin Wickersham',
             source_field: 'bunk_request_form',
             session_cm_id: 1000001,
             request_type: 'bunk_with',
@@ -56,13 +64,17 @@ describe('PipelineBatchList columns', () => {
     const names = screen.getAllByRole('columnheader').map((h) => h.textContent)
     const method = names.indexOf('Method')
     expect(method).toBeGreaterThan(0)
-    expect(tracks(head.className, '')[method]).toBeGreaterThanOrEqual(LONGEST_METHOD)
+    const small = tracks(head.className, '')
     const wide = tracks(head.className, 'lg:')
-    expect(wide[method]).toBeGreaterThanOrEqual(LONGEST_METHOD)
-    // The list is 1204px wide in a 1280px window. The least every column takes fits in it: nothing scrolls sideways.
-    expect(wide.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1204)
-    // Camper and Target keep the room of a full name.
-    expect(wide[0]).toBeGreaterThanOrEqual(150)
-    expect(wide[1]).toBeGreaterThanOrEqual(150)
+    expect(small[method]!.most).toBeGreaterThanOrEqual(LONGEST_METHOD)
+    expect(wide[method]!.most).toBeGreaterThanOrEqual(LONGEST_METHOD)
+    // In a 1280px window Method takes all of that, a long run's scrollbar included, and Camper and Target still have
+    // the room of a full name.
+    const others = least(wide.slice(2)) - wide[method]!.least + wide[method]!.most
+    expect((LIST_AT_1280 - others) / 2).toBeGreaterThanOrEqual(148)
+    // In a narrower window Method gives way, so the list starts to scroll sideways no sooner than it did before Method
+    // was widened.
+    expect(least(wide)).toBeLessThanOrEqual(1062)
+    expect(least(small)).toBeLessThanOrEqual(922)
   })
 })
