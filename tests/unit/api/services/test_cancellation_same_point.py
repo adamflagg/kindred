@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.cancellation_service import CancellationService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -441,7 +442,7 @@ class TestCancellationsLengthNotRun:
     @pytest.mark.asyncio
     async def test_a_length_the_season_did_not_run_says_so(self) -> None:
         result = await CancellationService(_repo()).calculate_cancellations(
-            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
 
         assert result.length_not_run is True
@@ -452,7 +453,11 @@ class TestCancellationsLengthNotRun:
         # Session 2 is 20 days (3-week), Session 3 is 13 days (2-week)
         for length in ("3-week", "2-week"):
             result = await CancellationService(_repo()).calculate_cancellations(
-                PRIOR, session_types=TYPES, duration=length, same_point_of=CURRENT, today=date(2026, 3, 2)
+                PRIOR,
+                session_types=TYPES,
+                picked=Picked(duration=length),
+                same_point_of=CURRENT,
+                today=date(2026, 3, 2),
             )
             assert result.length_not_run is False, length
 
@@ -475,10 +480,10 @@ class TestCancellationsLengthNotRun:
 
         repo.fetch_sessions.side_effect = with_teen
         result = await CancellationService(repo).calculate_cancellations(
-            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
         assert (result.length_not_run, result.length_teens_only) == (True, True)
         nobody = await CancellationService(_repo()).calculate_cancellations(
-            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, session_types=TYPES, picked=Picked(duration="1-week"), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
         assert (nobody.length_not_run, nobody.length_teens_only) == (True, False)

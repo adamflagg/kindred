@@ -15,6 +15,7 @@ on its list. On At Camp a line under the bar says so. The bar is held to the ses
 
 import random
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, NamedTuple
 from unittest.mock import AsyncMock
@@ -27,6 +28,7 @@ from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
 from api.services.session_availability_service import SessionAvailabilityService
 from api.services.waitlist_service import WaitlistService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_session, wire_day_applied, wire_session_lineages
 
@@ -214,10 +216,16 @@ def _or_null(value: Any) -> str:
     return "null" if value is None else str(value)
 
 
+def _every_part(pick: dict[str, Any]) -> dict[str, Any]:
+    """Overview's and Waitlist's lists ask for every part of a picked session that runs in parts."""
+    picked: Picked = pick["picked"]
+    return pick | {"picked": replace(picked, all_parts=picked.session_cm_id is not None)}
+
+
 async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
-    all_parts = "session_cm_id" in pick
-    ask = {"status_filter": ["enrolled"], "all_parts": all_parts}
-    page = await RegistrationService(repo).calculate_registration(THIS, all_parts=all_parts, **pick)
+    pick = _every_part(pick)
+    ask = {"status_filter": ["enrolled"]} | pick
+    page = await RegistrationService(repo).calculate_registration(THIS, **pick)
     yield Click("status", "enrolled", page.total_enrolled, ask)
     yield Click("waitlist_total", "all", page.total_waitlisted or 0, ask)
     yield Click("cancellation_total", "all", page.total_cancelled, ask | {"status_filter": ["cancelled"]})
@@ -235,7 +243,7 @@ async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
         yield Click("years_at_camp", str(summers.summer_years), summers.count, ask)
     for first in page.by_first_summer_year:
         yield Click("first_summer_year", str(first.first_summer_year), first.count, ask)
-    if "session_cm_id" not in pick:  # hidden with one session picked
+    if pick["picked"].session_cm_id is None:  # hidden with one session picked
         for row in page.by_session:
             yield Click("session", str(row.session_cm_id), row.count, ask)
         for length in page.by_session_length_by_session:
@@ -245,7 +253,7 @@ async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
 
 
 async def _waitlist(repo: Any, pick: dict[str, Any]) -> Figures:
-    ask = {"status_filter": ["waitlisted"], "all_parts": "session_cm_id" in pick}
+    ask = {"status_filter": ["waitlisted"]} | _every_part(pick)
     page = await WaitlistService(repo).calculate_waitlist(THIS, **pick)
     yield Click("waitlist_total", "all", page.total_waitlisted, ask)
     yield Click("waitlist_no_enrollment", "true", page.waitlisted_no_enrollment, ask)
@@ -315,15 +323,15 @@ async def _retention_with_transition(repo: Any, pick: dict[str, Any]) -> Figures
 
 
 PICKS: dict[str, dict[str, Any]] = {
-    "all summer": {"session_types": [*CAMP, *QUEST, *TEENS]},
-    "at camp": {"session_types": CAMP},
-    "quests": {"session_types": QUEST},
-    "teens": {"session_types": TEENS},
-    "one week": {"session_types": CAMP, "duration": "1-week"},
-    "two weeks": {"session_types": CAMP, "duration": "2-week"},
-    "a session with an all-gender cabin": {"session_types": [*CAMP, *QUEST], "session_cm_id": _sid(THIS, TWO)},
-    "an embedded session": {"session_types": [*CAMP, *QUEST], "session_cm_id": _sid(THIS, TASTE)},
-    "one part of a session in two": {"session_types": [*CAMP, *QUEST], "session_cm_id": _sid(THIS, NORTH)},
+    "all summer": {"session_types": [*CAMP, *QUEST, *TEENS], "picked": Picked()},
+    "at camp": {"session_types": CAMP, "picked": Picked()},
+    "quests": {"session_types": QUEST, "picked": Picked()},
+    "teens": {"session_types": TEENS, "picked": Picked()},
+    "one week": {"session_types": CAMP, "picked": Picked(duration="1-week")},
+    "two weeks": {"session_types": CAMP, "picked": Picked(duration="2-week")},
+    "a session with an all-gender cabin": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TWO))},
+    "an embedded session": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, TASTE))},
+    "one part of a session in two": {"session_types": [*CAMP, *QUEST], "picked": Picked(_sid(THIS, NORTH))},
 }
 PAGES = {
     "overview": (_overview, THIS),
@@ -342,7 +350,7 @@ async def test_every_clickable_figure_is_the_length_of_its_list(repo: Any, page:
     checked, parted = 0, []
     async for click in figures(repo, PICKS[pick]):
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            listed_year, click.type, click.value, **PICKS[pick], **click.ask
+            listed_year, click.type, click.value, **(PICKS[pick] | click.ask)
         )
         shown = (click.shown, click.returned)
         count = sum(len(r.sessions) for r in rows) if click.by_session else len(rows)

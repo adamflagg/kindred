@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 from api.services import geo_service
 from api.services.geo_service import GeoService, clear_person_id_cache
 from api.services.metrics_cache import MetricsCache
+from api.utils.session_metrics import Picked
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.graph_cache_manager import GraphCacheManager
 
@@ -242,7 +243,7 @@ def _empty_person_ids() -> Iterator[None]:
 
 GEO_READS = {
     "active": lambda service: service._fetch_active_person_pb_ids(YEAR),
-    "duration": lambda service: service._fetch_duration_person_pb_ids(YEAR, "1-week"),
+    "duration": lambda service: service._fetch_duration_person_pb_ids(YEAR, Picked(duration="1-week")),
 }
 
 

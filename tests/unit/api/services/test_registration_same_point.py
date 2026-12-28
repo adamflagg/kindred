@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.registration_service import RegistrationService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -348,7 +349,7 @@ class TestMetricsDoesNotFold:
         service = RegistrationService(repo)
 
         result = await service.calculate_registration(
-            PRIOR, session_cm_id=1000, same_point_of=CURRENT, today=date(2026, 3, 2)
+            PRIOR, picked=Picked(1000), same_point_of=CURRENT, today=date(2026, 3, 2)
         )
 
         assert result.total_enrolled == 1
@@ -391,7 +392,7 @@ class TestAllParts:
     @pytest.mark.parametrize("pick", [9200031, 9200032])
     async def test_either_part_counts_them_all_once(self, pick: int) -> None:
         result = await self._service().calculate_registration(
-            CURRENT, ["main", "embedded", "ag"], session_cm_id=pick, all_parts=True
+            CURRENT, ["main", "embedded", "ag"], picked=Picked(pick, all_parts=True)
         )
         assert result.total_enrolled == 3
         assert result.new_vs_returning.new_count + result.new_vs_returning.returning_count == 3
@@ -401,7 +402,7 @@ class TestAllParts:
     async def test_a_length_filter_still_leaves_out_a_part_of_another_length(self) -> None:
         """North is one week, South two: Session fill leaves North out of the same scope, so the card does."""
         result = await self._service().calculate_registration(
-            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200032, duration="2-week", all_parts=True
+            CURRENT, ["main", "embedded", "ag"], picked=Picked(9200032, duration="2-week", all_parts=True)
         )
         assert result.total_enrolled == 3  # campers 1 and 2 in South, 3 in its all-gender cabin
         assert result.total_waitlisted == 0  # camper 5 waits for North
@@ -410,14 +411,14 @@ class TestAllParts:
     async def test_without_it_the_picked_session_counts_alone(self) -> None:
         """Overview and the other callers keep their figures."""
         result = await self._service().calculate_registration(
-            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200031
+            CURRENT, ["main", "embedded", "ag"], picked=Picked(9200031)
         )
         assert result.total_enrolled == 1
 
     @pytest.mark.asyncio
     async def test_a_session_with_no_parts_counts_alone(self) -> None:
         result = await self._service().calculate_registration(
-            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200002, all_parts=True
+            CURRENT, ["main", "embedded", "ag"], picked=Picked(9200002, all_parts=True)
         )
         assert result.total_enrolled == 1
 
@@ -446,11 +447,10 @@ class TestAllParts:
             result = await RegistrationService(repo).calculate_registration(
                 PRIOR,
                 ["main", "embedded", "ag"],
-                session_cm_id=9200041,
+                picked=Picked(9200041, all_parts=all_parts),
                 same_point_of=CURRENT,
                 today=date(2026, 3, 2),
                 all_year=True,
-                all_parts=all_parts,
             )
             assert result.prior_basis == "same_point"
             return result.total_enrolled

@@ -2,16 +2,20 @@
 
 from fastapi import HTTPException
 
-from api.utils.session_metrics import DISPLAY_SESSION_TYPES
+from api.utils.session_metrics import DISPLAY_SESSION_TYPES, Picked, SessionLength
 
 
-def check_duration_session_exclusive(
-    duration: str | None,
+def read_picked(
     session_cm_id: int | None,
-) -> None:
-    """Raise 422 if both duration and session_cm_id filters are provided."""
+    duration: SessionLength | None,
+    *,
+    picked_in: int | None = None,
+    all_parts: bool = False,
+) -> Picked:
+    """What an Analytics address picks, as the one value every answer takes. Raises 422 for a session and a length."""
     if duration is not None and session_cm_id is not None:
         raise HTTPException(status_code=422, detail="duration and session_cm_id are mutually exclusive")
+    return Picked(session_cm_id, duration, picked_in, all_parts)
 
 
 def parse_summer_session_types(raw: str | None) -> list[str] | None:

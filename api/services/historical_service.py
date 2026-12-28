@@ -16,8 +16,9 @@ from api.schemas.metrics import (
     NewVsReturning,
     YearMetrics,
 )
-from api.services.session_lineage_loader import load_session_pick
+from api.services.session_lineage_loader import load_lineages_if_picked
 from api.utils.session_metrics import (
+    Picked,
     filter_attendees_by_session,
     newest_year_with_session,
 )
@@ -45,8 +46,7 @@ class HistoricalService:
         self,
         years: list[int] | None = None,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> HistoricalTrendsResponse:
         """Calculate historical trends across multiple years.
 
@@ -78,10 +78,10 @@ class HistoricalService:
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, the last of
         # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
         sessions_by_year = dict(zip(years, all_sessions, strict=True))
-        pick = None
-        if session_cm_id is not None:
-            picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
-            pick = await load_session_pick(self.repo, picked_year or max(years), session_cm_id)
+        if picked.session_cm_id is not None:
+            picked_year = newest_year_with_session(sessions_by_year, picked.session_cm_id)
+            picked = picked.made_in(picked_year or max(years))
+        lineages = await load_lineages_if_picked(self.repo, picked)
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
         attendee_futures = [self.repo.fetch_attendees(y) for y in years]
@@ -97,7 +97,7 @@ class HistoricalService:
 
         for year, attendees, persons, cancelled in zip(years, all_attendees, all_persons, all_cancelled, strict=True):
             # One scope per year. A picked session's earlier years add the sessions that ran inside it, as Overview does.
-            scope_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
+            scope_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, picked, lineages)
             filtered = filter_attendees_by_session(attendees, None, session_cm_ids=scope_ids)
 
             # Deduplicate by person_id

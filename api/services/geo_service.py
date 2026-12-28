@@ -47,10 +47,11 @@ from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
 from api.services.pb_read import pb_read
 from api.services.season_facts_repository import Editor
-from api.services.session_lineage_loader import load_session_pick
+from api.services.season_pairing import scope_across_seasons
+from api.services.session_lineage_loader import load_lineages_if_picked
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
-from api.utils.session_metrics import resolve_scope_ids
+from api.utils.session_metrics import Picked
 from bunking.clear_guard import ClearGuard
 from bunking.geo_normalizer.known_schools import rename_listed_schools
 from bunking.geo_normalizer.normalizer import is_us, normalize_city_value
@@ -285,11 +286,11 @@ def _override_to_response(record: Any) -> OverrideResponse:
 # fresh GeoService per request — an instance cache would never be reused. TTL is the
 # safety net; the primary invalidation is the /api/metrics/cache/invalidate endpoint,
 # which fires on CampMinder sync completion (when attendee status_id actually changes).
-# Key shape: (mode, year, session_types, session_cm_id, duration). The leading mode
+# Key shape: (mode, year, session_types, picked). The leading mode
 # string ("active" / "duration") namespaces the two fetch helpers so they cannot collide
 # on identical args — the active helper applies an attendee status_id filter, the
 # duration helper does not, so they return semantically different sets.
-type _PersonIdKey = tuple[str, int, tuple[str, ...], int | None, str | None]
+type _PersonIdKey = tuple[str, int, tuple[str, ...], Picked]
 _PERSON_ID_CACHE: dict[_PersonIdKey, tuple[set[str], float]] = {}
 _PERSON_ID_CACHE_TTL_SECONDS = 900  # 15 minutes — matches graph_cache
 # A route reads and stores on the event loop, but a clear can come from any thread.
@@ -371,8 +372,7 @@ class GeoService:
         self,
         year: int,
         session_types: list[str] | None,
-        session_cm_id: int | None,
-        duration: str | None,
+        picked: Picked,
     ) -> set[int]:
         """The year's session cm_ids a scoped geo query covers, via the one session resolver.
 
@@ -382,25 +382,23 @@ class GeoService:
         """
         sessions_raw: list[Any] = await self._page(CAMP_SESSIONS, {"filter": f"year = {year}"})
         sessions = {int(s.cm_id): s for s in sessions_raw if getattr(s, "cm_id", None)}
-        # The geo pages pick from `year`'s list, so the pick is (year, session_cm_id); its lineage reaches every TLI
-        # part of the season (2026-10-14 ruling).
-        pick = await load_session_pick(MetricsRepository(self.pb), year, session_cm_id)
-        return resolve_scope_ids(sessions, session_types or None, pick, duration, year=year)
+        # The geo pages pick from `year`'s list, so that is the season the pick was made in; its lineage reaches every
+        # TLI part of the season (2026-10-14 ruling).
+        lineages = await load_lineages_if_picked(MetricsRepository(self.pb), picked)
+        return scope_across_seasons({year: sessions}, year, session_types or None, picked, lineages)[0]
 
     async def _fetch_active_person_pb_ids(
         self,
         year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> set[str]:
         """Fetch PB IDs of persons with active enrolled attendee records.
 
-        Results are cached in a module-level dict keyed by ("active", year, session_types,
-        session_cm_id, duration). TTL is _PERSON_ID_CACHE_TTL_SECONDS; the cache is
+        Results are cached in a module-level dict keyed by ("active", year, session_types, picked). TTL is _PERSON_ID_CACHE_TTL_SECONDS; the cache is
         also cleared by POST /api/metrics/cache/invalidate after CampMinder sync.
         """
-        cache_key = ("active", year, tuple(session_types or []), session_cm_id, duration)
+        cache_key = ("active", year, tuple(session_types or []), picked)
         now = time.monotonic()
 
         cached = _cached_person_ids(cache_key, now)
@@ -408,8 +406,8 @@ class GeoService:
             return cached
 
         att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
-        if session_types or session_cm_id is not None or duration:
-            scope_ids = await self._resolve_scope_cm_ids(year, session_types, session_cm_id, duration)
+        if session_types or picked != Picked():
+            scope_ids = await self._resolve_scope_cm_ids(year, session_types, picked)
             if not scope_ids:
                 # Nothing in scope (no match, off-season teens, non-summer types): empty set
                 _store_person_ids(cache_key, set(), now)
@@ -425,9 +423,8 @@ class GeoService:
     async def _fetch_duration_person_pb_ids(
         self,
         year: int,
-        duration: str,
+        picked: Picked,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
     ) -> set[str]:
         """Fetch PB IDs of ALL persons attending sessions matching the given duration.
 
@@ -436,20 +433,19 @@ class GeoService:
 
         Args:
             year: The year to filter by.
-            duration: Duration category (e.g., "1-week", "2-week").
+            picked: The session length (and a session, when one is picked too).
             session_types: Optional session types to restrict to (e.g., ["main"]).
-            session_cm_id: Optional specific session CampMinder ID to restrict to.
 
         Results are cached in the module-level _PERSON_ID_CACHE (see _fetch_active_person_pb_ids).
         """
-        cache_key = ("duration", year, tuple(session_types or []), session_cm_id, duration)
+        cache_key = ("duration", year, tuple(session_types or []), picked)
         now = time.monotonic()
 
         cached = _cached_person_ids(cache_key, now)
         if cached is not None:
             return cached
 
-        duration_ids = await self._resolve_scope_cm_ids(year, session_types, session_cm_id, duration)
+        duration_ids = await self._resolve_scope_cm_ids(year, session_types, picked)
 
         if not duration_ids:
             _store_person_ids(cache_key, set(), now)
@@ -496,16 +492,13 @@ class GeoService:
         year: int,
         active_only: bool,
         session_types: list[str] | None,
-        session_cm_id: int | None,
-        duration: str | None,
+        picked: Picked,
     ) -> set[str] | None:
         """Who a Geo Data count is about. None is everyone with a sign-up this year, whatever its status."""
         if active_only:
-            return await self._fetch_active_person_pb_ids(year, session_types, session_cm_id, duration)
-        if duration:
-            return await self._fetch_duration_person_pb_ids(
-                year, duration, session_types=session_types, session_cm_id=session_cm_id
-            )
+            return await self._fetch_active_person_pb_ids(year, session_types, picked)
+        if picked.duration:
+            return await self._fetch_duration_person_pb_ids(year, picked, session_types=session_types)
         return None
 
     @staticmethod
@@ -552,8 +545,7 @@ class GeoService:
         year: int,
         active_only: bool = False,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> GapsResponse:
         """Classify normalized values without coordinates into three tiers.
 
@@ -575,7 +567,7 @@ class GeoService:
         mappings_raw, overrides_raw, person_ids = await asyncio.gather(
             mappings_task,
             overrides_task,
-            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+            self._counted_person_ids(year, active_only, session_types, picked),
         )
         mappings = self._campers_once(mappings_raw, person_ids)
         overrides = saves_for(year, overrides_raw)
@@ -669,8 +661,7 @@ class GeoService:
         in_use_only: bool = False,
         active_only: bool = False,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> CanonicalSearchResponse:
         """Search canonical entries by name, city, or state.
 
@@ -688,7 +679,7 @@ class GeoService:
         mappings_raw, overrides_raw, person_ids = await asyncio.gather(
             mappings_task,
             overrides_task,
-            self._counted_person_ids(year, active_only, session_types, session_cm_id, duration),
+            self._counted_person_ids(year, active_only, session_types, picked),
         )
         signups: list[Any] = mappings_raw
         overrides = saves_for(year, overrides_raw)
@@ -788,8 +779,7 @@ class GeoService:
         year: int,
         active_only: bool = False,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
     ) -> SourcesResponse:
         """Get raw value variants that map to a canonical name.
 
@@ -805,7 +795,7 @@ class GeoService:
             },
         )
 
-        person_ids = await self._counted_person_ids(year, active_only, session_types, session_cm_id, duration)
+        person_ids = await self._counted_person_ids(year, active_only, session_types, picked)
 
         # Every spelling stays, with a 0 when none of the campers counted typed it: staff can still fix it.
         source_groups: dict[str, dict[str, Any]] = {}

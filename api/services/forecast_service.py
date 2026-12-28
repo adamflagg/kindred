@@ -45,9 +45,9 @@ from api.services.reconstruction import parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
 from api.services.season_pairing import (
     SeasonPairing,
-    as_int,
     count_campers_once,
     pair_season,
+    picked_in_its_season,
     read_season,
     season_ran_teens_of_length,
     types_by_name,
@@ -60,11 +60,9 @@ from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    SessionLength,
-    SessionPick,
+    Picked,
     get_person_from_expand,
     get_session_from_expand,
-    match_lineage_in_year,
     resolve_scope_ids,
     teen_config_key,
     teen_display_name,
@@ -351,9 +349,8 @@ class ForecastService:
         self,
         year: int = 2026,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
+        picked: Picked = Picked(),
         day_offset: int | None = None,
-        duration: SessionLength | None = None,
         today: date | None = None,
         opening: Opening | None = None,
     ) -> ForecastResponse:
@@ -378,25 +375,18 @@ class ForecastService:
         """
         if session_types is None:
             session_types = ["main", "embedded", "ag", "quest"]
+        duration = picked.duration
 
         # The whole season, so a session paired by another out of view is still paired; the scope narrows it
         season = await self.repository.fetch_sessions(year, list(DISPLAY_SESSION_TYPES))
         lineages = await self._load_lineages()
-        # A picked session that runs in parts lists every part, as Today does
-        picked: set[int] | None = None
-        if session_cm_id is not None:
-            picked = {session_cm_id}
-            if lineages is not None:
-                picked |= match_lineage_in_year(season, SessionPick(year, session_cm_id, lineages), year)
         # The whole scope even with a length picked: that only chooses among the rows below, so none of them moves
         scope = resolve_scope_ids(season, session_types)
-        if picked is not None:
-            # A pick lists sessions, never a teen program's row
-            scope &= {
-                sid
-                for sid, s in season.items()
-                if sid in picked or (s.session_type == "ag" and as_int(s.parent_id) in picked)
-            }
+        # A picked session that runs in parts lists every part, as Today does. A pick lists sessions, never a teen
+        # program's row
+        picked_ids = picked_in_its_season(season, year, session_types, picked, lineages)
+        if picked_ids is not None:
+            scope &= picked_ids
         sessions = {sid: s for sid, s in season.items() if sid in scope}
 
         # A past day of this season, by week or by opening
@@ -523,7 +513,7 @@ class ForecastService:
 
         # The two earlier seasons, read on the same day and paired with these rows as Today pairs last year
         camp_types = [t for t in session_types if t in LENGTH_SESSION_TYPES]
-        by_length = picked is None and bool(camp_types)
+        by_length = picked_ids is None and bool(camp_types)
         pair = None if lineages is None else (season, set(own_rows), lineages)
         prior, two_year = await asyncio.gather(
             *(
@@ -554,7 +544,7 @@ class ForecastService:
         # Aggregated teen rows (SCIT = CIT+SIT summed; TLI), in live and week mode, but
         # not for single-session drill-downs (teens have no AG children / drill target).
         teen_rows: list[SessionForecast] = []
-        if session_cm_id is None:
+        if picked_ids is None:
             teen_rows = self._build_teen_forecast_rows(
                 sessions,
                 enrolled_attendees,
@@ -574,7 +564,7 @@ class ForecastService:
             rows, counted_rows = (of_length(found, season, duration) for found in (every_row, every_counted))
 
         prior_sections, two_year_sections = (
-            total_priors(every_row, season, earlier, picked=picked is not None, length=duration)
+            total_priors(every_row, season, earlier, picked=picked_ids is not None, length=duration)
             for earlier in (prior, two_year)
         )
         sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
@@ -633,7 +623,7 @@ class ForecastService:
                 two_year,
                 section_priors,
                 teen_display_name,
-                picked=picked is not None,
+                picked=picked_ids is not None,
                 length=duration,
             ),
             lengths=lengths,

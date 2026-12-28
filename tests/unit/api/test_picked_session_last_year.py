@@ -31,7 +31,7 @@ from api.services.retention_trends_service import RetentionTrendsService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
-from api.utils.session_metrics import session_length
+from api.utils.session_metrics import Picked, SessionLength, session_length
 from tests.unit.api.test_velocity_added_in import (
     CABIN,
     CLOSING,
@@ -79,8 +79,8 @@ def _served(last_year: list[Any], this_year: list[Any] | None = None, *, before:
 
 async def _registration(pick: int, last_year: list[Any] | None = None, **ask: Any) -> RegistrationMetricsResponse:
     service = RegistrationService(_served(LAST_YEAR if last_year is None else last_year))
-    read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, "picked_in": 2027, **ask}
-    return await service.calculate_registration(2026, CAMP, session_cm_id=pick, **read)
+    read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, **ask}
+    return await service.calculate_registration(2026, CAMP, picked=Picked(pick, picked_in=2027), **read)
 
 
 def _added(
@@ -135,13 +135,15 @@ class TestOverviewAndGeographic:
 
     async def test_the_picks_own_season_is_read_as_before(self) -> None:
         service = RegistrationService(_served(LAST_YEAR))
-        plain = await service.calculate_registration(2027, CAMP, session_cm_id=SECOND)
-        assert await service.calculate_registration(2027, CAMP, session_cm_id=SECOND, picked_in=2027) == plain
+        plain = await service.calculate_registration(2027, CAMP, picked=Picked(SECOND))
+        assert await service.calculate_registration(2027, CAMP, picked=Picked(SECOND, picked_in=2027)) == plain
         assert (plain.total_enrolled, plain.added_in) == (7, [])
 
     async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
         service = RegistrationService(_served(LAST_YEAR))
-        whole = await service.calculate_registration(2026, CAMP, same_point_of=2027, today=DAY, picked_in=2027)
+        whole = await service.calculate_registration(
+            2026, CAMP, same_point_of=2027, today=DAY, picked=Picked(picked_in=2027)
+        )
         assert whole.added_in == []
         assert {r.session_cm_id for r in whole.by_session} >= {SECOND, INSIDE, STARTER}
 
@@ -165,10 +167,10 @@ class TestCancellations:
         _left(8, THIRD),
     )
 
-    async def _cancellations(self, pick: int | None, **ask: Any) -> CancellationMetricsResponse:
-        read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, "picked_in": 2027, **ask}
+    async def _cancellations(self, pick: int | None, picked_in: int = 2027, **ask: Any) -> CancellationMetricsResponse:
+        read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, **ask}
         return await CancellationService(_served(list(self.LEFT))).calculate_cancellations(
-            2026, CAMP, session_cm_id=pick, **read
+            2026, CAMP, picked=Picked(pick, picked_in=picked_in), **read
         )
 
     async def test_who_left_a_session_added_in_counts_once(self) -> None:
@@ -193,14 +195,16 @@ class TestCancellations:
 class TestTrendsOverview:
     """Every earlier season's row, and the charts beside it, count what Registration > Overview counts for the pick."""
 
-    async def _rows(self, pick: int | None, records: list[Any] | None = None, **ask: Any) -> dict[int, YearMetrics]:
+    async def _rows(
+        self, pick: int | None, records: list[Any] | None = None, duration: SessionLength | None = None
+    ) -> dict[int, YearMetrics]:
         service = HistoricalService(_served(LAST_YEAR if records is None else records))
-        read = await service.calculate_historical_trends([2025, 2026, 2027], CAMP, pick, **ask)
+        read = await service.calculate_historical_trends([2025, 2026, 2027], CAMP, Picked(pick, duration))
         return {row.year: row for row in read.years}
 
     async def _charts(self, pick: int | None) -> RetentionTrendsResponse:
         service = RetentionTrendsService(_served(LAST_YEAR))
-        return await service.calculate_retention_trends(2027, 1, CAMP, pick)
+        return await service.calculate_retention_trends(2027, 1, CAMP, Picked(pick))
 
     @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
     async def test_a_row_and_its_charts_read_overviews_final(self, pick: int) -> None:
@@ -214,10 +218,12 @@ class TestTrendsOverview:
     async def test_a_season_two_years_back_adds_its_own_sessions(self) -> None:
         repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
         overview = await RegistrationService(repo).calculate_registration(
-            2025, CAMP, session_cm_id=SECOND, picked_in=2027
+            2025, CAMP, picked=Picked(SECOND, picked_in=2027)
         )
-        rows = (await HistoricalService(repo).calculate_historical_trends([2025, 2026, 2027], CAMP, SECOND)).years
-        charts = await RetentionTrendsService(repo).calculate_retention_trends(2027, 2, CAMP, SECOND)
+        rows = (
+            await HistoricalService(repo).calculate_historical_trends([2025, 2026, 2027], CAMP, Picked(SECOND))
+        ).years
+        charts = await RetentionTrendsService(repo).calculate_retention_trends(2027, 2, CAMP, Picked(SECOND))
         assert (rows[0].year, rows[0].total_enrolled, charts.enrollment_by_year[0].total) == (2025, 12, 12)
         assert [(p.name, p.prior) for p in rows[0].added_in] == [("Session 2a", 4), ("Starter Camp 2", 4)]
         assert (rows[0].total_enrolled, rows[0].added_in) == (overview.total_enrolled, overview.added_in)
@@ -251,13 +257,13 @@ class TestTrendsOverview:
         repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
         trends = (
             await RetentionTrendsService(repo).calculate_retention_trends(
-                2027, 2, CAMP, SECOND, same_point=True, today=DAY
+                2027, 2, CAMP, Picked(SECOND), same_point=True, today=DAY
             )
         ).years
         retention = RetentionService(repo)
-        now = await retention.calculate_retention(2026, 2027, CAMP, SECOND)
+        now = await retention.calculate_retention(2026, 2027, CAMP, Picked(SECOND))
         then = await retention.calculate_retention(
-            2025, 2026, CAMP, SECOND, picked_in=2027, same_point_of=2027, today=DAY
+            2025, 2026, CAMP, Picked(SECOND, picked_in=2027), same_point_of=2027, today=DAY
         )
         assert [(t.base_count, t.same_point_rate) for t in trends] == [
             (then.base_year_total, then.overall_retention_rate),
@@ -270,9 +276,9 @@ class TestTrendsOverview:
 class TestRetention:
     """The campers a picked session's retention follows are the ones Overview counts for it in the season they left."""
 
-    async def _retention(self, pick: int | None, base: int = 2026, **ask: Any) -> RetentionMetricsResponse:
+    async def _retention(self, pick: int | None, base: int = 2026, **more: Any) -> RetentionMetricsResponse:
         repo = _served(LAST_YEAR, before=list(TWO_YEARS_BACK))
-        return await RetentionService(repo).calculate_retention(base, base + 1, CAMP, pick, **ask)
+        return await RetentionService(repo).calculate_retention(base, base + 1, CAMP, Picked(pick, **more))
 
     @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
     async def test_the_group_is_overviews_final(self, pick: int) -> None:
@@ -290,7 +296,7 @@ class TestRetention:
 
     async def test_a_camper_in_a_session_added_in_and_in_its_cabin_is_named_once(self) -> None:
         both = [_app(1, 0, sid=INSIDE, year=2026), _app(1, 0, sid=INSIDE_CABIN, year=2026)]
-        page = await RetentionService(_served(both)).calculate_retention(2026, 2027, CAMP, SECOND)
+        page = await RetentionService(_served(both)).calculate_retention(2026, 2027, CAMP, Picked(SECOND))
         assert (page.base_year_total, _added(page)) == (1, [("Session 2a", 1, True)])
 
     async def test_last_years_sessions_and_the_flow_show_each_session_added_in(self) -> None:
@@ -318,7 +324,7 @@ class TestRetention:
         persons = {a.person_id: a.expand["person"] for a in LAST_YEAR}
         persons[9].grade = 10  # in Session 2a
         try:
-            two = await RetentionService(repo).calculate_retention(2026, 2027, CAMP, SECOND)
+            two = await RetentionService(repo).calculate_retention(2026, 2027, CAMP, Picked(SECOND))
         finally:
             del persons[9].grade
         assert (two.base_year_total, two.aged_out_count) == (15, 1)
@@ -344,7 +350,7 @@ class TestRetention:
             ("retention_not_returned", two.base_year_total - two.returned_count),
         ):
             rows = await lists.get_attendees_for_breakdown(
-                2026, kind, "all", session_cm_id=SECOND, session_types=CAMP, compare_year=2027
+                2026, kind, "all", picked=Picked(SECOND), session_types=CAMP, compare_year=2027
             )
             assert len({row.person_id for row in rows}) == len(rows) == count
 
@@ -372,7 +378,13 @@ class TestWaitlist:
     recorded_from = "2025-01-01 00:00:00.000Z"
 
     async def _waitlist(
-        self, pick: int | None, year: int = 2026, *, waiting: tuple[Any, ...] = WAITING, **ask: Any
+        self,
+        pick: int | None,
+        year: int = 2026,
+        *,
+        waiting: tuple[Any, ...] = WAITING,
+        picked_in: int | None = None,
+        **ask: Any,
     ) -> WaitlistMetricsResponse:
         repo = _served(list(waiting), this_year=[_waits(1, SECOND, 2027), _waits(2, FIRST, 2027)])
         got_in, gone = _app(9, 0, 4, sid=STARTER, year=2026), _app(5, 0, 6, sid=STARTER, year=2026)
@@ -383,7 +395,7 @@ class TestWaitlist:
             [] if y != 2026 else [got_in, got_in] if "enrolled" in (new_statuses or []) else [gone]
         )
         repo.fetch_status_history_start.return_value = self.recorded_from
-        return await WaitlistService(repo).calculate_waitlist(year, CAMP, pick, **ask)
+        return await WaitlistService(repo).calculate_waitlist(year, CAMP, Picked(pick, picked_in=picked_in), **ask)
 
     async def test_the_embedded_sessions_are_added_in_and_each_camper_counts_once(self) -> None:
         two = await self._waitlist(SECOND, picked_in=2027)
@@ -441,7 +453,7 @@ class TestDay1:
 
     async def _day1(self, pick: int | None) -> Day1Response:
         served = _served(LAST_YEAR, before=list(self.BEFORE))
-        return await Day1Service(served).get_day1(2027, session_types=CAMP, session_cm_id=pick)
+        return await Day1Service(served).get_day1(2027, session_types=CAMP, picked=Picked(pick))
 
     async def test_the_embedded_sessions_are_added_in_to_each_earlier_season(self) -> None:
         last_year, before = (await self._day1(SECOND)).prior_years
@@ -464,7 +476,7 @@ class TestDay1:
     async def test_the_opening_day_is_velocitys_for_the_same_pick(self, pick: int) -> None:
         """With only dates on file, the 24 hours are the opening day, so the two pages count the same campers."""
         velocity = await VelocityService(_served(LAST_YEAR)).get_velocity(
-            2027, pick, compare_years=[2026], session_types=CAMP, today=DAY
+            2027, Picked(pick), compare_years=[2026], session_types=CAMP, today=DAY
         )
         [opening] = [p.gross_enrolled for p in velocity.prior_years[0].daily if p.day_offset == 0]
         assert (await self._day1(pick)).prior_years[0].tiers[0].total.count == opening
@@ -476,10 +488,12 @@ async def test_the_pages_read_one_figure_for_the_pick(pick: int) -> None:
     """Overview and Geographic (one endpoint), Today's headline and Session fill, and Velocity, for one session picked."""
     repo = _served(LAST_YEAR)
     overview = await _registration(pick)
-    fill = await TodayService(repo).session_fill(2027, CAMP, pick, today=DAY)
+    fill = await TodayService(repo).session_fill(2027, CAMP, Picked(pick), today=DAY)
     [row] = fill.rows
     assert overview.total_enrolled == (row.prior if fill.headline_prior is None else fill.headline_prior)
-    velocity = await VelocityService(repo).get_velocity(2027, pick, compare_years=[2026], session_types=CAMP, today=DAY)
+    velocity = await VelocityService(repo).get_velocity(
+        2027, Picked(pick), compare_years=[2026], session_types=CAMP, today=DAY
+    )
     # Velocity and Session fill count places: a camper in two of the pick's sessions is in both
     places = Counter(p.name for p in row.prior_parts or [] for _ in range(p.prior))
     assert velocity.prior_years[0].at_current_point == (sum(places.values()) or row.prior)

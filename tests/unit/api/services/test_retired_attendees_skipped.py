@@ -26,6 +26,7 @@ from api.services.id_cache import IDLookupCache
 from api.services.jotform_repository import JotformRepository
 from api.services.lodging_repository import LodgingRepository
 from api.services.metrics_repository import MetricsRepository
+from api.utils.session_metrics import Picked
 from tests.unit.retired_attendees_pb import (
     LIVE_HOUSEHOLD,
     LIVE_PERSON,
@@ -66,7 +67,7 @@ async def _geo_duration(pb: Any) -> Any:
         return {SESSION_CM_ID}
 
     setattr(service, "_resolve_scope_cm_ids", scope)  # noqa: B010 -- a stub, not the method's signature
-    return await service._fetch_duration_person_pb_ids(YEAR, "2-week")
+    return await service._fetch_duration_person_pb_ids(YEAR, Picked(duration="2-week"))
 
 
 async def _id_cache(pb: Any) -> Any:

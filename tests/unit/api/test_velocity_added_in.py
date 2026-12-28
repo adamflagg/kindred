@@ -12,10 +12,10 @@ from typing import Any
 import pytest
 
 from api.schemas.velocity import PriorYearSessionSummary, VelocityResponse
-from api.services.season_pairing import picked_sessions_in
+from api.services.season_pairing import pick_in_season
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
-from api.utils.session_metrics import SessionPick
+from api.utils.session_metrics import Picked, SessionPick
 from bunking.session_lineage import LineageRow, SessionLineages
 from tests.unit.api.test_velocity_enrolled import CAMP, STARTS, _app, _repo, _season
 
@@ -334,7 +334,7 @@ class TestAnEmbeddedProgramInParts:
         assert {n: s.enrolled_at_current_week for n, s in rows.items()} == {"Session 2": 5, "Session 3": 8}
         fill = await TodayService(self.repo).session_fill(2027, CAMP, today=DAY)
         assert {r.session_cm_id: r.prior for r in fill.rows} == {SECOND: 5, THIRD: 8}
-        picked = await service.get_velocity(2027, session_cm_id=THIRD, **ask)
+        picked = await service.get_velocity(2027, picked=Picked(THIRD), **ask)
         assert picked.prior_years[0].at_current_point == 8
 
     async def test_a_part_inside_no_session_stays_on_its_own(self) -> None:
@@ -370,7 +370,7 @@ class TestACancelledRow:
 @pytest.mark.asyncio
 class TestAPick:
     async def test_the_earlier_seasons_lines_and_cards_take_in_the_sessions_added_in(self) -> None:
-        result = await _velocity(session_cm_id=SECOND)
+        result = await _velocity(picked=Picked(SECOND))
         [before] = result.prior_years
         # Applied: a camper in two of these sessions once. Enrolled: every place, the cabins included
         assert (before.applications_at_current_point, before.at_current_point) == (13, 15)
@@ -380,20 +380,20 @@ class TestAPick:
 
     async def test_the_enrolled_line_ends_where_its_row_does(self) -> None:
         for pick in (FIRST, SECOND, CLOSING, JOINED, KEPT):
-            result = await _velocity(session_cm_id=pick)
+            result = await _velocity(picked=Picked(pick))
             [row] = result.prior_year_session_summaries
             assert row.enrolled_at_current_week == result.prior_years[0].at_current_point, pick
 
     async def test_cancelled_figures_take_them_in_too(self) -> None:
         left = _campers((SECOND, 2), (INSIDE, 3), (STARTER, 1), (THIRD, 1), year=2026, status_id=32)
-        here = await _velocity(left, session_cm_id=SECOND)
-        there = await _velocity(left, session_cm_id=SECOND, metric="cancellation")
+        here = await _velocity(left, picked=Picked(SECOND))
+        there = await _velocity(left, picked=Picked(SECOND), metric="cancellation")
         assert here.prior_year_cancelled_to_date[0].cancelled_final == 6
         assert there.prior_year_cancelled_to_date[0].cancelled_final == 6
         assert there.prior_years[0].at_current_point == 6
 
     async def test_the_types_on_the_page_still_apply(self) -> None:
-        result = await _velocity(session_cm_id=SECOND, types=["main", "ag"])
+        result = await _velocity(picked=Picked(SECOND), types=["main", "ag"])
         assert result.prior_years[0].at_current_point == 6
 
 
@@ -403,7 +403,7 @@ class TestALength:
 
     async def test_no_session_is_matched_or_added_to_another(self) -> None:
         # 2026: 1a, Starter Camp 2, Bridge Camp, 5 First and 5a are the season's 1-week sessions
-        rows = _summaries(await _velocity(duration="1-week"))
+        rows = _summaries(await _velocity(picked=Picked(duration="1-week")))
         assert {n: s.enrolled_at_current_week for n, s in rows.items()} == {
             "Session 1a": 1,
             "Starter Camp 2": 3,
@@ -421,14 +421,18 @@ class TestALength:
         service = VelocityService(_repo(records, seasons=seasons, lineages=LINEAGES))
         for metric in ("enrollment", "cancellation"):
             ask: dict[str, Any] = {"session_types": CAMP, "today": DAY, "compare_years": [2026], "metric": metric}
-            result = await service.get_velocity(2027, duration="2-week", **ask)
+            result = await service.get_velocity(2027, picked=Picked(duration="2-week"), **ask)
             [before] = result.prior_years
             assert (before.length_not_run, before.length_teens_only, result.length_not_run) == (True, False, False)
             assert (before.at_current_point, before.applications_at_current_point) == (None, None)
             assert (before.daily, before.weekly) == ([], [])
             [cancelled] = result.prior_year_cancelled_to_date
             assert (cancelled.cancelled_at_current_week, cancelled.cancelled_final) == (None, None)
-            assert not (await service.get_velocity(2027, duration="3-week", **ask)).prior_years[0].length_not_run
+            assert (
+                not (await service.get_velocity(2027, picked=Picked(duration="3-week"), **ask))
+                .prior_years[0]
+                .length_not_run
+            )
 
     async def test_a_length_whose_one_session_was_called_off_did_not_run(self) -> None:
         """Everyone on it was cancelled and CampMinder no longer returns it: Today's rule, `sessions_that_ran`."""
@@ -442,14 +446,16 @@ class TestALength:
             ask: dict[str, Any] = {"session_types": CAMP, "today": DAY, "compare_years": [2026], "metric": metric}
             for records, not_run in ((left, True), ([*left, *stayed], False)):
                 repo = _repo({2027: THIS_YEAR, 2026: records}, seasons=seasons, lineages=LINEAGES)
-                [before] = (await VelocityService(repo).get_velocity(2027, duration="2-week", **ask)).prior_years
+                [before] = (
+                    await VelocityService(repo).get_velocity(2027, picked=Picked(duration="2-week"), **ask)
+                ).prior_years
                 assert before.length_not_run is not_run, metric
 
     async def test_a_length_only_a_teen_program_ran_says_so(self) -> None:
         teen = (1090, "SCIT", "scit", "06-05", "07-02", None)  # 4 weeks
         seasons = {**SEASONS, 2027: _season(2027, _ONE, _TWO, teen)}
         service = VelocityService(_repo({2027: THIS_YEAR}, seasons=seasons, lineages=()))
-        result = await service.get_velocity(2027, session_types=CAMP, today=DAY, duration="4-week+")
+        result = await service.get_velocity(2027, session_types=CAMP, today=DAY, picked=Picked(duration="4-week+"))
         assert (result.length_not_run, result.length_teens_only) == (True, True)
         whole = await service.get_velocity(2027, session_types=CAMP, today=DAY)
         assert (whole.length_not_run, whole.length_teens_only) == (False, False)
@@ -459,13 +465,13 @@ def _lineages(seasons: dict[int, dict[int, Any]], rows: Iterable[LineageRow] = L
     return SessionLineages(list(rows), [s for sessions in seasons.values() for s in sessions.values()])
 
 
-class TestPickedSessionsIn:
-    """``picked_sessions_in``: the one answer to "which sessions of that season does this pick read?"."""
+class TestPickInSeason:
+    """``pick_in_season``: the one answer to "which sessions of that season does this pick read?"."""
 
     def _ids(self, pick: int, year: int = 2026) -> set[int]:
-        return picked_sessions_in(
+        return pick_in_season(
             SessionPick(year=2027, cm_id=pick, lineages=_lineages(SEASONS)), SEASONS[2027], SEASONS[year], year
-        )
+        ).ids
 
     def test_the_match_the_sessions_added_in_and_all_their_cabins(self) -> None:
         assert self._ids(SECOND) == {SECOND, CABIN, INSIDE, INSIDE_CABIN, STARTER}
@@ -484,4 +490,4 @@ class TestPickedSessionsIn:
     def test_a_session_that_season_did_not_run_reads_nothing(self) -> None:
         seasons = {**SEASONS, 2026: _season(2026, _ONE, (INSIDE, "Session 2a", "embedded", "06-21", "07-01", None))}
         pick = SessionPick(year=2027, cm_id=SECOND, lineages=_lineages(seasons))
-        assert picked_sessions_in(pick, seasons[2027], seasons[2026], 2026) == set()
+        assert pick_in_season(pick, seasons[2027], seasons[2026], 2026).ids == set()

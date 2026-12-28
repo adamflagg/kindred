@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.waitlist_service import WaitlistService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import (
     create_mock_attendee,
@@ -984,7 +985,7 @@ class TestFilterToSessionsBug:
         mock_repository.fetch_status_history = AsyncMock(return_value=[])
 
         # Filter to Session 1 only
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         # Should only count Emma (S1), NOT Olivia (S2)
         assert result.total_waitlisted == 1
@@ -1015,7 +1016,7 @@ class TestFilterToSessionsBug:
         mock_repository.fetch_persons.return_value = sample_persons
         mock_repository.fetch_status_history = AsyncMock(return_value=[])
 
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         # by_session should only contain Session 1
         assert len(result.by_session) == 1
@@ -1060,7 +1061,7 @@ class TestAcceptedDeclinedSessionFilter:
         )
 
         # Filter to Session 1 only
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         # Should only count Noah (S1), NOT Ava (S2)
         assert result.total_accepted == 1
@@ -1094,7 +1095,7 @@ class TestAcceptedDeclinedSessionFilter:
         )
 
         # Filter to Session 1 only
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         # Should only count Olivia (S1), NOT Emma (S2)
         assert result.total_declined == 1
@@ -1125,7 +1126,7 @@ class TestAcceptedDeclinedSessionFilter:
         )
 
         # Filter to Session 1 only
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         # by_session should only have Session 1 with accepted=1
         session_map = {s.session_cm_id: s for s in result.by_session}
@@ -1893,7 +1894,7 @@ class TestSessionResolverScope:
         _waitlisted_repo(mock_repository, sample_sessions, waitlisted)
         mock_repository.fetch_persons.return_value = sample_persons
 
-        result = await waitlist_service.calculate_waitlist(year=2026, session_cm_id=1001)
+        result = await waitlist_service.calculate_waitlist(year=2026, picked=Picked(1001))
 
         assert result.total_waitlisted == 2
         assert [(s.session_cm_id, s.waitlisted) for s in result.by_session] == [(1001, 2)]
@@ -1916,7 +1917,7 @@ class TestSessionResolverScope:
         _waitlisted_repo(mock_repository, sessions, waitlisted, _TLI_ROWS)
         mock_repository.fetch_persons.return_value = sample_persons
 
-        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["tli"], session_cm_id=9100011)
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["tli"], picked=Picked(9100011))
 
         assert result.total_waitlisted == 2
 

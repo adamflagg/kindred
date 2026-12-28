@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.forecast_service import ForecastService
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
 from tests.unit.api.test_week_options import weekly
@@ -532,7 +533,7 @@ class TestForecastSessionFilter:
 
         mock_repository.fetch_attendees.side_effect = fetch_attendees_side_effect
 
-        result = await service.calculate_forecast(year=2026, session_cm_id=1001)
+        result = await service.calculate_forecast(year=2026, picked=Picked(1001))
 
         # Session 1001 and its AG child both returned as separate rows
         assert len(result.sessions) == 2
@@ -588,7 +589,7 @@ class TestForecastScopePriorByLineage:
         )
 
         result = await service.calculate_forecast(
-            year=2026, session_types=["main"], session_cm_id=9100002, today=date(2027, 6, 1)
+            year=2026, session_types=["main"], picked=Picked(9100002), today=date(2027, 6, 1)
         )
 
         camp = result.section_totals["camp"]
@@ -607,7 +608,7 @@ class TestForecastScopePriorByLineage:
         )
 
         result = await service.calculate_forecast(
-            year=2026, session_types=["main"], session_cm_id=9100031, today=date(2027, 6, 1)
+            year=2026, session_types=["main"], picked=Picked(9100031), today=date(2027, 6, 1)
         )
 
         assert result.section_totals["camp"].prior_year_count is None

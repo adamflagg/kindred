@@ -5,7 +5,7 @@ summer enrollment metrics across registration and retention services.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, get_args
 
@@ -209,12 +209,47 @@ class SessionPick:
 
     CampMinder reuses ids across seasons, so a bare id is ambiguous: ``(year, cm_id)`` names one session. The
     lineage resolver answers "the same session" in every other season (``docs/reference/session-lineages.md``).
-    Build ``lineages`` once per request (``api.services.session_lineage_loader.load_session_pick``).
+    A page's own pick is a ``Picked``; its ``session`` gives this.
     """
 
     year: int
     cm_id: int
     lineages: SessionLineages
+
+
+@dataclass(frozen=True)
+class Picked:
+    """What is picked on an Analytics page: one session, one session length, or nothing (every session in view).
+
+    Every Analytics answer takes this one value, read from its address by ``api.utils.validators.read_picked``. Which
+    sessions it counts in a season is worked out in ``api/services/season_pairing.py`` alone (``scope_across_seasons``,
+    ``picked_in_its_season``).
+    """
+
+    session_cm_id: int | None = None
+    duration: SessionLength | None = None
+    picked_in: int | None = None
+    """The season whose list ``session_cm_id`` was picked from. None: the season the page shows (``made_in``)."""
+    all_parts: bool = False
+    """Overview, Today and Geo: a picked session that runs in parts counts every part, not itself alone."""
+
+    def made_in(self, year: int) -> Picked:
+        """The same pick, made in ``year`` unless the page said another season."""
+        if self.session_cm_id is None or self.picked_in is not None:
+            return self
+        return replace(self, picked_in=year)
+
+    def from_another_season(self, year: int) -> bool:
+        """A session picked in another season than ``year``: its id means nothing there, only what it compares with."""
+        return self.session_cm_id is not None and self.picked_in is not None and self.picked_in != year
+
+    def session(self, lineages: SessionLineages | None) -> SessionPick | None:
+        """The picked session with the resolver that finds it in other seasons; None when no session is picked."""
+        if self.session_cm_id is None:
+            return None
+        if self.picked_in is None or lineages is None:
+            raise ValueError("A picked session is read with its season (made_in) and the session lineages")
+        return SessionPick(year=self.picked_in, cm_id=self.session_cm_id, lineages=lineages)
 
 
 def match_lineage_in_year(sessions: Mapping[int, Any], pick: SessionPick, year: int) -> set[int]:

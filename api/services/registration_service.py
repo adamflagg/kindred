@@ -31,22 +31,19 @@ from api.schemas.metrics import (
     SynagogueBreakdown,
     YearsAtCampBreakdown,
 )
-from api.services.session_lineage_loader import load_session_lineages
 from api.services.session_max import SessionConfigs, own_max, session_configs, session_max
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
     SUMMER_TEEN_TYPES,
-    SessionPick,
+    Picked,
     build_ag_parent_map,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
-    find_ag_sessions_for_parent,
     get_session_from_expand,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
-    resolve_scope_ids,
     session_length,
     teen_config_key,
 )
@@ -70,9 +67,8 @@ from .extractors import (
 )
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
 from .season_pairing import (
-    PickedSessions,
     count_campers_once,
-    pick_in_season,
+    read_picked_sessions,
     season_ran_length,
     season_ran_teens_of_length,
     with_ag,
@@ -109,13 +105,10 @@ class RegistrationService:
         year: int,
         session_types: list[str] | None = None,
         status_filter: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         same_point_of: int | None = None,
         today: date | None = None,
         all_year: bool = False,
-        all_parts: bool = False,
-        picked_in: int | None = None,
     ) -> RegistrationMetricsResponse:
         """Calculate registration metrics for a year.
 
@@ -184,18 +177,8 @@ class RegistrationService:
         # session, so reuse it rather than issuing an identical second query.
         sessions = await self.repo.fetch_sessions(year, session_types)
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
-        # The sessions counted with the picked one: its AG cabins, and with all_parts every other part's too
-        with_picked_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
-        compared: PickedSessions | None = None
-        if session_cm_id is not None and picked_in is not None and picked_in != year:
-            pick = SessionPick(year=picked_in, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
-            compared = pick_in_season(pick, await self.repo.fetch_sessions(picked_in, None), sessions_all, year)
-            # The pick's id means nothing in this season: the sessions it compares with say what counts
-            session_cm_id, with_picked_ids = None, set()
-        elif all_parts and session_cm_id is not None:
-            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
-            with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, duration, year=year)
-        duration_session_ids = resolve_duration_sessions(sessions, duration) if duration else None
+        pick = await read_picked_sessions(self.repo, year, sessions_all, session_types, picked)
+        duration_session_ids = resolve_duration_sessions(sessions, picked.duration) if picked.duration else None
 
         # Window-gate the cohort: off-season teens (fall CIT, Feb trips) excluded.
         # Only restrict when the caller specified session_types; the param-less path
@@ -207,8 +190,8 @@ class RegistrationService:
             restrict_ids = cohort_ids if duration_session_ids is None else cohort_ids & duration_session_ids
         else:
             restrict_ids = duration_session_ids
-        if compared is not None:
-            restrict_ids = compared.ids if restrict_ids is None else restrict_ids & compared.ids
+        if pick is not None:
+            restrict_ids = pick.ids if restrict_ids is None else restrict_ids & pick.ids
 
         if cutoff is not None:
             # Same point: the records as they stood at the cutoff. Overview's Cancelled counts the
@@ -244,29 +227,21 @@ class RegistrationService:
         combined_attendees = filter_attendees_by_session(
             requested_attendees,
             session_types,
-            session_cm_id,
-            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         enrolled_attendees = filter_attendees_by_session(
             enrolled_attendees,
             session_types,
-            session_cm_id,
-            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         waitlisted_attendees = filter_attendees_by_session(
             waitlisted_attendees,
             session_types,
-            session_cm_id,
-            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         cancelled_attendees = filter_attendees_by_session(
             cancelled_attendees,
             session_types,
-            session_cm_id,
-            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
 
@@ -289,7 +264,7 @@ class RegistrationService:
             sessions,
             session_configs(availability_config),
             waitlisted_attendees,
-            added_to=compared.row_of if compared else {},
+            added_to=pick.row_of if pick else {},
         )
         by_years_at_camp = self._compute_years_at_camp_breakdown(enrolled_person_ids, persons, total_enrolled)
         new_vs_returning = self._compute_new_vs_returning(enrolled_person_ids, persons, total_enrolled)
@@ -349,11 +324,11 @@ class RegistrationService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, picked.duration),
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
             by_age=by_age,
-            added_in=compared.named(sessions_all, combined_attendees) if compared else [],
+            added_in=pick.named(sessions_all, combined_attendees) if pick else [],
         )
 
     async def _fetch_anchor(self, year: int) -> date | None:

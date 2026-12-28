@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.dependencies import metrics_cache
+from api.utils.session_metrics import Picked
 from bunking.auth_middleware import AuthUser
 
 
@@ -29,7 +30,7 @@ async def test_day1_route_forwards_session_cm_id_and_duration() -> None:
         await metrics.get_day1(year=2026, session_types="main,ag", session_cm_id=1000802, duration=None, user=_user())
 
     # The camp day the cache key holds is the one the service reads (test_metrics_day_keyed_cache.py).
-    svc.get_day1.assert_awaited_once_with(2026, session_types=["main", "ag"], session_cm_id=1000802, duration=None)
+    svc.get_day1.assert_awaited_once_with(2026, session_types=["main", "ag"], picked=Picked(1000802))
 
 
 @pytest.mark.asyncio

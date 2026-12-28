@@ -21,6 +21,7 @@ import pytest
 
 from api.services.drilldown_service import DrilldownService
 from api.services.metrics_repository import DrilldownHousehold
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_day_applied, wire_session_lineages
 
@@ -479,9 +480,8 @@ class TestAllParts:
             YEAR,
             "returning_status",
             "new",
-            session_cm_id=MAIN.cm_id,
+            picked=Picked(MAIN.cm_id, all_parts=all_parts),
             session_types=["main", "embedded", "ag"],
-            all_parts=all_parts,
         )
         assert {r.person_id for r in listed} == people
 
@@ -500,10 +500,9 @@ class TestAllParts:
                 YEAR,
                 breakdown,
                 "all",
-                session_cm_id=pick.cm_id,
+                picked=Picked(pick.cm_id, all_parts=True),
                 session_types=["main", "embedded", "ag"],
                 status_filter=[status],
-                all_parts=True,
             )
             assert sorted(r.person_id for r in listed) == [1, 2]
 
@@ -521,9 +520,7 @@ class TestAllParts:
             YEAR,
             "returning_status",
             "new",
-            session_cm_id=short.cm_id,
+            picked=Picked(short.cm_id, duration="1-week", all_parts=True),
             session_types=["main", "embedded", "ag"],
-            duration="1-week",
-            all_parts=True,
         )
         assert {r.person_id for r in listed} == {1}

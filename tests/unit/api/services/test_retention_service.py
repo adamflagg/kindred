@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -457,11 +458,7 @@ class TestRetentionServiceCalculateRetention:
 
         wire_session_lineages(mock_repo, dict.fromkeys((2025, 2026), mock_repo.fetch_sessions.return_value))
         service = RetentionService(mock_repo)
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=1000,  # Only Session 1
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(1000))
 
         # Only persons 1 and 2 should be counted (base year)
         assert result.base_year_total == 2
@@ -523,11 +520,7 @@ class TestRetentionServiceCalculateRetention:
 
         wire_session_lineages(mock_repo, dict.fromkeys((2025, 2026), mock_repo.fetch_sessions.return_value))
         service = RetentionService(mock_repo)
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=1000,
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(1000))
 
         # Persons 1 and 2 were in the picked session; both are in a session this year, so both returned
         assert (result.base_year_total, result.returned_count) == (2, 2)
@@ -614,11 +607,7 @@ class TestRetentionServiceCalculateRetention:
             (LineageRow(2025, 1001, "SUM:starter-2"), LineageRow(2026, 2000, "SUM:starter-2")),
         )
         service = RetentionService(mock_repo)
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=2000,  # "Starter Camp 2" - only exists in 2026
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(2000))
 
         # Base year: person 1 should be included (Session 2b is Starter Camp 2 by its lineage row)
         # Person 2 should NOT be included (Session 2 is a different session)
@@ -785,7 +774,7 @@ class TestRetentionSessionPickByLineage:
             {2025: [_attendee(1, 2025, 9100030, "Session B")], 2026: [_attendee(1, 2026, 9100031, "Session B")]},
         )
 
-        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100031)
+        result = await RetentionService(repo).calculate_retention(2025, 2026, picked=Picked(9100031))
 
         assert result.base_year_total == 0
 
@@ -817,7 +806,7 @@ class TestRetentionSessionPickByLineage:
             ),
         )
 
-        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100011)
+        result = await RetentionService(repo).calculate_retention(2025, 2026, picked=Picked(9100011))
 
         assert result.base_year_total == 3
         assert result.returned_count == 2
@@ -850,7 +839,7 @@ class TestRetentionSessionPickByLineage:
             ),
         )
 
-        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100013)
+        result = await RetentionService(repo).calculate_retention(2025, 2026, picked=Picked(9100013))
 
         assert result.base_year_total == 2
         assert result.returned_count == 1
@@ -869,7 +858,7 @@ class TestRetentionSessionPickByLineage:
             (LineageRow(2026, 9100020, "MAIN:session-c", role="placeholder"),),
         )
 
-        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100020)
+        result = await RetentionService(repo).calculate_retention(2025, 2026, picked=Picked(9100020))
 
         assert result.base_year_total == 0
         assert result.returned_count == 0
@@ -1331,11 +1320,7 @@ class TestRetentionSessionChartSemantics:
         )
         service = RetentionService(mock_repo)
         # Specific session dropdown: Session 1 (cm_id=1001 in 2025)
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=2001,
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(2001))
 
         # by_prior_session should only show Session 1 from 2025
         assert len(result.by_prior_session) == 1
@@ -1982,11 +1967,7 @@ class TestRetentionSessionFlow:
         )
         service = RetentionService(mock_repo)
         # Filter to Session 1 only
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=1000,
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(1000))
 
         # Only Session 1 should appear as source (person 2 excluded by session_cm_id filter)
         sources = {f.source for f in result.session_flow}
@@ -2404,11 +2385,7 @@ class TestSessionBunkUsesUnfilteredPools:
 
         service = RetentionService(mock_repo)
         # Filter to Session 1 only — but heatmap should use unfiltered pools
-        result = await service.calculate_retention(
-            base_year=2025,
-            compare_year=2026,
-            session_cm_id=1000,
-        )
+        result = await service.calculate_retention(base_year=2025, compare_year=2026, picked=Picked(1000))
 
         b1 = next((x for x in result.by_session_bunk if x.bunk == "B-1"), None)
         assert b1 is not None

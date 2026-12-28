@@ -55,7 +55,7 @@ from api.services.same_point import read_live_same_point, season_end
 from api.services.season_pairing import (
     REPEATS_NAME,
     pair_season,
-    picked_sessions_in,
+    scope_across_seasons,
     season_ran_length,
     season_ran_teens_of_length,
     with_ag,
@@ -63,6 +63,7 @@ from api.services.season_pairing import (
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
+    Picked,
     SessionPick,
     build_ag_parent_map,
     get_person_from_expand,
@@ -606,13 +607,12 @@ class VelocityService:
     async def get_velocity(
         self,
         year: int,
-        session_cm_id: int | None = None,
+        picked: Picked = Picked(),
         compare_years: list[int] | None = None,
         session_types: list[str] | None = None,
         split_by_gender: bool = False,
         metric: str = "enrollment",
         today: date | None = None,
-        duration: str | None = None,
         gender_basis: GenderBasis = "field",
     ) -> VelocityResponse:
         """Get registration velocity curves with week-over-week data.
@@ -655,15 +655,13 @@ class VelocityService:
         # teen summer window. It scopes by type, window, duration and the picked
         # session (with its AG cabins); every build below sees only that scope.
         all_sessions = await self.repo.fetch_sessions(year)
-        # The pick is (year, session_cm_id): the picker lists `year`'s sessions. Its lineage finds it in every
+        # The picker lists `year`'s sessions, so that is the season the pick was made in. Its lineage finds it in every
         # compare year, and a pick of one TLI part reaches every part of a season (2026-10-14 ruling). The compare
         # years' session summaries name their current session by lineage too, and every season's by-session rows put
         # a program's parts on one row (#3550), so it is always loaded.
         lineages = await load_session_lineages(self.repo)
-        pick = (
-            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages) if session_cm_id is not None else None
-        )
-        scope = resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
+        picked = picked.made_in(year)
+        scope, _ = scope_across_seasons({year: all_sessions}, year, session_types, picked, lineages)
         sessions = {sid: s for sid, s in all_sessions.items() if sid in scope}
         # One row per program, each person counted once on it (#3550): AG cabins fold into their parent and a
         # program's parts into one row, and every curve below reads through this map.
@@ -675,7 +673,7 @@ class VelocityService:
         lines = await self._season_lines(
             ctx, sessions, ag_parent_map, metric=metric, split=split_by_gender, identity=identity
         )
-        length_not_run, length_teens_only = await self._length_ran(year, duration, all_sessions, sessions)
+        length_not_run, length_teens_only = await self._length_ran(year, picked.duration, all_sessions, sessions)
         combined = lines.result.combined
         cancelled_to_date = lines.result.cancelled_to_date
         prior_year_gender_fallback_counts: dict[int, int] = {}
@@ -719,11 +717,11 @@ class VelocityService:
                 prior_year_phase_markers[prior_year] = self._build_phase_markers(prior_reg_dates, prior_season_start)
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
-                prior_scope = resolve_scope_ids(prior_all, session_types, None, duration)
-                if pick is not None:
-                    prior_scope &= picked_sessions_in(pick, all_sessions, prior_all, prior_year)
+                prior_scope, _ = scope_across_seasons(
+                    {year: all_sessions, prior_year: prior_all}, prior_year, session_types, picked, lineages
+                )
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
-                if session_cm_id is not None and not prior_sessions:
+                if picked.session_cm_id is not None and not prior_sessions:
                     # "No match means no line": a picked session the prior year does not have (by its
                     # lineage) is absent from the response, never padded with the whole year.
                     continue
@@ -739,7 +737,7 @@ class VelocityService:
                     prior_ctx, prior_sessions, prior_ag_map, metric=metric, split=split_by_gender, identity=identity
                 )
                 prior_not_run, prior_teens_only = await self._length_ran(
-                    prior_year, duration, prior_all, prior_sessions
+                    prior_year, picked.duration, prior_all, prior_sessions
                 )
                 if prior_not_run:
                     # Nothing to compare with, never a gain from zero
@@ -774,7 +772,7 @@ class VelocityService:
                 current_by_prior_row: dict[int, set[int]] = {}
                 added_to: dict[int, int] = {}
                 by_row, counted_once = prior.result, None
-                if duration is None:
+                if picked.duration is None:
                     for prior_sid, current_sids in self._current_session_by_prior_sid(
                         sessions, prior_all, lineages, year, prior_year
                     ).items():
@@ -835,10 +833,10 @@ class VelocityService:
         # Detect session swaps for cancellation metric
         session_swap_count = departed_camper_count = 0
         if metric == "cancellation":
-            all_attendees = await self.repo.fetch_attendees_with_dates(year, session_cm_id=session_cm_id)
+            all_attendees = await self.repo.fetch_attendees_with_dates(year)
             # A swap crosses sessions, so the other half is looked up in the whole type/duration scope, not just
             # the picked session.
-            duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, duration)
+            duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, picked.duration)
             enrolled_atts = [
                 a
                 for a in all_attendees

@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.registration_service import RegistrationService
+from api.utils.session_metrics import Picked, SessionLength
 
 YEAR = 2026
 
@@ -86,9 +87,9 @@ def _repo(sessions: list[_Session], campers: dict[int, int]) -> AsyncMock:
 AT_CAMP = ["main", "embedded", "ag"]
 
 
-async def _ask(sessions: list[_Session], campers: dict[int, int], duration: str | None) -> Any:
+async def _ask(sessions: list[_Session], campers: dict[int, int], duration: SessionLength | None) -> Any:
     return await RegistrationService(_repo(sessions, campers)).calculate_registration(
-        YEAR, session_types=AT_CAMP, duration=duration
+        YEAR, session_types=AT_CAMP, picked=Picked(duration=duration)
     )
 
 

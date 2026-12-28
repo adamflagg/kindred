@@ -33,6 +33,7 @@ from api.services.velocity_service import (
     _week_number,
     rollup_daily_to_weekly,
 )
+from api.utils.session_metrics import Picked
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 
@@ -423,7 +424,7 @@ class TestVelocitySessionFilter:
         )
 
         wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
-        result = await service.get_velocity(year=2026, session_cm_id=1001)
+        result = await service.get_velocity(year=2026, picked=Picked(1001))
 
         # Combined should reflect only session 1001
         assert result.combined.weekly[-1].enrolled == 30
@@ -450,7 +451,7 @@ class TestVelocitySessionFilter:
             },
         )
 
-        result = await service.get_velocity(year=2026, session_cm_id=1001, compare_years=[2025])
+        result = await service.get_velocity(year=2026, picked=Picked(1001), compare_years=[2025])
 
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 15
@@ -478,7 +479,7 @@ class TestVelocitySessionFilter:
             lineage_rows=(LineageRow(2025, 1000103, "SUM:starter"), LineageRow(2026, 1000802, "SUM:starter")),
         )
 
-        result = await service.get_velocity(year=2026, session_cm_id=1000802, compare_years=[2025])
+        result = await service.get_velocity(year=2026, picked=Picked(1000802), compare_years=[2025])
 
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 11
@@ -499,7 +500,7 @@ class TestVelocitySessionFilter:
             },
         )
 
-        result = await service.get_velocity(year=2026, session_cm_id=9100031, compare_years=[2025])
+        result = await service.get_velocity(year=2026, picked=Picked(9100031), compare_years=[2025])
 
         assert result.prior_years == []
 
@@ -552,7 +553,7 @@ class TestVelocitySessionFilter:
         """TLI is one program (2026-10-14 ruling): 2026's one session's prior line is 2025's parent plus routes."""
         self._wire_teen_parts(mock_repository)
 
-        result = await service.get_velocity(year=2026, session_cm_id=9100013, compare_years=[2025])
+        result = await service.get_velocity(year=2026, picked=Picked(9100013), compare_years=[2025])
 
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 1 + 10 + 12
@@ -644,7 +645,7 @@ class TestVelocitySessionFilter:
         """A pick of the 2025 parent (nobody enrolled) reads both routes too, and 2024's one session is its prior."""
         self._wire_teen_parts(mock_repository)
 
-        result = await service.get_velocity(year=2025, session_cm_id=9100010, compare_years=[2024])
+        result = await service.get_velocity(year=2025, picked=Picked(9100010), compare_years=[2024])
 
         assert result.combined.weekly[-1].enrolled == 1 + 10 + 12
         assert [p.year for p in result.prior_years] == [2024]
@@ -666,7 +667,7 @@ class TestVelocitySessionFilter:
             lineage_rows=(LineageRow(2026, 9100020, "MAIN:session-c", role="placeholder"),),
         )
 
-        result = await service.get_velocity(year=2026, session_cm_id=9100020, compare_years=[2025])
+        result = await service.get_velocity(year=2026, picked=Picked(9100020), compare_years=[2025])
 
         assert result.prior_years == []
 
@@ -696,7 +697,7 @@ class TestVelocitySessionFilter:
             attendees={2026: [create_mock_attendee_with_date(1, 1001, "2026-01-03")]},
         )
 
-        result = await service.get_velocity(year=2026, session_cm_id=1001, compare_years=[2025], metric=metric)
+        result = await service.get_velocity(year=2026, picked=Picked(1001), compare_years=[2025], metric=metric)
 
         assert result.prior_years == []
         assert result.prior_year_cancelled_to_date == []
@@ -1649,7 +1650,7 @@ class TestCancellationVelocityCurves:
 
         # Scoped to Session 1 — only person 101 has a cancellation in Session 1
         wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
-        result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
+        result = await service.get_velocity(year=2026, metric="cancellation", picked=Picked(1001))
 
         assert result.session_swap_count == 1
 
@@ -1676,7 +1677,7 @@ class TestCancellationVelocityCurves:
         ]
 
         wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
-        result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
+        result = await service.get_velocity(year=2026, metric="cancellation", picked=Picked(1001))
 
         assert result.session_swap_count == 2
 

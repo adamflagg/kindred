@@ -33,15 +33,14 @@ from api.services.same_point import (
     registration_anchor,
     status_history_covers_registration,
 )
-from api.services.season_pairing import pick_in_season, season_ran_length, season_ran_teens_of_length
+from api.services.season_pairing import scope_across_seasons, season_ran_length, season_ran_teens_of_length
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    SessionPick,
+    Picked,
     get_session_from_expand,
     lineage_row_map,
-    resolve_scope_ids,
 )
 from api.utils.session_swap import detect_session_swaps
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -88,11 +87,9 @@ class CancellationService:
         self,
         year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
+        picked: Picked = Picked(),
         same_point_of: int | None = None,
         today: date | None = None,
-        picked_in: int | None = None,
     ) -> CancellationMetricsResponse:
         """Calculate cancellation metrics.
 
@@ -154,22 +151,11 @@ class CancellationService:
         # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
         # The lineage also puts the parts of one program on one by-session row (#3550).
         lineages = await load_session_lineages(self.repository)
-        pick = (
-            SessionPick(year=picked_in or year, cm_id=int(session_cm_id), lineages=lineages)
-            if session_cm_id is not None
-            else None
-        )
         # A pick from another season also reads the embedded sessions added to its match, as Today does
-        compared = (
-            pick_in_season(pick, await self.repository.fetch_sessions(pick.year, None), year_sessions, year)
-            if pick is not None and pick.year != year
-            else None
-        )
-        valid_session_ids = resolve_scope_ids(
-            year_sessions, effective_types, None if compared else pick, duration, year=year
-        )
-        if compared is not None:
-            valid_session_ids &= compared.ids
+        seasons = {year: year_sessions}
+        if picked.picked_in is not None and picked.from_another_season(year):
+            seasons[picked.picked_in] = await self.repository.fetch_sessions(picked.picked_in, None)
+        valid_session_ids, compared = scope_across_seasons(seasons, year, effective_types, picked, lineages)
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
         # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
         row_of = lineage_row_map(filtered_sessions, lineages, year)
@@ -378,7 +364,7 @@ class CancellationService:
             if int(getattr(get_session_from_expand(att), "cm_id", 0)) in valid_session_ids
         }
         total_re_enrolled = len(re_enrolled_persons & enrolled_in_scope)
-        length_not_run = bool(duration) and not season_ran_length(
+        length_not_run = bool(picked.duration) and not season_ran_length(
             filtered_sessions, set(filtered_sessions), enrolled_attendees
         )
         return CancellationMetricsResponse(
@@ -404,7 +390,7 @@ class CancellationService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             length_not_run=length_not_run,
-            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
+            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, picked.duration),
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
             added_in=compared.named(year_sessions, cancelled_attendees) if compared else [],
