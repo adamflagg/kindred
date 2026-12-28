@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from api.constants.collections import BUNK_ASSIGNMENTS, CAMP_SESSIONS, STAFF
 from api.schemas.metrics import BunkStaffCabin, BunkStaffMember, BunkStaffResponse
+from api.services.lodging_repository import STABLE_SORT
 from api.utils.pb_filters import pb_escape
 
 if TYPE_CHECKING:
@@ -39,7 +40,8 @@ async def bunk_staff(pb: PocketBase, year: int, *, with_status: bool) -> BunkSta
     """`with_status` adds whether somebody resigned or was let go, which only an admin may read."""
 
     async def rows(collection: str, query: dict[str, str]) -> list[Any]:
-        return await asyncio.to_thread(pb.collection(collection).get_full_list, query_params=query)
+        paged = query | {"sort": STABLE_SORT}
+        return await asyncio.to_thread(pb.collection(collection).get_full_list, query_params=paged)
 
     members: dict[str, BunkStaffMember] = {}
     for record in await rows(

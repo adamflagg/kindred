@@ -51,17 +51,17 @@ function exported(...some: StaffRetentionRow[]): unknown {
 
 describe('the download', () => {
   it('has no Status column when no status came', () => {
-    expect(exported(row('Emma Johnson'))).toEqual([
+    expect(exported(row('Pilar Birdsong'))).toEqual([
       ['Staff', 'Session 2 bunk', 'Session 2 retention %', 'Overall retention %'],
-      ['Emma Johnson', 'B-3', 60, 60],
+      ['Pilar Birdsong', 'B-3', 60, 60],
     ])
   })
 
   it('has it for an admin, blank where one is missing', () => {
-    expect(exported(row('Emma Johnson', 'resigned'), row('Liam Garcia'))).toEqual([
+    expect(exported(row('Pilar Birdsong', 'resigned'), row('Tariq Castellanos'))).toEqual([
       ['Staff', 'Status', 'Session 2 bunk', 'Session 2 retention %', 'Overall retention %'],
-      ['Emma Johnson', 'resigned', 'B-3', 60, 60],
-      ['Liam Garcia', '', 'B-3', 60, 60],
+      ['Pilar Birdsong', 'resigned', 'B-3', 60, 60],
+      ['Tariq Castellanos', '', 'B-3', 60, 60],
     ])
   })
 })

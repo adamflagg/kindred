@@ -179,6 +179,16 @@ def test_asks_pocketbase_for_the_names_and_nothing_else(fake: FakePB) -> None:
     assert all(f"year = {YEAR}" in q["filter"] for _, q in fake.asked)
 
 
+def test_every_read_is_paged_in_a_fixed_order(fake: FakePB) -> None:
+    """The client asks for 100 rows at a time: with no order, a counselor past the first page can be skipped."""
+    read(Permission.STAFF_HIRING)
+    assert {name: q.get("sort") for name, q in fake.asked} == {
+        "staff": "id",
+        "camp_sessions": "id",
+        "bunk_assignments": "id",
+    }
+
+
 def test_a_season_without_counselors_is_an_empty_list() -> None:
     with patch.object(metrics, "pb", FakePB()):
         assert read(Permission.STAFF_HIRING) == {"year": YEAR, "cabins": []}
