@@ -14,6 +14,7 @@ import { stateOuterHtml } from './renderSnapshot'
 vi.mock('../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({ data: {}, isLoading: false, error: null }),
 }))
+vi.mock('../../hooks/usePermissions', () => ({ usePermissions: () => ({ isAdmin: true }) }))
 vi.mock('../../hooks/useBunkStaff', () => ({ useBunkStaff: () => ({ data: undefined }) }))
 vi.mock('../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({ campSessions: [] }),

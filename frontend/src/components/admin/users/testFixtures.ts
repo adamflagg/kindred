@@ -97,14 +97,8 @@ export const REGISTRY: ApiPermissionRegistry = {
       [{ name: 'Camperships', path: '/aid' }],
       "See each family's aid."
     ),
-    perm(
-      'metrics.financial',
-      'Financial projections',
-      'Financial projections',
-      'Analytics',
-      [],
-      'Nothing yet.'
-    ),
+    // Made up: one no screen checks.
+    perm('metrics.example', 'Example figures', 'Example figures', 'Analytics', [], 'Nothing yet.'),
     perm(
       'metrics.geo',
       'Geographic data',

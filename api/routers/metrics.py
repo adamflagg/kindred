@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from api.constants.sync_job_writes import sync_writes_any
 from api.services.aid_season_cache import sync_changes_aid_season
 from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, schedule_aid_warm
+from api.services.bunk_staff_service import bunk_staff
 from api.services.camp_calendar import get_camp_today
 from api.services.cancellation_service import CancellationService
 from api.services.day1_service import Day1Service
@@ -50,7 +51,7 @@ from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTIO
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.social_graph_builder import SocialGraphBuilder
-from bunking.rbac.dependencies import require_any_permission
+from bunking.rbac.dependencies import require_any_permission, require_permission
 from bunking.rbac.permissions import Permission
 
 from ..dependencies import (
@@ -67,6 +68,7 @@ from ..dependencies import (
 from ..schemas.day1 import Day1Response
 from ..schemas.forecast import ForecastProgramsResponse, ForecastResponse, Opening, WeekOption
 from ..schemas.metrics import (
+    BunkStaffResponse,
     CancellationMetricsResponse,
     DrilldownAttendee,
     HistoricalTrendsResponse,
@@ -176,6 +178,18 @@ async def get_retention_metrics(
     )
     metrics_cache.set("retention", result, **cache_params)
     return await retention_for(user, pb, result)
+
+
+@router.get("/bunk-staff", response_model=BunkStaffResponse, response_model_exclude_none=True)
+async def get_bunk_staff(
+    year: int = Query(..., description="Season (e.g., 2025)", ge=2000, le=2100),
+    user: AuthUser = Depends(require_permission(Permission.STAFF_HIRING)),
+) -> BunkStaffResponse:
+    """Who staffed each cabin that season: names and cabins, never pay or anything else of a staff record.
+
+    Only an admin, who can read the staff table itself, also gets whether somebody resigned or was dismissed.
+    """
+    return await bunk_staff(pb, year, with_status=user.is_admin)
 
 
 # ============================================================================

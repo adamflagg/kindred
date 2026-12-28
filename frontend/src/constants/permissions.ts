@@ -15,7 +15,6 @@ export const Permission = {
   FINANCIAL_AID_RULES: 'financial_aid.rules',
   FINANCIAL_AID_SUMMARY: 'financial_aid.summary',
   FINANCIAL_AID_VIEW: 'financial_aid.view',
-  METRICS_FINANCIAL: 'metrics.financial',
   METRICS_GEO: 'metrics.geo',
   REGISTRATION_MANAGE: 'registration.manage',
   SHEETS_EXPORT: 'sheets.export',

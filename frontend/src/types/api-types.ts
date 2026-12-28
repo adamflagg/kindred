@@ -268,6 +268,7 @@ import type {
   ZipResponse,
   ZipRowOut,
   ZipTableOut,
+  BunkStaffResponse,
   RecentSignupLine,
   RecentSignupsResponse,
   TodaySessionPart,
@@ -733,5 +734,8 @@ export type ApiTodayPriorPart = TodayPriorPart
 export type ApiTodayLengthComparison = TodayLengthComparison
 export type ApiTodayLengths = TodayLengths
 export type ApiTodayTotal = TodayTotal
+/** Who staffed each cabin of a season (Staff Analysis). */
+export type ApiBunkStaff = BunkStaffResponse
+
 export type ApiRecentSignups = RecentSignupsResponse
 export type ApiRecentSignupLine = RecentSignupLine

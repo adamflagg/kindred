@@ -55,7 +55,7 @@ export const EVERYBODY_ROWS: readonly AccessRow[] = [
   {
     key: 'analytics',
     name: 'Analytics',
-    // useBunkStaff reads the staff table, which only admins may.
+    // BunkRetentionPage asks for the counselors only for an admin.
     does: "See every page except Staff Analysis, the names behind a number included. Download the tables. The counselors' names on Bunk Analysis show for admins only.",
     screens: [
       { name: 'Today', path: '/analytics/today' },
@@ -137,7 +137,6 @@ export const PERMISSION_PAGES: Record<
     needs: [Permission.FINANCIAL_AID_VIEW],
     pages: ['/aid/season/scenarios'],
   },
-  [Permission.METRICS_FINANCIAL]: { needs: [], pages: [] },
   [Permission.METRICS_GEO]: { needs: [], pages: ['/manage/geo/*'] },
   [Permission.STAFF_HIRING]: { needs: [], pages: ['/analytics/retention/staff'] },
   [Permission.REGISTRATION_MANAGE]: {

@@ -54,6 +54,8 @@ const ADMIN_CHECKS: Record<string, string | null> = {
   'hooks/useIsAdmin.ts': null,
   'hooks/usePermissions.ts': null,
   'layouts/AppLayout.tsx': 'summer-debug',
+  // The Analytics row for everybody says so.
+  'pages/metrics/retention/BunkRetentionPage.tsx': null,
 }
 
 // ── Reading the app ───────────────────────────────────────────────────────────

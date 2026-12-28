@@ -156,7 +156,7 @@ describe('MetricsSubNav', () => {
         label: 'Forecast',
         icon: Clock,
         path: '/analytics/registration/forecast',
-        permission: 'metrics.financial',
+        permission: 'metrics.geo',
       },
     ]
 
@@ -182,13 +182,13 @@ describe('MetricsSubNav', () => {
         label: 'Forecast',
         icon: Clock,
         path: '/analytics/registration/forecast',
-        permission: 'metrics.financial',
+        permission: 'metrics.geo',
       },
     ]
 
     renderWithRouter('/analytics/registration/overview', itemsWithPermission, {
       is_admin: false,
-      cached_permissions: ['metrics.financial'],
+      cached_permissions: ['metrics.geo'],
     })
 
     expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument()

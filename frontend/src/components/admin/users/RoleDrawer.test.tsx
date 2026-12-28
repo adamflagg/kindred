@@ -93,7 +93,7 @@ describe('RoleDrawer', () => {
   it('view mode shows holders with avatars and flags a permission nothing checks (#14)', () => {
     renderRoleDrawer('r-exec', {
       mutate: (p) => {
-        p.data.roles.find((r) => r.id === 'r-exec')!.permissions.push('metrics.financial')
+        p.data.roles.find((r) => r.id === 'r-exec')!.permissions.push('metrics.example')
       },
     })
     const drawer = screen.getByTestId('role-drawer')
@@ -113,7 +113,7 @@ describe('RoleDrawer', () => {
   it('flags "not checked anywhere" in the editor too (#16)', async () => {
     renderRoleDrawer('r-exec')
     await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
-    expect(screen.getByRole('checkbox', { name: /Financial projections/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Example figures/ })).toBeInTheDocument()
     expect(screen.getByTestId('role-drawer')).toHaveTextContent('not checked anywhere')
   })
 

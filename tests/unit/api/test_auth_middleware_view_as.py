@@ -102,5 +102,5 @@ async def test_previewing_admin_is_refused_admin_routes(production_middleware: A
     assert exc.value.status_code == 403
     assert require_permission("bunking.manage")(user) is user
     with pytest.raises(HTTPException) as exc:
-        require_permission("metrics.financial")(user)
+        require_permission("metrics.geo")(user)
     assert exc.value.status_code == 403

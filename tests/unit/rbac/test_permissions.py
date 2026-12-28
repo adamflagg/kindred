@@ -31,7 +31,6 @@ class TestPermissionConstants:
             "financial_aid.rules",
             "financial_aid.summary",
             "financial_aid.view",
-            "metrics.financial",
             "metrics.geo",
             "registration.manage",
             "sheets.export",
@@ -47,7 +46,6 @@ class TestPermissionConstants:
         assert Permission.FINANCIAL_AID_RULES == "financial_aid.rules"
         assert Permission.FINANCIAL_AID_SUMMARY == "financial_aid.summary"
         assert Permission.FINANCIAL_AID_VIEW == "financial_aid.view"
-        assert Permission.METRICS_FINANCIAL == "metrics.financial"
         assert Permission.METRICS_GEO == "metrics.geo"
         assert Permission.REGISTRATION_MANAGE == "registration.manage"
         assert Permission.SHEETS_EXPORT == "sheets.export"
@@ -148,9 +146,9 @@ class TestPermissionInfo:
                 assert screen.path.startswith("/"), (code, screen.path)
                 assert " " not in screen.path, (code, screen.path)
 
-    def test_metrics_financial_has_no_screen(self):
-        """Nothing checks it (spec M8); the tab says so instead of inventing a screen."""
-        assert PERMISSION_INFO["metrics.financial"].screens == ()
+    def test_every_permission_opens_a_screen(self):
+        """One that opens nothing is a promise nobody keeps: Financial projections was removed for it (ruling 262)."""
+        assert [code for code, info in PERMISSION_INFO.items() if not info.screens] == []
 
     def test_descriptions_are_plain_sentences(self):
         """Plain wording (spec M4): a full sentence, not a developer fragment."""
@@ -188,8 +186,12 @@ class TestPermissionInfo:
         assert "open to every signed-in user" in text
         assert "opens the" not in text
 
-    def test_staff_hiring_discloses_admin_only_data(self):
-        assert "admin-only" in PERMISSION_DESCRIPTIONS["staff.hiring"]
+    def test_staff_hiring_says_what_its_holders_see_and_what_only_admins_do(self):
+        text = PERMISSION_DESCRIPTIONS["staff.hiring"]
+        assert "names" in text and "cabins" in text
+        assert "admin-only" not in text
+        assert "Pay is not shown" in text
+        assert "resigned or was dismissed shows for admins only" in text
 
     def test_descriptions_name_everything_the_permission_does(self):
         """The Permissions tab is the map of who can do what (owner ruling 261), so a line leaves nothing out."""

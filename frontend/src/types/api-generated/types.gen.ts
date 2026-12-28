@@ -2196,6 +2196,78 @@ export type BunkGraphResponse = {
 }
 
 /**
+ * BunkStaffCabin
+ *
+ * Who staffed one cabin in one session. The two names match RetentionBySessionBunk's.
+ */
+export type BunkStaffCabin = {
+  /**
+   * Session
+   *
+   * Session name; an all-gender session under its parent's
+   */
+  session: string
+  /**
+   * Bunk
+   *
+   * Bunk name
+   */
+  bunk: string
+  /**
+   * Staff
+   */
+  staff: Array<BunkStaffMember>
+}
+
+/**
+ * BunkStaffMember
+ *
+ * A counselor of a cabin. Only what the page draws: a staff record's pay and contract never get here.
+ */
+export type BunkStaffMember = {
+  /**
+   * Person Id
+   *
+   * CampMinder person ID
+   */
+  person_id: number
+  /**
+   * Name
+   *
+   * Preferred or first name, and last name
+   */
+  name: string
+  /**
+   * Status
+   *
+   * active, resigned, dismissed or cancelled; admins only
+   */
+  status?: string | null
+  /**
+   * Retired At
+   *
+   * When CampMinder stopped returning the person
+   */
+  retired_at?: string | null
+}
+
+/**
+ * BunkStaffResponse
+ *
+ * Response for bunk-staff endpoint.
+ */
+export type BunkStaffResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Cabins
+   */
+  cabins: Array<BunkStaffCabin>
+}
+
+/**
  * BunkingRequestChange
  *
  * How the request moved across a guest's filings.
@@ -27221,6 +27293,40 @@ export type GetRetentionMetricsApiMetricsRetentionGetResponses = {
 
 export type GetRetentionMetricsApiMetricsRetentionGetResponse =
   GetRetentionMetricsApiMetricsRetentionGetResponses[keyof GetRetentionMetricsApiMetricsRetentionGetResponses]
+
+export type GetBunkStaffApiMetricsBunkStaffGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season (e.g., 2025)
+     */
+    year: number
+  }
+  url: '/api/metrics/bunk-staff'
+}
+
+export type GetBunkStaffApiMetricsBunkStaffGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetBunkStaffApiMetricsBunkStaffGetError =
+  GetBunkStaffApiMetricsBunkStaffGetErrors[keyof GetBunkStaffApiMetricsBunkStaffGetErrors]
+
+export type GetBunkStaffApiMetricsBunkStaffGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: BunkStaffResponse
+}
+
+export type GetBunkStaffApiMetricsBunkStaffGetResponse =
+  GetBunkStaffApiMetricsBunkStaffGetResponses[keyof GetBunkStaffApiMetricsBunkStaffGetResponses]
 
 export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
   body?: never

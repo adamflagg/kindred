@@ -68,7 +68,7 @@ def _get(url: str, user: AuthUser, **params: str | int) -> tuple[Any, MagicMock]
 @pytest.mark.parametrize("url", [SESSION_URL, BUNK_URL])
 class TestScenarioGraphRequiresBunkingManage:
     def test_signed_in_user_without_permission_is_refused(self, url: str) -> None:
-        resp, builder = _get(url, _user(permissions={Permission.METRICS_FINANCIAL}), scenario_id="scn1")
+        resp, builder = _get(url, _user(permissions={Permission.METRICS_GEO}), scenario_id="scn1")
         assert resp.status_code == 403
         assert Permission.BUNKING_MANAGE in resp.json()["detail"]
         builder.build_social_network.assert_not_called()
@@ -87,7 +87,7 @@ class TestScenarioGraphRequiresBunkingManage:
         assert _built(builder)
 
     def test_production_graph_stays_open_to_any_signed_in_user(self, url: str) -> None:
-        resp, builder = _get(url, _user(permissions={Permission.METRICS_FINANCIAL}))
+        resp, builder = _get(url, _user(permissions={Permission.METRICS_GEO}))
         assert resp.status_code != 403
         calls = _built(builder)
         assert calls

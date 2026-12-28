@@ -289,12 +289,6 @@
       ],
       "short": "Family detail"
     },
-    "metrics.financial": {
-      "area": "Analytics",
-      "label": "Financial projections",
-      "screens": [],
-      "short": "Financial projections"
-    },
     "metrics.geo": {
       "area": "Analytics",
       "label": "Geographic data",
