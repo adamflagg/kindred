@@ -306,7 +306,7 @@ describe('Requests › Form intake', () => {
     )
   })
 
-  it('offers Add a Request… and Mark Reviewed on a gap row, for casework only', async () => {
+  it('offers Add a Request… and Mark Reviewed on a gap row', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')
     expect(

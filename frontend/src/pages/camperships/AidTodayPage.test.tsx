@@ -314,7 +314,7 @@ describe('AidTodayPage', () => {
   })
 
   it('a finance user without casework gets no registrar fold and no crash (review focus 2)', async () => {
-    granted = ['financial_aid.view', 'financial_aid.rules']
+    granted = ['financial_aid.rules']
     todayData = { ...REGISTRAR_TODAY, casework: null, finance: [line('pending_approval', 1)] }
     renderPage()
     await screen.findByText('Waiting on you')
