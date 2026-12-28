@@ -40,6 +40,7 @@ export function useChartRange({
   const [pick, setPick] = useState<RangePick>('sofar')
   const [dragged, setDragged] = useState<{ range: ChartRange; of: string } | null>(null)
   const drawn = `${resetKey}:${weekly ? 'weeks' : 'days'}`
+  if (dragged && dragged.of !== drawn) setDragged(null)
 
   const until: Record<RangePick, number> = weekly
     ? {

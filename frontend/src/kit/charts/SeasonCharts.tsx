@@ -496,7 +496,9 @@ export const SeasonTotalChart = memo(function SeasonTotalChart({
             />
           )}
           {gap && <Bar dataKey="gap" isAnimationActive={false} shape={GapBar} />}
-          {gap && <ReferenceLine y={0} stroke={gap.color} strokeWidth={2} />}
+          {gap && (
+            <ReferenceLine y={0} ifOverflow="extendDomain" stroke={gap.color} strokeWidth={2} />
+          )}
           <Flags marks={marks} through />
           {[...lines].reverse().map((line) => (
             <Line
@@ -526,8 +528,12 @@ export const SeasonTotalChart = memo(function SeasonTotalChart({
 
 /** Round steps from 0 up to the tallest column and, where something hangs under the line, down to the longest. */
 function weekAxis(top: number, low: number): number[] {
-  const power = 10 ** Math.floor(Math.log10(top / 4))
-  const step = Math.max(1, [1, 2, 5, 10].map((k) => k * power).find((k) => top / k <= 5) ?? power)
+  const longest = Math.max(top, low)
+  const power = 10 ** Math.floor(Math.log10(longest / 4))
+  const step = Math.max(
+    1,
+    [1, 2, 5, 10].map((k) => k * power).find((k) => longest / k <= 5) ?? power
+  )
   const ticks: number[] = []
   for (let value = low > 0 ? -step * Math.ceil(low / step) : 0; value < top; value += step)
     ticks.push(value)

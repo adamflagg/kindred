@@ -172,6 +172,21 @@ describe('SeasonTotalChart', () => {
     // The axis is signed, so up reads as ahead
     expect(words()).toEqual(expect.arrayContaining(['+3', '−3', '0']))
   })
+
+  it.each([60, -89])('"Ahead or behind" keeps its line at 0 when every day is from %i', (from) => {
+    const rows = DAYS.map((row, i) => ({ ...row, gap: from + (i % 30) }))
+    render(
+      <SeasonTotalChart
+        {...props}
+        rows={rows}
+        lines={[]}
+        gap={{ color: 'blue' }}
+        range={[10, 34]}
+      />
+    )
+    expect(words()).toContain('0')
+    expect(document.querySelectorAll('.recharts-reference-line-line')).toHaveLength(1)
+  })
 })
 
 describe('SeasonWeekChart', () => {
@@ -221,5 +236,11 @@ describe('SeasonWeekChart', () => {
     // The axis counts down from 0 without a minus: they are cancellations
     expect(words().filter((w) => w === '5')).toHaveLength(2)
     expect(screen.queryByText('−5')).toBeNull()
+  })
+
+  it('keeps its axis to a few numbers when far more was cancelled than came in', () => {
+    const rows = weeks.map((row) => ({ ...row, w: 1, w_2026: 1, c: 60 }))
+    render(<SeasonWeekChart {...props} rows={rows} nowCancelled={[{ ...NOW, key: 'c' }]} />)
+    expect(words().filter((w) => /^\d+$/.test(w ?? '')).length).toBeLessThan(12)
   })
 })

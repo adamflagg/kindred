@@ -242,7 +242,8 @@ them, as the record). Everything on the page follows the count that is picked.
 The table is the chart's key, its season picker, the figures and the hover card in one: it reads the day the pointer is
 on, and rests on `current_day_offset`. `seasonView.ts` holds the model. At rest every figure is the answer's own
 same-day one (`at_current_point`, `applications_at_current_point`, `prior_year_cancelled_to_date`), never a chart row; on
-another day it is that day of each season's line. A ticked season the answer left out keeps its row, with dashes. Seasons
+another day it is that day of each season's line. Before opening day no two seasons share a day (`_week0` squeezes each
+run-up on its own), so a day pointed at there has figures but no change, and "Ahead or behind" starts at day 1. A ticked season the answer left out keeps its row, with dashes. Seasons
 are laid over each other by registration day, so `prior_year_phase_markers` gives each compared season's own openings: the
 page marks the days on which one season was open to all and the other not yet.
 

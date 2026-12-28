@@ -218,6 +218,42 @@ describe('the seasons table on another day', () => {
   })
 })
 
+// The server squeezes each season's own run-up into the seven days before opening day
+describe('the days before registration opened', () => {
+  const early = { day_offset: -4, gross_enrolled: 12, gross_enrolled_2026: 9 }
+
+  it('have figures and no change: the same day there is another real day in each season', () => {
+    const v = view()
+    expect(
+      runningRows({ ...v, daily: [early, ...v.daily] }, -4).map((r) => [r.name, r.value, r.change])
+    ).toEqual([
+      ['2027', 12, undefined],
+      ['2026', 9, null],
+    ])
+  })
+
+  it("keep the answer's own change while the season rests on one", () => {
+    const v = view({ data: answer({ today_day_offset: null, current_day_offset: -4 }) })
+    expect(runningRows({ ...v, daily: [early, ...v.daily] }, -4)[1]?.change).toBe(12)
+  })
+
+  it('are not ahead or behind', () => {
+    const v = view()
+    expect(gapDays({ ...v, daily: [early, ...v.daily] }).map((row) => row['gap'])).toEqual([
+      null,
+      5,
+      9,
+      13,
+      null,
+    ])
+  })
+})
+
+it('has one row for the season on screen while the next one loads, when that has it ticked', () => {
+  const ids = runningRows(view({ selectedYears: [2027, 2026] }), 2).map((r) => r.id)
+  expect(ids).toEqual(['2027-total', '2026-total'])
+})
+
 describe('split by gender', () => {
   const series = [
     { key: 'boys', gender: 'M', label: 'Boys', color: 'blue' },

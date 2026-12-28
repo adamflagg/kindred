@@ -159,7 +159,9 @@ function rowsOf(
 ): SeasonRow[] {
   const { data, split } = view
   const series = split ? view.genderSeries : []
-  return [data.year, ...newestFirst(view.selectedYears)].flatMap((year) => {
+  // While the next season loads, its ticks can hold the season still on screen
+  const others = view.selectedYears.filter((year) => year !== data.year)
+  return [data.year, ...newestFirst(others)].flatMap((year) => {
     const now = year === data.year
     const parts: Array<VelocityGenderSeries | null> = [...series, null]
     return parts.map((part, i) => {
@@ -184,6 +186,12 @@ function rowsOf(
     })
   })
 }
+
+/**
+ * Whether day `at` is the same registration day in every season. Before opening day it is not: each season's own run-up
+ * is squeezed into the seven days before it.
+ */
+const isSameDay = (at: number) => at >= 0
 
 const lastCount = (weekly: readonly WeeklyDataPoint[] | undefined, count: VelocityCount) => {
   const last = weekly?.at(-1)
@@ -211,10 +219,10 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
     const final = now && !isOver(data) ? undefined : lastCount(weekly, count)
     const suffix = now ? '' : `_${String(year)}`
     if (part) {
-      // Before opening day each line squeezes its own run-up into one week, so two of them have no day in common
-      const sameDay = now || at >= 0 || !resting
+      // At rest the Total reads the real day, which a gender's squeezed line does not have
+      const known = now || isSameDay(at) || !resting
       return {
-        value: sameDay ? numberAt(row, `${key}_${part.key}${suffix}`) : null,
+        value: known ? numberAt(row, `${key}_${part.key}${suffix}`) : null,
         cancelled: undefined,
         final,
       }
@@ -243,7 +251,10 @@ export function runningRows(view: SeasonView, at: number): SeasonRow[] {
       final,
     }
   }
-  return rowsOf(view, (year) => seasonDate(startOf(view, year), at), figures, true)
+  const rows = rowsOf(view, (year) => seasonDate(startOf(view, year), at), figures, true)
+  // At rest the answer's own figures are for the same real day, before opening too
+  if (isSameDay(at) || resting) return rows
+  return rows.map((r) => (r.change === undefined ? r : { ...r, change: null }))
 }
 
 /** Each season's own week `at`: new in it and, on Enrolled, cancelled in it. */
@@ -375,14 +386,14 @@ export function openingRings(view: SeasonView): ChartRing[] {
   ]
 }
 
-/** The days with how far this season is ahead of the compared one: null where either has no figure. */
+/** The days with how far this season is ahead of the compared one: null where the two have no figure for the same day. */
 export function gapDays({ daily, count, comparisonYear }: SeasonView): ChartRow[] {
   const key = totalKeyOf(count)
   return daily.map((row) => ({
     ...row,
-    gap: vsPriorSamePoint(
-      numberAt(row, key),
-      comparisonYear === null ? null : numberAt(row, `${key}_${String(comparisonYear)}`)
-    ),
+    gap:
+      comparisonYear !== null && isSameDay(numberAt(row, 'day_offset') ?? 0)
+        ? vsPriorSamePoint(numberAt(row, key), numberAt(row, `${key}_${String(comparisonYear)}`))
+        : null,
   }))
 }

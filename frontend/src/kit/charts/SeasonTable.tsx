@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { Checkbox } from '../Checkbox'
-import { KIT_SMALL } from '../tokens'
+import { KIT_LABEL, KIT_SMALL } from '../tokens'
 
 export interface SeasonTableRow {
   readonly id: string
@@ -97,7 +97,7 @@ export function SeasonTable({
 }) {
   return (
     <div className="break-inside-avoid">
-      <p className="text-foreground text-[13.5px] font-semibold">{title}</p>
+      <p className={KIT_LABEL}>{title}</p>
       {caption && <p className={KIT_SMALL}>{caption}</p>}
       <table className="mt-2 w-full text-[13px]">
         <thead>

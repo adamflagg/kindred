@@ -111,7 +111,7 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
   }),
 }))
 
-const mockState = { data: mockVelocityData }
+const mockState = { data: mockVelocityData, isPlaceholderData: false }
 
 const refresh = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }))
 vi.mock('../../../hooks/useVelocity', () => ({
@@ -120,6 +120,7 @@ vi.mock('../../../hooks/useVelocity', () => ({
     isLoading: false,
     error: refresh.error,
     refetch: refresh.refetch,
+    isPlaceholderData: mockState.isPlaceholderData,
   }),
 }))
 
@@ -243,6 +244,24 @@ describe('VelocityPage chart remount on year change (#752)', () => {
     } finally {
       mockCurrentYear.currentYear = 2026
       mockState.data = mockVelocityData
+    }
+  })
+})
+
+describe('VelocityPage while another answer loads', () => {
+  afterEach(() => {
+    mockState.isPlaceholderData = false
+  })
+
+  it('keeps the chart and the zoom staff picked: its own controls start the wait', () => {
+    const { rerender } = render(<VelocityPage />)
+    fireEvent.click(controls().getByRole('button', { name: 'Week by week' }))
+    fireEvent.click(within(chart()).getByRole('button', { name: 'drag 1 to 5' }))
+    for (const loading of [true, false]) {
+      mockState.isPlaceholderData = loading
+      rerender(<VelocityPage />)
+      expect(chart()).toHaveAttribute('data-kind', 'weekly')
+      expect(chart()).toHaveAttribute('data-range', '1 5')
     }
   })
 })

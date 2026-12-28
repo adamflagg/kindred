@@ -67,5 +67,8 @@ describe('useChartRange', () => {
     act(() => result.current.drag([10, 20]))
     rerender({ ...weekly, resetKey: 'b' })
     expect(result.current).toMatchObject({ range: [0, 5], own: null })
+    // Gone, not hidden: going back does not bring it back
+    rerender({ ...daily, resetKey: 'b' })
+    expect(result.current).toMatchObject({ range: [-7, 34], own: null })
   })
 })

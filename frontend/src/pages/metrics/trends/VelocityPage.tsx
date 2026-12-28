@@ -488,6 +488,7 @@ export default function VelocityPage() {
     <Busy
       busy={isPlaceholderData}
       what={String(currentYear)}
+      steady
       refreshFailed={error !== null}
       onRetry={() => void refetch()}
     >
