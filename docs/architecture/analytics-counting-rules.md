@@ -47,6 +47,13 @@ cancellations, or that compares one season with another.
   leave its all-gender cabin in March and join its other cabins in April. Velocity and Trends > Cancellations count no cancellation
   for them either: they moved inside the session.
   A program that ran in parts is the exception: its row counts the camper throughout.
+- **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
+  people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
+  (`api/services/family_camp_people.py`). When siblings' forms give different numbers, only the forms of children on that
+  weekend are read, a 0 says nothing, and if they still differ the family's named adults count. An adult a family's form
+  names who also signed up on their own counts once. Every other program counts who is enrolled; Hebrew, a child once in each class.
+- "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
+- A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
 
 ### Cancelled in detail
 
@@ -59,14 +66,8 @@ cancellations, or that compares one season with another.
 - **Units.** Registration > Cancellations, Overview, Today and Trends > Overview count each camper once. The bars by session count a
   camper once per session, and Trends > Cancellations counts cancellations, so both can add up to more.
 - **A camper who cancelled two sessions has one registration day, the earlier one** (owner, 2026-12-28), in the registration months and
-  in the days to cancellation, which run to that registration's own cancellation. The camper list shows the same day.
-- **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
-  people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
-  (`api/services/family_camp_people.py`). When siblings' forms give different numbers, only the forms of children on that
-  weekend are read, a 0 says nothing, and if they still differ the family's named adults count. An adult a family's form
-  names who also signed up on their own counts once. Every other program counts who is enrolled; Hebrew, a child once in each class.
-- "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
-- A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
+  in the days to cancellation, which run to that registration's own cancellation. The camper list shows the same Registered day;
+  its Cancelled day is the first of the two cancellations.
 
 ## Comparing seasons
 
