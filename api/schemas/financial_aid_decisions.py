@@ -443,6 +443,9 @@ class RequestsGridResponse(BaseModel):
     # CLOSED-SEASONS-DONE (aid_season_state): the season is done, so its rows read as history (close_row) and the
     # screens offer no working click. The server refuses writes to it (409).
     season_done: bool = False
+    # False: a season through 2025 with no request in Kindred (every one before 2025; owner 286, RULED 2026-12-28), so
+    # an empty list is unknown, never 0. Always True from 2026 on.
+    requests_recorded: bool = True
 
 
 class CountOut(BaseModel):

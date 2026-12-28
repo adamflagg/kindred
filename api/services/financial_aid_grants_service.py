@@ -96,6 +96,7 @@ from bunking.financial_aid.change_log import (
 )
 from bunking.financial_aid.decisions import DecisionEvent, RoundState, fold_rounds
 from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, FundTerms, PayerIndex
+from bunking.financial_aid.reports.history import LAST_REBUILT_SEASON
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
 
@@ -781,6 +782,8 @@ class GrantsService:
                 )
                 for e in expected
             ],
+            # `Season`'s own test (awards_recorded or requests_recorded): with no request there is no posted round.
+            requests_recorded=year > LAST_REBUILT_SEASON or bool(inputs.requests),
         )
         return response, rows
 

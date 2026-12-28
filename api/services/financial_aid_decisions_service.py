@@ -3404,6 +3404,7 @@ class FinancialAidDecisionsService:
             as_of_axis=season.axis,
             ticked_season=year >= FIRST_TICKED_SEASON,
             season_done=done,
+            requests_recorded=season.awards_recorded or season.requests_recorded,
             not_rebuilt=[
                 *_past_gaps(GRID_GAPS, season),
                 *(_gaps(["posted"]) if season.posted_unknown else []),

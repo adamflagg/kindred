@@ -319,6 +319,8 @@ class GrantsResponse(BaseModel):
     expected: list[ExpectedOut]
     # CLOSED-SEASONS-DONE: the season is done, so the register offers no commitment write (the server refuses them).
     season_done: bool = False
+    # As the requests grid's: False, and nobody can say of a grant on no request that its family didn't apply.
+    requests_recorded: bool = True
 
 
 # --- placing a camper (casework) --------------------------------------------------------------
