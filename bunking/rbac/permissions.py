@@ -61,7 +61,10 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.METRICS_FINANCIAL: (
         "Nothing yet. It was meant for revenue projections, but no screen checks it, so granting it changes nothing."
     ),
-    Permission.METRICS_GEO: "See and edit the geographic data behind the maps.",
+    Permission.METRICS_GEO: (
+        "See and edit the geographic data behind the maps. Also read what a family wrote about itself under "
+        "Synagogue; everybody else sees Other answers there."
+    ),
     Permission.REGISTRATION_MANAGE: (
         "Set a season's registration dates and aid deadline, each session's grades, places, goals and fees, "
         "and link sessions across seasons."

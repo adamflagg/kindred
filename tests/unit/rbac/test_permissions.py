@@ -203,6 +203,8 @@ class TestPermissionInfo:
             "financial_aid.grantors": ("no menu leads there",),
             # SeasonSetupCard.tsx.
             "registration.manage": ("aid deadline", "grades", "places", "goals", "fees"),
+            # A family's own sentence, "Other answers" to everybody else (other_answers.py, family_answers.go).
+            "metrics.geo": ("a family wrote about itself", "Synagogue"),
             "users.manage": ("last active",),
         }
         for code, words in does.items():
