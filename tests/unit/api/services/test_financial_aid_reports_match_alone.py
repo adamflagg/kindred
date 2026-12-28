@@ -9,6 +9,7 @@ from decimal import Decimal
 import pytest
 
 from api.services.financial_aid_reports_facts import report_requests
+from bunking.financial_aid.reports.facts import is_application
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, log_seeded, seed_request
 from tests.unit.api.services.reports_fakes import EARLY, posted, report_season
 from tests.unit.api.services.test_financial_aid_reports_service import _service
@@ -38,13 +39,13 @@ async def test_the_match_stored_as_an_ask_is_no_ask_and_no_application() -> None
     season = await _service(_season(match_alone=True))._decisions.season(YEAR)
     facts = {r.request_id: r for r in report_requests(season, received={}, corrections=[])}
     olivia = facts.pop(OLIVIA)
-    assert (olivia.match_only, olivia.is_application, olivia.asked(), olivia.awarded()) == (
+    assert (olivia.match_only, is_application(olivia), olivia.asked(), olivia.awarded()) == (
         True,
         False,
         None,
         Decimal(450),
     )
-    assert {r.is_application for r in facts.values()} == {True}
+    assert {is_application(r) for r in facts.values()} == {True}
 
 
 async def test_every_report_counts_the_money_and_no_application() -> None:

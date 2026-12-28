@@ -99,7 +99,7 @@ from bunking.financial_aid.reports.committee import (
     Round1PctRow,
     committee_tables,
 )
-from bunking.financial_aid.reports.facts import ReportRequest
+from bunking.financial_aid.reports.facts import ReportRequest, is_application
 from bunking.financial_aid.reports.history import ReportedFigure, figure_entity, problems
 from bunking.financial_aid.reports.programs import (
     ProgramRow,
@@ -709,7 +709,7 @@ class FinancialAidReportsService:
                 kept = frozenset(
                     r.request_id
                     for r in requests
-                    if r.is_application and r.received_at is not None and r.received_at < cut
+                    if is_application(r) and r.received_at is not None and r.received_at < cut
                 )
                 frozen = await self._frozen(season_year, season, kept, cutoff)
                 cutoff_requests = with_frozen_asks((r for r in requests if r.request_id in kept), frozen)

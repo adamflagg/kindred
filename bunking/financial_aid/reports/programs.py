@@ -38,7 +38,7 @@ from decimal import Decimal
 from typing import Final, Literal
 
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import ReportRequest, average, capped_ask, in_round, is_capped
+from bunking.financial_aid.reports.facts import ReportRequest, average, capped_ask, in_round, is_application, is_capped
 from bunking.financial_aid.scenarios.committee import pct
 from bunking.session_order import SessionLike, session_order
 
@@ -55,8 +55,8 @@ def block_counts_in(request: ReportRequest, n: int) -> frozenset[ProgramsCount]:
     is 0 on a request that isn't live (D129)."""
     if not request.counts_as_received or not in_round(request, n):
         return frozenset()
-    found: set[ProgramsCount] = {"apps"} if request.is_application else set()
-    if request.is_application and request.asked((n,)) is not None:
+    found: set[ProgramsCount] = {"apps"} if is_application(request) else set()
+    if is_application(request) and request.asked((n,)) is not None:
         found.add("asks")
     if request.awarded((n,)) > 0:
         found.add("awarded")

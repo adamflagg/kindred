@@ -119,12 +119,6 @@ class ReportRequest:
     match_only: bool = False
 
     @property
-    def is_application(self) -> bool:
-        """Whether the request counts as an application, and its ask as asked: received (D72), and not the camp's
-        match alone (owner 234, RULED 2026-12-27: "out of both, money stays in Awarded"), which nobody applied for."""
-        return self.counts_as_received and not self.match_only
-
-    @property
     def live(self) -> bool:
         return self.standing == "live"
 
@@ -183,6 +177,12 @@ class ReportRequest:
         """The asks as keyed on the rounds named, summed (D80's "asked $"); None when none of them has one."""
         asks = [facts.ask for n in rounds if (facts := self.round(n)) is not None and facts.ask is not None]
         return sum(asks, ZERO) if asks else None
+
+
+def is_application(request: ReportRequest) -> bool:
+    """Whether the request counts as an application, and its ask as asked: received (D72), and not the camp's match
+    alone (owner 234, RULED 2026-12-27: "out of both, money stays in Awarded"), which nobody applied for."""
+    return request.counts_as_received and not request.match_only
 
 
 def capped_at_cost(amount: Decimal, cost: Decimal | None) -> Decimal:
