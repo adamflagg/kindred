@@ -19,12 +19,7 @@ This document provides a comprehensive reference for all command-line tools and 
 ./scripts/start_dev.sh
 ```
 Starts all development services including PocketBase, frontend dev server, and any required background services.
-
-### Create Admin User
-```bash
-./scripts/create_admin.sh
-```
-Creates an admin user for PocketBase using credentials from `.env` file.
+The first start also creates the PocketBase admin, with the credentials from `.env`.
 
 ### Testing PocketBase API from CLI
 

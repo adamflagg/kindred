@@ -3,6 +3,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -65,6 +66,7 @@ func (s *BunkPlansSync) SetDryRun(dryRun bool) {
 func (s *BunkPlansSync) Sync(ctx context.Context) error {
 	s.LogSyncStart("bunk plans")
 	s.Stats = Stats{}        // Reset stats
+	s.failedLookup = nil     // Reset the failed lookup the run names
 	s.SyncSuccessful = false // Reset sync status
 	s.ClearProcessedKeys()   // Reset processed tracking
 	s.skippedAGPlans = 0     // Reset AG skip counter
@@ -90,11 +92,18 @@ func (s *BunkPlansSync) Sync(ctx context.Context) error {
 
 	s.LogSyncCompleteWithExpansion("Bunk plans", s.totalTemplates, s.totalAssignments)
 
-	return wrapOrphanSweepError(sweepErr)
+	return s.failedRunError(wrapOrphanSweepError(sweepErr))
 }
 
 // loadMappings loads valid CampMinder IDs from PocketBase
 func (s *BunkPlansSync) loadMappings() error {
+	// Afresh: the server keeps this service between runs, and a bunk or session may be deleted
+	// meanwhile. A deleted all-gender one would still take part in pairAGBunksToSessions.
+	s.validBunkCMIDs = make(map[int]bool)
+	s.validSessionCMIDs = make(map[int]bool)
+	s.bunkNames = make(map[int]string)
+	s.sessionInfo = make(map[int]sessionInfoData)
+
 	// Load bunks using utility - also capture names for AG filtering
 	if err := s.PaginateRecords("bunks", "", func(record *core.Record) error {
 		if cmID, ok := record.Get("cm_id").(float64); ok && cmID > 0 {
@@ -274,13 +283,8 @@ func (s *BunkPlansSync) syncBunkPlans(ctx context.Context) error {
 
 		// Process each plan
 		for _, plan := range plans {
-			assignmentsCreated, err := s.processBunkPlan(plan)
-			if err != nil {
-				slog.Error("Error processing bunk plan", "error", err)
-				s.Stats.Errors++
-			}
 			totalTemplates++
-			totalAssignments += assignmentsCreated
+			totalAssignments += s.processBunkPlan(plan)
 		}
 
 		if !hasMore || len(plans) == 0 {
@@ -302,7 +306,7 @@ func (s *BunkPlansSync) syncBunkPlans(ctx context.Context) error {
 }
 
 // processBunkPlan processes a single bunk plan record and returns the number of assignments created
-func (s *BunkPlansSync) processBunkPlan(planData map[string]any) (int, error) {
+func (s *BunkPlansSync) processBunkPlan(planData map[string]any) int {
 	planID, _ := planData["ID"].(float64)
 	bunkIDs, _ := planData["BunkIDs"].([]any)
 	sessionIDs, _ := planData["SessionIDs"].([]any)
@@ -326,7 +330,7 @@ func (s *BunkPlansSync) processBunkPlan(planData map[string]any) (int, error) {
 			"bunk_count", len(bunkIDs),
 			"session_count", len(sessionIDs))
 		s.Stats.Skipped++
-		return 0, nil
+		return 0
 	}
 
 	// Convert raw ID lists up front — the AG pairing needs whole-plan visibility
@@ -398,15 +402,19 @@ func (s *BunkPlansSync) processBunkPlan(planData map[string]any) (int, error) {
 				continue
 			}
 
-			// Create bunk plan record with name, code, and is_active
+			// Create bunk plan record with name, code, and is_active. One that failed is counted and
+			// the plan goes on: a row not reached is not tracked, and the sweep would delete it.
 			if err := s.createBunkPlan(int(planID), bunkCMID, sessionCMID, name, code, isActive); err != nil {
-				return assignmentsCreated, err
+				slog.Error("Error processing bunk plan", "plan_id", int(planID),
+					"bunk_cm_id", bunkCMID, "session_cm_id", sessionCMID, "error", err)
+				s.Stats.Errors++
+				continue
 			}
 			assignmentsCreated++
 		}
 	}
 
-	return assignmentsCreated, nil
+	return assignmentsCreated
 }
 
 // createBunkPlan creates or updates a single bunk plan record
@@ -434,6 +442,9 @@ func (s *BunkPlansSync) createBunkPlan(planID, bunkCMID, sessionCMID int, name, 
 	}
 
 	if err := s.PopulateRelations(recordData, relations); err != nil {
+		if !errors.Is(err, errRelationNotFound) {
+			return err
+		}
 		slog.Warn("Skipping bunk plan due to missing relations", "error", err)
 		s.Stats.Skipped++
 		return nil

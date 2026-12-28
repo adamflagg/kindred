@@ -45,6 +45,9 @@ func (f fakeCampMinder) RoundTrip(req *http.Request) (*http.Response, error) {
 		if !ok {
 			return nil, fmt.Errorf("unexpected CampMinder request: %s", req.URL.Path)
 		}
+		if page := req.URL.Query().Get("pagenumber"); page != "" && page != "1" {
+			result = []map[string]any{} // every list has one page
+		}
 		body = map[string]any{"totalCount": len(result), "result": result, "Results": result}
 		if strings.HasSuffix(req.URL.Path, "/persons/tags") {
 			body = result

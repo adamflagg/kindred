@@ -755,3 +755,307 @@ func TestADivisionThatMovesIsCountedOnce(t *testing.T) {
 		}
 	}
 }
+
+// lookupFixture is one job that is sent two rows Kindred does not hold yet, and everything they link to.
+type lookupFixture struct {
+	writes  string   // the table the job fills
+	links   []string // the links each row has to have
+	build   func(t *testing.T) (core.App, fakeCampMinder)
+	service func(app core.App, t *testing.T) quietSync
+}
+
+func lookupFixtures() map[string]lookupFixture {
+	return map[string]lookupFixture{
+		"bunk_plans": {
+			writes: "bunk_plans", links: []string{"bunk", "session"},
+			build: func(t *testing.T) (core.App, fakeCampMinder) {
+				app := newBunkPlansApp(t)
+				saveRecord(t, app, "camp_sessions", map[string]any{
+					"cm_id": 5601, "year": quietTestYear, "session_type": sessionTypeMain,
+				})
+				for _, bunk := range []int{7101, 7102} {
+					saveRecord(t, app, "bunks", map[string]any{"cm_id": bunk, "year": quietTestYear, "name": "B-1"})
+				}
+				return app, fakeCampMinder{"bunks/plans": {{
+					"ID": 8101, "Name": "Plan", "IsActive": true, "BunkIDs": []int{7101, 7102}, "SessionIDs": []int{5601},
+				}}}
+			},
+			service: newQuietBunkPlans,
+		},
+		attendeesCollection: {
+			writes: attendeesCollection, links: []string{"person", "session"},
+			build: func(t *testing.T) (core.App, fakeCampMinder) {
+				app := storedAttendees(t, 0)
+				answers := make([]map[string]any, 0, 2)
+				for _, person := range []int{9300001, 9300002} {
+					saveRecord(t, app, "persons", map[string]any{"cm_id": person, "year": quietTestYear})
+					answers = append(answers, map[string]any{
+						"PersonID": person, "SessionProgramStatus": []map[string]any{{"SessionID": 5601, "StatusID": 2}},
+					})
+				}
+				return app, fakeCampMinder{"sessions/attendees": answers}
+			},
+			service: newQuietAttendees,
+		},
+		"bunk_assignments": {
+			writes: "bunk_assignments", links: []string{"person", "session", "bunk", "bunk_plan"},
+			build: func(t *testing.T) (core.App, fakeCampMinder) {
+				app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
+				t.Cleanup(app.Cleanup)
+				session := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 5601, "year": quietTestYear})
+				bunk := saveRecord(t, app, "bunks", map[string]any{"cm_id": 7101, "year": quietTestYear})
+				saveRecord(t, app, "bunk_plans", map[string]any{
+					"cm_id": 8101, "bunk": bunk, "session": session, "year": quietTestYear,
+				})
+				for _, person := range []int{9300001, 9300002} {
+					saveRecord(t, app, "persons", map[string]any{"cm_id": person, "year": quietTestYear})
+					saveRecord(t, app, attendeesCollection, map[string]any{
+						"person_id": person, "session": session, "status_id": 2, "year": quietTestYear,
+					})
+				}
+				return app, fakeCampMinder{"bunks/assignments": {{
+					"BunkID": 7101, "BunkPlanID": 8101,
+					"Assignments": []map[string]any{{"ID": 8201, "PersonID": 9300001}, {"ID": 8202, "PersonID": 9300002}},
+				}}}
+			},
+			service: func(app core.App, t *testing.T) quietSync {
+				return NewBunkAssignmentsSync(app, newTestCampMinderClient(t, quietTestYear))
+			},
+		},
+	}
+}
+
+// A row is linked by looking up each thing CampMinder names. A lookup that failed was taken for "Kindred
+// has no such row": the new row was left out, or stored without the link, in a run that said success.
+// Now that row is left out, the other one is written, and the run is failed and names the table.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestAFailedLookupIsNotAMissingRow(t *testing.T) {
+	fixtures := lookupFixtures()
+	for _, tc := range []struct {
+		job   string
+		reads string
+		nth   int // which of the job's lookups in that table
+	}{
+		{"bunk_plans", "bunks", 1},
+		{"bunk_plans", "camp_sessions", 1},
+		{attendeesCollection, "camp_sessions", 1},
+		{attendeesCollection, "persons", 1},
+		{"bunk_assignments", "persons", 1},
+		{"bunk_assignments", "camp_sessions", 1},
+		{"bunk_assignments", "bunks", 1},
+		{"bunk_assignments", "bunks", 2}, // the bunk and the session again, to find the plan
+		{"bunk_assignments", "camp_sessions", 2},
+		{"bunk_assignments", "bunk_plans", 1},
+	} {
+		t.Run(fmt.Sprintf("%s, lookup %d in %s", tc.job, tc.nth, tc.reads), func(t *testing.T) {
+			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+			fixture := fixtures[tc.job]
+			app, replies := fixture.build(t)
+			serveCampMinder(t, replies)
+			lookups := 0
+			failing := &failingReadApp{App: app, fail: func(collection, filter, _ string) bool {
+				if collection != tc.reads || !strings.HasPrefix(filter, "cm_id = ") {
+					return false
+				}
+				lookups++
+				return lookups == tc.nth
+			}}
+			service := fixture.service(failing, t)
+			linked := strings.Join(fixture.links, " != '' && ") + " != ''"
+
+			status := quietVerdict(service)
+
+			if failing.refused != 1 {
+				t.Fatalf("%d lookups were refused, want 1", failing.refused)
+			}
+			if all, whole := countRows(t, app, fixture.writes, "id != ''"),
+				countRows(t, app, fixture.writes, linked); all != 1 || whole != 1 {
+				t.Errorf("%d rows stored, %d with every link; want the other row and nothing else", all, whole)
+			}
+			if status.Status != statusFailed || !strings.Contains(status.Error, tc.reads) ||
+				!strings.Contains(status.Error, "database is locked") {
+				t.Errorf("status = %q, error = %q; want %q, naming the read of %s that failed",
+					status.Status, status.Error, statusFailed, tc.reads)
+			}
+			if stats := service.GetStats(); stats.Errors != 1 || stats.Skipped != 0 {
+				t.Errorf("errors = %d, skipped = %d; want 1 and 0", stats.Errors, stats.Skipped)
+			}
+
+			// The server keeps one instance for every run: the next one writes the row, and is not failed.
+			if status := quietVerdict(service); status.Status != statusSuccess {
+				t.Errorf("the next run: status = %q, error = %q", status.Status, status.Error)
+			}
+			if n := countRows(t, app, fixture.writes, linked); n != 2 {
+				t.Errorf("%d whole rows after the next run, want 2", n)
+			}
+		})
+	}
+}
+
+// What a run does when the thing a row links to is truly not there. The run's own lists still have it,
+// as when it is deleted meanwhile: a row whose bunk or session was already gone is left out earlier.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestAMissingRowGoesOnAsBefore(t *testing.T) {
+	fixtures := lookupFixtures()
+	for _, tc := range []struct {
+		job, missing string
+		cmID         int
+		rows         int // stored, of the two sent
+		status       string
+		error        string
+		stats        Stats
+	}{
+		{"bunk_plans", "bunks", 7101, 1, statusSuccess, "", Stats{Created: 1, Skipped: 1}},
+		{"bunk_plans", "camp_sessions", 5601, 0, statusSuccess, "", Stats{Skipped: 2}},
+		{attendeesCollection, "camp_sessions", 5601, 0, statusFailed, "2 database operations failed", Stats{Errors: 2}},
+		{attendeesCollection, "persons", 9300001, 2, statusSuccess, "", Stats{Created: 2}},
+		{"bunk_assignments", "persons", 9300001, 1, statusSuccess, "", Stats{Created: 1, Rejected: 1}},
+		{"bunk_assignments", "camp_sessions", 5601, 0, statusFailed, "2 database operations failed", Stats{Errors: 2}},
+		{"bunk_assignments", "bunks", 7101, 0, statusFailed, "2 database operations failed", Stats{Errors: 2}},
+		{"bunk_assignments", "bunk_plans", 8101, 2, statusSuccess, "", Stats{Created: 2}},
+	} {
+		t.Run(fmt.Sprintf("%s without its row in %s", tc.job, tc.missing), func(t *testing.T) {
+			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+			fixture := fixtures[tc.job]
+			app, replies := fixture.build(t)
+			serveCampMinder(t, replies)
+			gone := &absentRowApp{App: app, collection: tc.missing, filter: fmt.Sprintf("cm_id = %d &&", tc.cmID)}
+			service := fixture.service(gone, t)
+
+			status := quietVerdict(service)
+
+			if gone.asked == 0 {
+				t.Fatal("the missing row was never looked up")
+			}
+			if n := countRows(t, app, fixture.writes, "id != ''"); n != tc.rows {
+				t.Errorf("%d rows stored, want %d", n, tc.rows)
+			}
+			if status.Status != tc.status || status.Error != tc.error {
+				t.Errorf("status = %q, error = %q; want %q, %q", status.Status, status.Error, tc.status, tc.error)
+			}
+			stats := service.GetStats()
+			got := Stats{
+				Created: stats.Created, Skipped: stats.Skipped, Errors: stats.Errors, Rejected: stats.Rejected,
+			}
+			if fmt.Sprint(got) != fmt.Sprint(tc.stats) {
+				t.Errorf("counts = %+v, want %+v", got, tc.stats)
+			}
+		})
+	}
+}
+
+// absentRowApp finds nothing in collection when asked with a filter that starts like filter.
+type absentRowApp struct {
+	core.App
+	collection, filter string
+	asked              int
+}
+
+func (a *absentRowApp) FindRecordsByFilter(
+	collection any, filter, sort string, limit, offset int, params ...dbx.Params,
+) ([]*core.Record, error) {
+	if collection == a.collection && strings.HasPrefix(filter, a.filter) {
+		a.asked++
+		return nil, nil
+	}
+	//nolint:wrapcheck // a stand-in
+	return a.App.FindRecordsByFilter(collection, filter, sort, limit, offset, params...)
+}
+
+// One plan is a row for each of its bunks. When the first of them failed, the rest were never marked
+// as sent by CampMinder, and the sweep deleted their stored rows.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestAFailedRowLeavesTheRestOfItsPlanStored(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		broke func(app core.App) core.App
+	}{
+		{"the save", func(app core.App) core.App {
+			first := true
+			app.OnRecordUpdate("bunk_plans").BindFunc(func(e *core.RecordEvent) error {
+				if first {
+					first = false
+					return errors.New("disk full")
+				}
+				return e.Next()
+			})
+			return app
+		}},
+		{"the lookup", func(app core.App) core.App {
+			first := true
+			return &failingReadApp{App: app, fail: func(collection, filter, _ string) bool {
+				refuse := first && collection == "bunks" && strings.HasPrefix(filter, "cm_id = ")
+				if refuse {
+					first = false
+				}
+				return refuse
+			}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+			app, replies := lookupFixtures()["bunk_plans"].build(t)
+			serveCampMinder(t, replies)
+			if status := quietVerdict(newQuietBunkPlans(app, t)); status.Status != statusSuccess {
+				t.Fatalf("the first run: status = %q, error = %q", status.Status, status.Error)
+			}
+			replies["bunks/plans"][0]["Name"] = "Plan, renamed"
+
+			status := quietVerdict(newQuietBunkPlans(tc.broke(app), t))
+
+			if status.Status != statusFailed {
+				t.Errorf("status = %q, want %q", status.Status, statusFailed)
+			}
+			if n := countRows(t, app, "bunk_plans", "id != ''"); n != 2 {
+				t.Errorf("%d rows left of 2: CampMinder still sends both", n)
+			}
+			if n := countRows(t, app, "bunk_plans", "name = 'Plan, renamed'"); n != 1 {
+				t.Errorf("%d rows renamed, want the one that did not fail", n)
+			}
+		})
+	}
+}
+
+// The server keeps one bunk plans job for every run. An all-gender bunk goes to the first all-gender
+// session of its plan, so one deleted since the last run held the bunk, and the live one got no row.
+//
+// Not parallel: t.Setenv for the client and the season, and serveCampMinder swaps a global.
+func TestADeletedSessionIsForgottenByTheNextBunkPlansRun(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", fmt.Sprint(quietTestYear))
+	app := newBunkPlansApp(t)
+	saveRecord(t, app, "bunks", map[string]any{"cm_id": 7101, "year": quietTestYear, "name": "AG-8"})
+	for _, session := range []int{5601, 5602} {
+		saveRecord(t, app, "camp_sessions", map[string]any{
+			"cm_id": session, "year": quietTestYear, "session_type": "ag",
+		})
+	}
+	serveCampMinder(t, fakeCampMinder{"bunks/plans": {{
+		"ID": 8101, "Name": "Plan", "IsActive": true, "BunkIDs": []int{7101}, "SessionIDs": []int{5601, 5602},
+	}}})
+	service := newQuietBunkPlans(app, t)
+	if status := quietVerdict(service); status.Status != statusSuccess {
+		t.Fatalf("the first run: status = %q, error = %q", status.Status, status.Error)
+	}
+	if n := countRows(t, app, "bunk_plans", "session.cm_id = 5601"); n != 1 {
+		t.Fatalf("%d rows for the first session, want 1", n)
+	}
+	session, err := app.FindFirstRecordByFilter("camp_sessions", "cm_id = 5601")
+	if err != nil {
+		t.Fatalf("find the session: %v", err)
+	}
+	if err := app.Delete(session); err != nil {
+		t.Fatalf("delete the session: %v", err)
+	}
+
+	status := quietVerdict(service)
+
+	if status.Status != statusSuccess {
+		t.Errorf("status = %q, error = %q", status.Status, status.Error)
+	}
+	if n := countRows(t, app, "bunk_plans", "session.cm_id = 5602"); n != 1 {
+		t.Errorf("%d rows for the session that is left, want 1", n)
+	}
+}

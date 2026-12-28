@@ -32,6 +32,10 @@ import (
 // deliberately wraps errRejectedRecord.
 var errRejectedRecord = errors.New("record rejected")
 
+// errRelationNotFound marks a required link whose row Kindred does not have. Any other error from
+// PopulateRelations is a failed read, which says nothing about whether the row exists.
+var errRelationNotFound = errors.New("relation not found")
+
 // RelationConfig defines configuration for populating a relation field
 type RelationConfig struct {
 	FieldName  string // The field name in the record (e.g., "person", "session")
@@ -70,6 +74,7 @@ type BaseSyncService struct {
 	App            core.App
 	Client         *campminder.Client
 	Stats          Stats
+	failedLookup   error           // The run's first failed LookupRelation or LookupBunkPlan (failedRunError)
 	SyncSuccessful bool            // Track if the main sync operation succeeded
 	ProcessedKeys  map[string]bool // Track processed composite keys for orphan detection
 	FieldDiffStats map[string]int  // Track which fields cause updates (for debugging)
@@ -1757,10 +1762,12 @@ func (b *BaseSyncService) ParseRateLimitWait(message string) time.Duration {
 	return 60 * time.Second
 }
 
-// LookupRelation finds a record by CampMinder ID and returns its PocketBase ID
-func (b *BaseSyncService) LookupRelation(collection string, cmID int, fieldName string) (string, bool) {
+// LookupRelation finds a record by CampMinder ID and returns its PocketBase ID.
+// An error is a failed read, which says nothing about whether the record exists: the caller must
+// not write the row without the link. The first one is kept, and failedRunError names it.
+func (b *BaseSyncService) LookupRelation(collection string, cmID int) (pbID string, found bool, err error) {
 	if cmID == 0 {
-		return "", false
+		return "", false, nil
 	}
 
 	// Start with cm_id filter
@@ -1784,15 +1791,36 @@ func (b *BaseSyncService) LookupRelation(collection string, cmID int, fieldName 
 
 	records, err := b.App.FindRecordsByFilter(collection, filter, "", 1, 0)
 	if err != nil {
-		slog.Error("Error looking up relation", "field", fieldName, "error", err)
-		return "", false
+		return "", false, b.lookupFailed(collection, cmID, err)
 	}
 
 	if len(records) == 0 {
-		return "", false
+		return "", false, nil
 	}
 
-	return records[0].Id, true
+	return records[0].Id, true, nil
+}
+
+// lookupFailed names a failed lookup, and keeps the run's first one for failedRunError.
+func (b *BaseSyncService) lookupFailed(collection string, cmID int, err error) error {
+	err = fmt.Errorf("looking up %s %d: %w", collection, cmID, err)
+	if b.failedLookup == nil {
+		b.failedLookup = err
+	}
+	return err
+}
+
+// failedRunError is what a run that has written its rows returns: sweepErr, and before it the first
+// lookup that failed. The counted errors alone fail the run too, but do not say which table it was.
+func (b *BaseSyncService) failedRunError(sweepErr error) error {
+	if b.failedLookup == nil {
+		return sweepErr
+	}
+	err := fmt.Errorf("%d database operations failed; the first failed read: %w", b.Stats.Errors, b.failedLookup)
+	if sweepErr != nil {
+		err = fmt.Errorf("%w; %w", err, sweepErr)
+	}
+	return err
 }
 
 // LookupCMIDByPBID finds a record by PocketBase ID and returns its CampMinder ID
@@ -1851,13 +1879,17 @@ func (b *BaseSyncService) BuildRecordCMIDMappings(
 	return mappings, nil
 }
 
-// PopulateRelations populates multiple relation fields in recordData
+// PopulateRelations populates multiple relation fields in recordData. A missing row is skipped, or is
+// errRelationNotFound where the link is required. A failed read is an error for either.
 func (b *BaseSyncService) PopulateRelations(recordData map[string]any, relations []RelationConfig) error {
 	for _, rel := range relations {
-		pbID, found := b.LookupRelation(rel.Collection, rel.CMID, rel.FieldName)
+		pbID, found, err := b.LookupRelation(rel.Collection, rel.CMID)
+		if err != nil {
+			return err
+		}
 		if !found {
 			if rel.Required {
-				return fmt.Errorf("required %s relation not found for cm_id %d", rel.FieldName, rel.CMID)
+				return fmt.Errorf("required %s %w for cm_id %d", rel.FieldName, errRelationNotFound, rel.CMID)
 			}
 			// Optional relation not found, skip it
 			continue
@@ -1904,22 +1936,23 @@ func (b *BaseSyncService) LoadValidCMIDs(collection string) (map[int]bool, error
 }
 
 // LookupBunkPlan finds a specific bunk plan by plan CM ID, bunk CM ID, and session CM ID
-// This is needed because bunk plans can have non-unique CM IDs (one plan applies to multiple bunks)
-func (b *BaseSyncService) LookupBunkPlan(planCMID, bunkCMID, sessionCMID int) (string, bool) {
+// This is needed because bunk plans can have non-unique CM IDs (one plan applies to multiple bunks).
+// An error is a failed read, as in LookupRelation.
+func (b *BaseSyncService) LookupBunkPlan(planCMID, bunkCMID, sessionCMID int) (pbID string, found bool, err error) {
 	if planCMID == 0 || bunkCMID == 0 || sessionCMID == 0 {
-		return "", false
+		return "", false, nil
 	}
 
 	// First, get the bunk PocketBase ID
-	bunkPBID, found := b.LookupRelation("bunks", bunkCMID, "bunk")
-	if !found {
-		return "", false
+	bunkPBID, found, err := b.LookupRelation("bunks", bunkCMID)
+	if err != nil || !found {
+		return "", false, err
 	}
 
 	// Then, get the session PocketBase ID
-	sessionPBID, found := b.LookupRelation("camp_sessions", sessionCMID, "session")
-	if !found {
-		return "", false
+	sessionPBID, found, err := b.LookupRelation("camp_sessions", sessionCMID)
+	if err != nil || !found {
+		return "", false, err
 	}
 
 	// Now find the specific bunk plan with all three criteria including year
@@ -1931,15 +1964,14 @@ func (b *BaseSyncService) LookupBunkPlan(planCMID, bunkCMID, sessionCMID int) (s
 	records, err := b.App.FindRecordsByFilter("bunk_plans", filter, "", 1, 0,
 		dbx.Params{"bunk": bunkPBID, "session": sessionPBID})
 	if err != nil {
-		slog.Error("Error looking up bunk plan relation", "error", err)
-		return "", false
+		return "", false, b.lookupFailed("bunk_plans", planCMID, err)
 	}
 
 	if len(records) == 0 {
-		return "", false
+		return "", false, nil
 	}
 
-	return records[0].Id, true
+	return records[0].Id, true, nil
 }
 
 // LogFieldDiffSummary logs a summary of which fields caused updates (for idempotency debugging)

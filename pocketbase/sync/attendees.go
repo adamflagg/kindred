@@ -76,6 +76,7 @@ func (s *AttendeesSync) SetDryRun(dryRun bool) {
 func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncStart(serviceNameAttendees)
 	s.Stats = Stats{}                 // Reset stats
+	s.failedLookup = nil              // Reset the failed lookup the run names
 	s.SyncSuccessful = false          // Reset sync status
 	s.ClearProcessedKeys()            // Reset processed tracking
 	s.DuplicateSessionEnrollments = 0 // Reset kindred#2263 observation counter
@@ -178,7 +179,7 @@ func (s *AttendeesSync) Sync(ctx context.Context) error {
 	s.LogSyncComplete("Attendees",
 		fmt.Sprintf("duplicate_session_enrollments=%d", s.DuplicateSessionEnrollments))
 
-	return wrapOrphanSweepError(sweepErr)
+	return s.failedRunError(wrapOrphanSweepError(sweepErr))
 }
 
 // loadSessionIDs loads all session CampMinder IDs for validation
