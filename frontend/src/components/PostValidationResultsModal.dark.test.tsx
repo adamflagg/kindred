@@ -406,6 +406,29 @@ describe('Check Bunking, the top of the window', () => {
     }
   )
 
+  // The owner, Dec 28 (question 282): "100%" ran into the ring. One size for every number, so 100% is not the smallest.
+  it.each([
+    [0, '0%'],
+    [0.48, '48%'],
+    [0.99, '99%'],
+    [1, '100%'],
+  ])(
+    'writes a rate of %s in the ring at the one smaller size, up into the middle',
+    (rate, words) => {
+      head(rate, [], without(0))
+      const number = within(ring()).getByText(words)
+      expect(number).toHaveClass('text-2xl')
+      expect(number.parentElement).toHaveClass('-translate-y-px')
+    }
+  )
+
+  it('writes the dash at that size too, further up: it has no ink above its line', () => {
+    head(0, [], nothingCounts('none_count', 0))
+    const dash = within(ring()).getByText('—')
+    expect(dash).toHaveClass('text-2xl')
+    expect(dash.parentElement).toHaveClass('-translate-y-1.5')
+  })
+
   // The server leaves a request out of the totals while its camper has no cabin.
   it('keeps the true 0% of an empty plan whose campers have requests that count', () => {
     const top = head(0, [], nothingCounts('scored', 50))

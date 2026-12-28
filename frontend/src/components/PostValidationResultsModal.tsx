@@ -414,9 +414,11 @@ function SatisfactionRing({ rate, size = 120 }: { rate: number | null; size?: nu
           />
         )}
       </svg>
-      {/* Center content */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`font-display text-3xl font-bold ${colors.text}`}>
+      {/* Center content, moved up so that what is drawn sits in the middle. "100%" must fit the 78px hole. */}
+      <div
+        className={`absolute inset-0 flex flex-col items-center justify-center ${rate === null ? '-translate-y-1.5' : '-translate-y-px'}`}
+      >
+        <span className={`font-display text-2xl font-bold ${colors.text}`}>
           {rate === null ? '—' : `${String(Math.round(rate * 100))}%`}
         </span>
         <span className={KIT_SMALL}>satisfied</span>

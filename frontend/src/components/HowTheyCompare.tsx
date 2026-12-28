@@ -41,7 +41,7 @@ export interface HowTheyCompareProps {
   sayMoves: boolean
 }
 
-/** One side's share: the percentage, and the counts behind it. */
+/** One side's share: the percentage, and the counts behind it. Of 0 it is no share: a dash, not a bad 0%. */
 interface Share {
   percent: number
   met: number
@@ -95,11 +95,17 @@ function ShareRow({
   const a = after ? share(after) : null
   const counts = (side: Share | null, what = '') =>
     side ? `${String(side.met)} of ${String(side.of)}${what}` : 'not available'
+  const shown = (side: Share | null) =>
+    side && side.of > 0 ? (
+      `${String(side.percent)}%`
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    )
   return (
     <BeforeAfterRow
       label={label}
-      before={b ? `${String(b.percent)}%` : '—'}
-      after={a ? `${String(a.percent)}%` : '—'}
+      before={shown(b)}
+      after={shown(a)}
       change={a && b && a.of > 0 && b.of > 0 ? changeOf(b.percent, a.percent, true) : undefined}
       detail={`${counts(b)} before, ${counts(a, unit)} after`}
       testId={testId}

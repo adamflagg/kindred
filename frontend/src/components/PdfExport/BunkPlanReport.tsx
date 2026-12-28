@@ -223,11 +223,14 @@ export function BunkPlanReport({
     checked.impossibilityReport
   )
   const placedRows = placedByAreaRows(statistics)
-  const mpRate = nothingToScore(statistics)
-    ? undefined
-    : statistics.material_parent_request_satisfaction_rate
-  const mpRateColor = mpRate === undefined ? STONE_600 : coverageColor(mpRate)
   const mpTotal = statistics.material_parent_requests ?? 0
+  // When staff's count is 0 too, the campers who asked have no cabin yet, and that 0% is real.
+  const onlyStaffAsked = mpTotal === 0 && (statistics.staff_requests ?? 0) > 0
+  const mpRate =
+    nothingToScore(statistics) || onlyStaffAsked
+      ? undefined
+      : statistics.material_parent_request_satisfaction_rate
+  const mpRateColor = mpRate === undefined ? STONE_600 : coverageColor(mpRate)
   const mpSatisfied = statistics.satisfied_material_parent_requests ?? 0
 
   const generatedAt = formatDateLook(new Date(), 'usLongMonthDayYear')

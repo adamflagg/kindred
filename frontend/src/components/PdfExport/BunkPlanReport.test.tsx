@@ -183,13 +183,16 @@ describe('BunkPlanReport (PDF)', () => {
   })
 
   // The owner, Dec 27 (questions 264 and 274): no request counts, so there is no rate, and 0% would be false.
+  // Requests that count while their campers have no cabin yet are in no total: that plan keeps its 0%.
   it.each([
-    ['no_requests', 0, '—', '0%'],
-    ['none_count', 0, '—', '0%'],
-    ['scored', 4, '0%', 'SUMMARY—'],
+    ['no_requests', 0, 0, '—', '0%'],
+    ['none_count', 0, 0, '—', '0%'],
+    ['scored', 0, 3, '—', '0%'],
+    ['scored', 0, 0, '0%', 'SUMMARY—'],
+    ['scored', 4, 3, '0%', 'SUMMARY—'],
   ])(
-    'shows a plan that is %s, with %i requests to meet, as %s',
-    async (score, of, shown, not) => {
+    'shows a plan that is %s, with %i family and %i staff requests to meet, as %s',
+    async (score, of, staff, shown, not) => {
       const [cover = ''] = await pagesOf(
         <BunkPlanReport
           sessionName="Session 2"
@@ -197,6 +200,8 @@ describe('BunkPlanReport (PDF)', () => {
           plannerName="Staff Member"
           statistics={makeStats({
             request_score: score,
+            total_requests: of + staff,
+            staff_requests: staff,
             material_parent_requests: of,
             satisfied_material_parent_requests: 0,
             material_parent_request_satisfaction_rate: 0,
