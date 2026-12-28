@@ -495,7 +495,7 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
         mp_campers_entirely_impossible: [
           {
             cm_id: 1,
-            name: 'Emma Johnson',
+            name: 'Pilar Birdsong',
             grade: 4,
             gender: 'F',
             session_cm_id: 10,
@@ -506,7 +506,7 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
         ],
         impossible_requests_met: ['r1'],
       })
-      const report = _report({ flat: [wish('r1', 1, 'Emma Johnson', 'bunk_request_form')] })
+      const report = _report({ flat: [wish('r1', 1, 'Pilar Birdsong', 'bunk_request_form')] })
       expect(buildFamilyRows(stats, report)).toEqual([])
     })
 
@@ -515,7 +515,7 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
         mp_campers_entirely_impossible: [],
         impossible_requests_met: ['r1'],
       })
-      const report = _report({ flat: [wish('r1', 2, 'Olivia Chen', 'bunk_request_form')] })
+      const report = _report({ flat: [wish('r1', 2, 'Quiana Voss', 'bunk_request_form')] })
       expect(buildFamilyRows(stats, report)).toEqual([])
     })
 
@@ -526,9 +526,9 @@ describe('buildFamilyRows — #1717 pre-check impossibility fold-in', () => {
       })
       const report = _report({
         flat: [
-          wish('r1', 2, 'Olivia Chen', 'bunk_request_form'),
+          wish('r1', 2, 'Quiana Voss', 'bunk_request_form'),
           {
-            ...wish('r2', 2, 'Olivia Chen', 'bunk_request_form'),
+            ...wish('r2', 2, 'Quiana Voss', 'bunk_request_form'),
             reason_code: 'target_not_in_solver',
           },
         ],

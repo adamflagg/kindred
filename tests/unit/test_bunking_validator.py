@@ -3694,13 +3694,13 @@ def test_validated_at_carries_its_utc_offset() -> None:
 
 @pytest.mark.parametrize("source_field", ["bunk_request_form", "bunking_notes"])
 def test_only_the_impossible_requests_the_plan_met_are_listed(source_field: str) -> None:
-    """Emma's 'older' was called impossible and her cabin meets it; Liam's was too, and his cabin of younger campers
+    """Pilar's 'older' was called impossible and her cabin meets it; Tariq's was too, and his cabin of younger campers
     does not. A met request nobody called impossible is not listed."""
     persons = [
-        MockPerson(campminder_id="1000001", name="Emma Johnson", grade=10, gender="F"),
-        MockPerson(campminder_id="1000002", name="Olivia Chen", grade=10, gender="F"),
-        MockPerson(campminder_id="1000003", name="Liam Garcia", grade=10, gender="M"),
-        MockPerson(campminder_id="1000004", name="Noah Davis", grade=8, gender="M"),
+        MockPerson(campminder_id="1000001", name="Pilar Birdsong", grade=10, gender="F"),
+        MockPerson(campminder_id="1000002", name="Quiana Voss", grade=10, gender="F"),
+        MockPerson(campminder_id="1000003", name="Tariq Castellanos", grade=10, gender="M"),
+        MockPerson(campminder_id="1000004", name="Jasper Delacroix", grade=8, gender="M"),
     ]
     assignments = [
         _mock_assignment("1000001", "2000001"),
