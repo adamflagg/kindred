@@ -383,6 +383,7 @@ It equals a run's `objective_value` when the run placed everyone within its rule
 - The run stopped at its time limit (`status` is not `OPTIMAL`). It can then still carry an age charge its placement doesn't call for.
 - The run kept some cabins locked. Its value covers only the other cabins.
 - The session has one cabin. The run has no `objective_value`.
+- An all-gender cabin is planned for two all-gender sessions, and a camper of one asks not to bunk with a camper of the other. The run counts that as met; the score counts it as missed, since they share the cabin.
 
 A placement made by hand can break a rule the solver never breaks, such as cabin capacity or grade spread. The score charges nothing for that: use `POST /api/validate-bunking` to find it.
 

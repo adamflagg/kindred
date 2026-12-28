@@ -547,9 +547,10 @@ def _soft_rules(
         regression_penalty = config.get_constraint("level_progression", "no_regression_penalty", default=800)
         levels = get_level_order()
         last_bunk = {record.person_cm_id: record.bunk_name for record in solver_input.historical_bunking}
-        bunk_by_cm_id = {b.campminder_id: b for b in solver_input.bunks}
+        # By session too: an all-gender cabin planned under two sessions is in ``bunks`` once for each.
+        bunk_by_plan = {(b.campminder_id, b.session_cm_id): b for b in solver_input.bunks}
         for person in solver_input.persons:
-            bunk_now = bunk_by_cm_id.get(assignments.get(person.campminder_person_id, 0))
+            bunk_now = bunk_by_plan.get((assignments.get(person.campminder_person_id, 0), person.session_cm_id))
             if bunk_now is None or not is_eligible_for_bunk(person, bunk_now):
                 continue
             before = levels.get(extract_bunk_level(last_bunk.get(person.campminder_person_id, "")) or "")
@@ -570,6 +571,8 @@ def evaluate_solver_input(solver_input: DirectSolverInput, config: ConfigLoader 
     up), which it adds only when no placement within its rules exists.
     """
     config = config or ConfigLoader.get_instance()
+    # In the solver's order: of two cabins on one level, the list order says which is the edge.
+    solver_input = solver_input.model_copy(update={"bunks": sorted(solver_input.bunks, key=lambda b: b.name)})
     assignments = {a.person_cm_id: a.bunk_cm_id for a in solver_input.existing_assignments}
     impossible_ids = {item.request_id for item in validate_impossibility(solver_input, config).flat}
     roster = {p.campminder_person_id for p in solver_input.persons}

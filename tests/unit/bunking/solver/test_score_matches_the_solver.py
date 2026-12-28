@@ -297,6 +297,32 @@ def test_a_step_down_from_last_years_cabin_is_charged(monkeypatch: pytest.Monkey
     assert score.penalties["level_regression"] == 800
 
 
+def test_a_step_down_counts_in_an_all_gender_cabin_planned_for_two_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Such a cabin is in the input once per session; each camper is judged by the entry of their own."""
+    other_ag = AG_SESSION + 1
+    session = _session(
+        historical_bunking=[HistoricalBunkingRecord(person_cm_id=201, bunk_name="B-9", year=2025)]  # now in AG-8: down
+    )
+    session.bunks.append(create_bunk(AG, "AG-8", "Mixed", session_cm_id=other_ag))
+    session.persons[-1] = _person(AG_CAMPERS[-1], "M", 7, other_ag)
+
+    _, score = _compare(monkeypatch, session)
+
+    assert score.penalties["level_regression"] == 800
+
+
+def test_cabins_of_one_level_are_ordered_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2A is the low edge and 2B the high one, whichever PocketBase lists first."""
+    session = _session()
+    session.persons[:19] = [_person(n, "M", 5 if n <= 3 else 6) for n in BOYS]
+    session.bunks[:2] = [create_bunk(B2, "B-2B", "M"), create_bunk(B1, "B-2A", "M")]
+
+    _, score = _compare(monkeypatch, session, _by_grade())
+
+    # B-2A is mostly grade 6, but only three campers are in grade 5: the low edge is let off for that.
+    assert "grade_ratio" not in score.penalties
+
+
 def test_a_cabin_close_in_age_earns_the_bonus(monkeypatch: pytest.MonkeyPatch) -> None:
     config = MinimalConfigLoader(
         {"constraint.cabin_minimum_occupancy.penalty": 50, "constraint.age_spread.preferred_bonus": 30}
