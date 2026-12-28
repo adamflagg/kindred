@@ -11847,6 +11847,28 @@ class TestANicknameThatHoldsTheLastName:
         assert await self._guest_name(first, last, preferred) == shown
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("first", "last", "preferred", "nickname"),
+        [
+            ("Marcus", "Adeyemi", "Adeyemi", ""),  # nothing left to put between the names
+            ("Theodore", "Winterbourne", "Teddy winterbourne ", "Teddy"),
+            ("Pieter", "Van Der Zwaan", "Piet van der Zwaan", "Piet"),
+            ("Theodore", "Winterbourne", "Teddy", "Teddy"),
+            ("Bruno", "Rook", "Brook", "Brook"),
+        ],
+    )
+    async def test_the_side_panels_nickname_leaves_the_last_name_out(
+        self, first: str, last: str, preferred: str, nickname: str
+    ) -> None:
+        """The panel's heading prints first name, nickname in quotes, last name."""
+        guest = _guest(first=first, last=last)
+        guest.expand["person"].preferred_name = preferred
+        repo = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[guest])
+        identity = (await LodgingRosterService(repo).build_roster(2026, 1000002)).parties[0].guest
+        assert identity is not None
+        assert (identity.first_name, identity.preferred_name, identity.last_name) == (first, nickname, last)
+
+    @pytest.mark.asyncio
     async def test_a_household_card_writes_the_shared_last_name_once(self) -> None:
         repo = _repo(
             fetch_session=FAMILY_SESSION,
