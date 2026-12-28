@@ -8,7 +8,7 @@ import { FoldPanel, FoldToggle } from '../../../kit/FoldRow'
 import { AidOnNoRequestPanel } from '../intake/AidOnNoRequestPanel'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { TABLE_CARD } from '../../../kit/kitStyles'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { SectionHead } from '../../../kit/SectionHead'
 import { noteMark } from './BudgetCard'
 import {
@@ -191,7 +191,10 @@ function BelowTable({
                   className={GRID.tdNum}
                   title={line.key === 'held' && !unrecorded ? HELD_UNKNOWN : undefined}
                 >
-                  {line.amount === null ? '—' : formatMoney(line.amount)}
+                  {/* CampMinder's own figure keeps its cents, as the lines it opens onto do. */}
+                  {line.amount === null
+                    ? '—'
+                    : (line.key === CM_LINE ? formatExactMoney : formatMoney)(line.amount)}
                 </td>
                 <td className={GRID.td}>
                   <span title={line.title ?? undefined}>{line.note}</span>
