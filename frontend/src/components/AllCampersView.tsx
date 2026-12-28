@@ -229,7 +229,7 @@ export default function AllCampersView() {
   }
 
   // Fetch bunks for filtering
-  const { data: bunksData } = useQuery({
+  const { data: bunksData, isLoading: bunksLoading } = useQuery({
     queryKey: ['all-bunks-with-plans', currentYear],
     queryFn: () => fetchBunksWithPlansForYear(currentYear),
     enabled: allSessions.length > 0,
@@ -241,7 +241,7 @@ export default function AllCampersView() {
   }, [bunksData, allSessions])
 
   // By type as well as by plan: CampMinder also plans a Quest's trips and a teen program's group, which are not cabins.
-  // Until the plans load, or if they fail to, every camp session counts, so nobody who needs a cabin is left out.
+  // If the plans fail to load, every camp session counts, so nobody who needs a cabin is left out.
   const cabinSessionCmIds = useMemo(() => {
     const planned = bunksData && new Set(bunksData.bunkPlans.map((plan) => plan.session))
     return new Set(
@@ -401,8 +401,9 @@ export default function AllCampersView() {
     teenSessions,
   ])
 
-  // No figure until the list can be shown, never 0
-  const listPending = isLoading || sessionsPending || waitingFor !== null
+  // No figure until the list can be shown, never 0. The cabins say who is unassigned, and carry a picked cabin over
+  // to another season.
+  const listPending = isLoading || sessionsPending || bunksLoading || waitingFor !== null
 
   // The same rule as the Unassigned pick, so the count and the list agree
   const unassignedCount = mergedCampers.filter((camper) =>
@@ -694,11 +695,15 @@ export default function AllCampersView() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors dark:text-stone-100"
+                              title={camper.name}
                             >
                               {camper.name}
                             </Link>
                             {nickname && (
-                              <span className="truncate text-sm text-stone-400 dark:text-stone-500">
+                              <span
+                                className="truncate text-sm text-stone-400 dark:text-stone-500"
+                                title={nickname}
+                              >
                                 "{nickname}"
                               </span>
                             )}

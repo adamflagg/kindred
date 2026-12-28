@@ -25,7 +25,7 @@ import {
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
 import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
-import { distinctNickname } from '../../utils/nickname'
+import { distinctNickname, withoutQuotes } from '../../utils/nickname'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
@@ -353,7 +353,7 @@ export function DrillDownModal({
             getSessionDisplay(a),
             isDefaultLayout ? null : getEnrolledDisplay(a),
           ],
-          searchTerm
+          withoutQuotes(searchTerm)
         )
       ),
     [rows, searchTerm, isDefaultLayout]

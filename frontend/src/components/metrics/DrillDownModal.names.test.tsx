@@ -60,6 +60,14 @@ it('cuts the name alone, with the R beside it and the whole name in the title', 
   expect(name.closest('td')).toHaveAttribute('title', 'Christopher Winterbourne-Ravenscroft')
 })
 
+it('finds a camper by a name copied from a camper list, quotes and all', () => {
+  open('Theodore', 'Winterbourne', 'Teddy')
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Theodore "Teddy" Winterbourne' },
+  })
+  expect(screen.getByRole('link')).toHaveTextContent('Teddy Winterbourne')
+})
+
 it.each([
   [
     'the nickname in place of the first name',

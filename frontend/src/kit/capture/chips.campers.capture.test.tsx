@@ -78,7 +78,7 @@ const CAMPERS: Camper[] = SESSIONS.map((s, i) => {
   const bunk = BUNK_NAMES[i % BUNK_NAMES.length]
   return {
     id: `${100 + i}:${s.cm_id}`,
-    name: `Camper Number${i}`,
+    name: `Emma Johnson${i}`,
     first_name: 'Emma',
     last_name: `Johnson${i}`,
     age: 12,

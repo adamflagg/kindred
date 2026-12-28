@@ -20,6 +20,7 @@ const SESSION = {
 const reads = vi.hoisted(() => ({
   sessions: vi.fn<() => Promise<unknown[]>>(),
   attendees: vi.fn<() => Promise<unknown[]>>(),
+  bunks: vi.fn<() => Promise<unknown>>(),
 }))
 vi.mock('../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
@@ -31,8 +32,7 @@ vi.mock('../lib/pocketbase', () => ({
 vi.mock('../utils/pocketbaseDataFetchers', () => ({
   fetchAttendeesWithPersons: () => reads.attendees(),
   fetchAssignmentsWithBunks: () => Promise.resolve([]),
-  fetchBunksWithPlansForYear: () =>
-    Promise.resolve({ bunks: [], bunkPlans: [{ bunk: 'b1', session: 'pb-1' }] }),
+  fetchBunksWithPlansForYear: () => reads.bunks(),
 }))
 vi.mock('../utils/transforms', () => ({
   buildCampersFromData: () => [
@@ -68,6 +68,9 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   reads.sessions.mockReset().mockResolvedValue([SESSION])
   reads.attendees.mockReset().mockResolvedValue([{ id: 'att-1' }])
+  reads.bunks
+    .mockReset()
+    .mockResolvedValue({ bunks: [], bunkPlans: [{ bunk: 'b1', session: 'pb-1' }] })
 })
 
 describe('AllCampersView when a read fails', () => {
@@ -120,6 +123,19 @@ describe('AllCampersView when a read fails', () => {
     expect(screen.queryByText(/assigned/)).not.toBeInTheDocument()
 
     read.resolve([{ id: 'att-1' }])
+    expect(await screen.findByText('1 assigned')).toBeInTheDocument()
+  })
+
+  it('waits for the cabins too, which say who needs one, unless they cannot be read', async () => {
+    const read = Promise.withResolvers<unknown>()
+    reads.bunks.mockReturnValueOnce(read.promise)
+    open()
+    await waitFor(() => expect(reads.bunks).toHaveBeenCalled())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150))) // past the table's own 100 ms wait
+    expect(screen.queryByText(/assigned/)).not.toBeInTheDocument()
+    expect(screen.getByText('Loading campers...')).toBeInTheDocument()
+
+    read.reject(new Error('read timed out'))
     expect(await screen.findByText('1 assigned')).toBeInTheDocument()
   })
 

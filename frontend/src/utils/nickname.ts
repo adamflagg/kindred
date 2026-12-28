@@ -3,6 +3,21 @@ import { matchesSearch } from '../kit/table'
 /** `Anna Lise`, `anna lise` and `AnnaLise` are one name. */
 const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
 
+const withoutOuterQuotes = (name: string) =>
+  name
+    .trim()
+    .replace(/^["“”']+|["“”']+$/g, '')
+    .trim()
+
+/** "Teddy Winterbourne" is "Teddy": every caller prints the last name itself. Whole words only, as the server does it. */
+function withoutLastName(nickname: string, last: string): string {
+  const words = nickname.split(/\s+/)
+  const lastWords = last.split(/\s+/).filter(Boolean)
+  const rest = words.slice(0, -lastWords.length)
+  const ends = words.slice(rest.length).join(' ').toLowerCase()
+  return rest.length > 0 && ends === lastWords.join(' ').toLowerCase() ? rest.join(' ') : nickname
+}
+
 /**
  * The nickname to print beside a name, without CampMinder's quotes round it, or '' when it is blank or only the first
  * name, the last name or both again in other capitals or spaces. The side panels (`PersonPanelName`), the camper
@@ -13,10 +28,9 @@ export function distinctNickname(
   preferred: string | undefined,
   last: string | undefined
 ): string {
-  const nickname = (preferred ?? '')
-    .trim()
-    .replace(/^["']|["']$/g, '')
-    .trim()
+  const nickname = withoutOuterQuotes(
+    withoutLastName(withoutOuterQuotes(preferred ?? ''), last ?? '')
+  )
   const repeats = [first ?? '', last ?? '', `${first ?? ''}${last ?? ''}`]
   return repeats.some((name) => sameNameKey(name) === sameNameKey(nickname)) ? '' : nickname
 }
@@ -35,12 +49,12 @@ export function nameWithNickname({ first_name, last_name, preferred_name }: Name
   return [first_name, nickname && `"${nickname}"`, last_name].filter(Boolean).join(' ')
 }
 
-/**
- * Every word typed is somewhere in the person's first name, nickname or last name, as the Analytics lists search.
- * Quotes don't count, so a name copied from a list (`Theodore "Teddy" Winterbourne`) finds its person.
- */
+/** What was typed, less its quotes, so a name copied from a list (`Theodore "Teddy" Winterbourne`) finds its person. */
+export const withoutQuotes = (typed: string) => typed.replace(/["“”]/g, ' ')
+
+/** Every word typed is somewhere in the person's first name, nickname or last name, as the Analytics lists search. */
 export function matchesPersonName(person: NamedPerson | undefined, typed: string): boolean {
   if (!person) return false
   const { first_name = '', preferred_name = '', last_name = '', name = '' } = person
-  return matchesSearch([first_name, preferred_name, last_name, name], typed.replace(/["“”]/g, ' '))
+  return matchesSearch([first_name, preferred_name, last_name, name], withoutQuotes(typed))
 }

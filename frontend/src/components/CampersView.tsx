@@ -326,6 +326,7 @@ export default function CampersView({
                             target="_blank"
                             rel="noopener noreferrer"
                             className="dark:text-foreground hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors"
+                            title={camper.name}
                           >
                             {camper.name}
                           </Link>

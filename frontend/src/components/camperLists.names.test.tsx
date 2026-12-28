@@ -161,6 +161,18 @@ describe.each(LISTS)('%s', (_name, list) => {
     expect(rows()[0]).not.toContain('""')
   })
 
+  it('has the whole name on hover, should the row ever cut it', async () => {
+    await open(camper('Theodore', 'Winterbourne', 'Teddy'))
+    const row = screen.getByRole('link', { name: /Winterbourne/ }).parentElement
+    const titles = [...(row?.querySelectorAll('[title]') ?? [])].map((el) => [
+      el.getAttribute('title'),
+      el.textContent,
+    ])
+    expect(titles.map(([title]) => title).join(' ')).toContain('Winterbourne')
+    for (const [title, text] of titles) expect(text).toContain(title)
+    expect(titles.map(([title]) => title).join(' ')).toContain('Teddy')
+  })
+
   it('has the whole cabin name on hover, should its column ever cut it', async () => {
     const bunk = { id: 'b1', name: 'Overnight Trip to the Far Lake' }
     await open({

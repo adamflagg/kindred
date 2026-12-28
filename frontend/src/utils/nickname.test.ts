@@ -10,15 +10,24 @@ describe('distinctNickname', () => {
     ['the last name again', 'Rook'],
     ['the last name in other capitals', 'rook'],
     ['the last name in quotes', '"Rook"'],
+    ['the last name in curly quotes', '“Rook”'],
     ['the whole name again', 'Bruno Rook'],
     ['the first name again', 'bruno'],
   ])('leaves out %s', (_label, preferred) => {
     expect(distinctNickname('Bruno', preferred, 'Rook')).toBe('')
   })
 
+  it.each(['Bru Rook', '"Bru rook"', '“Bru” Rook'])(
+    'leaves the last name out of %s: every caller prints it beside the nickname',
+    (preferred) => {
+      expect(distinctNickname('Bruno', preferred, 'Rook')).toBe('Bru')
+    }
+  )
+
   it('keeps a nickname that only holds a part of either name', () => {
     expect(distinctNickname('Bruno', 'Bru', 'Rook')).toBe('Bru')
     expect(distinctNickname('Bruno', 'Rookie', 'Rook')).toBe('Rookie')
+    expect(distinctNickname('Bruno', 'Brook', 'Rook')).toBe('Brook')
   })
 })
 
