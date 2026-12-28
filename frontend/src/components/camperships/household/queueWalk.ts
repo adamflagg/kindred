@@ -102,7 +102,7 @@ export function gridFiltersFrom(params: URLSearchParams): {
   }
 }
 
-/** What Back and "not in … now" call the list: the queue's name, or on All the short list that narrows it. */
+/** What Back calls the list: the queue's name, or on All the short list that narrows it. */
 export function listName(view: RequestView, named: IdFilters): string {
   if (view.key === 'all') {
     if (named.today !== null) return LISTED_CHIPS[named.today]

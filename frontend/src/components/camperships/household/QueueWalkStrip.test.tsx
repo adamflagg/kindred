@@ -12,7 +12,7 @@ import { useQueueWalk } from './useQueueWalk'
 
 let rows: typeof GRID_ROWS
 /** A read that failed before it ever landed. */
-const failedRead = { data: undefined, isError: true, error: new Error('503') }
+const failedRead = { data: undefined, isError: true, errorUpdateCount: 1, error: new Error('503') }
 let gridFailed = false
 const refetched: string[] = []
 const prefetched: Array<number | null> = []
@@ -39,6 +39,8 @@ vi.mock('../../../hooks/camperships/useAidHistory', () => ({
 // Today's read, whose lines carry the order Start Queue Walk steps through.
 let todayData: ApiAidToday | undefined
 let todayFailed = false
+/** Today being read again after it failed: React Query calls that pending, with no error. */
+let todayRetrying = false
 const todayAsked: Array<boolean | undefined> = []
 vi.mock('../../../hooks/camperships/useAidToday', () => ({
   useAidToday: ({ enabled }: { enabled?: boolean } = {}) => {
@@ -46,6 +48,7 @@ vi.mock('../../../hooks/camperships/useAidToday', () => ({
     if (enabled === false) return { data: undefined }
     return {
       ...(todayFailed ? failedRead : { data: todayData }),
+      ...(todayRetrying ? { isError: false, error: null } : {}),
       refetch: () => refetched.push('today'),
     }
   },
@@ -102,6 +105,7 @@ beforeEach(() => {
   todayData = undefined
   todayAsked.length = 0
   todayFailed = false
+  todayRetrying = false
   gridFailed = false
   refetched.length = 0
   reportIds = undefined
@@ -350,6 +354,13 @@ describe('the walk stays on the short list it came from (release check, walk-for
     expect(screen.getByRole('link', { name: '← Back to Needs an offer' })).toBeInTheDocument()
   })
 
+  it('does not say a family left the queue when it only left the short list', () => {
+    todayData = listedToday([requestOf(1000005)])
+    render(tree('/aid/households/1000001?from=needs-offer&today=ohc_both'))
+    expect(screen.getByText('not in this list now')).toBeInTheDocument()
+    expect(screen.queryByText('not in Needs an offer now')).toBeNull()
+  })
+
   it('claims no place while the list is still being read', () => {
     todayData = undefined
     render(tree('/aid/households/1000001?from=all&today=ohc_both'))
@@ -403,6 +414,35 @@ describe('Next never vanishes without a word (release check, walk-neighbours-van
     await userEvent.keyboard(']')
     expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000011?')
     expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
+  })
+
+  it('offers a family that joined the list since Today was last read, after the ones it knows', async () => {
+    const start = '/aid/households/1000013?from=needs-offer&walk=oldest'
+    const inQueue = (...ids: number[]) =>
+      ids.map((id) => gridRow({ request_id: `req${String(id)}`, household_cm_id: id }))
+    rows = inQueue(1000011, 1000013)
+    todayData = {
+      ...REGISTRAR_TODAY,
+      casework: [line('needs_offer', 2, { walk_order: [1000013, 1000011] })],
+    }
+    const { unmount } = render(tree(start))
+    unmount()
+    rows = inQueue(1000011, 1000012, 1000013)
+    todayFailed = true
+    render(tree(start))
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.queryByText('this is the last one')).toBeNull()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000012?')
+    expect(screen.getByText('this is the last one')).toBeInTheDocument()
+  })
+
+  it('keeps Next while Today is read again after it failed', () => {
+    todayFailed = true
+    todayRetrying = true
+    render(tree('/aid/households/1000001?from=all&walk=oldest'))
+    expect(screen.getByText(/1 of 4 families/)).toBeInTheDocument()
   })
 
   it("does not call a family the last one in an order that is not the walk's", () => {

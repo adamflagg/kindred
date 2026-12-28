@@ -105,7 +105,9 @@ export function QueueWalkStrip({
           />
         )}
         {back}
-        {walk.absent && <span className="text-muted-foreground">{`not in ${name} now`}</span>}
+        {walk.absent && (
+          <span className="text-muted-foreground">{`not in ${walk.leftName} now`}</span>
+        )}
         {remembered && (
           <Neighbour
             stop={remembered.next}

@@ -322,9 +322,10 @@ def test_the_to_dos_note_says_when_a_round_1_request_starts_to_wait() -> None:
 
 
 def test_the_season_so_far_says_which_requests_it_leaves_out() -> None:
-    """Release check 2026-12-27: Requests counts a request that holds only a match CampMinder posted; Today does not."""
+    """Release check 2026-12-27: Requests counts a request that holds only a match CampMinder posted; Today's bar does
+    not. The chips under the bar do (`_stages`), so the note speaks of the bar and its total, not of the card."""
     assert (
-        "A request that holds only a match CampMinder posted is not counted here; Requests counts it."
+        "A request that holds only a match CampMinder posted is not in the bar or its total; Requests counts it."
         in BY_KEY["today_season_so_far"].text
     )
 

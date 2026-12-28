@@ -37,6 +37,8 @@ export interface WalkProblem {
 export interface QueueWalk {
   /** The list's name, as Back says it: the queue, or the short list the grid was narrowed to. */
   readonly name: string
+  /** What the family has left when `absent`: the list by name, or "this list" where a short list narrows a queue the family may still be in. */
+  readonly leftName: string
   /** Null while the grid read (or a short list's, or Today's order) is loading, when the list's read failed, or when the family is not among the view's stops. */
   readonly position: WalkPosition | null
   /** True only once the grid has loaded and the family is not in the view (I2): the strip says so. */
@@ -117,8 +119,9 @@ export function useQueueWalk(
     ...(walking && named.report !== null ? [idReads.reportRead] : []),
     ...(walking && named.today !== null ? [idReads.todayRead] : []),
   ].filter((read) => read.data === undefined)
-  // Today's order failed: the walk goes on in the order it last had, or the list's own, and the strip says so.
-  const orderFailed = oldestFirst && todayData === undefined && todayRead.isError
+  // Today's order failed: the walk goes on in the order it last had, or the list's own, and the strip says so. By the
+  // count of failures, not `isError`: a read tried again after it failed is pending, and Next must not go meanwhile.
+  const orderFailed = oldestFirst && todayData === undefined && todayRead.errorUpdateCount > 0
   // A walk from Today has no place to show until Today says the order, nor a short list until its requests are read.
   const waiting = listReads.length > 0 || (oldestFirst && todayData === undefined && !orderFailed)
   const allRows = waiting ? undefined : grid.data?.rows
@@ -154,10 +157,16 @@ export function useQueueWalk(
     setHeld({ key: memoryKey, order: liveOrder })
   }
   const households = oldestFirst ? (heldOrder ?? liveOrder ?? recalled) : null
-  const stops = useMemo(
-    () => (rows && walkView ? walkStops(rows, walkView, today, filters, order, households) : []),
-    [rows, walkView, today, filters, order, households]
-  )
+  const stops = useMemo(() => {
+    if (!rows || !walkView) return []
+    const ordered = walkStops(rows, walkView, today, filters, order, households)
+    if (households === null || households !== recalled) return ordered
+    // A remembered order doesn't know who joined the list since: they come after the ones it knows.
+    const joined = walkStops(rows, walkView, today, filters, order).filter(
+      (stop) => !households.includes(stop.householdCmId)
+    )
+    return [...ordered, ...joined]
+  }, [rows, walkView, today, filters, order, households, recalled])
   const position = useMemo(() => walkPosition(stops, householdCmId), [stops, householdCmId])
   // The list's order while the family was last in it: a refetch that drops the family (it was dealt with) keeps its place
   // (I2), by household, so other families leaving shifts nothing. The tab remembers it over a reload too (walkMemory).
@@ -220,8 +229,11 @@ export function useQueueWalk(
 
   if (walkView === null) return null
   const here = position === null ? undefined : stops[position.index]
+  const name = listName(walkView, named)
+  const narrowed = named.op !== null || named.report !== null || named.today !== null
   return {
-    name: listName(walkView, named),
+    name,
+    leftName: narrowed && walkView.key !== 'all' ? 'this list' : name,
     position,
     // Only a loaded read can say the family left the view: loading and failed claim nothing.
     absent: rows !== undefined && position === null,
