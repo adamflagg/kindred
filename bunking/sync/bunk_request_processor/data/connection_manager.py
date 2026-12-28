@@ -62,8 +62,8 @@ class ConnectionManager:
     _lock_initialized: bool = False
     # Superuser tokens live 24h, but die early whenever the superuser's
     # tokenKey changes (its password was re-set, e.g. by a container that
-    # re-sets it on start). Either way PocketBase answers the dead token as a
-    # guest -- 200 with no items -- so re-auth proactively (issue #1765). The
+    # re-sets it on start). Either way PocketBase refuses the dead token (401,
+    # pocketbase/rbac/dead_token.go), so re-auth proactively (issue #1765). The
     # check runs when get_client() hands the shared client out, i.e. at the
     # start of each run: a rotation is picked up by the next run once the
     # auth is a minute old, but a run already holding the client is not

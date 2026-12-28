@@ -79,6 +79,11 @@ func TestBootedBackchannelLogoutEndsTheUsersSessions(t *testing.T) {
 	if got := bootedRequest(mux, http.MethodPost, refresh, oldToken, "", ""); got.Code != http.StatusUnauthorized {
 		t.Errorf("auth-refresh with the old token after logout = %d, want 401", got.Code)
 	}
+	// A tab left open reads lists, not auth-refresh: it must hear it is signed out, not get no rows.
+	const list = "/api/collections/persons/records"
+	if got := bootedRequest(mux, http.MethodGet, list, oldToken, "", ""); got.Code != http.StatusUnauthorized {
+		t.Errorf("a list with the old token after logout = %d, want 401 (body %s)", got.Code, got.Body)
+	}
 	after, err := app.FindRecordById("users", u.Id)
 	if err != nil {
 		t.Fatalf("the user record is gone (logout must not delete it): %v", err)

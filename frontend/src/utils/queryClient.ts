@@ -33,9 +33,11 @@ export const queryClient = new QueryClient({
     mutations: {
       // Global error handler for mutations
       onError: (error) => {
-        // Handle 401 errors (PocketBase v0.23+ uses status at top level)
+        // Handle 401 errors (PocketBase v0.23+ uses status at top level). lib/pocketbase.ts and
+        // useApiWithAuth have cleared the refused token by now: one still here was signed in
+        // since, in another tab, and stays.
         const httpError = error as { status?: number } | null
-        if (httpError?.status === 401) {
+        if (httpError?.status === 401 && !pb.authStore.token) {
           pb.authStore.clear()
           goToLogin()
         }
@@ -81,8 +83,9 @@ export const invalidateCache = () => {
  * that drops the open page's reads without telling the page.
  */
 export const clearCache = async (): Promise<boolean> => {
+  const sentToken = pb.authStore.token
   const answer = await postServerClear()
-  if (answer?.status === 401) {
+  if (answer?.status === 401 && (!pb.authStore.token || pb.authStore.token === sentToken)) {
     pb.authStore.clear()
     goToLogin()
   }
