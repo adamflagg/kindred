@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/camp/kindred/pocketbase/google"
+	"github.com/camp/kindred/pocketbase/internal/testlog"
 )
 
 // Only the live site may write to the Google workbooks. A dev checkout holds a copy of the
@@ -45,9 +45,7 @@ func pinSheetsEnv(t *testing.T, isDocker, optIn string) {
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	testlog.Capture(t, buf)
 	return buf
 }
 
