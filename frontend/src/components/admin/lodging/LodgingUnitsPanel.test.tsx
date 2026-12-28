@@ -155,11 +155,8 @@ async function renderPanel() {
 describe('LodgingUnitsPanel opened from a note on a weekend', () => {
   const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
   const row = (name: string) => screen.getByText(name).closest('tr')
-  const marked = () =>
-    screen
-      .getAllByTestId('unit-name')
-      .filter((cell) => cell.closest('tr')?.dataset['toMeasure'] !== undefined)
-      .map((cell) => cell.textContent)
+  const looks = () =>
+    screen.getAllByTestId('unit-name').map((cell) => cell.closest('tr')?.className)
 
   beforeEach(() => {
     scrolled.mockClear()
@@ -167,7 +164,7 @@ describe('LodgingUnitsPanel opened from a note on a weekend', () => {
       fixtureUnit({ id: 'u1', name: 'Cabin A', code: 'cabin-a' }),
       fixtureUnit({ id: 'u2', name: 'Cabin B', code: 'cabin-b' }),
       fixtureUnit({ id: 'u3', name: 'Cabin C', code: 'cabin-c' }),
-      fixtureUnit({ id: 'u4', name: 'Cabin D', code: 'cabin-d', sleeps: 4 }),
+      fixtureUnit({ id: 'u4', name: 'Cabin D', code: 'cabin-d' }),
     ])
   })
 
@@ -177,17 +174,26 @@ describe('LodgingUnitsPanel opened from a note on a weekend', () => {
     await screen.findByText('Cabin A')
   }
 
-  it('brings the first of its cabins into view and marks each one', async () => {
+  it('brings the first of its cabins into view', async () => {
     await open(['cabin-c', 'cabin-b'])
-    expect(marked()).toEqual(['Cabin B', 'Cabin C'])
     expect(scrolled).toHaveBeenCalledOnce()
     expect(scrolled.mock.contexts[0]).toBe(row('Cabin B'))
     expect(scrolled).toHaveBeenCalledWith({ block: 'center' })
   })
 
-  it('takes the mark off once the cabin has its number', async () => {
-    await open(['cabin-b', 'cabin-d'])
-    expect(marked()).toEqual(['Cabin B'])
+  it('draws its cabins like every other row', async () => {
+    await open(['cabin-b'])
+    const [first, ...others] = looks()
+    expect(others).toEqual([first, first, first])
+  })
+
+  it('passes over a cabin that has its number by now', async () => {
+    listLodgingUnits.mockResolvedValue([
+      fixtureUnit({ id: 'u1', name: 'Cabin A', code: 'cabin-a', sleeps: 4 }),
+      fixtureUnit({ id: 'u2', name: 'Cabin B', code: 'cabin-b' }),
+    ])
+    await open(['cabin-a', 'cabin-b'])
+    expect(scrolled.mock.contexts).toEqual([row('Cabin B')])
   })
 
   it('leaves the list where it is when the list is read again', async () => {
@@ -207,9 +213,8 @@ describe('LodgingUnitsPanel opened from a note on a weekend', () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalledOnce())
   })
 
-  it('marks and moves nothing when opened by its tab', async () => {
+  it('moves nothing when opened by its tab', async () => {
     await open([])
-    expect(marked()).toEqual([])
     expect(scrolled).not.toHaveBeenCalled()
   })
 })

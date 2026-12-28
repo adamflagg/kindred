@@ -94,7 +94,7 @@ export function UnitAreaGroup({
             unit={unit}
             depth={depth}
             isSelected={selected.has(unit.id)}
-            // 0 is "no number yet": once it has one the mark has done its work.
+            // 0 is "no number yet": a cabin that has one by now is passed over.
             isToMeasure={cabinsToMeasure.includes(unit.code) && !(unit.sleeps > 0)}
             onToggleSelect={() => {
               onToggleSelect(unit.id)
