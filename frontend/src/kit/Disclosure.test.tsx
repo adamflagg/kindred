@@ -181,7 +181,7 @@ describe('Disclosure', () => {
     }
   )
 
-  it('plain: no pill, uppercase summary, closed by default', () => {
+  it('plain: no pill, uppercase summary, closed by default, on colours that have a dark side', () => {
     const { container } = render(
       <DisclosureDetails variant="plain" summary="Config snapshot">
         <pre>x</pre>
@@ -189,11 +189,11 @@ describe('Disclosure', () => {
     )
     const el = container.querySelector('details')!
     expect(el.hasAttribute('open')).toBe(false)
-    expectClasses(el, 'rounded-lg bg-gray-50')
+    expectClasses(el, 'rounded-lg bg-muted')
     const sum = container.querySelector('summary')!
     expectClasses(
       sum,
-      'cursor-pointer px-4 py-3 text-xs font-medium tracking-wide text-gray-500 uppercase'
+      'text-muted-foreground cursor-pointer px-4 py-3 text-xs font-medium tracking-wide uppercase'
     )
     expect(sum.children.length).toBe(0)
     expect(sum.textContent).toBe('Config snapshot')

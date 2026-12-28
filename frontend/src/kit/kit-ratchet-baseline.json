@@ -135,7 +135,7 @@
     "kit/Checkbox.tsx": 5,
     "kit/chipLooks.ts": 13,
     "kit/DialogFrame.tsx": 10,
-    "kit/Disclosure.tsx": 4,
+    "kit/Disclosure.tsx": 2,
     "kit/fieldLooks.ts": 6,
     "kit/kitStyles.ts": 1,
     "kit/ListPicker.tsx": 1,
