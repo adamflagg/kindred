@@ -476,10 +476,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'ink link in a card, semibold, left aligned',
   },
   primaryLinkXsCancellationVelocity: {
-    origin: [
-      'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-    ],
+    origin: ['frontend/src/components/velocity/WeeklyDeltaTable.tsx'],
     note: 'primary xs underlined link: velocity pages',
   },
   graphZoom: {
@@ -834,14 +831,6 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       USERS('UserDrawer'),
     ],
     note: 'en-US "Jul 4, 2026"',
-  },
-  usMonthDay: {
-    origin: [
-      s('pages/metrics/trends/CancellationVelocityPage.tsx'),
-      s('utils/chartFormatters.ts'),
-      s('hooks/useVelocityChartData.ts'),
-    ],
-    note: 'en-US "Jul 4", a plain day built at local midnight, so never shifted to camp time',
   },
   usWeekdayMonthDay: {
     origin: [AUDIT_SENTENCES],

@@ -75,29 +75,6 @@ const KEY_ROWS: ReadonlyArray<{
     ),
   },
   {
-    variant: 'phase',
-    origin: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-    nearest: ['legend.chart'],
-    note: 'phase bands, muted labels',
-    specimen: () => (
-      <KeyRow
-        variant="phase"
-        items={[
-          {
-            key: 'band',
-            swatch: <KeySwatch shape="band" color={CHART_HUE.blue} />,
-            label: 'Early',
-          },
-          {
-            key: 'open',
-            swatch: <KeySwatch shape="band" color={CHART_HUE.rose} />,
-            label: 'Open',
-          },
-        ]}
-      />
-    ),
-  },
-  {
     variant: 'icons',
     origin: ['frontend/src/components/SessionList.tsx'],
     nearest: [],
@@ -148,12 +125,10 @@ const KEY_ROWS: ReadonlyArray<{
 
 const KEY_SWATCHES: ReadonlyArray<{
   readonly shape: KeySwatchShape
-  readonly tone?: string
-  readonly color?: string
+  readonly tone: string
 }> = [
   { shape: 'heat', tone: HEAT_TONE.mid },
   { shape: 'box', tone: AVAIL_TONE.limited },
-  { shape: 'band', color: CHART_HUE.blue },
   { shape: 'dot', tone: 'bg-emerald-500' },
   { shape: 'pip', tone: 'bg-emerald-500' },
   { shape: 'key', tone: HERO_KEY_TONE.done },
@@ -167,7 +142,6 @@ const SWATCH_ORIGIN: Record<KeySwatchShape, string[]> = {
     'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',
   ],
   box: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
-  band: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
   dot: ['frontend/src/components/PostValidationResultsModal.tsx'],
   pip: ['frontend/src/components/admin/users/UsersTable.tsx'],
   key: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
@@ -178,7 +152,6 @@ const SWATCH_ORIGIN: Record<KeySwatchShape, string[]> = {
 const SWATCH_NEAREST: Record<KeySwatchShape, string[]> = {
   heat: ['legend.swatch-box'],
   box: ['legend.swatch-heat'],
-  band: ['legend.chart'],
   dot: ['legend.swatch-pip'],
   pip: ['legend.swatch-dot'],
   key: ['legend.hero-keys'],
@@ -207,14 +180,7 @@ const keyEntries: KitEntry[] = [
     origin: SWATCH_ORIGIN[w.shape],
     nearest: SWATCH_NEAREST[w.shape],
     note: `${w.shape} key swatch`,
-    specimen: () => (
-      <KeySwatch
-        shape={w.shape}
-        {...(w.tone !== undefined ? { tone: w.tone } : {})}
-        {...(w.color !== undefined ? { color: w.color } : {})}
-        icon={Lock}
-      />
-    ),
+    specimen: () => <KeySwatch shape={w.shape} tone={w.tone} icon={Lock} />,
   })),
   {
     id: 'legend.hero-key-row',
@@ -562,7 +528,6 @@ export const entries: KitEntry[] = [
       'frontend/src/components/metrics/BreakdownChart.tsx',
       'frontend/src/components/metrics/RetentionRateLine.tsx',
       'frontend/src/components/metrics/RetentionRateLineChart.tsx',
-      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ],
     nearest: ['chart.tooltip-shell', 'chart.tooltip-card-popover'],
     note: 'Recharts hover card; words stay module code',

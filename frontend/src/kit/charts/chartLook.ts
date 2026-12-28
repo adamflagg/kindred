@@ -25,7 +25,6 @@ export const CHART_HUE = {
   orange: 'hsl(30, 80%, 50%)',
   teal: 'hsl(180, 60%, 45%)',
   red: 'hsl(0, 70%, 50%)',
-  redStrong: 'hsl(0, 75%, 50%)',
   mint: 'hsl(150, 60%, 45%)',
   mintSoft: 'hsl(150, 40%, 65%)',
   coral: 'hsl(0, 65%, 55%)',
@@ -58,15 +57,6 @@ export const YEAR_PALETTE: readonly string[] = [
   CHART_HUE.purple,
   CHART_HUE.rose,
 ]
-
-export const PRIOR_YEAR_PALETTE: readonly string[] = [
-  'hsl(220, 60%, 65%)',
-  'hsl(280, 50%, 60%)',
-  'hsl(35, 70%, 55%)',
-  'hsl(340, 55%, 60%)',
-  'hsl(180, 50%, 45%)',
-]
-export const PRIOR_YEAR_FALLBACK = 'hsl(220, 60%, 65%)'
 
 export const SESSION_PALETTE: readonly string[] = [
   '#059669',

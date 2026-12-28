@@ -50,9 +50,7 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
     ],
   ],
   // the inner row only: the lodge card is kit Card's (card.lodge), used around this row
-  ['velocityControls', ['flex flex-wrap items-start justify-between gap-4']],
   ['geoLayers', ['flex flex-wrap items-center gap-x-4 gap-y-2']],
-  ['zoom', ['mb-3 flex flex-wrap items-center gap-3 text-sm']],
   ['drillDown', ['border-border flex items-center gap-3 border-b px-6 py-3']],
   ['auditCountLine', ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm']],
   ['users', ['flex flex-wrap items-center gap-2.5']],
@@ -90,11 +88,7 @@ const TEXTS: ReadonlyArray<readonly [ToolbarTextVariant, string, string]> = [
   ['mutedSm', 'SPAN', 'text-muted-foreground text-sm'],
   ['dangerSm', 'SPAN', 'text-destructive text-sm'],
   ['dangerLine', 'DIV', 'text-destructive flex items-center gap-2 text-sm'],
-  ['controlLabelXs', 'LABEL', 'text-muted-foreground text-xs font-medium'],
   ['countSm', 'SPAN', 'text-muted-foreground text-sm tabular-nums'],
-  ['groupHeading', 'H3', 'text-foreground mb-2 text-sm font-medium'],
-  ['hintXs', 'P', 'text-muted-foreground mt-1 text-xs'],
-  ['muted', 'SPAN', 'text-muted-foreground'],
   ['flabel', 'SPAN', KIT_FLABEL],
   ['auditHint', 'P', 'text-muted-foreground px-0.5 text-xs'],
   ['intro', 'P', 'text-muted-foreground max-w-2xl text-sm'],
@@ -146,15 +140,6 @@ describe('ToolbarText', () => {
     expect(el.tagName).toBe(tag)
     expect(el.className).toBe(className)
     expect(el.textContent).toBe('words')
-  })
-
-  it('forwards htmlFor on controlLabelXs', () => {
-    const { container } = render(
-      <ToolbarText variant="controlLabelXs" htmlFor="zoom">
-        Zoom:
-      </ToolbarText>
-    )
-    expect(container.firstElementChild?.getAttribute('for')).toBe('zoom')
   })
 })
 

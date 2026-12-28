@@ -118,30 +118,6 @@ describe('StatTile', () => {
     expect(root(container).className).toBe('card-lodge p-4 mt-4')
   })
 
-  it('compact defaults the value ink to text-foreground', () => {
-    const { container } = render(<StatTile variant="compact" label="Enrolled" value="128" />)
-    expect(root(container).className).toBe('card-lodge p-3')
-    expect(screen.getByText('128').className).toBe('text-xl font-bold text-foreground')
-    expect(screen.getByText('Enrolled').className).toBe('text-muted-foreground text-xs font-medium')
-    expect(container.querySelectorAll('p')).toHaveLength(2)
-  })
-
-  it('compact takes the ink and sub from the caller', () => {
-    render(
-      <StatTile
-        variant="compact"
-        label="Enrolled"
-        value="128"
-        valueInk="text-red-600 dark:text-red-400"
-        sub="camper-sessions"
-      />
-    )
-    expect(screen.getByText('128').className).toBe(
-      'text-xl font-bold text-red-600 dark:text-red-400'
-    )
-    expect(screen.getByText('camper-sessions').className).toBe('text-muted-foreground text-xs')
-  })
-
   it('metric with an icon puts it small and muted before the label, the note mark after', () => {
     const { container } = render(
       <StatTile variant="metric" icon={Clock} label="Swaps" note={2} value="4" subtitle="why" />

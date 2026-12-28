@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  formatLabelListValue,
-  formatLabelListPercent,
-  formatDateShort,
-  priorYearDailyDateLabel,
-} from './chartFormatters'
+import { formatLabelListValue, formatLabelListPercent } from './chartFormatters'
 
 describe('formatLabelListValue', () => {
   it('formats numbers with locale separators', () => {
@@ -37,23 +32,5 @@ describe('formatLabelListPercent', () => {
   it('coerces non-numbers to string', () => {
     expect(formatLabelListPercent('foo')).toBe('foo')
     expect(formatLabelListPercent(null)).toBe('')
-  })
-})
-
-describe('formatDateShort', () => {
-  it('formats YYYY-MM-DD as locale short', () => {
-    expect(formatDateShort('2026-01-06')).toMatch(/Jan 6/)
-  })
-})
-
-describe('priorYearDailyDateLabel', () => {
-  it('returns null when seasonStarts missing', () => {
-    expect(priorYearDailyDateLabel(undefined, 2025, 0)).toBeNull()
-    expect(priorYearDailyDateLabel({}, 2025, 0)).toBeNull()
-  })
-
-  it('offsets by day count', () => {
-    const result = priorYearDailyDateLabel({ 2025: '2025-06-15' }, 2025, 2)
-    expect(result).toMatch(/Jun 17/)
   })
 })

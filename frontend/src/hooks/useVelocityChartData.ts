@@ -1,4 +1,3 @@
-import { formatDateLook } from '../kit/dateFormats'
 import { useMemo } from 'react'
 import type { VelocityResponse } from '../types/velocity'
 import { buildPriorSessionMap } from './mergePriorSummaries'
@@ -7,7 +6,6 @@ import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
 } from '../utils/sessionUtils'
-import { formatDateShort } from '../utils/chartFormatters'
 import { pickComparisonYear } from '../components/velocity/velocityCompare'
 import { velocityGenderSeries } from '../components/velocity/velocityGenderSeries'
 
@@ -80,23 +78,8 @@ export function useVelocityChartData(
 
     return sorted.map((wn) => {
       const current = currentMap.get(wn)
-      let weekLabel = current?.week_label ?? ''
-
-      // Fill label from prior year if current year doesn't have it
-      if (!weekLabel) {
-        for (const pm of priorMaps) {
-          const pd = pm.get(wn)
-          if (pd?.week_label) {
-            weekLabel = pd.week_label
-            break
-          }
-        }
-      }
-      if (!weekLabel) weekLabel = `Wk ${wn}`
-
       const row: ChartRow = {
         week_number: wn,
-        label: weekLabel,
         week_start: current?.week_start ?? '',
         delta: current?.delta ?? null,
         is_partial: current?.is_partial ?? false,
@@ -269,17 +252,6 @@ export function useVelocityChartData(
     return sortSessionDataByCampThenQuest(withNames, dateLookup, typeLookup)
   }, [data?.by_session, sessions])
 
-  // Build week_number -> label lookup for XAxis tick formatting
-  const weekLabelMap = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const pt of weeklyChartData) {
-      const wn = pt['week_number'] as number
-      const label = pt['label'] as string
-      if (label) map.set(wn, label)
-    }
-    return map
-  }, [weeklyChartData])
-
   // Phase lines with week_number for X-axis positioning
   const phaseLines = useMemo(() => {
     if (!data?.phase_markers) return []
@@ -293,61 +265,6 @@ export function useVelocityChartData(
         }))
     )
   }, [data?.phase_markers])
-
-  // Phase day offsets for ReferenceArea bands on daily cumulative charts
-  const phaseDayOffsets = useMemo(() => {
-    if (!data?.phase_markers || !data.season_start) return []
-    const sp = data.season_start.split('-')
-    const seasonStartUtc = Date.UTC(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]))
-    return data.phase_markers.map((marker) => {
-      const mp = marker.date.split('-')
-      return {
-        phase: marker.phase,
-        label: marker.label,
-        dayOffset: Math.floor(
-          (Date.UTC(Number(mp[0]), Number(mp[1]) - 1, Number(mp[2])) - seasonStartUtc) / 86400000
-        ),
-      }
-    })
-  }, [data?.phase_markers, data?.season_start])
-
-  // Build day_offset -> date label formatter for daily x-axis tick formatting
-  const dailyTickFormatter = useMemo(() => {
-    if (!data?.season_start) return (_offset: number) => ''
-    const seasonStart = new Date(data.season_start + 'T00:00:00')
-    return (offset: number) => {
-      const d = new Date(seasonStart)
-      d.setDate(d.getDate() + offset)
-      return formatDateLook(d, 'usMonthDay')
-    }
-  }, [data?.season_start])
-
-  // Weekly milestone indices in dailyChartData for zoom dropdown (every 7th day)
-  const dailyZoomMilestones = useMemo(() => {
-    if (!dailyChartData.length) return []
-    const milestones: Array<{ index: number; label: string }> = []
-    dailyChartData.forEach((pt, i) => {
-      const offset = pt['day_offset'] as number
-      if (offset % 7 === 0) {
-        const weekNum = offset < 0 ? 0 : Math.floor(offset / 7) + 1
-        const dateStr = pt['date'] as string
-        const dateLabel = dateStr ? formatDateShort(dateStr) : ''
-        milestones.push({ index: i, label: `Wk ${weekNum}${dateLabel ? ` - ${dateLabel}` : ''}` })
-      }
-    })
-    // Always include the last point if not already a milestone
-    const lastIdx = dailyChartData.length - 1
-    const lastMilestone = milestones.at(-1)
-    if (lastMilestone?.index !== lastIdx) {
-      const lastPt = dailyChartData[lastIdx]
-      if (lastPt) {
-        const dateStr = lastPt['date'] as string
-        const dateLabel = dateStr ? formatDateShort(dateStr) : ''
-        milestones.push({ index: lastIdx, label: `Latest${dateLabel ? ` - ${dateLabel}` : ''}` })
-      }
-    }
-    return milestones
-  }, [dailyChartData])
 
   // Comparison year's session summaries, keyed by the current session they match
   // (`current_session_cm_id`, the server's lineage answer; never a name). Summaries are never added together.
@@ -367,11 +284,7 @@ export function useVelocityChartData(
     weeklyChartData,
     dailyChartData,
     sortedBySession,
-    weekLabelMap,
     phaseLines,
-    phaseDayOffsets,
-    dailyTickFormatter,
-    dailyZoomMilestones,
     priorSessionMap,
     priorWeekMap,
     comparisonYear,

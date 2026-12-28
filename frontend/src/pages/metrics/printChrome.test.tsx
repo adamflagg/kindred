@@ -31,7 +31,6 @@ const CONTROL_TAGS = new Set([
   'input',
   'Segmented',
   'GeoLayerToggles',
-  'VelocityControls',
   'SnapshotDateSelector',
   'CompareYearSelector',
   'MetricsSessionSelector',
@@ -50,7 +49,6 @@ const EXEMPT_FILES = new Set([
   'components/metrics/MetricsSessionSelector.tsx',
   'components/metrics/SnapshotDateSelector.tsx',
   'components/metrics/geo/GeoLayerToggles.tsx',
-  'components/velocity/VelocityControls.tsx',
   // A modal over the page; it is not part of the printed sheet.
   'components/metrics/DrillDownModal.tsx',
 ])
@@ -58,7 +56,6 @@ const EXEMPT_FILES = new Set([
 /** Buttons and links that are controls, named by their words. */
 const NAMED: ReadonlyArray<{ file: string; tag: string; text: string }> = [
   { file: 'components/velocity/VelocitySeasons.tsx', tag: 'button', text: 'Undo zoom' },
-  { file: 'pages/metrics/trends/CancellationVelocityPage.tsx', tag: 'button', text: 'Reset' },
   { file: 'pages/metrics/today/RecentSignupsCard.tsx', tag: 'button', text: 'less' },
   { file: 'pages/metrics/today/RecentSignupsCard.tsx', tag: 'button', text: 'View all' },
   { file: 'pages/metrics/today/SessionFillCard.tsx', tag: 'Link', text: 'Availability ›' },
@@ -161,9 +158,9 @@ describe('Analytics controls stay off the paper (data-app-chrome)', () => {
         if (!inChrome(node, sf)) outside.push(`${tagOf(node, sf)} at ${where(node, sf, file)}`)
       }
     }
-    // The tabs, the sub-nav, Forecast's date, both velocity control rows, the four zoom pickers,
-    // Geographic's layers, Trends' Camp → Teen box and Today's Fill toggle, at least.
-    expect(seen).toBeGreaterThanOrEqual(12)
+    // The tabs, the sub-nav, Forecast's date, the season chart's count, chart and weeks, Geographic's layers, Trends'
+    // Camp → Teen box and Today's Fill toggle, at least.
+    expect(seen).toBeGreaterThanOrEqual(9)
     expect(outside).toEqual([])
   })
 

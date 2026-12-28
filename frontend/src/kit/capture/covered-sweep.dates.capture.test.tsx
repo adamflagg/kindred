@@ -6,7 +6,6 @@ import { afterEach, describe, it, vi } from 'vitest'
 import { expectFixture } from './fixture'
 import { NOW, useZone, ZONES } from './dateZones'
 
-import { formatDateShort, priorYearDailyDateLabel } from '../../utils/chartFormatters'
 import { formatSyncDates } from '../../utils/rawDataDates'
 import { formatTimestamp } from '../../utils/formatTimestamp'
 import { buildRunTitle } from '../../pages/summer/SolverDebugPage/runTitle'
@@ -31,15 +30,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
   useZone(zone)
   afterEach(() => {
     vi.setSystemTime(NOW)
-  })
-
-  it('chartFormatters', () => {
-    golden('chart-formatters', tag, {
-      formatDateShort: DAYS.map((d) => formatDateShort(d)),
-      priorYearDailyDateLabel: [0, 7, 100].map((o) =>
-        priorYearDailyDateLabel({ 2025: '2025-03-09' }, 2025, o)
-      ),
-    })
   })
 
   it('rawDataDates', () => {

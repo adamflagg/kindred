@@ -1,5 +1,5 @@
 // Kit capture 09a (checkbox): Analytics surfaces. Harnesses follow each component's own test
-// (TrendsOverview.retention, MetricsTypeTabs, GeoLayerToggles, VelocityControls).
+// (TrendsOverview.retention, MetricsTypeTabs, GeoLayerToggles).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -7,7 +7,6 @@ import { describe, it, vi } from 'vitest'
 
 import { GeoLayerToggles } from '../../components/metrics/geo/GeoLayerToggles'
 import MetricsTypeTabs from '../../components/metrics/MetricsTypeTabs'
-import { VelocityControls } from '../../components/velocity/VelocityControls'
 import { MetricsSessionProvider } from '../../contexts/MetricsSessionContext'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { expectFixture } from './fixture'
@@ -65,18 +64,5 @@ describe('checkbox capture: analytics', () => {
       />
     )
     expectFixture('checkbox', 'geo-layer-toggles-default', boxSites(container))
-  })
-
-  it('VelocityControls.priorYears', () => {
-    const { container } = render(
-      <VelocityControls
-        priorYearOptions={[2025, 2024, 2023]}
-        selectedPriorYears={[2025]}
-        splitByGender={false}
-        onTogglePriorYear={vi.fn()}
-        onToggleGender={vi.fn()}
-      />
-    )
-    expectFixture('checkbox', 'velocity-controls-prior-years', boxSites(container))
   })
 })

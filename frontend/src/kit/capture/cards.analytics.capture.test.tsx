@@ -11,7 +11,6 @@ import {
 } from '../../components/metrics/RetentionNotableOutliers'
 import { SessionBunkHeatmap } from '../../components/metrics/SessionBunkHeatmap'
 import { YearByYearTable } from '../../components/metrics/YearByYearTable'
-import { VelocityControls } from '../../components/velocity/VelocityControls'
 import type { RetentionMetrics, YearMetrics } from '../../types/metrics'
 import type { RetentionOutlier } from '../../utils/retentionTransforms'
 import { expectFixture } from './fixture'
@@ -173,18 +172,5 @@ describe('card surfaces: analytics components', () => {
       />
     )
     expectFixture('card', 'session-bunk-heatmap-268', normalisedOuterHtml(surface(container)))
-  })
-
-  it('card-velocity-controls', () => {
-    const { container } = render(
-      <VelocityControls
-        priorYearOptions={[2025, 2024]}
-        selectedPriorYears={[2025]}
-        splitByGender={false}
-        onTogglePriorYear={() => undefined}
-        onToggleGender={() => undefined}
-      />
-    )
-    expectFixture('card', 'velocity-controls-28', normalisedOuterHtml(surface(container)))
   })
 })

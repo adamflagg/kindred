@@ -9,7 +9,6 @@ import type {
   VelocityCurve,
   WeeklyDataPoint,
 } from '../../types/velocity'
-import { formatCount } from '../../utils/numberFormat'
 
 /** Which count the Velocity page is on: everyone who applied, or the camper-sessions enrolled on each day. */
 export type VelocityCount = 'applications' | 'enrolled'
@@ -113,40 +112,4 @@ export function priorWeeksToDate(
 /** The 1-based week a day offset falls in, matching the weekly charts' x-axis. */
 export function todayWeekNumber(todayDayOffset: number): number {
   return Math.floor(todayDayOffset / 7) + 1
-}
-
-interface LegendLabelInput {
-  currentYear: number
-  /** The current line's latest value, in the line's own mode. */
-  currentValue: number | null | undefined
-  currentWeekNumber: number | null | undefined
-  /** While the season is live the current value is a point, not a final. */
-  isLive: boolean
-  priors: Array<{ year: number; final: number | null | undefined }>
-}
-
-/**
- * Legend labels keyed by series name. The series names stay bare years so the tooltips,
- * which read the year out of the name, are unaffected.
- */
-export function buildLegendLabels({
-  currentYear,
-  currentValue,
-  currentWeekNumber,
-  isLive,
-  priors,
-}: LegendLabelInput): Record<string, string> {
-  const labels: Record<string, string> = {}
-  const current = String(currentYear)
-  if (currentValue == null) {
-    labels[current] = current
-  } else if (isLive && currentWeekNumber != null) {
-    labels[current] = `${current} (${formatCount(currentValue)} at Wk ${currentWeekNumber})`
-  } else {
-    labels[current] = `${current} (${formatCount(currentValue)} final)`
-  }
-  for (const { year, final } of priors) {
-    labels[String(year)] = final == null ? String(year) : `${year} (${formatCount(final)} final)`
-  }
-  return labels
 }

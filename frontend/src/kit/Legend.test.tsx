@@ -97,12 +97,6 @@ const ROWS: Record<
     label: null,
     tag: 'DIV',
   },
-  phase: {
-    row: 'mb-4 flex flex-wrap gap-4 text-xs',
-    item: 'flex items-center gap-1.5',
-    label: 'text-muted-foreground',
-    tag: 'DIV',
-  },
   icons: {
     row: 'text-muted-foreground inline-flex items-center gap-4 text-[10px] sm:gap-6 sm:text-xs',
     item: 'flex items-center gap-1.5 sm:gap-2',
@@ -136,9 +130,7 @@ describe('KeyRow', () => {
     expect(row.tagName).toBe(spec.tag)
     expect(row.className).toBe(spec.row)
     const item = row.firstElementChild as HTMLElement
-    expect(item.tagName).toBe(
-      spec.tag === 'SPAN' ? 'SPAN' : variant === 'icons' || variant === 'phase' ? 'DIV' : 'SPAN'
-    )
+    expect(item.tagName).toBe(spec.tag === 'SPAN' ? 'SPAN' : variant === 'icons' ? 'DIV' : 'SPAN')
     expect(item.className).toBe(spec.item)
     expect(item.firstElementChild?.hasAttribute('data-sw')).toBe(true)
     if (spec.label !== null) {
@@ -178,11 +170,6 @@ describe('KeyRow', () => {
 const SHAPES: Record<KeySwatchShape, { tag: string; cls: string; style: string | null }> = {
   heat: { tag: 'SPAN', cls: 'inline-block h-3 w-3 rounded T', style: null },
   box: { tag: 'SPAN', cls: 'border-border/50 h-5 w-5 rounded border T', style: null },
-  band: {
-    tag: 'SPAN',
-    cls: 'inline-block h-3 w-5 rounded-sm',
-    style: 'background-color: red; opacity: 0.25;',
-  },
   dot: { tag: 'SPAN', cls: 'h-2 w-2 shrink-0 rounded-full T', style: null },
   pip: { tag: 'SPAN', cls: 'h-2 w-2 rounded-full T', style: null },
   key: { tag: 'I', cls: 'mr-1.5 inline-block size-[9px] rounded-[2px] T', style: null },
@@ -193,7 +180,7 @@ const SHAPES: Record<KeySwatchShape, { tag: string; cls: string; style: string |
 describe('KeySwatch', () => {
   it.each(Object.keys(SHAPES) as KeySwatchShape[])('%s draws its element and classes', (shape) => {
     const spec = SHAPES[shape]
-    const { container } = render(<KeySwatch shape={shape} tone="T" color="red" icon={Lock} />)
+    const { container } = render(<KeySwatch shape={shape} tone="T" icon={Lock} />)
     const el = container.firstElementChild as Element
     expect(el.tagName.toUpperCase()).toBe(spec.tag.toUpperCase())
     const cls = el.getAttribute('class') ?? ''

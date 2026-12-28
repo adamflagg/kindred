@@ -141,10 +141,7 @@ describe('useVelocityChartData', () => {
       expect(result.current.weeklyChartData).toEqual([])
       expect(result.current.dailyChartData).toEqual([])
       expect(result.current.sortedBySession).toEqual([])
-      expect(result.current.weekLabelMap.size).toBe(0)
       expect(result.current.phaseLines).toEqual([])
-      expect(result.current.phaseDayOffsets).toEqual([])
-      expect(result.current.dailyZoomMilestones).toEqual([])
       expect(result.current.priorSessionMap.size).toBe(0)
       expect(result.current.priorWeekMap).toBeNull()
     })
@@ -165,7 +162,6 @@ describe('useVelocityChartData', () => {
       expect(row1['gross_enrolled']).toBe(110)
       expect(row1['weekly_new']).toBe(15)
       expect(row1['weekly_cancelled']).toBe(5)
-      expect(row1['label']).toBe('Jan 6–12')
     })
 
     it('does NOT build a "cancelled" field', () => {
@@ -357,19 +353,6 @@ describe('useVelocityChartData', () => {
     })
   })
 
-  // 7. weekLabelMap maps week numbers to labels
-  describe('weekLabelMap', () => {
-    it('maps week numbers to label strings from weeklyChartData', () => {
-      const data = makeResponse()
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      expect(result.current.weekLabelMap.get(1)).toBe('Jan 6–12')
-      expect(result.current.weekLabelMap.get(2)).toBe('Jan 13–19')
-    })
-  })
-
   // 8. phaseLines filters markers with valid week_number
   describe('phaseLines', () => {
     it('filters markers with valid week_number', () => {
@@ -546,90 +529,6 @@ describe('useVelocityChartData', () => {
       // Camp sessions first, then quest
       expect(result.current.sortedBySession[0]?.session_name).toBe('Session 1')
       expect(result.current.sortedBySession[1]?.session_name).toBe('Quest 1')
-    })
-  })
-
-  // Additional: phaseDayOffsets
-  describe('phaseDayOffsets', () => {
-    it('converts phase marker dates to day offsets from season start', () => {
-      const data = makeResponse({
-        season_start: '2024-09-01',
-        phase_markers: [
-          { phase: 'priority', date: '2024-09-08', label: 'Priority', week_number: 2 },
-        ],
-      })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      expect(result.current.phaseDayOffsets).toHaveLength(1)
-      expect(result.current.phaseDayOffsets[0]).toEqual({
-        phase: 'priority',
-        label: 'Priority',
-        dayOffset: 7,
-      })
-    })
-  })
-
-  // Additional: dailyTickFormatter
-  describe('dailyTickFormatter', () => {
-    it('formats day offset to date label using season_start', () => {
-      const data = makeResponse({ season_start: '2024-09-01' })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      // Day 0 = Sep 1
-      const label = result.current.dailyTickFormatter(0)
-      expect(label).toBe('Sep 1')
-    })
-
-    it('returns empty string when season_start is missing', () => {
-      const data = makeResponse({ season_start: '' })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      expect(result.current.dailyTickFormatter(0)).toBe('')
-    })
-  })
-
-  // Additional: dailyZoomMilestones
-  describe('dailyZoomMilestones', () => {
-    it('builds milestone every 7 days', () => {
-      const daily = [
-        makeDailyPoint({ day_offset: 0, date: '2024-09-01' }),
-        makeDailyPoint({ day_offset: 7, date: '2024-09-08' }),
-        makeDailyPoint({ day_offset: 14, date: '2024-09-15' }),
-      ]
-      const data = makeResponse({ daily })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      // 3 milestones at offsets 0, 7, 14 — last is at index 2 which IS the last point
-      // so "Latest" is not added
-      expect(result.current.dailyZoomMilestones.length).toBeGreaterThanOrEqual(3)
-      expect(result.current.dailyZoomMilestones[0]?.label).toContain('Wk 1')
-    })
-
-    it('includes Latest milestone when last point is not at a 7-day boundary', () => {
-      const daily = [
-        makeDailyPoint({ day_offset: 0, date: '2024-09-01' }),
-        makeDailyPoint({ day_offset: 3, date: '2024-09-04' }),
-      ]
-      const data = makeResponse({ daily })
-
-      const { result } = renderHook(() =>
-        useVelocityChartData(data, defaultSessions, enrollmentConfig)
-      )
-
-      const labels = result.current.dailyZoomMilestones.map((m) => m.label)
-      expect(labels.some((l) => l.startsWith('Latest'))).toBe(true)
     })
   })
 

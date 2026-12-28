@@ -8,7 +8,6 @@ import { formatDistanceToNow } from 'date-fns'
 export type DateLook =
   | 'usMonthDayYearTime'
   | 'usMonthDayTime'
-  | 'usMonthDay'
   | 'usWeekdayMonthDay'
   | 'usWeekdayYearMonthDay'
   | 'usClockSeconds'
@@ -46,7 +45,6 @@ const MONTH_DAY_TIME: Intl.DateTimeFormatOptions = {
 const DATE_LOOK: Record<DateLook, Spec> = {
   usMonthDayYearTime: intl('string', 'en-US', { year: 'numeric', ...MONTH_DAY_TIME }),
   usMonthDayTime: intl('string', 'en-US', MONTH_DAY_TIME),
-  usMonthDay: intl('date', 'en-US', { month: 'short', day: 'numeric' }),
   usWeekdayMonthDay: intl('date', 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
   usWeekdayYearMonthDay: intl('date', 'en-US', {
     weekday: 'short',
@@ -70,11 +68,10 @@ const DATE_LOOK: Record<DateLook, Spec> = {
 }
 
 /**
- * The looks that still print in the browser's zone. Two print a plain calendar day, not a moment: their callers
- * build it at the browser's local midnight (chart weeks, the priority date), so camp time would move it a day in a
- * browser east of camp.
+ * The look that still prints in the browser's zone. It prints a plain calendar day, not a moment: its caller builds it
+ * at the browser's local midnight (the priority date), so camp time would move it a day in a browser east of camp.
  */
-const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set(['usMonthDay', 'usWeekdayLongMonthDay'])
+const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set(['usWeekdayLongMonthDay'])
 
 /** One captured date format, on West Coast time unless it is one of LOCAL_LOOKS. */
 export function formatDateLook(at: Date, look: DateLook): string {

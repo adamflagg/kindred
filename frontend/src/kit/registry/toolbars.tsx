@@ -113,22 +113,10 @@ const ROWS: ReadonlyArray<
     'Friend-group bulk bar: as the lock bar but its row wraps',
   ],
   [
-    'velocityControls',
-    ['frontend/src/components/velocity/VelocityControls.tsx'],
-    ['card.lodge'],
-    'Velocity controls row: items-start, wrapping; the card around it is Card (pad 4)',
-  ],
-  [
     'geoLayers',
     ['frontend/src/components/metrics/geo/GeoLayerToggles.tsx'],
     [],
     'Geo layer toggles row: gap-x-4 gap-y-2',
-  ],
-  [
-    'zoom',
-    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-    [],
-    'Velocity zoom row: mb-3, text-sm, keeps data-app-chrome at the call site',
   ],
   [
     'drillDown',
@@ -207,7 +195,7 @@ const TEXTS: ReadonlyArray<
   [
     'chipGroupLabel',
     ['frontend/src/components/RequestReviewPanel.tsx'],
-    ['toolbar.text-control-label-xs'],
+    [],
     'Requests chip-group label: xs semibold',
   ],
   [
@@ -261,34 +249,10 @@ const TEXTS: ReadonlyArray<
     'Lock bar conflict warning line',
   ],
   [
-    'controlLabelXs',
-    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['toolbar.text-chip-group-label'],
-    'xs medium control label, a real label element',
-  ],
-  [
     'countSm',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.text-muted-sm', 'toolbar.text-muted-xs'],
     '"N of M" count with tabular figures',
-  ],
-  [
-    'groupHeading',
-    ['frontend/src/components/velocity/VelocityControls.tsx'],
-    [],
-    'Velocity controls group heading h3',
-  ],
-  [
-    'hintXs',
-    ['frontend/src/components/velocity/VelocityControls.tsx'],
-    [],
-    'xs hint under a control',
-  ],
-  [
-    'muted',
-    ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['toolbar.text-muted-sm'],
-    'muted words at the inherited size ("to")',
   ],
   [
     'flabel',
