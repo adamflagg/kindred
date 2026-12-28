@@ -389,7 +389,8 @@ def _times_away(
         key, enrolled = row_key(record, row_of), registered_day(record)
         if key is None or key[1] in programs or record.status_id not in ENROLLMENT_STATUSES or enrolled is None:
             continue
-        left = (cancelled_day(record) or enrolled) if record.status_id in CANCELLATION_STATUSES else date.max
+        # One with no day to leave on held none, and never ends the stretch (as in ``people_once``)
+        left = (cancelled_day(record) or date.min) if record.status_id in CANCELLATION_STATUSES else date.max
         held[key].append((enrolled, left))
     away: dict[tuple[int, int], list[tuple[date, date]]] = {}
     for key, spots in held.items():

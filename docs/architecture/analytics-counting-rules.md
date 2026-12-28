@@ -44,7 +44,8 @@ cancellations, or that compares one season with another.
   session, and their totals can differ. Pace's last point is Session fill's total, and so is Forecast's By session total.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
 - **A camper who leaves a session and joins it again later does not count for the days between** (owner, 2026-12-26), as when they
-  leave its all-gender cabin in March and join its other cabins in April. Nor are they a cancellation: they moved inside the session.
+  leave its all-gender cabin in March and join its other cabins in April. Velocity and Trends > Cancellations count no cancellation
+  for them either: they moved inside the session.
   A program that ran in parts is the exception: its row counts the camper throughout.
 - **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
   people: its children, the adults each family says are coming, and adults who signed up on their own, in every season

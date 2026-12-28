@@ -299,6 +299,16 @@ class TestCamperSessions:
         points = _enrolled((await _velocity(moves, on=8)).daily)
         assert points == {day: int(day in enrolled) for day in range(9)}
 
+    @pytest.mark.parametrize(("undated", "enrolled"), [(0, {5, 6}), (1, {0, 1})])
+    async def test_a_cancelled_cabin_with_no_cancel_day_takes_no_day_twice(
+        self, undated: int, enrolled: set[int]
+    ) -> None:
+        """The stretch ends on the other cabin's day, so the line never goes below zero."""
+        moves = [_app(1, 0, 2, sid=AG, status_id=32), _app(1, 5, 7, sid=S2, status_id=32)]
+        moves[undated].enrollment_date = ""
+        points = _enrolled((await _velocity(moves, on=8)).daily)
+        assert points == {day: int(day in enrolled) for day in range(9)}
+
     async def test_the_parts_of_a_program_stay_one_unbroken_stretch(self) -> None:
         """Between two parts, as Today and Forecast count it (``campers_once_per_row``)."""
         moves = [_app(1, 0, 2, sid=NORTH, status_id=32), _app(1, 5, sid=SOUTH)]
