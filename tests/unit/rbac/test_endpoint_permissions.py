@@ -134,6 +134,11 @@ class TestRequestsPermissions:
 
         _assert_endpoint_has_permission_dep(split_requests, Permission.BUNKING_MANAGE)
 
+    def test_nightly_declines_requires_bunking_manage(self) -> None:
+        from api.routers.requests import nightly_declines
+
+        _assert_endpoint_has_permission_dep(nightly_declines, Permission.BUNKING_MANAGE)
+
 
 class TestValidationPermissions:
     """validation.py endpoints require bunking.manage."""

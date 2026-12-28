@@ -1,16 +1,17 @@
 """
 Requests Router - Bunk request management endpoints.
 
-This router provides endpoints for merging and splitting bunk_requests.
+This router provides endpoints for merging and splitting bunk_requests, and for what the nightly sync will decline.
 """
 
 import asyncio
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.errors import ClientResponseError
 from pydantic import BaseModel, field_validator
 
+from api.services.nightly_declines import bunk_with_declines
 from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.auth_middleware import AuthUser
@@ -372,6 +373,23 @@ class SplitRequestsResponse(BaseModel):
     original_request_id: str
     restored_request_ids: list[str]  # Restored soft-deleted IDs (previously created_request_ids)
     updated_source_fields: list[str]
+
+
+class NightlyDeclinesResponse(BaseModel):
+    """The campers a Bunk With would be declined for, by CampMinder id, each with the sentence that says why."""
+
+    declines: dict[int, str]
+
+
+@router.get("/requests/nightly-declines", response_model=NightlyDeclinesResponse)
+async def nightly_declines(
+    requester_id: Annotated[int, Query(gt=0, description="The camper asking, a CampMinder id")],
+    session_id: Annotated[int, Query(gt=0, description="The session the request is filed in, a CampMinder id")],
+    year: Annotated[int, Query(ge=2000, le=2100)],
+    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
+) -> NightlyDeclinesResponse:
+    """Whom this camper can't be put with on a Bunk With: the nightly sync declines it over an all-gender cabin."""
+    return NightlyDeclinesResponse(declines=await bunk_with_declines(pb, requester_id, session_id, year))
 
 
 @router.post("/requests/merge", response_model=MergeRequestsResponse)

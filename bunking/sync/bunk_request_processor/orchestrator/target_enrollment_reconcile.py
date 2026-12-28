@@ -40,7 +40,7 @@ silently leave stale `resolved` rows in `bunk_requests` between CSV uploads.
 """
 
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
@@ -245,6 +245,34 @@ def reconcile_targets(pb_client: Any, year: int) -> dict[str, int]:
     }
 
 
+@dataclass(frozen=True)
+class Enrollments:
+    """Who is enrolled where, as `compute_target_reconcile_actions` asks for it."""
+
+    sessions_by_cm_id: dict[int, set[int]]
+    bunking_session_ids: set[int]
+    sessions_over: set[int]
+
+
+def read_enrollments(attendees: Iterable[Any]) -> Enrollments:
+    """Read the enrollments off attendee records with their session expanded. Anybody not enrolled is left out."""
+    enrolled = Enrollments({}, set(), set())
+    today = pacific_today()
+    for a in attendees:
+        person_id = getattr(a, "person_id", None)
+        if getattr(a, "status_id", None) != ENROLLED_STATUS_ID:
+            continue
+        session_cm_id = _attendee_session_cm_id(a)
+        if not person_id or session_cm_id is None:
+            continue
+        enrolled.sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
+        if attendee_session_field(a, "session_type") in VALID_BUNKING_SESSION_TYPES:
+            enrolled.bunking_session_ids.add(session_cm_id)
+            if session_is_over(_session(a), today):
+                enrolled.sessions_over.add(session_cm_id)
+    return enrolled
+
+
 def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     """End-to-end Phase C runner.
 
@@ -264,22 +292,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         logger.warning(f"target_reconcile: failed to fetch attendees: {e}")
         return _no_changes(errors=1)
 
-    active_sessions_by_cm_id: dict[int, set[int]] = {}
-    bunking_session_ids: set[int] = set()
-    sessions_over: set[int] = set()
-    today = pacific_today()
-    for a in attendees:
-        person_id = getattr(a, "person_id", None)
-        if getattr(a, "status_id", None) != ENROLLED_STATUS_ID:
-            continue
-        session_cm_id = _attendee_session_cm_id(a)
-        if not person_id or session_cm_id is None:
-            continue
-        active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
-        if _session_field(a, "session_type") in VALID_BUNKING_SESSION_TYPES:
-            bunking_session_ids.add(session_cm_id)
-            if session_is_over(_session(a), today):
-                sessions_over.add(session_cm_id)
+    enrolled = read_enrollments(attendees)
 
     try:
         brs = pb_client.collection("bunk_requests").get_full_list(
@@ -308,9 +321,9 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
 
     actions = compute_target_reconcile_actions(
         bunk_requests=br_dicts,
-        active_sessions_by_cm_id=active_sessions_by_cm_id,
-        bunking_session_ids=bunking_session_ids,
-        sessions_over=sessions_over,
+        active_sessions_by_cm_id=enrolled.sessions_by_cm_id,
+        bunking_session_ids=enrolled.bunking_session_ids,
+        sessions_over=enrolled.sessions_over,
     )
     # A move says "not in the request's own session" off the same table a decline does.
     held = [a for a in actions if a.action == "decline" or a.session_id]
@@ -326,7 +339,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     to_do = Counter(a.action for a in actions)
     logger.info(
         f"target_reconcile: {to_do['decline']} to decline, {to_do['reopen']} to reopen, {to_do['update']} to update "
-        f"(year={year}, active_targets={len(active_sessions_by_cm_id)})"
+        f"(year={year}, active_targets={len(enrolled.sessions_by_cm_id)})"
     )
     return apply_target_reconcile(pb_client, actions)
 
@@ -373,7 +386,7 @@ def _attendee_session_cm_id(attendee: Any) -> int | None:
     drops such rows rather than guessing, since attendees.session is a
     PocketBase relation ID (string) and cannot be substituted for cm_id.
     """
-    cm_id = _session_field(attendee, "cm_id")
+    cm_id = attendee_session_field(attendee, "cm_id")
     return None if cm_id is None else int(cm_id)
 
 
@@ -382,7 +395,7 @@ def _session(attendee: Any) -> Any:
     return expand.get("session") if isinstance(expand, dict) else getattr(expand, "session", None)
 
 
-def _session_field(attendee: Any, field: str) -> Any:
+def attendee_session_field(attendee: Any, field: str) -> Any:
     """A field of the attendee's expanded session, or None. Either level can be a dict or an object."""
     session = _session(attendee)
     return session.get(field) if isinstance(session, dict) else getattr(session, field, None)

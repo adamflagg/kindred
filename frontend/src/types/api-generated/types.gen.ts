@@ -12074,6 +12074,20 @@ export type NewVsReturning = {
 }
 
 /**
+ * NightlyDeclinesResponse
+ *
+ * The campers a Bunk With would be declined for, by CampMinder id, each with the sentence that says why.
+ */
+export type NightlyDeclinesResponse = {
+  /**
+   * Declines
+   */
+  declines: {
+    [key: string]: string
+  }
+}
+
+/**
  * NoRequestOut
  *
  * Why a no_request line found no request (display only): nobody in the household applied, the line's camper
@@ -26145,6 +26159,50 @@ export type GetSatisfactionApiSatisfactionGetResponses = {
 
 export type GetSatisfactionApiSatisfactionGetResponse =
   GetSatisfactionApiSatisfactionGetResponses[keyof GetSatisfactionApiSatisfactionGetResponses]
+
+export type NightlyDeclinesApiRequestsNightlyDeclinesGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Requester Id
+     *
+     * The camper asking, a CampMinder id
+     */
+    requester_id: number
+    /**
+     * Session Id
+     *
+     * The session the request is filed in, a CampMinder id
+     */
+    session_id: number
+    /**
+     * Year
+     */
+    year: number
+  }
+  url: '/api/requests/nightly-declines'
+}
+
+export type NightlyDeclinesApiRequestsNightlyDeclinesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type NightlyDeclinesApiRequestsNightlyDeclinesGetError =
+  NightlyDeclinesApiRequestsNightlyDeclinesGetErrors[keyof NightlyDeclinesApiRequestsNightlyDeclinesGetErrors]
+
+export type NightlyDeclinesApiRequestsNightlyDeclinesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: NightlyDeclinesResponse
+}
+
+export type NightlyDeclinesApiRequestsNightlyDeclinesGetResponse =
+  NightlyDeclinesApiRequestsNightlyDeclinesGetResponses[keyof NightlyDeclinesApiRequestsNightlyDeclinesGetResponses]
 
 export type MergeRequestsApiRequestsMergePostData = {
   body: MergeRequestsRequest
