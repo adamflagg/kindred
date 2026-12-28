@@ -1082,6 +1082,25 @@ async def test_a_refused_placement_names_the_line_by_its_family_and_amount(row: 
 
 
 @pytest.mark.asyncio
+async def test_a_refused_placement_tells_two_families_that_read_alike_apart() -> None:
+    """The page tie-breaks them over every grant's family, so the refusal does too: asked for alone, a family has no
+    other to be told apart from, and in a bulk Confirm nobody could tell whose line to uncheck."""
+    postings = [
+        _posting(9001, 500),
+        _posting(9002, 500, household_cm_id=150),
+        _posting(9003, 300, is_reversed=True, reversal_date="2031-03-01 17:00:00.000Z"),
+    ]
+    service = _labelled(_place_repo(postings=postings), FakeLabels({100: BECKERS, 150: BECKERS}))
+    for txn, words in (
+        (9001, f"{BECKERS} · #100, $500: the camper picked is not in the family"),
+        (9003, f"{BECKERS} · #100, $300: not a live grant line in 2031"),
+    ):
+        with pytest.raises(FinancialAidValidationError) as refused:
+            await service.place(2031, _placements({"transaction_cm_id": txn, "person_cm_id": 1050}), ACTOR)
+        assert str(refused.value) == words
+
+
+@pytest.mark.asyncio
 async def test_place_refuses_a_line_the_rule_does_not_read_as_a_grant() -> None:
     """Placing a camper is for grants. A line paid by the camp's own aid is not one, whatever its stamped copy
     says (who pays is read now, not at the last sync)."""

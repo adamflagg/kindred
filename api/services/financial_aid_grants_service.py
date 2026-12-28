@@ -803,14 +803,22 @@ class GrantsService:
             return await self._place_locked(year, body, actor)
 
     async def _refused_line(
-        self, year: int, postings: Sequence[Any], transaction_cm_id: int, why: str
+        self, year: int, postings: Sequence[Any], payers: PayerIndex, transaction_cm_id: int, why: str
     ) -> FinancialAidValidationError:
-        """A placement's refusal, led by its line's family and amount as To place shows them (`refused_line_name`)."""
+        """A placement's refusal, led by its line's family and amount as To place shows them (`refused_line_name`). The
+        family is tie-broken over every outside line's, as the read's labels are."""
         line = next((p for p in postings if int(p.transaction_cm_id) == transaction_cm_id), None)
         if line is None:
             return FinancialAidValidationError(f"{refused_line_name('')}: {why}")
         household = int(line.household_cm_id or 0)
-        named = (await self._labels(year, {household})).get(household) if self._labels is not None else None
+        named = None
+        if self._labels is not None:
+            outside = {
+                int(p.household_cm_id or 0)
+                for p in postings
+                if payers.meaning(effective_source_key(p), year).side == "outside"
+            }
+            named = (await self._labels(year, outside | {household})).get(household)
         name = refused_line_name(named.words if named is not None else "", aid_dollars(line.amount))
         return FinancialAidValidationError(f"{name}: {why}")
 
@@ -824,7 +832,9 @@ class GrantsService:
         }
         for p in body.placements:
             if p.transaction_cm_id not in lines:
-                raise await self._refused_line(year, postings, p.transaction_cm_id, f"not a live grant line in {year}")
+                raise await self._refused_line(
+                    year, postings, payers, p.transaction_cm_id, f"not a live grant line in {year}"
+                )
         links = await self.repo.fetch_links(year)
         households = {int(lines[p.transaction_cm_id].household_cm_id or 0) for p in body.placements}
         family_members = await self._family_members(year, links, households)
@@ -842,7 +852,7 @@ class GrantsService:
             household_cm_id = int(lines[p.transaction_cm_id].household_cm_id or 0)
             if p.person_cm_id not in family_members[household_cm_id]:
                 raise await self._refused_line(
-                    year, postings, p.transaction_cm_id, "the camper picked is not in the family"
+                    year, postings, payers, p.transaction_cm_id, "the camper picked is not in the family"
                 )
             enrolled = enrollments_by_person.get(p.person_cm_id, [])
             family = _program_family(enrolled, p.session_cm_id)
@@ -857,6 +867,7 @@ class GrantsService:
                 raise await self._refused_line(
                     year,
                     postings,
+                    payers,
                     p.transaction_cm_id,
                     f"the camper picked has no enrollment in that session in {year}",
                 )
