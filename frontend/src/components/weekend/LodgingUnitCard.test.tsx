@@ -2866,11 +2866,11 @@ describe('LodgingUnitCard — T2: the amenities ride the TITLE row', () => {
   const renderUnit = (overrides: Partial<LodgingUnitRow>) =>
     render(<LodgingUnitCard slot={slot({ unit: unit(overrides) })} onOpenParty={vi.fn()} />)
 
-  it('wraps a long name rather than cut it, so rooms that differ in the last letter can be told apart', () => {
+  it('keeps a long name on one line beside the marks, with the full name in its title', () => {
     renderUnit({ name: 'Maple Downstairs B', bathroom: 'private', has_power: true, has_ac: true })
     const name = screen.getByRole('heading', { name: 'Maple Downstairs B' })
-    expect(name).not.toHaveClass('truncate')
-    expect(name).toHaveClass('wrap-break-word')
+    expect(name).toHaveClass('truncate')
+    expect(name).toHaveAttribute('title', 'Maple Downstairs B')
   })
 
   it('draws only what the room actually has', () => {

@@ -1521,7 +1521,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           room has them, the block fits every card with ≥31px to spare. The
           board lives in a 280–292px band, so it sits on the cliff rather than
           past it — do not assume a wider column will save it. */}
-      <div data-testid="unit-title-row" className="flex min-h-7 items-center gap-1.5">
+      <div data-testid="unit-title-row" className="flex items-center gap-1.5">
         {/* Summer's scale, not a parallel one (CLAUDE.md §4): `text-lg` title
             over `text-sm` body over `text-xs` meta, the same three steps
             `BunkCard` uses. This card was built on `text-[13px]` /
@@ -1536,12 +1536,12 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             matched. `text-lg` is a utility and outranks the base rule's
             `text-2xl md:text-3xl`, so only the face and tracking carry over.
 
-            A name too long for the row takes a second line and is never cut:
-            two rooms of one house can differ in their last letter alone.
-            `min-w-0` lets it wrap at all, because a flex child's default
-            `min-width: auto` refuses to shrink and the icons compete for the
-            row. `text-balance` keeps that letter beside a word. */}
-        <h3 className={`min-w-0 text-lg leading-6 text-balance wrap-break-word ${titleClassName}`}>
+            `min-w-0` is what lets `truncate` fire at all: a flex child's
+            default `min-width: auto` refuses to shrink below its content, and
+            the title now has icons beside it competing for the row. The
+            native `title` tells apart two rooms that differ in the letter
+            the row cut off. */}
+        <h3 className={`min-w-0 truncate text-lg ${titleClassName}`} title={unit.name}>
           {unit.name}
         </h3>
         {/* The seven marks' own presence rules are computed above, beside
