@@ -11,7 +11,7 @@ Reference audit of modern language/tooling features available to Kindred but not
 | Section | Open |
 |---|---|
 | §1 Python | The docstring lint row. No language row until 3.15 |
-| §2 Go | A pass for Go 1.27, which `go.mod` now requires, starting with `encoding/json/v2` |
+| §2 Go | A pass for Go 1.27, which `go.mod` now requires. `encoding/json/v2` needs an owner decision first |
 | §3 Frontend | One row: React Query `queryOptions` + `skipToken`. A pass is due for Node 26 and TypeScript 7 |
 | §4 Infrastructure | A guard against two releases at once, plus optional items |
 
@@ -156,7 +156,7 @@ Survey scope: features added in Python 3.10–3.14. Re-run Part A after toolchai
 
 ### Deferred
 
-- **`encoding/json/v2`** — deferred at 1.26, where it needed `GOEXPERIMENT=jsonv2`. **The reason to wait is gone:** in Go 1.27 the experiment is on by default, so a normal build can import the package. The hot path is `pocketbase/campminder/client.go`. Start the 1.27 pass here, and read the package's own notes on how its defaults differ from v1 before changing a parser.
+- **`encoding/json/v2`** — deferred at 1.26, where it needed `GOEXPERIMENT=jsonv2`. **The technical blocker is gone:** in Go 1.27 the experiment is on by default, so a normal build can import the package. The hot path is `pocketbase/campminder/client.go`. Moving to it is still an owner decision (`.coderabbit.yaml` says so), so ask before writing code, and read the package's own notes on how its defaults differ from v1 before changing a parser.
 
 ### Retired as false positives (calibration for future audits)
 
@@ -279,7 +279,7 @@ Exceptional baseline: Chainguard/Wolfi + distroless final images, `COPY --link` 
 - `403` for `/api/internal/*` and no connection upgrades to the API
 - the admin endpoint off
 
-`scripts/ci/probe-caddy-superuser-gate.sh` and `scripts/ci/probe-caddy-cache-headers.sh` check these. `frontend/Caddyfile` serves local development and stays smaller on purpose.
+Three probes check these: `scripts/ci/probe-caddy-superuser-gate.sh`, `probe-caddy-cache-headers.sh` and `probe-caddy-api-upgrade.sh`. `frontend/Caddyfile` serves local development and stays smaller on purpose.
 
 **Not set in Caddy:** a request body size cap, read timeouts, and an access log. They protect against an upload that eats memory, a connection that hangs, and a missing trail while debugging. Add one when there is a concrete driver, and measure the largest real upload before choosing a cap.
 

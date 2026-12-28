@@ -52,7 +52,7 @@ The checked-in `.claude/settings.json` has an **empty** deny list, on purpose (#
 "Read(**/local/assets/*.png)"
 ```
 
-plus the other image types in `local/assets/`, and `Edit(...)` rules for `pocketbase/pb_data/**` in the main checkout and in every worktree. A fresh clone has none of these until somebody adds them.
+plus the other image types in `local/assets/`, and `Edit(...)` rules for `pocketbase/pb_data/**` in the main checkout and in every worktree. They cover the live databases only: a copy under another name, such as `data-prod.db`, is not matched. A fresh clone has none of these until somebody adds them.
 
 **Write the path the file really has, and test the rule once.** A deny rule that matches nothing gives no warning.
 

@@ -297,7 +297,7 @@ history anywhere in the database.
 | `household_demographics` | Family background, custody and congregation answers   | **(household, person, year)** — re-grained by kindred#2260 | applies to the person-attributed rows, which are nearly all; the few `person_id = 0` rows carry genuinely household-level answers and are outside it |
 
 **The point worth stating plainly: a dashboard that reads `camper_dietary` unfiltered is wrong by enough
-to matter, in every season.** That gap is the whole reason this rule exists: the three
+to matter, in both seasons measured.** That gap is the whole reason this rule exists: the three
 enrollment-grain tables above (`camper_dietary`, `camper_transportation`, `quest_registrations`) each
 carry stale rows for people no longer actively enrolled.
 

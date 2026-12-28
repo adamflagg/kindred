@@ -53,7 +53,7 @@ These landed after the roadmap closed and overrule parts of its original text.
 | `grade_ratio` and `age_grade_flow` settings became constants in code | #1695 |
 | Every camper must be placed; there is no "leave unassigned" option | #1696 |
 | A cabin may take one camper over the standard size when the campers don't fit | #1699 |
-| **Break-glass:** when the hard rules can't all hold, the solver softens the request-driven ones, places everyone, and says what it gave up | #1700, #1701 |
+| **Break-glass:** when the hard rules can't all hold, the solver softens the request-driven ones, places everyone if the remaining rules allow it, and says what it gave up | #1700, #1701 |
 
 So "hard" in Stream 1 means hard in the normal pass. Break-glass can relax it and reports it.
 
@@ -80,7 +80,9 @@ alignment test (#1434) now guards this.
 **A hard rule needs an impossibility gate first.** The first real runs came back infeasible three times, each for a
 request nobody could honor: different genders, an age preference at the edge of the grade range, and a
 pair two grades apart. Each became a predicate in the shared classifier. A new hard constraint
-needs its predicate in the same PR; `test_registry.py` fails without one.
+that a single request can break needs its predicate in the same PR. Add its name to
+`EXPECTED_HARD_PREDICATES` in `test_registry.py` by hand: that test checks only the names in the list, so it does not
+notice a constraint nobody added.
 
 Not wanted: requiring two or more family requests per camper. Policy is one.
 
@@ -139,7 +141,8 @@ None of this is filed. Pick one up only when a real complaint or a specific ques
   than its bunks have. Medium.
 - **6e. "Open request" link** from a row of the pre-check to that request in `RequestReviewPanel`. Navigation only. Tiny.
 - **6f. Probe the rest.** For a request no predicate classifies, solve once with only that request forced. It would
-  catch gaps between the predicates and the constraints; `test_registry.py` covers most of that today.
+  catch gaps between the predicates and the constraints. `test_registry.py` checks only a hand-kept list of predicate
+  names, so nothing finds such a gap today.
 
 The framework has two layers, request and pair. The cluster layer of the first version is gone.
 

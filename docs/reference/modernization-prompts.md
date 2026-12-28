@@ -172,7 +172,7 @@ If the section is in pre-redo single-table format (no §a/§b/§c), wholesale re
 
 ### Loop
 
-1. **Read** `docs/reference/modernization-backlog.md` §c for the active language section.
+1. **Read** `docs/reference/modernization-backlog.md` §c for the active language section. A closed section has no §c: its remaining work is in the "What is open" table at the top and under an "Open … row" heading. Take the row from there, and record the outcome in both places.
 2. **Pick the next row** by status `next`, falling through to the lowest-numbered live row. If §c isn't ranked yet (pre-redo section), generate a ranking via the criteria below and present it for approval before starting work.
 3. **For the chosen row, write a brief.** Include:
    - **Where:** exact file paths and counts (re-verify with grep — counts decay)

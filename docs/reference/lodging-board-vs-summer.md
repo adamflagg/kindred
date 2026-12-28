@@ -355,7 +355,7 @@ areas are _mutually exclusive by rule_ — a boy cannot go in a girls' bunk — 
 the other two are illegal destinations and a filter hides nothing usable.
 
 Family areas are **geography, and every area is a legal destination for every
-family**. Adopting summer's filter would hide 74 usable rooms to show 8. That
+family**. Adopting summer's filter would hide most of the usable rooms to show one area's. That
 copies the widget while discarding the reason it works. §4 asks for the reasoning
 to transfer, not the control.
 

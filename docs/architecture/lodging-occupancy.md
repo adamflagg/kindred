@@ -56,7 +56,7 @@ is the only adult program, and no person can hold two adult sessions in one
 season. 2026 had no Women's/Men's Weekend overlap. The code quietly relies on
 that, and the precondition is worth knowing about if it changes:
 
-- **It has happened before.** In each recent season with several adult programs, a
+- **It has happened before.** In recent seasons with several adult programs, a
   few people attended two of them.
 - **The cabin value is one per season.** `Reportable Family Camp Cabin` (field
   223823) holds one person-grain value per season, so the ingest must attribute

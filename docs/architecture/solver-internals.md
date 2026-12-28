@@ -31,9 +31,11 @@ analysis in `bunking/satisfaction/`. The orchestrator is
 Camp policy: every camper with at least one possible Material-Parent (MP)
 request must have one honored. This is enforced as a **hard** constraint in
 CP-SAT, not a soft penalty. When the hard rules can't all hold, a second
-break-glass pass softens this one and the staff separations, places every
-camper, and reports what it gave up (`constraint_classification.py`,
-`constraints/break_glass_minimization.py`).
+break-glass pass softens this one and the staff separations and reports what it
+gave up (`constraint_classification.py`,
+`constraints/break_glass_minimization.py`). It places every camper unless the
+remaining rules conflict too or time runs out; then the run returns no
+assignments and says why.
 
 ### Why hard, not high-weighted soft
 
@@ -134,9 +136,10 @@ the historical drift where the two surfaces disagreed.
 
 ### Drift defense
 
-`tests/unit/solver/impossibility/test_registry.py` asserts every constraint
-module marked `hard=True` has a matching predicate registered. Adding a new
-hard constraint without one fails CI.
+`tests/unit/solver/impossibility/test_registry.py` asserts that every predicate
+named in its `EXPECTED_HARD_PREDICATES` list is registered. The list is kept by
+hand: a new hard constraint that one request can break needs its predicate and
+its name added there, and nothing fails if both are forgotten.
 
 ### Predicate inventory
 

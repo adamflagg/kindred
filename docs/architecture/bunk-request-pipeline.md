@@ -736,7 +736,7 @@ VALID_BUNKING_SESSION_TYPES = {"main", "embedded", "ag"}
 | `embedded` | 3 | Session 2a, Session 3a, Starter Camp 2 |
 | `ag` | 3 | All-Gender Cabin sessions |
 
-Non-bunking types (35 sessions): `family`, `quest`, `bmitzvah`, `hebrew`, `teen`, `tli`, `training`, `adult`, `school`, `other`.
+Non-bunking types: `family`, `quest`, `bmitzvah`, `hebrew`, `teen`, `tli`, `training`, `adult`, `school`, `other`.
 
 **Multi-enrollment is common:** most campers are in one session, but a real share are in two, and some are in three or four.
 
@@ -749,7 +749,7 @@ Non-bunking types (35 sessions): `family`, `quest`, `bmitzvah`, `hebrew`, `teen`
 Three full runs in March 2026 were compared stage by stage. This repo is public, so the results are given in words. The pipeline has changed since: `disposition/disposition_rules.py` now decides the status, and group expansion was removed (PR #891).
 
 - **Session matching decides most of the outcome.** One bug there left most requests pending; fixing it made most of them resolve without staff.
-- **Exact matching carries the pipeline.** It resolved the large majority of names. Fuzzy, phonetic, single-name and school matches almost never resolved by themselves and mostly went to staff review. Matches among last year's bunkmates were few and always right.
+- **Exact matching carries the pipeline.** It resolved the large majority of names. Fuzzy, phonetic, single-name and school matches almost never resolved by themselves and mostly went to staff review. Matches among last year's bunkmates were few, and all of them resolved.
 - **A drop in the resolved share can be a failed AI call.** The last run looked worse only because OpenAI errors silently dropped requests (fixed in PR #794).
 
 | Stage | What it did |
