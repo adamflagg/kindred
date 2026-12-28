@@ -87,7 +87,7 @@ describe('joinGraphs', () => {
       },
       { sessionCmId: 2000002, graph: graph([camper(3, 904)]) },
     ])
-    expect(joined.cross_scope_nodes?.map((n) => n.id)).toEqual([5])
+    expect(joined.cross_scope_nodes?.map((n) => [n.id, n.session_cm_id])).toEqual([[5, 2000001]])
     expect(joined.cross_scope_edges).toEqual([ghostLine(1, 3), ghostLine(1, 5)])
   })
 

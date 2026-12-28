@@ -162,13 +162,9 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
   // Cabins dropped from the gender-derived set (ephemeral; reset on session/gender change).
   const [dropped, setDropped] = useState<Set<string>>(() => new Set())
-  // True when an active scope yielded zero nodes and we fell back to the full graph.
-  const [degraded, setDegraded] = useState(false)
-
   const dataSessions = dataSessionCmIds.join()
   useEffect(() => {
     setDropped(new Set())
-    setDegraded(false)
   }, [dataSessions, gender])
 
   const resolved = useMemo(
@@ -182,6 +178,11 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       }),
     [gender, filter.units, filter.bunks, dropped, allBunksWithGender]
   )
+
+  // The choice that yielded zero nodes, so that we fell back to the full graph. Another choice gets its own chance.
+  const choice = [dataSessions, gender, ...resolved.units, ...resolved.bunks].join()
+  const [degradedChoice, setDegradedChoice] = useState<string | null>(null)
+  const degraded = degradedChoice === choice
 
   // What we actually fetch: the resolved scope, or unscoped when degraded.
   const fetchFilter: FilterState = useMemo(
@@ -233,8 +234,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     refetch,
   } = useScopedGraphData(dataSessionCmIds, fetchFilter)
 
-  // With the cabins never read there was nobody to pick, which is not "no boys".
-  const mayDegrade = resolved.active && readFailure(bunkNames) !== 'unread'
+  // With the cabins never read there was nobody to pick, which is not "no boys". Cabins chosen by hand need no such read.
+  const mayDegrade = resolved.active && (!genderActive || readFailure(bunkNames) !== 'unread')
 
   // Graceful degradation: an active scope that resolves to zero nodes falls back
   // to the full graph for this data-session. URL keeps ?gender so the scoped view
@@ -250,15 +251,21 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
         nodeCount: graphData?.nodes.length ?? 0,
       })
     ) {
-      setDegraded(true)
+      setDegradedChoice(choice)
     }
-  }, [degraded, mayDegrade, isLoading, isPlaceholderData, error, graphData])
+  }, [degraded, choice, mayDegrade, isLoading, isPlaceholderData, error, graphData])
 
-  const banner = degraded
-    ? genderBannerText(gender)
-    : graphData?.session_left_out
-      ? 'Some all-gender cabins have no bunk requests yet, so their campers are not drawn.'
-      : ''
+  // With a group left out, an empty choice can be that group's cabins, and those are not without campers.
+  const emptyChoice = graphData?.session_left_out
+    ? 'Nobody in the chosen cabins can be drawn, so the others are shown.'
+    : genderBannerText(gender)
+  const banner = [
+    degraded && emptyChoice,
+    graphData?.session_left_out &&
+      'Some all-gender cabins have no bunk requests yet, so their campers are not drawn.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   // Suppress the "no data" empty state while a non-empty graph is still coming:
   // (a) an active scope resolved to zero nodes and we're about to degrade, or
@@ -321,8 +328,9 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   }, [graphData, selectedNodeId])
   // The all-gender groups are sessions of their own: the panel opens for the one this camper is in.
   const selectedSessionCmId =
-    graphData?.nodes.find((n) => n.id === Number(selectedNodeId))?.session_cm_id ??
-    dataSessionCmIds[0]
+    [...(graphData?.nodes ?? []), ...(graphData?.cross_scope_nodes ?? [])].find(
+      (n) => n.id === Number(selectedNodeId)
+    )?.session_cm_id ?? dataSessionCmIds[0]
 
   // Handle escape key for expanded mode.
   //

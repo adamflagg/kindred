@@ -45,7 +45,11 @@ export function joinGraphs(
       lineKey
     ),
     cross_scope_nodes: once(
-      graphs.flatMap((graph) => graph.cross_scope_nodes ?? []).filter((n) => !nodes.has(n.id)),
+      parts.flatMap(({ sessionCmId, graph }) =>
+        (graph.cross_scope_nodes ?? [])
+          .filter((n) => !nodes.has(n.id))
+          .map((n) => ({ ...n, session_cm_id: sessionCmId }))
+      ),
       (n) => n.id
     ),
     cross_scope_edges: once(

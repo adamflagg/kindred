@@ -359,6 +359,72 @@ describe("a session's all-gender cabins, when they are in two groups", () => {
     expect(await screen.findByText(words)).toBeTruthy()
   })
 
+  /** One group has no requests, so choosing only its cabins (AG-8) draws nobody. AG-10 is in the other. */
+  function onlyAg10Draws() {
+    h.query.mockImplementation((_sessions: number[], scope: { bunks: string[] }) =>
+      loaded(scope.bunks.join() === 'ag-8' ? EMPTY : { ...GRAPH, session_left_out: true })
+    )
+  }
+  async function openCabins() {
+    await userEvent.click(screen.getByRole('button', { name: /^Cabins/ }))
+    for (const unit of screen.getAllByRole('button', { name: /^Expand / })) {
+      if (unit.title !== 'Expand graph') await userEvent.click(unit)
+    }
+  }
+
+  it('does not say nobody is bunked when the chosen cabins are of a group without requests', async () => {
+    onlyAg10Draws()
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await openCabins()
+    await userEvent.click(screen.getByLabelText('Select AG-10'))
+    expect(
+      await screen.findByText(/Nobody in the chosen cabins can be drawn, so the others are shown/)
+    ).toHaveTextContent(/Some all-gender cabins have no bunk requests yet/)
+    expect(screen.queryByText(/No AG campers bunked/)).toBeNull()
+  })
+
+  it('goes back to the chosen cabins when the choice changes after everyone was shown', async () => {
+    onlyAg10Draws()
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await openCabins()
+    await userEvent.click(screen.getByLabelText('Select AG-10'))
+    await screen.findByText(/Nobody in the chosen cabins can be drawn/)
+
+    await userEvent.click(screen.getByLabelText('Select AG-10'))
+    await waitFor(() =>
+      expect(h.query).toHaveBeenLastCalledWith(
+        [1000002, 1000003],
+        expect.objectContaining({ bunks: ['ag-8', 'ag-10'] })
+      )
+    )
+    expect(screen.queryByText(/Nobody in the chosen cabins can be drawn/)).toBeNull()
+  })
+
+  it("opens a faded camper's panel for the group they are in", async () => {
+    const [first, ...others] = GRAPH.nodes
+    h.query.mockReturnValue(
+      loaded({
+        ...GRAPH,
+        nodes: others.map((n) => ({ ...n, session_cm_id: 1000002 })),
+        edges: [],
+        cross_scope_nodes: [{ ...first, session_cm_id: 1000003 }],
+        cross_scope_edges: [],
+      })
+    )
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await settled()
+    act(() => {
+      graph().getElementById('1').emit('tap')
+    })
+    expect(await screen.findByTestId('camper-panel')).toHaveTextContent('1000003')
+  })
+
   it("opens a camper's panel for the group they are in", async () => {
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
     await settled()
@@ -423,6 +489,17 @@ describe('the small reads beside the graph', () => {
     expect(screen.getByText(/Couldn't load this session's cabins/)).toBeTruthy()
     // Nothing more is on its way, so it is not "Loading".
     expect(screen.getByText(EMPTY_NOTE)).toBeTruthy()
+  })
+
+  // A cabin chosen by hand is asked for by its own name, which needs no read of the cabins.
+  it('falls back to the whole session for an empty cabin in the link, cabins read or not', async () => {
+    h.names = failed(vi.fn())
+    h.query.mockImplementation((_sessions: number[], scope: { bunks: string[] }) =>
+      loaded(scope.bunks.length > 0 ? EMPTY : GRAPH)
+    )
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />, { route: '/?bunks=b-9' })
+    await waitFor(() => expect(h.graphs.length).toBeGreaterThan(0))
+    expect(screen.queryByText(EMPTY_NOTE)).toBeNull()
   })
 
   it('still falls back to everyone when only a later refresh of the cabins failed', async () => {
