@@ -15,11 +15,6 @@ class SelfReferenceRule(ValidationRule):
         """Name of the validation rule"""
         return "self_reference"
 
-    @property
-    def priority(self) -> int:
-        """High priority - check this early"""
-        return 100
-
     def validate(self, request: BunkRequest) -> ValidationResult:
         """Check if request is self-referential.
 
@@ -90,15 +85,3 @@ class SelfReferenceRule(ValidationRule):
             result.metadata["needs_review"] = True
 
         return result
-
-    def can_short_circuit(self, result: ValidationResult) -> bool:
-        """Self-referential requests should stop validation immediately.
-
-        Args:
-            result: The validation result
-
-        Returns:
-            True if validation should stop
-        """
-        # Always short-circuit on self-reference errors
-        return not result.is_valid

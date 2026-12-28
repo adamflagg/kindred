@@ -60,16 +60,6 @@ class ResolutionResult:
             or bool(metadata.get("below_threshold", False))
         )
 
-    @property
-    def is_impossible(self) -> bool:
-        """Check if request is impossible to satisfy.
-
-        This means we found an exact match but the target person
-        is in a different session, so bunking together is impossible.
-        """
-        metadata = self.metadata or {}
-        return bool(metadata.get("impossible", False))
-
 
 class ResolutionStrategy(ABC):
     """Base class for name resolution strategies"""

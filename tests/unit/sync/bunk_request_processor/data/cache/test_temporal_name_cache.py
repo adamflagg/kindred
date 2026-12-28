@@ -297,43 +297,6 @@ class TestTemporalNameCache:
         results = cache.find_by_first_name("Nobody", year=2025)
         assert results == []
 
-    def test_get_session_info_for_person(self):
-        """Test that session info is available for current year attendees"""
-        from bunking.sync.bunk_request_processor.core.models import Person
-        from bunking.sync.bunk_request_processor.data.cache.temporal_name_cache import (
-            TemporalNameCache,
-        )
-
-        pb = Mock()
-        cache = TemporalNameCache(pb, year=2025)
-
-        test_person = Person(
-            cm_id=12345,
-            first_name="John",
-            last_name="Smith",
-            preferred_name=None,
-            birth_date=datetime(2012, 5, 15),
-            grade=7,
-            school=None,
-            city=None,
-            state=None,
-            session_cm_id=None,
-        )
-        cache._person_cache[12345] = test_person
-        cache._attendees_with_sessions[12345] = {
-            "session_cm_id": 1001,
-            "session_name": "Session 2",
-            "parent_session_id": 1001,
-            "parent_session_name": "Session 2",
-        }
-        cache._build_name_index()
-
-        # Test get_session_info
-        session_info = cache.get_session_info(12345)
-        assert session_info is not None
-        assert session_info["session_cm_id"] == 1001
-        assert session_info["session_name"] == "Session 2"
-
     def test_get_person_by_cm_id(self):
         """Test O(1) lookup by CM ID"""
         from bunking.sync.bunk_request_processor.core.models import Person
@@ -751,8 +714,7 @@ class TestHistoricalBunkingSessionType:
     def test_record_carries_session_type_and_bunk_name(self):
         cache, _ = _load_cache([_bunk_assignment(1001, 2025, "Cabin 7", 500, "main", "rec_a")])
 
-        record = cache.get_historical_info(1001, 2025)
-        assert record is not None
+        record = cache._historical_bunking[1001][2025]
         assert record["session_type"] == "main"
         # The producer must write the key `verify_bunk_together` reads.
         assert record["bunk_name"] == "Cabin 7"
@@ -772,7 +734,7 @@ class TestHistoricalBunkingSessionType:
 
         for rows in ([day_group, eligible], [eligible, day_group]):
             cache, _ = _load_cache(rows)
-            record = cache.get_historical_info(1003, 2025)
+            record = cache._historical_bunking[1003][2025]
             assert record["bunk_name"] == "Cabin 7"
             assert record["session_type"] == "main"
 

@@ -796,7 +796,7 @@ Non-bunking types (35 sessions): `family`, `quest`, `bmitzvah`, `hebrew`, `teen`
 |---|---|---|---|
 | No-preference detection | ~50× | ~50× | All in `bunk_with`. Correctly skips "n/a", "none", etc. |
 | NA prefix stripping | ~7× | ~7× | All in `bunk_with`. Preserves age preferences after "N/A;" prefix. **Gap:** 3 ambiguous entries like "None. Preference for own grade/older" are currently caught by no-preference detection, dropping the trailing age preference. |
-| Phase 1 text dedup | ~24× | ~24× | Saves ~24 AI calls (mostly sibling pairs). |
+| Phase 1 text dedup | ~24× | ~24× | Saved ~24 AI calls (mostly sibling pairs). **Not in today's pipeline:** the parse no longer called it, and the code is deleted. |
 | Type validation | All | Safety net | Enforces not_bunk_with → NOT_BUNK_WITH. 46 invalid requests rejected (group refs with empty target_name). |
 | Reciprocal detection | 620× (310 pairs) | 543 resolved | 38% of requests are reciprocal. 543/620 boosted past threshold. 77 still pending (base 0.6975 from `> 0.9` bug). |
 | Unit name validation | All | **2 rejections** | Nitzanim and Carmel correctly caught. Previously reported as 0 — now working. |
@@ -864,7 +864,7 @@ Input: original_bunk_requests rows
   │   ├─ socialize_with ──→ direct parse ──→ HOLD
   │   └─ AI fields ──→ Prepare parse requests (NA strip, no-pref)
   │                      │
-  │                      ├─ Phase 1: AI Parse (with text dedup, retry rounds)
+  │                      ├─ Phase 1: AI Parse (with retry rounds)
   │                      ├─ Type validation
   │                      ├─ [if notes fields]: Temporal conflict filter
   │                      ├─ Source text validation
@@ -945,12 +945,10 @@ Input: original_bunk_requests rows
 |---|---|
 | `bunk_request_processor/services/staff_note_parser.py` | Extract staff attribution from bunking_notes |
 | `bunk_request_processor/services/request_builder.py` | Build final BunkRequest with status/priority/metadata |
-| `bunk_request_processor/services/request_deduplication.py` | Remove duplicate requests |
 | `bunk_request_processor/services/staff_name_detector.py` | Detect staff/parent names to exclude |
 | `bunk_request_processor/processing/batch_signals.py` | Detect A→B + B→A reciprocal pairs and household co-requests (inputs to the disposition rules) |
 | `bunk_request_processor/disposition/disposition_rules.py` | RESOLVED / PENDING / DECLINED for a resolved match |
 | `bunk_request_processor/processing/deduplicator.py` | Cross-field bunk request deduplication |
-| `bunk_request_processor/confidence/social_graph_signals.py` | Social-graph signals for candidate ranking |
 | `bunk_request_processor/conflict/conflict_detector.py` | Detect and resolve conflicting requests |
 | `bunk_request_processor/data/repositories/session_repository.py` | Session type classification, `VALID_BUNKING_SESSION_TYPES` |
 
@@ -960,7 +958,7 @@ Input: original_bunk_requests rows
 | `bunk_request_processor/core/models.py` | ParseRequest, ParsedRequest, ParseResult, BunkRequest, Person |
 | `bunk_request_processor/shared/constants.py` | SourceField enum (V2 names), processing fields, patterns, thresholds |
 | `bunk_request_processor/core/constants.py` | AI confidence thresholds |
-| `bunk_request_processor/integration/ai_service.py` | AI provider abstraction |
+| `bunk_request_processor/integration/ai_service.py` | Shared AI types, re-exported from `ai_types.py` |
 | `bunk_request_processor/integration/batch_processor.py` | Batch AI calls with rate limiting |
 
 ### Frontend (Stage 1)

@@ -42,10 +42,6 @@ class ResolutionPipeline:
         """Set cache implementation for resolution results"""
         self.cache = cache
 
-    def set_minimum_confidence(self, threshold: float) -> None:
-        """Set minimum confidence threshold for accepting resolutions"""
-        self.minimum_confidence = threshold
-
     def set_spread_filter(self, spread_filter: SpreadFilter | None) -> None:
         """Set spread filter for age/grade validation"""
         self.spread_filter = spread_filter

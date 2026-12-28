@@ -11,13 +11,11 @@ see `docs/reference/solver-config-decisions.md`. GATE_DEMOTION_CONFIDENCE
 to PENDING regardless of the bunk_with/not_bunk_with thresholds — it's not a
 tunable knob."""
 
-from typing import Any
-
 import jellyfish
 
 from ...core.models import Person
 from ...data.repositories import AttendeeRepository, PersonRepository
-from ..interfaces import ResolutionResult, ResolutionStrategy
+from ..interfaces import ResolutionStrategy
 
 # Default values used by BaseMatchStrategy's session-adjustment when a
 # subclass doesn't override `_default_*` class attributes.
@@ -79,37 +77,6 @@ class BaseMatchStrategy(ResolutionStrategy):
         """
         return [m for m in matches if m.cm_id != requester_cm_id]
 
-    def _apply_session_adjustment(
-        self,
-        base_confidence: float,
-        person: Person,
-        session_cm_id: int | None,
-        attendee_info: dict[int, dict[str, Any]] | None,
-    ) -> float:
-        """Apply session-based confidence adjustment.
-
-        Args:
-            base_confidence: Starting confidence value
-            person: The matched person
-            session_cm_id: The requester's session
-            attendee_info: Pre-loaded attendee info
-
-        Returns:
-            Adjusted confidence value
-        """
-        if not session_cm_id or not attendee_info:
-            return base_confidence + self._default_not_enrolled_penalty
-
-        person_info = attendee_info.get(person.cm_id)
-        if not person_info:
-            return base_confidence + self._default_not_enrolled_penalty
-
-        person_session = person_info.get("session_cm_id")
-
-        if person_session == session_cm_id:
-            return base_confidence + self._default_same_session_boost
-        return base_confidence + self._default_different_session_penalty
-
     def _apply_session_adjustment_simple(
         self, base_confidence: float, person_session: int | None, requester_session: int | None
     ) -> float:
@@ -131,39 +98,6 @@ class BaseMatchStrategy(ResolutionStrategy):
         if person_session == requester_session:
             return base_confidence + self._default_same_session_boost
         return base_confidence + self._default_different_session_penalty
-
-    def _build_ambiguous_result(
-        self,
-        matches: list[Person],
-        confidence: float,
-        reason: str,
-        extra_metadata: dict[str, Any] | None = None,
-    ) -> ResolutionResult:
-        """Build a consistent ambiguous result.
-
-        Args:
-            matches: List of candidate persons
-            confidence: Confidence score for the ambiguous result
-            reason: Reason for ambiguity
-            extra_metadata: Additional metadata to include
-
-        Returns:
-            ResolutionResult with candidates and proper metadata
-        """
-        metadata = {
-            "ambiguity_reason": reason,
-            "match_count": len(matches),
-        }
-
-        if extra_metadata:
-            metadata.update(extra_metadata)
-
-        return ResolutionResult(
-            candidates=matches,
-            confidence=confidence,
-            method=self.name,
-            metadata=metadata,
-        )
 
 
 # Module-level helper — gate for first-name-only auto-resolve decisions.

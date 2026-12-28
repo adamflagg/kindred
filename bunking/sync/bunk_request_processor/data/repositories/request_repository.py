@@ -207,70 +207,6 @@ class RequestRepository:
             deleted += 1
         return deleted
 
-    def clear_all_for_year(self, year: int, verify: bool = False, batch_size: int = 500) -> int | tuple[int, bool]:
-        """Clear ALL bunk requests for a specific year (test/reset mode).
-
-        This implements the monolith's "test mode" (person_cm_ids=None) for clearing
-        the entire year's requests. Useful for admin/testing scenarios.
-
-        Args:
-            year: Year to clear all requests for
-            verify: If True, verify clearing succeeded and return tuple (count, verified)
-            batch_size: Number of records to fetch per batch (default 500)
-
-        Returns:
-            If verify=False: int - count of deleted requests
-            If verify=True: tuple (int, bool) - (count deleted, verification passed)
-        """
-        total_deleted = 0
-
-        try:
-            logger.info(f"Clearing ALL bunk requests for year {year} (test mode)")
-
-            while True:
-                # Always fetch page 1 - as we delete, new records become "first"
-                result = self.pb.collection("bunk_requests").get_list(page=1, per_page=batch_size)
-
-                if not result.items:
-                    break
-
-                # This ensures we never accidentally delete wrong year's data
-                year_filtered = [r for r in result.items if getattr(r, "year", None) == year]
-
-                if not year_filtered:
-                    # No more records for this year
-                    break
-
-                # Delete this batch
-                for request in year_filtered:
-                    try:
-                        self.pb.collection("bunk_requests").delete(request.id)
-                        total_deleted += 1
-                        if total_deleted % 100 == 0:
-                            logger.debug(f"Progress: deleted {total_deleted} requests")
-                    except Exception as e:
-                        logger.warning(f"Error deleting request {request.id}: {e}")
-
-            logger.info(f"Deleted {total_deleted} existing requests for year {year}")
-
-            if verify:
-                # Verify the table is empty for this year
-                verify_result = self.pb.collection("bunk_requests").get_list(
-                    page=1, per_page=1, query_params={"filter": f"year = {year}"}
-                )
-                verified = verify_result.total_items == 0
-                if not verified:
-                    logger.warning(f"After deletion, {verify_result.total_items} requests still remain for year {year}")
-                return total_deleted, verified
-
-            return total_deleted
-
-        except Exception as e:
-            logger.error(f"Error clearing all requests for year {year}: {e}")
-            if verify:
-                return total_deleted, False
-            return total_deleted
-
     def _map_to_db(self, request: BunkRequest) -> dict[str, Any]:
         """Map BunkRequest model to database format
 
@@ -379,23 +315,6 @@ class RequestRepository:
             logger.warning(f"Error deleting request {record_id}: {e}")
             return False
 
-    def update_source_fields(self, record_id: str, source_fields: list[str]) -> bool:
-        """Update the source_fields array for a request.
-
-        Args:
-            record_id: PocketBase record ID
-            source_fields: Updated list of source fields
-
-        Returns:
-            True if updated, False otherwise
-        """
-        try:
-            self.pb.collection("bunk_requests").update(record_id, {"source_fields": json.dumps(source_fields)})
-            return True
-        except Exception as e:
-            logger.warning(f"Error updating source_fields for {record_id}: {e}")
-            return False
-
     # The three below build one write each and send nothing. A merge or a split sends all of its writes together
     # with `send_batch`, so it saves everything or nothing (api/routers/requests.py).
 
@@ -461,43 +380,6 @@ class RequestRepository:
         except Exception as e:
             logger.warning(f"Error getting merged requests for {kept_request_id}: {e}")
             return []
-
-    def flag_for_review(
-        self,
-        record_id: str,
-        reason: str,
-        changed_original_id: str | None = None,
-    ) -> bool:
-        """Flag a request for manual review.
-
-        Adds a flag to the request's metadata indicating it needs staff attention.
-
-        Args:
-            record_id: PocketBase record ID
-            reason: Why this request needs review
-            changed_original_id: Optional original_request_id that triggered the flag
-
-        Returns:
-            True if flagged, False otherwise
-        """
-        try:
-            # Get current request to preserve metadata
-            existing = self.get_by_id(record_id)
-            if not existing:
-                return False
-
-            # Update metadata with review flag
-            metadata = existing.metadata or {}
-            metadata["needs_review"] = True
-            metadata["review_reason"] = reason
-            if changed_original_id:
-                metadata["changed_original_id"] = changed_original_id
-
-            self.pb.collection("bunk_requests").update(record_id, {"metadata": json.dumps(metadata)})
-            return True
-        except Exception as e:
-            logger.warning(f"Error flagging request {record_id} for review: {e}")
-            return False
 
     @staticmethod
     def _string_list(value: Any) -> list[str] | None:

@@ -521,33 +521,6 @@ class TemporalNameCache:
         """
         return self._person_cache.get(cm_id)
 
-    def get_session_info(self, cm_id: int) -> dict[str, Any] | None:
-        """Get session info for a person.
-
-        Args:
-            cm_id: CampMinder person ID
-
-        Returns:
-            Dict with session_cm_id, session_name, parent_session_id, parent_session_name
-            or None if not found
-        """
-        return self._attendees_with_sessions.get(cm_id)
-
-    def get_historical_info(self, cm_id: int, year: int) -> dict[str, Any] | None:
-        """Get historical bunking info for a person in a specific year.
-
-        Args:
-            cm_id: CampMinder person ID
-            year: Historical year to look up
-
-        Returns:
-            Dict with session and bunk info, or None if not found
-        """
-        person_history = self._historical_bunking.get(cm_id)
-        if person_history:
-            return person_history.get(year)
-        return None
-
     def verify_bunk_together(self, requester_cm_id: int, target_cm_ids: list[int], year: int) -> tuple[bool, str]:
         """Verify if requester and all targets were in the same bunk in a given year.
 

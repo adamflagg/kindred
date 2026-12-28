@@ -162,36 +162,6 @@ class Phase1DebugService:
 
         return results
 
-    async def parse_by_filter(
-        self,
-        session_cm_id: int | None = None,
-        source_field: str | None = None,
-        limit: int = 50,
-    ) -> list[dict[str, Any]]:
-        """Parse original_bunk_requests matching filter criteria.
-
-        Args:
-            session_cm_id: Optional session CM ID to filter by
-            source_field: Optional source field to filter by
-            limit: Maximum number of records to parse
-
-        Returns:
-            List of formatted debug results
-        """
-        # Build filter params for loader
-        original_records = self.original_requests_loader.load_by_filter(
-            session_cm_id=session_cm_id,
-            source_field=source_field,
-            limit=limit,
-        )
-
-        if not original_records:
-            return []
-
-        # Extract IDs and delegate to parse_selected_records
-        ids = [rec.id for rec in original_records]
-        return await self.parse_selected_records(ids, force_reparse=False)
-
     def _convert_to_parse_request(
         self, original: Any, session_cm_id: int | None = None, session_name: str | None = None
     ) -> ParseRequest | None:

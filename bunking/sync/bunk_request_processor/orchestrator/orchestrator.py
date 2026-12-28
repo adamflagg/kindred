@@ -29,7 +29,7 @@ from ..core.models import (
     RequestStatus,
     RequestType,
 )
-from ..data.cache import CacheManager, CacheMonitor
+from ..data.cache import CacheManager
 from ..data.cache.temporal_name_cache import TemporalNameCache
 from ..data.repositories.attendee_repository import AttendeeRepository
 from ..data.repositories.person_repository import PersonRepository
@@ -83,7 +83,6 @@ from ..shared.constants import (
     strip_na_prefix,
 )
 from ..shared.request_session import session_to_count_in
-from ..social.adapters import SocialGraphSignalsAdapter
 from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
 from ..validation.rules.self_reference import SelfReferenceRule
@@ -674,22 +673,16 @@ class RequestOrchestrator:
             f"sessions {self.session_cm_ids} with AI provider {self.ai_config['provider']}"
         )
 
-        # Log cache configuration
-        if self.cache_monitor:
-            logger.info("Cache monitoring enabled")
-
     def _init_cache_system(self) -> None:
         """Initialize cache manager and temporal name cache.
 
         Cache configuration (`ai.cache.*`) was a phantom dict-key path in the
         AI config — it was never seeded as a PB row, so `CacheManager` always
-        ran with an empty config. Cache monitoring (`enable_monitoring`) was
-        likewise never reachable. Both lookups removed in the AI Config Phase 2
+        ran with an empty config. The lookup was removed in the AI Config Phase 2
         cleanup.
         """
 
         self.cache_manager = CacheManager({})
-        self.cache_monitor: CacheMonitor | None = None
 
         # Create temporal name cache for O(1) name lookups
         # Initialized lazily before Phase 2 resolution
@@ -740,9 +733,6 @@ class RequestOrchestrator:
           branch and always construct the filter. Pattern-matched from Cabin
           Capacity `mode`, Cabin Min Occupancy `enabled`, Grade Spread `mode`.
         """
-        # Social graph signals will be linked after social graph init
-        self.social_graph_signals: SocialGraphSignalsAdapter | None = None
-
         # Create native V2 conflict detector
         self.conflict_detector = ConflictDetector(
             config={},
@@ -770,14 +760,6 @@ class RequestOrchestrator:
         """
         # SocialGraph expects PocketBase - use the underlying client
         self.social_graph = SocialGraph(pb=self.pb, year=self.year, session_cm_ids=self.session_cm_ids)  # type: ignore[arg-type]
-
-        # Create adapter that wraps SocialGraph for social signal lookups
-        # Pass a getter so adapter always sees current _person_sessions
-        signals_adapter = SocialGraphSignalsAdapter(
-            self.social_graph, person_sessions_getter=lambda: self._person_sessions
-        )
-        # SocialGraphSignalsAdapter implements SocialGraphSignals interface via duck typing
-        self.social_graph_signals = signals_adapter
 
     def _init_resolution_pipeline(self) -> None:
         """Initialize resolution pipeline with strategies.
@@ -919,22 +901,6 @@ class RequestOrchestrator:
             self._enrolled_sessions.get(friend.cm_id, []),
             self._sessions_over,
         )
-
-    def get_previous_year_session(self, person_cm_id: int) -> int | None:
-        """Get the session a person attended in the previous year.
-
-        Used for session-based disambiguation when resolving names like
-        "Sarah from last year" - prioritizes Sarahs who were in the same
-        session as the requester last year.
-
-        Args:
-            person_cm_id: Person's CampMinder ID
-
-        Returns:
-            Session CM ID from previous year, or None if not found
-        """
-        sessions = self._person_previous_year_sessions.get(person_cm_id, [])
-        return sessions[0] if sessions else None
 
     async def process_requests(
         self,
@@ -1706,11 +1672,6 @@ class RequestOrchestrator:
             logger.info("=== Skipping Phase C target-reconcile (dry_run=True) ===")
         else:
             self._stats.update(reconcile_targets(self.pb, self.year))
-
-        # Log cache statistics if monitor is available
-        if self.cache_monitor:
-            self.cache_monitor.log_statistics()
-            self.cache_monitor.log_cache_recommendation()
 
         # Merge phase1_first_error into stats (kept separate for type safety)
         stats: dict[str, Any] = dict(self._stats)

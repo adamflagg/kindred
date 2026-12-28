@@ -151,7 +151,7 @@ class TestResolutionPipeline:
         low_conf_result = ResolutionResult(person=person, confidence=0.4, method="fuzzy_match")
 
         pipeline.add_strategy(MockStrategy("fuzzy", low_conf_result))
-        pipeline.set_minimum_confidence(0.6)
+        pipeline.minimum_confidence = 0.6
 
         # Test resolution
         final_result = pipeline.batch_resolve([("John Doe", 67890, None, 2025)])[0]

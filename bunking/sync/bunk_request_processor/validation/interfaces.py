@@ -28,17 +28,6 @@ class ValidationResult:
         """Add a warning message"""
         self.warnings.append(warning)
 
-    def merge(self, other: ValidationResult) -> None:
-        """Merge another validation result into this one"""
-        self.is_valid = self.is_valid and other.is_valid
-        self.errors.extend(other.errors)
-        self.warnings.extend(other.warnings)
-        if other.requires_conversion:
-            self.requires_conversion = True
-            if other.conversion_reason:
-                self.conversion_reason = other.conversion_reason
-        self.metadata.update(other.metadata)
-
 
 class ValidationRule(ABC):
     """Abstract base class for validation rules"""
@@ -48,11 +37,6 @@ class ValidationRule(ABC):
     def name(self) -> str:
         """Name of the validation rule"""
         pass
-
-    @property
-    def priority(self) -> int:
-        """Priority of the rule (higher runs first)"""
-        return 0
 
     @abstractmethod
     def validate(self, request: BunkRequest) -> ValidationResult:
@@ -65,15 +49,3 @@ class ValidationRule(ABC):
             ValidationResult with any errors or warnings
         """
         pass
-
-    def can_short_circuit(self, result: ValidationResult) -> bool:
-        """Whether this rule's result should stop further validation.
-
-        Args:
-            result: The validation result
-
-        Returns:
-            True if validation should stop
-        """
-        # By default, stop on errors
-        return not result.is_valid

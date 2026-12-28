@@ -332,27 +332,6 @@ class TestPhase1ParseServiceStatistics:
         assert stats["successful_parses"] == 2
         assert stats["needs_historical"] == 1
 
-    def test_reset_stats_clears_counters(self):
-        """reset_stats zeros all counters"""
-        service = Phase1ParseService(
-            ai_service=Mock(),
-            context_builder=Mock(),
-        )
-
-        # Manually set stats
-        service._stats["total_parsed"] = 10
-        service._stats["successful_parses"] = 8
-        service._stats["failed_parses"] = 2
-        service._stats["needs_historical"] = 3
-
-        service.reset_stats()
-
-        stats = service.get_stats()
-        assert stats["total_parsed"] == 0
-        assert stats["successful_parses"] == 0
-        assert stats["failed_parses"] == 0
-        assert stats["needs_historical"] == 0
-
     def test_get_stats_returns_copy(self):
         """get_stats returns a copy, not the internal dict"""
         service = Phase1ParseService(
@@ -442,28 +421,6 @@ class TestPhase1FailureTracking:
         )
 
         service._update_stats([result])
-
-        assert service.get_stats()["first_failure_reason"] is None
-
-    def test_reset_stats_clears_first_failure_reason(self):
-        """reset_stats sets first_failure_reason back to None"""
-        service = Phase1ParseService(
-            ai_service=Mock(),
-            context_builder=Mock(),
-        )
-
-        # Simulate a failure being recorded
-        result = ParseResult(
-            parsed_requests=[],
-            needs_historical_context=False,
-            is_valid=False,
-            parse_request=_create_parse_request(),
-            metadata={"failure_reason": "some error"},
-        )
-        service._update_stats([result])
-        assert service.get_stats()["first_failure_reason"] == "some error"
-
-        service.reset_stats()
 
         assert service.get_stats()["first_failure_reason"] is None
 

@@ -108,38 +108,6 @@ class AIParseResponse(_ForbidExtraModel):
     """List of parsed requests from the input text."""
 
 
-class AIFullParseRequestItem(AIBaseRequestItem):
-    """Parsed request with ID matching (Phase 1+2 combined, full mode).
-
-    Extended version that includes person ID resolution from attendee lists.
-    """
-
-    target_person_id: int | None = None
-    """Matched person ID from attendee list, or None if not found."""
-
-    match_certainty: Literal["exact", "partial", "ambiguous", "none"] = "none"
-    """How confident the AI is in the ID match."""
-
-    requires_clarification: bool = False
-    found_in_current_year: bool = False
-    found_in_previous_year_only: bool = False
-
-
-class AIFullParseResponse(_ForbidExtraModel):
-    """Response from full AI request (with ID matching).
-
-    Used when attendee context is provided for name-to-ID resolution.
-    """
-
-    needs_historical_context: bool = False
-    """Whether historical data would help resolve this request."""
-
-    historical_context_reason: str | None = None
-    """Why historical context is needed."""
-
-    requests: list[AIFullParseRequestItem] = Field(default_factory=list)
-
-
 class AIDisambiguationCandidate(_ForbidExtraModel):
     """A single ranked candidate from AI disambiguation."""
 

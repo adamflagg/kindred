@@ -70,35 +70,6 @@ class OriginalRequest:
         """Source field name — same as self.field (V2 internal name)."""
         return self.field
 
-    @property
-    def needs_processing(self) -> bool:
-        """Check if this record needs (re)processing"""
-        if self.processed is None:
-            return True
-        return self.updated > self.processed
-
-    def to_orchestrator_format(self, session_cm_id: int) -> dict[str, Any]:
-        """Convert to the format expected by RequestOrchestrator.
-
-        Args:
-            session_cm_id: Session CM ID for this person
-
-        Returns:
-            Dict in orchestrator's expected format
-        """
-        return {
-            "requester_cm_id": self.requester_cm_id,
-            "first_name": self.first_name,
-            "last_name": self.last_name,
-            "preferred_name": self.preferred_name,
-            "Grade": self.grade or 0,
-            "year": self.year,
-            self.field: self.content,
-            # Additional metadata
-            "_original_request_id": self.id,
-            "_field": self.field,
-        }
-
 
 class OriginalRequestsLoader:
     """Loads records from original_bunk_requests that need AI processing.
@@ -439,22 +410,6 @@ class OriginalRequestsLoader:
         """Get all session CM IDs for a person"""
         return self._person_sessions.get(cm_id, [])
 
-    def get_previous_year_session(self, cm_id: int) -> int | None:
-        """Get the session a person attended in the previous year.
-
-        Used for session-based disambiguation when resolving names like
-        "Sarah from last year" - prioritizes Sarahs who were in the same
-        session as the requester last year.
-
-        Args:
-            cm_id: Person's CampMinder ID
-
-        Returns:
-            Session CM ID from previous year, or None if not found
-        """
-        sessions = self._person_previous_year_sessions.get(cm_id, [])
-        return sessions[0] if sessions else None
-
     def convert_to_orchestrator_input(self, requests: list[OriginalRequest]) -> list[dict[str, Any]]:
         """Convert OriginalRequest objects to orchestrator input format.
 
@@ -584,21 +539,6 @@ class OriginalRequestsLoader:
 
         logger.info(f"Marked {success_count}/{len(request_ids)} records as processed")
         return success_count
-
-    def mark_row_as_processed(self, row: dict[str, Any]) -> int:
-        """Mark all original_bunk_requests associated with an orchestrator row as processed.
-
-        Args:
-            row: Orchestrator row with _original_request_ids metadata
-
-        Returns:
-            Number of records marked
-        """
-        request_ids = row.get("_original_request_ids", {})
-        if not request_ids:
-            return 0
-
-        return self.mark_as_processed(list(request_ids.values()))
 
     def clear_processed_flags(self, fields: list[str] | None = None, limit: int | None = None) -> int:
         """Clear processed flags to force reprocessing.

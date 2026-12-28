@@ -702,21 +702,6 @@ class TestPhase2ResolutionServiceStatistics:
         assert stats["high_confidence_resolved"] == 1
         assert stats["low_confidence_resolved"] == 1
 
-    def test_reset_stats_clears_counters(self):
-        """reset_stats sets all counters to zero"""
-        pipeline = Mock()
-        service = Phase2ResolutionService(resolution_pipeline=pipeline)
-
-        # Manually set some stats
-        service._stats["total_processed"] = 10
-        service._stats["high_confidence_resolved"] = 5
-
-        service.reset_stats()
-
-        stats = service.get_stats()
-        assert stats["total_processed"] == 0
-        assert stats["high_confidence_resolved"] == 0
-
     def test_get_stats_returns_copy(self):
         """get_stats returns a copy, not a reference"""
         pipeline = Mock()
