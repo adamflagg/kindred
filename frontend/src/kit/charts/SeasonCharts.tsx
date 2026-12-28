@@ -418,7 +418,11 @@ function useDrag(
       },
       onMouseMove: (state: MouseHandlerDataParam) => {
         const now = at(state)
-        if (now === null) return
+        if (now === null) {
+          // Beside the days, on the dates or a name. A drag that strays there goes on.
+          if (from.current === null) onAt?.(null)
+          return
+        }
         onAt?.(now)
         if (from.current === null) return
         to.current = now
@@ -512,6 +516,8 @@ export const SeasonTotalChart = memo(function SeasonTotalChart({
   const ticks: number[] = []
   for (let day = Math.ceil(first / 7) * 7; day <= last; day += 7)
     if ((day / 7) % step === 0) ticks.push(day)
+  // A zoom inside one week holds no week's start: every day has its date
+  if (ticks.length === 0) for (let day = first; day <= last; day += 1) ticks.push(day)
   const ends = lines.flatMap((line): LineEnd[] => {
     const row = shown.findLast((r) => numberOf(r, line.key) !== null)
     return row ? [{ line, at: Number(row['day_offset']), value: numberOf(row, line.key) ?? 0 }] : []

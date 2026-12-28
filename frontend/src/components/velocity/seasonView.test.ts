@@ -15,6 +15,7 @@ import {
   ringNote,
   runningRows,
   seasonLines,
+  unlikeDays,
   weeklyRows,
 } from './seasonView'
 import type { SeasonView } from './seasonView'
@@ -416,8 +417,10 @@ describe('what the page says first', () => {
 describe('seasons that opened on other days', () => {
   it('says how far apart they opened to everyone, and which days are not alike', () => {
     expect(differentCalendarsLine(view())).toBe(
-      '2027 opened to all 7 days sooner than 2026, counted from priority day. From day 15 to day 22 the two are not like for like.'
+      '2027 opened to all 7 days sooner than 2026, counted from priority day. From day 15 to day 21 the two are not like for like.'
     )
+    // The bars of days 15 to 21, counted from 0; on day 22 both are open to all
+    expect(unlikeDays(view())).toEqual([13.5, 20.5])
   })
 
   it('says nothing when they opened within a day of each other, or a date is missing', () => {

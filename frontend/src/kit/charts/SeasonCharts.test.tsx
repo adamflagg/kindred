@@ -61,6 +61,12 @@ describe('SeasonTotalChart', () => {
     for (const week of ['Wk 0', 'Wk 1', 'Wk 5']) expect(words()).toContain(week)
   })
 
+  it('dates every day of a zoom too short to hold the start of a week', () => {
+    render(<SeasonTotalChart {...props} range={[1, 5]} />)
+    for (const date of ['Nov 5', 'Nov 6', 'Nov 7', 'Nov 8', 'Nov 9'])
+      expect(words()).toContain(date)
+  })
+
   it('names each season at the end of its line, in its own colour', () => {
     render(<SeasonTotalChart {...props} range={[-7, 70]} />)
     expect(words()).toEqual(expect.arrayContaining(['2027', '2026']))
@@ -212,6 +218,23 @@ describe('SeasonTotalChart', () => {
     expect(from).toBe(day)
     expect(to).toBeGreaterThan(from + 10)
     fireEvent.mouseLeave(chart)
+    await settle()
+    expect(onDay.mock.lastCall?.[0]).toBeNull()
+  })
+
+  it('lets go of the day when the pointer moves off the days, onto the dates or a name', async () => {
+    const onDay = vi.fn()
+    render(<SeasonTotalChart {...props} range={[-7, 70]} onDay={onDay} />)
+    const chart = document.querySelector('.recharts-wrapper')!
+    fireEvent.mouseMove(chart, { clientX: 300, clientY: 200 })
+    await settle()
+    fireEvent.mouseMove(chart, { clientX: 300, clientY: 200 })
+    await settle()
+    expect(onDay.mock.lastCall?.[0]).toBeGreaterThan(0)
+    // Under the plot, still inside the chart
+    fireEvent.mouseMove(chart, { clientX: 300, clientY: 425 })
+    await settle()
+    fireEvent.mouseMove(chart, { clientX: 300, clientY: 425 })
     await settle()
     expect(onDay.mock.lastCall?.[0]).toBeNull()
   })

@@ -159,6 +159,7 @@ vi.mock('../../../kit/charts/SeasonCharts', () => {
     rings?: ReadonlyArray<{ text: string }>
     range: ChartRange
     fit?: boolean
+    endRoom?: number
     onRange: (range: ChartRange) => void
   }
   const Stub = ({
@@ -175,6 +176,7 @@ vi.mock('../../../kit/charts/SeasonCharts', () => {
       data-rings={(p.rings ?? []).map((r) => r.text).join(', ')}
       data-range={p.range.join(' ')}
       data-fit={String(p.fit ?? false)}
+      data-end-room={String(p.endRoom)}
     >
       <button onClick={() => onAt(0)}>point at 0</button>
       <button onClick={() => onAt(null)}>point away</button>
@@ -571,6 +573,14 @@ describe('VelocityPage: the seasons beside the chart', () => {
     expect(seasons().getByText('Different calendars.').parentElement).toHaveTextContent(
       /^Different calendars\. marks the day an earlier season opened to all/
     )
+  })
+
+  it('split by gender, keeps the room at the lines’ ends when there is no gender to draw', () => {
+    // Nobody has applied yet: the answer has no identity to draw
+    mockControls.splitByGender = true
+    show({ gender_basis: 'identity', by_gender: [], prior_year_by_gender: [] })
+    expect(chart()).toHaveAttribute('data-lines', '')
+    expect(chart()).toHaveAttribute('data-end-room', '32')
   })
 
   it('"Ahead or behind" is there while a season is compared', () => {

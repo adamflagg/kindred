@@ -342,10 +342,13 @@ function openings({ data, comparisonYear }: SeasonView): { mine: number; theirs:
   return mine === null || theirs === null || mine === theirs ? null : { mine, theirs }
 }
 
-/** The days between the two openings, when one season was open to all and the other not yet. */
+/**
+ * The days when one season was open to all and the other not yet, from the edge of the first one's bar to the edge of
+ * the last one's. The day the later one opened, both are.
+ */
 export function unlikeDays(view: SeasonView): [number, number] | null {
   const days = openings(view)
-  return days && [Math.min(days.mine, days.theirs), Math.max(days.mine, days.theirs)]
+  return days && [Math.min(days.mine, days.theirs) - 0.5, Math.max(days.mine, days.theirs) - 0.5]
 }
 
 /** A season's first day is priority day, except in the years before there was one. */
@@ -362,7 +365,7 @@ export function differentCalendarsLine(view: SeasonView): string | null {
       ? 'priority day'
       : 'the first day of registration'
   const [first, last] = [Math.min(days.mine, days.theirs), Math.max(days.mine, days.theirs)]
-  return `${String(data.year)} opened to all ${formatCount(last - first)} days ${days.theirs > days.mine ? 'sooner' : 'later'} than ${String(comparisonYear)}, counted from ${from}. From day ${String(first + 1)} to day ${String(last + 1)} the two are not like for like.`
+  return `${String(data.year)} opened to all ${formatCount(last - first)} days ${days.theirs > days.mine ? 'sooner' : 'later'} than ${String(comparisonYear)}, counted from ${from}. From day ${String(first + 1)} to day ${String(last)} the two are not like for like.`
 }
 
 /** Each line of an earlier season that opened to everyone on another day than this one: where on it, and which day. */

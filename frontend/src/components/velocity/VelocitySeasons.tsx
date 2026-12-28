@@ -199,7 +199,7 @@ export function VelocitySeasons({
   // The rings are on the running total
   const rings = chart === 'total' ? ringNote(view) : null
   // By gender the names are long: "Another identity 2026"
-  const endRoom = split ? 32 + 7 * Math.max(...drawn.lines.map((line) => line.label.length)) : 60
+  const endRoom = split ? 32 + 7 * Math.max(0, ...drawn.lines.map((line) => line.label.length)) : 60
 
   return (
     <div className="space-y-3">

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ChartRange } from '../../kit/charts/seasonChartTypes'
 import { seasonDate } from './seasonView'
 
@@ -53,7 +53,13 @@ export function useChartRange({
     today !== null && until.sofar < last ? ['openings', 'sofar', 'all'] : ['openings', 'all']
   const picked = offered.includes(pick) ? pick : 'all'
   const own = dragged?.of === drawn ? dragged.range : null
-  const range: ChartRange = own ?? [first, Math.min(until[picked], last)]
+  const [from, to] = own ?? [first, Math.min(until[picked], last)]
+  // The charts are memoised: the same stretch stays the same array, or pointing at one would draw it again
+  const range = useMemo<ChartRange>(() => [from, to], [from, to])
+  const drag = useCallback(
+    (dragTo: ChartRange) => setDragged({ range: dragTo, of: drawn }),
+    [drawn]
+  )
   const named = (at: number) => (weekly ? `Wk ${String(at)}` : seasonDate(start, at))
 
   return {
@@ -65,7 +71,7 @@ export function useChartRange({
       setPick(value)
       setDragged(null)
     },
-    drag: (dragTo: ChartRange) => setDragged({ range: dragTo, of: drawn }),
+    drag,
     undo: () => setDragged(null),
     /** The dragged stretch in words. */
     own: own && `${named(own[0])} to ${named(own[1])}`,

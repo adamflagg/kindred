@@ -36,6 +36,20 @@ describe('useChartRange', () => {
     expect(result.current.options.map((o) => o.value)).toEqual(['openings', 'all'])
   })
 
+  it('hands over the same stretch and the same drag until one is picked, so a memoised chart is not drawn again', () => {
+    const { result, rerender } = renderHook((props) => useChartRange(props), {
+      initialProps: daily,
+    })
+    const before = result.current
+    rerender({ ...daily })
+    expect(result.current.range).toBe(before.range)
+    expect(result.current.drag).toBe(before.drag)
+    act(() => result.current.drag([0, 14]))
+    const dragged = result.current
+    rerender({ ...daily })
+    expect(result.current.range).toBe(dragged.range)
+  })
+
   it('a drag picks its own days, says them, and is undone to where it was', () => {
     const { result } = renderHook(() => useChartRange(daily))
     act(() => result.current.pick('openings'))
