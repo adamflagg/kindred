@@ -188,7 +188,8 @@ class TestPermissionInfo:
 
     def test_staff_hiring_says_what_its_holders_see_and_what_only_admins_do(self):
         text = PERMISSION_DESCRIPTIONS["staff.hiring"]
-        assert "names" in text and "cabins" in text
+        assert "names" in text
+        assert "cabins" in text
         assert "admin-only" not in text
         assert "Pay is not shown" in text
         assert "resigned or was dismissed shows for admins only" in text

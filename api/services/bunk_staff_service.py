@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from api.constants.collections import BUNK_ASSIGNMENTS, CAMP_SESSIONS, STAFF
 from api.schemas.metrics import BunkStaffCabin, BunkStaffMember, BunkStaffResponse
+from api.utils.pb_filters import pb_escape
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -57,7 +58,7 @@ async def bunk_staff(pb: PocketBase, year: int, *, with_status: bool) -> BunkSta
     # (session, bunk) -> its counselors by person, each once.
     cabins: dict[tuple[str, str], dict[int, BunkStaffMember]] = {}
     for some in batched(members, _BATCH, strict=False):
-        named = " || ".join(f'person = "{pb_id}"' for pb_id in some)
+        named = " || ".join(f'person = "{pb_escape(pb_id)}"' for pb_id in some)
         for record in await rows(
             BUNK_ASSIGNMENTS,
             {"filter": f"year = {year} && ({named})", "expand": "session,bunk", "fields": _ASSIGNMENT_FIELDS},

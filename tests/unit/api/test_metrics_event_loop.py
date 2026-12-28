@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -32,7 +33,7 @@ TICK_SECONDS = 0.02
 MIN_TICKS = 3
 
 ROUTERS = (session_availability.router, session_lineages.router, metrics.router)
-# Every GET route that computes from the metrics tables, with a query that reaches its reads.
+# Every GET route of these routers, with a query that reaches its reads.
 READS = {
     "/api/metrics/retention": "base_year=2025&compare_year=2026",
     "/api/metrics/registration": "year=2026",
@@ -52,11 +53,13 @@ READS = {
     "/api/metrics/session-lineages": "",
     "/api/metrics/session-availability": "year=2026",
     "/api/session-lineages/explorer": "",
+    "/api/metrics/bunk-staff": "year=2025",  # reads PocketBase, not the metrics repository
 }
 
 
 class SlowReads:
-    """Stands in for `MetricsSQLRepository._query`: the first read blocks its thread, and no table holds a row."""
+    """Stands in for `MetricsSQLRepository._query` and for the PocketBase client: the first read blocks its thread, and
+    no table holds a row."""
 
     def __init__(self) -> None:
         self.windows: list[tuple[float, float]] = []
@@ -67,6 +70,9 @@ class SlowReads:
             time.sleep(READ_SECONDS)
             self.windows.append((start, time.monotonic()))
         return []
+
+    def collection(self, name: str) -> SimpleNamespace:
+        return SimpleNamespace(get_full_list=lambda **_query: self(name))
 
 
 @pytest.fixture
@@ -109,7 +115,7 @@ async def _ticks_during_the_read(app: FastAPI, method: str, url: str, **kwargs: 
 
     ticker = asyncio.create_task(tick())
     try:
-        with patch.object(MetricsSQLRepository, "_query", staticmethod(reads)):
+        with patch.object(MetricsSQLRepository, "_query", staticmethod(reads)), patch.object(metrics, "pb", reads):
             async with _client(app) as http:
                 response = await http.request(method, url, **kwargs)
     finally:

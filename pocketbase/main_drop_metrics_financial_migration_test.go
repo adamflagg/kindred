@@ -52,7 +52,9 @@ func TestDropMetricsFinancialTakesOneEntryAndLeavesTheRest(t *testing.T) {
 	user("va0123456789abc@view-as.invalid", metricsFinancial)
 	saveNew(t, app, "user_roles", map[string]any{"user": holder.Id, "role": roles["front-office"].Id})
 	saveNew(t, app, "permission_descriptions", map[string]any{"codename": metricsFinancial, "description": "Ours."})
-	unreadable := saveNew(t, app, "roles", map[string]any{"name": "Broken", "slug": "broken", "permissions": []string{metricsFinancial}})
+	unreadable := saveNew(t, app, "roles", map[string]any{
+		"name": "Broken", "slug": "broken", "permissions": []string{metricsFinancial},
+	})
 	if _, err := app.DB().NewQuery("UPDATE roles SET permissions = {:p} WHERE id = {:id}").
 		Bind(dbx.Params{"p": `["` + metricsFinancial, "id": unreadable.Id}).Execute(); err != nil {
 		t.Fatal(err)
