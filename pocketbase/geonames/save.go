@@ -13,6 +13,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/router"
 
 	"github.com/camp/kindred/pocketbase/audit"
+	"github.com/camp/kindred/pocketbase/sync"
 )
 
 // SavePath is the route, a POST. api/services/geo_service.py calls it.
@@ -91,6 +92,17 @@ func saveName(txApp core.App, e *core.RequestEvent, req *saveRequest) (*core.Rec
 	saved, ok := savedNameOf(record)
 	if !ok {
 		return nil, apis.NewBadRequestError("The name would stay as it is, so there is nothing to save.", nil)
+	}
+	if saved.kind == kindApproval {
+		// An approval does not cancel an earlier choice, so the name's campers would stay under the other one.
+		name, endErr := sync.GeoNameEndsAt(txApp, req.Category, saved.name, req.Year)
+		if endErr != nil {
+			return nil, fmt.Errorf("looking for another name of it: %w", endErr)
+		}
+		if name != saved.name {
+			return nil, apis.NewBadRequestError(
+				fmt.Sprintf("It is saved as %s. Undo that in Saved Name Changes first.", name), nil)
+		}
 	}
 	if err = txApp.Save(record); err != nil {
 		// Data names the fields the table does not take, such as a state that is too long.

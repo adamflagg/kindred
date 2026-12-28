@@ -1427,6 +1427,15 @@ func followOverrides(name, category string, aliasOverrides, mergeOverrides map[s
 	}
 }
 
+// GeoNameEndsAt is the name that what staff saved gives to name in a season: name itself when nothing renames it.
+func GeoNameEndsAt(app core.App, category, name string, year int) (string, error) {
+	aliases, merges, _, err := (&NormalizeGeographicSync{App: app}).loadGeoOverrides(year)
+	if err != nil {
+		return "", err
+	}
+	return followOverrides(name, category, aliases, merges), nil
+}
+
 // forceWALCheckpoint forces a SQLite WAL checkpoint
 func (n *NormalizeGeographicSync) forceWALCheckpoint() error {
 	db := n.App.DB()

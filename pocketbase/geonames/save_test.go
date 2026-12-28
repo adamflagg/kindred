@@ -258,6 +258,69 @@ func TestAValueTheTableDoesNotTakeIsRefused(t *testing.T) {
 	s.logged(0)
 }
 
+// "Fix" on a spelling that staff mapped to another name offers the spelling itself. An approval does not cancel the
+// mapping, so its campers would stay where they are while the page says nothing.
+func TestAnApprovalOfANameSavedAsAnotherIsRefused(t *testing.T) {
+	approval := map[string]any{"override_type": "canonical", "canonical_name": "The Oaks"}
+	for name, tc := range map[string]struct {
+		saves []map[string]any
+		want  string // "" when the approval is taken
+	}{
+		"mapped": {
+			[]map[string]any{{"override_type": "alias", "raw_value": "The Oaks", "canonical_name": "Oakwood Academy"}},
+			"It is saved as Oakwood Academy. Undo that in Saved Name Changes first.",
+		},
+		"merged, into a name that was renamed": {
+			[]map[string]any{
+				{"override_type": "merge", "canonical_name": "The Oaks", "merged_into": "Oakwood Academy"},
+				{"override_type": "canonical", "raw_value": "Oakwood Academy", "canonical_name": "Oakwood Day School"},
+			},
+			"It is saved as Oakwood Day School. Undo that in Saved Name Changes first.",
+		},
+		"mapped a season ago, and back since": {
+			[]map[string]any{
+				{"override_type": "alias", "raw_value": "The Oaks", "canonical_name": "Oakwood Academy", "year": 2025},
+				{"override_type": "alias", "raw_value": "Oakwood Academy", "canonical_name": "The Oaks"},
+			}, "",
+		},
+		"only its capitals were fixed": {
+			[]map[string]any{{"override_type": "alias", "raw_value": "the oaks", "canonical_name": "The Oaks"}}, "",
+		},
+		"mapped in another category": {
+			[]map[string]any{{
+				"category": "city", "override_type": "alias", "raw_value": "The Oaks", "canonical_name": "Oakdale, CA",
+			}}, "",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t)
+			for _, fields := range tc.saves {
+				s.save(fields)
+			}
+			stored := s.count()
+
+			res := s.post(SavePath, "service", saveBody(t, approval))
+
+			var sent struct {
+				Message string `json:"message"`
+			}
+			must(t, json.Unmarshal(res.Body.Bytes(), &sent))
+			if tc.want == "" {
+				if res.Code != http.StatusOK {
+					t.Errorf("save = %d %s, want it taken", res.Code, res.Body)
+				}
+				return
+			}
+			if res.Code != http.StatusBadRequest || sent.Message != tc.want {
+				t.Errorf("save = %d %q, want %q", res.Code, sent.Message, tc.want)
+			}
+			if n := s.count(); n != stored {
+				t.Errorf("%d rows stored, want %d", n, stored)
+			}
+		})
+	}
+}
+
 // FastAPI passes the message on to the page as it is.
 func TestARefusalIsAPlainSentence(t *testing.T) {
 	for name, tc := range map[string]struct {
