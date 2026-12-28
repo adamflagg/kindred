@@ -24,7 +24,7 @@ import { sentenceCase } from '../../../kit/words'
 import {
   LEDGER_LEVEL_TONE,
   LEDGER_LEVEL_WORDS,
-  householdSessionTiny,
+  householdSessionsTiny,
   ledgerLinesCsvName,
   linesHeading,
   type LedgerFilters,
@@ -33,9 +33,6 @@ import {
 import { summaryProgramWords } from './ledgerModel'
 
 const lineKey = (line: ApiAidLedgerLine) => String(line.transaction_cm_id)
-/** Every session of the line, in the tiny form, once each: "FC4, FC5". */
-const sessionsTiny = (sessions: ReadonlyArray<{ name: string; session_type: string }>): string =>
-  [...new Set(sessions.map(householdSessionTiny))].join(', ')
 const sessionsOf = (l: ApiAidLedgerLine) => l.household_sessions ?? []
 const NO_CAMPER_TITLE = 'Posted to the household: no camper on the line'
 const LEVEL_HELP =
@@ -109,7 +106,9 @@ export function LedgerLines({
         header: 'Camper',
         width: 140,
         value: (l) =>
-          l.camper === '' && sessionsOf(l).length > 0 ? sessionsTiny(sessionsOf(l)) : l.camper,
+          l.camper === '' && sessionsOf(l).length > 0
+            ? householdSessionsTiny(sessionsOf(l))
+            : l.camper,
         title: (l) =>
           l.camper !== ''
             ? l.camper
@@ -126,7 +125,7 @@ export function LedgerLines({
           ) : sessionsOf(l).length > 0 ? (
             <span className="text-muted-foreground inline-flex items-center gap-1">
               <Home className="inline-block h-3 w-3" />
-              {sessionsTiny(sessionsOf(l))}
+              {householdSessionsTiny(sessionsOf(l))}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>

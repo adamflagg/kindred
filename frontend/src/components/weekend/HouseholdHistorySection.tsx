@@ -26,7 +26,7 @@ import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
 import { KIT_LINK_SM } from '../../kit/tokens'
 import type { TimelineRow } from '../../kit/Timeline'
 import type { HouseholdJourneyRow } from '../../types/lodging'
-import { sessionName } from '../../utils/sessionName'
+import { seasonNamer } from '../../utils/sessionName'
 import { CampJourneySection } from '../camper/PersonPanelParts'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
 import { journeyMemberCount } from './householdYearLinks'
@@ -80,12 +80,18 @@ interface Housing {
  * `family_camp_registrations` row holds a single string for the year, and repeating it per weekend is the
  * fan-out that manufactured false multi-family occupancies in the phase-C shareability analysis.
  *
- * The weekends are the family `tiny` form ("FC1 · FC4", kindred#2393), in the season's order. Blank when
- * none is knowable, which is not a household that attended none.
+ * The weekends are the family `tiny` form ("FC1 · FC4", kindred#2393), in the season's order; two that would
+ * read the same are written out longer (#2790). Blank when none is knowable, which is not a household that
+ * attended none.
  */
 function housings(row: HouseholdJourneyRow): Housing[] {
   const sessions = row.sessions ?? []
-  const tiny = (name: string | undefined) => sessionName(name ?? '', 'family', 'tiny')
+  const weekend = (name = '') => ({ name, session_type: 'family' })
+  const namer = seasonNamer(
+    sessions.map((session) => weekend(session.name)),
+    'tiny'
+  )
+  const tiny = (name: string | undefined) => namer(weekend(name))
   const perWeekend = row.weekend_cabins ?? []
   const distinct = [...new Set(perWeekend.map((entry) => entry.cabin_name ?? ''))]
   if (distinct.length < 2) {

@@ -476,6 +476,20 @@ describe('the weekend line', () => {
     expect(weekendsFor(2025)).toBe('RSC')
   })
 
+  it('writes two weekends out longer when both would read the same', () => {
+    show([
+      _row({
+        year: 2021,
+        sessions: [
+          { session_cm_id: 1000001, name: '2021 Family Camp 6', start_date: '2021-09-17' },
+          { session_cm_id: 1000002, name: 'Family Camp 6', start_date: '2021-09-24' },
+        ],
+      }),
+    ])
+
+    expect(weekendsFor(2021)).toBe('2021 Family Camp 6 · Family Camp 6')
+  })
+
   it('never prints a bare CampMinder id when a name has no abbreviation', () => {
     // `weekendSlug` declines to address a digits-only name — the numeric space
     // belongs to CampMinder ids — and `weekendRef` falls back to the id for

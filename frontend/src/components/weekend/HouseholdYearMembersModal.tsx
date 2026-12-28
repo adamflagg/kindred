@@ -57,7 +57,7 @@ import { StateLine } from '../../kit/States'
 import { Modal } from '../../kit/Modal'
 import { ModalHead } from '../../kit/PanelHead'
 import { isAttendingAdultName } from './householdIdentity'
-import { sessionName } from '../../utils/sessionName'
+import { seasonSessionNames } from '../../utils/sessionName'
 
 /**
  * Mirrors `CamperLink.tsx`'s own validity check — a CampMinder ID is only
@@ -198,6 +198,10 @@ export function HouseholdYearMembersModal({
   // Follows the selected tab. A headcount that stayed at the year's total
   // would be the exact overstatement the tabs exist to remove.
   const headcount = adults.length + children.length
+  const tabNames = seasonSessionNames(
+    sessions.map((session) => ({ name: session.name ?? '', session_type: 'family' })),
+    'tiny'
+  )
 
   const header = (
     <ModalHead
@@ -229,9 +233,9 @@ export function HouseholdYearMembersModal({
               value={String(activeCmId ?? 'all')}
               options={[
                 { value: 'all', label: 'All' },
-                ...sessions.map((session) => ({
+                ...sessions.map((session, index) => ({
                   value: String(session.session_cm_id ?? 0),
-                  label: sessionName(session.name ?? '', 'family', 'tiny'),
+                  label: tabNames[index] ?? '',
                 })),
               ]}
               onChange={(value) => {
