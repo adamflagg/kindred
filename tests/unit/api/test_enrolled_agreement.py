@@ -259,6 +259,15 @@ async def test_a_move_inside_a_session_is_a_cancellation_on_no_page(year: int, d
 
 
 @pytest.mark.asyncio
+async def test_a_move_to_the_other_half_is_none_with_one_half_picked_alone() -> None:
+    """Overview asked for the picked half alone, not every part: its camper went to the other half and is still camp's."""
+    page = await RegistrationService(_served({2027: _season_of_moves(2027)})).calculate_registration(
+        2027, CAMP, picked=Picked(NORTH), today=STARTS[2027] + timedelta(days=21)
+    )
+    assert (page.total_enrolled, page.total_cancelled) == (0, 0)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("year", [2026, 2027])
 async def test_the_whole_summer_counts_only_who_left(year: int) -> None:
     """Four campers hold a cancelled record. Two of them left something: one Session 1, one the summer."""
