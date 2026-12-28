@@ -47,4 +47,31 @@ describe('pbErrorText', () => {
   it('handles non-errors', () => {
     expect(pbErrorText('nope')).toBe('Unknown error')
   })
+
+  describe('for a form that names its fields', () => {
+    const fields = {
+      name: { label: 'Name', taken: 'another role has this name', blank: 'the role needs a name' },
+      permissions: { label: 'Permissions', blank: 'no permissions are chosen' },
+    }
+    const refused = (data: Record<string, unknown>) =>
+      pbErrorText(pbError({ status: 400, message: 'Failed to create record.', data }), fields)
+
+    it('says which field is taken or blank', () => {
+      const taken = { code: 'validation_not_unique', message: 'Value must be unique.' }
+      const blank = { code: 'validation_required', message: 'Cannot be blank.' }
+      expect(refused({ name: taken })).toBe('another role has this name')
+      expect(refused({ permissions: blank })).toBe('no permissions are chosen')
+      expect(refused({ name: blank, permissions: blank })).toBe(
+        'the role needs a name, and no permissions are chosen'
+      )
+    })
+    it('puts the field before any other reason', () => {
+      const long = { code: 'validation_length', message: 'Must be no more than 100 character(s).' }
+      expect(refused({ name: long })).toBe('Name: Must be no more than 100 character(s)')
+      expect(refused({ slug: long })).toBe('Must be no more than 100 character(s)')
+    })
+    it('leaves an error about no field as it is', () => {
+      expect(pbErrorText(new Error('Network down'), fields)).toBe('Network down')
+    })
+  })
 })

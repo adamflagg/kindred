@@ -52,6 +52,9 @@ vi.mock('../../hooks/useCohortRequestRelations', () => ({
 vi.mock('../../hooks/useCohortBunkAssignments', () => ({
   useCohortBunkAssignments: () => ({ bunkByPerson: new Map(), isLoading: false }),
 }))
+vi.mock('../../hooks/usePermissionNames', () => ({
+  usePermissionNames: () => ({ data: undefined, isLoading: false }),
+}))
 vi.mock('../../hooks/useRoles', () => ({
   useRoles: () => ({
     data: [{ id: 'r1', name: 'Bunking Staff', slug: 'bunking-staff', permissions: [] }],

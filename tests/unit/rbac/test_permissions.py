@@ -130,6 +130,16 @@ class TestPermissionInfo:
         assert len(set(labels)) == len(labels)
         assert len(set(shorts)) == len(shorts)
 
+    def test_the_longer_form_is_the_area_and_the_name(self):
+        """The page builds the longer form of a name an admin gave the same way (permissionNames.ts)."""
+        for code, info in PERMISSION_INFO.items():
+            longer = f"{info.area}: {info.short[0].lower()}{info.short[1:]}"
+            assert info.label in (info.short, longer), code
+
+    def test_every_default_name_fits_where_an_admins_goes(self):
+        """`permission_descriptions` keeps 40 letters of a name, and of the default it replaced."""
+        assert max(len(info.short) for info in PERMISSION_INFO.values()) <= 40
+
     def test_screens_are_routes(self):
         for code, info in PERMISSION_INFO.items():
             assert isinstance(info.screens, tuple), code
@@ -155,7 +165,9 @@ class TestPermissionInfo:
             "Manage › Audit log",
             "Summer › Setup",
             "Summer › Debug",
+            "View as",
             "Role editing",
+            "Permission names and descriptions",
         )
 
     def test_aid_view_screens_cover_every_view_gated_section(self):

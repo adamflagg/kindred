@@ -1,6 +1,7 @@
 package audit_test
 
 import (
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -122,6 +123,31 @@ func TestRecordWritesAreAudited(t *testing.T) {
 				})
 			},
 		},
+		permissionWording(factory, as("admin"), headers, "naming a permission says its old name and its new one",
+			nil, `{"codename":"financial_aid.view","name":"Aid details","base_name":"Family detail"}`,
+			map[string]any{"called": "Family detail", "name": "renamed", "renamed_to": "Aid details"}),
+		permissionWording(factory, as("admin"), headers, "a second name says the first",
+			map[string]any{"name": "Aid details", "base_name": "Family detail"}, `{"name":"Family aid"}`,
+			map[string]any{"called": "Aid details", "name": "renamed", "renamed_to": "Family aid"}),
+		permissionWording(factory, as("admin"), headers, "a name on a row from before names",
+			map[string]any{"description": "See aid.", "base_description": "Aid."},
+			`{"name":"Aid details","base_name":"Family detail"}`,
+			map[string]any{"called": "Family detail", "name": "renamed", "renamed_to": "Aid details"}),
+		permissionWording(factory, as("admin"), headers, "taking the name back while the words stay",
+			map[string]any{"name": "Aid details", "base_name": "Family detail", "description": "See aid."}, `{"name":""}`,
+			map[string]any{"called": "Aid details", "name": "reset"}),
+		permissionWording(factory, as("admin"), headers, "new words name the permission as it is called",
+			map[string]any{"name": "Aid details", "base_name": "Family detail"}, `{"description":"See aid."}`,
+			map[string]any{"called": "Aid details", "description": "reworded"}),
+		permissionWording(factory, as("admin"), headers, "taking the words back while the name stays",
+			map[string]any{"name": "Aid details", "base_name": "Family detail", "description": "See aid."}, `{"description":""}`,
+			map[string]any{"called": "Aid details", "description": "reset"}),
+		permissionWording(factory, as("admin"), headers, "keeping a name after the code's own changed",
+			map[string]any{"name": "Aid details", "base_name": "Family detail"}, `{"base_name":"Household detail"}`,
+			map[string]any{"called": "Aid details", "name": "kept"}),
+		permissionWording(factory, as("admin"), headers, "taking back a name and words",
+			map[string]any{"name": "Aid details", "base_name": "Family detail", "description": "See aid."}, "",
+			map[string]any{"called": "Aid details", "name": "reset", "description": "reset"}),
 		{
 			Name: "a role assignment is Access and names the person and the role", Method: http.MethodPost,
 			URL:            "/api/collections/user_roles/records",
@@ -381,4 +407,42 @@ func TestAMissingServiceEmailLogsEverySuperuser(t *testing.T) {
 		},
 	}
 	scenario.Test(t)
+}
+
+// permissionWording is one write to a permission's name or description: `stored` is the row before it (nil: none yet)
+// and `body` what the page sends ("" deletes the row). It is logged under the codename, which never changes, and
+// `detail` carries what it was called at the time and what was done.
+func permissionWording(
+	factory func(testing.TB) *tests.TestApp, asAdmin func(testing.TB, *tests.TestApp, *core.ServeEvent),
+	headers map[string]string, name string, stored map[string]any, body string, want map[string]any,
+) tests.ApiScenario {
+	const rowID, codename = "permwording0001", "financial_aid.view"
+	scenario := tests.ApiScenario{
+		Name: name, Method: http.MethodPost, URL: "/api/collections/permission_descriptions/records",
+		Body: strings.NewReader(body), BeforeTestFunc: asAdmin, Headers: headers,
+		ExpectedStatus: 200, ExpectedContent: []string{codename},
+		TestAppFactory: func(t testing.TB) *tests.TestApp {
+			app := factory(t)
+			if stored != nil {
+				row := maps.Clone(stored)
+				row["codename"] = codename
+				saveRecord(t, app, "permission_descriptions", rowID, row)
+			}
+			return app
+		},
+		AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+			row := onlyRow(t, app, audit.TypeRoles)
+			expect(t, row, map[string]string{"target_label": codename})
+			if detail := audittest.JSON(t, row, "detail"); !reflect.DeepEqual(detail, want) {
+				t.Errorf("detail = %v, want %v", detail, want)
+			}
+		},
+	}
+	if stored != nil {
+		scenario.Method, scenario.URL = http.MethodPatch, scenario.URL+"/"+rowID
+	}
+	if body == "" {
+		scenario.Method, scenario.ExpectedStatus, scenario.ExpectedContent = http.MethodDelete, 204, nil
+	}
+	return scenario
 }

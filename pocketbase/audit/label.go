@@ -19,9 +19,11 @@ import (
 // before is the pre-update raw field snapshot (hooks.go's own `before`, taken
 // from record.Original() BEFORE e.Next() runs — reading it any later is
 // unreliable, see bunk_requests/hooks.go's preUpdateCache doc), or nil on a
-// create, delete, or any call outside the record-request hook. Only
-// userRoleLabel reads it.
-func targetLabel(app core.App, record *core.Record, before map[string]any) (label string, detail map[string]any) {
+// create, or any call outside the record-request hook. Only userRoleLabel and
+// permissionDetail read it.
+func targetLabel(
+	app core.App, record *core.Record, before map[string]any, action string,
+) (label string, detail map[string]any) {
 	switch record.Collection().Name {
 	case usersCollection:
 		return firstNonEmpty(record.GetString("name"), record.Email()), nil
@@ -30,7 +32,7 @@ func targetLabel(app core.App, record *core.Record, before map[string]any) (labe
 	case rolesCollection:
 		return record.GetString("name"), nil
 	case "permission_descriptions":
-		return record.GetString("codename"), nil
+		return record.GetString("codename"), permissionDetail(record, before, action)
 	case "user_roles":
 		return userRoleLabel(app, record, before)
 	case "config":
@@ -46,6 +48,41 @@ func targetLabel(app core.App, record *core.Record, before map[string]any) (labe
 		return sessionLabel(app, record.GetInt("session_cm_id"), record.GetInt("year")), nil
 	}
 	return "", nil
+}
+
+// permissionDetail says what a write to permission_descriptions did. The label
+// stays the codename, which never changes; detail.called is what the
+// permission was called until now: the admin's name, else the code's own,
+// which the page sends as base_name because only the code knows it. It is left
+// out for a row from before names. detail.name and detail.description each say
+// what happened to that part: a blank is no override, so writing one is a
+// reset, and a change of only the default under it keeps the admin's.
+func permissionDetail(record *core.Record, before map[string]any, action string) map[string]any {
+	was := func(field string) string { s, _ := before[field].(string); return s }
+	now := func(field string) string {
+		if action == ActionDelete {
+			return ""
+		}
+		return record.GetString(field)
+	}
+	detail := map[string]any{}
+	if called := firstNonEmpty(was("name"), was("base_name"), now("base_name")); called != "" {
+		detail["called"] = called
+	}
+	for field, changed := range map[string]string{"name": "renamed", "description": "reworded"} {
+		switch base := "base_" + field; {
+		case now(field) != was(field) && now(field) == "":
+			detail[field] = "reset"
+		case now(field) != was(field):
+			detail[field] = changed
+		case now(field) != "" && now(base) != was(base):
+			detail[field] = "kept"
+		}
+	}
+	if detail["name"] == "renamed" {
+		detail["renamed_to"] = now("name")
+	}
+	return detail
 }
 
 // userRoleLabel names the person, and puts the NEW role's name in detail.role

@@ -69,6 +69,9 @@ vi.mock('../../hooks/useWeekendFriendGroups', () => ({
     isPending: false,
   }),
 }))
+vi.mock('../../hooks/usePermissionNames', () => ({
+  usePermissionNames: () => ({ data: undefined, isLoading: false }),
+}))
 vi.mock('../../hooks/useRoles', () => ({
   useRoles: () => ({
     data: [

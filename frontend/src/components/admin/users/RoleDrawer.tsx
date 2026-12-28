@@ -43,6 +43,14 @@ interface RoleForm {
   permissions: string[]
 }
 
+/** What a refused save says about each field. The slug is made from the name (newSlug). */
+const ROLE_FIELDS = {
+  name: { label: 'Name', taken: 'another role has this name', blank: 'the role needs a name' },
+  description: { label: 'Description' },
+  permissions: { label: 'Permissions', blank: 'no permissions are chosen' },
+  slug: { label: 'Name', taken: 'a role with a name like this was just made; try another' },
+}
+
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -499,8 +507,8 @@ function DrawerBody({
           )}
           {error && (
             <div className={`text-xs ${TEXT_LOOK.warnText}`}>
-              Couldn&apos;t {errorVerb}: {pbErrorText(error)}. Nothing was changed; your edits are
-              still here.
+              Couldn&apos;t {errorVerb}: {pbErrorText(error, ROLE_FIELDS)}. Nothing was changed;
+              your edits are still here.
             </div>
           )}
           <div className="flex justify-end gap-1.5">

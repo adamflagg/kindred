@@ -70,7 +70,9 @@ func buildAppSchema(t testing.TB, app core.App) {
 	mustSave(t, app, roles)
 
 	descriptions := core.NewBaseCollection("permission_descriptions")
-	descriptions.Fields.Add(&core.TextField{Name: "codename"}, &core.TextField{Name: "description"})
+	for _, name := range []string{"codename", "name", "base_name", "description", "base_description"} {
+		descriptions.Fields.Add(&core.TextField{Name: name})
+	}
 	descriptions.CreateRule, descriptions.UpdateRule = rule(adminRule), rule(adminRule)
 	descriptions.DeleteRule = rule(adminRule)
 	mustSave(t, app, descriptions)
