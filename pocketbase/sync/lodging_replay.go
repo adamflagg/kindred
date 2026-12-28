@@ -20,7 +20,9 @@ type ReplayResult struct {
 	// ingest leaves it alone (see upsertAssignment).
 	Placed bool
 	// Blockers are the work-queue kinds this pass recorded, in the order
-	// ingestValue recorded them. Empty exactly when Placed.
+	// ingestValue recorded them. Empty when Placed. A value ignored because its
+	// party cancelled is not placed and adds no no_session, so the row stays
+	// resolved; a cabin name no alias covers is still recorded.
 	Blockers []string
 }
 
@@ -102,7 +104,7 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 	}
 
 	now := time.Now().UTC()
-	s.ingestValue(&ingestContext{
+	ignored := s.ingestValue(&ingestContext{
 		Year:          year,
 		Raw:           raw,
 		SourceField:   row.GetString("source_field"),
@@ -126,7 +128,7 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 	for i := range recorded {
 		result.Blockers = append(result.Blockers, recorded[i].Kind)
 	}
-	result.Placed = len(recorded) == 0
+	result.Placed = len(recorded) == 0 && !ignored
 
 	// A replay that placed the value records nothing, so this writes nothing. A
 	// replay that hit the SAME problem again lands on the same dedup key,
@@ -179,7 +181,7 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 //   - a row whose source_field is not a registered assignment source, or whose
 //     field is disabled or absent from custom_field_defs.
 //
-// field_zero_values is not hypothetical: this database holds an open one. A
+// field_zero_values is not hypothetical: production has held an open one. A
 // caller has to surface the error rather than treat it as a failed repair, and
 // a UI should not offer a replay control on those rows at all.
 //
@@ -298,7 +300,7 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 			placed++ // as the sync reads it: the family is in this cabin already
 			continue
 		}
-		s.ingestValue(&ingestContext{
+		ignored := s.ingestValue(&ingestContext{
 			Year:          year,
 			Raw:           raw,
 			SourceField:   sourceField,
@@ -317,10 +319,11 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 			ConfirmedSessionCMID: s.confirmed.forParty(p.HouseholdCMID, p.PersonCMID),
 		})
 		// ingestValue queues an item on every path that fails to place and on no
-		// path that succeeds, so "recorded nothing" is the same evidence
-		// ReplayIssue's Placed rests on. Counted per party rather than per item:
-		// two parties blocked by this one string share a dedup key.
-		if s.issues.Observations() == before {
+		// path that succeeds, so "recorded nothing", for a value it did not
+		// ignore, is the same evidence ReplayIssue's Placed rests on. Counted per
+		// party rather than per item: two parties blocked by this one string share
+		// a dedup key.
+		if !ignored && s.issues.Observations() == before {
 			placed++
 		}
 	}
@@ -376,6 +379,9 @@ func newReplayScope(app core.App, year int) (*LodgingAssignmentsSync, error) {
 	// the click would place fewer weekends than the next sync.
 	if histErr := s.loadHistory(year); histErr != nil {
 		return nil, histErr
+	}
+	if s.cancelled, err = loadCancelledParties(app, year); err != nil {
+		return nil, err
 	}
 	s.issues = NewIssueRecorder(app, year)
 	return s, nil
