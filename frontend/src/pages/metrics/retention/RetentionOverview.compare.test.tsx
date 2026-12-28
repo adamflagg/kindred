@@ -30,16 +30,16 @@ const current: RetentionMetrics = {
   ...empty,
   base_year: 2025,
   compare_year: 2026,
-  base_year_total: 1862,
-  returned_count: 1220,
-  overall_retention_rate: 0.655,
+  base_year_total: 2400,
+  returned_count: 1308,
+  overall_retention_rate: 0.545,
   by_gender: [
     { gender: 'Girl/woman', base_count: 900, returned_count: 600, retention_rate: 0.6667 },
-    { gender: 'Non-binary', base_count: 18, returned_count: 10, retention_rate: 0.5556 },
+    { gender: 'Non-binary', base_count: 16, returned_count: 9, retention_rate: 0.5625 },
   ],
   by_grade: [
-    { grade: 5, base_count: 241, returned_count: 160, retention_rate: 0.664 },
-    { grade: 2, base_count: 18, returned_count: 10, retention_rate: 0.556 },
+    { grade: 5, base_count: 250, returned_count: 155, retention_rate: 0.62 },
+    { grade: 2, base_count: 16, returned_count: 9, retention_rate: 0.563 },
   ],
   by_session: [
     {
@@ -75,9 +75,9 @@ const priorLive: RetentionMetrics = {
   ...empty,
   base_year: 2024,
   compare_year: 2025,
-  base_year_total: 1801,
-  returned_count: 1145,
-  overall_retention_rate: 0.636,
+  base_year_total: 2250,
+  returned_count: 1179,
+  overall_retention_rate: 0.524,
   prior_basis: 'same_point',
   as_of_date: '2025-10-16',
   day_offset: -27,
@@ -86,8 +86,8 @@ const priorLive: RetentionMetrics = {
     { gender: 'Non-binary', base_count: 15, returned_count: 7, retention_rate: 0.4667 },
   ],
   by_grade: [
-    { grade: 5, base_count: 230, returned_count: 148, retention_rate: 0.642 },
-    { grade: 2, base_count: 20, returned_count: 10, retention_rate: 0.495 },
+    { grade: 5, base_count: 240, returned_count: 144, retention_rate: 0.6 },
+    { grade: 2, base_count: 20, returned_count: 10, retention_rate: 0.5 },
   ],
   by_session: [
     {
@@ -289,15 +289,15 @@ describe('with one session picked (owner, 2026-12-26: the same sessions as every
       const all = screen.getByRole('cell', { name: 'All' }).closest('tr') as HTMLElement
       expect(within(all).getAllByRole('cell').at(-1)).toHaveTextContent(/^—$/)
       // The figures of its own stay
-      expect(card(/^Overall Retention Rate$/)).toHaveTextContent('65.5%')
+      expect(card(/^Overall Retention Rate$/)).toHaveTextContent('54.5%')
     })
 
     it('still shows the change when it had campers and none returned', () => {
       pick()
       prior = { ...priorLive, returned_count: 0, overall_retention_rate: 0 }
       render(<RetentionOverview />)
-      expect(within(card(/^Overall Retention Rate$/)).getByText('▲ +65.5 pts')).toBeInTheDocument()
-      expect(screen.getByText('2025 had 0 by this day of 2025 (+1,220)')).toBeInTheDocument()
+      expect(within(card(/^Overall Retention Rate$/)).getByText('▲ +54.5 pts')).toBeInTheDocument()
+      expect(screen.getByText('2025 had 0 by this day of 2025 (+1,308)')).toBeInTheDocument()
     })
   })
 
@@ -334,16 +334,16 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
   it('replaces Good / Low with the change in points and its note mark', () => {
     render(<RetentionOverview />)
     const rate = card(/^Overall Retention Rate$/)
-    expect(within(rate).getByText('▲ +1.9 pts')).toBeInTheDocument()
-    expect(rate).toHaveTextContent('▲ +1.9 pts1')
+    expect(within(rate).getByText('▲ +2.1 pts')).toBeInTheDocument()
+    expect(rate).toHaveTextContent('▲ +2.1 pts1')
     expect(screen.queryByText('Good')).not.toBeInTheDocument()
     expect(screen.queryByText('Low')).not.toBeInTheDocument()
   })
 
   it('reads the Returned card so far, against last year by this day', () => {
     render(<RetentionOverview />)
-    expect(screen.getByText('65.5% retention so far')).toBeInTheDocument()
-    expect(screen.getByText('2025 had 1,145 by this day of 2025 (+75)')).toBeInTheDocument()
+    expect(screen.getByText('54.5% retention so far')).toBeInTheDocument()
+    expect(screen.getByText('2025 had 1,179 by this day of 2025 (+129)')).toBeInTheDocument()
   })
 
   it('renames Did Not Return while campers still can (#88)', () => {
@@ -399,7 +399,7 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
   it('lists the basis note first and the gender note after it', () => {
     render(<RetentionOverview />)
     expect(
-      screen.getByText(/of the 1,862 campers enrolled in 2025, 1,220 are already enrolled for 2026/)
+      screen.getByText(/of the 2,400 campers enrolled in 2025, 1,308 are already enrolled for 2026/)
     ).toBeInTheDocument()
   })
 
@@ -407,7 +407,7 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     render(<RetentionOverview />)
     const grade = charts.get('Retention by Grade')!
     expect(grade.compare?.live).toBe(true)
-    expect(grade.data.find((b) => b.name === '5')?.priorRate).toBe(0.642)
+    expect(grade.data.find((b) => b.name === '5')?.priorRate).toBe(0.6)
     // a renamed session pairs through its lineage, in both session charts
     expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBe(0.5)
     expect(charts.get('Retention by 2025 Session')!.data[0]!.priorRate).toBe(0.6)
@@ -435,16 +435,16 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     expect(within(table).getByText(/Change/)).toBeInTheDocument()
     expect(within(table).getByText('▲ +3.0 pts')).toBeInTheDocument()
     // the table shows the base, so the count is not restated (#91)
-    const small = within(table).getByText('+8.9 pts')
+    const small = within(table).getByText('+9.6 pts')
     expect(small.className).toMatch(/text-muted-foreground/)
     // the All row carries the headline change
-    expect(within(table).getByText('▲ +1.9 pts')).toBeInTheDocument()
+    expect(within(table).getByText('▲ +2.1 pts')).toBeInTheDocument()
   })
 
   it('compares on the priority date as on any other day', () => {
     prior = { ...priorLive, day_offset: 0, as_of_date: '2024-11-12' }
     render(<RetentionOverview />)
-    expect(card(/^Overall Retention Rate$/)).toHaveTextContent('+1.9 pts')
+    expect(card(/^Overall Retention Rate$/)).toHaveTextContent('+2.1 pts')
     expect(document.body).not.toHaveTextContent(/updates tomorrow|next day/)
   })
 })
@@ -459,7 +459,7 @@ describe('after registration (#85)', () => {
     expect(screen.getByText("vs last year's final.")).toBeInTheDocument()
     expect(screen.getByText("Compared with 2025's final numbers.")).toBeInTheDocument()
     expect(
-      within(card(/^Overall Retention Rate$/)).getByText('▲ +1.9 pts vs final')
+      within(card(/^Overall Retention Rate$/)).getByText('▲ +2.1 pts vs final')
     ).toBeInTheDocument()
     expect(screen.queryByText('Good')).not.toBeInTheDocument()
   })
@@ -475,8 +475,8 @@ describe('after registration (#85)', () => {
   it('goes back to Did Not Return with its attrition', () => {
     render(<RetentionOverview />)
     expect(screen.getByText('Did Not Return')).toBeInTheDocument()
-    expect(screen.getByText('34.5% attrition')).toBeInTheDocument()
-    expect(screen.getByText('65.5% retention rate')).toBeInTheDocument()
+    expect(screen.getByText('45.5% attrition')).toBeInTheDocument()
+    expect(screen.getByText('54.5% retention rate')).toBeInTheDocument()
     expect(screen.queryByText(/by this day/)).not.toBeInTheDocument()
   })
 })
@@ -505,7 +505,7 @@ describe("when last year's registration dates cannot be read", () => {
   // so this year's own cards still read live.
   it('still shows this year on its own, in the live wording', () => {
     render(<RetentionOverview />)
-    expect(screen.getByText('65.5% retention so far')).toBeInTheDocument()
+    expect(screen.getByText('54.5% retention so far')).toBeInTheDocument()
     expect(screen.getByText('Not yet returned')).toBeInTheDocument()
     expect(screen.getByText('Still can; registration is open')).toBeInTheDocument()
     expect(screen.queryByText('Did Not Return')).not.toBeInTheDocument()
@@ -563,7 +563,7 @@ describe('when the season before last had no campers at all (no camp that summer
   })
 
   it('still shows it when only the picked session had nobody that year', () => {
-    prior = { ...priorFinal, base_year_total: 0, base_season_total: 1801 }
+    prior = { ...priorFinal, base_year_total: 0, base_season_total: 2250 }
     render(<RetentionOverview />)
     expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBe(0.5)
   })
@@ -583,7 +583,7 @@ describe("when last year's retention was never read", () => {
     thisYear = { season_live: true }
     render(<RetentionOverview />)
     expect(card(/^Not yet returned$/)).toHaveTextContent('Still can; registration is open')
-    expect(card(/^Returned to 2026$/)).toHaveTextContent('65.5% retention so far')
+    expect(card(/^Returned to 2026$/)).toHaveTextContent('54.5% retention so far')
     expect(screen.queryByText('Did Not Return')).not.toBeInTheDocument()
     expect(screen.queryByText(/pts|by this day/)).not.toBeInTheDocument()
   })
@@ -591,7 +591,7 @@ describe("when last year's retention was never read", () => {
   it.each([false, null])('reads as final when it is not known to be open (%s)', (season_live) => {
     thisYear = { season_live }
     render(<RetentionOverview />)
-    expect(card(/^Did Not Return$/)).toHaveTextContent('34.5% attrition')
+    expect(card(/^Did Not Return$/)).toHaveTextContent('45.5% attrition')
   })
 })
 

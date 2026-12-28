@@ -16,7 +16,7 @@ describe('numberFormat (decision 43, #3207)', () => {
 
   describe('formatCount', () => {
     it('adds thousands separators', () => {
-      expect(formatCount(1293)).toBe('1,293')
+      expect(formatCount(1350)).toBe('1,350')
       expect(formatCount(12)).toBe('12')
       expect(formatCount(2084000)).toBe('2,084,000')
     })
@@ -50,7 +50,7 @@ describe('numberFormat (decision 43, #3207)', () => {
 
   describe('formatRate: a 0-1 fraction as the same percent', () => {
     it('reads the fraction as a percentage with one decimal', () => {
-      expect(formatRate(0.6789)).toBe('67.9%')
+      expect(formatRate(0.5828)).toBe('58.3%')
       expect(formatRate(1)).toBe('100.0%')
       expect(formatRate(null)).toBe('—')
     })
@@ -73,8 +73,8 @@ describe('numberFormat (decision 43, #3207)', () => {
 
   describe('formatValue: what a card shows', () => {
     it('formats a number as a count and passes a string through', () => {
-      expect(formatValue(1134)).toBe('1,134')
-      expect(formatValue('67.9%')).toBe('67.9%')
+      expect(formatValue(1120)).toBe('1,120')
+      expect(formatValue('58.3%')).toBe('58.3%')
     })
   })
 })

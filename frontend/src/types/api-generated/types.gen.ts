@@ -1165,9 +1165,8 @@ export type AskIn = {
  * One candidate weekend's verdict, with the evidence behind it.
  *
  * ⚠️ `no_data` MEANS NO PLACEMENTS, not no occupancy. A weekend nobody has
- * planned can still hold write-ins -- one 2026 weekend holds three with zero
- * placements -- and calling that "free" would report an absence of planning
- * as a finding.
+ * planned can still hold write-ins with no placements at all, and calling
+ * that "free" would report an absence of planning as a finding.
  *
  * ONLY `conflict` RANKS. "free" and "no_data" carry no ranking power (§12.8.4):
  * "taken" is a positive local fact, while "free" is an absence whose weight
@@ -9154,8 +9153,8 @@ export type HouseholdJourneyResponse = {
  * exactly ONE cabin string -- `family_camp_registrations` has no second
  * field for a second weekend -- so this list says which weekends the
  * household was at and says nothing about where it slept in each. Repeating
- * the year's cabin against every entry is the fan-out that manufactured 12
- * of 17 false multi-family occupancies in the phase-C shareability analysis.
+ * the year's cabin against every entry is the fan-out that manufactured most
+ * of the false multi-family occupancies in the phase-C shareability analysis.
  * Where a real per-weekend cabin exists -- the CampMinder layer, 2026 on --
  * it travels separately, on `HouseholdJourneyYear.weekend_cabins`
  * (kindred#2775).
@@ -17620,9 +17619,9 @@ export type RequestShareOut = {
  * `COVID-19 Bunking Requests` keeps a name nobody would choose today.
  *
  * `authorship` splits a family's own ask from a staff note. It is a fact
- * about the FIELD, not a guess from the text: all 34 `BunkingNotes` values
- * in the snapshot end in an inline staff signature and timestamp, and none
- * of the parent-authored fields' values do. The panel renders `staff` on a
+ * about the FIELD, not a guess from the text: every `BunkingNotes` value seen
+ * ends in an inline staff signature and timestamp, and none of the
+ * parent-authored fields' values do. The panel renders `staff` on a
  * grey rail so an internal note never reads as something the family said.
  */
 export type RequestTextBlock = {
@@ -17647,13 +17646,12 @@ export type RequestTextBlock = {
  *
  * `contributors` is WHO wrote it, so the panel can sub-label by child. It is
  * a list rather than a single name because one parent's answer is routinely
- * written onto every enrolled child's record: 48 of the 131 (household,
- * source field) sibling groups in the 2026 production snapshot hold exactly
- * duplicate text. Those collapse to one entry naming both children --
- * rendering it twice is noise, and dropping a contributor misstates who
- * asked. The other 83 groups genuinely disagree and stay as separate
- * entries; `Share Bunk With` diverges almost universally, because siblings
- * name their own friends.
+ * written onto every enrolled child's record, so siblings often hold exactly
+ * the same text in one source field. Those collapse to one entry naming both
+ * children -- rendering it twice is noise, and dropping a contributor
+ * misstates who asked. Siblings whose texts differ genuinely disagree and
+ * stay as separate entries; `Share Bunk With` diverges almost universally,
+ * because siblings name their own friends.
  *
  * Empty when the answering person could not be resolved. The panel then
  * renders the text with no sub-label at all, never a blank one.

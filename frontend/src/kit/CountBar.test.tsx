@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CountBar, type CountBarPart } from './CountBar'
 
 const PARTS: readonly CountBarPart[] = [
-  { key: 'done', count: 1293, label: 'matched', tone: 'done' },
+  { key: 'done', count: 1350, label: 'matched', tone: 'done' },
   { key: 'ask', count: 0, label: 'have a suggestion', tone: 'ask' },
   { key: 'open', count: 2, label: 'have none', tone: 'open' },
 ]
@@ -13,7 +13,7 @@ describe('CountBar', () => {
   it('draws each part as wide as its count, and nothing for a part of 0', () => {
     render(<CountBar parts={PARTS} />)
     const drawn = screen.getAllByTestId('count-bar-part')
-    expect(drawn.map((part) => part.style.flexGrow)).toEqual(['1293', '2'])
+    expect(drawn.map((part) => part.style.flexGrow)).toEqual(['1350', '2'])
   })
 
   it('keeps a part with only a few in it wide enough to see', () => {
@@ -26,7 +26,7 @@ describe('CountBar', () => {
   it('says every count in words, a 0 too, in the order given', () => {
     render(<CountBar parts={PARTS} />)
     expect(screen.getAllByTestId('count-bar-key').map((key) => key.textContent)).toEqual([
-      '1,293 matched',
+      '1,350 matched',
       '0 have a suggestion',
       '2 have none',
     ])

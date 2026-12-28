@@ -35,7 +35,7 @@ const ROWS: ReportRow[] = [
   {
     key: '1',
     kind: 'body',
-    cells: [textValue('1'), countValue(1293), moneyValue(2399.72), pctValue(42.5)],
+    cells: [textValue('1'), countValue(1350), moneyValue(2399.72), pctValue(42.5)],
   },
   {
     key: 'total',
@@ -61,7 +61,7 @@ describe('a cell', () => {
   it('writes plain signed numbers in the CSV, and nothing for "—" (§11)', () => {
     expect(reportCsv(moneyValue(-1200))).toBe('-1200')
     expect(reportCsv(moneyValue(2399.72))).toBe('2399.72')
-    expect(reportCsv(countValue(1293))).toBe('1293')
+    expect(reportCsv(countValue(1350))).toBe('1350')
     expect(reportCsv(pctValue(42.5))).toBe('42.5')
     expect(reportCsv(pctValue(null))).toBe('')
   })
@@ -117,7 +117,7 @@ describe('Copy and CSV carry the as-of and the basis (RPT-33)', () => {
   it('copies values exactly as displayed, tab-separated, each header naming its group', () => {
     expect(copyText(HEADING, COLUMNS, ROWS).split('\n').slice(4)).toEqual([
       'Tier\tRound 1 · Apps\tRound 1 · Awarded\t% of ask',
-      '1\t1,293\t$2,400\t42.5%',
+      '1\t1,350\t$2,400\t42.5%',
       'All\t0\t—\t—',
     ])
   })
@@ -126,7 +126,7 @@ describe('Copy and CSV carry the as-of and the basis (RPT-33)', () => {
     const lines = csvLines(HEADING, COLUMNS, ROWS, '/aid/reports/statistics?year=2027')
     expect(lines.slice(4)).toEqual([
       ['Tier', 'Round 1 · Apps', 'Round 1 · Awarded', '% of ask'],
-      ['1', '1293', '2399.72', '42.5'],
+      ['1', '1350', '2399.72', '42.5'],
       ['All', '0', '', ''],
       [],
       ['Link', '/aid/reports/statistics?year=2027'],

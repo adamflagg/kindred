@@ -8,7 +8,7 @@ describe('formatLabelListValue', () => {
   })
 
   it('writes thousands separators and a true minus', () => {
-    expect(formatLabelListValue(1293)).toBe('1,293')
+    expect(formatLabelListValue(1350)).toBe('1,350')
     expect(formatLabelListValue(-1200)).toBe('\u22121,200')
   })
 

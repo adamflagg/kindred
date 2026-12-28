@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RankList } from './RankList'
 
 const ROWS = [
-  { name: 'Riverside, CA', count: 1293, percentage: 67.94 },
+  { name: 'Riverside, CA', count: 1350, percentage: 58.34 },
   { name: 'Hillcrest, OR', count: 10, percentage: 0.5 },
 ]
 
@@ -21,7 +21,7 @@ describe('RankList', () => {
     render(<RankList label="Cities" rows={ROWS} tone="blue" empty="No cities." />)
     const items = within(screen.getByRole('list', { name: 'Cities' })).getAllByRole('listitem')
     expect(items.map((li) => li.textContent)).toEqual([
-      'Riverside, CA1,29367.9%',
+      'Riverside, CA1,35058.3%',
       'Hillcrest, OR100.5%',
     ])
   })

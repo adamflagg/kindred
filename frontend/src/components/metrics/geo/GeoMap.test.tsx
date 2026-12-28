@@ -227,10 +227,10 @@ describe('GeoMap multi-layer', () => {
     render(
       <GeoMap
         layers={[
-          { category: 'city', data: [{ name: 'San Francisco', count: 1293, percentage: 67.94 }] },
+          { category: 'city', data: [{ name: 'San Francisco', count: 1350, percentage: 58.34 }] },
         ]}
       />
     )
-    expect(screen.getByText(/1,293 campers/)).toHaveTextContent('1,293 campers (67.9%)')
+    expect(screen.getByText(/1,350 campers/)).toHaveTextContent('1,350 campers (58.3%)')
   })
 })

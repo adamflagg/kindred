@@ -13,7 +13,7 @@ vi.mock('recharts', () => ({
   Tooltip: ({ content }: { content: ReactElement }) =>
     cloneElement(content as ReactElement<Record<string, unknown>>, {
       active: true,
-      payload: [{ payload: { source: 0, target: 1, value: 1293 } }],
+      payload: [{ payload: { source: 0, target: 1, value: 1350 } }],
     }),
 }))
 
@@ -22,12 +22,12 @@ const data: SankeyData = {
     { name: 'Session 1 (from)', cmId: 1000 },
     { name: 'Session 1 (to)', cmId: 1000 },
   ],
-  links: [{ source: 0, target: 1, value: 1293 }],
+  links: [{ source: 0, target: 1, value: 1350 }],
 }
 
 describe('SessionFlowSankey tooltip', () => {
   it('writes the camper count with a separator', () => {
     render(<SessionFlowSankey data={data} title="Flow" />)
-    expect(screen.getByText('1,293 campers')).toBeInTheDocument()
+    expect(screen.getByText('1,350 campers')).toBeInTheDocument()
   })
 })

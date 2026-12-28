@@ -137,7 +137,7 @@ export interface DataColumn<Row> {
   readonly total?: ((rows: readonly Row[]) => number | null) | undefined
   /**
    * What a `total` column's figures are: money in whole dollars (the default), money to the cent
-   * (`exact-money`, the Money tabs), a count ("1,293") or a percentage of 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
+   * (`exact-money`, the Money tabs), a count ("1,350") or a percentage of 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
    */
   readonly totalFormat?: TotalFormat | undefined
   /** The total's ink, when its money means something apart (Form intake's amber "shown, never counted"). */
