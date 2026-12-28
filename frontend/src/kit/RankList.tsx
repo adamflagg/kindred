@@ -14,8 +14,8 @@ export interface RankRow {
   /** Unique in the list; it is the row's key and what `onPick` reports. */
   readonly name: string
   readonly count: number
-  /** 0 to 100. */
-  readonly percentage: number
+  /** 0 to 100. Left out of every row of a list whose shares say nothing (a handful of requests by reason). */
+  readonly percentage?: number
 }
 
 const BAR_TONE: Readonly<Record<RankTone, string>> = {
@@ -49,6 +49,7 @@ export function RankList({
 }) {
   if (rows.length === 0) return <p className="text-muted-foreground py-2 text-sm">{empty}</p>
   const top = Math.max(...rows.map((row) => row.count), 1)
+  const shares = rows.some((row) => row.percentage !== undefined)
   return (
     <ol aria-label={label} className="flex flex-col gap-[3px]">
       {rows.map((row) => {
@@ -56,7 +57,7 @@ export function RankList({
         const inner = (
           <>
             {/* The bar's track ends where the figures start */}
-            <span className="absolute inset-y-0 right-[104px] left-0">
+            <span className={`absolute inset-y-0 left-0 ${shares ? 'right-[104px]' : 'right-12'}`}>
               <span
                 data-rank-bar
                 className={`absolute inset-y-0 left-0 rounded-md ${BAR_TONE[tone]}`}
@@ -65,9 +66,11 @@ export function RankList({
             </span>
             <span className="relative min-w-0 flex-1 break-words">{row.name}</span>
             <span className="relative font-semibold tabular-nums">{formatCount(row.count)}</span>
-            <span className="text-muted-foreground relative w-12 text-right text-xs tabular-nums">
-              {formatPercent(row.percentage)}
-            </span>
+            {row.percentage !== undefined && (
+              <span className="text-muted-foreground relative w-12 text-right text-xs tabular-nums">
+                {formatPercent(row.percentage)}
+              </span>
+            )}
           </>
         )
         return (

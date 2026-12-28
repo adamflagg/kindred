@@ -137,6 +137,15 @@ describe('ErrorPanel', () => {
 })
 
 describe('StateLine', () => {
+  it('takes the ink of the words around it on a coloured ground, where grey is too weak', () => {
+    render(
+      <StateLine loading small tone="inherit" testId="line">
+        Updating…
+      </StateLine>
+    )
+    expect(screen.getByTestId('line').className).not.toMatch(/(^|\s)text-(muted|red)/)
+  })
+
   it('is one muted line, one red line, each with a smaller size', () => {
     render(
       <>

@@ -1,5 +1,5 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { Suspense, useCallback, useMemo, useState } from 'react'
+import { Suspense, useCallback, useId, useMemo, useState } from 'react'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
   SUPPRESSED_ISSUE_TYPES,
@@ -45,8 +45,24 @@ import { getLogoPath } from '../config/branding'
 import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
+import { ListCard } from '../kit/CardSurface'
+import { DialogHead } from '../kit/DialogHead'
+import { RankList } from '../kit/RankList'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from '../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_GLYPH_BTN,
+  KIT_LABEL,
+  KIT_LINK_NAME,
+  KIT_OK_INK,
+  KIT_POPEN_TEXT,
+  KIT_SMALL,
+  KIT_STOP_INK,
+  KIT_STOP_LINE,
+  KIT_WARN_INK,
+  KIT_WARN_LINE,
+} from '../kit/tokens'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -347,16 +363,14 @@ function SatisfactionRing({ rate, size = 120 }: { rate: number; size?: number })
     if (rate >= 0.8)
       return {
         stroke: 'stroke-forest-500',
-        text: 'text-forest-600',
-        bg: 'bg-forest-500',
+        text: KIT_OK_INK,
       }
     if (rate >= 0.6)
       return {
         stroke: 'stroke-amber-500',
-        text: 'text-amber-600',
-        bg: 'bg-amber-500',
+        text: KIT_WARN_INK,
       }
-    return { stroke: 'stroke-red-500', text: 'text-red-600', bg: 'bg-red-500' }
+    return { stroke: 'stroke-red-500', text: KIT_STOP_INK }
   }
 
   const colors = getColor()
@@ -392,7 +406,7 @@ function SatisfactionRing({ rate, size = 120 }: { rate: number; size?: number })
       {/* Center content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className={`font-display text-3xl font-bold ${colors.text}`}>{percentage}%</span>
-        <span className="text-muted-foreground text-xs">satisfied</span>
+        <span className={KIT_SMALL}>satisfied</span>
       </div>
     </div>
   )
@@ -448,9 +462,7 @@ function GradeRatioBar({ ratio }: { ratio: NonNullable<ParsedIssue['gradeRatio']
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${GRADE_COLORS[Math.min(i, GRADE_COLORS.length - 1)]}`}
             />
-            <span
-              className={`w-5 text-right font-semibold tabular-nums ${i === 0 ? 'text-foreground' : 'text-foreground/70'}`}
-            >
+            <span className={`text-foreground w-5 text-right font-semibold tabular-nums`}>
               {g.count}
             </span>
             <span className="text-muted-foreground text-xs">{ordinal(g.grade)}</span>
@@ -468,9 +480,9 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
   const badgeTone = (): ChipTone => {
     switch (parsed.badgeColor) {
       case 'red':
-        return 'red-on-light'
+        return 'red'
       case 'amber':
-        return 'amber-on-light'
+        return 'amber'
       default:
         return 'stone'
     }
@@ -493,7 +505,7 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
         {parsed.secondary && (
           <>
             <span className="text-muted-foreground text-xs">→</span>
-            <span className="text-foreground/70 truncate text-sm">{parsed.secondary}</span>
+            <span className="text-foreground truncate text-sm">{parsed.secondary}</span>
           </>
         )}
       </div>
@@ -525,14 +537,14 @@ function IssueGroup({
           bg: 'bg-red-500/8',
           border: 'border-red-500/20',
           icon: 'text-red-500',
-          badgeTone: 'red-on-light' as ChipTone,
+          badgeTone: 'red' as ChipTone,
         }
       case 'warning':
         return {
           bg: 'bg-amber-500/8',
           border: 'border-amber-500/20',
           icon: 'text-amber-500',
-          badgeTone: 'amber-on-light' as ChipTone,
+          badgeTone: 'amber' as ChipTone,
         }
       default:
         return {
@@ -560,7 +572,7 @@ function IssueGroup({
       >
         <div className="flex items-center gap-2">
           <Icon className={`h-4 w-4 ${styles.icon}`} />
-          <span className="text-foreground text-sm font-medium">{getIssueTypeLabel(type)}</span>
+          <span className={KIT_LABEL}>{getIssueTypeLabel(type)}</span>
           <Chip shape="pill" tone={styles.badgeTone}>
             {issues.length}
           </Chip>
@@ -575,7 +587,7 @@ function IssueGroup({
       {isExpanded && (
         <div className={`${styles.bg} border-t ${styles.border} max-h-40 overflow-y-auto`}>
           {ISSUE_TYPE_NOTES[type] && (
-            <p className="text-muted-foreground px-3 pt-2 text-xs">{ISSUE_TYPE_NOTES[type]}</p>
+            <p className={`${KIT_SMALL} px-3 pt-2`}>{ISSUE_TYPE_NOTES[type]}</p>
           )}
           <div className="divide-border/30 divide-y">
             {issues.map((issue, idx) => (
@@ -753,7 +765,7 @@ export function PostCheckContents({
           detail = sub.honoredInPlan ? (
             <span>
               Met by same age cabin{' '}
-              {sub.bunkName && <span className="font-mono text-xs">{sub.bunkName}</span>}
+              {sub.bunkName && <span className="font-semibold">{sub.bunkName}</span>}
             </span>
           ) : (
             <span>
@@ -764,8 +776,7 @@ export function PostCheckContents({
         } else if (r.cohort === 'violated') {
           detail = sub.targetName ? (
             <span>
-              Placed with {sub.targetName} in{' '}
-              <span className="font-mono text-xs">{sub.bunkName}</span>
+              Placed with {sub.targetName} in <span className="font-semibold">{sub.bunkName}</span>
             </span>
           ) : (
             <span>{sub.detail}</span>
@@ -776,7 +787,7 @@ export function PostCheckContents({
           detail = sub.honoredInPlan ? (
             <span>
               Met by same age cabin{' '}
-              {sub.bunkName && <span className="font-mono text-xs">{sub.bunkName}</span>}
+              {sub.bunkName && <span className="font-semibold">{sub.bunkName}</span>}
             </span>
           ) : (
             // Render the pre-built detail string from familyRows (already human-readable).
@@ -785,8 +796,7 @@ export function PostCheckContents({
         } else {
           detail = sub.targetName ? (
             <span>
-              Wanted {sub.targetName} ·{' '}
-              <em className="text-stone-500">&ldquo;{sub.rawText}&rdquo;</em>
+              Wanted {sub.targetName} · <em>&ldquo;{sub.rawText}&rdquo;</em>
             </span>
           ) : (
             <span>{sub.detail}</span>
@@ -896,102 +906,87 @@ export function PostCheckContents({
     ].filter(Boolean) as string[]
     const sublabel = totalActionable === 0 ? 'Nothing to review' : sublabelParts.join(' · ')
 
-    // Headline label and icon driven by red-severity action count, then total actionable,
-    // then satisfaction tier (only reached when nothing to review at all).
+    // Counts campers. `errorCount` counts problem lines: one line says how many have no cabin, and an over-full cabin is one too.
+    const everyonePlaced = statistics.unassigned_campers === 0
+
+    // Red first. Then green, only when everyone has a cabin and at least 70% of requests are met (owner, 2026-12-27),
+    // whether or not an amber family or cabin is left to look at. Else amber or red by how many are met.
     if (redTotal > 0) {
       return {
         label: 'Needs attention',
         sublabel,
         icon: AlertTriangle,
-        gradient: 'from-red-500/15 to-red-400/5',
-        iconBg: 'bg-red-500 text-white shadow-lg shadow-red-500/30',
+        tone: 'stop' as const,
       }
     }
-    if (totalActionable > 0) {
+    if (totalActionable > 0 && satisfactionRate >= 0.7 && everyonePlaced) {
       return {
         label: 'Looks good',
         sublabel,
-        icon: AlertCircle,
-        gradient: 'from-amber-500/15 to-amber-400/5',
-        iconBg: 'bg-amber-500 text-white shadow-lg shadow-amber-500/30',
+        icon: CheckCircle2,
+        tone: 'ok' as const,
       }
     }
-    // Nothing actionable — use satisfaction tier to set the tone (ring already shows %).
-    if (satisfactionRate >= PARENT_SATISFACTION_TARGET && errorCount === 0) {
+    if (satisfactionRate >= PARENT_SATISFACTION_TARGET && everyonePlaced) {
       return {
         label: 'Excellent!',
         sublabel: 'Bunking looks great',
         icon: Sparkles,
-        gradient: 'from-forest-500/10 to-forest-400/5',
-        iconBg: 'bg-forest-500 text-white shadow-lg shadow-forest-500/30',
+        tone: 'ok' as const,
       }
     }
-    if (satisfactionRate >= 0.7 && errorCount === 0) {
+    if (satisfactionRate >= 0.7 && everyonePlaced) {
       return {
         label: 'Looking Good',
         sublabel: `${Math.round(satisfactionRate * 100)}% requests satisfied`,
         icon: CheckCircle2,
-        gradient: 'from-forest-500/10 to-forest-400/5',
-        iconBg: 'bg-forest-500 text-white shadow-lg shadow-forest-500/30',
+        tone: 'ok' as const,
       }
     }
-    // Low satisfaction but nothing actionable surfaced — show "no issues" message.
     return {
       label: satisfactionRate >= 0.5 ? 'Needs Attention' : 'Needs Work',
       sublabel,
       icon: satisfactionRate >= 0.5 ? AlertCircle : AlertTriangle,
-      gradient:
-        satisfactionRate >= 0.5
-          ? 'from-amber-500/15 to-amber-400/5'
-          : 'from-red-500/15 to-red-400/5',
-      iconBg:
-        satisfactionRate >= 0.5
-          ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30'
-          : 'bg-red-500 text-white shadow-lg shadow-red-500/30',
+      tone: satisfactionRate >= 0.5 ? ('warn' as const) : ('stop' as const),
     }
   }
 
   const status = getOverallStatus()
-  const StatusIcon = status.icon
+  const titleId = useId()
 
   return (
     <>
       <div
         className={`postcheck-surface flex flex-col ${isPopoutRoute ? 'h-screen' : 'max-h-[calc(90vh-2rem)]'}`}
       >
-        {/* Header band — status icon + label (shrink-0 so it never scrolls away) */}
-        <div
-          className={`bg-card relative flex shrink-0 items-center gap-3 bg-gradient-to-r py-4 pr-4 pl-5 ${status.gradient}`}
+        {/* Header — status icon + label (shrink-0 so it never scrolls away) */}
+        <DialogHead
+          titleId={titleId}
+          title={status.label}
+          icon={status.icon}
+          tone={status.tone}
+          {...(!isPopoutRoute && {
+            action: (
+              <button
+                type="button"
+                onClick={handlePopout}
+                aria-label="Open in popout"
+                title="Open this view in a separate window"
+                className={KIT_GLYPH_BTN}
+              >
+                <ExternalLink />
+              </button>
+            ),
+          })}
         >
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${status.iconBg}`}>
-            <StatusIcon className="h-5 w-5" />
-          </div>
-          <div className="flex-1 pr-24">
-            <h2 className="font-display text-foreground text-lg leading-tight font-bold">
-              {status.label}
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              {status.sublabel}
-              {scenarioId && <span className="ml-1 opacity-70">(Draft)</span>}
-            </p>
-            {isRefreshing && (
-              <StateLine loading small as="div" testId="postcheck-refreshing">
-                Updating…
-              </StateLine>
-            )}
-          </div>
-          {!isPopoutRoute && (
-            <button
-              type="button"
-              onClick={handlePopout}
-              aria-label="Open in popout"
-              title="Open this view in a separate window"
-              className={`${KIT_GLYPH_BTN} absolute top-[21px] right-14`}
-            >
-              <ExternalLink className="h-5 w-5" />
-            </button>
+          {status.sublabel}
+          {scenarioId && <span className="ml-1">(Draft)</span>}
+          {isRefreshing && (
+            <StateLine loading small tone="inherit" as="div" testId="postcheck-refreshing">
+              Updating…
+            </StateLine>
           )}
-        </div>
+        </DialogHead>
 
         {/* Scrollable body — everything between header and footer */}
         <div className="flex-1 overflow-y-auto">
@@ -1002,46 +997,35 @@ export function PostCheckContents({
 
             {/* Stats grid — 3 positive coverage tiles */}
             <div className="grid flex-1 grid-cols-2 gap-3">
-              {/* Tile 1: got ≥1 request */}
-              <div className="flex items-center gap-2">
-                <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Check className="text-forest-600 h-4 w-4" />
+              {[
+                {
+                  icon: Check,
+                  value: `${statistics.mp_campers_with_at_least_one_satisfied ?? 0}/${statistics.mp_campers_total ?? 0}`,
+                  label: 'got ≥1 request',
+                },
+                {
+                  icon: Star,
+                  value: `${statistics.mp_campers_with_all_satisfied ?? 0}/${statistics.mp_campers_total ?? 0}`,
+                  label: 'got all requests',
+                },
+                {
+                  icon: Users,
+                  value: `${statistics.assigned_campers}/${statistics.total_campers}`,
+                  label: 'assigned',
+                },
+              ].map(({ icon: Icon, value, label }) => (
+                <div key={label} className="flex items-center gap-2">
+                  <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
+                    <Icon className={`${KIT_OK_INK} h-4 w-4`} />
+                  </div>
+                  <div>
+                    <p className="text-foreground text-lg leading-tight font-bold tabular-nums">
+                      {value}
+                    </p>
+                    <p className={KIT_SMALL}>{label}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-foreground text-lg leading-tight font-semibold">
-                    {statistics.mp_campers_with_at_least_one_satisfied ?? 0}/
-                    {statistics.mp_campers_total ?? 0}
-                  </p>
-                  <p className="text-muted-foreground text-xs">got ≥1 request</p>
-                </div>
-              </div>
-
-              {/* Tile 2: got all requests */}
-              <div className="flex items-center gap-2">
-                <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Star className="text-forest-600 h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-foreground text-lg leading-tight font-semibold">
-                    {statistics.mp_campers_with_all_satisfied ?? 0}/
-                    {statistics.mp_campers_total ?? 0}
-                  </p>
-                  <p className="text-muted-foreground text-xs">got all requests</p>
-                </div>
-              </div>
-
-              {/* Tile 3: assigned */}
-              <div className="flex items-center gap-2">
-                <div className="bg-forest-500/10 flex h-8 w-8 items-center justify-center rounded-lg">
-                  <Users className="text-forest-600 h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-foreground text-lg leading-tight font-semibold">
-                    {statistics.assigned_campers}/{statistics.total_campers}
-                  </p>
-                  <p className="text-muted-foreground text-xs">assigned</p>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -1052,36 +1036,30 @@ export function PostCheckContents({
           All rows sorted grade-first, name tiebreak. */}
           {familyRows.length > 0 && (
             <div className="px-5 pt-4">
-              <div className="rounded-xl border border-red-200 bg-red-50/40 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-red-900">Families to contact</h3>
-                    <p className="mt-0.5 text-xs text-red-800/80">
-                      {familyCount} follow-up call{familyCount === 1 ? '' : 's'} recommended
-                    </p>
-                  </div>
-                  <Chip shape="pill" tone="red">
-                    {familyCount}
-                  </Chip>
-                </div>
-                <div className="mt-3 divide-y divide-red-100 text-sm">
+              <ListCard
+                tone="stop"
+                title="Families to contact"
+                note={`${String(familyCount)} follow-up call${familyCount === 1 ? '' : 's'} recommended`}
+                count={familyCount}
+              >
+                <div className="divide-border divide-y text-sm">
                   {sortedFamilyRows.map((row) => {
                     const sev = rowSeverityMap.get(row.key) ?? 'red'
                     return (
-                      <div key={row.key} className="px-1 py-2">
+                      <div key={row.key} className="px-3.5 py-2">
                         <div className="flex items-center gap-2">
                           <span
                             className={`inline-block h-2 w-2 rounded-full ${sev === 'red' ? 'bg-red-600' : 'bg-amber-500'}`}
                           />
                           <button
                             type="button"
-                            className={BUTTON_LOOK.stoneNameRed}
+                            className={`${KIT_LINK_NAME} cursor-pointer`}
                             onClick={() => handleCamperClick(row.cm_id)}
                           >
                             {row.name}
                           </button>
                           {row.grade > 0 && (
-                            <span className="text-xs text-stone-500">
+                            <span className={KIT_SMALL}>
                               · {row.grade}
                               {['th', 'st', 'nd', 'rd'][((row.grade % 100) - 20) % 10] ||
                                 ['th', 'st', 'nd', 'rd'][row.grade % 100] ||
@@ -1090,12 +1068,12 @@ export function PostCheckContents({
                           )}
                           <CohortPill cohort={row.cohort} />
                         </div>
-                        <div className="mt-1 space-y-0.5 pl-3">
+                        <div className="mt-0.5 pl-4">
                           {row.subRows.map((sub, i) => (
                             <div
                               key={`${row.key}-${i}`}
                               data-testid={`family-subrow-${row.key}-${i}`}
-                              className="text-xs text-stone-600"
+                              className={`${KIT_POPEN_TEXT} text-foreground`}
                             >
                               {sub.detail}
                             </div>
@@ -1105,13 +1083,13 @@ export function PostCheckContents({
                     )
                   })}
                 </div>
-              </div>
+              </ListCard>
             </div>
           )}
 
           {preCheckError && !impossibilityReport && (
             <div className="px-5 py-2">
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+              <div className={`${KIT_WARN_LINE} ${KIT_POPEN_TEXT} text-foreground px-3 py-2`}>
                 Pre-check unavailable — couldn&rsquo;t load the impossibility cohort. Re-run
                 Pre-Check to see it.
               </div>
@@ -1119,64 +1097,62 @@ export function PostCheckContents({
           )}
 
           {/* TG-4.6: "Impossible by reason" — by_reason breakdown from pre-check.
-          Shows as collapsible stat tiles in post-check's card visual language. */}
+          One line a reason, most first, the count beside it. */}
           {impossibilityReport &&
             Object.values(impossibilityReport.by_reason).some((items) => items.length > 0) && (
               <div className="px-5 pt-3">
-                <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                  <h3 className="text-sm font-semibold text-stone-900">Impossible by reason</h3>
-                  <p className="mt-0.5 text-xs text-stone-500">
-                    Every impossible request grouped by cause — summary only
-                  </p>
-                  <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {Object.entries(impossibilityReport.by_reason).map(([code, items]) => {
-                      // Skip reason codes whose items were all filtered out (e.g.
-                      // IMMATERIAL_PARENT rows stripped by the backend) — otherwise
-                      // they render a ghost "0" tile. Mirrors PreValidationResultsModal.
-                      if (items.length === 0) return null
-                      return (
-                        <li
-                          key={code}
-                          className="flex flex-col rounded-lg bg-white px-3 py-2 text-center"
-                        >
-                          <span className="text-foreground text-lg font-bold">{items.length}</span>
-                          <span className="text-muted-foreground text-xs">
-                            {friendlyReasonLabel(code)}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
+                <ListCard
+                  tone="plain"
+                  title="Impossible by reason"
+                  note="Every impossible request grouped by cause — summary only"
+                >
+                  <div className="px-1.5 py-2">
+                    <RankList
+                      label="Impossible by reason"
+                      tone="amber"
+                      // A reason whose requests were all left out has none to count: no "0" line.
+                      rows={Object.entries(impossibilityReport.by_reason)
+                        .filter(([, items]) => items.length > 0)
+                        .map(([code, items]) => ({
+                          name: friendlyReasonLabel(code),
+                          count: items.length,
+                        }))
+                        .sort((a, b) => b.count - a.count)}
+                      empty={null}
+                    />
+                  </div>
+                </ListCard>
               </div>
             )}
 
           {/* Placed by gender */}
           {placedRows.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <h3 className="text-sm font-semibold text-stone-900">Placed by gender</h3>
-                <p className="mt-0.5 text-xs text-stone-500">Enrolled campers who have a cabin</p>
-                <div className="mt-2">
+              <ListCard
+                tone="plain"
+                title="Placed by gender"
+                note="Enrolled campers who have a cabin"
+              >
+                <div className="px-3.5 py-1.5">
                   {placedRows.map(({ label, placed, enrolled }) => (
                     <div
                       key={label}
                       data-testid="placed-by-area"
-                      className="flex items-center gap-2 py-1.5"
+                      className={`${KIT_POPEN_TEXT} text-foreground flex items-center gap-2 py-1.5`}
                     >
-                      <span className="w-16 text-xs font-medium text-stone-700">{label}</span>
+                      <span className="w-[72px] font-medium">{label}</span>
                       <TrackBar
                         variant="capacity"
                         pct={enrolled > 0 ? (placed / enrolled) * 100 : 0}
                         tone={placed < enrolled ? 'amber' : 'emerald'}
                       />
-                      <span className="min-w-[104px] text-right text-xs text-stone-600">
-                        {placed} of {enrolled} placed
+                      <span className="min-w-[116px] text-right tabular-nums">
+                        <b>{`${String(placed)} of ${String(enrolled)}`}</b> placed
                       </span>
                     </div>
                   ))}
                 </div>
-              </div>
+              </ListCard>
             </div>
           )}
 
@@ -1185,46 +1161,36 @@ export function PostCheckContents({
           Replaces the former "Bunks needing attention" + "Other issues" sections. */}
           {issuesByBunk.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-orange-900">Cabins to review</h3>
-                    <p className="mt-0.5 text-xs text-orange-800/80">
-                      {cabinCount} {cabinCount === 1 ? 'cabin' : 'cabins'} with warnings
-                    </p>
-                  </div>
-                  <Chip shape="pill" tone="orange">
-                    {cabinCount}
-                  </Chip>
-                </div>
-                <ul className="mt-3 space-y-2 text-sm">
+              <ListCard
+                tone="warn"
+                title="Cabins to review"
+                note={`${String(cabinCount)} ${cabinCount === 1 ? 'cabin' : 'cabins'} with warnings`}
+                count={cabinCount}
+              >
+                <ul className="divide-border divide-y text-sm">
                   {issuesByBunk.map(({ bunkName, bunkIssues, severity }) => (
-                    <li
-                      key={bunkName}
-                      data-testid="cabin-review-row"
-                      className="rounded-lg bg-white px-3 py-2"
-                    >
+                    <li key={bunkName} data-testid="cabin-review-row" className="px-3.5 py-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`inline-block h-2 w-2 rounded-full ${severity === 'red' ? 'bg-red-600' : 'bg-amber-500'}`}
                         />
-                        <span className="font-medium text-stone-900">{bunkName}</span>
+                        <span className="text-foreground font-semibold">{bunkName}</span>
                         {bunkIssues.map((iss, idx) => {
                           const issueSev = ISSUE_SEVERITY[iss.type] ?? 'amber'
                           return (
                             <Chip
                               key={idx}
                               shape="pill"
-                              tone={issueSev === 'red' ? 'red-on-light' : 'amber-on-light'}
+                              tone={issueSev === 'red' ? 'red' : 'amber'}
                             >
                               {getIssueTypeLabel(iss.type)}
                             </Chip>
                           )
                         })}
                       </div>
-                      <div className="mt-1 space-y-0.5 pl-3">
+                      <div className="mt-0.5 pl-4">
                         {bunkIssues.map((iss, idx) => (
-                          <div key={idx} className="text-xs text-stone-600">
+                          <div key={idx} className={`${KIT_POPEN_TEXT} text-foreground`}>
                             {formatBunkIssueDetail(iss)}
                           </div>
                         ))}
@@ -1234,18 +1200,18 @@ export function PostCheckContents({
                 </ul>
                 {/* Honest footer — hidden items that are non-issues */}
                 {anyHidden && (
-                  <p className="text-muted-foreground mt-3 border-t border-dashed pt-2 text-xs">
+                  <p className={`${KIT_SMALL} border-border border-t px-3.5 py-2`}>
                     Hidden as non-issues: {hiddenFooterText}
                   </p>
                 )}
-              </div>
+              </ListCard>
             </div>
           )}
 
           {/* Honest footer when cabins section is absent but hidden items exist */}
           {issuesByBunk.length === 0 && anyHidden && (
             <div className="px-5 pt-3">
-              <p className="text-muted-foreground border-t border-dashed pt-2 text-xs">
+              <p className={`${KIT_SMALL} border-border border-t pt-2`}>
                 Hidden as non-issues: {hiddenFooterText}
               </p>
             </div>
@@ -1255,19 +1221,13 @@ export function PostCheckContents({
           (e.g. level_regression). Kept so no issue type silently disappears. */}
           {groupedOtherIssues.length > 0 && (
             <div className="px-5 pt-3">
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-stone-900">Other issues</h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
-                      Items not covered by Families to contact or Cabins to review
-                    </p>
-                  </div>
-                  <Chip shape="pill" tone="stone">
-                    {groupedOtherIssues.reduce((sum, [, g]) => sum + g.issues.length, 0)}
-                  </Chip>
-                </div>
-                <div className="mt-3 space-y-2">
+              <ListCard
+                tone="plain"
+                title="Other issues"
+                note="Items not covered by Families to contact or Cabins to review"
+                count={groupedOtherIssues.reduce((sum, [, g]) => sum + g.issues.length, 0)}
+              >
+                <div className="space-y-2 p-3">
                   {groupedOtherIssues.map(([type, group]) => (
                     <IssueGroup
                       key={type}
@@ -1277,7 +1237,7 @@ export function PostCheckContents({
                     />
                   ))}
                 </div>
-              </div>
+              </ListCard>
             </div>
           )}
 
@@ -1292,7 +1252,7 @@ export function PostCheckContents({
 
           {/* Collapsible Details */}
           {Object.keys(statistics.field_stats).length > 0 && (
-            <div className="border-border/50 border-t">
+            <div className="border-border/50 mt-4 border-t">
               <button
                 onClick={() => setShowDetails(!showDetails)}
                 className={`${BUTTON_LOOK.detailsFoldRow} w-full`}
@@ -1319,12 +1279,10 @@ export function PostCheckContents({
                         className="bg-muted/40 flex items-center justify-between rounded-xl p-3"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="text-foreground text-sm font-medium">
-                            {formatSourceField(fieldName)}
-                          </span>
-                          <span className="text-muted-foreground text-xs">
-                            {stats.satisfied}/{stats.total}
-                          </span>
+                          <span className={KIT_LABEL}>{formatSourceField(fieldName)}</span>
+                          <b className="text-foreground text-sm tabular-nums">
+                            {`${String(stats.satisfied)}/${String(stats.total)}`}
+                          </b>
                         </div>
                         <Chip
                           shape="pill"
@@ -1344,17 +1302,17 @@ export function PostCheckContents({
 
                   {/* Capacity info */}
                   {statistics.bunks_over_capacity > 0 && (
-                    <div className="text-muted-foreground mt-3 rounded-lg border border-amber-500/10 bg-amber-500/5 p-2 text-xs">
-                      <span className="font-medium text-amber-600">Note:</span>{' '}
-                      {statistics.bunks_over_capacity} bunk
+                    <div
+                      className={`${KIT_WARN_LINE} ${KIT_POPEN_TEXT} text-foreground mt-3 px-3 py-2`}
+                    >
+                      <b className={KIT_WARN_INK}>Note:</b> {statistics.bunks_over_capacity} bunk
                       {statistics.bunks_over_capacity > 1 ? 's are' : ' is'} over capacity
                     </div>
                   )}
 
                   {statistics.unassigned_campers > 0 && (
-                    <div className="text-muted-foreground rounded-lg border border-red-500/10 bg-red-500/5 p-2 text-xs">
-                      <span className="font-medium text-red-600">Note:</span>{' '}
-                      {statistics.unassigned_campers} camper
+                    <div className={`${KIT_STOP_LINE} ${KIT_POPEN_TEXT} text-foreground px-3 py-2`}>
+                      <b className={KIT_STOP_INK}>Note:</b> {statistics.unassigned_campers} camper
                       {statistics.unassigned_campers > 1 ? 's need' : ' needs'} bunk assignment
                     </div>
                   )}

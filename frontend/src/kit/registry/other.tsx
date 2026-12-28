@@ -654,7 +654,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
     nearest: ['disclosure.details-warn'],
-    note: 'red box, count pill',
+    note: 'a white card under a red strip, count pill',
     specimen: () => (
       <DisclosureDetails variant="danger" summary="Olivia Chen" count={1} open>
         <span>Detail</span>

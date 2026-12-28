@@ -24,6 +24,9 @@ export const KIT_BAND_WARN =
 /** The warn band's top rule: its own amber edge, as KIT_BAND_EDGE is the green band's (Needs a decision). */
 export const KIT_BAND_WARN_EDGE =
   'border-t border-t-[color-mix(in_oklab,var(--color-amber-300)_60%,var(--color-border))] dark:border-t-[color-mix(in_oklab,var(--color-amber-700)_50%,var(--color-border))]'
+/** A list somebody must act on first (Check Bunking's families to contact, why Optimize failed): the warn band in red. */
+export const KIT_BAND_STOP =
+  'bg-[color-mix(in_oklab,var(--color-red-100)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-red-900)_35%,var(--color-card))]'
 /** The positive pill and the done note (§9). */
 export const KIT_OK_BG =
   'bg-[color-mix(in_oklab,var(--color-forest-200)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-forest-700)_45%,var(--color-card))]'

@@ -27,8 +27,8 @@ export const BUTTON_LOOK = {
   lodgeSecondaryNav: 'btn-secondary nav-btn-icon-only px-4 py-2',
   lodgePrimaryNav: 'btn-primary nav-btn-icon-only px-4 py-2',
   plainTextXs:
-    'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100',
-  plainIconXxs: 'rounded p-0.5 hover:bg-gray-200',
+    'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100 dark:hover:bg-muted',
+  plainIconXxs: 'rounded p-0.5 hover:bg-gray-200 dark:hover:bg-muted',
   // The ✕ on a queued sync, inside its amber box; it always shows (owner, 2026-12-26).
   amberIconXxs:
     'rounded p-0.5 text-amber-600 transition-colors hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
@@ -56,7 +56,6 @@ export const BUTTON_LOOK = {
   solidTextSm:
     'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
   foldRowIconXs: 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left',
-  stoneNameRed: 'cursor-pointer font-medium text-stone-900 hover:text-red-700',
   detailsFoldRow:
     'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
   nameLinkCut:
@@ -64,7 +63,7 @@ export const BUTTON_LOOK = {
   onHeroWhite:
     'text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50',
   dottedNameLink:
-    'text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none',
+    'text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none dark:hover:decoration-current dark:focus:decoration-current',
   inkLink: 'text-foreground font-semibold underline-offset-2 hover:underline',
   mutedSoftUnitAreaGroup:
     'hover:bg-muted/40 focus-visible:ring-forest-500 bg-muted/20 flex items-center gap-2 px-1 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',

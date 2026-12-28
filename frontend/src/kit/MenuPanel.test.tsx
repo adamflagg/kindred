@@ -36,7 +36,7 @@ const PANELS: Array<[MenuPanelVariant, string]> = [
   ],
   [
     'csv-pipeline',
-    'absolute top-full right-0 z-50 mt-1 w-72 rounded border bg-white p-3 shadow-lg',
+    'absolute top-full right-0 z-50 mt-1 w-72 rounded-xl border border-border bg-card p-3 shadow-lodge',
   ],
   [
     'context-submenu',

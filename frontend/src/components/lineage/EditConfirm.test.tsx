@@ -242,6 +242,15 @@ describe('EditConfirm', () => {
       expect(screen.getByText('You can Undo for 5 seconds.')).toBeInTheDocument()
     })
 
+    // The owner, Dec 27, on the windows that kept a plain top: amber where one warns before a change, blue where it asks.
+    it('warns on an amber top', () => {
+      setup(strong())
+      const top = within(dialog()).getByTestId('dialog-head')
+      expect(top).toHaveClass('from-amber-500/15')
+      expect(top).toHaveTextContent(strong().older ?? '')
+      expect(within(top).getByTestId('dialog-head-icon')).toHaveClass('bg-amber-500')
+    })
+
     it('leaves the list out when nothing else moves', () => {
       setup(strong({ also: [] }))
       expect(screen.queryByText('This also changes:')).toBeNull()

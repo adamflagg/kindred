@@ -122,7 +122,7 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   // a captured raw Listbox: counted at each import of it instead
   'kit/ListPicker.tsx': { listboxImport: 1 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
-  'kit/Disclosure.tsx': { nativeDetails: 3 },
+  'kit/Disclosure.tsx': { nativeDetails: 2 },
   'kit/Keycap.tsx': { rawKbd: 1 },
   'kit/KeyValue.tsx': { rawDl: 1 },
   'kit/AppNav.tsx': { rawNavLink: 1 },

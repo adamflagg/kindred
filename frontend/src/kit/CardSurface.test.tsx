@@ -7,6 +7,7 @@ import {
   Card,
   CardHead,
   FoldSection,
+  ListCard,
   ListFold,
   MovePill,
   PanelBand,
@@ -14,7 +15,7 @@ import {
   type CardPad,
   type CardSurface,
 } from './CardSurface'
-import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL } from './tokens'
+import { KIT_BAND_STOP, KIT_BAND_WARN, KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL } from './tokens'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -360,5 +361,46 @@ describe('MovePill', () => {
       <MovePill tone="unchanged" name="Ava Martinez" grade="5th" direction="G-2" />
     )
     expect(root(container).children).toHaveLength(2)
+  })
+})
+
+describe('ListCard', () => {
+  it('heads a white card with a strip: its title, a grey line, and how many it lists', () => {
+    render(
+      <ListCard
+        tone="stop"
+        title="Families to contact"
+        note="2 follow-up calls"
+        count={2}
+        testId="c"
+      >
+        <p>Katya Popescu</p>
+      </ListCard>
+    )
+    const card = screen.getByTestId('c')
+    expect(card).toHaveClass('bg-card', 'border-border')
+    const heading = screen.getByRole('heading', { name: 'Families to contact' })
+    expect(heading).toHaveClass(...KIT_CARD_HEADING.split(' '))
+    expect(screen.getByText('2 follow-up calls')).toHaveClass(...KIT_SMALL.split(' '))
+    expect(screen.getByText('2')).toHaveClass('bg-red-100')
+    // A long note in a narrow window wraps: it never squeezes the count into dots.
+    expect(screen.getByText('2')).toHaveClass('flex-none')
+    // The words stand on the white card, never on the tint.
+    expect(card.firstElementChild).not.toContainElement(screen.getByText('Katya Popescu'))
+  })
+
+  it.each([
+    ['stop', KIT_BAND_STOP],
+    ['warn', KIT_BAND_WARN],
+    ['plain', 'bg-muted/60'],
+  ] as const)('tints its strip %s', (tone, strip) => {
+    render(
+      <ListCard tone={tone} title="T" testId="c">
+        x
+      </ListCard>
+    )
+    const head = screen.getByTestId('c').firstElementChild!
+    expect(head).toHaveClass(...strip.split(' '))
+    expect(head.querySelectorAll('.rounded-full')).toHaveLength(0)
   })
 })

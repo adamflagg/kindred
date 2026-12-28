@@ -162,6 +162,13 @@ describe('Undo', () => {
     expect(undos()).toEqual([])
   })
 
+  it('only asks, so its top is blue', async () => {
+    show()
+    const dialog = await undoOf('Oakwood Academy')
+    expect(within(dialog).getByTestId('dialog-head')).toHaveClass('from-sky-500/15')
+    expect(within(dialog).getByTestId('dialog-head-icon')).toHaveClass('bg-sky-500')
+  })
+
   it('takes the choice off the list and says when the rest follows', async () => {
     show()
     const dialog = await undoOf('Oakwood Academy')
