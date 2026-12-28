@@ -426,6 +426,13 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 				}
 
 				s.Stats.Updated++
+			} else if existing.GetString("content") != content {
+				// The file is back to the words last read, after followFile stored others.
+				existing.Set("content", content)
+				if err := s.App.Save(existing); err != nil {
+					return fmt.Errorf("storing the words of person %d field %s: %w", personID, fieldName, err)
+				}
+				s.Stats.Updated++
 			} else {
 				s.Stats.Skipped++
 			}
@@ -471,11 +478,15 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 // So the processor is given nothing to read. The hash stays that of the words it last read, none for a
 // first answer: if the camper signs up for another summer session, the next import sees the difference
 // and has the answer read then.
+//
+// An answer can still be waiting to be read: its run failed, or reconcile_request_lifecycle asked for it
+// again. It keeps waiting only while its words are the summer's own.
 func (s *BunkRequestsSync) followFile(
 	stored []*core.Record, key answerKey, personPBID, content string, year int,
 ) error {
 	var answer *core.Record
 	var count *int
+	now := s.now().UTC().Format(types.DefaultDateLayout)
 	switch {
 	case strings.TrimSpace(content) == "":
 		for _, cleared := range stored {
@@ -494,12 +505,19 @@ func (s *BunkRequestsSync) followFile(
 		answer.Set("requester", personPBID)
 		answer.Set("year", year)
 		answer.Set("field", key.field)
-		answer.Set("processed", s.now().UTC().Format(types.DefaultDateLayout))
-	case stored[0].GetString("content") == content:
-		s.Stats.Skipped++
-		return nil
+		answer.Set("processed", now)
 	default:
 		answer, count = stored[0], &s.Stats.Updated
+		lateWords := answer.GetString("processed") == "" && answer.GetString("content_hash") != calculateContentHash(content)
+		if answer.GetString("content") == content && !lateWords {
+			s.Stats.Skipped++
+			return nil
+		}
+		if lateWords {
+			answer.Set("processed", now)
+			answer.Set("content_hash", "")
+			answer.Set("content_changed", false)
+		}
 	}
 	answer.Set("content", content)
 	if err := s.App.Save(answer); err != nil {

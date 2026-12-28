@@ -606,8 +606,9 @@ The system has **two layers of delta detection**:
 
 **Once the camper's summer is over, the stored words still follow the file, and no upload makes, changes or deletes a request** (owner, 2026-12-24, 2026-12-26 and 2026-12-27; `campersWhoseSummerIsOver`, `followFile`). The requests are then the record of that summer. The words are not only summer's: families rewrite the same answers when they sign up for another program, and the weekend pages show them. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. What that means for all five fields:
 
-- **Changed words** replace `content` only. `content_hash`, `processed` and `content_changed` stay, so nothing is read. If the camper signs up for another summer session, the next import finds a hash that no longer matches and has the answer read then.
+- **Changed words** replace `content` only. `content_hash`, `processed` and `content_changed` stay, so nothing is read. If the camper signs up for another summer session, the next import finds a hash that no longer matches and has the answer read then. If the file is back to the words last read by then, they are stored again and nothing is read.
 - **A first answer** is stored with `processed` set and no `content_hash`: not read now, but read after such a sign-up.
+- **An answer still waiting to be read** (its run failed, or `reconcile_request_lifecycle` asked for it again) is read only while its words are the summer's own. If they came in after the summer, the import sets `processed`, empties `content_hash` and clears `content_changed`.
 - **A blank cell** deletes the answer and leaves its requests.
 - **A camper missing from the file** keeps both, answers and requests.
 

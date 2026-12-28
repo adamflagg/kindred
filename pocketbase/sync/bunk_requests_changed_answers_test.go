@@ -392,6 +392,121 @@ func TestBunkRequestsSync_TheWordsFollowTheFileInEveryColumn(t *testing.T) {
 	}
 }
 
+// An answer can still be waiting to be read when the summer ends: its run failed, or the camper's enrollment
+// changed (reconcile_request_lifecycle). It is read only if its words came in during the summer. Words from
+// after it never are, or the next run would turn them into requests for a summer that has ended.
+func TestBunkRequestsSync_WordsFromAfterTheSummerAreNotReadThoughTheAnswerWaits(t *testing.T) {
+	t.Parallel()
+	const inSummer, after = "with Pilar Birdsong", "with Tariq Castellanos"
+	for name, tc := range map[string]struct {
+		stored, file string
+		changed      bool
+		waits        bool // still to be read after the import
+	}{
+		"the words change":                      {stored: inSummer, file: after},
+		"the words change a second time":        {stored: inSummer, file: after, changed: true},
+		"the words changed on an earlier night": {stored: after, file: after},
+		"the words are still the summer's":      {stored: inSummer, file: inSummer, waits: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFinishedSummer(t)
+			f.storeNotes(t, map[string]any{
+				"content": tc.stored, "content_hash": calculateContentHash(inSummer), "content_changed": tc.changed,
+			})
+
+			f.importCSV(t, notesFile(tc.file))
+
+			f.wantNotes(t, tc.file, tc.waits)
+			if tc.waits {
+				return
+			}
+			if s := f.night(t, uploadYear); s.Stats.Updated != 0 {
+				t.Errorf("the second night updated %d, want 0", s.Stats.Updated)
+			}
+			f.enrollUntil(t, "2026-08-15")
+			f.night(t, uploadYear)
+			f.wantNotes(t, tc.file, true)
+			if !f.answer(t, uploadStaysCM, "bunking_notes").GetBool("content_changed") {
+				t.Error("after another summer sign-up the answer is not marked changed, so its old requests would stay")
+			}
+		})
+	}
+}
+
+// The camper signs up for another summer session, and the file is back to the words last read. They need no
+// second reading, but the ones stored in between must not stay.
+func TestBunkRequestsSync_WordsThatChangeBackAreStoredWithoutBeingRead(t *testing.T) {
+	t.Parallel()
+	f := newFinishedSummer(t)
+	const read = "with Pilar Birdsong"
+	f.storeNotes(t, map[string]any{
+		"content": read, "content_hash": calculateContentHash(read), "processed": "2026-07-01 10:00:00.000Z",
+	})
+	f.importCSV(t, notesFile("with Tariq Castellanos"))
+	f.enrollUntil(t, "2026-08-15")
+
+	f.importCSV(t, notesFile(read))
+
+	f.wantNotes(t, read, false)
+}
+
+// newFinishedSummer is a fixture where the staying camper's only summer session ended yesterday, with one
+// request made from the notes.
+func newFinishedSummer(t *testing.T) *uploadFixture {
+	t.Helper()
+	f := newUploadFixture(t)
+	f.now = time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
+	f.enrollUntil(t, "2026-07-19")
+	seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
+	return f
+}
+
+// enrollUntil enrolls the staying camper in one more summer session.
+func (f *uploadFixture) enrollUntil(t *testing.T, lastDay string) {
+	t.Helper()
+	session := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": "main", "end_date": lastDay})
+	saveRec(t, f.app, "attendees", map[string]any{
+		"person_id": uploadStaysCM, "year": uploadYear, "status_id": 2, "session": session.Id,
+	})
+}
+
+// notesFile is an upload with only the staying camper's notes.
+func notesFile(words string) string {
+	return "PersonID,Last Name,First Name,BunkingNotes Notes\n9002,Voss,Quiana," + words + "\n"
+}
+
+// storeNotes stores the staying camper's notes as an earlier import left them.
+func (f *uploadFixture) storeNotes(t *testing.T, values map[string]any) {
+	t.Helper()
+	person, err := f.app.FindFirstRecordByData("persons", "cm_id", uploadStaysCM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := map[string]any{"requester": person.Id, "year": uploadYear, "field": "bunking_notes"}
+	maps.Copy(row, values)
+	saveRec(t, f.app, "original_bunk_requests", row)
+}
+
+// wantNotes checks the staying camper's notes, whether they wait to be read, and that their request stands.
+func (f *uploadFixture) wantNotes(t *testing.T, words string, waits bool) {
+	t.Helper()
+	a := f.answer(t, uploadStaysCM, "bunking_notes")
+	if a == nil {
+		t.Fatalf("no notes stored, want %q", words)
+	}
+	if got := a.GetString("content"); got != words {
+		t.Errorf("stored notes = %q, want %q", got, words)
+	}
+	if got := a.GetString("processed") == ""; got != waits {
+		t.Errorf("the notes wait to be read: %v, want %v", got, waits)
+	}
+	if !waits && a.GetBool("content_changed") {
+		t.Error("the notes are marked changed, so the next reading would replace their request")
+	}
+	f.wantRequests(t, "after the import", uploadStaysCM, map[string]int{"bunking_notes": 1})
+}
+
 // Two answers that ask for the same thing are saved as one request, under the stronger question, and
 // so is a staff merge. When that answer changes or goes, the request goes with it, so the other
 // answer has to be read again or what it asked for is lost for good.
