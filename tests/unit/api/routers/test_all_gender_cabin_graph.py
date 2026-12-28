@@ -272,6 +272,27 @@ def test_an_all_gender_cabin_still_empty_here_does_not_show_another_sessions_cam
     assert _campers(_graph(client)) == []
 
 
+def test_a_cabin_with_only_counselors_answers_as_an_empty_cabin(camp: FakeCamp, client: TestClient) -> None:
+    empty = _graph(client, bunk=GIRLS_CABIN, cross_scope=True)
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(TARIQ, MAIN, GIRLS_CABIN)
+    camp.tables["attendees"].clear()  # placed, and not enrolled: counselors
+
+    assert _graph(client, bunk=GIRLS_CABIN, cross_scope=True) == empty
+
+    camp.place(SHILOH, MAIN, GIRLS_CABIN)  # the first camper: the empty answer was not kept
+    assert _campers(_graph(client, bunk=GIRLS_CABIN)) == [SHILOH]
+
+
+def test_a_counselor_who_is_a_camper_in_another_session_is_left_out(camp: FakeCamp, client: TestClient) -> None:
+    """The cabin's card on the board counts who is enrolled in the board's own sessions, and so does its graph."""
+    camp.place(PILAR, MAIN, GIRLS_CABIN)
+    camp.place(TARIQ, MAIN, GIRLS_CABIN)
+    camp.tables["attendees"][-1]["session.cm_id"] = OTHER_MAIN  # placed here, enrolled there
+
+    assert _campers(_graph(client, bunk=GIRLS_CABIN)) == [PILAR]
+
+
 def test_every_camper_the_board_draws_in_the_cabin_is_in_its_graph(camp: FakeCamp, client: TestClient) -> None:
     """A camper placed under the main session does not hide the ones placed under the all-gender session."""
     camp.place(PILAR, MAIN, AG_CABIN)

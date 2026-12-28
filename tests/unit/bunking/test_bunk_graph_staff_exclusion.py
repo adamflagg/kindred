@@ -195,13 +195,11 @@ def test_build_bunk_graph_excludes_staff_enrolled_only_in_non_bunking_session() 
     assert graph.number_of_nodes() == 1
 
 
-def test_build_bunk_graph_fails_open_when_no_enrolled_attendee_resolves() -> None:
-    """An empty ATTENDEES result (attendee data unavailable) resolves to ``None``,
-    signalling the caller to skip filtering rather than drop every member."""
-    pb = _pb_with_attendees([])  # zero enrolled attendees resolved
+def test_a_cabin_with_only_counselors_has_an_empty_graph() -> None:
+    """Nobody in the cabin is enrolled: its counselors are left out like any others,
+    not drawn as campers with no connections."""
+    pb = _pb_with_attendees([])
 
     graph = SocialGraphBuilder(pb=pb).build_bunk_graph(year=2026, bunk_cm_id=555, session_cm_id=999)
 
-    assert 1001 in graph.nodes
-    assert 9001 in graph.nodes
-    assert graph.number_of_nodes() == 2
+    assert list(graph.nodes) == []

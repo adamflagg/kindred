@@ -650,7 +650,7 @@ Retrieve full social graph for a camp session.
 **Note**: Self-referential edges (where source equals target) are automatically prevented during graph construction.
 
 #### Query Parameters
-- `year` (optional): Target year (defaults to the current calendar year)
+- `year` (optional): Target year (defaults to the current season)
 - `include_metrics` (optional): Include graph metrics (default: true)
 - `layout` (optional): Graph layout algorithm - force, circle, or hierarchical (default: force)
 - `edge_types` (optional): Comma-separated edge types to include
@@ -721,9 +721,11 @@ Analyze social dynamics within a specific bunk.
 
 With a main session's id it reads its all-gender sessions too (campers, requests and, with `cross_scope`, friends in other cabins), as `/api/satisfaction` does. The session graph above reads `session_cm_id` alone.
 
+Only campers enrolled in those sessions are in it. Counselors placed in the bunk are left out, so a bunk with nobody but counselors answers like an empty one: no `nodes`, and 0 for every metric.
+
 #### Query Parameters
 - `session_cm_id` (required): Session ID
-- `year` (optional): Target year (defaults to the current calendar year)
+- `year` (optional): Target year (defaults to the current season)
 - `scenario_id` (optional): Source bunk membership from a scenario's drafts
 - `cross_scope` (optional, default false): Include edges that leave the bunk as ghosted context
 
