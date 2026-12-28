@@ -167,18 +167,15 @@ async def get_session_social_graph(
             logger.info(f"Using cached graph for session {session_cm_id}")
             graph = cached_graph
         else:
-            # Check if session has any bunk requests first (bunk_requests uses session_id field)
-            try:
-                requests_check = await asyncio.to_thread(
-                    pb.collection(BUNK_REQUESTS).get_list,
-                    1,
-                    1,  # Just check if any exist
-                    query_params={"filter": f"year = {year} && session_id = {session_cm_id}"},
-                )
-                has_requests = requests_check.total_items > 0
-            except Exception as e:
-                logger.warning(f"Failed to check for bunk requests: {e}")
-                has_requests = False
+            # Check if session has any bunk requests first (bunk_requests uses session_id field).
+            # A failed check is an error like any failed read of the graph, not "no requests".
+            requests_check = await asyncio.to_thread(
+                pb.collection(BUNK_REQUESTS).get_list,
+                1,
+                1,  # Just check if any exist
+                query_params={"filter": f"year = {year} && session_id = {session_cm_id}"},
+            )
+            has_requests = requests_check.total_items > 0
 
             # If no requests exist, return empty graph with explanation
             if not has_requests:
