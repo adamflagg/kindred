@@ -116,6 +116,9 @@ const SYNC_DEPENDENT_PREFIXES = [
   'session-stats',
   'session-groups',
   'session-programs',
+  // Manage › Registration's list of the season's sessions, and the same rows as its Copy from last year reads them.
+  'admin-sessions',
+  'populate-sessions',
   // Camperships' session-name picker (useAidSessionNames) reads camp_sessions under this prefix.
   'camp-sessions',
   // Campers (Tier 1)
@@ -143,6 +146,18 @@ const SYNC_DEPENDENT_PREFIXES = [
   'production-assignments',
   'enrolled-attendee-cmids',
   'session-bunk-plan-counts',
+  // ...and its scenarios: a sync takes a camper out of a cabin that is gone. Their scores go with the requests below.
+  'draft-assignments',
+  // The other reads of bunks, bunk plans and assignments that Refresh Bunking refreshes: the graph's cabin names and
+  // cabin steps, the All Campers cabin filter, whether a session has an AG tab, the cabins in the cohort window.
+  'bunk-names',
+  'session-bunks',
+  'all-bunks-with-plans',
+  'linked-ag-session',
+  'cohort-bunk-assignments',
+  // Who shares a school, synagogue or town in a session, and who can be picked for a new request: its enrolled campers.
+  'camper-cohorts',
+  'session-campers',
   // Bunk requests (Tier 2 but sync-dependent). The rest go through invalidateRequestQueries below:
   // listing one here too would start an open list's read over.
   'bunk-request-status',
@@ -166,6 +181,16 @@ const SYNC_DEPENDENT_PREFIXES = [
   'weekend-sessions',
   'weekend-summary',
   'weekend-roster',
+  // The rest of what Refresh Housing refreshes: Weekend Setup's cabins, unresolved names and cabins with no clear
+  // weekend, and what a push of write-ins would change.
+  'lodging-units',
+  'lodging-areas',
+  'lodging-aliases',
+  'lodging-ingest-issues',
+  'session-attribution-queue',
+  'session-attribution-conflicts',
+  'lodging-roll-forward-preview',
+  'push-preview',
   // Household journey: the weekend board's household card reads it, and the
   // lodging ingest writes the cabins it names.
   'household-journey',

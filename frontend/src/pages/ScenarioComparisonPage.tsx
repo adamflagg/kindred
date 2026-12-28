@@ -427,7 +427,7 @@ export default function ScenarioComparisonPage() {
 
   // Fetch draft assignments for selected scenario
   const leftDraftRead = useQuery({
-    queryKey: ['draft-assignments', leftScenarioId, sessionCmId, currentYear],
+    queryKey: queryKeys.draftAssignments(leftScenarioId, sessionCmId, currentYear),
     queryFn: async () => {
       if (leftScenarioId === 'production') return []
       const result = await pb.collection('bunk_assignments_draft').getFullList<
@@ -450,7 +450,7 @@ export default function ScenarioComparisonPage() {
   })
 
   const rightDraftRead = useQuery({
-    queryKey: ['draft-assignments', rightScenarioId, sessionCmId, currentYear],
+    queryKey: queryKeys.draftAssignments(rightScenarioId, sessionCmId, currentYear),
     queryFn: async () => {
       if (rightScenarioId === 'production') return []
       const result = await pb.collection('bunk_assignments_draft').getFullList<

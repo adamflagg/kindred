@@ -146,6 +146,8 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
 EDIT_WRITES: dict[str, frozenset[str]] = {
     # pocketbase/lineage/edit.go, after each saved edit.
     "session_lineages": frozenset({SESSION_LINEAGES}),
+    # pocketbase/bunk_requests/friend_graph.go, before a request staff approve, decline, change, add or delete is answered.
+    "bunk_request_edit": frozenset({BUNK_REQUESTS}),
 }
 
 
