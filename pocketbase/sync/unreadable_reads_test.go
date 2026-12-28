@@ -84,7 +84,9 @@ func TestAnUnreadableTableStopsTheRunBeforeItWrites(t *testing.T) {
 			"staff/positions": upper(positions)}
 	}
 	moneyLists := func(categories, methods int) fakeCampMinder {
-		return fakeCampMinder{"financials/financialcategories": lower(categories), "financials/paymentmethods": lower(methods)}
+		return fakeCampMinder{
+			"financials/financialcategories": lower(categories), "financials/paymentmethods": lower(methods),
+		}
 	}
 
 	newBunks := func(app core.App, t *testing.T) quietSync {
@@ -296,7 +298,8 @@ func TestAnUnreadableLookupStopsTheJobsBuiltFromAnswers(t *testing.T) {
 		build   func(t *testing.T) (core.App, createOnlyRows)
 		service func(app core.App) closedSeasonJob
 	}{
-		{"camper_dietary", newCamperDietaryCreateOnlyFixture, func(app core.App) closedSeasonJob { return NewCamperDietarySync(app) }},
+		{"camper_dietary", newCamperDietaryCreateOnlyFixture,
+			func(app core.App) closedSeasonJob { return NewCamperDietarySync(app) }},
 		{"camper_transportation", newCamperTransportationCreateOnlyFixture,
 			func(app core.App) closedSeasonJob { return NewCamperTransportationSync(app) }},
 		{"quest_registrations", newQuestRegistrationsCreateOnlyFixture,
@@ -305,7 +308,8 @@ func TestAnUnreadableLookupStopsTheJobsBuiltFromAnswers(t *testing.T) {
 			func(app core.App) closedSeasonJob { return NewStaffApplicationsSync(app) }},
 		{"staff_vehicle_info", newStaffVehicleInfoCreateOnlyFixture,
 			func(app core.App) closedSeasonJob { return NewStaffVehicleInfoSync(app) }},
-		{"staff_skills", newStaffSkillsCreateOnlyFixture, func(app core.App) closedSeasonJob { return NewStaffSkillsSync(app) }},
+		{"staff_skills", newStaffSkillsCreateOnlyFixture,
+			func(app core.App) closedSeasonJob { return NewStaffSkillsSync(app) }},
 	} {
 		for _, nth := range []int{1, 2} {
 			t.Run(fmt.Sprintf("%s, lookup %d", tc.name, nth), func(t *testing.T) {
