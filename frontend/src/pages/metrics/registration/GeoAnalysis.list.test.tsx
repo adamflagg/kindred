@@ -3,7 +3,7 @@
  * beside the map with the counts on the switch over it, and no boxes on top. Two seasons are drawn from the middle
  * instead: losses to the left, gains to the right (question 5a-2).
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -107,6 +107,36 @@ describe('GeoAnalysis, one season', () => {
     expect(screen.getByRole('heading', { name: 'Where campers come from' })).toBeInTheDocument()
     expect(screen.getByTestId('geo-map')).toBeInTheDocument()
     expect(rows()).toEqual(['Riverside, CA2562.5%', 'Hillcrest, OR1537.5%'])
+  })
+
+  it('puts places with the same number in the order of their names, in every list and in the copied file', async () => {
+    const many = (key: string, names: string[]) =>
+      names.map((name) => ({ [key]: name, count: name === 'Fresno, CA' ? 9 : 2, percentage: 4 }))
+    const writeText = vi.fn(async (_text: string) => {})
+    show(
+      query({
+        ...DATA,
+        // One region each: Rest of US, Other CA (the most), International, East Bay, Marin
+        by_city: many('city', ['Reno, NV', 'Fresno, CA', 'Basel', 'Oakland, CA', 'Novato, CA']),
+        by_school: many('school', ['Oak Valley', 'elm Street', 'Birch']),
+        by_synagogue: many('synagogue', ['Temple Oak', 'Other answers', 'Beth Test']),
+      } as unknown as Geo)
+    )
+    const names = () => rows().map((row) => row?.replace(/\d+\.\d%$/, '').replace(/\d$/, ''))
+    expect(names()).toEqual(['Fresno, CA', 'Basel', 'Novato, CA', 'Oakland, CA', 'Reno, NV'])
+    await userEvent.click(screen.getByRole('button', { name: 'Schools 3' }))
+    expect(names()).toEqual(['Birch', 'elm Street', 'Oak Valley'])
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    vi.unstubAllGlobals()
+    expect(writeText.mock.calls[0]![0].split('\n').map((line) => line.split('\t')[0])).toEqual([
+      'School',
+      ...['Birch', 'elm Street', 'Oak Valley'],
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Synagogues 3' }))
+    expect(names()).toEqual(['Beth Test', 'Temple Oak', 'Other answers'])
+    await userEvent.click(screen.getByRole('button', { name: 'Regions 5' }))
+    expect(names()).toEqual(['Other CA', 'East Bay', 'International', 'Marin', 'Rest of US'])
   })
 
   it('gives the ranking the height of the map beside it', () => {

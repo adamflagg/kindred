@@ -96,6 +96,13 @@ describe('getLocationCoordsWithOverrides', () => {
     expect(fn('synagogue', 'Temple Shalom', overrideCoords)).toEqual([37.56, -122.33])
   })
 
+  it('draws a town abroad only where staff saved its spot', async () => {
+    const fn = await loadFn()
+    expect(fn('city', 'London', overrideCoords)).toBeUndefined()
+    const saved = new Map<string, LatLng>([['city:London', [51.5074, -0.1278]]])
+    expect(fn('city', 'London', saved)).toEqual([51.5074, -0.1278])
+  })
+
   it('returns undefined for unknown names with no overrides', async () => {
     const fn = await loadFn()
     expect(fn('city', 'Nonexistent XYZ', overrideCoords)).toBeUndefined()

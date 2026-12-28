@@ -94,7 +94,8 @@ interface AvailSort {
   toggle: (field: AvailField) => void
 }
 
-const AVAIL_HEADERS = [
+/** What the file holds, its grade columns included: those of the tables on the page. */
+const fileHeaders = (grades: readonly number[]) => [
   'Session',
   'Group',
   'Gender',
@@ -104,7 +105,7 @@ const AVAIL_HEADERS = [
   'Available',
   'Status',
   'Waitlisted',
-  ...GRADES.flatMap((g) => [`${gradeLabel(g)} status`, `${gradeLabel(g)} waitlisted`]),
+  ...grades.flatMap((g) => [`${gradeLabel(g)} status`, `${gradeLabel(g)} waitlisted`]),
 ]
 
 /** A status in the file's words. */
@@ -112,54 +113,50 @@ const fileStatus = (status: Status) => (status === 'not_set' ? 'Max not set' : s
 
 /**
  * The matrix as a file: one row per session and gender (AG and teen programs have one box, gender "All"). Max and
- * Available are the whole session's, on both of its rows, so Session enrolled is what they compare.
+ * Available are the whole session's, on both of its rows, so Session enrolled is what they compare. A grade the page
+ * has no column for in a row's own table reads "na".
  */
-function availabilityRows(
+function availabilityFile(
   groups: ReadonlyArray<{ label: string; sessions: readonly SessionAvailabilityData[] }>,
   ag: readonly AGSessionAvailabilityData[],
   teen: readonly TeenSessionAvailabilityData[]
-): Array<Array<string | number | null>> {
-  const out: Array<Array<string | number | null>> = []
-  const judged = (s: Judged) => [s.enrolled, s.max, available(s), fileStatus(s.status)]
-  for (const group of groups) {
-    for (const session of group.sessions) {
-      for (const gender of ['girls', 'boys'] as const) {
-        const box = session[gender]
-        out.push([
-          session.session_name,
-          group.label,
-          gender === 'girls' ? 'Girls' : 'Boys',
-          box.enrolled,
-          ...judged(session),
-          box.waitlisted,
-          ...GRADES.flatMap((g) => [
-            fileStatus(statusForGrade(session, g)),
-            box.waitlisted_by_grade[g] ?? 0,
-          ]),
-        ])
-      }
-    }
-  }
-  const single = (
-    label: string,
-    s: AGSessionAvailabilityData | TeenSessionAvailabilityData,
-    grades: readonly number[]
+): { headers: string[]; rows: Array<Array<string | number | null>> } {
+  const camp = ag.length > 0 || groups.some((group) => group.sessions.length > 0)
+  const columns = [...(camp ? GRADES : []), ...(teen.length > 0 ? TEEN_GRADES : [])]
+  const row = (
+    session: Judged & { session_name: string },
+    group: string,
+    gender: string,
+    box: Pick<AGSessionAvailabilityData, 'enrolled' | 'waitlisted' | 'waitlisted_by_grade'>,
+    shown: readonly number[]
   ) => [
-    s.session_name,
-    label,
-    'All',
-    s.enrolled,
-    ...judged(s),
-    s.waitlisted,
-    ...GRADES.flatMap((g) =>
-      grades.includes(g)
-        ? [fileStatus(statusForGrade(s, g)), s.waitlisted_by_grade[g] ?? 0]
-        : ['na', 0]
-    ),
+    session.session_name,
+    group,
+    gender,
+    box.enrolled,
+    session.enrolled,
+    session.max,
+    available(session),
+    fileStatus(session.status),
+    box.waitlisted,
+    ...columns.flatMap((g) => [
+      fileStatus(shown.includes(g) ? statusForGrade(session, g) : 'na'),
+      box.waitlisted_by_grade[g] ?? 0,
+    ]),
   ]
-  for (const s of ag) out.push(single('AG Sessions', s, GRADES))
-  for (const s of teen) out.push(single('Teen Programs', s, TEEN_GRADES))
-  return out
+  return {
+    headers: fileHeaders(columns),
+    rows: [
+      ...groups.flatMap(({ label, sessions }) =>
+        sessions.flatMap((s) => [
+          row(s, label, 'Girls', s.girls, GRADES),
+          row(s, label, 'Boys', s.boys, GRADES),
+        ])
+      ),
+      ...ag.map((s) => row(s, 'AG Sessions', 'All', s, GRADES)),
+      ...teen.map((s) => row(s, 'Teen Programs', 'All', s, TEEN_GRADES)),
+    ],
+  }
 }
 
 interface WaitlistHandlers {
@@ -695,8 +692,7 @@ export default function SessionAvailability() {
               </div>
               <TableExportButtons
                 filename={csvFilename(currentYear, 'Session Availability')}
-                headers={AVAIL_HEADERS}
-                rows={availabilityRows(
+                {...availabilityFile(
                   [
                     { label: 'Sessions', sessions: shownCamp },
                     { label: 'Quests', sessions: shownQuest },

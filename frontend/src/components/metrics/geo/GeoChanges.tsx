@@ -19,6 +19,7 @@ import {
   GEO_CATEGORIES,
   type GeoCategoryExtended,
 } from './geoCategory'
+import { byName } from './placeOrder'
 
 type GeoData = Record<GeoCategoryExtended, GeoDataItem[]>
 type Order = 'change' | 'now' | 'then' | 'name'
@@ -35,7 +36,6 @@ function changes(now: readonly GeoDataItem[], before: readonly GeoDataItem[]): C
   }))
 }
 
-const byName = (a: ChangeRow, b: ChangeRow) => a.name.localeCompare(b.name)
 /** How far down each order puts a place; ties go to the larger place, then by name. */
 const SIZE: Readonly<Record<Exclude<Order, 'name'>, (row: ChangeRow) => number>> = {
   change: (row) => Math.abs(row.now - row.then),

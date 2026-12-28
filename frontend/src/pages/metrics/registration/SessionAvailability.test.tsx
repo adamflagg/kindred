@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -1223,19 +1223,23 @@ describe("SessionAvailability: today's layout, coloured by each session's one Ma
     }
   })
 
-  it("the file adds the session's enrolled, its Max and the places available to today's rows", async () => {
+  /** The table as Copy puts it on the clipboard: the headings, then the rows. */
+  async function copied(over: object) {
     const writeText = vi.fn(async (_text: string) => {})
-    await show({
-      sessions: [group('Session 2', 'open', { enrolled: 45 })],
-      ag_sessions: [cabin('AG Session 2', 'not_set')],
-    })
+    await show(over)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
     await waitFor(() => expect(writeText).toHaveBeenCalled())
     vi.unstubAllGlobals()
-    const [heads, ...rows] = writeText.mock.calls[0]![0].trim()
-      .split('\n')
-      .map((line) => line.split('\t'))
+    const lines = writeText.mock.calls[0]![0].trim().split('\n')
+    return lines.map((line) => line.split('\t'))
+  }
+
+  it("the file adds the session's enrolled, its Max and the places available to today's rows", async () => {
+    const [heads, ...rows] = await copied({
+      sessions: [group('Session 2', 'open', { enrolled: 45 })],
+      ag_sessions: [cabin('AG Session 2', 'not_set')],
+    })
     expect(heads!.slice(0, 9)).toEqual([
       ...['Session', 'Group', 'Gender', 'Enrolled', 'Session enrolled', 'Max', 'Available'],
       ...['Status', 'Waitlisted'],
@@ -1246,5 +1250,63 @@ describe("SessionAvailability: today's layout, coloured by each session's one Ma
       ['AG Session 2', 'AG Sessions', 'All', '10', '10', '', '', 'Max not set', '0'],
     ])
     expect(rows[2]!.slice(9, 15)).toEqual(['na', '0', 'na', '0', 'Max not set', '0'])
+  })
+
+  describe('the file and the teen programs', () => {
+    const scit = cabin('SCIT', 'full', {
+      ...{ session_type: 'scit', min_grade: 12, max_grade: 12 },
+      ...wait(3, { 12: 2, 10: 1 }),
+    })
+    const tli = cabin('TLI', 'open', { session_type: 'tli', min_grade: 11, max_grade: 11 })
+    /** A row's grade columns by their heading. */
+    const grades = ([heads, ...rows]: string[][], name: string) => {
+      const row = rows.find((r) => r[0] === name)!
+      return Object.fromEntries(heads!.slice(9).map((head, i) => [head, row[9 + i]]))
+    }
+
+    it('gives 11th and 12th the status the page shows', async () => {
+      const file = await copied({
+        sessions: [group('Session 2', 'open')],
+        teen_sessions: [scit, tli],
+      })
+      expect(grades(file, 'SCIT')).toMatchObject({
+        '10th status': 'na',
+        '11th status': 'na',
+        '11th waitlisted': '0',
+        '12th status': 'full',
+        '12th waitlisted': '2',
+      })
+      expect(grades(file, 'TLI')).toMatchObject({ '11th status': 'open', '12th status': 'na' })
+    })
+
+    it('counts a waitlisted camper of a grade the program is not for, so the grades add up', async () => {
+      const file = await copied({ sessions: [group('Session 2', 'open')], teen_sessions: [scit] })
+      expect(grades(file, 'SCIT')).toMatchObject({ '10th status': 'na', '10th waitlisted': '1' })
+    })
+
+    it('says na for a camp session in 11th and 12th, also with no grades typed for it', async () => {
+      const open = group('Session 2', 'open', { min_grade: null, max_grade: null })
+      const file = await copied({ sessions: [open], teen_sessions: [tli] })
+      expect(grades(file, 'Session 2')).toMatchObject({
+        '2nd status': 'open',
+        '10th status': 'open',
+        '11th status': 'na',
+        '12th status': 'na',
+      })
+    })
+
+    it('has the grade columns the page has', async () => {
+      const heads = (file: string[][]) => file[0]!.slice(9).filter((h) => h.endsWith('status'))
+      const camps = ['2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
+      const statuses = (list: string[]) => list.map((g) => `${g} status`)
+      expect(heads(await copied({ sessions: [group('Session 2', 'open')] }))).toEqual(
+        statuses(camps)
+      )
+      cleanup()
+      expect(heads(await copied({ teen_sessions: [tli] }))).toEqual(statuses(['11th', '12th']))
+      cleanup()
+      const both = { ag_sessions: [cabin('AG Session 2', 'open')], teen_sessions: [tli] }
+      expect(heads(await copied(both))).toEqual(statuses([...camps, '11th', '12th']))
+    })
   })
 })
