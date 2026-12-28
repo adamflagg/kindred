@@ -157,7 +157,9 @@ export function FundersTab({ view }: { view: AidView }) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [notAidOpen, setNotAidOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
+  /** New Funder's form, by the season it is open on; null is shut. It stays open, emptied, through a season switch. */
+  const [creating, setCreating] = useState<number | null>(null)
+  if (creating !== null && creating !== view.year) setCreating(view.year)
   const [result, setResult] = useState<{ words: string; year: number } | null>(null)
 
   const sourceList = sources.data?.sources
@@ -519,14 +521,14 @@ export function FundersTab({ view }: { view: AidView }) {
             }
             toolbarStatus={status}
             toolbarActions={
-              canDecide && !creating ? (
-                <button type="button" className={KIT_BTN} onClick={() => setCreating(true)}>
+              canDecide && creating === null ? (
+                <button type="button" className={KIT_BTN} onClick={() => setCreating(view.year)}>
                   New Funder…
                 </button>
               ) : undefined
             }
             belowToolbar={
-              creating ? (
+              creating !== null ? (
                 <FundEditor
                   key={view.year}
                   fund={null}
@@ -538,9 +540,10 @@ export function FundersTab({ view }: { view: AidView }) {
                   canPickCampSide={rules}
                   lineNames={0}
                   liveLineNames={0}
-                  onCancel={() => setCreating(false)}
+                  onCancel={() => setCreating(null)}
                   onDone={(words, key) => {
-                    setCreating(false)
+                    // A save begun on another season leaves the form open here: it is a new one.
+                    setCreating((open) => (open === view.year ? null : open))
                     onDone(words)
                     expand(key)
                     setUrl({ funder: key, row: null, grantor: null })

@@ -72,8 +72,8 @@ let sourcesRead: ApiAidSources = { year: 2027, sources: [...LINES] }
 let fundsRead: ApiAidFunds = FUNDS_2027
 /** 2026's funds, when a test shows that season too; every other season reads `fundsRead`. */
 let fundsOf2026: ApiAidFunds | undefined
-/** Each write's answer in turn; an Error is a dropped connection (fetch rejects). */
-let answers: Array<Response | Error> = []
+/** Each write's answer in turn; an Error is a dropped connection (fetch rejects), a promise one still out. */
+let answers: Array<Response | Promise<Response> | Error> = []
 /** The registry's notes for Money › Funders; none unless a test sets them. */
 let definitionNotes: ReadonlyArray<Record<string, unknown>> = []
 /** A read made to fail (500) or never answer, by route. */
@@ -568,6 +568,25 @@ describe('a season picked while something is open', () => {
     expect(within(now).getByText('Settings for 2027')).toBeInTheDocument()
     expect(within(now).getByRole('textbox', { name: 'Name' })).toHaveValue('')
     expect(within(now).getByRole('button', { name: 'Program group: — pick —' })).toBeInTheDocument()
+  })
+
+  it('keeps the new form open when a save begun on the other season comes back', async () => {
+    const { pickSeason } = await seenBoth('/aid/money/funders')
+    let answer: (response: Response) => void = () => undefined
+    answers = [new Promise<Response>((resolve) => (answer = resolve))]
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    const first = await fundEditor()
+    await userEvent.type(within(first).getByRole('textbox', { name: 'Name' }), 'Community Fund J')
+    await pickOption(first, 'Program group', 'Pool B')
+    await userEvent.click(within(first).getByRole('button', { name: 'Save Funder' }))
+    pickSeason(2027)
+    const name = within(await fundEditor()).getByRole('textbox', { name: 'Name' })
+    await userEvent.type(name, 'Community Fund K')
+    answer(json({ key: 'community_fund_j', name: 'Community Fund J' }))
+    // The first save opened its funder; what is typed for the second stays.
+    await waitFor(() => expect(where()).toBe('?funder=community_fund_j'))
+    expect(name).toBeInTheDocument()
+    expect(name).toHaveValue('Community Fund K')
   })
 
   it('closes a line’s Who pays editor', async () => {
