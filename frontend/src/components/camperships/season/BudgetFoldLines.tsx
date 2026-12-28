@@ -138,6 +138,8 @@ function BelowTable({
   onToggle: (key: string) => void
 }) {
   const cmOpen = open.has(CM_LINE_OPEN)
+  // Awards never recorded by request (owner 267): how many wait is unknown, and nothing is left to resolve
+  const unrecorded = budget.awards_recorded === false
   return (
     <div className={TABLE_CARD}>
       <table className={GRID.table}>
@@ -173,7 +175,11 @@ function BelowTable({
                 <td className={GRID.tdNum}>
                   {line.families !== null ? (
                     `${String(line.families)} fam`
-                  ) : line.count === null ? null : line.href === null ? (
+                  ) : line.count === null ? (
+                    line.key === 'held' && unrecorded ? (
+                      '—'
+                    ) : null
+                  ) : line.href === null ? (
                     countWords(line.count)
                   ) : (
                     <Link to={line.href} className={KIT_LINK_CELL}>
@@ -181,7 +187,10 @@ function BelowTable({
                     </Link>
                   )}
                 </td>
-                <td className={GRID.tdNum} title={line.key === 'held' ? HELD_UNKNOWN : undefined}>
+                <td
+                  className={GRID.tdNum}
+                  title={line.key === 'held' && !unrecorded ? HELD_UNKNOWN : undefined}
+                >
                   {line.amount === null ? '—' : formatMoney(line.amount)}
                 </td>
                 <td className={GRID.td}>

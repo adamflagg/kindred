@@ -476,7 +476,13 @@ const unrecordedPool = (pool: ApiAidBudgetPool): ApiAidBudgetPool => ({
   ...pool,
   rounds: pool.rounds.map((r) => ({ ...r, ...NO_CELL })),
   total: { ...pool.total, ...NO_CELL, allocated: null, remaining: null },
-  below: { ...pool.below, held_asked: null, outside_budget: null, outside_budget_posted: null },
+  below: {
+    ...pool.below,
+    held: null,
+    held_asked: null,
+    outside_budget: null,
+    outside_budget_posted: null,
+  },
   demand: { round2_asks: null, round2_asked: null, round2_computed: null, round1_unmet: null },
   decision_types: [],
   share_pct: null,
@@ -493,7 +499,7 @@ export function unrecordedBudget(): ApiAidBudget {
     total: unrecordedPool(BUDGET.total),
     strip: BUDGET.strip.map((s) => ({
       round: s.round,
-      held: s.held,
+      held: null,
       needs_offer: null,
       posted: null,
       accepted: null,

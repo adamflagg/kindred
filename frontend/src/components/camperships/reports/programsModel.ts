@@ -273,7 +273,7 @@ export function programsNotes(programs: {
 }
 
 export function programsHeading(programs: ApiAidPrograms): ReportHeading {
-  const unrecorded = awardsNotRecordedWords(programs)
+  const unrecorded = awardsNotRecordedWords(programs, programs.total.round1.apps === null)
   const notes = [...(unrecorded === null ? [] : [unrecorded]), ...programsNotes(programs)]
   return {
     title: 'By session',

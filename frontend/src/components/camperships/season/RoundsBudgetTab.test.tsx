@@ -1091,6 +1091,18 @@ describe('a season whose awards were never recorded by request (owner 232)', () 
     )
   })
 
+  it('draws a dash for Held: a decision nobody recorded is not one that waits (owner 267)', () => {
+    renderAt('/aid/season/rounds-budget?year=2025&open=lines:stands,lines:below')
+    for (const round of ['1', '2', '3']) {
+      const row = document.querySelector(`[data-stands-round="${round}"]`) as HTMLElement
+      expect(row.querySelectorAll('td')[4]?.textContent).toBe('—')
+    }
+    const held = document.querySelector('[data-below-line="held"]') as HTMLElement
+    const cells = [...held.querySelectorAll('td')]
+    expect(cells.map((td) => td.textContent)).toEqual(['Held requests', '—', '—', ''])
+    expect(cells[2]).not.toHaveAttribute('title')
+  })
+
   it('says so in the CSV too', async () => {
     render(
       <MemoryRouter>

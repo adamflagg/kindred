@@ -204,7 +204,13 @@ function ClosedBody({ today, view }: { today: ApiAidToday; view: AidView }) {
   const open = useConfiguredYear()
   return (
     <>
-      {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
+      {today.stages ? (
+        <RegistrarHero
+          stages={today.stages}
+          view={view}
+          recorded={today.awards_recorded !== false}
+        />
+      ) : null}
       <Heading title="Waiting on you" meta="nothing waiting" />
       <EmptyPanel
         title={`Nothing waits on you in ${String(view.year)}.`}

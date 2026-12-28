@@ -263,6 +263,9 @@ class TodayResponse(BaseModel):
     posts_undated: bool | None = None
     # CLOSED-SEASONS-DONE: the season is done, so nothing waits (every line is 0) and its requests read Closed.
     season_done: bool = False
+    # As Statistics': False for a season through 2025. With no request in Kindred either, `stages` counts 0 of what
+    # nobody recorded. True for a development-only caller, whose season isn't read.
+    awards_recorded: bool = True
     # Decide walk #50: casework callers, on the closing season or the one after, from Sept 15 until it closes.
     season_closing: SeasonClosingOut | None = None
     # Casework callers, on the season after one that still owes refunds, from Oct 15 of that season's year.

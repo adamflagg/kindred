@@ -1234,7 +1234,14 @@ class TodayService:
         if closing is not None and year in (closing, closing + 1):
             warning = await self._closing_warning(closing, rows if year == closing else None)
         refunds = await self._last_season_refunds(year - 1, inputs.today) if casework else None
-        out = out.model_copy(update={"season_done": done, "season_closing": warning, "last_season_refunds": refunds})
+        out = out.model_copy(
+            update={
+                "season_done": done,
+                "awards_recorded": season is None or season[0].awards_recorded,
+                "season_closing": warning,
+                "last_season_refunds": refunds,
+            }
+        )
         return await self._labelled(year, out) if named else out
 
     async def _closing_season(self, today: date, year: int) -> int | None:

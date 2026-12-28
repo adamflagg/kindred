@@ -20,6 +20,7 @@ import {
   STATISTICS_PAST,
   STATISTICS_THROUGH,
   STATISTICS_UNRECORDED,
+  noRequestStatistics,
 } from './statisticsFixtures'
 import { StatisticsTab } from './StatisticsTab'
 
@@ -881,6 +882,44 @@ describe('a season whose awards were never recorded by request (owner 232)', () 
     render2025('/aid/reports/statistics?year=2025&rows=session')
     await screen.findByRole('table', { name: 'By session' })
     expect(screen.getByTestId('awards-not-recorded')).toBeInTheDocument()
+  })
+
+  it('draws a dash for who applied and asked too, where no request was recorded (owner 267)', async () => {
+    statistics = () => json(noRequestStatistics())
+    render2025('/aid/reports/statistics?year=2023')
+    const table = await screen.findByRole('table', { name: 'By tier' })
+    const total = within(table).getByText('Table A · Round 1').closest('tr') as HTMLElement
+    const cells = [...total.querySelectorAll('td')].slice(1).map((td) => td.textContent)
+    expect(new Set(cells)).toEqual(new Set(['—']))
+    const appeals = screen.getByRole('table', { name: 'Round 1 and appeals by tier' })
+    expect(within(appeals).queryByText('0')).toBeNull()
+    expect(screen.queryByText(/Cancelled applicants, counted in Apps too/)).toBeNull()
+    expect(screen.getByTestId('awards-not-recorded')).toHaveTextContent(
+      "Applications and awards for 2023 weren't recorded request by request, so they show as — here. Year over year › has the season's totals."
+    )
+    await userEvent.click(screen.getAllByRole('button', { name: 'Download CSV' })[0] as HTMLElement)
+    expect(downloadCsv.mock.calls.at(-1)?.[0]).toContain(
+      "Applications and awards for 2023 weren't recorded request by request"
+    )
+  })
+
+  it("says so in the session rows' CSV too", async () => {
+    const block = PROGRAMS_TWO_POOLS.total.round1
+    const none = Object.fromEntries(Object.keys(block).map((key) => [key, null]))
+    statistics = () => json(noRequestStatistics())
+    programs = {
+      ...PROGRAMS_TWO_POOLS,
+      year: 2023,
+      awards_recorded: false,
+      pools: [],
+      total: { ...PROGRAMS_TWO_POOLS.total, round1: { ...block, ...none } },
+    }
+    render2025('/aid/reports/statistics?year=2023&rows=session')
+    await screen.findByRole('table', { name: 'By session' })
+    await userEvent.click(screen.getAllByRole('button', { name: 'Download CSV' })[0] as HTMLElement)
+    expect(downloadCsv.mock.calls.at(-1)?.[0]).toContain(
+      "Applications and awards for 2023 weren't recorded request by request"
+    )
   })
 
   it('says nothing on a season with awards', async () => {

@@ -11,6 +11,7 @@ import pytest
 
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore
 from tests.unit.api.services.reports_fakes import report_season
+from tests.unit.api.services.test_financial_aid_closed_season_reads import _done, _today
 from tests.unit.api.services.test_financial_aid_development_service import _development
 from tests.unit.api.services.test_financial_aid_development_service import _service as _development_service
 from tests.unit.api.services.test_financial_aid_reports_service import _service
@@ -159,3 +160,14 @@ async def test_development_sends_no_count_of_who_was_helped_where_no_award_was_r
 async def test_developments_count_of_who_was_helped_starts_at_a_true_zero_from_2026_on(year: int) -> None:
     out = await _development_service(_development(), store=_empty(year)).development(year)
     assert (out.campers_helped, out.families_helped) == (0, 0)
+
+
+@pytest.mark.parametrize(("year", "recorded"), [(2023, False), (OLD, False), (2026, True), (YEAR, True)])
+async def test_a_closed_seasons_today_says_whether_its_awards_were_recorded(year: int, recorded: bool) -> None:
+    out = await _today(_empty(year), season_done=_done).read(year, casework=True, finance=True, view=True)
+    assert out.awards_recorded is recorded
+
+
+async def test_todays_development_page_prices_no_season_and_says_nothing_of_its_awards() -> None:
+    out = await _today(_empty(OLD), season_done=_done).read(OLD, casework=False, finance=False, development=True)
+    assert out.awards_recorded is True

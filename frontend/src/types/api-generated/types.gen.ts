@@ -4437,11 +4437,11 @@ export type DevelopmentResponse = {
   /**
    * Campers Helped
    */
-  campers_helped?: number
+  campers_helped?: number | null
   /**
    * Families Helped
    */
-  families_helped?: number
+  families_helped?: number | null
   other_funders?: OtherFundersOut | null
 }
 
@@ -21440,7 +21440,7 @@ export type StatisticsResponse = {
   /**
    * Cancelled Applicants
    */
-  cancelled_applicants: number
+  cancelled_applicants: number | null
   /**
    * Recipients Cancelled
    */
@@ -21491,7 +21491,7 @@ export type StatisticsRowOut = {
   /**
    * Cancelled
    */
-  cancelled: number
+  cancelled: number | null
   /**
    * Asked
    */
@@ -22109,7 +22109,7 @@ export type TierAppealsRowOut = {
   /**
    * Round1 Apps
    */
-  round1_apps: number
+  round1_apps: number | null
   /**
    * Round1 Fee Pct
    */
@@ -22863,6 +22863,10 @@ export type TodayResponse = {
    * Season Done
    */
   season_done?: boolean
+  /**
+   * Awards Recorded
+   */
+  awards_recorded?: boolean
   season_closing?: SeasonClosingOut | null
   last_season_refunds?: LastSeasonRefundsOut | null
 }

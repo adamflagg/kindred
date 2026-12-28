@@ -10,17 +10,28 @@ interface AwardsRead {
   readonly awards_recorded?: boolean | undefined
 }
 
-/** The line without its link, for a CSV or a copied table; null for a season whose awards are recorded. */
+/**
+ * The line without its link, for a CSV or a copied table; null for a season whose awards are recorded.
+ * `noRequests`: the season has no request in Kindred either (every one before 2025; owner 267).
+ */
 // eslint-disable-next-line react-refresh/only-export-components -- the same words, for the exports
-export function awardsNotRecordedWords(read: AwardsRead): string | null {
+export function awardsNotRecordedWords(read: AwardsRead, noRequests = false): string | null {
   return read.awards_recorded === false
-    ? `Awards for ${String(read.year)} weren't recorded request by request, so they show as — here.`
+    ? `${noRequests ? 'Applications and awards' : 'Awards'} for ${String(read.year)} weren't recorded request by request, so they show as — here.`
     : null
 }
 
 /** One line over the figures: why what was given reads "—", and the page that has the season's totals. */
-export function AwardsNotRecorded({ read, view }: { read: AwardsRead; view: AidView }) {
-  const words = awardsNotRecordedWords(read)
+export function AwardsNotRecorded({
+  read,
+  view,
+  noRequests = false,
+}: {
+  read: AwardsRead
+  view: AidView
+  noRequests?: boolean
+}) {
+  const words = awardsNotRecordedWords(read, noRequests)
   if (words === null) return null
   return (
     <StateLine testId="awards-not-recorded">

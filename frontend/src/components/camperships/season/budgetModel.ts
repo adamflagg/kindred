@@ -462,7 +462,8 @@ export function belowTheLine(
     count: below.held,
     families: null,
     title: null,
-    note: 'amount unknown until resolved',
+    // A season never recorded by request has nothing left to resolve
+    note: budget.awards_recorded === false ? null : 'amount unknown until resolved',
     href:
       holds(below.held) && pool !== NO_POOL && opensQueueViews(view)
         ? requests(view, { view: viewSlug('holds'), ...onPool })
