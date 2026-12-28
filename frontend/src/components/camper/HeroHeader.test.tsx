@@ -73,6 +73,11 @@ describe('HeroHeader "Goes by" line', () => {
     expect(screen.getByText(/^Goes by/).textContent).toBe('Goes by "Em"')
   })
 
+  it('shows a nickname that is the last name', () => {
+    named('Emma', camper.last_name)
+    expect(screen.getByText(/^Goes by/).textContent).toBe(`Goes by "${camper.last_name}"`)
+  })
+
   it.each([
     ['the same word', 'Emma', 'Emma'],
     ['other capitals', 'Emma', 'emma'],
