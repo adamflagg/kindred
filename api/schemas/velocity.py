@@ -245,6 +245,13 @@ class VelocityResponse(LengthRan):
         default_factory=dict,
         description="Season start date (ISO) for each prior year, for tooltip date computation",
     )
+    prior_year_phase_markers: dict[int, list[PhaseMarker]] = Field(
+        default_factory=dict,
+        description=(
+            "Each compared season's own registration openings. The seasons are lined up on the first day of "
+            "registration, so one can be open to all on a day when the other is not"
+        ),
+    )
     current_day_offset: int | None = Field(
         None, description="Day offset of the current year's latest daily point; None when there is no daily data"
     )

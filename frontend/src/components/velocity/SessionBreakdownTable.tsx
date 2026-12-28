@@ -18,6 +18,8 @@ export interface SessionColumnDef {
   value?: (session: VelocityCurve, priorData?: PriorYearSessionSummary) => SortValue
   /** The column's cell in a total row, and its figure for the CSV. Any column with one gives the table that row. */
   total?: { cell: ReactNode; value: SortValue }
+  /** The first click puts the lowest on top: a change, where the most behind is what staff look for. */
+  lowestFirst?: boolean
   /** In the copy and the CSV only: the page shows the figure somewhere else. */
   exportOnly?: boolean
 }
@@ -39,7 +41,10 @@ export function SessionBreakdownTable({
 }: SessionBreakdownTableProps) {
   // By header, not place: the columns change with the view, the comparison and the split
   const lead = columns[0]?.header ?? ''
-  const sort = useTableSort<string>(lead, [lead])
+  const sort = useTableSort<string>(lead, [
+    lead,
+    ...columns.filter((col) => col.lowestFirst).map((col) => col.header),
+  ])
   const hasTotal = columns.some((col) => col.total)
   if (sortedBySession.length === 0 && !hasTotal) {
     return <EmptyPanel frame={false} title="No session data available" />

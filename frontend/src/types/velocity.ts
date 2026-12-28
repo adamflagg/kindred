@@ -149,6 +149,8 @@ export interface VelocityResponse extends LengthRan {
   prior_year_cancelled_to_date: PriorYearCancelledSummary[]
   prior_year_session_summaries: PriorYearSessionSummary[]
   prior_year_season_starts: Record<number, string>
+  /** Each compared season's own registration openings; absent from older responses. */
+  prior_year_phase_markers?: Record<number, PhaseMarker[]>
   daily: DailyDataPoint[]
   weekly: WeeklyDataPoint[]
   /** Cancellations whose camper is still enrolled in another session of the view. */

@@ -2,15 +2,15 @@ import type { TourDefinition } from '../types'
 
 const trendsVelocityTour: TourDefinition = {
   id: 'trends-velocity',
-  version: 3,
+  version: 4,
   layers: ['metrics-header'],
   steps: [
     {
       element: '[data-tour="velocity-controls"]',
       popover: {
-        title: 'Velocity Controls',
+        title: 'What to show',
         description:
-          'Compare against prior years, choose what to count, draw it as a running total or week by week, and split by gender. When gender split is on, only one prior year can be selected.',
+          'Choose what to count, how to draw it, and split it by gender. The line at the top of the card then says how many so far, and how that stands against last season on the same registration day.',
         side: 'bottom',
         align: 'start',
       },
@@ -44,11 +44,37 @@ const trendsVelocityTour: TourDefinition = {
       },
     },
     {
+      element: '[data-tour="velocity-seasons"]',
+      popover: {
+        title: 'The seasons',
+        description:
+          'Every season on the chart, with its figures. Point at the chart and they follow the day you are on. Move away and they go back to today. Tick a season to put it on the chart, untick it to take it off. Split by gender, you can compare with one other season.',
+        side: 'left',
+        align: 'start',
+        onPopoverRender: () => {
+          document.querySelector<HTMLElement>('[data-tour="velocity-chart-total"]')?.click()
+        },
+      },
+    },
+    {
       element: '[data-tour="velocity-chart"]',
       popover: {
-        title: 'Weekly Delta',
+        title: 'Ahead or behind',
         description:
-          'Each week on its own, for the count that is picked. On Applications: new applications. On Enrolled: newly enrolled and cancelled, with the net change in the table below.',
+          'The same figures as a difference: above the line this season is ahead of the one it is compared with, below it is behind. On the grey days one season was open to all and the other not yet, so the two are not like for like.',
+        side: 'top',
+        align: 'start',
+        onPopoverRender: () => {
+          document.querySelector<HTMLElement>('[data-tour="velocity-chart-gap"]')?.click()
+        },
+      },
+    },
+    {
+      element: '[data-tour="velocity-chart"]',
+      popover: {
+        title: 'Week by week',
+        description:
+          'Each week on its own, for the count that is picked. On Applications: new applications. On Enrolled: newly enrolled, with what was cancelled below the line. The short lines are the other seasons in the same week.',
         side: 'top',
         align: 'start',
         onPopoverRender: () => {
@@ -57,10 +83,13 @@ const trendsVelocityTour: TourDefinition = {
       },
     },
     {
+      element: '[data-tour="velocity-range"]',
       popover: {
-        title: 'Brush Zoom',
+        title: 'Weeks shown',
         description:
-          'Drag the handles at the bottom of the chart to zoom into a specific time period. The week-range dropdowns stay in sync.',
+          'Pick how much of the season the chart shows, or drag across the chart to look closer at a stretch of it. Undo zoom takes you back.',
+        side: 'bottom',
+        align: 'end',
       },
     },
   ],

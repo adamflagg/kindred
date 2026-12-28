@@ -24082,6 +24082,14 @@ export type VelocityResponse = {
     [key: string]: string
   }
   /**
+   * Prior Year Phase Markers
+   *
+   * Each compared season's own registration openings. The seasons are lined up on the first day of registration, so one can be open to all on a day when the other is not
+   */
+  prior_year_phase_markers?: {
+    [key: string]: Array<PhaseMarker>
+  }
+  /**
    * Current Day Offset
    *
    * Day offset of the current year's latest daily point; None when there is no daily data

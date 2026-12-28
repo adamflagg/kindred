@@ -61,6 +61,17 @@ describe('ChartFrame head', () => {
     )
   })
 
+  it('headline says the card’s finding in the sans face, larger than a title, and in print in the paper’s', () => {
+    const { container } = render(
+      <ChartFrame head="headline" title="5 more than last year">
+        x
+      </ChartFrame>
+    )
+    expect(container.querySelector('h3')?.className).toBe(
+      'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal print:[font-family:inherit]'
+    )
+  })
+
   it('split renders the row for a right-only frame without an h3', () => {
     const { container } = render(
       <ChartFrame head="split" right={<span>r</span>}>
@@ -106,17 +117,6 @@ describe('ChartFrame head', () => {
       'text-foreground mb-2 text-base font-semibold'
     )
     expect(container.querySelector('.ml-auto')).toBeNull()
-  })
-
-  it('pace: row mb-3.5 flex items-baseline gap-3 with right unwrapped', () => {
-    const { container } = render(
-      <ChartFrame head="pace" title="T" right={<span className="ml-auto">r</span>}>
-        x
-      </ChartFrame>
-    )
-    expect(root(container).firstElementChild?.className).toBe('mb-3.5 flex items-baseline gap-3')
-    expect(container.querySelector('h3')?.className).toBe('text-foreground text-base font-semibold')
-    expect(container.querySelectorAll('.ml-auto')).toHaveLength(1)
   })
 
   it('small: 14px h3 with mb-3', () => {

@@ -1,12 +1,11 @@
-// Kit capture 11 (charts, legends): Velocity and Cancellation Velocity chart cards (Recharts run for real,
+// Kit capture 11 (charts, legends): the Cancellation Velocity chart cards (Recharts run for real,
 // ResponsiveContainer sized) and their hover cards. Fixtures generated on the unmigrated code (commit A).
-import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { act, render as rtlRender } from '@testing-library/react'
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
-import VelocityPage from '../../pages/metrics/trends/VelocityPage'
 import type {
   DailyDataPoint,
   VelocityCurve,
@@ -235,43 +234,6 @@ const NET = [
   { name: '2026', value: 120, color: 'hsl(160, 100%, 35%)' },
   { name: '2025', value: 110, color: 'hsl(200, 70%, 50%)' },
 ]
-
-describe('chart capture: Velocity', () => {
-  it('velocity-page', () => {
-    state.data = response()
-    const { container } = render(<VelocityPage />)
-    const card = container.querySelector('[data-tour="velocity-chart"]')!
-    expectFixture('chart', 'velocity-page', normalisedOuterHtml(card))
-    expectFixture('chart', 'velocity-page-tooltip', lastTooltip(NET, 12))
-  })
-
-  function openDelta() {
-    const out = render(<VelocityPage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Enrolled' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
-    act(() => {
-      vi.advanceTimersByTime(5000)
-    })
-    return out
-  }
-
-  it('velocity-page-delta', () => {
-    state.data = response()
-    const { container } = openDelta()
-    const card = container.querySelector('[data-tour="velocity-chart"]')!
-    expectFixture('chart', 'velocity-page-delta', normalisedOuterHtml(card))
-    expectFixture('chart', 'velocity-page-delta-tooltip', lastTooltip(NET, 5))
-  })
-
-  it('velocity-page-weekly', () => {
-    state.split = true
-    state.priors = [2025]
-    state.data = response({ split: true })
-    const { container } = openDelta()
-    const card = container.querySelector('[data-tour="velocity-chart"]')!
-    expectFixture('chart', 'velocity-page-weekly', normalisedOuterHtml(card))
-  })
-})
 
 describe('chart capture: Cancellation Velocity', () => {
   it('cancellation-velocity-page', () => {

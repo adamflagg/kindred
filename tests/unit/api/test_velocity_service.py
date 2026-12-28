@@ -2252,6 +2252,48 @@ class TestEarlyRegFallback:
         assert 2020 in result.prior_year_season_starts
         assert result.prior_year_season_starts[2020] == "2019-12-01"
 
+    @pytest.mark.asyncio
+    async def test_each_compared_season_sends_its_own_openings(self, service, mock_repository):
+        """The seasons are lined up on the first day of registration, so a day can be open to all in one and not in the other."""
+
+        async def fetch_sessions(year, *_args, **_kwargs):
+            return {year: create_mock_session(year, "Session 1", year=year)}
+
+        async def reg_dates(year, *, strict=False):
+            return {
+                2026: {"priority_reg_date": "2025-11-01", "open_reg_date": "2025-11-15"},
+                2025: {
+                    "priority_reg_date": "2024-11-06",
+                    "early_reg_date": "2024-11-13",
+                    "open_reg_date": "2024-11-27",
+                },
+                2024: {"priority_reg_date": "2023-11-15"},
+            }.get(year, {})
+
+        async def standings_in(year, **kwargs):
+            opened = {2026: "2025-11-03", 2025: "2024-11-08", 2024: "2023-11-20"}[year]
+            return [Standing(opened, year, year, enrolled=4)]
+
+        mock_repository.fetch_sessions.side_effect = fetch_sessions
+        mock_repository.fetch_registration_dates.side_effect = reg_dates
+        mock_repository.fetch_attendees_with_dates.side_effect = campers_by_year(standings_in)
+
+        # 2023 has no dates, so it has no line and no openings either
+        result = await service.get_velocity(year=2026, compare_years=[2025, 2024, 2023])
+
+        openings = {
+            year: [(m.phase, m.date, m.week_number) for m in markers]
+            for year, markers in result.prior_year_phase_markers.items()
+        }
+        assert openings == {
+            2025: [("priority", "2024-11-06", 1), ("early", "2024-11-13", 2), ("open", "2024-11-27", 4)],
+            2024: [("priority", "2023-11-15", 1)],
+        }
+        assert [(m.phase, m.date) for m in result.phase_markers] == [
+            ("priority", "2025-11-01"),
+            ("open", "2025-11-15"),
+        ]
+
 
 # ============================================================================
 # Applications, enrolled and cancelled, week by week

@@ -169,6 +169,21 @@
        sit behind the identity hues in each theme. */
     --gender-prefer-not: #9ca3af;
     --gender-not-given: #cbd5e1;
+
+    /* A chart of seasons laid over each other (kit/charts/seasonLook.ts): a season's colour by how many seasons
+       back it is, what was cancelled, the days registration opened, ahead and behind. Complete colours. */
+    --season-0: #008a5c;
+    --season-1: #2f6fd0;
+    --season-2: #c26a12;
+    --season-3: #8a4fc7;
+    --season-4: #c2316a;
+    --season-5: #7d7413;
+    --season-cancelled: #c9302c;
+    --opening-priority: #7c4fd0;
+    --opening-early: #2f8fc7;
+    --opening-open: #4b9a2f;
+    --season-ahead: #2b8a5f;
+    --season-behind: #d0453f;
   }
 
   .dark {
@@ -204,6 +219,20 @@
 
     --gender-prefer-not: #6b7280;
     --gender-not-given: #475569;
+
+    /* The season charts */
+    --season-0: #1fae7c;
+    --season-1: #5b93ea;
+    --season-2: #c9812f;
+    --season-3: #a676dc;
+    --season-4: #de607c;
+    --season-5: #948a2c;
+    --season-cancelled: #ea5f57;
+    --opening-priority: #a98be8;
+    --opening-early: #62b1de;
+    --opening-open: #7cc25f;
+    --season-ahead: #2fae7a;
+    --season-behind: #e2625b;
   }
 }
 

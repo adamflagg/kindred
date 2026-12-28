@@ -13,8 +13,6 @@ import { CssVerticalRetentionBarChart } from '../../components/metrics/CssVertic
 import { VerticalStackedBarChart } from '../charts/VerticalStackedBarChart'
 import { SESSION_LABEL_WIDTH } from '../charts/chartUtils'
 import { BunkUtilizationBar } from '../../components/BunkUtilizationBar'
-import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
-import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
 import { normalisedHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
 
@@ -161,50 +159,6 @@ describe('chart capture: bars', () => {
       </div>
     )
     expectFixture('chart', 'bunk-utilization-bar', normalisedHtml(container))
-  })
-
-  let nextCmId = 1000001
-  function paceRow(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
-    const change = now - prior
-    return {
-      cmId: nextCmId++,
-      name,
-      now,
-      prior,
-      change,
-      level: Math.abs(change) <= 2,
-      embedded: false,
-      addedIn: false,
-      ...more,
-    }
-  }
-
-  it('velocity-pace-card', () => {
-    const model: PaceModel = {
-      rows: [
-        paceRow('Session 1', 200, 230),
-        paceRow('Session 3', 90, 92),
-        paceRow('Session 2', 250, 250),
-        paceRow('Quest', 1_212, 1_245),
-        paceRow('Session 2a', 108, 78, { embedded: true }),
-      ],
-      counts: { behind: 2, level: 2, ahead: 1, new: 0 },
-      scale: 33,
-      notOffered: [{ name: 'Session 5', prior: 40 }],
-      addedIn: [],
-      length: null,
-    }
-    const { container } = render(
-      <VelocityPaceCard
-        model={model}
-        year={2026}
-        priorYear={2025}
-        basis="same_point"
-        firstNoteN={2}
-        count="applications"
-      />
-    )
-    expectFixture('chart', 'velocity-pace-card', normalisedHtml(container))
   })
 })
 

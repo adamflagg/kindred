@@ -479,7 +479,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [
       'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
       'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
-      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
     ],
     note: 'primary xs underlined link: velocity pages',
   },
@@ -838,7 +837,6 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
   },
   usMonthDay: {
     origin: [
-      s('pages/metrics/trends/VelocityPage.tsx'),
       s('pages/metrics/trends/CancellationVelocityPage.tsx'),
       s('utils/chartFormatters.ts'),
       s('hooks/useVelocityChartData.ts'),

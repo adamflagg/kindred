@@ -10,6 +10,7 @@ export const CHART_PRIMARY = 'hsl(var(--primary))'
 export const CHART_CARD = 'hsl(var(--card))'
 export const CHART_FOREGROUND = 'hsl(var(--foreground))'
 export const CHART_BORDER = 'hsl(var(--border))'
+export const CHART_MUTED = 'hsl(var(--muted))'
 export const CHART_GREY = 'hsl(0, 0%, 50%)'
 export const CHART_INK_FAINT = 'hsl(var(--muted-foreground) / 0.45)'
 

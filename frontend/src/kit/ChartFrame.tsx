@@ -7,11 +7,14 @@ import type { ReactNode } from 'react'
  */
 
 export type ChartFrameBody = 'block' | 'column' | 'flat'
-export type ChartFrameHead = 'stack' | 'tight' | 'split' | 'baseline' | 'pace' | 'small'
+export type ChartFrameHead = 'stack' | 'tight' | 'split' | 'baseline' | 'small' | 'headline'
 
 const H3_STACK = 'text-foreground mb-4 text-base font-semibold'
 const H3_TIGHT = 'text-foreground mb-2 text-base font-semibold'
 const H3_PLAIN = 'text-foreground text-base font-semibold'
+/** A finding in words, not a name ("96 campers have applied, 6 more than 2026 …"). On paper it wears the page's letter. */
+const H3_HEADLINE =
+  'text-foreground mb-1 font-sans text-[19px] leading-snug font-bold tracking-normal print:[font-family:inherit]'
 const H3_SMALL = 'text-foreground mb-3 text-sm font-semibold'
 
 function Head({
@@ -30,6 +33,8 @@ function Head({
       return title ? <h3 className={H3_TIGHT}>{title}</h3> : null
     case 'small':
       return title ? <h3 className={H3_SMALL}>{title}</h3> : null
+    case 'headline':
+      return title ? <h3 className={H3_HEADLINE}>{title}</h3> : null
     case 'split':
       return title || right ? (
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -47,13 +52,6 @@ function Head({
       ) : (
         <h3 className={H3_TIGHT}>{title}</h3>
       )
-    case 'pace':
-      return title || right ? (
-        <div className="mb-3.5 flex items-baseline gap-3">
-          {title ? <h3 className={H3_PLAIN}>{title}</h3> : null}
-          {right}
-        </div>
-      ) : null
   }
 }
 

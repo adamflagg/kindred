@@ -12,7 +12,6 @@ import { MetricsSessionSelector } from '../../components/metrics/MetricsSessionS
 import { SnapshotDateSelector } from '../../components/metrics/SnapshotDateSelector'
 import { useMetricsSession, type MetricsSessionContextType } from '../../hooks/useMetricsSession'
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
-import VelocityPage from '../../pages/metrics/trends/VelocityPage'
 import type {
   DailyDataPoint,
   VelocityCurve,
@@ -229,28 +228,6 @@ function response(over: { split?: boolean; noDaily?: boolean } = {}): VelocityRe
 }
 
 describe('plan 05 capture: velocity zoom selects', () => {
-  it('captures velocity-daily-zoom', async () => {
-    state.data = response()
-    render(<VelocityPage />)
-    await capture(
-      'velocity-daily-zoom',
-      document.querySelector('#velocity-daily-zoom-start')?.parentElement
-    )
-  })
-
-  it('captures velocity-weekly-zoom', async () => {
-    state.data = response()
-    render(<VelocityPage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
-    act(() => {
-      vi.advanceTimersByTime(5000)
-    })
-    await capture(
-      'velocity-weekly-zoom',
-      document.querySelector('#velocity-weekly-zoom-start')?.parentElement
-    )
-  })
-
   it('captures cancellation-daily-zoom', async () => {
     state.data = response()
     render(<CancellationVelocityPage />)

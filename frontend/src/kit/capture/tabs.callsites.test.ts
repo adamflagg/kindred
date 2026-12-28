@@ -126,11 +126,6 @@ const CALL_SITES: CallSite[] = [
     uses: ['PageTab', 'PAGE_TAB_BAR'],
     gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
   },
-  {
-    file: 'pages/metrics/trends/VelocityPage.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
-    gone: ["'bg-primary text-primary-foreground'", 'border-border flex overflow-hidden'],
-  },
   // admin/Manage and shared chrome
   {
     file: 'components/ManageLayout.tsx',
@@ -261,6 +256,7 @@ describe('the second row of tabs', () => {
 
 /** Owner, 2026-12-23: "A switch that picks one thing is the 26px grey strip with the green pick" (#3800). */
 const PICK_ONE = [
+  'components/velocity/VelocitySeasons.tsx',
   'components/session/AreaFilterBar.tsx',
   'components/graph/GenderTabBar.tsx',
   'pages/ScenarioComparisonPage.tsx',
@@ -284,7 +280,7 @@ describe('a switch that picks one thing', () => {
     expect(source).not.toMatch(/\bSwitchButton\b|\bSWITCH_WELL\b/)
   })
 
-  it('leaves SwitchButton to the filters where several can be ticked, and to Velocity', () => {
+  it('leaves SwitchButton to the filters where several can be ticked', () => {
     const drawn = Object.entries(SOURCES).flatMap(([path, source]) =>
       path.startsWith('../../components/') || path.startsWith('../../pages/')
         ? [...source.matchAll(/<SwitchButton\b[\s\S]*?\blook=("[^"]*"|\{[^}]*\})/g)].map(
@@ -296,7 +292,6 @@ describe('a switch that picks one thing', () => {
       'components/RequestReviewPanel.tsx check',
       'components/RequestReviewPanel.tsx check-caps',
       'components/weekend/HouseholdRosterTable.tsx well-icon',
-      'pages/metrics/trends/VelocityPage.tsx joined',
     ])
   })
 })

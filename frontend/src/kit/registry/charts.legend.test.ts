@@ -12,10 +12,6 @@ const LOOK: Record<string, { needle: string; files: string[] }> = {
     needle: 'h-2 w-2 shrink-0 rounded-full',
     files: ['frontend/src/components/PostValidationResultsModal.tsx'],
   },
-  'legend.swatch-line': {
-    needle: 'inline-block w-5 border-t',
-    files: ['frontend/src/pages/metrics/trends/VelocityPage.tsx'],
-  },
   'legend.hero-key-button': {
     needle: 'text-foreground cursor-pointer whitespace-nowrap hover:underline',
     files: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
@@ -55,9 +51,8 @@ describe('legend registry entries', () => {
     }
   })
 
-  it('lists the phase key in both velocity pages', () => {
+  it('lists the phase key in Cancellations, the one page left with it', () => {
     const e = KIT_REGISTRY.find((x) => x.id === 'legend.key-row-phase')
-    expect(e?.origin).toContain('frontend/src/pages/metrics/trends/VelocityPage.tsx')
     expect(e?.origin).toContain('frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx')
   })
 
