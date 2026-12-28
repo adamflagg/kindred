@@ -166,6 +166,26 @@ def test_a_camper_without_a_grade_is_left_out_of_the_grade_flow() -> None:
     assert result.grade_flow_details["by_group"]["M_1000"]["campers"] == 1
 
 
+def test_a_camper_near_the_cabins_target_grade_adds_to_the_score() -> None:
+    persons = [
+        {"cm_id": cm_id, "grade": grade, "gender": "M", "session_cm_id": 1000}
+        for cm_id, grade in ((1, 3), (2, 3), (3, 5), (4, 7))
+    ]
+    bunks = [
+        {"cm_id": cm_id, "name": name, "gender": "M", "session_cm_id": 1000}
+        for cm_id, name in ((100, "B-1"), (200, "B-2"))
+    ]
+
+    result = evaluate_objective({1: 100, 2: 200, 3: 200, 4: 200}, [], persons, bunks)
+
+    # Targets are grade 3 for B-1 and 6 for B-2; the grades span 4.
+    # 300 x (1 - distance / 4): distances 0, 3, 1 and 1.
+    assert result.age_grade_flow_score == 300 + 75 + 225 + 225
+    # 9 and 7 below the preferred 10, 50 each
+    assert result.penalty_score == 800
+    assert result.total_score == 825 - 800
+
+
 @pytest.mark.parametrize(
     ("request_row", "expected"),
     [

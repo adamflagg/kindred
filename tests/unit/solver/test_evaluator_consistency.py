@@ -1,11 +1,11 @@
-"""Verify constraint modules and evaluators read penalty config via centralized accessors.
+"""Verify constraint modules and the evaluator read penalty config via centralized accessors.
 
 These tests pin the *plumbing* (how the value is read), not the *math* (how the
 penalty is applied to the OR-Tools cost or to the displayed score).
 
 Why this matters: we centralize config reads
 (`bunking.solver.penalties.{min_occupancy_penalty, min_occupancy_threshold}`)
-so the OR-Tools constraint modules and the post-solve evaluators cannot drift
+so the OR-Tools constraint modules and the post-solve evaluator cannot drift
 out of sync. If a future change reads the canonical key directly instead of
 calling the accessor, the centralization invariant breaks.
 
@@ -67,9 +67,9 @@ def test_grade_spread_module_has_no_config_reads():
 
 
 # --- Evaluator migration (Task 3.3, B1/B2/B4) ----------------------------------
-# The post-solve evaluators previously read four LEGACY keys with their own
+# The post-solve evaluator previously read four LEGACY keys with its own
 # hardcoded fallbacks (penalty.grade_spread, penalty.over_capacity,
-# penalty.under_occupancy, constraint.cabin_occupancy.minimum). They must now
+# penalty.under_occupancy, constraint.cabin_occupancy.minimum). It must now
 # read the four CANONICAL keys via the centralized accessors so the displayed
 # score matches what the OR-Tools constraints actually optimized.
 

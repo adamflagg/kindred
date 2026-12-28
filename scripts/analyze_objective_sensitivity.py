@@ -61,7 +61,7 @@ SOURCE_BUCKET: dict[str, str] = {
 def request_weight(source: str, slot: int, mutual: bool, config: ObjectiveConfig) -> int:
     """Return the objective coefficient for a single satisfied request.
 
-    Mirrors the arithmetic in `direct_solver.py:562-583`:
+    Mirrors the arithmetic in `direct_solver.py:add_objective`:
         int(BASE_REQUEST_WEIGHT × source_multiplier × mutual_boost × slot_multiplier)
 
     The mutual boost only applies to `bunk_with` (per `add_objective`); other

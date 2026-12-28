@@ -34,7 +34,7 @@ from tests.unit.bunking.solver.conftest import (
 
 
 class _Config:
-    """Stub loader providing the centralized keys evaluators read."""
+    """Stub loader providing the centralized keys the evaluator reads."""
 
     def __init__(self, penalty: int = 50):
         self._values: dict[str, int] = {
@@ -94,7 +94,7 @@ def test_objective_evaluator_charges_against_preferred(occupancy, expected_defic
 
 def _solver_under_occupancy(occupancy: int, cfg: _Config) -> int:
     """Solve one bunk holding ``occupancy`` campers and return its charge."""
-    campers = [create_person(1000 + i, "Emma", "Johnson", "M", grade=5) for i in range(occupancy)]
+    campers = [create_person(1000 + i, "Tariq", "Castellanos", "M", grade=5) for i in range(occupancy)]
     ctx = build_solver_context(persons=campers, bunks=[create_bunk(100, "B-1", "M", capacity=12)])
     objective_terms: list[Any] = []
 

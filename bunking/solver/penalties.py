@@ -1,7 +1,7 @@
 """Single source of truth for solver penalty config reads.
 
-Constraint modules (which add OR-Tools cost terms) AND post-solve
-evaluators (which replicate the score) must use the same values.
+Constraint modules (which add OR-Tools cost terms) AND the post-solve
+evaluator (which replicates the score) must use the same values.
 This module is the only place these keys are read so the two paths
 cannot drift out of sync (which previously caused B1/B2/B3/B4 — the
 displayed score showed magnitudes 30-100x lower than what the solver
@@ -38,7 +38,7 @@ def min_occupancy_threshold() -> int:
 
     Hardcoded to ``MIN_BUNK_OCCUPANCY`` — the value was never tuned at runtime
     and is now a code-only constant. Kept as a function so existing call sites
-    that import this accessor (constraint module, post-solve evaluators, tests
+    that import this accessor (constraint module, post-solve evaluator, tests
     that pin the centralization invariant) keep working without churn.
     """
     return MIN_BUNK_OCCUPANCY

@@ -11,7 +11,7 @@ Single source of truth for the two axes keyed by (source_field, request_type):
 One row per valid combo — the 14 entries below are the universe. `report_group`
 is source-determined; `_build_source_to_group` enforces that invariant at
 import (raises if a source's rows disagree).
-  * `weight_key` is consumed by the objective evaluators via `weight_for`
+  * `weight_key` is consumed by the solver and the objective evaluator via `weight_for`
     (Phase 3). `weight_for` raises `ValueError` on a `(source, type)` combo
     not in the registry — there is no source-keyed fallback. Off-axis data
     (a strict source paired with a request_type it doesn't admit) is a
