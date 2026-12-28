@@ -185,10 +185,10 @@ After first deployment:
    the primary season, which `/api/custom/sync/status` reports as `_configured_year`. The command
    needs the token of an app **user** who is an administrator (a PocketBase superuser's token is
    refused): sign in to the app as one and copy `token` from the `pocketbase_auth` entry in the
-   browser's local storage.
+   browser's local storage. Use your own address: `docker-compose.yml` publishes no port on the host.
 ```bash
 TOKEN='<admin user token>'
-curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
+curl -X POST "https://bunking.yourdomain.com/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 ```
 
 2. Access the application:
@@ -233,7 +233,8 @@ In the PocketBase admin (`/_/`), open **Settings › Backups** and choose **Init
 It writes a zip to `/pb_data/backups`. Then copy it to the host:
 
 ```bash
-docker cp kindred-pocketbase:/pb_data/backups/ ./backups/
+mkdir -p ./backups
+docker cp kindred-pocketbase:/pb_data/backups/. ./backups/
 ```
 
 ### Sync Schedules
@@ -243,11 +244,11 @@ user token, see "Initial Setup" above):
 
 ```bash
 # Full sync for one season: N or N−1 runs every job; any other year is a historical replay
-curl -X POST "http://localhost:8080/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
+curl -X POST "https://bunking.yourdomain.com/api/custom/sync/run?year=2026&service=all" -H "Authorization: $TOKEN"
 
 # Specific sync
-curl -X POST "http://localhost:8080/api/custom/sync/sessions" -H "Authorization: $TOKEN"
-curl -X POST "http://localhost:8080/api/custom/sync/attendees" -H "Authorization: $TOKEN"
+curl -X POST "https://bunking.yourdomain.com/api/custom/sync/sessions" -H "Authorization: $TOKEN"
+curl -X POST "https://bunking.yourdomain.com/api/custom/sync/attendees" -H "Authorization: $TOKEN"
 ```
 
 ## Health Checks
@@ -257,7 +258,7 @@ curl -X POST "http://localhost:8080/api/custom/sync/attendees" -H "Authorization
 docker compose ps
 
 # Test health (via Caddy - validates entire stack)
-curl http://localhost:8080/health
+curl https://bunking.yourdomain.com/health
 
 # Test individual services
 docker exec kindred-api curl -s http://127.0.0.1:8000/health

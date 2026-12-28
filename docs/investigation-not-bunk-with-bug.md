@@ -61,7 +61,7 @@ Added `[AI-PARSE]` debug logging that activates when `debug=true` is passed:
 ### Usage
 
 ```bash
-# Via API (TOKEN is an administrator's user token; the field is now called staff_not_bunk_with)
+# Via API (TOKEN is an administrator's user token, see README.md § Quick Start; the field is now called staff_not_bunk_with)
 curl -X POST "http://127.0.0.1:8090/api/custom/sync/process-requests?session=all&force=true&debug=true&source_field=staff_not_bunk_with" -H "Authorization: $TOKEN"
 
 # Via CLI
