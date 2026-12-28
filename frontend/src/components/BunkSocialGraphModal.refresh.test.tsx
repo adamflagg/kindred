@@ -9,14 +9,20 @@ import BunkSocialGraphModal from './BunkSocialGraphModal'
 import { EDGE_COLORS } from './graph/constants'
 
 const api = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), session: vi.fn() }))
+const drawn = vi.hoisted(() => ({ with: vi.fn(), fit: vi.fn() }))
 
 // A stand-in for the drawing: it takes every call and answers with itself.
 vi.mock('cytoscape', () => {
+  const known: Record<PropertyKey, unknown> = { destroyed: () => false, fit: drawn.fit }
   const drawing: unknown = new Proxy(function () {}, {
-    get: (_t, key) => (key === 'destroyed' ? () => false : () => drawing),
+    get: (_t, key) => known[key] ?? (() => drawing),
     apply: () => drawing,
   })
-  return { default: Object.assign(() => drawing, { use: () => {} }) }
+  const make = (options: unknown) => {
+    drawn.with(options)
+    return drawing
+  }
+  return { default: Object.assign(make, { use: () => {} }) }
 })
 vi.mock('cytoscape-fcose', () => ({ default: {} }))
 vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => api }))
@@ -168,4 +174,22 @@ it("explains the red dashed line in the cabin graph's own legend", async () => {
     'stroke',
     EDGE_COLORS['not_bunk_with']
   )
+})
+
+it('fits the whole cabin in the window, and zooms out no further than half size', async () => {
+  drawn.with.mockReset()
+  drawn.fit.mockReset()
+  api.fetchWithAuth.mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({ nodes: [{ id: 1, name: 'Camper 1', grade: 5 }], edges: [], metrics: {} })
+      )
+    )
+  )
+  openGraph()
+  await waitFor(() =>
+    expect(drawn.with).toHaveBeenCalledWith(expect.objectContaining({ minZoom: 0.5, maxZoom: 3 }))
+  )
+  fireEvent.click(screen.getByTitle('Fit to screen'))
+  expect(drawn.fit).toHaveBeenLastCalledWith()
 })

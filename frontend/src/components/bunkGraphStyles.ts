@@ -5,13 +5,7 @@
  * and first-year badge logic can be unit-tested without booting cytoscape.
  */
 
-import type {
-  Core,
-  EdgeSingular,
-  ElementDefinition,
-  NodeSingular,
-  StylesheetStyle,
-} from 'cytoscape'
+import type { EdgeSingular, ElementDefinition, NodeSingular, StylesheetStyle } from 'cytoscape'
 import { BOW_LEFT_STYLE, bowsLeft, resolveEdgeColor } from './graph/cytoscapeStyles'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { sessionName } from '../utils/sessionName'
@@ -109,11 +103,6 @@ const conflictedPairs = (
  *   (cola's default settle animation is gone).
  * - `fit: false` → the modal's `layoutstop` `cy.fit()` is the sole framing
  *   authority.
- * - `nodeDimensionsIncludeLabels: true` → a camper takes the room of their dot AND
- *   their name. By default only the dot counts, and names lay over each other,
- *   worst for campers joined to nobody, who are packed in a tight block.
- * - `nodeRepulsion: 20000` → at 4500 a camper joined to six others still had a
- *   name covered in some layouts.
  * - `packComponents: true` → keeps disconnected sub-clusters visually separate
  *   (replaces cola's `handleDisconnected` for the #1640 concern).
  *
@@ -127,52 +116,14 @@ export function buildBunkFcoseLayoutOptions(): Record<string, unknown> {
     animate: false,
     fit: false,
     padding: 30,
-    nodeDimensionsIncludeLabels: true,
     quality: 'default',
     randomize: true,
     packComponents: true,
     nodeSeparation: 75,
     idealEdgeLength: 80,
-    nodeRepulsion: 20000,
+    nodeRepulsion: 4500,
     numIter: 2500,
   }
-}
-
-/**
- * How far a cabin's graph zooms. A cabin whose campers have many friends in other cabins
- * needs about 0.35 to fit in a laptop's window; at a higher floor its edges were cut off.
- */
-export const BUNK_GRAPH_ZOOM = { minZoom: 0.25, maxZoom: 3 }
-
-/**
- * Fits the graph in its window. The legend lies over the bottom left corner: when a
- * camper or a name would be under it, the graph takes the room beside it instead,
- * unless that room is too small to show everybody.
- */
-export function fitBesideLegend(cy: Core, legend: HTMLElement | null): void {
-  const padding = 30
-  cy.fit(undefined, padding)
-  if (!legend?.offsetWidth) return
-
-  const right = legend.offsetLeft + legend.offsetWidth
-  const underLegend = cy.nodes().some((node) => {
-    const box = node.renderedBoundingBox({ includeEdges: false, includeOverlays: false })
-    return box.x1 < right && box.y2 > legend.offsetTop
-  })
-  if (!underLegend) return
-
-  const graph = cy.elements().boundingBox()
-  const width = cy.width() - right - 2 * padding
-  const fits = Math.min(width / graph.w, (cy.height() - 2 * padding) / graph.h)
-  if (fits < cy.minZoom()) return
-  const zoom = Math.min(fits, cy.maxZoom())
-  cy.viewport({
-    zoom,
-    pan: {
-      x: right + padding + (width - graph.w * zoom) / 2 - graph.x1 * zoom,
-      y: (cy.height() - graph.h * zoom) / 2 - graph.y1 * zoom,
-    },
-  })
 }
 
 /** Map each grade present in a bunk to a color from the light/dark ramp.

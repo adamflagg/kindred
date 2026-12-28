@@ -366,6 +366,13 @@ describe('buildBunkFcoseLayoutOptions', () => {
     expect(opts['idealEdgeLength']).toBeGreaterThan(0)
     expect(opts['nodeRepulsion']).toBeGreaterThan(0)
   })
+
+  // Room for the names was tried and turned down: it kept them apart, but spread the cabin out and opened it smaller.
+  it('gives a camper the room of the dot only, so the names open at a readable size', () => {
+    const opts = buildBunkFcoseLayoutOptions()
+    expect(opts['nodeDimensionsIncludeLabels']).toBeUndefined()
+    expect(opts['nodeRepulsion']).toBe(4500)
+  })
 })
 
 describe('FIRST_YEAR_RING_COLOR', () => {

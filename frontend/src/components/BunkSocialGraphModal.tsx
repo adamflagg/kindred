@@ -28,11 +28,9 @@ import {
   BUNK_NODE_COLORS,
   CROSS_SCOPE_NODE_COLOR,
   FIRST_YEAR_RING_COLOR,
-  BUNK_GRAPH_ZOOM,
   buildBunkFcoseLayoutOptions,
   buildBunkGraphElements,
   countWithoutConnections,
-  fitBesideLegend,
   getBunkCytoscapeStyles,
   getBunkGradeColors,
 } from './bunkGraphStyles'
@@ -186,7 +184,6 @@ export default function BunkSocialGraphModal({
   onBunkChange,
 }: BunkSocialGraphModalProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const legendRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
   const layoutRef = useRef<cytoscape.Layouts | null>(null)
   const { fetchWithAuth } = useApiWithAuth()
@@ -341,7 +338,8 @@ export default function BunkSocialGraphModal({
       style: getBunkCytoscapeStyles(),
       // Don't set layout in initialization - we'll run it after adding elements
       // wheelSensitivity: 0.3, // Removed to avoid warning
-      ...BUNK_GRAPH_ZOOM,
+      minZoom: 0.5,
+      maxZoom: 3,
     })
 
     cyRef.current = cy
@@ -367,7 +365,7 @@ export default function BunkSocialGraphModal({
 
     layoutRef.current = layout
     layout.on('layoutstop', () => {
-      fitBesideLegend(cy, legendRef.current)
+      cy.fit(undefined, 30)
     })
     layout.run()
 
@@ -405,7 +403,7 @@ export default function BunkSocialGraphModal({
       setTimeout(() => {
         if (!cy.destroyed()) {
           cy.resize()
-          fitBesideLegend(cy, legendRef.current)
+          cy.fit()
         }
       }, 350) // After transition
     }
@@ -473,7 +471,7 @@ export default function BunkSocialGraphModal({
 
   const handleFit = () => {
     if (!cyRef.current) return
-    fitBesideLegend(cyRef.current, legendRef.current)
+    cyRef.current.fit()
   }
 
   // Check if this is an AG bunk or single bunk session
@@ -684,7 +682,6 @@ export default function BunkSocialGraphModal({
 
                 {/* Legend - Collapsible on mobile, fixed on desktop */}
                 <div
-                  ref={legendRef}
                   className={clsx(
                     'bg-card/95 shadow-lodge-sm border-border absolute bottom-2 left-2 rounded-xl border p-2 text-xs backdrop-blur-sm transition-all',
                     'hidden sm:block', // Always show on desktop
