@@ -20,7 +20,7 @@ import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
 import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
-import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
+import { useAllCanonicals, useApproveSuggested, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
 import { KIT_FIELD, KIT_FIELD_GLYPH, KIT_FIELD_LABEL, KIT_FIELD_SEARCH } from '../../../kit/tokens'
@@ -86,6 +86,8 @@ export function ResolveDialog({
     refetch,
   } = useAllCanonicals(category, year, !searchAll, activeOnly)
   const createOverride = useCreateOverride()
+  const approve = useApproveSuggested(category, year)
+  const isSaving = createOverride.isPending || approve.isPending
 
   // Client-side filtering of prefetched canonicals
   const filteredResults = useMemo(() => {
@@ -125,21 +127,38 @@ export function ResolveDialog({
     setSelectedEntry(entry)
   }, [])
 
-  /** The box closes only on a save. A refused one was reported by `useCreateOverride`, and keeps what was typed. */
-  const save = useCallback(
-    async (data: OverrideCreateData) => {
+  /** The box closes only on a save. A refused one was reported by its hook, and keeps what was typed. */
+  const closeAfter = useCallback(
+    async (saving: Promise<unknown>) => {
       try {
-        await createOverride.mutateAsync(data)
+        await saving
       } catch {
         return
       }
       handleClose()
     },
-    [createOverride, handleClose]
+    [handleClose]
   )
+
+  const save = useCallback(
+    (data: OverrideCreateData) => closeAfter(createOverride.mutateAsync(data)),
+    [createOverride, closeAfter]
+  )
+
+  /** The name is right as it is. That is what Approve says, so it is saved as one: a name can't be mapped to itself. */
+  const keepName = useCallback(() => {
+    const own = allCanonicals?.results.find((entry) => entry.canonical_name === gapName)
+    return closeAfter(
+      approve.mutateAsync({
+        canonicalName: gapName,
+        ...(own && { city: own.city, state: own.state, country: own.country }),
+      })
+    )
+  }, [allCanonicals, gapName, approve, closeAfter])
 
   const handleSaveMapping = useCallback(async () => {
     if (!selectedEntry) return
+    if (selectedEntry.canonical_name === gapName) return keepName()
     const data: OverrideCreateData = {
       category,
       override_type: 'alias',
@@ -148,10 +167,12 @@ export function ResolveDialog({
       year,
     }
     await save(data)
-  }, [category, gapName, year, selectedEntry, save])
+  }, [category, gapName, year, selectedEntry, save, keepName])
 
   const handleCreateNew = useCallback(async () => {
     if (!newCanonicalName.trim()) return
+    if (newCanonicalName.trim() === gapName && !newCity.trim() && !newState.trim())
+      return keepName()
     const data: OverrideCreateData = {
       category,
       override_type: 'canonical',
@@ -162,7 +183,7 @@ export function ResolveDialog({
       year,
     }
     await save(data)
-  }, [category, gapName, year, newCanonicalName, newCity, newState, save])
+  }, [category, gapName, year, newCanonicalName, newCity, newState, save, keepName])
 
   const handleSaveCoords = useCallback(async () => {
     const latNum = parseFloat(lat)
@@ -182,11 +203,7 @@ export function ResolveDialog({
   const title = isCoordMode ? `Add Coordinates: ${gapName}` : `Resolve: ${gapName}`
 
   const coordsSaveDisabled =
-    !lat.trim() ||
-    !lng.trim() ||
-    isNaN(parseFloat(lat)) ||
-    isNaN(parseFloat(lng)) ||
-    createOverride.isPending
+    !lat.trim() || !lng.trim() || isNaN(parseFloat(lat)) || isNaN(parseFloat(lng)) || isSaving
 
   return (
     <Modal isOpen={open} onClose={handleClose} title={title} size="md">
@@ -230,7 +247,7 @@ export function ResolveDialog({
               onClick={() => void handleSaveCoords()}
               disabled={coordsSaveDisabled}
             >
-              {createOverride.isPending ? 'Saving...' : 'Save'}
+              {isSaving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </div>
@@ -284,7 +301,7 @@ export function ResolveDialog({
                     key={`${entry.canonical_name}-${entry.city}-${entry.state}`}
                     picked={isSelected}
                     onClick={() => handleSelectCanonical(entry)}
-                    disabled={createOverride.isPending}
+                    disabled={isSaving}
                   >
                     <MapPin className="text-forest-600 dark:text-forest-400 h-4 w-4 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -340,9 +357,9 @@ export function ResolveDialog({
             <button
               className={KIT_BTN}
               onClick={() => void handleSaveMapping()}
-              disabled={!selectedEntry || createOverride.isPending}
+              disabled={!selectedEntry || isSaving}
             >
-              {createOverride.isPending ? 'Saving...' : 'Save'}
+              {isSaving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </div>
@@ -400,9 +417,9 @@ export function ResolveDialog({
             <button
               className={KIT_BTN}
               onClick={() => void handleCreateNew()}
-              disabled={!newCanonicalName.trim() || createOverride.isPending}
+              disabled={!newCanonicalName.trim() || isSaving}
             >
-              {createOverride.isPending ? 'Saving...' : 'Save'}
+              {isSaving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </div>

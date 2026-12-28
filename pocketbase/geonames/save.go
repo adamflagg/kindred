@@ -13,6 +13,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/router"
 
 	"github.com/camp/kindred/pocketbase/audit"
+	"github.com/camp/kindred/pocketbase/sync"
 )
 
 // SavePath is the route, a POST. api/services/geo_service.py calls it.
@@ -43,13 +44,15 @@ func (r *saveRequest) row() map[string]any {
 	}
 }
 
+// handleSave saves one choice. FastAPI shows staff the message of a 400, here and in handleUndo, so it is a sentence
+// for them.
 func handleSave(e *core.RequestEvent) error {
 	var req saveRequest
 	if err := e.BindBody(&req); err != nil {
 		return apis.NewBadRequestError("The choice could not be read.", err)
 	}
 	if req.By == "" {
-		return apis.NewBadRequestError("by is required", nil)
+		return errNobodyNamed()
 	}
 	var record *core.Record
 	err := e.App.RunInTransaction(func(txApp core.App) (err error) {
@@ -65,6 +68,11 @@ func handleSave(e *core.RequestEvent) error {
 		return apis.NewInternalServerError("The choice was not saved.", err)
 	}
 	return e.JSON(http.StatusOK, record) //nolint:wrapcheck // the response itself
+}
+
+// errNobodyNamed refuses a choice the Audit Log could not say who made.
+func errNobodyNamed() error {
+	return apis.NewBadRequestError("Your account has no email address, so the Audit Log can't say who did it.", nil)
 }
 
 // saveName stores the choice and logs it, in the caller's transaction. No camper moves here: FastAPI moves the page's
@@ -83,9 +91,24 @@ func saveName(txApp core.App, e *core.RequestEvent, req *saveRequest) (*core.Rec
 	record.Load(req.row())
 	saved, ok := savedNameOf(record)
 	if !ok {
-		return nil, apis.NewBadRequestError("This chooses nothing about a name.", nil)
+		return nil, apis.NewBadRequestError("The name would stay as it is, so there is nothing to save.", nil)
+	}
+	if saved.kind == kindApproval {
+		// An approval does not cancel an earlier choice, so the name's campers would stay under the other one.
+		name, endErr := sync.GeoNameEndsAt(txApp, req.Category, saved.name, req.Year)
+		if endErr != nil {
+			return nil, fmt.Errorf("looking for another name of it: %w", endErr)
+		}
+		if name != saved.name {
+			return nil, apis.NewBadRequestError(
+				fmt.Sprintf("It is saved as %s. Undo that in Saved Name Changes first.", name), nil)
+		}
 	}
 	if err = txApp.Save(record); err != nil {
+		// Data names the fields the table does not take, such as a state that is too long.
+		if refused := apis.NewBadRequestError("It can't be saved as it is.", err); len(refused.Data) > 0 {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("storing the choice: %w", err)
 	}
 	after := held(record, saved.becomes)

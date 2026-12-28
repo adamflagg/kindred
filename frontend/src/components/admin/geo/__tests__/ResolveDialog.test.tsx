@@ -2,16 +2,22 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ResolveDialog } from '../ResolveDialog'
-import { useAllCanonicals, useCreateOverride } from '../../../../hooks/useGeoData'
+import {
+  useAllCanonicals,
+  useApproveSuggested,
+  useCreateOverride,
+} from '../../../../hooks/useGeoData'
 
 vi.mock('../../../../hooks/useGeoData', () => ({
   useAllCanonicals: vi.fn(),
   useCreateOverride: vi.fn(),
+  useApproveSuggested: vi.fn(),
 }))
 
 const mockUseAllCanonicals = vi.mocked(useAllCanonicals)
 const mockMutateAsync = vi.fn().mockResolvedValue({})
 const mockUseCreateOverride = vi.mocked(useCreateOverride)
+const approve = vi.fn().mockResolvedValue(undefined)
 
 const defaultProps = {
   open: true,
@@ -62,6 +68,10 @@ beforeEach(() => {
     mutateAsync: mockMutateAsync,
     isPending: false,
   } as unknown as ReturnType<typeof useCreateOverride>)
+  vi.mocked(useApproveSuggested).mockReturnValue({
+    mutateAsync: approve,
+    isPending: false,
+  } as unknown as ReturnType<typeof useApproveSuggested>)
 })
 
 // ============================================================================
@@ -255,6 +265,83 @@ describe('ResolveDialog — Mode A (non-canonical)', () => {
     // Verify source badges exist (NCES label)
     const badges = screen.getAllByText('NCES')
     expect(badges.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+// ============================================================================
+// Mode A — the name is right as it is
+// ============================================================================
+describe('ResolveDialog — the name itself', () => {
+  const town = {
+    canonical_name: 'Bramblewick, CA',
+    city: 'Bramblewick',
+    state: 'CA',
+    country: 'US',
+    source: 'suggested',
+    has_coords: false,
+    camper_count: 3,
+  }
+  const kept = { canonicalName: 'Bramblewick, CA', city: 'Bramblewick', state: 'CA', country: 'US' }
+
+  function setUp() {
+    mockUseAllCanonicals.mockReturnValue({
+      data: { results: [{ ...town, canonical_name: 'Bramble, CA', city: 'Bramble' }, town] },
+      isLoading: false,
+    } as ReturnType<typeof useAllCanonicals>)
+    render(<ResolveDialog {...defaultProps} category="city" gapName="Bramblewick, CA" />)
+    return userEvent.setup()
+  }
+
+  it('is approved when picked: a name is never mapped to itself', async () => {
+    const user = setUp()
+
+    await user.click(screen.getByRole('button', { name: /^Bramblewick, CA/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(approve).toHaveBeenCalledExactlyOnceWith(kept)
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+    expect(defaultProps.onClose).toHaveBeenCalled()
+  })
+
+  it('is approved by "Create new" with nothing changed, with the place it has', async () => {
+    const user = setUp()
+
+    await user.click(screen.getByRole('button', { name: 'Create new' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(approve).toHaveBeenCalledExactlyOnceWith(kept)
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('keeps the city and state typed for it', async () => {
+    const user = setUp()
+
+    await user.click(screen.getByRole('button', { name: 'Create new' }))
+    await user.type(screen.getByLabelText('City'), 'Oakdale')
+    await user.type(screen.getByLabelText('State'), 'NV')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(mockMutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        override_type: 'canonical',
+        raw_value: 'Bramblewick, CA',
+        canonical_name: 'Bramblewick, CA',
+        city: 'Oakdale',
+        state: 'NV',
+      })
+    )
+    expect(approve).not.toHaveBeenCalled()
+  })
+
+  it('keeps the box open when the approval is refused', async () => {
+    approve.mockRejectedValueOnce(new Error('refused'))
+    const user = setUp()
+
+    await user.click(screen.getByRole('button', { name: /^Bramblewick, CA/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(approve).toHaveBeenCalled()
+    expect(defaultProps.onClose).not.toHaveBeenCalled()
   })
 })
 

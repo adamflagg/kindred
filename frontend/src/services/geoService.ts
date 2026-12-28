@@ -6,7 +6,7 @@
  */
 
 import type { PlaceCoords, SavedNameItem } from '../types/api-generated'
-import { ApiError } from './apiError'
+import { ApiError, readErrorDetail } from './apiError'
 
 const API_BASE = '/api/geo'
 
@@ -99,6 +99,21 @@ export interface OverrideCreateData {
   merged_into?: string
   notes?: string
   year: number
+}
+
+/** A save the server refused. `detail` is its sentence for staff, when it has one. */
+export class GeoSaveError extends ApiError {
+  readonly detail: string | undefined
+
+  constructor(message: string, status: number, detail?: string) {
+    super(message, status)
+    this.detail = detail
+  }
+}
+
+async function saveError(response: Response, message: string): Promise<GeoSaveError> {
+  const detail = await readErrorDetail(response)
+  return new GeoSaveError(message, response.status, typeof detail === 'string' ? detail : undefined)
 }
 
 // ============================================================================
@@ -238,8 +253,7 @@ export async function createOverride(
   })
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error((error as { detail?: string }).detail ?? 'Failed to create override')
+    throw await saveError(response, 'Failed to create override')
   }
   return response.json()
 }
@@ -259,8 +273,7 @@ export async function updateOverride(
   })
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error((error as { detail?: string }).detail ?? 'Failed to update override')
+    throw await saveError(response, 'Failed to update override')
   }
   return response.json()
 }
@@ -296,7 +309,7 @@ export async function undoSavedName(
   })
 
   if (!response.ok) {
-    throw new ApiError('Failed to undo the saved name', response.status)
+    throw await saveError(response, 'Failed to undo the saved name')
   }
 }
 
@@ -313,8 +326,7 @@ export async function batchResolveCoords(
     method: 'POST',
   })
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error((error as { detail?: string }).detail ?? 'Failed to batch resolve coords')
+    throw await saveError(response, 'Failed to batch resolve coords')
   }
   return response.json()
 }
@@ -332,8 +344,7 @@ export async function mergeCanonical(
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
   )
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error((error as { detail?: string }).detail ?? 'Failed to merge canonical')
+    throw await saveError(response, 'Failed to merge canonical')
   }
   return response.json()
 }
@@ -350,7 +361,7 @@ export async function approveSuggested(
     `${API_BASE}/canonicals/${encodeURIComponent(canonicalName)}/approve`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
   )
-  if (!response.ok) throw new Error('Failed to approve suggested canonical')
+  if (!response.ok) throw await saveError(response, 'Failed to approve suggested canonical')
 }
 
 /**
@@ -365,6 +376,6 @@ export async function rejectSuggested(
     `${API_BASE}/canonicals/${encodeURIComponent(canonicalName)}/reject`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
   )
-  if (!response.ok) throw new Error('Failed to reject suggested canonical')
+  if (!response.ok) throw await saveError(response, 'Failed to reject suggested canonical')
   return response.json()
 }

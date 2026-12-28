@@ -12,7 +12,12 @@ import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import * as geoService from '../services/geoService'
 import type { BatchResolveResponse, OverrideCreateData } from '../services/geoService'
-import { mergeCanonical, approveSuggested, rejectSuggested } from '../services/geoService'
+import {
+  GeoSaveError,
+  mergeCanonical,
+  approveSuggested,
+  rejectSuggested,
+} from '../services/geoService'
 import { GEO_CATEGORIES, type GeoCategory } from '../components/admin/geoConstants'
 
 /**
@@ -122,8 +127,10 @@ type FetchWithAuth = ReturnType<typeof useApiWithAuth>['fetchWithAuth']
 
 interface GeoSave<TData, TInput> {
   save: (input: TInput, fetchWithAuth: FetchWithAuth) => Promise<TData>
-  /** Said when the server refuses it. */
-  failed?: string | ((error: unknown) => string)
+  /** Said when it did not work, before the reason. */
+  failed?: string
+  /** All that is said instead, for a refusal this returns words for. */
+  refused?: (error: unknown) => string | undefined
   /** Said once it is saved, when staff would otherwise look for it too early. Null says nothing. */
   saved?: (input: TInput) => string | null
   /** Said instead of `saved` by a save whose answer decides the words. */
@@ -132,6 +139,14 @@ interface GeoSave<TData, TInput> {
 
 /** A save that gave campers another name: the page shows that at once, Analytics only after a sync. */
 const RENAMED = 'Saved. Analytics shows it after the next sync.'
+
+/** Why a save did not work: what the server has against it, or a fault that may pass. */
+function reason(error: unknown): string {
+  if (!(error instanceof GeoSaveError) || error.status < 400 || error.status >= 500)
+    return 'Try again in a minute.'
+  if (error.status === 403) return "It isn't allowed. Ask an admin to look at it."
+  return error.detail ?? "It can't be saved as it is."
+}
 
 /**
  * Every save on the Geographic Data page. It makes all geo reads ask again, not only this category and season: a
@@ -143,7 +158,8 @@ const RENAMED = 'Saved. Analytics shows it after the next sync.'
  */
 export function useGeoSave<TData, TInput>({
   save,
-  failed = "That wasn't saved. Try again in a minute.",
+  failed = "That wasn't saved.",
+  refused,
   saved = () => null,
   done,
 }: GeoSave<TData, TInput>) {
@@ -157,7 +173,7 @@ export function useGeoSave<TData, TInput>({
       if (words) toast.success(words)
     },
     onError: (error) => {
-      toast.error(typeof failed === 'string' ? failed : failed(error))
+      toast.error(refused?.(error) ?? `${failed} ${reason(error)}`)
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.geoPrefix() })
@@ -222,7 +238,7 @@ export function useBatchResolveCoords(category: string, year: number) {
     save: (_listed: string[] | undefined, fetchWithAuth) =>
       geoService.batchResolveCoords(category, year, fetchWithAuth),
     done: sayWhatWasPlaced,
-    failed: "They aren't all filled in yet. Try again in a minute.",
+    failed: "They aren't all filled in yet.",
   })
 }
 

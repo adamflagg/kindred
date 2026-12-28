@@ -199,8 +199,8 @@ async def geocode_location(
     Returns:
         (lat, lng) tuple if successful, None otherwise.
     """
-    if not country and _is_us_state(state):
-        country = "US"
+    if is_us(country):  # an address says it as "US", "USA" or "United States", or leaves it out
+        country = "US" if country or _is_us_state(state) else ""
     if not state and country in ("", "US"):
         return None  # no answer could be checked
 
@@ -1042,20 +1042,24 @@ class GeoService:
         state: str = "",
         country: str = "",
     ) -> None:
-        """Approve a suggested canonical by creating a canonical override."""
-        await self._send_choice(
-            SAVE_NAME_ROUTE,
-            {
-                "category": category,
-                "override_type": "canonical",
-                "canonical_name": canonical_name,
-                "city": city,
-                "state": state,
-                "address_country": country,
-                "year": year,
-            },
-            editor,
-        )
+        """Save that a name is right as it is: Approve, or the name itself picked in the Resolve box.
+
+        A town is looked up at once, since its name says where it is. A school or a synagogue only has its campers'
+        town, so it waits for "Fill them all in".
+        """
+        choice: dict[str, Any] = {
+            "category": category,
+            "override_type": "canonical",
+            "canonical_name": canonical_name,
+            "city": city,
+            "state": state,
+            "address_country": country,
+            "year": year,
+        }
+        if category == "city" and (spot := await geocode_location("", *_town(canonical_name, state), country)):
+            choice["lat"], choice["lng"] = spot
+            choice["raw_value"] = canonical_name  # without it the row reads as a spot alone (`is_spot`)
+        await self._send_choice(SAVE_NAME_ROUTE, choice, editor)
 
     async def reject_suggested(
         self,

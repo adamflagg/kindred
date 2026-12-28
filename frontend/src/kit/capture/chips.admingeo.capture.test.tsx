@@ -26,6 +26,7 @@ vi.mock('../../hooks/useGeoData', () => {
     useAllCanonicals: () => ({ data: { results: entries }, isLoading: false, isError: false }),
     useCanonicalSources: () => ({ data: null, isLoading: false }),
     useCreateOverride: () => mutation,
+    useApproveSuggested: () => mutation,
     useMergeCanonical: () => mutation,
   }
 })

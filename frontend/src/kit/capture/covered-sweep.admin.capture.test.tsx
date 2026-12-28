@@ -80,6 +80,7 @@ vi.mock('../../hooks/useSyncPhasesAPI', () => ({ useSyncPhasesAPI: () => ({ data
 vi.mock('../../hooks/useGeoData', () => ({
   useAllCanonicals: vi.fn(),
   useCreateOverride: vi.fn(),
+  useApproveSuggested: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useMergeCanonical: vi.fn(),
 }))
 

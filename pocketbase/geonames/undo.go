@@ -93,7 +93,7 @@ func handleUndo(e *core.RequestEvent) error {
 		return apis.NewBadRequestError("The undo could not be read.", err)
 	}
 	if req.By == "" {
-		return apis.NewBadRequestError("by is required", nil)
+		return errNobodyNamed()
 	}
 	err := e.App.RunInTransaction(func(txApp core.App) error { return undoSavedName(txApp, e, &req) })
 	var refused *router.ApiError

@@ -606,3 +606,73 @@ class TestTheRoutes:
         from api.routers.geo import router
 
         assert persona_client(router, self._holder()).delete(f"/api/geo/overrides/{ID}").status_code == 405
+
+
+def refusal(message: str = "", **fields: str) -> ClientResponseError:
+    """A 400 from PocketBase, with its own words for each field it did not take."""
+    wrong = {name: {"code": code, "message": "Must be no more than 50 character(s)."} for name, code in fields.items()}
+    data = {"message": message, "data": wrong}
+    return ClientResponseError("Response error", url="http://pb/api/custom/geo/save-name", status=400, data=data)
+
+
+TOO_LONG = "validation_max_text_constraint"
+SAME_NAME = "The name would stay as it is, so there is nothing to save."
+SAVES: list[tuple[str, str, dict[str, Any], str]] = [
+    ("POST", "overrides", {**SCHOOL_2026, "override_type": "alias", "canonical_name": "The Oaks"}, "create_override"),
+    ("PATCH", f"overrides/{ID}", {"lat": 999}, "update_override"),
+    ("POST", "canonicals/Oakwood/merge", {**SCHOOL_2026, "target": "Oakwood"}, "merge_canonical"),
+    ("POST", "canonicals/Oakwood/approve", SCHOOL_2026, "approve_suggested"),
+    ("POST", "canonicals/Oakwood/reject", SCHOOL_2026, "reject_suggested"),
+    ("POST", f"saved-names/{ID}/undo", BODY, "undo_saved_name"),
+    ("POST", "batch-resolve-coords?category=school&year=2026", {}, "batch_resolve_coords"),
+]
+
+
+class TestARefusedSaveSaysWhy:
+    """It answered 500 for every refusal, so the page said "Try again in a minute" about a save that never could work."""
+
+    @staticmethod
+    def answer(save: tuple[str, str, dict[str, Any], str], error: Exception) -> Any:
+        from api.routers.geo import router
+
+        method, path, body, call = save
+        with patch("api.routers.geo._get_service") as factory:
+            setattr(factory.return_value, call, AsyncMock(side_effect=error))
+            who = next(p for p, perms in PERSONAS.items() if Permission.METRICS_GEO in perms)
+            return persona_client(router, who).request(method, f"/api/geo/{path}", json=body)
+
+    @pytest.mark.parametrize("save", SAVES, ids=lambda save: save[3])
+    def test_every_save_passes_the_reason_on(self, save: tuple[str, str, dict[str, Any], str]) -> None:
+        response = self.answer(save, refusal(SAME_NAME))
+
+        assert (response.status_code, response.json()["detail"]) == (400, SAME_NAME)
+
+    @pytest.mark.parametrize(
+        ("field", "words"),
+        [
+            ("lat", "A latitude is a number from -90 to 90."),
+            ("lng", "A longitude is a number from -180 to 180."),
+            ("state", "The state is too long."),
+            ("city", "The city is too long."),
+            ("canonical_name", "The name is empty or too long."),
+            ("raw_value", "The name is empty or too long."),
+            ("year", "It can't be saved as it is."),
+        ],
+    )
+    def test_a_field_pocketbase_does_not_take_is_named(self, field: str, words: str) -> None:
+        response = self.answer(SAVES[0], refusal("Failed to create record.", **{field: TOO_LONG}))
+
+        assert (response.status_code, response.json()["detail"]) == (400, words)
+
+    def test_pocketbases_own_wording_stays_out(self) -> None:
+        """A spot is stored by PocketBase's general route, whose messages are for developers."""
+        url = "http://pb/api/collections/geo_overrides/records"
+        error = ClientResponseError("no", url=url, status=400, data={"message": "Failed to create record.", "data": {}})
+
+        assert self.answer(SAVES[0], error).json()["detail"] == "It can't be saved as it is."
+
+    @pytest.mark.parametrize(("status", "answered"), [(401, 403), (403, 403), (404, 404), (500, 502), (0, 502)])
+    def test_the_others_keep_their_kind(self, status: int, answered: int) -> None:
+        response = self.answer(SAVES[0], ClientResponseError("no", status=status))
+
+        assert response.status_code == answered

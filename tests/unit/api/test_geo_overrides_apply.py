@@ -445,6 +445,53 @@ class TestResolvingAName:
         assert pb.overrides.create.call_args.args[0]["lat"] == 1
 
 
+class TestKeepingAName:
+    """Approve, and picking the name itself in the Resolve box, save the same way: "this name is right"."""
+
+    @staticmethod
+    async def keep(pb: FakePB, name: str, category: str, spot: tuple[float, float] | None, **place: str) -> AsyncMock:
+        with patch("api.services.geo_service.geocode_location", AsyncMock(return_value=spot)) as lookup:
+            await service(pb).approve_suggested(name, category, 2026, EDITOR, **place)
+        return lookup
+
+    async def test_a_town_gets_its_spot_with_the_approval(self) -> None:
+        pb = FakePB()
+
+        lookup = await self.keep(pb, "Oakdale Springs, CA", "city", (37.9, -122.3), city="oakdale", state="CA")
+
+        lookup.assert_awaited_once_with("", "Oakdale Springs", "CA", "")
+        row = pb.saves.call_args.args[0]
+        assert (row["lat"], row["lng"]) == (37.9, -122.3)
+        # PocketBase reads a row with a spot and no raw_value as a spot alone, not as an approval.
+        assert (row["override_type"], row["raw_value"], row["canonical_name"]) == (
+            "canonical",
+            "Oakdale Springs, CA",
+            "Oakdale Springs, CA",
+        )
+        pb.overrides.create.assert_not_called()
+
+    async def test_a_town_abroad_is_looked_up_in_its_country(self) -> None:
+        lookup = await self.keep(FakePB(), "Haifa", "city", None, city="haifa", country="IL")
+
+        lookup.assert_awaited_once_with("", "Haifa", "", "IL")
+
+    async def test_a_town_the_lookup_does_not_find_is_approved_without_a_spot(self) -> None:
+        pb = FakePB()
+
+        await self.keep(pb, "Bramblewick, CA", "city", None, city="Bramblewick", state="CA")
+
+        row = pb.saves.call_args.args[0]
+        assert row["canonical_name"] == "Bramblewick, CA"
+        assert "lat" not in row
+
+    @pytest.mark.parametrize("category", ["school", "congregation"])
+    async def test_only_a_town_is_looked_up(self, category: str) -> None:
+        """The town beside a school is where its campers live. "Fill them all in" looks for it when staff ask."""
+        lookup = await self.keep(FakePB(), "Oakwood Academy", category, (1.0, 2.0), city="Oakdale", state="CA")
+
+        lookup.assert_not_called()
+
+
 class TestASavedDecisionIsNotReportedAsLost:
     """The decision is one row; moving the page's own campers comes after it, and the next sync does that anyway.
 
