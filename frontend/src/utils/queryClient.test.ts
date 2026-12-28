@@ -286,6 +286,15 @@ describe('clearCache', () => {
     expect(queryClient.getQueryData(queryKeys.jotformPullWatch())).toEqual(watch)
   })
 
+  it("keeps a closed season's typing that was not saved: staff were told it would be there", async () => {
+    const unsaved = { edits: new Map([['awards.minimum', '125']]), message: 'No answer' }
+    queryClient.setQueryData(queryKeys.aidScenarioUnsaved(2027), unsaved)
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryClient.getQueryData(queryKeys.aidScenarioUnsaved(2027))).toEqual(unsaved)
+  })
+
   it('keeps a read that is switched off, and marks it old', async () => {
     queryClient.setQueryData(['switched-off'], 'old')
     const { queryFn } = onScreen('switched-off', { enabled: false })

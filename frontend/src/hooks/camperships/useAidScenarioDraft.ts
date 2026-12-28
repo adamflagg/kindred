@@ -15,6 +15,7 @@ import type {
   ApiAidScenarioWorkspace,
 } from '../../types/api-types'
 import { toast } from '../../kit/toast'
+import { pb } from '../../lib/pocketbase'
 import { invalidateAidScenarioQueries, queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -93,6 +94,11 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
   // rules in effect, so a refresh onto v5 makes the first save v5-based too, and holding v4 here would mislabel it.
   const openedRef = useRef(workspace?.pricing_version ?? null)
   const chain = useRef<Promise<void>>(Promise.resolve())
+  const queued = useRef(0)
+  /** The words of a failed write no later write has made good, until the last write asked has ended. */
+  const failed = useRef<string | null>(null)
+  /** Boxes typed in since this sandbox was opened: a failed write from before it was opened never overwrites them. */
+  const typedHere = useRef(new Set<string>())
   const onScreen = useRef(true)
   useEffect(() => {
     onScreen.current = true
@@ -135,13 +141,18 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
   }).data
   useEffect(() => {
     if (unsaved === undefined || unsaved === null) return
-    setAll(new Map([...unsaved.edits, ...editsRef.current])) // anything typed since stands
-    setError(unsaved.message)
+    // Anything typed since stands, saved already or not.
+    const back = [...unsaved.edits].filter(([key]) => !typedHere.current.has(key))
+    if (back.length > 0) {
+      setAll(new Map([...back, ...editsRef.current]))
+      setError(unsaved.message)
+    }
     queryClient.setQueryData<Unsaved | null>(queryKeys.aidScenarioUnsaved(year), null)
   }, [unsaved, setAll, queryClient, year])
 
   const type = useCallback(
     (key: string, raw: string) => {
+      typedHere.current.add(key)
       const next = new Map(editsRef.current)
       next.set(key, raw)
       setAll(next)
@@ -173,21 +184,37 @@ export function useAidScenarioDraft(workspace: ApiAidScenarioWorkspace | undefin
 
   const run = useCallback(
     (label: string, write: () => Promise<void>, idle?: () => boolean): Promise<boolean> => {
+      const askedBy = pb.authStore.record?.id
+      queued.current += 1
+      // Said once the last write asked has ended: one queued behind a failed save may have saved the typing after all,
+      // or thrown it away as asked. Nothing is left behind for somebody else who signed in since.
+      const ended = () => {
+        queued.current -= 1
+        if (queued.current > 0) return
+        const words = failed.current
+        failed.current = null
+        if (words !== null && !onScreen.current && pb.authStore.record?.id === askedBy)
+          leaveUnsaved(queryClient, year, { edits: editsRef.current, message: words })
+      }
       const done = chain.current.then(async () => {
-        if (idle?.() === true) return true
+        if (idle?.() === true) {
+          ended()
+          return true
+        }
         setBusy(label)
         setError(null)
         setNothingNew(false)
         let landed = true
         try {
           await write()
+          if (editsRef.current.size === 0) failed.current = null
         } catch (caught) {
           const words = message(caught, "Couldn't do that")
           setError(words)
-          if (!onScreen.current)
-            leaveUnsaved(queryClient, year, { edits: editsRef.current, message: words })
+          failed.current = words
           landed = false
         }
+        ended()
         try {
           await invalidateAidScenarioQueries(queryClient)
         } catch {

@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { partialMatchKey, QueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { viewAsHeaders } from '../auth/viewAs'
 import { goToLogin } from './loginRedirect'
@@ -90,11 +90,14 @@ export const clearCache = async (): Promise<boolean> => {
     goToLogin()
   }
   if (!answer?.ok) return false
-  // The Jotform pull watch is this tab's own note, not a saved read: dropping it would lose
-  // the news that a running pull ended.
-  const [pullWatch] = queryKeys.jotformPullWatch()
+  // Two are this tab's own notes, not saved reads. Dropping the Jotform pull watch would lose
+  // the news that a running pull ended; dropping a scenario's unsaved typing would lose what a
+  // message has just told staff they will find again.
+  const notes = [queryKeys.jotformPullWatch(), queryKeys.aidScenarioUnsavedPrefix()]
   queryClient.removeQueries({
-    predicate: (query) => query.getObserversCount() === 0 && query.queryKey[0] !== pullWatch,
+    predicate: (query) =>
+      query.getObserversCount() === 0 &&
+      !notes.some((note) => partialMatchKey(query.queryKey, note)),
   })
   // A page still loading began its read before the clear. Silent, so it shows no gap: the
   // read that replaces it starts on the next line.

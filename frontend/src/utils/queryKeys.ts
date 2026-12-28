@@ -962,6 +962,7 @@ export const queryKeys = {
   aidScenariosPrefix: () => ['financial-aid', 'scenarios'] as const,
   aidScenarios: (year: number) => ['financial-aid', 'scenarios', year, 'workspace'] as const,
   /** Typing a failed write left behind (useAidScenarioDraft): never fetched, so outside the scenarios prefix. */
+  aidScenarioUnsavedPrefix: () => ['financial-aid', 'scenario-unsaved'] as const,
   aidScenarioUnsaved: (year: number) => ['financial-aid', 'scenario-unsaved', year] as const,
   aidScenarioSensitivity: (year: number, trailId: string, snapshotId: string) =>
     ['financial-aid', 'scenarios', year, 'sensitivity', trailId, snapshotId] as const,

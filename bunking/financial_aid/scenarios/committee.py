@@ -288,7 +288,7 @@ def _posted(view: RoundView | None) -> Decimal | None:
 def _posted_round1(p: PricedRequest, cost: Decimal | None) -> tuple[Decimal, Decimal | None] | None:
     """A request's posted Round 1 money and the ask beside it. N10: CampMinder may post the camp's match before Round 1
     is offered. It is Posted money, with no ask: the family's ask is still unanswered (a match-only request counts the
-    same way)."""
+    same way). While Round 1 is held it is money with no request beside it (`posted_season`)."""
     view = p.view(1)
     if view is None:
         return None
@@ -325,7 +325,8 @@ def posted_season(
 ) -> PostedSeason:
     """Posted money by tier. A round's tier and program are those its lock recorded, else the request's own now;
     its table is that program's under `document` (the rules that priced the season). A match CampMinder posted before
-    Round 1 was offered is Round 1 money too, as in the budget's Posted. Appeals are live requests
+    Round 1 was offered is Round 1 money too, as in the budget's Posted; a held request's has no request beside it,
+    as in the option columns (`TierTally.add_match`). Appeals are live requests
     with a Round 2 ask not clawed back (the budget's rule); only a posted Round 2 is money here. Asks count at most
     the session's cost, as the option columns' do (owner 2026-12-27)."""
     tiers: dict[int, TierTally] = defaultdict(TierTally)
@@ -336,8 +337,9 @@ def posted_season(
     for p in priced:
         states = rounds.get(p.request_id, {})
         cost = session_cost(p, document)
+        view1 = p.view(1)
         first = _posted_round1(p, cost)
-        if first is not None:
+        if view1 is not None and first is not None:
             amount, ask = first
             round1 += amount
             if (locked_at := states[1].locked_at if 1 in states else None) is not None:
@@ -347,9 +349,12 @@ def posted_season(
                 not_in_tiers += amount
             else:
                 program = _at_lock(states.get(1), "program_key") or p.program_key
-                tiers[tier].add(p, amount, ask)
                 table = round1_table(document, program) if document is not None else ""
-                tables[(table, tier)].add(p, amount, ask)
+                for tally in (tiers[tier], tables[(table, tier)]):
+                    if counted(view1) is not None:
+                        tally.add(p, amount, ask)
+                    else:
+                        tally.add_match(amount)
         view2 = p.view(2)
         money2 = _posted(view2)
         if money2 is not None:

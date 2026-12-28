@@ -27,6 +27,7 @@ from bunking.financial_aid.scenarios import (
     last_seasons_criteria,
     posted_season,
     round2_compare,
+    scenario_results,
     tier_compare,
     uses_budget_placeholder,
 )
@@ -509,7 +510,26 @@ def test_last_seasons_posted_match_counts_on_a_held_request_and_leaves_the_tiers
     withdrawn = _priced("req-w", 1000002, 60000, live=False, rounds={1: MATCH_LOCK})
     posted = posted_season([held, withdrawn], {"req-h": {1: MATCH_LOCK}, "req-w": {1: MATCH_LOCK}}, RULES)
     assert (posted.round1, posted.not_in_tiers) == (Decimal(800), Decimal(400))
-    assert [(row.tier, row.requests, row.round1) for row in posted.by_tier] == [(2, 1, Decimal(400))]
+    # The option columns' rule: a held request is not priced, so its match is Round 1 money with no request beside it.
+    for rows in (posted.by_tier, posted.by_table):
+        assert [(r.tier, r.requests, r.no_ask, r.round1, r.no_ask_round1, r.uncounted_match) for r in rows] == [
+            (2, 0, 0, Decimal(400), Decimal(400), Decimal(400))
+        ]
+
+
+def test_last_season_counts_a_held_requests_match_as_the_option_columns_beside_it_do() -> None:
+    rounds = {"req-a": {1: _lock(1, "3000", tier=2)}, "req-h": {1: MATCH_LOCK}}
+    a = _priced("req-a", 1000001, 60000, rounds=rounds["req-a"])
+    held = _priced("req-h", 1000002, 60000, rounds=rounds["req-h"])
+    held = replace(held, rounds=(replace(held.rounds[0], status="held", decided=None, match=Decimal(0)),))
+    posted = posted_season([a, held], rounds, RULES)
+    option = scenario_results([a, held], season_budget([a, held], RULES, outside_grants={}), document=RULES)
+    last, beside = (
+        [(r.requests, r.round1, r.average_round1, r.pct_of_ask) for r in tier_compare(f.by_tier, f.by_table, RULES)]
+        for f in (posted, option)
+    )
+    assert last == beside
+    assert last[-1] == (1, Decimal(3400), Decimal("3000.00"), Decimal("75.0"))
 
 
 def test_last_seasons_posted_match_is_gone_once_campminder_reversed_it_or_when_it_is_outside_the_budget() -> None:

@@ -9,6 +9,7 @@ import {
   workspace,
 } from '../../components/camperships/season/scenarios/scenarioFixtures'
 import { AidWriteError } from '../../services/camperships/aidApi'
+import { queryKeys } from '../../utils/queryKeys'
 import { useAidScenarioDraft } from './useAidScenarioDraft'
 
 const calls: Array<[string, unknown]> = []
@@ -38,6 +39,10 @@ vi.mock('../../services/camperships/aidApi', async (original) => ({
 const toastError = vi.fn<(words: string) => void>()
 vi.mock('../../kit/toast', () => ({ toast: { error: (words: string) => toastError(words) } }))
 vi.mock('../useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }) }))
+const auth = vi.hoisted((): { authStore: { record: { id: string } | null } } => ({
+  authStore: { record: { id: 'emma' } },
+}))
+vi.mock('../../lib/pocketbase', () => ({ pb: auth }))
 let year = 2027
 vi.mock('../useCurrentYear', () => ({ useYear: () => year }))
 
@@ -55,6 +60,7 @@ function setup(ws = WS, client = newClient()) {
 beforeEach(() => {
   calls.length = 0
   year = 2027
+  auth.authStore.record = { id: 'emma' }
   for (const mock of [save, load, keep, freeze, toastError]) mock.mockReset()
   save.mockImplementation((body: { document: unknown }) =>
     Promise.resolve(scenarioDraft({ document: body.document as never }))
@@ -253,6 +259,94 @@ describe('useAidScenarioDraft', () => {
     )
     expect(back.result.current.error).toBe('Your draft changed in another window.')
     expect(toastError).not.toHaveBeenCalled() // said on the page itself
+  })
+
+  it('says nothing once a discard asked before the season was switched has landed after the failed save', async () => {
+    const client = newClient()
+    const refuse = slowRefusal()
+    const left = setup(WS, client)
+    act(() => left.result.current.type('awards.minimum', '125'))
+    let discarding: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      void left.result.current.release()
+      discarding = left.result.current.discard()
+    })
+    left.unmount()
+    await act(async () => {
+      refuse()
+      await discarding
+    })
+    expect(calls.map(([name]) => name)).toEqual(['save', 'load'])
+    expect(toastError).not.toHaveBeenCalled()
+    expect(setup(WS, client).result.current.edits.size).toBe(0) // the discarded figure stays discarded
+  })
+
+  it('says a save failed even when the keep asked after it has landed', async () => {
+    const client = newClient()
+    const refuse = slowRefusal()
+    const left = setup(WS, client)
+    act(() => left.result.current.type('awards.minimum', '125'))
+    let keeping: Promise<string | null> = Promise.resolve(null)
+    act(() => {
+      void left.result.current.release()
+      keeping = left.result.current.keep('Higher minimum')
+    })
+    left.unmount()
+    await act(async () => {
+      refuse()
+      await keeping
+    })
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect([...setup(WS, client).result.current.edits]).toEqual([['awards.minimum', '125']])
+  })
+
+  it('never puts an old figure back over a newer one saved since the season was opened again', async () => {
+    const client = newClient()
+    const refuse = slowRefusal()
+    const left = setup(WS, client)
+    act(() => left.result.current.type('awards.minimum', '125'))
+    let saving: Promise<boolean> = Promise.resolve(true)
+    act(() => {
+      saving = left.result.current.release()
+    })
+    left.unmount()
+    const back = setup(WS, client)
+    act(() => back.result.current.type('awards.minimum', '200'))
+    await act(async () => {
+      await back.result.current.release()
+    })
+    expect(back.result.current.edits.size).toBe(0)
+    await act(async () => {
+      refuse()
+      await saving
+    })
+    // The refusal has reached the open sandbox (it took it off the shelf), and had nothing left to give back.
+    await waitFor(() => expect(client.getQueryData(queryKeys.aidScenarioUnsaved(2027))).toBeNull())
+    expect(back.result.current.edits.size).toBe(0)
+    expect(back.result.current.error).toBeNull()
+  })
+
+  it.each([
+    ['signed out', null],
+    ['somebody else signed in', { id: 'liam' }],
+  ])('leaves nothing behind when the save fails after %s', async (_when, record) => {
+    const client = newClient()
+    const refuse = slowRefusal()
+    const left = setup(WS, client)
+    act(() => left.result.current.type('awards.minimum', '125'))
+    let saving: Promise<boolean> = Promise.resolve(true)
+    act(() => {
+      saving = left.result.current.release()
+    })
+    left.unmount()
+    auth.authStore.record = record
+    client.clear()
+    await act(async () => {
+      refuse()
+      await saving
+    })
+    expect(toastError).not.toHaveBeenCalled()
+    expect(setup(WS, client).result.current.edits.size).toBe(0)
   })
 
   it('says nothing more when the save lands after the season was switched', async () => {
