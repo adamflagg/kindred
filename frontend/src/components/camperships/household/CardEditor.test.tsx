@@ -11,13 +11,21 @@ import { householdPage, householdRequest } from './householdFixtures'
 
 const ask = vi.fn()
 const amount = vi.fn()
+interface Answer {
+  written: number
+  unchanged: number
+}
 interface Call {
-  onSuccess?: () => void
+  onSuccess?: (out: Answer) => void
   onError?: (e: Error) => void
 }
 // 'auto' saves at once; 'manual' leaves the save pending until the test settles it.
 let mode: 'auto' | 'manual' = 'auto'
 let pending: Call[] = []
+const SAVED: Answer = { written: 1, unchanged: 0 }
+const UNCHANGED: Answer = { written: 0, unchanged: 1 }
+// What the server answers a save with.
+let answer: Answer = SAVED
 // Typed as plain functions: vitest 5's `Mock` type isn't callable under tsc (I1).
 function useFakeMutation(spy: (vars: unknown) => unknown) {
   const [state, setState] = useState<{ isPending: boolean; error: Error | null }>({
@@ -29,14 +37,14 @@ function useFakeMutation(spy: (vars: unknown) => unknown) {
     mutate: (vars: unknown, options?: Call) => {
       spy(vars)
       if (mode === 'auto') {
-        options?.onSuccess?.()
+        options?.onSuccess?.(answer)
         return
       }
       setState({ isPending: true, error: null })
       pending.push({
-        onSuccess: () => {
+        onSuccess: (out) => {
           setState({ isPending: false, error: null })
-          options?.onSuccess?.()
+          options?.onSuccess?.(out)
         },
         onError: (e) => {
           setState({ isPending: false, error: e })
@@ -71,7 +79,7 @@ const settle = (error?: Error) => {
   const call = pending.shift()
   act(() => {
     if (error) call?.onError?.(error)
-    else call?.onSuccess?.()
+    else call?.onSuccess?.(answer)
   })
 }
 
@@ -83,6 +91,7 @@ beforeEach(() => {
   onClose.mockReset()
   go.mockReset()
   mode = 'auto'
+  answer = SAVED
   pending = []
   previewNow = { status: 'idle' }
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -91,16 +100,85 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('CardEditor (§4.6: the editor in place on the request card)', () => {
-  it('keys the appeal from its Round 2 ask, dated today, and closes once saved', async () => {
-    render(<CardEditor request={request} page={page} kind="appeal" onClose={onClose} />)
-    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1200')
-    await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+  it('keys a first appeal dated today, with the note filled in, and closes once saved', async () => {
+    const first = householdRequest(gridRow({ ...ROW_OLIVIA, rounds: [roundOut(1, 'posted')] }))
+    render(<CardEditor request={first} page={page} kind="appeal" onClose={onClose} />)
+    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('')
     await userEvent.keyboard('1300{Enter}')
     expect(ask).toHaveBeenCalledWith({
       requestId: 'reqolivia000003',
       body: { round: 2, amount: 1300, asked_on: '2027-04-09', note: 'Family emailed (Apr 9)' },
     })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  // Owner 12-26 (207): a correction is no new ask, so the family's wait keeps counting from the day they asked.
+  it('keeps the day the family asked, and the note already there, when an appeal is corrected', async () => {
+    const asked = householdRequest(
+      gridRow({
+        ...ROW_OLIVIA,
+        rounds: [
+          roundOut(1, 'posted'),
+          roundOut(2, 'needs_offer', {
+            ask: 1200,
+            asked_on: '2027-03-28',
+            ask_note: 'Mother called',
+          }),
+        ],
+      })
+    )
+    render(<CardEditor request={asked} page={page} kind="appeal" onClose={onClose} />)
+    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1200')
+    expect(screen.getByLabelText('Note')).toHaveValue('Mother called')
+    await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+    await userEvent.keyboard('1300{Enter}')
+    expect(ask).toHaveBeenCalledWith({
+      requestId: 'reqolivia000003',
+      body: { round: 2, amount: 1300, asked_on: '2027-03-28', note: 'Mother called' },
+    })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('never fills in "Family emailed" on an appeal keyed without a note', () => {
+    const asked = householdRequest(
+      gridRow({
+        ...ROW_OLIVIA,
+        rounds: [
+          roundOut(1, 'posted'),
+          roundOut(2, 'needs_offer', { ask: 1200, asked_on: '2027-03-28' }),
+        ],
+      })
+    )
+    render(<CardEditor request={asked} page={page} kind="appeal" onClose={onClose} />)
+    expect(screen.getByLabelText('Note')).toHaveValue('')
+  })
+
+  it('keeps the day and the statement of need when a Round 3 ask is corrected', async () => {
+    const asked = householdRequest(
+      gridRow({
+        ...ROW_OLIVIA,
+        rounds: [
+          roundOut(1, 'posted'),
+          roundOut(3, 'not_decided', {
+            ask: 900,
+            asked_on: '2027-04-02',
+            ask_note: 'Second parent lost work',
+          }),
+        ],
+      })
+    )
+    render(<CardEditor request={asked} page={page} kind="round3_ask" onClose={onClose} />)
+    await userEvent.clear(screen.getByLabelText('Round 3 ask'))
+    await userEvent.keyboard('950{Enter}')
+    expect(ask).toHaveBeenCalledWith({
+      requestId: 'reqolivia000003',
+      body: {
+        round: 3,
+        amount: 950,
+        asked_on: '2027-04-02',
+        statement_of_need: 'Second parent lost work',
+      },
+    })
   })
 
   it('needs a statement of need for a Round 3 ask (D22)', async () => {
@@ -179,6 +257,107 @@ describe('CardEditor (§4.6: the editor in place on the request card)', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1300')
     expect(screen.getByText('The server said no')).toBeInTheDocument()
+  })
+
+  // Bug 184: the mutation dies with the editor, so a refusal that lands after Esc was never shown.
+  it('stays open on Esc while a save is in flight, so its refusal is seen', async () => {
+    mode = 'manual'
+    render(<CardEditor request={request} page={page} kind="appeal" onClose={onClose} />)
+    await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+    await userEvent.keyboard('1300{Enter}{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    settle(new Error('The server said no'))
+    expect(screen.getByText('The server said no')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // Owner 12-26 (209): the server writes nothing for the amount already there, and its note went with it.
+  describe('a save that changed nothing', () => {
+    const decided = householdRequest(
+      gridRow({
+        ...ROW_OLIVIA,
+        rounds: [roundOut(1, 'posted'), roundOut(3, 'needs_offer', { ask: 900, decided: 300 })],
+      })
+    )
+
+    it('stays open and says a new Round 3 note was not saved', async () => {
+      answer = UNCHANGED
+      render(<CardEditor request={decided} page={page} kind="round3_amount" onClose={onClose} />)
+      await userEvent.type(screen.getByLabelText('Note'), 'Agreed by phone{Enter}')
+      expect(amount).toHaveBeenCalledTimes(1)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(
+        screen.getByText(
+          'Round 3 is already $300, so the note was not saved. Change the amount, or Back.'
+        )
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('Note')).toHaveValue('Agreed by phone')
+    })
+
+    it('says so without naming a note when none was typed', async () => {
+      answer = UNCHANGED
+      render(<CardEditor request={decided} page={page} kind="round3_amount" onClose={onClose} />)
+      await userEvent.keyboard('{Enter}')
+      expect(onClose).not.toHaveBeenCalled()
+      expect(
+        screen.getByText('Round 3 is already $300. Change the amount, or Back.')
+      ).toBeInTheDocument()
+    })
+
+    it('saves and closes on the next try, once the amount is changed', async () => {
+      answer = UNCHANGED
+      render(<CardEditor request={decided} page={page} kind="round3_amount" onClose={onClose} />)
+      await userEvent.type(screen.getByLabelText('Note'), 'Agreed by phone{Enter}')
+      answer = SAVED
+      await userEvent.clear(screen.getByLabelText('Round 3 amount'))
+      await userEvent.type(screen.getByLabelText('Round 3 amount'), '350{Enter}')
+      expect(amount).toHaveBeenLastCalledWith({
+        requestId: 'reqolivia000003',
+        body: { amount: 350, note: 'Agreed by phone' },
+      })
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText(/Round 3 is already/)).toBeNull()
+    })
+
+    it('does not leave the page either: the note would go with it', async () => {
+      mode = 'manual'
+      answer = UNCHANGED
+      const ref = createRef<CardEditorHandle>()
+      render(
+        <CardEditor
+          ref={ref}
+          request={decided}
+          page={page}
+          kind="round3_amount"
+          onClose={onClose}
+        />
+      )
+      await userEvent.type(screen.getByLabelText('Note'), 'Agreed by phone')
+      act(() => ref.current?.leave(go))
+      settle()
+      expect(go).not.toHaveBeenCalled()
+      expect(screen.getByText(/the note was not saved/)).toBeInTheDocument()
+    })
+
+    // The server keeps an ask's note when a blank one is sent with nothing else changed.
+    it('says the note stays when an appeal is saved with only its note emptied', async () => {
+      answer = UNCHANGED
+      render(<CardEditor request={request} page={page} kind="appeal" onClose={onClose} />)
+      await userEvent.clear(screen.getByLabelText('Note'))
+      await userEvent.keyboard('{Enter}')
+      expect(onClose).not.toHaveBeenCalled()
+      expect(
+        screen.getByText('Nothing was saved: an empty note leaves the old one there.')
+      ).toBeInTheDocument()
+    })
+
+    it('closes an appeal saved as it stood: nothing typed is lost', async () => {
+      answer = UNCHANGED
+      render(<CardEditor request={request} page={page} kind="appeal" onClose={onClose} />)
+      await userEvent.keyboard('{Enter}')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('stands the page keys aside: the editor carries data-aid-editor', () => {

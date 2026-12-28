@@ -81,6 +81,9 @@ class RoundOut(BaseModel):
     status: RoundStatusOut
     ask: float | None
     asked_on: date | None
+    # The words keyed with the standing ask, so correcting it shows them (owner 2026-12-26): Round 2's note, Round 3's
+    # statement of need. None on Round 1 (its ask is intake's) and when none was keyed.
+    ask_note: str | None = None
     decided: float | None
     posted: float | None
     posted_on: date | None

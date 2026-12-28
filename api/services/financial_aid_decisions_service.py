@@ -967,6 +967,11 @@ def _cost_only(
     return resolve_cost(converted.request, rules).amount if converted.request is not None else None
 
 
+def _ask_words(state: RoundState | None) -> str | None:
+    """What was keyed with the round's standing ask: Round 3's statement of need, else the ask's note; None when blank."""
+    return None if state is None else (state.statement_of_need or state.ask_note or None)
+
+
 def _recorded_amount(v: Any, rounds: Mapping[int, RoundState]) -> float | None:
     """Round 1's standing match as staff recorded it (0 and none read None), wherever its money sits."""
     state = rounds.get(v.round)
@@ -1495,6 +1500,7 @@ def grid_row(
             status=v.status,
             ask=_money(v.ask),
             asked_on=rounds[v.round].asked_on if v.round in rounds else None,
+            ask_note=_ask_words(rounds.get(v.round)),
             decided=_money(v.decided),
             posted=_money(v.locked),
             posted_on=rounds[v.round].posted_on if v.round in rounds else None,

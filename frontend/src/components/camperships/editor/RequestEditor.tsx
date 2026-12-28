@@ -102,6 +102,11 @@ interface RequestEditorProps {
   readonly amountLabel: string
   readonly initialAmount: number | null
   readonly policy: TextReasonPolicy
+  /**
+   * An ask already keyed: the note (or statement) it carries, '' for none. The editor opens on it, never on
+   * the note that fills itself in (owner 12-26, 207). Leave it out for a first ask.
+   */
+  readonly initialNote?: string | undefined
   /** Today on camp time, for the pre-filled note. */
   readonly today: string
   readonly preview: EditorPreview
@@ -267,7 +272,7 @@ interface Baseline {
  * - A Round 3 above the registrar's limit says it goes to finance (D79).
  */
 export function RequestEditor(props: RequestEditorProps) {
-  const noteStart = initialReason(props.policy, props.today)
+  const noteStart = props.initialNote ?? initialReason(props.policy, props.today)
   const [raw, setRaw] = useState(
     props.draft?.raw ?? (props.initialAmount === null ? '' : String(props.initialAmount))
   )
@@ -280,6 +285,7 @@ export function RequestEditor(props: RequestEditorProps) {
     note: noteStart,
   })
   const [seenInitial, setSeenInitial] = useState(props.initialAmount)
+  const [seenNote, setSeenNote] = useState(props.initialNote)
   const [tried, setTried] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
   // Set by a save; cleared by an edit or by a save finishing. A second Enter before either is
@@ -303,6 +309,15 @@ export function RequestEditor(props: RequestEditorProps) {
     if (untouched) {
       setRaw(props.initialAmount === null ? '' : String(props.initialAmount))
       setBase({ amount: props.initialAmount, note: base.note })
+    }
+  }
+  // The note keyed with it follows a refetch the same way, so a correction never writes an old one back.
+  if (props.initialNote !== seenNote) {
+    setSeenNote(props.initialNote)
+    if (untouched && props.initialNote !== undefined) {
+      const note = props.initialNote
+      setReason(note)
+      setBase((b) => ({ ...b, note }))
     }
   }
 

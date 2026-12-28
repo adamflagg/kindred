@@ -18917,6 +18917,10 @@ export type RoundOut = {
    */
   asked_on: string | null
   /**
+   * Ask Note
+   */
+  ask_note?: string | null
+  /**
    * Decided
    */
   decided: number | null

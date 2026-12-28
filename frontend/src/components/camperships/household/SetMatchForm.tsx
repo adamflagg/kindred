@@ -5,7 +5,7 @@ import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types
 import { Picker } from '../../../kit/Picker'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { parseMoneyInput } from '../editor/editor'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { FormShell } from './CaseworkForms'
 import { HH_EDITOR_SIDE_LEAD, HH_EDITOR_SIDE_NOTE, HH_EDITOR_SIDE_WARN } from './householdStyles'
 import { HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_MONEY } from './gridFields'
@@ -14,6 +14,11 @@ import { useSubmit } from './useSubmit'
 /** The server's limit on a note (`_Note`, 2000). */
 const NOTE_MAX = 2000
 const NOTE_REQUIRED = 'A note is required'
+const NO_MATCH = 'There is no match to remove. Type an amount, or Back.'
+const alreadyThat = (amount: number) =>
+  amount === 0
+    ? NO_MATCH
+    : `The match is already ${formatExactMoney(amount)}. Change the amount, or Back.`
 const POSTED_WARNING =
   'Round 1 is already posted: a match recorded now is its own line, and needs its own offer.'
 
@@ -26,7 +31,8 @@ interface FormProps {
 /**
  * "Set Match…": the camp's match on Round 1 (a match fund, an amount and a required note). Typing 0 removes a
  * match. The funds come from the page (`match_funds`, data): with one the form names it, with more it asks which,
- * and with none it draws nothing.
+ * and with none it draws nothing. The match already there is refused with a sentence, as AwardTypeForm does: the
+ * server writes nothing for it, so its note would be lost (owner 12-26, 209).
  */
 export function SetMatchForm({ request, page, onDone }: FormProps) {
   const write = useAidRecordMatch()
@@ -66,7 +72,10 @@ export function SetMatchForm({ request, page, onDone }: FormProps) {
     attempt(() => {
       if (typed.kind === 'empty') return 'Type the match amount'
       if (typed.kind === 'invalid') return 'Type the match in dollars, like 500 or 500.50'
+      if (typed.amount === 0 && standing === null) return NO_MATCH
       if (fund === null) return 'Choose a fund'
+      if (typed.amount === (round1?.match_recorded ?? standing) && fund.key === standingFund?.key)
+        return alreadyThat(typed.amount)
       if (note.trim() === '') return NOTE_REQUIRED
       return () =>
         write
@@ -74,7 +83,11 @@ export function SetMatchForm({ request, page, onDone }: FormProps) {
             requestId: request.row.request_id,
             body: { fund_key: fund.key, amount: typed.amount, note: note.trim() },
           })
-          .then(onDone)
+          .then((out) => {
+            // Nothing written: somebody set the same match since this page was read.
+            if (out.written === 0) throw new Error(alreadyThat(typed.amount))
+            onDone()
+          })
     })
 
   return (

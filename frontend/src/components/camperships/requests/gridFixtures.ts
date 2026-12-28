@@ -159,7 +159,12 @@ export const ROW_OLIVIA = gridRow({
       posted_on: '2027-03-09',
       accepted: true,
     }),
-    roundOut(2, 'needs_offer', { ask: 1200, asked_on: '2027-04-09', decided: 780 }),
+    roundOut(2, 'needs_offer', {
+      ask: 1200,
+      asked_on: '2027-04-09',
+      ask_note: 'Family emailed (Apr 9)',
+      decided: 780,
+    }),
   ],
   total_decided: 2200,
   total_posted: 1420,

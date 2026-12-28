@@ -8,13 +8,14 @@ import { householdPage, householdRequest } from './householdFixtures'
 import { SetMatchForm } from './SetMatchForm'
 
 const send = vi.fn()
+let answer: { written?: number; unchanged?: number } = {}
 vi.mock('../../../hooks/camperships/useAidWrites', () => ({
   useAidRecordMatch: () => ({
     isPending: false,
     error: null,
     mutateAsync: (vars: unknown) => {
       send(vars)
-      return Promise.resolve({})
+      return Promise.resolve(answer)
     },
   }),
 }))
@@ -25,6 +26,7 @@ const done = vi.fn()
 
 beforeEach(() => {
   send.mockReset()
+  answer = { written: 1, unchanged: 0 }
   done.mockReset()
 })
 
@@ -221,5 +223,79 @@ describe('SetMatchForm', () => {
       ],
     })
     expect(screen.queryByText(/a match recorded now is its own line/)).toBeNull()
+  })
+
+  // Owner 12-26 (209): the server writes nothing for the match already there, and its note went with it.
+  describe('a save that would change nothing', () => {
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Set the Match' }))
+    const recorded = (over: Parameters<typeof roundOut>[2] = {}) => ({
+      rounds: [
+        roundOut(1, 'needs_offer', {
+          match: 500,
+          match_fund_name: 'Riverbend Match',
+          match_recorded: 500,
+          match_recorded_fund_name: 'Riverbend Match',
+          match_fund_key: 'riverbend_match',
+          ...over,
+        }),
+      ],
+    })
+
+    it('stays open and says the match is already that, keeping the note', async () => {
+      renderForm([RIVERBEND], recorded())
+      await userEvent.type(screen.getByLabelText('Note'), 'Donor confirmed')
+      await save()
+      expect(
+        screen.getByText('The match is already $500. Change the amount, or Back.')
+      ).toBeInTheDocument()
+      expect(send).not.toHaveBeenCalled()
+      expect(done).not.toHaveBeenCalled()
+      expect(screen.getByLabelText('Note')).toHaveValue('Donor confirmed')
+    })
+
+    it('still saves the same amount from another fund', async () => {
+      renderForm([RIVERBEND, LAKESIDE], recorded())
+      await chooseAid('Fund', 'Lakeside Match')
+      await userEvent.type(screen.getByLabelText('Note'), 'Wrong fund')
+      await save()
+      expect(send).toHaveBeenCalledWith({
+        requestId: 'reqemma00000001',
+        body: { fund_key: 'lakeside_match', amount: 500, note: 'Wrong fund' },
+      })
+      expect(done).toHaveBeenCalledTimes(1)
+    })
+
+    it('still saves a changed amount', async () => {
+      renderForm([RIVERBEND], recorded())
+      await userEvent.clear(screen.getByLabelText('Match amount'))
+      await userEvent.type(screen.getByLabelText('Match amount'), '600')
+      await userEvent.type(screen.getByLabelText('Note'), 'Raised')
+      await save()
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(done).toHaveBeenCalledTimes(1)
+    })
+
+    it('says there is no match to remove when 0 is typed and none stands', async () => {
+      renderForm([RIVERBEND])
+      await userEvent.type(screen.getByLabelText('Match amount'), '0')
+      await userEvent.type(screen.getByLabelText('Note'), 'Not needed')
+      await save()
+      expect(
+        screen.getByText('There is no match to remove. Type an amount, or Back.')
+      ).toBeInTheDocument()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('stays open when the server finds nothing changed (somebody else just set it)', async () => {
+      answer = { written: 0, unchanged: 1 }
+      renderForm([RIVERBEND])
+      await userEvent.type(screen.getByLabelText('Match amount'), '500')
+      await userEvent.type(screen.getByLabelText('Note'), 'Donor confirmed')
+      await save()
+      expect(
+        screen.getByText('The match is already $500. Change the amount, or Back.')
+      ).toBeInTheDocument()
+      expect(done).not.toHaveBeenCalled()
+    })
   })
 })
