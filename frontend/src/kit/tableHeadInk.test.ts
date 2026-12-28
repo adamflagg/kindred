@@ -161,7 +161,10 @@ describe('every grey table heading wears it', () => {
         'thead, thead *, [role="columnheader"], [role="columnheader"] *'
       )) {
         const inks = [...el.classList]
-        if (inks.includes('text-muted-foreground') && !inks.includes('in-[thead]:text-table-head'))
+        // The footnote mark turns to the heading's grey by itself, but only inside a real <thead>.
+        const turns =
+          inks.includes('in-[thead]:text-table-head') && el.parentElement?.closest('thead') != null
+        if (inks.includes('text-muted-foreground') && !turns)
           weak.push(`${file}: ${el.textContent}`)
       }
     }
