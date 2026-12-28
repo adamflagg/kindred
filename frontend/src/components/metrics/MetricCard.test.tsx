@@ -174,9 +174,9 @@ describe('MetricCard onClick functionality', () => {
     // Decision 16 (2026-10-14): a waitlist change is neither good nor bad news, so it reads
     // in grey. 'muted' is its own value ('neutral', New Campers, is grey too since ruling #17).
     it.each([
-      { value: 74, compareValue: 61, pattern: /\+13 vs 2025/, desc: 'muted up' },
-      { value: 50, compareValue: 61, pattern: /\u221211 vs 2025/, desc: 'muted down' },
-      { value: 61, compareValue: 61, pattern: /0 vs 2025/, desc: 'muted unchanged' },
+      { value: 70, compareValue: 58, pattern: /\+12 vs 2025/, desc: 'muted up' },
+      { value: 50, compareValue: 58, pattern: /\u22128 vs 2025/, desc: 'muted down' },
+      { value: 58, compareValue: 58, pattern: /0 vs 2025/, desc: 'muted unchanged' },
     ])('$desc is grey, never green, red or blue', ({ value, compareValue, pattern }) => {
       render(
         <MetricCard
@@ -233,40 +233,40 @@ describe('MetricCard onClick functionality', () => {
 
   describe('number formatting (decision 43, #3207)', () => {
     it('shows a numeric value with thousands separators', () => {
-      render(<MetricCard title="Total Enrolled" value={1134} />)
-      expect(screen.getByText('1,134')).toBeInTheDocument()
+      render(<MetricCard title="Total Enrolled" value={1120} />)
+      expect(screen.getByText('1,120')).toBeInTheDocument()
     })
 
     it('writes a fall with the true minus sign and separators', () => {
       render(
-        <MetricCard title="Total Enrolled" value={1134} compareValue={2390} compareYear={2025} />
+        <MetricCard title="Total Enrolled" value={1120} compareValue={2370} compareYear={2025} />
       )
-      expect(screen.getByText('\u22121,256 vs 2025')).toBeInTheDocument()
+      expect(screen.getByText('\u22121,250 vs 2025')).toBeInTheDocument()
     })
 
     it('writes a rise with a plus and separators', () => {
       render(
-        <MetricCard title="Total Enrolled" value={2390} compareValue={1134} compareYear={2025} />
+        <MetricCard title="Total Enrolled" value={2370} compareValue={1120} compareYear={2025} />
       )
-      expect(screen.getByText('+1,256 vs 2025')).toBeInTheDocument()
+      expect(screen.getByText('+1,250 vs 2025')).toBeInTheDocument()
     })
 
     it('passes a pre-formatted string value through', () => {
-      render(<MetricCard title="Retention" value="67.9%" />)
-      expect(screen.getByText('67.9%')).toBeInTheDocument()
+      render(<MetricCard title="Retention" value="58.3%" />)
+      expect(screen.getByText('58.3%')).toBeInTheDocument()
     })
   })
 
   describe('numbered note (decision 11)', () => {
     it('marks the title with its note number, with no hover text', () => {
-      render(<MetricCard title="Total Cancelled" value={172} note={1} />)
+      render(<MetricCard title="Total Cancelled" value={120} note={1} />)
       const mark = screen.getByText('1', { selector: 'sup' })
       expect(mark).toBeInTheDocument()
       expect(mark).not.toHaveAttribute('title')
     })
 
     it('shows no mark without a note', () => {
-      const { container } = render(<MetricCard title="Total Cancelled" value={172} />)
+      const { container } = render(<MetricCard title="Total Cancelled" value={120} />)
       expect(container.querySelector('sup')).toBeNull()
     })
   })
@@ -277,13 +277,13 @@ describe('MetricCard badge and detail slots (#3207 PR 11)', () => {
     render(
       <MetricCard
         title="Overall Retention Rate"
-        value="65.5%"
+        value="54.5%"
         trend="up"
         trendValue="Good"
-        badge={<span>▲ +1.9 pts</span>}
+        badge={<span>▲ +2.1 pts</span>}
       />
     )
-    expect(screen.getByText('▲ +1.9 pts')).toBeInTheDocument()
+    expect(screen.getByText('▲ +2.1 pts')).toBeInTheDocument()
     expect(screen.queryByText('Good')).not.toBeInTheDocument()
   })
 
@@ -291,11 +291,11 @@ describe('MetricCard badge and detail slots (#3207 PR 11)', () => {
     render(
       <MetricCard
         title="Returned to 2026"
-        value={1220}
-        subtitle="65.5% retention so far"
-        detail="2025 had 1,145 by this day of 2025 (+75)"
+        value={1308}
+        subtitle="54.5% retention so far"
+        detail="2025 had 1,179 by this day of 2025 (+129)"
       />
     )
-    expect(screen.getByText('2025 had 1,145 by this day of 2025 (+75)')).toBeInTheDocument()
+    expect(screen.getByText('2025 had 1,179 by this day of 2025 (+129)')).toBeInTheDocument()
   })
 })

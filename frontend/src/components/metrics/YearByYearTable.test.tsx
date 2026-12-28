@@ -23,30 +23,30 @@ function y(year: number, total: number, extra: Partial<YearMetrics> = {}): YearM
 /** The table's year rows, top to bottom, without its two heading rows. */
 const yearRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td') !== null)
 
-const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
-const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15' }
+const YEARS = [y(2023, 1600), y(2024, 1640), y(2025, 1680), y(2026, 1530)]
+const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1550, asOf: '2026-10-15' }
 
 describe('buildYearRows (#66, #67)', () => {
   it('compares every row final to final, the first row with nothing', () => {
     const rows = buildYearRows(YEARS, null)
-    expect(rows.map((r) => r.change)).toEqual([null, 40, 40, -153])
+    expect(rows.map((r) => r.change)).toEqual([null, 40, 40, -150])
     expect(rows.every((r) => r.basis !== 'same point')).toBe(true)
   })
 
   it('compares the live season with last year at the same registration day, others final to final', () => {
     const rows = buildYearRows(YEARS, LIVE)
     const live = rows.find((r) => r.year === 2026)!
-    expect(live.change).toBe(1927 - 1965)
+    expect(live.change).toBe(1530 - 1550)
     expect(live.basis).toBe('same point')
     expect(rows.find((r) => r.year === 2025)!.change).toBe(40)
   })
 })
 
 describe('YearByYearTable', () => {
-  it('shows number and percent in the change column, e.g. ▲ +40 (+2.0%)', () => {
+  it('shows number and percent in the change column, e.g. ▲ +40 (+2.5%)', () => {
     render(<YearByYearTable years={YEARS} live={null} />)
     const row = screen.getByText('2024').closest('tr')!
-    expect(within(row).getByText(/▲ \+40 \(\+2\.0%\)/)).toBeInTheDocument()
+    expect(within(row).getByText(/▲ \+40 \(\+2\.5%\)/)).toBeInTheDocument()
   })
 
   it('numbers the notes in order, and marks the live row with the note stated in the brief', () => {
@@ -124,7 +124,7 @@ describe('YearByYearTable — a year with nobody enrolled', () => {
       new_percentage: 0,
       returning_percentage: 0,
     },
-    total_cancelled: 1400,
+    total_cancelled: 1250,
     cancellation_rate: null,
   })
   const YEARS_WITH_GAP = [y(2019, 2000), noCamp, y(2021, 1800)]
@@ -134,7 +134,7 @@ describe('YearByYearTable — a year with nobody enrolled', () => {
     const row = screen.getByText('2020').closest('tr')!
     expect(within(row).getAllByText('No camp')).toHaveLength(1)
     expect(within(row).queryByText(/^100(\.0)?%$/)).not.toBeInTheDocument()
-    expect(within(row).getByText('1,400')).toBeInTheDocument()
+    expect(within(row).getByText('1,250')).toBeInTheDocument()
   })
 
   it('uses plainer words when the view is a single session or duration', () => {
@@ -156,7 +156,7 @@ describe('YearByYearTable — a year with nobody enrolled', () => {
     const rows = buildYearRows(YEARS_WITH_GAP, null)
     const row = rows.find((r) => r.year === 2020)!
     expect(row.noEnrollment).toBe(true)
-    expect(row.cancelled).toBe(1400)
+    expect(row.cancelled).toBe(1250)
     expect(row.cancelPct).toBeNull()
     expect(rows.find((r) => r.year === 2021)!.noEnrollment).toBe(false)
   })

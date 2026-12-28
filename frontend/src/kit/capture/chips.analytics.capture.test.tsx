@@ -50,19 +50,19 @@ describe('chip capture 03b: analytics', () => {
     const outliers = [
       {
         name: 'Springfield',
-        retentionRate: 0.679,
-        baseCount: 1293,
-        returnedCount: 878,
+        retentionRate: 0.583,
+        baseCount: 1350,
+        returnedCount: 787,
         deviation: 12,
-        impact: 155,
+        impact: 162,
       },
       {
         name: 'Shelbyville',
-        retentionRate: 0.421,
-        baseCount: 40,
-        returnedCount: 17,
+        retentionRate: 0.323,
+        baseCount: 31,
+        returnedCount: 10,
         deviation: -14,
-        impact: 5.6,
+        impact: 4.3,
       },
     ] as RetentionOutlier[]
     const { container } = render(<OutlierSection outliers={outliers} max={5} />)

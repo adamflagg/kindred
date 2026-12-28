@@ -15,18 +15,18 @@ vi.mock('../../../hooks/useOverviewPairs', () => ({
 
 const mockData = {
   year: 2026,
-  total_enrolled: 1134,
-  total_waitlisted: 95,
-  total_cancelled: 172,
+  total_enrolled: 1120,
+  total_waitlisted: 85,
+  total_cancelled: 120,
   by_gender: [],
   by_grade: [],
   by_session: [],
   by_years_at_camp: [],
   new_vs_returning: {
-    new_count: 300,
-    returning_count: 834,
-    new_percentage: 26.5,
-    returning_percentage: 73.5,
+    new_count: 290,
+    returning_count: 830,
+    new_percentage: 25.9,
+    returning_percentage: 74.1,
   },
 }
 

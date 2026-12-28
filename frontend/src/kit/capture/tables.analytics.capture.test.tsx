@@ -236,11 +236,11 @@ describe('Analytics components', () => {
   })
 
   it('year-by-year-table', () => {
-    const years = [year(2023, 2000), year(2024, 2040), year(2025, 2080), year(2026, 1927)]
+    const years = [year(2023, 1600), year(2024, 1640), year(2025, 1680), year(2026, 1530)]
     const { container } = render(
       <YearByYearTable
         years={years}
-        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15' }}
+        live={{ year: 2026, priorYear: 2025, priorTotal: 1550, asOf: '2026-10-15' }}
       />
     )
     expectFixture('table', 'year-by-year-table', tablesOf(container, 'table', 2))

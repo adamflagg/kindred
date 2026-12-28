@@ -26,29 +26,29 @@ const byAge = (counts: number[]) =>
 
 const mockData = {
   year: 2026,
-  total_enrolled: 1291,
-  total_waitlisted: 95,
-  total_cancelled: 184,
+  total_enrolled: 1250,
+  total_waitlisted: 85,
+  total_cancelled: 130,
   by_gender: [],
-  by_grade: [{ grade: 5, count: 1291, percentage: 100 }],
+  by_grade: [{ grade: 5, count: 1250, percentage: 100 }],
   by_session: [],
   by_years_at_camp: [],
   new_vs_returning: {
     new_count: 300,
-    returning_count: 991,
-    new_percentage: 23.2,
-    returning_percentage: 76.8,
+    returning_count: 950,
+    new_percentage: 24,
+    returning_percentage: 76,
   },
-  by_summer_years: [{ summer_years: 1, count: 1291, percentage: 100 }],
+  by_summer_years: [{ summer_years: 1, count: 1250, percentage: 100 }],
   average_summers_at_camp: 2.6,
-  by_age: byAge([22, 401, 545, 259, 64, 0]),
+  by_age: byAge([30, 380, 490, 280, 70, 0]),
 }
 
 const compData = {
   ...mockData,
   year: 2025,
-  total_enrolled: 1368,
-  by_age: byAge([23, 437, 531, 309, 68, 0]),
+  total_enrolled: 1320,
+  by_age: byAge([28, 410, 520, 300, 62, 0]),
 }
 
 vi.mock('../../../hooks/useSessionLineages', async () => {
@@ -103,13 +103,13 @@ describe('RegistrationOverview — campers by age (D-UNCOVERED)', () => {
     for (const label of ['5–7', '8–10', '11–13', '14–16', '17+', 'None']) {
       expect(card.getByText(label)).toBeInTheDocument()
     }
-    expect(card.getByText('545')).toBeInTheDocument()
-    expect(card.getByText(/1,291 campers, each counted once\./)).toBeInTheDocument()
+    expect(card.getByText('490')).toBeInTheDocument()
+    expect(card.getByText(/1,250 campers, each counted once\./)).toBeInTheDocument()
   })
 
   it('opens the drill-down for a band, as the grade bars do', () => {
     render(<RegistrationOverview />)
-    fireEvent.click(within(ageCard('Enrollment by Age')).getByText('545').closest('button')!)
+    fireEvent.click(within(ageCard('Enrollment by Age')).getByText('490').closest('button')!)
     expect(setFilter).toHaveBeenCalledWith({
       type: 'age_band',
       value: '11-13',
@@ -139,9 +139,9 @@ describe('RegistrationOverview — campers by age (D-UNCOVERED)', () => {
       comparison: { data: compData },
     } as unknown as ReturnType<typeof useComparisonRegistrationData>)
     render(<RegistrationOverview />)
-    expect(within(ageCard('2026 Age')).getByText('545')).toBeInTheDocument()
+    expect(within(ageCard('2026 Age')).getByText('490')).toBeInTheDocument()
     const prior = within(ageCard('2025 Age'))
-    expect(prior.getByText('531')).toBeInTheDocument()
+    expect(prior.getByText('520')).toBeInTheDocument()
     expect(prior.queryAllByRole('button')).toHaveLength(0)
     expect(screen.getByText('Age Comparison')).toBeInTheDocument()
   })

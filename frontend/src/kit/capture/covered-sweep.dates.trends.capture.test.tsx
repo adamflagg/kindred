@@ -36,7 +36,7 @@ const t = (from: number, rate: number, samePoint: number | null = null): Retenti
   by_grade: [],
   same_point_rate: samePoint,
 })
-const RETENTION = [t(2023, 0.697, 0.619), t(2024, 0.706, 0.627), t(2025, 0.655, 0.655)]
+const RETENTION = [t(2023, 0.552, 0.457), t(2024, 0.561, 0.468), t(2025, 0.502, 0.502)]
 
 function y(year: number, total: number): YearMetrics {
   return {
@@ -52,7 +52,7 @@ function y(year: number, total: number): YearMetrics {
     has_cancellation_data: true,
   } as YearMetrics
 }
-const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
+const YEARS = [y(2023, 1600), y(2024, 1640), y(2025, 1680), y(2026, 1530)]
 
 describe.each(ZONES)('trends dates in %s', (zone, tag) => {
   useZone(zone)
@@ -68,7 +68,7 @@ describe.each(ZONES)('trends dates in %s', (zone, tag) => {
     const { container } = render(
       <YearByYearTable
         years={YEARS}
-        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf }}
+        live={{ year: 2026, priorYear: 2025, priorTotal: 1550, asOf }}
       />
     )
     expectFixture('date', `year-by-year-table-59-${asOf}-${tag}`, normalisedHtml(container))

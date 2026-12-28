@@ -9,16 +9,16 @@ import { normalisedOuterHtml } from './renderSnapshot'
 
 const mockData = {
   year: 2026,
-  total_cancelled: 172,
+  total_cancelled: 120,
   was_enrolled: 90,
-  was_waitlisted: 40,
+  was_waitlisted: 30,
   was_applied: 0,
   other_prior_status: 0,
-  has_other_sessions: 81,
-  no_other_sessions: 91,
+  has_other_sessions: 52,
+  no_other_sessions: 68,
   total_re_enrolled: 7,
-  session_swap_count: 81,
-  true_departure_count: 91,
+  session_swap_count: 52,
+  true_departure_count: 68,
   avg_days_to_cancellation: 97.5,
   median_days_to_cancellation: 102,
   time_to_cancellation_buckets: [

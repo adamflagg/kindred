@@ -4,21 +4,21 @@ import { CssVerticalRetentionBarChart } from './CssVerticalRetentionBarChart'
 import type { RetentionRateBarItem } from '../../types/metrics'
 
 const data: RetentionRateBarItem[] = [
-  { name: 'Session A', retentionRate: 0.679, baseCount: 1293, returnedCount: 878 },
+  { name: 'Session A', retentionRate: 0.583, baseCount: 1350, returnedCount: 787 },
 ]
 
 describe('CssVerticalRetentionBarChart number format', () => {
   it('labels a bar with the rate to one decimal', () => {
     const { container } = render(<CssVerticalRetentionBarChart data={data} title="By session" />)
-    expect(container).toHaveTextContent('67.9%')
-    expect(container).not.toHaveTextContent('68%')
+    expect(container).toHaveTextContent('58.3%')
+    expect(container).not.toHaveTextContent('58%')
   })
 
   it('labels a bar with the rate to one decimal and separated counts when counts are shown', () => {
     const { container } = render(
       <CssVerticalRetentionBarChart data={data} title="By session" showCounts />
     )
-    expect(container).toHaveTextContent('67.9% (878/1,293)')
+    expect(container).toHaveTextContent('58.3% (787/1,350)')
   })
 })
 
@@ -105,17 +105,17 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
   const rows: RetentionRateBarItem[] = [
     {
       name: 'Session 2',
-      retentionRate: 0.672,
-      baseCount: 612,
-      returnedCount: 411,
-      priorRate: 0.65,
+      retentionRate: 0.64,
+      baseCount: 500,
+      returnedCount: 320,
+      priorRate: 0.618,
     },
     {
       name: 'Session 2b',
-      retentionRate: 0.556,
-      baseCount: 18,
-      returnedCount: 10,
-      priorRate: 0.495,
+      retentionRate: 0.563,
+      baseCount: 16,
+      returnedCount: 9,
+      priorRate: 0.5,
     },
     { name: 'New', retentionRate: 0.5, baseCount: 40, returnedCount: 20, priorRate: null },
   ]
@@ -134,7 +134,7 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
     expect(container).toHaveTextContent('Change vs same point last year1')
     expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
     // the small row keeps its change, muted, with its count (the chart face shows no base)
-    expect(screen.getByText('+6.1 · 18')).toBeInTheDocument()
+    expect(screen.getByText('+6.3 · 16')).toBeInTheDocument()
     expect(container.querySelectorAll('[data-prior-tick]')).toHaveLength(0)
     expect(screen.queryByText('2026 so far')).not.toBeInTheDocument()
     expect(screen.queryByText('2025 at this registration day')).not.toBeInTheDocument()

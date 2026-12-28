@@ -375,9 +375,9 @@ describe('RetentionOverview number format', () => {
     useRetentionMetricsMock.mockReturnValue({
       data: {
         ...mockData,
-        base_year_total: 1293,
-        returned_count: 878,
-        overall_retention_rate: 0.679,
+        base_year_total: 1350,
+        returned_count: 787,
+        overall_retention_rate: 0.583,
       },
       isLoading: false,
       error: null,
@@ -386,15 +386,15 @@ describe('RetentionOverview number format', () => {
 
   it('writes the retention rate to one decimal in the subtitle and the rate card', () => {
     render(<RetentionOverview />)
-    expect(screen.getByText('67.9% retention rate')).toBeInTheDocument()
-    expect(screen.getByText('67.9%')).toBeInTheDocument()
+    expect(screen.getByText('58.3% retention rate')).toBeInTheDocument()
+    expect(screen.getByText('58.3%')).toBeInTheDocument()
   })
 
   it('writes attrition to one decimal and the counts with separators', () => {
     render(<RetentionOverview />)
-    // 415 of 1,293 did not return
-    expect(screen.getByText('32.1% attrition')).toBeInTheDocument()
-    expect(screen.getByText('1,293')).toBeInTheDocument()
+    // 563 of 1,350 did not return
+    expect(screen.getByText('41.7% attrition')).toBeInTheDocument()
+    expect(screen.getByText('1,350')).toBeInTheDocument()
   })
 
   it('separates the excluded counts in the aged-out note', () => {
