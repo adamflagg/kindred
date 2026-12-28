@@ -715,6 +715,42 @@ func TestReconcileRequestLifecycle_RereadsOnlyAnswersMissingFromTheNewSession(t 
 	assertRequest(t, app, newNotes, "resolved", "exact_match")
 }
 
+// One answer's requests can be in two sessions: a friend who shares only the second one counts there
+// (session_to_count_in in shared/request_session.py). Leaving the first must not lose what the answer
+// asked for in it because another of its requests is still in place.
+func TestReconcileRequestLifecycle_RereadsAnAnswerSplitOverTwoSessions(t *testing.T) {
+	t.Parallel()
+	for name, lost := range map[string]map[string]any{
+		"another friend":    {"requestee_id": 1003},
+		"an age preference": {"requestee_id": 0, "request_type": "age_preference"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+			defer app.Cleanup()
+
+			dropped := saveSession(t, app, 100)
+			kept := saveSession(t, app, 200)
+			person := savePerson(t, app, 1001)
+			saveEnrollment(t, app, 1001, 2, kept, "2025-01-01 08:00:00.000Z")
+			saveEnrollment(t, app, 1001, 32, dropped, moveEnrolledAt)
+			obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+			first := saveRequest(t, app, 1001, 100, lost)
+			second := saveRequest(t, app, 1001, 200, nil)
+
+			runReconcile(t, app)
+
+			assertProcessed(t, app, obr, "")
+			assertRequest(t, app, first, "declined", "session_mismatch")
+			assertRequest(t, app, second, "resolved", "exact_match")
+
+			setProcessed(t, app, obr, moveReadAfter)
+			runReconcile(t, app)
+			assertProcessed(t, app, obr, moveReadAfter)
+		})
+	}
+}
+
 // staffWork is every way a request becomes staff's own, over a request read from the parent form.
 func staffWork() map[string]map[string]any {
 	return map[string]map[string]any{

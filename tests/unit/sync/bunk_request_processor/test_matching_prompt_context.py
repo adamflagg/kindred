@@ -49,7 +49,12 @@ def _attendee(year: int, session_cm_id: int, session_name: str) -> Any:
     )
 
 
-def _pb(school: str = "Riverside Elementary", attendees: list[Any] | None = None, answer_year: int = YEAR) -> Any:
+def _pb(
+    school: str = "Riverside Elementary",
+    attendees: list[Any] | None = None,
+    answer_year: int = YEAR,
+    normalized_school: str = "",
+) -> Any:
     pilar = SimpleNamespace(
         cm_id=PILAR_BIRDSONG,
         first_name="Pilar",
@@ -57,6 +62,7 @@ def _pb(school: str = "Riverside Elementary", attendees: list[Any] | None = None
         preferred_name="",
         grade=5,
         school=school,
+        normalized_school=normalized_school,
         address_city="Oakland",
         normalized_congregation="Temple Example",
     )
@@ -150,6 +156,12 @@ class TestTheMatchingStep:
     @pytest.mark.asyncio
     async def test_is_told_the_campers_school(self) -> None:
         assert "\nSchool: Riverside Elementary\n" in await _matching_prompt(await _parse_request(_pb()))
+
+    @pytest.mark.asyncio
+    async def test_is_told_the_name_the_other_campers_carry(self) -> None:
+        """Candidates come with the cleaned name, so as typed the same school would read as two."""
+        pb = _pb(school="riverside elem.", normalized_school="Riverside Elementary")
+        assert "\nSchool: Riverside Elementary\n" in await _matching_prompt(await _parse_request(pb))
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("session_cm_id", [SESSION_2, SESSION_3])

@@ -10,6 +10,8 @@ This tests the missing functionality needed for self-reference first-name valida
             continue
         # Count same-first-name peers in same session"""
 
+from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -296,3 +298,47 @@ class TestSelfReferenceMetadataPopulation:
         )
 
         assert context is None
+
+
+class TestACamperWithMoreThanOneEnrollment:
+    """The index of a session's campers holds everyone in it, whatever else they are signed up for."""
+
+    SUMMER, SECOND_SUMMER, FAMILY_WEEKEND = 100, 200, 900
+
+    def _cache(self, *sessions: int, order: int = 1) -> TemporalNameCache:
+        """Tariq Castellanos (1002) is in these; Tariq Lomax (1001) asks from SUMMER."""
+        types = {self.SUMMER: "main", self.SECOND_SUMMER: "embedded", self.FAMILY_WEEKEND: "family"}
+        rows = [
+            SimpleNamespace(
+                person_id=1002,
+                status_id=9 if cm_id == self.SECOND_SUMMER else 2,
+                expand={"session": SimpleNamespace(cm_id=cm_id, session_type=types[cm_id])},
+            )
+            for cm_id in sessions
+        ][::order]
+        people = [
+            SimpleNamespace(cm_id=1001, first_name="Tariq", last_name="Lomax", grade=5),
+            SimpleNamespace(cm_id=1002, first_name="Tariq", last_name="Castellanos", grade=5),
+        ]
+        tables: dict[str, list[Any]] = {
+            "camp_sessions": [SimpleNamespace(cm_id=c, name=f"Session {c}", session_type=t) for c, t in types.items()],
+            "attendees": rows,
+            "persons": people,
+        }
+        pb = MagicMock()
+        pb.collection.side_effect = lambda name: SimpleNamespace(get_full_list=lambda **_: tables.get(name, []))
+        cache = TemporalNameCache(pb, year=2026)
+        cache.initialize()
+        return cache
+
+    @pytest.mark.parametrize("order", [1, -1])
+    @pytest.mark.parametrize("other", [FAMILY_WEEKEND, SECOND_SUMMER], ids=["a family weekend", "a cancelled session"])
+    def test_is_still_a_peer_in_the_summer_session(self, other: int, order: int) -> None:
+        cache = self._cache(self.SUMMER, other, order=order)
+        assert cache.count_session_peers_with_first_name(self.SUMMER, "Tariq", exclude_cm_id=1001) == 1
+
+    def test_someone_with_only_a_family_weekend_can_still_be_found_by_name(self) -> None:
+        """The index is all that changed: a friend not in any summer session must still be named, to say so."""
+        cache = self._cache(self.FAMILY_WEEKEND)
+        assert [p.cm_id for p in cache.find_by_name("Tariq", "Castellanos")] == [1002]
+        assert cache.count_session_peers_with_first_name(self.SUMMER, "Tariq", exclude_cm_id=1001) == 0

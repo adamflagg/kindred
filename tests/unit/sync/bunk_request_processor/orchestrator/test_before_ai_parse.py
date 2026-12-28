@@ -111,8 +111,9 @@ class TestBeforeAiParse:
         pipeline.assert_awaited_once()
 
 
-class TestClearingWaitsForTheModelCheck:
-    """A CSV re-upload clears the old requests first. A refused model must not leave them deleted."""
+class TestClearingWaitsForTheNewRequests:
+    """The old requests go right before the new ones are saved. A refused model, or an AI that is down, must not
+    leave them deleted."""
 
     @pytest.mark.asyncio
     async def test_a_failing_hook_clears_nothing(self, orchestrator: Any) -> None:
@@ -125,23 +126,27 @@ class TestClearingWaitsForTheModelCheck:
         clear.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_a_passing_hook_clears_before_the_pipeline(self, orchestrator: Any) -> None:
+    async def test_the_pipeline_is_handed_the_clearing_and_nothing_goes_before_it(self, orchestrator: Any) -> None:
         calls: list[str] = []
         hook = AsyncMock(side_effect=lambda: calls.append("hook"))
         clear = AsyncMock(side_effect=lambda _rows: calls.append("clear"))
 
-        async def pipeline(**_kwargs: Any) -> dict[str, Any]:
+        async def pipeline(*, before_save: Any, **_kwargs: Any) -> dict[str, Any]:
             calls.append("pipeline")
+            await before_save()
             return {"success": True, "statistics": {}}
 
         await _run(orchestrator, ([_parse_request()], []), hook, pipeline, clear=clear)
 
-        assert calls == ["hook", "clear", "pipeline"]
+        assert calls == ["hook", "pipeline", "clear"]
 
     @pytest.mark.asyncio
     async def test_a_dropdown_only_run_still_clears(self, orchestrator: Any) -> None:
         clear = AsyncMock()
-        pipeline = AsyncMock(return_value={"success": True, "statistics": {}})
+
+        async def pipeline(*, before_save: Any, **_kwargs: Any) -> dict[str, Any]:
+            await before_save()
+            return {"success": True, "statistics": {}}
 
         await _run(orchestrator, ([], [_dropdown_result()]), AsyncMock(), pipeline, clear=clear)
 

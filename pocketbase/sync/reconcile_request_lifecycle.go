@@ -18,7 +18,8 @@ import (
 // the session it is solving, so after a switch it:
 //   - declines the old session's requests as a session mismatch (never deletes);
 //   - clears `processed` on the answers that have no request in a session the
-//     camper is enrolled in, so process_requests reads them again;
+//     camper is enrolled in, or that lose one here which no such session has, so
+//     process_requests reads them again;
 //   - puts the declined requests back if the camper returns to that session,
 //     once any friend they name is there too.
 //
@@ -215,13 +216,16 @@ func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollment
 		return counts, fmt.Errorf("find requests: %w", err)
 	}
 
-	placed := map[string]bool{} // answers with a request in a session they are enrolled in
-	left := map[string]bool{}   // answers with a request only elsewhere; true if one was live until now
+	placed := map[string]bool{}         // answers with a request in a session they are enrolled in
+	placedRequests := map[string]bool{} // those requests, by requestKey
+	left := map[string]bool{}           // answers with a request only elsewhere; true if one was live until now
+	var declinedNow []*core.Record
 	for _, br := range stored {
 		field := br.GetString("source_field")
 		here := enrollments.has(cmID, br.GetInt("session_id"))
 		if here {
 			placed[field] = true
+			placedRequests[requestKey(br)] = true
 		} else if _, seen := left[field]; !seen {
 			left[field] = false
 		}
@@ -250,17 +254,33 @@ func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollment
 				counts.staffDeclined++
 			}
 			left[field] = true
+			declinedNow = append(declinedNow, br)
 		}
 	}
 
+	// One answer's requests can be in two sessions (session_to_count_in in shared/request_session.py),
+	// so one of them in place does not cover another that was just declined.
+	lost := map[string]bool{}
+	for _, br := range declinedNow {
+		if !placedRequests[requestKey(br)] {
+			lost[br.GetString("source_field")] = true
+		}
+	}
 	for field := range placed {
-		delete(left, field)
+		if !lost[field] {
+			delete(left, field)
+		}
 	}
 	if len(left) == 0 {
 		return counts, nil
 	}
 	counts.reread, err = markAnswersUnprocessed(app, cmID, year, left, enrollments[cmID].changedAt)
 	return counts, err
+}
+
+// requestKey is what one camper's request asks for, whichever session it is in.
+func requestKey(br *core.Record) string {
+	return fmt.Sprintf("%s|%s|%d", br.GetString("source_field"), br.GetString("request_type"), br.GetInt("requestee_id"))
 }
 
 // isStaffWork reports whether staff edited, made or merged the request by hand.

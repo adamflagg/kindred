@@ -19,6 +19,7 @@ from bunking.logging_config import get_logger
 from ...core.models import Person
 from ...shared import parse_date
 from ...shared.name_utils import normalize_name
+from ..repositories.session_repository import VALID_BUNKING_SESSION_TYPES
 
 logger = get_logger(__name__)
 
@@ -161,6 +162,7 @@ class TemporalNameCache:
                 }
             )
 
+            summer_sessions: dict[int, list[int]] = {}
             for attendee in attendees:
                 # Get person CM ID (field name may vary)
                 person_cm_id = getattr(attendee, "person_id", None) or getattr(attendee, "person_cm_id", None)
@@ -179,11 +181,19 @@ class TemporalNameCache:
                         session_cm_id, (session_cm_id, session_lookup.get(session_cm_id, f"Session {session_cm_id}"))
                     )
 
+                    # One row a person is kept below, of any status and session type: it only says who can be found
+                    # by name. Who is in a session is asked of every summer row, a waitlisted one included.
+                    in_summer = summer_sessions.setdefault(person_cm_id, [])
+                    is_summer = getattr(session_data, "session_type", None) in VALID_BUNKING_SESSION_TYPES
+                    if is_summer and session_cm_id not in in_summer:
+                        in_summer.append(session_cm_id)
+
                     self._attendees_with_sessions[person_cm_id] = {
                         "session_cm_id": session_cm_id,
                         "session_name": session_lookup.get(session_cm_id, f"Session {session_cm_id}"),
                         "parent_session_id": parent_id,
                         "parent_session_name": parent_name,
+                        "summer_session_cm_ids": in_summer,
                     }
 
             self._stats["attendees_loaded"] = len(self._attendees_with_sessions)
@@ -620,11 +630,9 @@ class TemporalNameCache:
         self._session_to_persons = {}
 
         for person_cm_id, session_info in self._attendees_with_sessions.items():
-            session_cm_id = session_info.get("session_cm_id")
-            if session_cm_id:
-                if session_cm_id not in self._session_to_persons:
-                    self._session_to_persons[session_cm_id] = []
-                self._session_to_persons[session_cm_id].append(person_cm_id)
+            for session_cm_id in session_info.get("summer_session_cm_ids") or [session_info.get("session_cm_id")]:
+                if session_cm_id:
+                    self._session_to_persons.setdefault(session_cm_id, []).append(person_cm_id)
 
         logger.debug(f"Built session→persons index: {len(self._session_to_persons)} sessions")
 
