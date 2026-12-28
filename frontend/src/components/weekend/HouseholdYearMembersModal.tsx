@@ -12,8 +12,8 @@
  *
  * ★ AND PER WEEKEND, WHERE THE YEAR HAD MORE THAN ONE (kindred#2393, owner
  * ruling 2026-08-18). A journey row is a household-YEAR, so a family that
- * booked two of a season's weekends collapsed into one merged list: 64 of
- * 5,438 journey household-years are multi-weekend and 7 of those 64 carry a
+ * booked two of a season's weekends collapsed into one merged list: about one
+ * journey household-year in a hundred is multi-weekend, and some of those carry a
  * child who did not attend every weekend, which means the merged list
  * overstates at least one weekend's party. The tab strip is what lets a staff
  * member see one weekend's party at a time.

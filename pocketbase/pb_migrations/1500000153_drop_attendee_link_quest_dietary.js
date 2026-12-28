@@ -18,10 +18,11 @@
  * anyone would ask it, however it was chosen. Making the pick deterministic
  * would have produced a stably-wrong link, which is a subtler trap than an
  * absent one: it stops looking suspicious. Measured on the production snapshot:
- *   quest_registrations  679 rows, 125 pointed at a non-enrolled attendee,
- *                        71 of those discarded an enrolled candidate
- *   camper_dietary     9,531 rows, 2,641 non-enrolled, 530 discarded an
+ *   quest_registrations  almost a fifth of the rows pointed at a non-enrolled
+ *                        attendee; more than half of those discarded an
  *                        enrolled candidate
+ *   camper_dietary       more than a quarter of the rows were non-enrolled;
+ *                        about a fifth of those discarded an enrolled candidate
  *
  * cascadeDelete: true MADE IT A DATA-LOSS VECTOR, NOT JUST A BAD POINTER.
  * The relation carried cascadeDelete, and `AttendeesSync.deleteOrphans` really
@@ -45,7 +46,7 @@
  * did two jobs; only the relation is going. A person with values but no
  * attendees row for the year is still excluded, because widening these tables
  * is a different decision from un-breaking their links. It matters most for
- * dietary: 19-35 people per year (2024-2026) hold Family Medical-* values with
+ * dietary: a few dozen people a year (2024-2026) hold Family Medical-* values with
  * no attendees row, and whether they belong here is kindred#2306's question.
  * For Quest the filter currently admits everyone (0 such people 2024-2026).
  *

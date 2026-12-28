@@ -163,7 +163,7 @@ describe('MapUnitPopover — one room', () => {
 
   it('names the occupant by its attending adults, not a mismatched salutation', () => {
     // kindred#2084: `display_name` is CampMinder's mailing_title, which
-    // disagreed with the real attending-adult list on 26.7% of 2026's
+    // disagreed with the real attending-adult list on about a quarter of 2026's
     // rostered households. This reuses FamilyCard's own construction
     // (`householdIdentity.ts`) instead of the salutation.
     const johnson = party('Mr. and Mrs. Johnson')
@@ -437,10 +437,10 @@ describe('MapUnitPopover — one room', () => {
  *
  * `mapModel` builds from `buildBoard`, so a COMBINED CONTAINER is a map slot —
  * and a container's own registry row is the one row whose amenity columns are
- * meaningless. Measured over the five containers ever drawn combined in 2026:
- * three report no power against `power_coverage: 'all'`, three report no AC
+ * meaningless. Measured over the few containers ever drawn combined in 2026:
+ * most report no power against `power_coverage: 'all'`, most report no AC
  * with AC-bearing rooms, one reports no fridge against `fridge_coverage:
- * 'all'`, and all five reported no bathroom before the resolver landed.
+ * 'all'`, and all of them reported no bathroom before the resolver landed.
  *
  * The same component already graded NEEDS off the resolved fields, through
  * `partyAttention`, so this list disagreed with the red line printed two
@@ -469,7 +469,7 @@ describe('MapUnitPopover — amenities, off the resolved coverages', () => {
 
   it('reads the bathroom the SERVER resolved onto a container, not the container row', () => {
     // `_resolve_bathroom` fills a container's own `bathroom` from its leaves,
-    // and 8 of the 15 production containers moved from `none` to `private`
+    // and about half of the production containers moved from `none` to `private`
     // when it landed. Nothing here re-derives it; the field is already right.
     render(
       <MapUnitPopover

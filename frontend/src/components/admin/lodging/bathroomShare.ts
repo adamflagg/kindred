@@ -52,8 +52,8 @@ export function storedPeerIds(
  *
  * `directChildren` matches on `parent_unit` (the PocketBase record id, not
  * `parent_code`), which is the list the question is actually about — every
- * one of the ten production groups is confined to one parent, and nine of
- * them already cover every sibling under it. So an EMPTY result is the
+ * production group is confined to one parent, and nearly all of them
+ * already cover every sibling under it. So an EMPTY result is the
  * ordinary case, not an edge case, and the caller renders a disabled picker
  * rather than hiding the control.
  *
@@ -129,7 +129,7 @@ export function resolveShareGroupId(
  * payload, which is the write that already existed.
  *
  * Returns [] whenever nothing changed, which is the overwhelmingly common
- * case: nine of the ten production groups are complete, so an ordinary edit
+ * case: nearly every production group is complete, so an ordinary edit
  * to a name or a bed count still costs exactly one write.
  */
 export function sharePeerWrites(

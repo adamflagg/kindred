@@ -633,8 +633,8 @@ func (s *PersonsSync) processPerson(
 		// because they have never been a camper. Returning here without tracking
 		// left their stored row untracked, and the sweep reads untracked as
 		// "CampMinder no longer returns this person" and deletes it. That is the
-		// opposite of what the run observed: it saw them. 26 staff a night, every
-		// night, each delete blanking staff.person as it went.
+		// opposite of what the run observed: it saw them. It happened every night,
+		// each delete blanking staff.person as it went.
 		//
 		// Skipped stays as it was, deliberately: no row was written, and that is
 		// what Skipped counts. Skipped and orphaned are different facts, and this
@@ -1038,7 +1038,7 @@ func (s *PersonsSync) extractGrade(camperDetails map[string]any) (grade int, gra
 // order, when extracting a person's hometown (kindred#2777).
 //
 // Owner ruling 2026-09-23: an adult (21+, CampMinder's age) most likely lives
-// away from their childhood home — 2 of 4 adult weekend guests measured with
+// away from their childhood home — some adult weekend guests measured with
 // a childhood household on file are former campers in their late twenties
 // whose childhood household is still their parents' home in another city, so
 // their own household (PrincipalHousehold) is tried first. Anyone under 21,

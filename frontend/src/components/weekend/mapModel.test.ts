@@ -501,8 +501,8 @@ describe('countMapUnits', () => {
  * name happened to sit, a few pixels from its neighbour's.
  *
  * Resolution is READ-TIME and the stored values are untouched (question 2,
- * defaulted): all 118 production units carry a coordinate, so a migration
- * would destroy 103 real staff-owned values to rescue nothing.
+ * defaulted): every production unit carries a coordinate, so a migration
+ * would destroy real staff-owned values to rescue nothing.
  *
  * The grain is the ROOT, walked all the way up — `mapBuildingKey` in
  * `unitLevel.ts`. Question 4 originally defaulted to the immediate parent, to
@@ -571,7 +571,7 @@ describe('buildMapModel — one pin per building (kindred#2440)', () => {
   })
 
   /**
-   * 79 pin sites, not 86. Question 4 was RE-RULED by the owner on 2026-08-30:
+   * Question 4 was RE-RULED by the owner on 2026-08-30:
    * the map's grain is the ROOT, always — so a drawn container rolls up like
    * any room, and a combined half draws on its house.
    */
@@ -670,7 +670,7 @@ describe('buildMapModel — one pin per building (kindred#2440)', () => {
   /**
    * Read-time resolution must never LOSE a pin that exists today. An
    * unpositioned building with positioned rooms is not reachable on the 2026
-   * registry — all 118 units carry a coordinate — but falling back to the
+   * registry — every unit carries a coordinate — but falling back to the
    * room's own point is what keeps that true of every registry.
    */
   it('falls back to a positioned HALF before the room`s own point', () => {

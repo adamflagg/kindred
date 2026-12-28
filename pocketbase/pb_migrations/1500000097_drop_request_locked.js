@@ -7,7 +7,7 @@
  * creating UI traps when sync paths transitioned rows out of staff-blessed
  * state without clearing the lock.
  *
- * Existing rows with request_locked=true (~35 in prod at migration time)
+ * Existing rows with request_locked=true (few in prod at migration time)
  * lose the bit; staff edits and approvals continue to persist via status,
  * disposition_reason, and requestee_id.
  */

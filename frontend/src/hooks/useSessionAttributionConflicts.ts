@@ -31,7 +31,7 @@
  * The cost is bounded and was checked before choosing it: `build_conflicts`
  * answers an EMPTY QUEUE — the normal state for most of the year — in exactly
  * one read, and reads once per candidate WEEKEND rather than once per queue
- * row, so the eight live 2026 rows cost a handful of session-scoped reads.
+ * row, so the live 2026 rows cost a handful of session-scoped reads.
  * `gcTime: 0` matters for the board's modal: keeping the answer would show the
  * second open a verdict computed before the first one's confirm.
  *

@@ -6,17 +6,17 @@
  * defect this file exists to prevent. Measured on the production snapshot
  * 2026-08-09:
  *
- * 1. 2022-2025 carry housing history; 423 households are placed in two or
+ * 1. 2022-2025 carry housing history; many households are placed in two or
  *    more of those four years.
- * 2. 2017-2021 carry 1,433 family registrations and ZERO cabin assignments,
+ * 2. 2017-2021 carry family registrations and ZERO cabin assignments,
  *    so a blank there is a gap in the RECORD — "housing unknown", never
  *    "attended, unplaced".
- * 3. 2026 is ~16% placed, so a blank there is a genuine to-do — "not yet
+ * 3. Most of 2026 is not placed yet, so a blank there is a genuine to-do — "not yet
  *    placed". Keeping those two strings distinct IS the point.
- * 4. 2020 has 1,264 family attendee rows and not one enrolled: the season was
+ * 4. 2020 has family attendee rows and not one enrolled: the season was
  *    cancelled.
- * 5. 2021 has no family attendee rows at all despite 247 registrations, while
- *    `family_camp_adults` carries 647 rows across 351 households — so 2021
+ * 5. 2021 has no family attendee rows at all although it has registrations, while
+ *    `family_camp_adults` carries rows for its households — so 2021
  *    shows adults and no children, and must not read as a childless family.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -351,8 +351,8 @@ describe('a party with no household', () => {
  * language."* The server does the resolving — `cabin_name` is already the
  * unit's present-day registry name and `cabin_name_raw` is what staff typed
  * that season. What this surface owes is the provenance, and only where the
- * two disagree: 716 of 1,861 rows on the production snapshot, and 1,145 where
- * showing it would be noise.
+ * two disagree: well over a third of the rows on the production snapshot. On
+ * the rest, showing it would be noise.
  */
 describe('the raw staff-written string, as provenance', () => {
   it('offers what staff wrote when it disagrees with the registry name', () => {
@@ -429,13 +429,13 @@ describe('the raw staff-written string, as provenance', () => {
  * WHICH WEEKENDS the household attended in a year (kindred#2393).
  *
  * A journey row is a YEAR, and until now the panel never said which of a
- * season's six-to-ten family weekends the year was. 64 of 5,438 journey
- * household-years (1.2%) are multi-weekend — the denominator being every
+ * season's family weekends the year was. Only about one journey
+ * household-year in a hundred is multi-weekend — the denominator being every
  * traced household-year, the union of the three reads the journey issues,
  * over all years with `year > 0`.
  *
  * ⚠️ ONE CABIN, RENDERED ONCE. The year holds exactly one cabin string and
- * repeating it against each weekend is the fan-out that manufactured 12 of 17
+ * repeating it against each weekend is the fan-out that manufactured most of the
  * false multi-family occupancies in the phase-C shareability analysis. The
  * owner's 2026-08-18 ruling also DROPPED the "cabin recorded for the year"
  * note — staff know CampMinder overwrites the source value, and the note
@@ -469,7 +469,7 @@ describe('the weekend line', () => {
     // guarantee that survives is that nothing is abbreviated by GUESS: a name
     // outside the map prints in full. Initials-by-rule gave both "Spring
     // Family Camp" and "Summer Family Camp" the label `SFC` and read "Fall
-    // Family Camp II" back as `FFCI`, on 891 of 3,040 single-weekend
+    // Family Camp II" back as `FFCI`, on almost a third of single-weekend
     // household-years. See `weekendNames.test.ts` for the season sweep.
     show([_row({ year: 2025, sessions: [RSC] })])
 
@@ -503,7 +503,7 @@ describe('the weekend line', () => {
   })
 
   it('leaves the weekends blank when none is knowable', () => {
-    // 2021 has no family attendee rows despite 247 registrations, and the
+    // 2021 has no family attendee rows although it has registrations, and the
     // pre-kindred#2420 payload shape did not expand the session relation
     // either. Empty is "not knowable", so the line says nothing.
     show([_row({ year: 2021, sessions: [] })])

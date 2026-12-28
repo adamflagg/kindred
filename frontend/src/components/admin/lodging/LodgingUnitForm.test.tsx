@@ -861,9 +861,10 @@ describe('LodgingUnitForm — capacity flag', () => {
   })
 
   it('never shows the sheet capacity, which is not a corroborating number', () => {
-    // The Master Housing `Capacity` column agrees with the bed count on only
-    // 42 of the 88 units carrying both, and sits BELOW the physical bed count
-    // on 33 — thirty at exactly -1, with no cause derivable from the beds.
+    // The Master Housing `Capacity` column agrees with the bed count on fewer
+    // than half of the units carrying both, and sits BELOW the physical bed count
+    // on more than a third — nearly all at exactly -1, with no cause derivable
+    // from the beds.
     // Half the conflicts this flag raises are themselves ±1, so showing a
     // column with ±1 systematic noise beside them would lend a confidence it
     // has not earned.
@@ -1088,7 +1089,7 @@ describe('LodgingUnitForm — fields staff have no use for', () => {
    * view of BUILDINGS and a room draws at its building's point — so the
    * container is now the only thing whose coordinate the map reads, and the
    * room's own is inert. Leaving the old gate would have left the pin editable
-   * NOWHERE for the twelve buildings that carry a room's pin, while still
+   * NOWHERE for the buildings that carry a room's pin, while still
    * offering each of those rooms a control that saves and moves nothing.
    */
   it('offers the pin to a ROOT unit, which is what the map draws on', () => {
@@ -1699,7 +1700,7 @@ describe('LodgingUnitForm — a bathroom share is named in rooms', () => {
   })
 
   it('disables the add picker when every other room is already listed', () => {
-    // Nine of the ten production groups are in exactly this state, so it is
+    // Nearly every production group is in exactly this state, so it is
     // the ordinary rendering of this control, not an edge case.
     const one = grouped(ROOM_ONE, 'hh-hall')
     renderRoom(one, [HOUSE, one, grouped(ROOM_TWO, 'hh-hall')])

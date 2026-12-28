@@ -201,7 +201,7 @@ describe('useUnitAvailability', () => {
   })
 
   it('names only the unit being written, so one card waits and the rest do not', async () => {
-    // A bare `isPending` would disable the control on all 81 cards while one
+    // A bare `isPending` would disable the control on every card while one
     // cabin is being held.
     let release: (value: unknown) => void = () => undefined
     setUnitAvailability.mockReturnValue(

@@ -414,8 +414,8 @@ func (s *StaffApplicationsSync) loadPersonCustomValues(
 	unmappedCounts := make(map[string]int)
 	// gatedPeople tracks the staff-row gate drops by PERSON, not by value
 	// (kindred#2277). A person who substantially completed the App-*
-	// onboarding form (production: 11-26 fields, mean 15.8) would otherwise
-	// inflate a single dropped record into a dozen-plus Stats.Skipped
+	// onboarding form (production: well over a dozen fields on average) would
+	// otherwise inflate a single dropped record into a dozen-plus Stats.Skipped
 	// increments. gatedValues is the companion value-level count, which
 	// lands on Stats.SkippedValues alongside the unmapped-field discards
 	// below -- the record itself was never created either way, but knowing

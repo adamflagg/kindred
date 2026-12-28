@@ -37,8 +37,8 @@
  * ⚠️ THE ONE NARROW SURVIVOR OF THAT CUT IS NOW STRUCK TOO. A second party in
  * a unit classified `single_party` was a CHIP in the card's badge row
  * (`unitBadges.ts`'s `sharingConflictBadge`), on a channel of its own —
- * kindred#2072 removed it, because it never fired: all 23 room-sharing cards
- * in the registry are classified `shareable`.
+ * kindred#2072 removed it, because it never fired: every room-sharing card
+ * in the registry is classified `shareable`.
  *
  * So the board now marks a shared space in NO way at all, deliberately, and
  * this table is the place a future session would most naturally put one back.

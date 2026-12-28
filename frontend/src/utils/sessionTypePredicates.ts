@@ -91,8 +91,8 @@ export const CAMPER_DETAIL_TYPES = [
  * History: originally excluded family camp too (mirroring the All Campers
  * page and metrics) because family rows made the journey noisy for
  * multi-session staff kids. That exclusion was REVERSED for the journey set
- * as of #2113: measured against production it was hiding ~45% of enrolled
- * attendance and left the journey completely blank for over a thousand
+ * as of #2113: measured against production it was hiding almost half of enrolled
+ * attendance and left the journey completely blank for many
  * people in some years (2018/2023/2024), with no offsetting benefit — the
  * "no year floor" in fetchCamperJourney already meant summer/teen history
  * back to 2017 was reachable, so the gap was pure data loss, not curation.
@@ -108,7 +108,7 @@ export const CAMPER_JOURNEY_TYPES = Array.from(
  * excludes 'adult' and 'family_adult' (Adult Reg, kindred#3213): a parent only
  * ever has adult-program rows, so excluding them is what keeps parents out of a
  * child's Siblings panel without the old `grade > 0` heuristic (which also
- * hid 236 family-camp preschoolers).
+ * hid many family-camp preschoolers).
  */
 export const KID_PROGRAM_TYPES = [
   'main',

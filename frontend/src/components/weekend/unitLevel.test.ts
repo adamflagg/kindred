@@ -221,10 +221,10 @@ describe("wholeBuildingHeld — #2008's placement marker", () => {
   })
 
   it('is false for a standalone room with no registry parent — a single room is not a "building"', () => {
-    // 71 of the 103 production leaf units have no parent at all (2026
+    // Most production leaf units have no parent at all (2026
     // measurement). Without this exclusion, every one of those placements
     // would trivially "cover" its own one-room group and the marker would
-    // fire on most single-room placements instead of the ~15/year genuine
+    // fire on most single-room placements instead of the much rarer genuine
     // whole-building holds.
     const solo = u({ code: 'solo' })
     expect(wholeBuildingHeld(new Set(['solo']), [solo])).toBe(false)
@@ -311,8 +311,8 @@ describe("buildingsSpanned — #2009's distinct-building count", () => {
  * immediate-parent grain for one physical building — and, once #2440's Q3
  * barrier forbade cross-building merges, three marks that could never blob
  * back together at any zoom. Two other roots behave the same way at four
- * rooms and two marks each. Root grain takes the registry from 86 pin sites
- * to 79. The buildings are named in kindred#2440, not here — spec 3.8, the
+ * rooms and two marks each. Root grain leaves the registry fewer pin sites.
+ * The buildings are named in kindred#2440, not here — spec 3.8, the
  * registry is data, not code.
  */
 describe('mapBuildingKey — the ROOT grain the map draws on (kindred#2440)', () => {

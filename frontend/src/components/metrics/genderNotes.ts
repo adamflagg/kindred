@@ -36,7 +36,7 @@ export function groupCounts(by: Readonly<Record<string, number>>): Record<string
 export interface SeasonFallback {
   readonly season: number
   readonly count: number
-  /** The season's campers, for "798 of 1,139". */
+  /** The season's campers, for "620 of 1,000". */
   readonly of?: number
 }
 

@@ -196,7 +196,7 @@ describe('parentCandidates — scoped to the area', () => {
 
   it('offers only containers in the same area', () => {
     // A room's building is on the same patch of ground as the room. Every one
-    // of the 28 parent/child pairs on site is same-area, so an out-of-area
+    // parent/child pair on site is same-area, so an out-of-area
     // container in the picker is never the answer — it is only a chance to
     // parent a cabin to a building across camp by mis-clicking.
     const units = [
@@ -241,9 +241,9 @@ describe('flattenUnitTree', () => {
   // #2082: the lodging table renders in TREE order — a parent's row
   // immediately followed by its own subtree — so the depth used for the
   // indent has to come from walking `parent_unit`, not from `!== ''`.
-  // Measured on production: 79 roots / 21 at depth 1 / 18 at depth 2, and
-  // three containers hold container children, so a one-level model would
-  // put 18 of 118 rows at the wrong depth.
+  // Measured on production: most units are roots, some sit at depth 1 and some
+  // at depth 2, and a few containers hold container children, so a one-level
+  // model would put every depth-2 row at the wrong depth.
   it('computes depth from a parent_unit walk, not from merely having a parent', () => {
     const units = [
       unit({ id: 'building', is_container: true }),

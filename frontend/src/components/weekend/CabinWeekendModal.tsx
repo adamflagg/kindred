@@ -107,7 +107,7 @@ export function CabinWeekendModal({
            * language about the best guess, because the only signal behind it
            * was `AttributeSession`'s `last_updated` heuristic — and the 2026
            * snapshot shows that heuristic has no per-household resolution at
-           * all: 136 cabin values, seven distinct `last_updated` days, 83% of
+           * all: the cabin values share a few distinct `last_updated` days, most of
            * them on two. §12.8 supplies the board comparison that was missing,
            * so the explanation can now say what the guess is made of instead
            * of hedging around it.

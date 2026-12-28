@@ -145,10 +145,10 @@ function offers(coverage: LodgingUnitRow['power_coverage']): boolean {
  * ⚠️ THIS LIST USED TO READ SIX RAW COLUMNS AND ZERO RESOLVED ONES, WHICH IS
  * WRONG HERE SPECIFICALLY BECAUSE `mapModel` BUILDS FROM `buildBoard`: a
  * COMBINED CONTAINER is a map slot, and a container's own row is the one row
- * whose amenity columns mean nothing. Measured over the five containers ever
- * drawn combined in 2026 — three reported no power against
- * `power_coverage: 'all'`, three no AC with AC-bearing rooms, one no fridge
- * against `fridge_coverage: 'all'`, and all five no bathroom.
+ * whose amenity columns mean nothing. Measured over the few containers ever
+ * drawn combined in 2026 — most reported no power against
+ * `power_coverage: 'all'`, most no AC with AC-bearing rooms, one no fridge
+ * against `fridge_coverage: 'all'`, and all of them no bathroom.
  *
  * The same component grades NEEDS off the resolved coverages, through
  * `partyAttention`, so this list disagreed with the red unmet line printed two
@@ -170,7 +170,7 @@ function Amenities({ unit }: { unit: MapUnit['unit'] }): ReactNode {
   // two parties split; walking to a bathhouse records as `none`.
   //
   // The field itself is now RESOLVED IN PLACE for a container — `_resolve_
-  // bathroom` fills it from the leaves, and 8 of the 15 production containers
+  // bathroom` fills it from the leaves, and about half of the production containers
   // moved from `none` to `private` when it landed — so this reads the same
   // property name it always did and gets a different, correct answer.
   const bathroom = unit.bathroom ?? 'unknown'
@@ -430,7 +430,7 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
             discounts a child under 18 months, so `partySpots` is spots
             consumed, not a raw headcount. Still a hint rather than a
             verdict, because the adult list is a five-slot
-            scrape staff transpose by hand and 16–22 households a year carry
+            scrape staff transpose by hand and some households every year carry
             adults it never receives (#1925's accepted cost) — the error now
             runs in both directions instead of only high. Shown only against a
             capacity that exists; "3 of unknown" says nothing.

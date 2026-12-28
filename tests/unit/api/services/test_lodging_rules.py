@@ -187,8 +187,8 @@ class TestEffectiveBathroom:
 
 
 class TestContainerBathroom:
-    """kindred#2022's second gap. All 15 registry containers store
-    bathroom = "none" on their own row -- a building is not a room -- which
+    """kindred#2022's second gap. Every registry container stores
+    bathroom = "none" on its own row -- a building is not a room -- which
     short-circuits `effective_bathroom`'s exclusivity branch before it ever
     runs. A party that books the whole container needs the container's input
     substituted from its leaves instead. This is that substitution, kept
@@ -260,9 +260,9 @@ class TestAmenityCoverage:
     """kindred#1912. A container's stored amenity flags describe the
     CONTAINER, not its rooms -- the same shape as the settled
     "a container's `sleeps` is a delta" ruling, on a different column. In the
-    2026 registry twelve of the fourteen family-pool containers record
+    2026 registry most family-pool containers record
     `has_power = 0` while every leaf beneath them has power, so reading a
-    container's own flag marks twelve entirely-powered buildings unpowered.
+    container's own flag marks entirely-powered buildings unpowered.
 
     The grain is three-valued rather than boolean because both boolean
     policies fall out of it for free (`OR == state != "none"`,
@@ -331,7 +331,7 @@ class TestRampCoverageIsDeleted:
     measurement lives in ONE place: `docs/reference/lodging-registry.md`
     § "Step-free grades from `is_accessible`".
 
-    `has_ramp` itself STAYS STORED (no destructive migration over 14 real staff
+    `has_ramp` itself STAYS STORED (no destructive migration over real staff
     assessments); nothing reads it into a verdict any more.
     """
 
@@ -383,10 +383,10 @@ class TestRequestTextSourceRegistry:
     panel's block order is a property of the rule layer, not of whichever
     order PocketBase happened to page the rows back in.
 
-    Measured on `pocketbase/pb_data/data-prod.db`, denominator 479 households
-    rostered into a 2026 family-camp registration:
-    `COVID-19 Bunking Requests` 238, `Share Bunk With` 234, `Shared-request`
-    114, `BunkingNotes Notes` 111, `Internal Bunk Notes` 10.
+    Measured on `pocketbase/pb_data/data-prod.db` over the households
+    rostered into a 2026 family-camp registration: about half carry
+    `COVID-19 Bunking Requests` and about half `Share Bunk With`, about a
+    quarter `Shared-request` and `BunkingNotes Notes`, a few `Internal Bunk Notes`.
     `FAM CAMP-Share Comments` is 0 for 2026 and is carried anyway -- it is one
     of the three fields the Go ingest already joins into `request_text`
     (2024-2025 only), so dropping it here would lose those years' text.
@@ -395,9 +395,9 @@ class TestRequestTextSourceRegistry:
     def test_the_registry_order_is_what_staff_asked_for(self) -> None:
         """kindred#2476: `Share Bunk With` moves from position 2 to position 6
         by owner ruling, NOT by measuring the columns. On 2026 family-camp
-        households it is the SECOND MOST POPULATED of the six blocks (234 of
-        479) -- ahead of `Shared-request` (114) and `FAM CAMP-Share Comments`
-        (0) -- yet staff put it last. The order is what staff asked for; it
+        households it is the SECOND MOST POPULATED of the six blocks -- ahead
+        of `Shared-request` and `FAM CAMP-Share Comments` (none at all)
+        -- yet staff put it last. The order is what staff asked for; it
         must not be re-derived from volume (or from authorship -- see the
         next test) by a later reader who measures the columns and "corrects"
         it back."""
@@ -431,7 +431,7 @@ class TestRequestTextSourceRegistry:
         assert authorship == ["family", "family", "family", "staff", "staff", "family"]
 
     def test_the_two_staff_authored_fields_are_the_bunking_csv_notes(self) -> None:
-        """All 34 `BunkingNotes` values end in an inline staff signature and
+        """Every `BunkingNotes` value ends in an inline staff signature and
         timestamp; no parent-authored field does."""
         staff = {source.label for source in REQUEST_TEXT_SOURCES if source.authorship == "staff"}
         assert staff == {"BunkingNotes Notes", "Internal Bunk Notes"}
@@ -449,12 +449,12 @@ class TestRequestTextSourceRegistry:
     def test_socialize_with_is_not_free_text_and_is_absent(self) -> None:
         """`RetParent-Socializewithbest` has exactly two distinct values in
         2026, both 40 characters, and `requestBucket.ts` already classes it
-        immaterial. 107 rostered households carry one."""
+        immaterial. Many rostered households carry one."""
         assert "RetParent-Socializewithbest" not in BUNKING_CSV_REQUEST_TEXT_FIELDS.values()
         assert "socialize_with" not in BUNKING_CSV_REQUEST_TEXT_FIELDS
 
     def test_the_sixth_candidate_field_is_deliberately_excluded(self) -> None:
-        """`Do Not Share Bunk With` (3 rostered households) travels the same
+        """`Do Not Share Bunk With` (very few rostered households) travels the same
         code path, and the 2026-08-17 owner ruling did not name it. Silence is
         not a yes -- adding it is one line here plus one entry below."""
         assert "Do Not Share Bunk With" not in [source.label for source in REQUEST_TEXT_SOURCES]
@@ -528,8 +528,8 @@ class TestHousingNameResolver:
 
     def test_an_alias_is_windowed_at_the_rows_own_year_not_the_registry_year(self) -> None:
         """`valid_to_year = 2024` is correct for the years it covers. Windowing
-        every alias at the registry's loaded year would discard it -- 1,792 of
-        1,861 rows instead of 1,841 on the production snapshot.
+        every alias at the registry's loaded year would discard it, and a few
+        percent of the rows on the production snapshot with it.
         """
         resolver = HousingNameResolver.build(
             [_unit("u1", "meadow-1", "Meadow House 1")],
@@ -556,7 +556,7 @@ class TestHousingNameResolver:
         assert resolver.display_name("Cedar 1and2", 2023) == "Cedar Lodge"
 
     def test_members_with_no_shared_parent_join_rather_than_inventing_one(self) -> None:
-        """No production row reaches this branch -- all seven in-use
+        """No production row reaches this branch -- all the in-use
         multi-member aliases share one parent -- but the rule stays total.
         """
         resolver = HousingNameResolver.build(
@@ -593,7 +593,7 @@ class TestHousingNameResolver:
         assert resolver.display_name("Cedar 1and2", 2023) == "Cedar 1and2"
 
     def test_an_unresolvable_string_renders_unchanged(self) -> None:
-        """Three of the 88 distinct strings name a unit FAMILY and not a unit
+        """A few of the distinct strings name a unit FAMILY and not a unit
         (kindred#2392). What staff wrote is better than nothing.
         """
         resolver = HousingNameResolver.build([_unit("u1", "cedar-1", "Cedar Lodge 1")], [])
@@ -677,7 +677,7 @@ class TestWriteInDemand:
     a numerator must never state a headcount nobody wrote down -- that is the
     whole reason the em dash exists.
 
-    They differ on every production row today: all 24 are unsized.
+    They differ on every production row today: every one is unsized.
     """
 
     def test_no_covers_is_no_demand(self) -> None:

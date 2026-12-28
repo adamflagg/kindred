@@ -1,8 +1,8 @@
 /**
  * The rule is DIRECTION, not magnitude, and the silent cases are the point.
  *
- * Flagging every disagreement fires on 49 of 92 derivable rows, 37 of them
- * structural noise. These assert the four silences that get it down to 27 —
+ * Flagging every disagreement fires on more than half of the derivable rows,
+ * most of it structural noise. These assert the four silences that cut it down —
  * under-derived, exact, confirmed, container — because each one deleted is a
  * badge on a row nobody needed to look at, and a wall of badges is read as
  * decoration.
@@ -27,7 +27,7 @@ const TWO_BUNKS: BedInventory = [{ type: 'twin_bunk', count: 2 }] // derives 4
 
 describe('capacityFlag — silence', () => {
   it('says nothing when there is no bed inventory to derive from', () => {
-    // 21 units are null here: 7 tents with a blank sheet cell, and 4 whose
+    // Some units are null here: tents with a blank sheet cell, and a few whose
     // cells name rooms rather than beds. Nobody has surveyed them, so an
     // "empty" badge would be a claim the data does not support.
     expect(capacityFlag(input({ beds: [], sleeps: '6' })).kind).toBe('silent')
@@ -64,8 +64,8 @@ describe('capacityFlag — silence', () => {
     // The only container carrying beds holds JUST the shared living-room
     // futon; its four child rooms carry their own. Its derived capacity is not
     // the building's, so comparing it to a whole-house `sleeps` compares two
-    // different buildings. Excluding containers is also what takes the
-    // conflict count from 13 to the agreed 12.
+    // different buildings. Excluding containers is also what takes that one
+    // row out of the conflicts.
     const container = input({ beds: [{ type: 'futon', count: 1 }], sleeps: '7', isContainer: true })
     expect(capacityFlag(container).kind).toBe('silent')
   })
@@ -100,7 +100,7 @@ describe('capacityFlag — conflict', () => {
     // Half the real conflicts are exactly +1, and a +1 usually just means a
     // family doubled up — the sum counts a queen as 2 and cannot count two
     // children in one twin. That is a reason to word the copy as a question,
-    // NOT a reason for a "+1 is fine" rule that hides six of the twelve.
+    // NOT a reason for a "+1 is fine" rule that hides half of them.
     expect(capacityFlag(input({ beds: TWO_BUNKS, sleeps: '5' }))).toEqual({
       kind: 'conflict',
       derived: 4,

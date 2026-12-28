@@ -10,8 +10,8 @@
  * does not apply and nothing about the orphan sweep moves with it.
  *
  * WHY IT EXISTS. These three tables are derived from CUSTOM VALUES -- a form a
- * family filled in -- and filling the form is not attending. Between 46 and 89
- * households a year hold family-camp rows with nobody enrolled, and until now
+ * family filled in -- and filling the form is not attending. Every year dozens of
+ * households hold family-camp rows with nobody enrolled, and until now
  * nothing downstream could tell them from a household that came. A family
  * waitlisted for a weekend, whose child went to summer camp instead, renders in
  * the household journey as an ordinary family-camp year.
@@ -27,7 +27,7 @@
  *   none_on_file   -- no family-weekend attendee row at all for the year.
  *
  * `none_on_file` is deliberately NOT spelled `none`. CampMinder has an occupied
- * status of that name -- 409 weekend attendee rows carry it -- so reusing it
+ * status of that name -- hundreds of weekend attendee rows carry it -- so reusing it
  * would collapse "we hold a row and it says none" into "we hold no row", which
  * are different facts about a household.
  *
@@ -49,9 +49,10 @@
  *
  * ~~ORIGINAL (superseded):~~ ADULT WEEKENDS COUNT. An adult weekend is a
  * family-camp weekend; it differs only in enrolling the parent directly rather
- * than their children. Measured on the production snapshot for 2026, 89 of 480
- * household-journey rows are badged "No enrollment" today and 33 of those
- * households DID enroll -- on a session typed `adult`. A derivation filtering
+ * than their children. Measured on the production snapshot for 2026, almost a
+ * fifth of household-journey rows are badged "No enrollment" today and more than
+ * a third of those households DID enroll -- on a session typed `adult`. A
+ * derivation filtering
  * `session_type = "family"` alone would carry that error into the column.
  *
  * NOT REQUIRED, on purpose. The column populates from family_camp_derived, one

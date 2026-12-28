@@ -55,7 +55,7 @@ describe('AMENITY_FLAGS', () => {
   })
 
   it('accounts for every boolean amenity lodging_units carries — 17, not 9', () => {
-    // Pinned against production (year 2026, 118 units): the 9 already wired
+    // Pinned against production (year 2026): the 9 already wired
     // plus these 8 are the full set of editable amenity booleans the schema
     // has. is_confirmed, shareability and has_ramp are deliberately NOT
     // amenities (see the module docstring and the test below) and capacity/

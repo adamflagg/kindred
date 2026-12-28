@@ -3,7 +3,7 @@
  *
  * `resolveCabinAlias` mirrors `pocketbase/sync/lodging_alias_resolver.go`'s
  * `aliasLookupKey` exactly: trim + lowercase, then a table lookup. Naive
- * string equality is measurably wrong here — it drops two of the eight
+ * string equality is measurably wrong here — it drops some of the
  * currently-open households from "matches a known unit" to "not recognized",
  * because their raw CampMinder value carries an area prefix the alias table
  * strips ("North Area - Larkspur Lodge" vs "Larkspur Lodge").

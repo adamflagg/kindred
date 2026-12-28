@@ -133,9 +133,10 @@ export interface SyncSequenceJob {
  * always names one weekend, so those figures would overstate its own button by
  * roughly 4x and leave the bar crawling.
  *
- * Scaled by the measured cohort ratio (2026 production, any status): the union
- * is 782 persons / 448 households across 9 attended weekends, and the LARGEST
- * single weekend is 175 persons — so 175/782 ≈ 0.224. The largest weekend is
+ * Scaled by the measured cohort ratio (2026 production, any status): the
+ * LARGEST single weekend holds a little under a quarter of the persons in the
+ * union of the attended weekends, and the two figures below are the measured
+ * ones times that share. The largest weekend is
  * used deliberately rather than the mean: a bar that finishes early and waits
  * reads as "nearly done", while one that stalls at 90% reads as broken.
  *

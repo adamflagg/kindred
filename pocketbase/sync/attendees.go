@@ -376,7 +376,7 @@ func (s *AttendeesSync) processEnrollment(
 	}
 
 	// PostDate and LastUpdatedUTC are true UTC instants (measured 2026-10-14: read as UTC, the
-	// Pacific day matched CampMinder's "Enrolled on" on 2,188 of 2,191 rows; as Mountain, 2,148).
+	// Pacific day matched CampMinder's "Enrolled on" on nearly every row; as Mountain, on fewer).
 	// EffectiveDate is a calendar date. All three stay on ParseDate; none should move to
 	// ParseCampMinderInstant, which is for the financial-transactions API only.
 
@@ -405,8 +405,8 @@ func (s *AttendeesSync) processEnrollment(
 	// CampMinder returns NO per-enrollment ID: there is no enrollment["ID"] key.
 	// An enrollment is identified only by (PersonID, SessionID), which is why
 	// this sync's composite key is what it is -- it could not be refined even
-	// if someone wanted to. Measured 2026-08-17 over the whole season: 2,315
-	// attendees, 2,904 SessionProgramStatus entries, 0 carrying an "ID" key
+	// if someone wanted to. Measured 2026-08-17 over the whole season: not one
+	// SessionProgramStatus entry of any attendee carried an "ID" key
 	// (kindred#2263). The comment this replaces asserted the key existed.
 
 	// Prepare record data

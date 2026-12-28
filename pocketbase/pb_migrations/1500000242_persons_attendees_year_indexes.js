@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
  * Year-first indexes for the Camperships layer-1 reads (`year = Y` slices of persons and attendees),
- * which today scan all 28,720 persons / 36,878 attendees because neither table has an index that
+ * which today scan every person and every attendee because neither table has an index that
  * starts with year. Additive only.
  *
  * Not redundant with idx_persons_campminder (cm_id, year) or idx_attendees_unique

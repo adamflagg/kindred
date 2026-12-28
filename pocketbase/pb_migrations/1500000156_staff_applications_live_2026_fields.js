@@ -10,10 +10,10 @@
  * pocketbase/sync/staff_applications.go.
  *
  * Measured against the production snapshot (all-persons, all-years counts):
- *   App-over 18                              294 values, 2 distinct (Yes x293, No x1)
- *   App-Work Camp Dates Kitchen Supervisor    15 values, 2 distinct (Yes x10, No x5)
- *   App-JEDIreturner                         157 values, 153 distinct free-text, maxlen 1535
- *   App-JEDInewstaff                         140 values, 136 distinct free-text, maxlen 1129
+ *   App-over 18                              2 distinct (nearly all Yes)
+ *   App-Work Camp Dates Kitchen Supervisor   2 distinct (Yes and No)
+ *   App-JEDIreturner                         nearly all distinct free-text, maxlen 1535
+ *   App-JEDInewstaff                         nearly all distinct free-text, maxlen 1129
  *
  * over_18 and work_dates_kitchen_supervisor are BOOL, parsed via the same
  * parseStaffAppBool helper that already converts App-Over 21 -> over_21.

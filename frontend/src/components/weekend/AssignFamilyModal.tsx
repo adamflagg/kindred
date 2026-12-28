@@ -25,11 +25,11 @@
  * write-in — this modal's `onWriteIn`, and each `WriteInCard`'s pencil and X.
  * The reasoning above is unchanged; only its example was.
  *
- * ## One mounted control instead of ~82
+ * ## One mounted control instead of one per card
  *
  * The inline picker was mounted on every placeable card, each holding the
- * WHOLE unplaced queue and memoising `placementCandidates` over it — 82 copies
- * of an annotate-and-sort across up to 63 parties, re-run on any board
+ * WHOLE unplaced queue and memoising `placementCandidates` over it — a copy
+ * per card of an annotate-and-sort across every unplaced party, re-run on any board
  * re-render. The modal is mounted only while it is open, so the work happens
  * once, for the card the staff member actually clicked.
  *
@@ -266,9 +266,9 @@ function offers(value: string | undefined): boolean {
  * anywhere saying which was meant.
  *
  * The raw flag is not merely a second opinion, it is the WRONG one on a
- * container. Twelve of the fourteen 2026 family-pool containers record
- * `has_power = 0` while every leaf beneath them has power, and 8 of the 15
- * containers resolve a bathroom their own row calls `none`. `power_coverage`,
+ * container. Most of the 2026 family-pool containers record
+ * `has_power = 0` while every leaf beneath them has power, and about half of
+ * all containers resolve a bathroom their own row calls `none`. `power_coverage`,
  * `fridge_coverage`, `ac_coverage` and the in-place-resolved `bathroom` are
  * the server's answers over the leaves (`amenity_coverage` /
  * `container_bathroom` in `api/services/lodging_rules.py`). Do not "simplify"
@@ -287,13 +287,13 @@ function offers(value: string | undefined): boolean {
  * which no client-side read of `has_fridge` would reproduce.
  *
  * STEP-FREE IS DELIBERATELY ABSENT, AND THE REASON CHANGED UNDER kindred#2327.
- * It used to be evidence: 102 of 118 cabins had never been ramp-assessed, so
- * the word would have been missing from nine headers in ten and read as "no
- * ramp" rather than "nobody looked". `is_accessible` was answered for all 118,
- * so that argument is spent — and the shape it described is not: 116 of 118
- * cabins are not accessible, so the word would still be absent from nine
- * headers in ten, now stating a fact rather than a gap. An unconditional line
- * that is silent nine times in ten is a line staff stop reading. The glyph
+ * It used to be evidence: most cabins had never been ramp-assessed, so
+ * the word would have been missing from most headers and read as "no
+ * ramp" rather than "nobody looked". `is_accessible` was answered for every unit,
+ * so that argument is spent — and the shape it described is not: nearly every
+ * cabin is not accessible, so the word would still be absent from nearly every
+ * header, now stating a fact rather than a gap. An unconditional line
+ * that is almost always silent is a line staff stop reading. The glyph
  * carries it instead, drawn only for a household that ASKED.
  */
 function amenityWords(unit: LodgingUnitRow): string[] {
@@ -302,8 +302,8 @@ function amenityWords(unit: LodgingUnitRow): string[] {
   // follows the artifact rather than inventing a second convention. The two
   // the artifact does not name follow it, fridge before air conditioning:
   // fridge is a need a family can ASK for, and air conditioning is the one
-  // amenity on this board with no demand counterpart at all (0 of 184 housing
-  // narratives mention it, against 11 for a fridge).
+  // amenity on this board with no demand counterpart at all (no housing
+  // narrative mentions it, while some mention a fridge).
   return [
     offers(unit.power_coverage) ? 'power' : null,
     offers(unit.bathroom) ? 'bathroom' : null,
@@ -1286,7 +1286,7 @@ export function AssignFamilyModal({
                      * otherwise left visible empty ground under a short list.
                      *
                      * A REAL TAB STOP, unlike the inline picker's rows. There,
-                     * ~82 mounted lists meant every row was a stop; here the
+                     * a list mounted per card meant every row was a stop; here the
                      * list is inside a focus-trapped dialog and is the only one
                      * on screen. It is also what keeps a keyboard path open
                      * while `Enter` in the search box stays inert.

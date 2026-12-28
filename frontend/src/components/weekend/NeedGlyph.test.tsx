@@ -12,7 +12,7 @@
  *
  *   - the tooltip fetches through the already-gated `useHouseholdMedical`,
  *     and ONLY once a staff member actually opens the bubble — never on card
- *     render, because ~82 cards eagerly fetching a medical payload is the
+ *     render, because every card eagerly fetching a medical payload is the
  *     speculative read that hook's `enabled` flag exists to prevent;
  *   - a user without `bunking.manage` sees today's label tooltip unchanged
  *     and triggers NO fetch — not a disabled one, none at all;

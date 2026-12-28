@@ -51,9 +51,9 @@
  * an expand-based read joins through; it stops being an IDENTITY, not a column.
  * Dropping it is a separate decision with its own callers.
  *
- * HARM CHECK, run against the production snapshot before writing this: all 67
- * lodging_assignments, 61 lodging_assignments_draft, 2 lodging_slot_merges and
- * 8 lodging_availability rows carry session_cm_id > 0, and no camp_sessions
+ * HARM CHECK, run against the production snapshot before writing this: every row
+ * of lodging_assignments, lodging_assignments_draft, lodging_slot_merges and
+ * lodging_availability carries session_cm_id > 0, and no camp_sessions
  * record has ever actually been recreated -- so this is a structural fix
  * against a latent risk, producing zero orphans and zero index collisions.
  */

@@ -5,7 +5,7 @@
  * One member is an atomic room; two or more denote a merge.
  *
  * The YEAR WINDOW is behind a disclosure on purpose. Measured on real data,
- * zero alias strings appear more than once and only 6 of 100 carry a window —
+ * zero alias strings appear more than once and only a few carry a window —
  * so it never picks between two candidates, it only PREVENTS a resolution and
  * sends the row to the work queue. That makes it a correctness backstop for
  * renames (two different buildings once shared a name in different eras), not
@@ -50,7 +50,7 @@ export function LodgingAliasForm({
   )
   const [toYear, setToYear] = useState(alias?.valid_to_year ? String(alias.valid_to_year) : '')
   // Collapsed unless the alias already has a window: an unset window is the
-  // 94-in-100 case and shouldn't be a field staff meet on every edit, but a
+  // ordinary case and shouldn't be a field staff meet on every edit, but a
   // SET window must stay visible in its own editor — hiding it is precisely
   // how a wrong window (which does not error) goes unnoticed.
   const [showWindow, setShowWindow] = useState(

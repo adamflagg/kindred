@@ -9,7 +9,7 @@
 // Dropping the column loses only derived data: family_camp_registrations is
 // rebuilt from person_custom_values on every sync, and the Go transform no
 // longer writes this column at all. Measured on the prod snapshot 2026-08-22:
-// 5 rows carry opt_out_vip=1 and every one is retained by other data, so the
+// the few rows that carry opt_out_vip=1 are all retained by other data, so the
 // drop (and the retention-guard term that went with it) deletes nothing.
 //
 // The down migration deliberately does NOT backfill the column from

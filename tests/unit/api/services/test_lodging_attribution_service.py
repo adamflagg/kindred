@@ -307,7 +307,7 @@ class TestValueShapes:
 
     @pytest.mark.asyncio
     async def test_an_unresolvable_value_reports_no_leaves_and_no_conflict(self) -> None:
-        """Three of the 88 distinct strings name a unit FAMILY rather than a
+        """A few of the distinct strings name a unit FAMILY rather than a
         unit (kindred#2392). A string that resolves to nothing has no cabin to
         find an occupant in, so it demotes nothing rather than demoting
         everything."""
@@ -472,8 +472,8 @@ class TestWriteInsAreReadLive:
         `free_family_spots` -- and that function's own docstring says *"Placed
         families are NOT subtracted here."* So NO placement, of any size, could
         ever close a shareable cabin: this returned `free` however many other
-        families were in it. Measured on the 2026 snapshot, 44 of 118 units are
-        shareable and 5 of the 10 open queue rows name one.
+        families were in it. Measured on the 2026 snapshot, more than a third of
+        units are shareable and about half of the open queue rows name one.
         """
         repo = _repo(
             issues=[_issue("Shared Hall")],
@@ -542,7 +542,7 @@ class TestReads:
 
     @pytest.mark.asyncio
     async def test_a_candidate_weekend_shared_by_two_rows_is_read_once(self) -> None:
-        """Eight live queue rows share a handful of weekends. Reading per ROW
+        """The live queue rows share a handful of weekends. Reading per ROW
         instead of per WEEKEND would re-pay the four session-scoped reads for
         every row that names the same weekend."""
         repo = _repo(

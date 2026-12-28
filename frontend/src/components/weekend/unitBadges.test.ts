@@ -446,7 +446,7 @@ describe('shareabilityBadge', () => {
   })
 
   it('says nothing on a one-family room', () => {
-    // 74 of 118 registry rows are single_party, so badging them would put a
+    // Most registry rows are single_party, so badging them would put a
     // chip on most of the board to state the default expectation. Silence
     // here is the SAFE direction: it advertises no permission.
     expect(shareabilityBadge(unit({ shareability: 'single_party' }))).toBeNull()
@@ -477,7 +477,7 @@ describe('shareabilityBadge', () => {
  * Its opposite number, the shared-space ring, was STRUCK on 2026-08-09 for
  * firing constantly: it lit the buildings designed to hold several families,
  * which is every dormitory- and village-style unit every weekend. This chip is
- * the inverse population — `single_party` is 74 of the 118 registry rows, and a
+ * the inverse population — `single_party` is most of the registry rows, and a
  * second party in one of them is an anomaly rather than the designed case.
  *
  * Counts OVERLAPPING parties, never the card's raw party count. The caller
@@ -488,7 +488,7 @@ describe('shareabilityBadge', () => {
 /*
  * ⚠️ `sharingConflictBadge`'s describe was here and went with the function —
  * kindred#2072 struck the `One-family space` chip it drew (vocabulary §3).
- * It never fired: all 23 room-sharing cards in the registry are classified
+ * It never fired: every room-sharing card in the registry is classified
  * `shareable`. Its absence from the card is pinned in
  * `LodgingUnitCard.test.tsx`, "the marks kindred#2072 STRUCK from the unit
  * card".

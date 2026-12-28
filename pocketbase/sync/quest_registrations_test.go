@@ -647,8 +647,8 @@ func TestCountMultiQuestEnrollments(t *testing.T) {
 // TestIsCountableQuestEnrollment pins the session-type filter on the multi-Quest
 // tripwire. Without it the counter walked every attendees row for the year and
 // counted ANY session, so a camper doing two summer sessions tripped a warning
-// about Quest capacity: 201 (2026), 248 (2025) and 338 (2024) people would have
-// warned, against a true count of 0 in every year. A tripwire that fires on
+// about Quest capacity: hundreds of people a year would have warned (2024-2026),
+// against a true count of 0 in every year. A tripwire that fires on
 // every run is worse than none, because it teaches people to ignore it.
 func TestIsCountableQuestEnrollment(t *testing.T) {
 	t.Parallel()

@@ -194,28 +194,28 @@ describe('formatPersonsSyncMessage', () => {
 
 // kindred#2356: the toast's "N skipped" segment counted discarded custom-field
 // VALUES for camper_transportation and staff_applications, not skipped RECORDS
-// -- "274 created, 557 skipped" read as 557 skipped applications when it was
-// really 557 individual field answers discarded across the 274 rows that WERE
+// -- "10 created, 40 skipped" read as 40 skipped applications when it was
+// really 40 individual field answers discarded across the 10 rows that WERE
 // created. These tests drive the REAL production formatStatsText (exported
 // from useSyncCompletionToasts.ts), not a local reimplementation, so a
 // regression that re-merges the two counters fails here.
 describe('formatStatsText (real production function) - skipped_values segment', () => {
   it('renders skipped_values as its own "N values skipped" segment, distinct from the record-level skipped segment', () => {
     const result = formatStatsText(
-      { created: 274, updated: 0, skipped: 0, skipped_values: 557, errors: 0 },
+      { created: 10, updated: 0, skipped: 0, skipped_values: 40, errors: 0 },
       'Staff Applications'
     )
-    expect(result).toBe('Staff Applications: 274 created, 557 values skipped')
+    expect(result).toBe('Staff Applications: 10 created, 40 values skipped')
   })
 
   it('keeps both segments when a run has BOTH skipped records and skipped values', () => {
     const result = formatStatsText(
-      { created: 10, updated: 0, skipped: 2, skipped_values: 557, errors: 0 },
+      { created: 10, updated: 0, skipped: 2, skipped_values: 40, errors: 0 },
       'Transportation'
     )
-    // Must show two distinct segments -- never collapsed into a combined 559.
-    expect(result).toBe('Transportation: 10 created, 2 skipped, 557 values skipped')
-    expect(result).not.toContain('559 skipped')
+    // Must show two distinct segments -- never collapsed into a combined 42.
+    expect(result).toBe('Transportation: 10 created, 2 skipped, 40 values skipped')
+    expect(result).not.toContain('42 skipped')
   })
 
   it('omits the values-skipped segment entirely when skipped_values is zero or absent', () => {
@@ -252,17 +252,17 @@ describe('useSyncCompletionToasts renders the values-skipped segment in the real
     mockSyncStatus = {
       camper_transportation: {
         status: 'success',
-        summary: { created: 10, updated: 0, skipped: 2, skipped_values: 557, errors: 0 },
+        summary: { created: 10, updated: 0, skipped: 2, skipped_values: 40, errors: 0 },
       },
     } as unknown as SyncStatusResponse
     rerender()
 
     expect(toast.success).toHaveBeenCalledWith(
-      expect.stringContaining('2 skipped, 557 values skipped'),
+      expect.stringContaining('2 skipped, 40 values skipped'),
       expect.any(Object)
     )
     const [message] = (toast.success as Mock).mock.calls[0] as [string, unknown]
-    expect(message).not.toContain('559 skipped')
+    expect(message).not.toContain('42 skipped')
   })
 
   it('includes "N values skipped" in the staff_applications completion toast', () => {
@@ -275,13 +275,13 @@ describe('useSyncCompletionToasts renders the values-skipped segment in the real
     mockSyncStatus = {
       staff_applications: {
         status: 'success',
-        summary: { created: 274, updated: 0, skipped: 0, skipped_values: 557, errors: 0 },
+        summary: { created: 10, updated: 0, skipped: 0, skipped_values: 40, errors: 0 },
       },
     } as unknown as SyncStatusResponse
     rerender()
 
     expect(toast.success).toHaveBeenCalledWith(
-      expect.stringContaining('557 values skipped'),
+      expect.stringContaining('40 values skipped'),
       expect.any(Object)
     )
   })

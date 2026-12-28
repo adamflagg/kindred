@@ -75,7 +75,7 @@
  * makes deleting a scenario take its write-ins with it.
  *
  * `occupant_name` is NOT required, mirroring 1500000148's own call on the
- * column it copies from. All 21 rows in production carry one today, so a
+ * column it copies from. Every row in production carries one today, so a
  * required field would in fact accept the backfill — but tightening it here
  * would make this migration diverge from the source column it is supposed to
  * mirror, and the API is already the tighter of the two (it caps the field it

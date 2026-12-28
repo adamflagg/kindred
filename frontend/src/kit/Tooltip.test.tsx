@@ -563,7 +563,7 @@ describe('Tooltip — a trigger the sentence already names', () => {
 describe('Tooltip — onOpenChange, the lazy-content affordance', () => {
   /*
    * The need-glyph tooltips fetch their explain text ONLY once a staff member
-   * actually opens the bubble — never on card render, because ~82 cards
+   * actually opens the bubble — never on card render, because every card
    * eagerly fetching a permission-gated medical payload is exactly the
    * speculative read `useHouseholdMedical`'s `enabled` flag exists to prevent.
    * So the primitive reports open/close TRANSITIONS, and a caller mounts its
