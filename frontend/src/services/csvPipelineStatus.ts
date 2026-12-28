@@ -9,6 +9,12 @@ export interface SyncJobStatus {
   error?: string
 }
 
+/** The matching run (`process_requests`), with what it made. */
+export interface MatchingStatus extends SyncJobStatus {
+  created: number
+  skipped: number
+}
+
 export interface DebugPipelineRun {
   run_id: string
   created: string
@@ -33,11 +39,11 @@ export type PipelinePhase =
       phase: 'done'
       runId: string
       finishedAt: string
-      counts: { total: number; autoMatched: number; needReview: number }
+      /** Null when the run made requests and left no record to count them from. */
+      counts: UploadCounts | null
     }
-  | { phase: 'error'; finishedAt: string; message: string }
-
-const GRACE_WINDOW_MS = 30 * 60_000
+  /** `step` says what failed: the matching after a good import, or (absent) the import itself. */
+  | { phase: 'error'; step?: 'matching'; finishedAt: string; message: string }
 
 // CSV upload marker must be within this window of the sync's startedAt for the
 // indicator to attribute the sync to a CSV upload (vs a nightly cron run).
@@ -49,10 +55,10 @@ export const CSV_UPLOAD_PROXIMITY_MS = 10 * 60_000
 // upload.
 const CLOCK_SKEW_TOLERANCE_MS = 2 * 60_000
 
-// Safety net: if a sync completed but no debug pipeline row arrives within this
-// window, the matching step is presumed crashed/short-circuited rather than
-// still running. Surface as error instead of spinning forever.
-const MATCHING_MAX_AGE_MS = 10 * 60_000
+// Safety net: matching follows the import within seconds. When no run has shown up in this long, it
+// never started, or a restart of the server took it away. A run that is there says itself how it goes,
+// however long it takes.
+const MATCHING_START_MAX_MS = 10 * 60_000
 
 export const CSV_UPLOAD_STORAGE_KEY = 'csvUploadStartedAt'
 
@@ -110,7 +116,8 @@ export function derivePhase(
   sync: SyncJobStatus | null,
   debug: DebugPipelineRun | null,
   csvUploadStartedAt: string | null,
-  uploadQueued = false
+  uploadQueued = false,
+  matching: MatchingStatus | null = null
 ): PipelinePhase {
   // Whatever the run ahead of it is doing: that one is an earlier upload, or not an upload at all.
   if (uploadQueued && csvUploadStartedAt) return { phase: 'queued' }
@@ -123,46 +130,80 @@ export function derivePhase(
     return { phase: 'idle' }
   }
 
-  const debugIsFresh =
-    debug !== null && new Date(debug.created).getTime() >= new Date(sync.startedAt).getTime()
-
   if (sync.status === 'running') return { phase: 'importing', startedAt: sync.startedAt }
-
-  if (sync.status === 'completed') {
-    if (debugIsFresh && debug) return doneFromDebug(debug)
-
-    // No debug row yet. If matching has been pending too long, the trace
-    // collector likely never wrote a row (empty traces, crash, or processor
-    // never ran). Fall through to error rather than spin forever.
-    const finishedMs = sync.finishedAt
-      ? new Date(sync.finishedAt).getTime()
-      : new Date(sync.startedAt).getTime()
-    if (Date.now() - finishedMs > MATCHING_MAX_AGE_MS) {
-      return {
-        phase: 'error',
-        finishedAt: sync.finishedAt ?? sync.startedAt,
-        message: 'Matching step did not complete — check server logs',
-      }
-    }
-
-    return { phase: 'matching', startedAt: sync.startedAt }
-  }
-
+  if (sync.status === 'completed') return phaseAfterImport(sync, debug, matching)
+  // A failed import is never matched (runUpload in pocketbase/sync/bunk_upload_run.go), so nothing
+  // that ran later can turn it into a good one.
   if (sync.status === 'failed') {
-    if (debugIsFresh && debug && sync.finishedAt) {
-      const finishedAt = new Date(sync.finishedAt).getTime()
-      const debugAt = new Date(debug.created).getTime()
-      const delta = debugAt - finishedAt
-      if (delta >= 0 && delta <= GRACE_WINDOW_MS) return doneFromDebug(debug)
-    }
     return {
       phase: 'error',
       finishedAt: sync.finishedAt ?? sync.startedAt,
       message: sync.error ?? 'Unknown error',
     }
   }
-
   return { phase: 'idle' }
+}
+
+/**
+ * Where the upload stands once its import is done. The job's status holds one run, the latest, which
+ * the nightly and the Process Requests button start too. The upload's own starts right after its
+ * import; both times are the server's.
+ */
+function phaseAfterImport(
+  sync: SyncJobStatus,
+  debug: DebugPipelineRun | null,
+  matching: MatchingStatus | null
+): PipelinePhase {
+  const importedAt = sync.finishedAt ?? sync.startedAt
+  const importedMs = new Date(importedAt).getTime()
+
+  if (matching) {
+    const startedAfterMs = new Date(matching.startedAt).getTime() - importedMs
+    // Another run has taken over the status, so this upload's own ended long ago.
+    if (startedAfterMs > CSV_UPLOAD_PROXIMITY_MS) return { phase: 'idle' }
+    // One from before the import still holds the matcher when its start is earlier: this one waits.
+    if (matching.status === 'running') return { phase: 'matching', startedAt: matching.startedAt }
+    if (startedAfterMs >= 0) {
+      // Before the trace row: a run that fails writes one too.
+      if (matching.status === 'failed') {
+        return {
+          phase: 'error',
+          step: 'matching',
+          finishedAt: matching.finishedAt ?? matching.startedAt,
+          message: matching.error ?? 'Unknown error',
+        }
+      }
+      if (matching.status === 'completed') return doneFromMatching(matching, debug)
+    }
+  }
+
+  // The matcher can finish after a restart of the server lost its run; its trace row still says so.
+  if (debug && isSince(debug, sync.startedAt)) return doneFromDebug(debug)
+  if (Date.now() - importedMs > MATCHING_START_MAX_MS) {
+    return {
+      phase: 'error',
+      step: 'matching',
+      finishedAt: importedAt,
+      message: 'Matching did not start, or it was cut off.',
+    }
+  }
+  return { phase: 'matching', startedAt: sync.startedAt }
+}
+
+function isSince(debug: DebugPipelineRun, startedAt: string): boolean {
+  return new Date(debug.created).getTime() >= new Date(startedAt).getTime()
+}
+
+/** A run that finds nothing new to read writes no trace row. */
+function doneFromMatching(matching: MatchingStatus, debug: DebugPipelineRun | null): PipelinePhase {
+  if (debug && isSince(debug, matching.startedAt)) return doneFromDebug(debug)
+  const nothingNew = matching.created + matching.skipped === 0
+  return {
+    phase: 'done',
+    runId: matching.startedAt,
+    finishedAt: matching.finishedAt ?? matching.startedAt,
+    counts: nothingNew ? { total: 0, autoMatched: 0, needReview: 0 } : null,
+  }
 }
 
 export interface UploadCounts {
@@ -199,6 +240,7 @@ interface RawSyncEntry {
   start_time?: string
   end_time?: string
   error?: string
+  summary?: { created?: number; skipped?: number }
 }
 
 /** The status payload as the shared cache entry holds it (useSyncStatusAPI's `SyncStatusResponse`). */
@@ -237,23 +279,31 @@ export function bunkRequestsSyncFromPayload(
   payload: SyncStatusPayload | null
 ): SyncJobStatus | null {
   if (payload === null) throw new Error('sync status: 401')
-  // The type says the entry is there; the wire does not promise it.
-  const entry: unknown = payload.bunk_requests
+  return jobFromEntry('bunk_requests', payload.bunk_requests)
+}
+
+/** The matching job out of the same payload: the step after the import. */
+export function matchingFromPayload(payload: SyncStatusPayload | null): MatchingStatus | null {
+  const entry: unknown = payload?.process_requests
+  const job = jobFromEntry('process_requests', entry)
+  if (!job) return null
+  const { summary } = entry as RawSyncEntry
+  return { ...job, created: summary?.created ?? 0, skipped: summary?.skipped ?? 0 }
+}
+
+// The payload's type says an entry is there; the wire does not promise it.
+function jobFromEntry(name: string, entry: unknown): SyncJobStatus | null {
   if (!entry || typeof entry !== 'object' || !('status' in entry)) return null
   const sync = entry as RawSyncEntry
   const normalized = normalizeStatus(sync.status)
   if (normalized === null) return null
   if (!sync.start_time) {
     if (normalized !== 'queued') {
-      console.warn(`[csvPipelineStatus] sync entry has status "${normalized}" but no start_time`)
+      console.warn(`[csvPipelineStatus] ${name} has status "${normalized}" but no start_time`)
     }
     return null
   }
-  const result: SyncJobStatus = {
-    name: 'bunk_requests',
-    status: normalized,
-    startedAt: sync.start_time,
-  }
+  const result: SyncJobStatus = { name, status: normalized, startedAt: sync.start_time }
   if (sync.end_time) result.finishedAt = sync.end_time
   if (sync.error) result.error = sync.error
   return result

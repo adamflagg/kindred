@@ -5,8 +5,11 @@ import {
   fetchLatestDebugRun,
   countsFromStatusBreakdown,
   fetchLatestUploadRun,
+  matchingFromPayload,
   type SyncJobStatus,
   type DebugPipelineRun,
+  type MatchingStatus,
+  type SyncStatusPayload,
 } from './csvPipelineStatus'
 
 const ago = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString()
@@ -200,96 +203,24 @@ describe('derivePhase', () => {
       expect(derivePhase(sync, null, csvUploadStartedAt).phase).toBe('error')
     })
 
-    it('keeps error when debug row predates finishedAt (negative grace delta is rejected)', () => {
+    it('stays failed when the import failed, whatever a later run matched', () => {
+      // An upload whose import failed is never matched, so a later row is another run's.
       const sync: SyncJobStatus = {
         name: 'bunk_requests',
         status: 'failed',
-        startedAt: ago(60),
-        finishedAt: ago(40),
+        startedAt: ago(9),
+        finishedAt: ago(8),
         error: 'context deadline exceeded',
       }
-      const stale: DebugPipelineRun = {
-        run_id: 'r-stale',
-        created: ago(50),
-        status_breakdown: { resolved: 1, pending: 0, declined: 0 },
-      }
-      const csvUploadStartedAt = ago(61)
-      expect(derivePhase(sync, stale, csvUploadStartedAt).phase).toBe('error')
-    })
-
-    it('keeps error when debug row is outside the 30-min grace window', () => {
-      const sync: SyncJobStatus = {
-        name: 'bunk_requests',
-        status: 'failed',
-        startedAt: ago(120),
-        finishedAt: ago(100),
-        error: 'context deadline exceeded',
-      }
-      const tooLate: DebugPipelineRun = {
-        run_id: 'r3',
-        created: ago(50),
-        status_breakdown: { resolved: 1, pending: 0, declined: 0 },
-      }
-      const csvUploadStartedAt = ago(121)
-      expect(derivePhase(sync, tooLate, csvUploadStartedAt).phase).toBe('error')
-    })
-
-    it('treats exactly 30-min delta as done (inclusive boundary)', () => {
-      // Anchor both timestamps to a single `now`: two separate ago() calls each
-      // read Date.now(), so the delta is 30min + sub-ms jitter and tips the
-      // inclusive boundary to 'error' on a slow runner (flaky in CI).
-      const now = Date.now()
-      const sync: SyncJobStatus = {
-        name: 'bunk_requests',
-        status: 'failed',
-        startedAt: ago(90),
-        finishedAt: new Date(now - 60 * 60_000).toISOString(),
-        error: 'context deadline exceeded',
-      }
-      const debug: DebugPipelineRun = {
-        run_id: 'r-boundary',
-        created: new Date(now - 30 * 60_000).toISOString(),
-        status_breakdown: { resolved: 1, pending: 0, declined: 0 },
-      }
-      const csvUploadStartedAt = ago(91)
-      expect(derivePhase(sync, debug, csvUploadStartedAt).phase).toBe('done')
-    })
-
-    it('treats just past 30-min delta as error (exclusive past boundary)', () => {
-      const sync: SyncJobStatus = {
-        name: 'bunk_requests',
-        status: 'failed',
-        startedAt: ago(90),
-        finishedAt: ago(60),
-        error: 'context deadline exceeded',
-      }
-      const debug: DebugPipelineRun = {
-        run_id: 'r-just-past',
-        created: new Date(Date.now() - 29.99 * 60_000).toISOString(),
-        status_breakdown: { resolved: 1, pending: 0, declined: 0 },
-      }
-      const csvUploadStartedAt = ago(91)
-      expect(derivePhase(sync, debug, csvUploadStartedAt).phase).toBe('error')
-    })
-
-    it('recovers as done when orphan python finishes within 30-min grace window', () => {
-      const sync: SyncJobStatus = {
-        name: 'bunk_requests',
-        status: 'failed',
-        startedAt: ago(60),
-        finishedAt: ago(40),
-        error: 'context deadline exceeded',
-      }
-      const orphan: DebugPipelineRun = {
-        run_id: 'r2',
-        created: ago(20),
+      const later: DebugPipelineRun = {
+        run_id: 'r-later',
+        created: ago(2),
         status_breakdown: { resolved: 5, pending: 1, declined: 0 },
       }
-      // Long-running uploads can outlast the upload marker — proximity is checked, but
-      // orphan grace recovery is itself evidence the upload's matching ran. Pass a
-      // CSV upload context near startedAt to satisfy gating.
-      const csvUploadStartedAt = ago(61)
-      expect(derivePhase(sync, orphan, csvUploadStartedAt).phase).toBe('done')
+      expect(derivePhase(sync, later, ago(10))).toMatchObject({
+        phase: 'error',
+        message: 'context deadline exceeded',
+      })
     })
 
     it('handles all-zeros (csv-history dedup re-upload) as done', () => {
@@ -336,6 +267,131 @@ describe('derivePhase', () => {
       const csvUploadStartedAt = ago(6)
       expect(derivePhase(sync, null, csvUploadStartedAt).phase).toBe('matching')
     })
+  })
+})
+
+describe("derivePhase, with the matching run's own status", () => {
+  const imported = (finished: number): SyncJobStatus => ({
+    name: 'bunk_requests',
+    status: 'completed',
+    startedAt: ago(finished + 1),
+    finishedAt: ago(finished),
+  })
+  const matching = (started: number, over: Partial<MatchingStatus> = {}): MatchingStatus => ({
+    name: 'process_requests',
+    status: 'running',
+    startedAt: ago(started),
+    created: 0,
+    skipped: 0,
+    ...over,
+  })
+  const row = (created: number): DebugPipelineRun => ({
+    run_id: 'r1',
+    created: ago(created),
+    status_breakdown: { resolved: 3, pending: 1, declined: 0 },
+  })
+  const phase = (
+    finished: number,
+    run: MatchingStatus | null,
+    debug: DebugPipelineRun | null = null
+  ) => derivePhase(imported(finished), debug, ago(finished + 2), false, run)
+
+  it('says at once that matching failed, and why', () => {
+    const run = matching(1, { status: 'failed', finishedAt: ago(0.5), error: 'No answer.' })
+    expect(phase(1.1, run)).toEqual({
+      phase: 'error',
+      step: 'matching',
+      finishedAt: run.finishedAt,
+      message: 'No answer.',
+    })
+  })
+
+  it('says it also when the failed run left a trace row', () => {
+    // The matcher writes its row on the way out of a failure too.
+    const run = matching(3, { status: 'failed', finishedAt: ago(1), error: 'No answer.' })
+    expect(phase(3.1, run, row(1.5))).toMatchObject({ phase: 'error', step: 'matching' })
+  })
+
+  it('is matching for as long as the run goes on', () => {
+    expect(phase(45, matching(44.9)).phase).toBe('matching')
+  })
+
+  it('is done when the file held nothing new', () => {
+    const run = matching(29, { status: 'completed', finishedAt: ago(28) })
+    expect(phase(29.1, run, row(300))).toEqual({
+      phase: 'done',
+      runId: run.startedAt,
+      finishedAt: run.finishedAt,
+      counts: { total: 0, autoMatched: 0, needReview: 0 },
+    })
+  })
+
+  it('gives no counts when the run made requests and left no trace row', () => {
+    const run = matching(3, { status: 'completed', finishedAt: ago(1), created: 12 })
+    expect(phase(3.1, run)).toMatchObject({ phase: 'done', counts: null })
+  })
+
+  it("counts from the run's own trace row", () => {
+    const run = matching(3, { status: 'completed', finishedAt: ago(1), created: 4 })
+    expect(phase(3.1, run, row(1.5))).toMatchObject({
+      phase: 'done',
+      runId: 'r1',
+      counts: { total: 4, autoMatched: 3, needReview: 1 },
+    })
+  })
+
+  it('does not take the run before the import for its own', () => {
+    const before = matching(60, { status: 'failed', finishedAt: ago(50), error: 'Old.' })
+    expect(phase(1, before).phase).toBe('matching')
+  })
+
+  it('waits while a run from before the import still holds the matcher', () => {
+    expect(phase(1, matching(20), row(0.5)).phase).toBe('matching')
+  })
+
+  it('says nothing once a later run has taken over the status', () => {
+    // The nightly, or the Process Requests button, hours after this upload was matched.
+    expect(phase(240, matching(1))).toEqual({ phase: 'idle' })
+    const failed = matching(20, { status: 'failed', finishedAt: ago(1), error: 'Not ours.' })
+    expect(phase(240, failed)).toEqual({ phase: 'idle' })
+  })
+
+  it('says matching was cut off when no run follows the import', () => {
+    expect(phase(15, null)).toMatchObject({ phase: 'error', step: 'matching' })
+  })
+
+  it('leaves a failed import as a failed import', () => {
+    const failed: SyncJobStatus = { ...imported(5), status: 'failed', error: 'Bad row.' }
+    const result = derivePhase(failed, null, ago(7), false, matching(60, { status: 'failed' }))
+    expect(result).toEqual({ phase: 'error', finishedAt: failed.finishedAt, message: 'Bad row.' })
+  })
+})
+
+describe('matchingFromPayload', () => {
+  const read = (process_requests: unknown) =>
+    matchingFromPayload({ process_requests } as unknown as SyncStatusPayload)
+
+  it('reads the run with what it made', () => {
+    expect(
+      read({
+        status: 'success',
+        start_time: '2026-04-27T19:02:01Z',
+        end_time: '2026-04-27T19:04:00Z',
+        summary: { created: 5, updated: 0, skipped: 2, errors: 0 },
+      })
+    ).toEqual({
+      name: 'process_requests',
+      status: 'completed',
+      startedAt: '2026-04-27T19:02:01Z',
+      finishedAt: '2026-04-27T19:04:00Z',
+      created: 5,
+      skipped: 2,
+    })
+  })
+
+  it('is null when the job has never run or is not there', () => {
+    expect(read({ status: 'idle' })).toBeNull()
+    expect(read(undefined)).toBeNull()
   })
 })
 

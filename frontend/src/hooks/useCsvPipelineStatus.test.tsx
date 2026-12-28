@@ -157,6 +157,35 @@ describe('useCsvPipelineStatus', () => {
     await waitFor(() => expect(result.current.data?.phase).toBe('idle'))
   })
 
+  it("follows the upload's matching run, not only its import", async () => {
+    const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString()
+    localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, at(60))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = vi.fn(async (url: string) => {
+      const payload = {
+        bunk_requests: { status: 'success', start_time: at(59), end_time: at(50) },
+        process_requests: {
+          status: 'failed',
+          start_time: at(49),
+          end_time: at(40),
+          error: 'The matching service did not answer.',
+        },
+      }
+      return {
+        ok: true,
+        json: async () => (url.includes('sync/status') ? payload : { items: [] }),
+      } as Response
+    })
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+    await waitFor(() =>
+      expect(result.current.data).toMatchObject({
+        phase: 'error',
+        step: 'matching',
+        message: 'The matching service did not answer.',
+      })
+    )
+  })
+
   it('returns done phase with mapped counts when fresh debug row exists and CSV context present', async () => {
     const startedAt = new Date(Date.now() - 5 * 60_000).toISOString()
     const finishedAt = new Date(Date.now() - 3 * 60_000).toISOString()

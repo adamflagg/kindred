@@ -7,6 +7,7 @@ import {
   fetchLatestDebugRun,
   fetchSyncStatusPayload,
   followQueuedUpload,
+  matchingFromPayload,
   readCsvUploadMarker,
   uploadQueuedInPayload,
   type PipelinePhase,
@@ -60,7 +61,8 @@ export function useCsvPipelineStatus() {
       const sync = bunkRequestsSyncFromPayload(syncResult.value)
       const uploadQueued = uploadQueuedInPayload(syncResult.value)
       followQueuedUpload(sync, uploadQueued)
-      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued)
+      const matching = matchingFromPayload(syncResult.value)
+      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued, matching)
     },
     refetchInterval: (q) => pollIntervalForPhase(q.state.data?.phase),
     staleTime: STALE_TIME_MS,

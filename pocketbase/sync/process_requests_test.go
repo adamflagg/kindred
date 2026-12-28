@@ -3,6 +3,8 @@ package sync
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -32,7 +34,7 @@ func TestCallAPIProcessor(t *testing.T) {
 			name:           "python reports failure but HTTP 200",
 			responseStatus: 200,
 			responseBody:   `{"success": false, "created": 0, "updated": 0, "skipped": 0, "errors": 1, "already_processed": 0}`,
-			wantErr:        false,
+			wantErr:        true, // it fails the run either way; as an error it carries the reason
 			wantCreated:    0,
 		},
 		{
@@ -327,11 +329,8 @@ func TestCallAPIProcessor_ConflictIsPlain(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error for a 409")
 	}
-	if !strings.Contains(err.Error(), "already running in FastAPI for 2026") {
-		t.Errorf("want the plain already-running message naming the year, got %q", err.Error())
-	}
-	if strings.Contains(err.Error(), "returned 409") {
-		t.Errorf("the 409 must not read as the generic status error, got %q", err.Error())
+	if want := "Another run is already matching requests for 2026."; err.Error() != want {
+		t.Errorf("reason = %q, want %q", err.Error(), want)
 	}
 }
 
@@ -348,4 +347,100 @@ func TestHistoricalFullRunNeverCallsProcessRequests(t *testing.T) {
 		t.Error("process_requests must be SyncedSeasonsOnly so a historical full run skips it")
 	}
 	// The skip itself, with the IS_DOCKER gate open, is pinned in registry_test.go.
+}
+
+// Why a run failed is read by staff: the upload line in the top bar and Manage > Sync both show it.
+// It is one plain sentence; the raw answer stays in the log.
+func TestCallAPIProcessor_ReasonIsPlain(t *testing.T) {
+	t.Parallel()
+	const generic = "The matching service ran into an error."
+	tests := []struct {
+		name, body, want string
+		status           int
+	}{
+		{"the service's own sentence", `{"success": false, "error": "AI model test-model is not available from OpenAI"}`,
+			"AI model test-model is not available from OpenAI", 500},
+		{"a refusal's detail", `{"detail": "process-requests covers the synced seasons 2026 and 2027"}`,
+			"process-requests covers the synced seasons 2026 and 2027", 422},
+		{"a dump, not a sentence", `{"success": false, "error": "Status code:400. Response:{'code': 400}"}`, generic, 500},
+		{"several lines", `{"success": false, "error": "first line\nsecond line"}`, generic, 500},
+		{"a very long text", `{"success": false, "error": "` + strings.Repeat("word ", 60) + `"}`, generic, 500},
+		{"no reason", `{"success": false}`, generic, 500},
+		{"a list of field errors", `{"detail": [{"loc": ["body", "year"], "msg": "Field required"}]}`, generic, 422},
+		{"not JSON", `Internal Server Error`, generic, 500},
+		{"an unreadable good answer", `<html>`, generic, 200},
+		{"a run that says it failed", `{"success": false, "error": "The season has no sessions"}`,
+			"The season has no sessions", 200},
+		{"a run that says it failed, with a warning only", `{"success": false, "warnings": ["No AI key is set"]}`,
+			"No AI key is set", 200},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer srv.Close()
+			_, err := callAPIProcessor(context.Background(), srv.URL, &apiProcessorRequest{Year: 2026})
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if err.Error() != tt.want {
+				t.Errorf("reason = %q, want %q", err.Error(), tt.want)
+			}
+		})
+	}
+}
+
+func TestCallAPIProcessor_NoAnswerIsPlain(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	_, err := callAPIProcessor(context.Background(), srv.URL, &apiProcessorRequest{Year: 2026})
+	if err == nil || err.Error() != "The matching service did not answer." {
+		t.Errorf("reason = %v, want the plain no-answer sentence", err)
+	}
+}
+
+func TestCallAPIProcessor_TimeoutIsPlain(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := callAPIProcessor(ctx, srv.URL, &apiProcessorRequest{Year: 2026})
+	if err == nil || err.Error() != "Matching took too long, so the dashboard stopped waiting for it." {
+		t.Errorf("reason = %v, want the plain timeout sentence", err)
+	}
+}
+
+// Requests that could not be saved fail the run (applyCompletionStatus). The run says so in words,
+// and keeps its counts.
+func TestProcessRequestsSaysHowManyWereNotSaved(t *testing.T) {
+	for _, tt := range []struct {
+		errors int
+		want   string
+	}{
+		{1, "1 request could not be saved."},
+		{3, "3 requests could not be saved."},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"success": true, "created": 7, "errors": %d}`, tt.errors)
+		}))
+		t.Setenv("API_URL", srv.URL)
+		p := NewRequestProcessor(nil)
+		p.SetYear(2026)
+		err := p.Sync(context.Background())
+		srv.Close()
+		if err == nil || err.Error() != tt.want {
+			t.Errorf("reason = %v, want %q", err, tt.want)
+		}
+		if got := p.GetStats(); got.Created != 7 || got.Errors != tt.errors {
+			t.Errorf("stats = %+v, want 7 created and %d errors", got, tt.errors)
+		}
+	}
 }

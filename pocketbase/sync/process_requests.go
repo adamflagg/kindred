@@ -4,13 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/camp/kindred/pocketbase/fastapi"
 	"github.com/pocketbase/pocketbase/core"
@@ -104,18 +109,27 @@ func (p *RequestProcessor) Sync(ctx context.Context) error {
 		CollectTraces: p.CollectTraces,
 		Trigger:       p.Trigger,
 	})
-	if err != nil {
-		slog.Error("API processing failed", "error", err)
-		return fmt.Errorf("api processing failed: %w", err)
-	}
-
-	// Use Python stats
+	// Kept on a failure too: a run that says it failed can have saved some requests.
 	p.Stats = pythonStats
+	if err != nil {
+		return err
+	}
 	slog.Info("Processing completed",
 		"created", p.Stats.Created,
 		"skipped", p.Stats.Skipped,
 		"errors", p.Stats.Errors,
 	)
+
+	// Any error fails the run (applyCompletionStatus). Said here, it names requests and not
+	// "database operations".
+	if n := p.Stats.Errors; n > 0 {
+		noun := "requests"
+		if n == 1 {
+			noun = "request"
+		}
+		return matchingFailed(fmt.Sprintf("%d %s could not be saved.", n, noun),
+			errors.New("the run finished with save errors"))
+	}
 
 	p.SyncSuccessful = true
 	p.LogSyncComplete("process_requests")
@@ -171,7 +185,50 @@ func getProcessRequestsTimeout() time.Duration {
 	return time.Duration(minutes) * time.Minute
 }
 
-// callAPIProcessor calls the FastAPI process-requests endpoint
+// matchingFailed logs why a run failed and returns the one plain sentence staff read, on the upload
+// line in the top bar and on Manage > Sync. The raw cause stays in the log.
+func matchingFailed(reason string, cause error) error {
+	slog.Error("Request processing failed", "reason", reason, "error", cause)
+	return errors.New(reason)
+}
+
+// matchingBroke is the reason when the matching service gave none a person can read.
+const matchingBroke = "The matching service ran into an error."
+
+// maxReasonLength is the longest text taken for a sentence and not for a dump.
+const maxReasonLength = 200
+
+// readableReason is text when a person can read it as a sentence, else matchingBroke. FastAPI
+// answers with whatever the exception said: a sentence of ours, or a dump of another library's.
+func readableReason(text string) string {
+	text = strings.TrimSpace(text)
+	first, _ := utf8.DecodeRuneInString(text)
+	if len(text) > maxReasonLength || !unicode.IsLetter(first) ||
+		!strings.Contains(text, " ") || strings.ContainsAny(text, "{}<>\n") || strings.Contains(text, "://") {
+		return matchingBroke
+	}
+	return text
+}
+
+// refusalReason reads the reason out of an answer that is not a 200: our handler's `error`, or
+// FastAPI's own `detail`, which is a list when it is about fields.
+func refusalReason(body []byte) string {
+	var answer struct {
+		Error  string `json:"error"`
+		Detail any    `json:"detail"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return matchingBroke
+	}
+	if answer.Error != "" {
+		return readableReason(answer.Error)
+	}
+	detail, _ := answer.Detail.(string)
+	return readableReason(detail)
+}
+
+// callAPIProcessor calls the FastAPI process-requests endpoint. Its error is a sentence for staff
+// (matchingFailed).
 func callAPIProcessor(ctx context.Context, apiURL string, req *apiProcessorRequest) (Stats, error) {
 	bodyBytes, err := json.Marshal(req)
 	if err != nil {
@@ -189,41 +246,52 @@ func callAPIProcessor(ctx context.Context, apiURL string, req *apiProcessorReque
 
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return Stats{}, fmt.Errorf("calling process-requests API: %w", err)
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			return Stats{}, matchingFailed("Matching took too long, so the dashboard stopped waiting for it.", err)
+		}
+		return Stats{}, matchingFailed("The matching service did not answer.", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return Stats{}, fmt.Errorf("reading response: %w", err)
+		return Stats{}, matchingFailed("The matching service stopped before it was done.", err)
 	}
 
 	if resp.StatusCode == http.StatusConflict {
 		// FastAPI runs one process-requests job per season; a second one is refused, not queued.
-		return Stats{}, fmt.Errorf("process-requests is already running in FastAPI for %d", req.Year)
+		return Stats{}, matchingFailed(fmt.Sprintf("Another run is already matching requests for %d.", req.Year),
+			errors.New(string(respBody)))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return Stats{}, fmt.Errorf("process-requests API returned %d: %s", resp.StatusCode, string(respBody))
+		return Stats{}, matchingFailed(refusalReason(respBody),
+			fmt.Errorf("process-requests API returned %d: %s", resp.StatusCode, respBody))
 	}
 
 	var result apiProcessorResponse
 	if err := json.Unmarshal(respBody, &result); err != nil {
-		return Stats{}, fmt.Errorf("parsing process-requests response: %w\nRaw: %s", err, string(respBody))
-	}
-
-	if !result.Success {
-		slog.Warn("Process requests API reported failure", "error", result.Error)
+		return Stats{}, matchingFailed(matchingBroke,
+			fmt.Errorf("parsing process-requests response: %w: %s", err, respBody))
 	}
 
 	for _, w := range result.Warnings {
 		slog.Warn("Process requests warning from Python", "warning", w)
 	}
 
-	return Stats{
+	stats := Stats{
 		Created:          result.Created,
 		Updated:          result.Updated,
 		Skipped:          result.Skipped,
 		Errors:           result.Errors,
 		AlreadyProcessed: result.AlreadyProcessed,
-	}, nil
+	}
+	if !result.Success {
+		reason := result.Error
+		if reason == "" && len(result.Warnings) > 0 {
+			reason = result.Warnings[0]
+		}
+		return stats, matchingFailed(readableReason(reason), fmt.Errorf("process-requests reported failure: %s", respBody))
+	}
+	return stats, nil
 }
