@@ -124,7 +124,8 @@ func TestDeleteRetiredTabs_DeletesOnlyListedTabs(t *testing.T) {
 	w.ExistingTabs = map[string]bool{
 		"Financial Transactions": true, "FA Applications": true,
 		"Person Custom Values": true, "Household Custom Values": true, "Custom Field Definitions": true,
-		"Household Demographics": true, "Households": true, "Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
+		"Household Demographics": true, "Households": true,
+		"Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
 	}
 	deleteRetiredTabs(context.Background(), w, "wb-1")
 	got := append([]string(nil), w.DeletedSheets...)
